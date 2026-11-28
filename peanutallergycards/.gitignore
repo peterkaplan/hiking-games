@@ -9,3 +9,8 @@ next-env.d.ts
 public/img/
 worker/worker-configuration.d.ts
 .dev.vars
+
+# Card design mockups: a picture we may not yet have the right to publish,
+# and anything drawn with it. See design/cards/README.md.
+design/cards/assets/sign-from-owner.*
+design/cards/renders/with-owner-sign/

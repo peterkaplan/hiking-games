@@ -4,6 +4,30 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-11-28: Card design is being worked out in `design/cards/`, not on the site
+
+- The owner looked at the card pictures on the product pages and said they
+  were wrong: Japan had no chef card, the cards looked like web text boxes
+  rather than the laminated card, and the phone picture was nearly empty.
+- We are agreeing the design as mockups first, drawn from the real wording
+  in `src/content/cards/`. `design/cards/README.md` says how to draw them.
+  Version 9 is where nine rounds with the owner landed: bank-card size, a
+  red band with the headline, a large no-peanut sign with two real photos
+  of peanuts crossed out beneath it, a solid red emergency card, and a
+  phone version that fills the screen.
+- What the owner settled on the way: no "yes / no" answers to point at
+  (they read as buttons), the sign must look real rather than cartoon,
+  real photos of peanuts must be crossed out too, and pictures matter more
+  than text size.
+- The sign the owner prefers is a picture of unknown source, so it is kept
+  out of this public repository and a sign drawn by us stands in. Nothing
+  with that picture is sold until its licence is known.
+- Nothing on the site changed. Once a design is agreed it replaces the card
+  pictures in `product-shots.tsx` and becomes the print PDF and the phone
+  images.
+
+---
+
 ## 2026-11-28: Product data for Google only once a card is on sale
 
 - Google's product snippets need a price, a review or a rating on every

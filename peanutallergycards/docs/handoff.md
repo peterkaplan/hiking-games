@@ -112,8 +112,14 @@ Needs the owner:
    paid webhook. Test mode first.
 3. **Native-speaker checks** for Thai and Japanese, including the
    `sayPeanut` spellings and pronunciations.
-4. **The product files:** print-ready PDF, phone images, the local peanut
-   guide, and the Apple Wallet pass (needs an Apple Developer account).
+4. **The card design, then the product files.** The owner said the card
+   pictures on the product pages are wrong, and the design is being agreed
+   as mockups in `design/cards/` (read its README first; the decision log
+   has what the owner settled). Still open with the owner: which
+   no-peanut sign (theirs needs a licence), and a shorter Japanese chef
+   card. After that: build the agreed design into the site gallery, the
+   print-ready PDF and the phone images, then the local peanut guide and
+   the Apple Wallet pass (needs an Apple Developer account).
 5. **Julia** to approve or rewrite her note in `src/content/story.ts`
    (`approvedByJulia`), and a real photo of her.
 6. Shipping prices and countries, a way to reply as
@@ -128,7 +134,11 @@ Can be done without the owner:
    full Japanese chef card text is legible in the owner's ramen photos; the
    offer to type it in as a draft was made but not answered. Its kitchen
    lines should suit Japanese kitchens (the shared English ones are
-   Thailand-specific; see the roadmap).
+   Thailand-specific; see the roadmap). For the mockups only, the text
+   typed from the photo is in `design/cards/mock-japan-chef.mjs`; the end
+   of its last line is a guess. The owner has been asked twice whether to
+   draft a shorter card written for Japanese kitchens or keep the
+   laminated card's wording, and has not said.
 8. A contact page. Terms (`/terms`) and shipping and refunds (`/shipping`)
    are done; the terms are a draft until a lawyer has read them and still
    need the legal name and governing law.

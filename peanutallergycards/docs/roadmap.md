@@ -22,6 +22,7 @@ Tick items off as they're done; add new ones as they come up.
 - [ ] Finalise the English wording (compare with FARE's chef card; decide peanut oil wording)
 - [ ] Find native Japanese and Thai reviewers ([process](translation-process.md))
 - [ ] Decide the physical card size (e.g. credit card, A6/4×6 postcard) and design the print layout
+- [ ] Agree the card design from the mockups in `design/cards/` (bank-card size so far), then settle the no-peanut sign: licence the owner's picture or use the drawn one
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images
 - [x] Homepage and destination buy page (`/thailand`, `/japan`): card viewer, format picker, FAQ
 - [ ] Set real prices in `src/content/pricing.ts` (currently placeholders: $8 digital, $18 printed)
