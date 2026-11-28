@@ -712,11 +712,15 @@ const ProductPage = async ({ params }: PageProps) => {
             links={
               destination.slug === "japan"
                 ? [
+                    readingLinks.japan,
                     readingLinks.tokyo,
+                    readingLinks.chefCard,
+                  ]
+                : [
+                    readingLinks.thailand,
                     readingLinks.chefCard,
                     readingLinks.equalEats,
                   ]
-                : [readingLinks.chefCard, readingLinks.equalEats]
             }
           />
         </div>

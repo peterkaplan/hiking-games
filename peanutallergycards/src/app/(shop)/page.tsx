@@ -338,9 +338,9 @@ const ShopHome = () => (
       <div className="mt-10">
         <Reading
           links={[
-            readingLinks.chefCard,
+            readingLinks.japan,
+            readingLinks.thailand,
             readingLinks.tokyo,
-            readingLinks.equalEats,
           ]}
         />
       </div>

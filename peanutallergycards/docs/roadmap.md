@@ -38,7 +38,9 @@ Tick items off as they're done; add new ones as they come up.
 - [ ] Write the pieces in [content to make](content-to-make.md), starting with the Japan and Thailand guides
 - [x] Founder story: homepage teaser plus an "Our story" page (`/v2/our-story`), structured like the reference stores' story pages
 - [ ] Julia to approve or rewrite her note, then set `approvedByJulia: true` in `src/content/story.ts` (removes the draft tag); confirm the other details marked "to confirm" there
-- [ ] Write the local peanut guide for each country (promised on the store; see `docs/content-to-make.md` #8)
+- [ ] Write the local peanut guide for each country (promised on the store; see `docs/content-to-make.md` #8). Free web versions are live for Japan and Thailand (2026-11-28); the download that comes with the set is still to make
+- [ ] Native speaker to check the Japanese and Thai words and dish names on `/peanut-allergy-japan` and `/peanut-allergy-thailand`
+- [ ] Re-check the medicine import rules and Japan's allergen list on the two guides once a year (next: November 2027)
 - [x] The hello@peanutallergycards.com address and the email sign-up form both work (form 2026-11-23, address 2026-11-25)
 - [ ] Make the chef card's kitchen lines per-country (they are shared and Thailand-specific today), then write Japan's for Japanese kitchens
 - [ ] Connect checkout (Shopify or Stripe) to the cart; it must refuse any country where `isReady()` is false

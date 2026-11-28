@@ -115,6 +115,37 @@ export const bowl = [
   "...kkkkkkkk...",
 ] as const;
 
+/** A snack packet with a peanut on the front: the label to check. 12 × 14. */
+export const packet = [
+  "..kkkkkkkk..",
+  ".kwwwwwwwwk.",
+  "kyyyyyyyyyyk",
+  "kyyyyyyyyyyk",
+  "kyyyoooyyyyk",
+  "kyyyoOoyyyyk",
+  "kyyyoooyyyyk",
+  "kyyyyoyyyyyk",
+  "kyyyoooyyyyk",
+  "kyyyoOoyyyyk",
+  "kyyyoooyyyyk",
+  "kyyyyyyyyyyk",
+  ".kwwwwwwwwk.",
+  "..kkkkkkkk..",
+] as const;
+
+/** A first-aid badge: white with a red cross. 9 × 9. */
+export const medicBadge = [
+  "..kkkkk..",
+  ".kwwwwwk.",
+  "kwwwrwwwk",
+  "kwwwrwwwk",
+  "kwrrrrrwk",
+  "kwwwrwwwk",
+  "kwwwrwwwk",
+  ".kwwwwwk.",
+  "..kkkkk..",
+] as const;
+
 export const steam = [".w.", "w..", ".w.", "..w", ".w."] as const;
 
 export const heart = [

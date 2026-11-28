@@ -14,6 +14,8 @@ const sitemap = (): MetadataRoute.Sitemap =>
     "/our-story",
     "/peanut-free-restaurants-tokyo",
     "/how-to-use-a-chef-card",
+    "/peanut-allergy-japan",
+    "/peanut-allergy-thailand",
     "/equal-eats-alternative",
     "/shipping",
     "/privacy",

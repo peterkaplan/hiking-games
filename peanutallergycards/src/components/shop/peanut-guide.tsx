@@ -1,0 +1,211 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { JsonLd } from "@/components/json-ld";
+import { palette } from "@/components/pixel/pixel";
+import {
+  AnswerVignette,
+  ArrivalVignette,
+  EatVignette,
+  HelpVignette,
+  HuntVignette,
+  LabelVignette,
+  ShowVignette,
+} from "@/components/pixel/vignettes";
+import { Eyebrow } from "@/components/shop/bits";
+import { ShopFaq } from "@/components/shop/sections";
+import { productPath } from "@/content/catalogue";
+import type { CountryGuide, GuideScene } from "@/content/peanut-guides";
+import { guideWarning } from "@/content/peanut-guides";
+import { articleData, breadcrumbData, faqData } from "@/content/seo";
+
+/**
+ * A country's peanut guide (src/content/peanut-guides.ts), with a small
+ * pixel scene beside each section, like the homepage's "how it works".
+ */
+
+const sceneFor = (scene: GuideScene, guide: CountryGuide): ReactNode => {
+  switch (scene) {
+    case "arrival":
+      return <ArrivalVignette country={guide.country} />;
+    case "hunt":
+      return <HuntVignette />;
+    case "label":
+      return <LabelVignette />;
+    case "show":
+      return <ShowVignette tint="var(--color-shop-panel)" />;
+    case "answer":
+      return <AnswerVignette />;
+    case "eat":
+      return <EatVignette />;
+    case "help":
+      return <HelpVignette />;
+    default:
+      return null;
+  }
+};
+
+const SceneFrame = ({ children }: { children: ReactNode }) => (
+  <div className="border-shop-ink overflow-hidden rounded-[20px] border-2 shadow-[0_4px_0_0_var(--color-shop-ink)]">
+    {children}
+  </div>
+);
+
+export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
+  <main className="mx-auto max-w-5xl px-4 pt-10 sm:px-6 lg:pt-14">
+    <JsonLd
+      data={[
+        articleData({
+          title: guide.title,
+          description: guide.metaDescription,
+          path: guide.path,
+          published: guide.published,
+          updated: guide.updated,
+        }),
+        breadcrumbData([
+          { name: "Home", path: "/" },
+          { name: `Peanut allergy in ${guide.countryName}`, path: guide.path },
+        ]),
+        faqData(guide.faq),
+      ]}
+    />
+    <Eyebrow>Guide · {guide.countryName} · peanut allergy</Eyebrow>
+    <h1 className="mt-3 max-w-4xl font-serif text-5xl leading-[1.05] tracking-tight sm:text-6xl">
+      {guide.title}
+    </h1>
+    <p className="mt-6 max-w-3xl text-xl">{guide.intro}</p>
+
+    <dl className="border-shop-ink bg-shop-panel mt-8 grid gap-x-8 gap-y-4 rounded-[24px] border-2 p-6 sm:grid-cols-2">
+      {guide.quickFacts.map((fact) => (
+        <div key={fact.label}>
+          <dt className="font-mono text-xs tracking-widest uppercase">
+            {fact.label}
+          </dt>
+          <dd className="mt-1 font-serif text-2xl leading-tight">
+            {fact.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+
+    <p className="bg-shop-highlight text-shop-on-highlight mt-6 max-w-3xl rounded-2xl px-5 py-4">
+      <strong>Read this first.</strong> {guideWarning}
+    </p>
+
+    {guide.sections.map((section, index) => (
+      <section
+        aria-labelledby={`${section.id}-heading`}
+        className={`border-shop-ink mt-12 grid scroll-mt-28 items-start gap-8 border-t pt-8 ${index % 2 === 1 ? "md:grid-cols-[15rem_1fr]" : "md:grid-cols-[1fr_15rem]"}`}
+        id={section.id}
+        key={section.id}
+      >
+        <div className={index % 2 === 1 ? "md:order-2" : undefined}>
+          <h2
+            className="font-serif text-3xl leading-tight sm:text-4xl"
+            id={`${section.id}-heading`}
+          >
+            {section.heading}
+          </h2>
+          {section.paragraphs.map((paragraph) => (
+            <p className="mt-4" key={paragraph}>
+              {paragraph}
+            </p>
+          ))}
+          {section.list ? (
+            <ul className="mt-4 list-disc space-y-3 pl-6">
+              {section.list.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          ) : null}
+          {section.link ? (
+            <p className="mt-5">
+              <Link
+                className="font-semibold underline decoration-2 underline-offset-4"
+                href={section.link.href}
+              >
+                {section.link.label} <span aria-hidden="true">→</span>
+              </Link>
+            </p>
+          ) : null}
+        </div>
+        {section.scene ? (
+          <div
+            className={`mx-auto w-full max-w-60 md:mt-2 ${index % 2 === 1 ? "md:order-1" : ""}`}
+          >
+            <SceneFrame>{sceneFor(section.scene, guide)}</SceneFrame>
+          </div>
+        ) : null}
+      </section>
+    ))}
+
+    <section aria-labelledby="guide-faq-heading" className="mt-16 max-w-3xl">
+      <h2
+        className="font-serif text-3xl leading-tight sm:text-4xl"
+        id="guide-faq-heading"
+      >
+        Questions travellers ask about {guide.countryName}
+      </h2>
+      <div className="mt-6">
+        <ShopFaq items={guide.faq} />
+      </div>
+    </section>
+
+    <section
+      aria-labelledby="guide-cta-heading"
+      className="bg-shop-band text-shop-on-band mt-16 grid items-center gap-8 rounded-[28px] p-8 sm:p-10 md:grid-cols-[1fr_13rem]"
+    >
+      <div>
+        <h2
+          className="font-serif text-3xl leading-tight sm:text-4xl"
+          id="guide-cta-heading"
+        >
+          Take the card that asks for you.
+        </h2>
+        <p className="mt-4">
+          Our {guide.countryName} set has a chef card that asks the kitchen for
+          a clear yes or no, and an emergency card with the local ambulance
+          number. English is on the back of both.
+        </p>
+        <Link
+          className="bg-shop-bg text-shop-ink hover:bg-shop-panel focus-visible:outline-shop-on-band mt-6 inline-flex rounded-full px-7 py-4 font-semibold focus-visible:outline-3 focus-visible:outline-offset-4"
+          href={productPath(guide.country)}
+        >
+          See the {guide.countryName} cards <span aria-hidden="true">→</span>
+        </Link>
+      </div>
+      <div className="mx-auto w-full max-w-52">
+        <SceneFrame>
+          <AnswerVignette tint={palette.m} />
+        </SceneFrame>
+      </div>
+    </section>
+
+    <section
+      aria-labelledby="guide-sources-heading"
+      className="mt-16 max-w-3xl"
+    >
+      <h2 className="font-serif text-2xl" id="guide-sources-heading">
+        Sources
+      </h2>
+      <p className="mt-2 text-base">
+        Checked on {guide.updated}. Rules change: the official pages have the
+        final word.
+      </p>
+      <ul className="mt-4 space-y-2 text-base">
+        {guide.sources.map((source) => (
+          <li key={source.href}>
+            <a
+              className="underline decoration-1 underline-offset-4"
+              href={source.href}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              {source.label}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </main>
+);

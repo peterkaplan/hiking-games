@@ -49,6 +49,8 @@ const columns: readonly { heading: string; links: readonly FooterLink[] }[] = [
         label: "Peanut-free restaurants in Tokyo",
       },
       { href: "/how-to-use-a-chef-card", label: "How to use a chef card" },
+      { href: "/peanut-allergy-japan", label: "Peanut allergy in Japan" },
+      { href: "/peanut-allergy-thailand", label: "Peanut allergy in Thailand" },
       { href: "/equal-eats-alternative", label: "Equal Eats alternative" },
       ...(LAUNCH_PREVIEW ? [] : [{ href: "/#reviews", label: "Reviews" }]),
     ],

@@ -4,6 +4,29 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-11-28: Free peanut guides for Japan and Thailand
+
+- Owner asked for pages built on what travellers actually ask, published
+  without a review round, with pixel scenes like the homepage. Live at
+  `/peanut-allergy-japan` and `/peanut-allergy-thailand`.
+- Each guide: a quick-facts box (ambulance number, the word for peanut,
+  labels), sections that answer the common questions, an FAQ (with FAQ
+  data for search and AI answers), a link to the matching cards, and a
+  visible list of sources. Research and caveats:
+  `docs/research/2026-11-28-peanut-guides-japan-thailand.md`.
+- Kept true on purpose: no count of Japan's allergen list (it is changing),
+  no promise about EpiPen import rules (points to the embassy and Thai FDA),
+  khao soi left off the Thai list (no source), no kitchen called
+  peanut-free.
+- New pixel scenes in `src/components/pixel/vignettes.tsx`: arrival (the
+  country's flag), hunt, label and help, beside the sections and
+  alternating sides. They stop moving for people who ask for reduced motion.
+- Linked from the footer, the homepage's "Before you go" row, each product
+  page, and the sitemap.
+- Open: a native speaker should check the Japanese and Thai words.
+
+---
+
 ## 2026-11-27: Say "checked before we sell it", not "every card checked"
 
 - The site said "Every card checked by a native speaker" on every page,

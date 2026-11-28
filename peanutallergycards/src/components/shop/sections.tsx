@@ -300,6 +300,16 @@ export const readingLinks = {
     title: "The best peanut-free restaurants in Tokyo",
     blurb: "Where we ate, and what happened when we showed the card.",
   },
+  japan: {
+    href: "/peanut-allergy-japan",
+    title: "Peanut allergy in Japan",
+    blurb: "Where peanuts hide, food labels, and what to say.",
+  },
+  thailand: {
+    href: "/peanut-allergy-thailand",
+    title: "Peanut allergy in Thailand",
+    blurb: "The dishes to skip, and what to ask the cook.",
+  },
   equalEats: {
     href: "/equal-eats-alternative",
     title: "Equal Eats vs Peanut Allergy Cards",
