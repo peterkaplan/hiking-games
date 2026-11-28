@@ -187,7 +187,7 @@ const css = `
 .nope.shell { background-image: var(--shell); }
 .nope.shelled { background-image: var(--shelled); }
 .nope.mortar { background-image: var(--mortar); }
-.nope::after { content: ""; position: absolute; inset: 0; border-radius: 50%; ${thinNo(0.5, 0.24, 0.4)} }
+.nope::after { content: ""; position: absolute; inset: 0; border-radius: 50%; ${thinNo(0.4, 0.13, 0.23)} }
 li { display: flex; gap: .42em; align-items: flex-start; }
 .main { font-weight: 600; }
 [lang=ja] .main { font-weight: 500; }

@@ -91,8 +91,8 @@ const css = `
 .tile { position: relative; min-height: 0; border-radius: 1.2mm; overflow: hidden; }
 .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* The red line through each photo, with a hairline of white either side. */
-.tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .45mm ${RED};
-  background: linear-gradient(to top right, transparent calc(50% - .6mm), #fff calc(50% - .6mm), #fff calc(50% - .4mm), ${RED} calc(50% - .4mm), ${RED} calc(50% + .4mm), #fff calc(50% + .4mm), #fff calc(50% + .6mm), transparent calc(50% + .6mm)); }
+.tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .35mm ${RED};
+  background: linear-gradient(to top right, transparent calc(50% - .24mm), #fff calc(50% - .24mm), #fff calc(50% - .14mm), ${RED} calc(50% - .14mm), ${RED} calc(50% + .14mm), #fff calc(50% + .14mm), #fff calc(50% + .24mm), transparent calc(50% + .24mm)); }
 .headwrap { min-width: 0; width: 100%; }
 .band .head { font-weight: 700; font-size: var(--hs, 4.6mm); line-height: 1.12; white-space: nowrap; }
 .band .aside { font-weight: 600; font-size: 2.7mm; line-height: 1.2; opacity: .95; }
