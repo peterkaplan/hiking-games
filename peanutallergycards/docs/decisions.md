@@ -4,6 +4,24 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-11-28: Product data for Google only once a card is on sale
+
+- Google's product snippets need a price, a review or a rating on every
+  `Product`; without one the item is an error in Search Console. Our
+  product pages sent a `Product` with none of the three, because the price
+  is only published once `isReady()` is true.
+- Now the product pages send no `Product` until the destination is ready.
+  Breadcrumb and FAQ data are unchanged. When it is ready, the product
+  data switches on by itself with an `Offer` per format (price, in stock,
+  new), the refund window from `src/content/shipping.ts` as a return
+  policy, and free US shipping with the dispatch days on the laminated
+  set, which is what Google's merchant listings ask for.
+- No reviews or ratings until there are real ones. Before launch: set the
+  real prices (the $8 and $18 are placeholders), and consider a proper
+  product photo for `image` instead of the share picture.
+
+---
+
 ## 2026-11-28: Free peanut guides for Japan and Thailand
 
 - Owner asked for pages built on what travellers actually ask, published

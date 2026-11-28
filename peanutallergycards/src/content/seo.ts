@@ -12,7 +12,9 @@ import type { Destination } from "./cards";
 import { isReady } from "./cards";
 import { productPath } from "./catalogue";
 import type { FaqItem } from "./faq";
+import type { Format } from "./pricing";
 import { formats } from "./pricing";
+import { DISPATCH_DAYS, REFUND_DAYS } from "./shipping";
 
 export const SITE_URL = "https://peanutallergycards.com";
 export const SITE_NAME = "Peanut Allergy Cards";
@@ -174,9 +176,51 @@ export const breadcrumbData = (
   })),
 });
 
+/** Refunds on any order within REFUND_DAYS (src/content/shipping.ts). */
+const returnPolicy: StructuredData = {
+  "@type": "MerchantReturnPolicy",
+  applicableCountry: "US",
+  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+  merchantReturnDays: REFUND_DAYS,
+  refundType: "https://schema.org/FullRefund",
+};
+
+/** Laminated cards: free postage within the United States. */
+const usShipping: StructuredData = {
+  "@type": "OfferShippingDetails",
+  shippingRate: { "@type": "MonetaryAmount", value: 0, currency: "USD" },
+  shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
+  deliveryTime: {
+    "@type": "ShippingDeliveryTime",
+    handlingTime: {
+      "@type": "QuantitativeValue",
+      minValue: 0,
+      maxValue: DISPATCH_DAYS,
+      unitCode: "DAY",
+    },
+  },
+};
+
+const offerFor = (format: Format, path: string): StructuredData => ({
+  "@type": "Offer",
+  name: format.name,
+  price: format.priceUsd,
+  priceCurrency: "USD",
+  availability: "https://schema.org/InStock",
+  itemCondition: "https://schema.org/NewCondition",
+  url: absolute(path),
+  hasMerchantReturnPolicy: returnPolicy,
+  ...(format.id === "printed" ? { shippingDetails: usShipping } : {}),
+});
+
 /**
- * A destination's set as a product. The price and "in stock" are only
- * included once the cards are really ready to sell.
+ * A destination's set as a product, in the shape Google's product snippets
+ * and merchant listings ask for: a price, stock, shipping and returns.
+ *
+ * Null until `isReady()` says the cards can really be sold. Google treats a
+ * product with no price, review or rating as an error, and we have no
+ * reviews and no price we can honestly publish before then, so the page
+ * leaves product data out rather than publish a broken or untrue one.
  */
 export const productData = ({
   description,
@@ -186,9 +230,11 @@ export const productData = ({
   description: string;
   destination: Destination;
   language: string;
-}): StructuredData => {
+}): StructuredData | null => {
+  if (!isReady(destination)) {
+    return null;
+  }
   const path = productPath(destination.slug);
-  const prices = formats.map((format) => format.priceUsd);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -198,18 +244,6 @@ export const productData = ({
     url: absolute(path),
     image: absolute(SHARE_IMAGE.url),
     brand: { "@type": "Brand", name: SITE_NAME },
-    ...(isReady(destination)
-      ? {
-          offers: {
-            "@type": "AggregateOffer",
-            priceCurrency: "USD",
-            lowPrice: Math.min(...prices),
-            highPrice: Math.max(...prices),
-            offerCount: formats.length,
-            availability: "https://schema.org/InStock",
-            url: absolute(path),
-          },
-        }
-      : {}),
+    offers: formats.map((format) => offerFor(format, path)),
   };
 };

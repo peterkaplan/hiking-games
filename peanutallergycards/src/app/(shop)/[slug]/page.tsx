@@ -399,11 +399,13 @@ const ProductPage = async ({ params }: PageProps) => {
     <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
       <JsonLd
         data={[
-          productData({
-            destination,
-            language,
-            description: searchDescription(destination),
-          }),
+          ...[
+            productData({
+              destination,
+              language,
+              description: searchDescription(destination),
+            }),
+          ].filter((item) => item !== null),
           breadcrumbData([
             { name: "Home", path: "/" },
             {
