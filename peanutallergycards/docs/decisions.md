@@ -22,6 +22,15 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 - The sign the owner prefers is a picture of unknown source, so it is kept
   out of this public repository and a sign drawn by us stands in. Nothing
   with that picture is sold until its licence is known.
+- The owner then asked for the current design to be saved and for two
+  bigger steps on from it. Version 10 rebuilds the card in three bands
+  (red: what this is; white: the rules; yellow: the question), marks each
+  danger with a red cross and each thing to do with a green tick, sets the
+  word for peanut in red and puts the ambulance number in a white band.
+  Version 11 makes that easier to read (bold statements, smaller detail,
+  the kitchen lines in their own panel, a mortar picture for Thailand, a
+  roomier phone layout) and shows the laminated set as the shop would.
+  The owner has not yet chosen between them.
 - Nothing on the site changed. Once a design is agreed it replaces the card
   pictures in `product-shots.tsx` and becomes the print PDF and the phone
   images.

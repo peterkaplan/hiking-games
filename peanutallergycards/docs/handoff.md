@@ -115,9 +115,10 @@ Needs the owner:
 4. **The card design, then the product files.** The owner said the card
    pictures on the product pages are wrong, and the design is being agreed
    as mockups in `design/cards/` (read its README first; the decision log
-   has what the owner settled). Still open with the owner: which
-   no-peanut sign (theirs needs a licence), and a shorter Japanese chef
-   card. After that: build the agreed design into the site gallery, the
+   has what the owner settled). Versions 9, 10 and 11 are saved there;
+   the owner asked for 10 and 11 as bigger steps and has not yet picked
+   one. Still open with the owner: which no-peanut sign (theirs needs a
+   licence), and a shorter Japanese chef card. After that: build the agreed design into the site gallery, the
    print-ready PDF and the phone images, then the local peanut guide and
    the Apple Wallet pass (needs an Apple Developer account).
 5. **Julia** to approve or rewrite her note in `src/content/story.ts`
