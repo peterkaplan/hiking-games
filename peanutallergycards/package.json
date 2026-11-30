@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "npm run images && next build",
+    "cards": "node design/cards/site-pictures.mjs",
     "check": "ultracite check",
     "deploy": "npm run build && wrangler deploy",
     "dev": "next dev",

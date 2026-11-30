@@ -145,26 +145,35 @@ const FONT_WAIT = 600;
  * same sheet on Letter paper, cards at real size when printed at 100%).
  * Returns the text sizes the fitting step settled on.
  */
-export const render = async (name, html, folder = "") => {
+const launch = () => {
   // biome-ignore lint/correctness/noUndeclaredDependencies: a design tool, not part of the site; it uses the Playwright already on the machine rather than adding a browser download to every install.
   const { chromium } = require("playwright");
-  const out = join(here, "renders", folder);
-  await mkdir(out, { recursive: true });
-  const browser = await chromium.launch();
-  const page = await browser.newPage({
-    viewport: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
-    deviceScaleFactor: 2,
-  });
-  await page.setContent(html, { waitUntil: "networkidle" });
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(FONT_WAIT);
-  const sizes = await page.evaluate(fitText, {
+  return chromium.launch();
+};
+
+/** Waits for the fonts, then shrinks the text to fit. Returns the sizes. */
+const settle = async (sheet) => {
+  await sheet.evaluate(() => document.fonts.ready);
+  await sheet.waitForTimeout(FONT_WAIT);
+  return sheet.evaluate(fitText, {
     headlineMax: HEADLINE_MAX,
     headlineMin: HEADLINE_MIN,
     bodyMin: BODY_MIN,
     step: STEP,
     slack: SLACK,
   });
+};
+
+export const render = async (name, html, folder = "") => {
+  const out = join(here, "renders", folder);
+  await mkdir(out, { recursive: true });
+  const browser = await launch();
+  const page = await browser.newPage({
+    viewport: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
+    deviceScaleFactor: 2,
+  });
+  await page.setContent(html, { waitUntil: "networkidle" });
+  const sizes = await settle(page);
   await page.screenshot({ path: join(out, `${name}.png`), fullPage: true });
   await page.pdf({
     path: join(out, `${name}.pdf`),
@@ -179,3 +188,44 @@ export const render = async (name, html, folder = "") => {
 /** Wraps a version's styles and body into a whole page. */
 export const page = (css, body) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${FONTS}${sheetCss}${css}</style></head><body>${body}</body></html>`;
+
+/** Dots per CSS pixel for the shop's pictures: a card comes out about 1,300 wide. */
+const PICTURE_SCALE = 4;
+
+/**
+ * Draws single cards for the shop. Each item is `{ html, selector }`: a
+ * whole page and the one element on it to keep. Returns one PNG per item,
+ * in order, see-through outside the card's rounded corners.
+ */
+export const shoot = async (items) => {
+  const browser = await launch();
+  const context = await browser.newContext({
+    viewport: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
+    deviceScaleFactor: PICTURE_SCALE,
+  });
+  const shots = await Promise.all(
+    items.map(async ({ html, selector }) => {
+      const sheet = await context.newPage();
+      await sheet.setContent(html, { waitUntil: "networkidle" });
+      await settle(sheet);
+      return sheet.locator(selector).screenshot({ omitBackground: true });
+    })
+  );
+  await browser.close();
+  return shots;
+};
+
+/** The card content module itself: destinations, backs and fingerprints. */
+export const loadContent = async () => {
+  const { createJiti } = require("jiti");
+  const jiti = createJiti(import.meta.url);
+  const [content, pictures] = await Promise.all([
+    jiti.import(join(cardsDir, "index.ts")),
+    jiti.import(join(cardsDir, "pictures.ts")),
+  ]);
+  return {
+    destinations: content.destinations,
+    cardBacks: content.cardBacks,
+    pictureFingerprint: pictures.pictureFingerprint,
+  };
+};

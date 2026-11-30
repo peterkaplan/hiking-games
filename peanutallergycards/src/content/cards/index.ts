@@ -4,6 +4,7 @@ import {
   englishEmergencyCard,
 } from "./english";
 import { japan } from "./japan";
+import { picturesMatch } from "./pictures";
 import { thailand } from "./thailand";
 import type {
   ChefCardText,
@@ -117,6 +118,11 @@ export const contentProblems = (destination: Destination): string[] => {
         chef.text.kitchen.length,
         englishChefCard.kitchen.length
       )
+    );
+  }
+  if (!picturesMatch(destination)) {
+    problems.push(
+      `${country}: the card pictures in src/images no longer match the wording. Run "npm run cards" and commit the new pictures`
     );
   }
   return problems;

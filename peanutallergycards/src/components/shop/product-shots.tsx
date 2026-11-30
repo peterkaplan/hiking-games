@@ -1,30 +1,161 @@
+import type { StaticImageData } from "next/image";
 import type { ReactNode } from "react";
-import { ChefCardFace } from "@/components/chef-card";
-import { EmergencyCardFace } from "@/components/emergency-card";
+import { Photo } from "@/components/photo";
 import type { Destination } from "@/content/cards";
-import { cardBacks } from "@/content/cards";
 import type { CatalogueCountry } from "@/content/catalogue";
+import { cardPictures } from "./card-pictures";
 import { Flag } from "./flags";
 
 /*
- * Stand-ins for product photography: the real (placeholder) card designs
- * staged as physical objects. Swap for photos once real cards are printed.
+ * The cards as the shop shows them. Each card is a picture drawn from the
+ * wording in src/content/cards by `npm run cards` (see design/cards): the
+ * same design as the printed card, and wording that can't be selected and
+ * copied off the page.
  */
 
+/** The widest a card is shown: the main picture in a product gallery. */
+const cardSizes = "(min-width: 640px) 36rem, 92vw";
+
+const CardPicture = ({
+  alt,
+  className = "",
+  src,
+}: {
+  alt: string;
+  className?: string;
+  src: StaticImageData;
+}) => (
+  <Photo
+    alt={alt}
+    className={`h-auto w-full drop-shadow-[0_14px_18px_rgba(0,0,0,0.28)] ${className}`}
+    sizes={cardSizes}
+    src={src}
+  />
+);
+
+interface ShotProps {
+  className?: string;
+  destination: Destination;
+}
+
+export const ChefFrontCard = ({ className, destination }: ShotProps) => {
+  const { front } = destination.chefCard;
+  const picture = cardPictures(destination.slug)?.chefFront;
+  if (!(front && picture)) {
+    return null;
+  }
+  return (
+    <CardPicture
+      alt={`${destination.country} chef card, ${front.language.name} side: the allergy warning beside a no-peanut sign, what the kitchen must do, and the question for the restaurant`}
+      className={className}
+      src={picture}
+    />
+  );
+};
+
+export const ChefBackCard = ({ className, destination }: ShotProps) => {
+  const picture = cardPictures(destination.slug)?.chefBack;
+  if (!picture) {
+    return null;
+  }
+  return (
+    <CardPicture
+      alt={`${destination.country} chef card, English side: the same warning, kitchen instructions and question, in English`}
+      className={className}
+      src={picture}
+    />
+  );
+};
+
+export const EmergencyFrontCard = ({ className, destination }: ShotProps) => {
+  const { front } = destination.emergencyCard;
+  const picture = cardPictures(destination.slug)?.emergencyFront;
+  if (!(front && picture)) {
+    return null;
+  }
+  return (
+    <CardPicture
+      alt={`${destination.country} emergency card, ${front.language.name} side: a call for urgent help and the ambulance number, ${destination.emergencyNumber}`}
+      className={className}
+      src={picture}
+    />
+  );
+};
+
+export const EmergencyBackCard = ({ className, destination }: ShotProps) => {
+  const picture = cardPictures(destination.slug)?.emergencyBack;
+  if (!picture) {
+    return null;
+  }
+  return (
+    <CardPicture
+      alt={`${destination.country} emergency card, English side: a call for urgent help and the ambulance number, ${destination.emergencyNumber}`}
+      className={className}
+      src={picture}
+    />
+  );
+};
+
+/**
+ * Both cards laid out together. Each shows its translated side; a card
+ * that isn't translated yet shows its English side.
+ */
+export const CardSetShot = ({ destination }: { destination: Destination }) => (
+  <div className="relative mx-auto aspect-square w-full">
+    <div className="absolute top-0 left-0 w-[82%] -rotate-2">
+      {destination.chefCard.front ? (
+        <ChefFrontCard destination={destination} />
+      ) : (
+        <ChefBackCard destination={destination} />
+      )}
+    </div>
+    <div className="absolute right-0 bottom-0 w-[76%] rotate-2">
+      {destination.emergencyCard.front ? (
+        <EmergencyFrontCard destination={destination} />
+      ) : (
+        <EmergencyBackCard destination={destination} />
+      )}
+    </div>
+  </div>
+);
+
+/** The digital version: a card filling a phone screen. */
+export const PhoneShot = ({ destination }: { destination: Destination }) => {
+  const picture = cardPictures(destination.slug)?.phone;
+  if (!picture) {
+    return null;
+  }
+  const card = destination.chefCard.front ? "chef card" : "emergency card";
+  return (
+    <div className="bg-shop-ink mx-auto w-[230px] max-w-full rounded-[2.4rem] p-2 shadow-[0_24px_50px_-18px_rgba(0,0,0,0.6)]">
+      <Photo
+        alt={`${destination.country} ${card} filling a phone screen`}
+        className="h-auto w-full rounded-[1.95rem]"
+        sizes="230px"
+        src={picture}
+      />
+    </div>
+  );
+};
+
+/*
+ * Destinations without cards yet show a sample card built in HTML. It is
+ * drawn at a real, landscape design width and shrunk with CSS `zoom`, so it
+ * keeps its proportions. The shrink factor comes from `--shot-zoom`, which
+ * each context (tile, gallery, thumbnail) sets for its own size.
+ */
+const shotZoom = "[zoom:var(--shot-zoom,0.4)]";
+
 /** A laminated card: rounded corners, a soft shadow and a sheen. */
-export const PhotoCard = ({
+const PhotoCard = ({
   children,
   className = "",
-  lang,
 }: {
   children: ReactNode;
   className?: string;
-  lang: string;
 }) => (
   <div
     className={`text-shop-ink @container relative overflow-hidden rounded-[14px] bg-white p-4 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.45)] ring-1 ring-black/5 sm:p-5 ${className}`}
-    data-product-shot
-    lang={lang}
   >
     {children}
     <div
@@ -33,127 +164,6 @@ export const PhotoCard = ({
     />
   </div>
 );
-
-export const ChefFrontCard = ({
-  className,
-  destination,
-}: {
-  className?: string;
-  destination: Destination;
-}) => {
-  const { front } = destination.chefCard;
-  if (!front) {
-    return null;
-  }
-  return (
-    <PhotoCard className={className} lang={front.language.code}>
-      <ChefCardFace
-        staffNotes={destination.chefCard.staffNotes}
-        text={front.text}
-      />
-    </PhotoCard>
-  );
-};
-
-export const ChefBackCard = ({
-  className,
-  destination,
-}: {
-  className?: string;
-  destination: Destination;
-}) => (
-  <PhotoCard className={className} lang="en">
-    <ChefCardFace text={cardBacks(destination).chef} />
-  </PhotoCard>
-);
-
-export const EmergencyFrontCard = ({
-  className,
-  destination,
-}: {
-  className?: string;
-  destination: Destination;
-}) => {
-  const { front } = destination.emergencyCard;
-  if (!front) {
-    return null;
-  }
-  return (
-    <PhotoCard className={className} lang={front.language.code}>
-      <EmergencyCardFace text={front.text} />
-    </PhotoCard>
-  );
-};
-
-export const EmergencyBackCard = ({
-  className,
-  destination,
-}: {
-  className?: string;
-  destination: Destination;
-}) => (
-  <PhotoCard className={className} lang="en">
-    <EmergencyCardFace text={cardBacks(destination).emergency} />
-  </PhotoCard>
-);
-
-/*
- * Product shots draw each card at a real, landscape design width and shrink
- * the whole card with CSS `zoom`, so it keeps its proportions like a photo
- * of the object. The shrink factor comes from `--shot-zoom`, which each
- * context (hero, tile, gallery, thumbnail) sets for its own size.
- */
-const shotZoom = "[zoom:var(--shot-zoom,0.4)]";
-
-/** Both card fronts, fanned like a product shot. */
-export const CardSetShot = ({ destination }: { destination: Destination }) => {
-  if (!destination.chefCard.front) {
-    return (
-      <div className="flex justify-center">
-        <EmergencyFrontCard
-          className={`w-[620px] rotate-2 ${shotZoom}`}
-          destination={destination}
-        />
-      </div>
-    );
-  }
-  return (
-    <div className="mx-auto flex w-fit flex-col">
-      <ChefFrontCard
-        className={`w-[760px] -rotate-2 ${shotZoom}`}
-        destination={destination}
-      />
-      <EmergencyFrontCard
-        className={`relative z-10 -mt-24 mr-2 ml-auto w-[520px] rotate-3 ${shotZoom}`}
-        destination={destination}
-      />
-    </div>
-  );
-};
-
-/** The digital version: the emergency card on a phone screen. */
-export const PhoneShot = ({ destination }: { destination: Destination }) => {
-  const { front } = destination.emergencyCard;
-  const text = front?.text ?? cardBacks(destination).emergency;
-  return (
-    <div className="bg-shop-ink mx-auto w-[230px] rounded-[2.4rem] p-2.5 shadow-[0_24px_50px_-18px_rgba(0,0,0,0.6)]">
-      <div className="bg-shop-bg flex aspect-[9/18] flex-col rounded-[1.9rem] px-3 pt-3 pb-6">
-        <div className="bg-shop-ink mx-auto h-4 w-16 rounded-full" />
-        <div className="mt-auto">
-          <PhotoCard
-            className="w-[440px] [zoom:0.42]"
-            lang={front?.language.code ?? "en"}
-          >
-            <EmergencyCardFace text={text} />
-          </PhotoCard>
-        </div>
-        <p className="text-shop-ink mt-3 text-center font-mono text-[10px] uppercase">
-          Saved to photos · works offline
-        </p>
-      </div>
-    </div>
-  );
-};
 
 const sampleLines = ["w-11/12", "w-4/5", "w-full", "w-3/4", "w-5/6"];
 
@@ -170,7 +180,7 @@ export const SampleCard = ({
   country: CatalogueCountry;
   kind: "chef" | "emergency";
 }) => (
-  <PhotoCard className={className} lang="en">
+  <PhotoCard className={className}>
     <div className="flex items-center gap-4">
       <Flag
         className="h-12 w-auto rounded-md ring-1 ring-black/15"

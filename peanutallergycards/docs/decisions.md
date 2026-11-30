@@ -4,6 +4,32 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-11-30: The shop shows the cards as pictures of the chosen design
+
+- The owner chose version 9 of the card design, with one change: no two
+  pictures of the same kind. The sign shows a whole peanut, so the two
+  photos under it are now shelled peanuts and peanut sauce (the sauce is
+  cut from the owner's own satay illustration). That is version 12.
+- The product pages, the Trip Pack and the homepage phone now show the
+  cards as pictures drawn from the wording in `src/content/cards/` by
+  `npm run cards`, instead of rebuilding the cards in HTML. Reasons: the
+  shop shows exactly what is printed; Thai and Japanese no longer depend
+  on whichever font a visitor's phone has; and the wording can't be
+  selected and copied off the page.
+- A picture can't update itself, so each destination's wording is
+  fingerprinted when its pictures are drawn. `contentProblems()` reports a
+  mismatch and the build stops. Change the wording, run `npm run cards`,
+  commit the pictures.
+- The pictures in git use the sign we drew. The owner's preferred sign is
+  still of unknown source and stays out of the public repository; pictures
+  made with it are only published once it is licensed.
+- Japan still has no Japanese chef card, so its set shows the chef card's
+  English side beside the Japanese emergency card.
+- Still open: whether a full-size readable card on the page gives too much
+  away (it can be screenshotted), the print-ready PDF and the phone images.
+
+---
+
 ## 2026-11-28: Card design is being worked out in `design/cards/`, not on the site
 
 - The owner looked at the card pictures on the product pages and said they

@@ -1,4 +1,101 @@
 {
+  "card-japan-chef-back": {
+    "hash": "e8b587550a",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200,
+      1296
+    ]
+  },
+  "card-japan-emergency-back": {
+    "hash": "466aae8c58",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200,
+      1296
+    ]
+  },
+  "card-japan-emergency-front": {
+    "hash": "b8cd05b96e",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200,
+      1296
+    ]
+  },
+  "card-japan-phone": {
+    "hash": "95345a5bdb",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      804
+    ]
+  },
+  "card-thailand-chef-back": {
+    "hash": "e8b587550a",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200,
+      1296
+    ]
+  },
+  "card-thailand-chef-front": {
+    "hash": "46f76c79ce",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200,
+      1296
+    ]
+  },
+  "card-thailand-emergency-back": {
+    "hash": "0585335de5",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200,
+      1296
+    ]
+  },
+  "card-thailand-emergency-front": {
+    "hash": "cd19eb2cda",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200,
+      1296
+    ]
+  },
+  "card-thailand-phone": {
+    "hash": "cf76f0c88f",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      804
+    ]
+  },
   "chef-reads": {
     "hash": "9659d40e03",
     "widths": [

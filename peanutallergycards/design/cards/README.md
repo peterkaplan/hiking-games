@@ -25,6 +25,7 @@ always show the current card text.
 | `v09.mjs` | Where the design stood on 2026-11-28 after nine rounds with the owner                                                                                                                                                                                |
 | `v10.mjs` | Rebuilt in three bands: red says what this is, white gives the rules, yellow asks the question. Red crosses and green ticks on the lines, the word for peanut in red, the ambulance number in a white band                                           |
 | `v11.mjs` | Version 10 made easier to read: bold statements with smaller detail, the kitchen lines in their own panel, a question mark on the yellow band, a mortar picture for Thailand, a roomier phone layout, and the set shown on the shop's green backdrop |
+| `v12.mjs` | **The chosen design.** Version 9 with the two photos changed to different kinds of thing: shelled peanuts and peanut sauce                                                                                                                           |
 
 Each version is one file with its own layout and styles. `lib.mjs` holds what
 they share (loading the wording, fitting text to the card, writing the files)
@@ -32,12 +33,14 @@ and `sign.mjs` the no-peanut sign.
 
 ## The pictures
 
-| File                          | What                       | Where from                                                                                                    | May we sell cards with it?                           |
-| ----------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `assets/peanuts-in-shell.jpg` | Peanuts in their shells    | Cut from "ARS peanuts.jpg", Jack Dykinga, USDA Agricultural Research Service, on Wikimedia Commons            | Listed as public domain. Check the page again first. |
-| `assets/peanuts-shelled.jpg`  | Shelled peanuts            | Cut from "K7236-3 (8455835573).jpg", USDA, on Wikimedia Commons. The cut has none of the branded packs in it. | Listed as public domain. Check the page again first. |
-| the drawn sign (`sign.mjs`)   | No-peanut sign             | Drawn here to match the sign on the owner's laminated card                                                    | Yes, it is ours.                                     |
-| `assets/sign-from-owner.jpg`  | The sign the owner prefers | Sent by the owner on 2026-11-28. Source not known; it looks like a stock illustration.                        | **Not until we know its licence.**                   |
+| File                             | What                                    | Where from                                                                                                    | May we sell cards with it?                           |
+| -------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `assets/peanuts-in-shell.jpg`    | Peanuts in their shells                 | Cut from "ARS peanuts.jpg", Jack Dykinga, USDA Agricultural Research Service, on Wikimedia Commons            | Listed as public domain. Check the page again first. |
+| `assets/peanuts-shelled.jpg`     | Shelled peanuts                         | Cut from "K7236-3 (8455835573).jpg", USDA, on Wikimedia Commons. The cut has none of the branded packs in it. | Listed as public domain. Check the page again first. |
+| `assets/peanut-sauce.jpg`        | Peanut sauce                            | Cut from `src/images/hiding-satay.webp`, one of the owner's own illustrations                                 | Yes, it is the owner's.                              |
+| `assets/mortar-with-peanuts.jpg` | A mortar with peanuts (version 11 only) | Cut from `src/images/mortar.webp`, one of the owner's own illustrations                                       | Yes, it is the owner's.                              |
+| the drawn sign (`sign.mjs`)      | No-peanut sign                          | Drawn here to match the sign on the owner's laminated card                                                    | Yes, it is ours.                                     |
+| `assets/sign-from-owner.jpg`     | The sign the owner prefers              | Sent by the owner on 2026-11-28. Source not known; it looks like a stock illustration.                        | **Not until we know its licence.**                   |
 
 ### The owner's sign is not in git
 
@@ -52,6 +55,27 @@ sell the sign picture the owner chose. So:
 
 To settle it: find where the picture came from and buy its licence (then use
 the full-size file), or redraw ours to match it more closely.
+
+## The shop's card pictures
+
+The owner chose version 9 on 2026-11-30, asking only that no two pictures be
+of the same kind. That is `v12.mjs`, and the shop's card pictures are made
+from it:
+
+```bash
+npm run cards
+```
+
+writes `src/images/card-<destination>-<face>.webp` for every destination in
+`src/content/cards/` and records a fingerprint of each destination's wording
+in `src/content/cards/pictures.json`. The site build stops if a fingerprint
+no longer matches the wording, so a picture can't show old text. Run it, and
+commit the pictures, whenever card wording or this design changes (for a
+design change, bump `PICTURE_DESIGN` in `src/content/cards/pictures.ts`).
+
+It draws the sign from `sign.mjs` unless you pass `--owner-sign`. Only
+publish pictures made with `--owner-sign` once the owner's picture is
+licensed.
 
 ## Mock-only Japanese text
 
@@ -73,10 +97,10 @@ draft and that file is deleted.
 
 ## Still to decide
 
-- Which sign (see above).
+- Which sign goes on what is sold (see above).
 - Bank-card size is what every version assumes. On the chef card that gives
-  body text of about 6.5 pt in Thai, 6 pt in English and 5.2 pt in Japanese,
-  which is too small for Japanese. A shorter Japanese wording fixes it.
-- Once a design is agreed it becomes the one card design: site gallery (as
-  images, so the wording can't be copied), print-ready PDF and phone images,
-  all generated from `src/content/cards/`.
+  body text of about 6.5 pt in Thai and 6 pt in English.
+- A Japanese chef card: there is none yet, so Japan's set shows the chef
+  card's English side.
+- The print-ready PDF and the phone images for buyers, made from the same
+  design.

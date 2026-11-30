@@ -112,15 +112,15 @@ Needs the owner:
    paid webhook. Test mode first.
 3. **Native-speaker checks** for Thai and Japanese, including the
    `sayPeanut` spellings and pronunciations.
-4. **The card design, then the product files.** The owner said the card
-   pictures on the product pages are wrong, and the design is being agreed
-   as mockups in `design/cards/` (read its README first; the decision log
-   has what the owner settled). Versions 9, 10 and 11 are saved there;
-   the owner asked for 10 and 11 as bigger steps and has not yet picked
-   one. Still open with the owner: which no-peanut sign (theirs needs a
-   licence), and a shorter Japanese chef card. After that: build the agreed design into the site gallery, the
-   print-ready PDF and the phone images, then the local peanut guide and
-   the Apple Wallet pass (needs an Apple Developer account).
+4. **The product files, in the chosen card design.** The owner chose a
+   design on 2026-11-30 (`design/cards/v12.mjs`; read that folder's README).
+   The shop already shows it: `npm run cards` draws every card as a picture
+   from the wording, and the build stops if a picture is out of date.
+   Still to make from the same design: the print-ready PDF and the phone
+   images buyers get, then the local peanut guide and the Apple Wallet
+   pass (needs an Apple Developer account). Still open with the owner:
+   the no-peanut sign (their preferred picture has no known licence, so
+   the pictures in git use one we drew) and a Japanese chef card.
 5. **Julia** to approve or rewrite her note in `src/content/story.ts`
    (`approvedByJulia`), and a real photo of her.
 6. Shipping prices and countries, a way to reply as
@@ -144,11 +144,10 @@ Can be done without the owner:
    are done; the terms are a draft until a lawyer has read them and still
    need the legal name and governing law.
 9. An Open Graph sharing image.
-10. **Protect the card wording.** The product galleries show every card
-    front and back as selectable text. The proposal on the table: English
-    back in full, local-language front as an image with the lower part
-    faded, real card composited onto the blank cards in the hand-over and
-    chef photos. Not yet agreed.
+10. **Protect the card wording.** The cards are now pictures, so the
+    wording can't be selected and copied. A full-size card can still be
+    screenshotted. The earlier proposal (fade the lower part of the
+    local-language side) is not agreed.
 
 Unanswered questions to the owner:
 
