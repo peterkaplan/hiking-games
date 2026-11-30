@@ -37,6 +37,8 @@ the original cards for their honeymoon in Thailand and Japan.
 | `/cart`                                                      | Cart saved in the browser; multi-country discount; Checkout button says it is not connected                                                                                  |
 | `/our-story`                                                 | Split opener, "How it started", Julia's note, "What we believe"                                                                                                              |
 | `/peanut-free-restaurants-tokyo`                             | Where the owners ate in Tokyo (and one meal in Kyoto), with their photos and a notice that these are not peanut-free kitchens                                                |
+| `/peanut-allergy-japan`, `/peanut-allergy-thailand`          | Free country guides (`src/content/peanut-guides.ts`)                                                                                                                         |
+| `/thai-dishes-with-peanuts`, `/does-ramen-have-peanuts`      | Pages that each answer one searched question, under the country guides (`src/content/question-pages.ts`). Same layout as the guides; every fact has a source                 |
 | `/privacy`                                                   | What we collect, in plain words, and a form that removes an address from the mailing list                                                                                    |
 | not found                                                    | "Nothing here. Not even peanuts."                                                                                                                                            |
 

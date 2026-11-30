@@ -310,6 +310,16 @@ export const readingLinks = {
     title: "Peanut allergy in Thailand",
     blurb: "The dishes to skip, and what to ask the cook.",
   },
+  thaiDishes: {
+    href: "/thai-dishes-with-peanuts",
+    title: "Thai dishes that usually contain peanuts",
+    blurb: "Sixteen dishes, and where the peanut is in each.",
+  },
+  ramen: {
+    href: "/does-ramen-have-peanuts",
+    title: "Does ramen have peanuts?",
+    blurb: "The bowl to watch, and what to ask.",
+  },
   equalEats: {
     href: "/equal-eats-alternative",
     title: "Equal Eats vs Peanut Allergy Cards",

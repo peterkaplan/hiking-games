@@ -715,15 +715,11 @@ const ProductPage = async ({ params }: PageProps) => {
           <Reading
             links={
               destination.slug === "japan"
-                ? [
-                    readingLinks.japan,
-                    readingLinks.tokyo,
-                    readingLinks.chefCard,
-                  ]
+                ? [readingLinks.japan, readingLinks.ramen, readingLinks.tokyo]
                 : [
                     readingLinks.thailand,
+                    readingLinks.thaiDishes,
                     readingLinks.chefCard,
-                    readingLinks.equalEats,
                   ]
             }
           />

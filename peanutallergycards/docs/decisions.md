@@ -4,6 +4,29 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-11-30: Two pages that each answer one searched question
+
+- From the SEO plan, with the owner's go-ahead: `/thai-dishes-with-peanuts`
+  and `/does-ramen-have-peanuts`. The search results for both questions
+  are recipe sites and filler, none written for someone ordering abroad.
+- They sit under the country guides (breadcrumb: Home, guide, page), use
+  the guide layout, and are linked from the guides, the card pages and
+  the footer. The guide layout gained a table for this.
+- Rules for these pages, kept in the file's header: say where peanuts are
+  commonly found and how commonly, in the sources' own terms; never that
+  a dish is safe; no medical advice. Research, with what could not be
+  supported and was left out, is in
+  [the note](research/2026-11-30-question-pages-thai-dishes-ramen.md).
+- Left out for lack of evidence: peanuts in khao soi, in Thai fresh spring
+  rolls, in miso ramen, mazesoba, hiyashi chuka and Japanese chilli oil,
+  and any figure for peanut oil in restaurants in either country.
+- From the same research, the Thailand guide now says panang "often"
+  (not always) has peanuts in the paste.
+- Thai and Japanese dish names were copied from the sources and still
+  need a native speaker's check.
+
+---
+
 ## 2026-11-30: First SEO audit: nothing is broken, the site is new
 
 - Search Console showed three impressions and no clicks a week after

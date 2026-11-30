@@ -51,6 +51,8 @@ const columns: readonly { heading: string; links: readonly FooterLink[] }[] = [
       { href: "/how-to-use-a-chef-card", label: "How to use a chef card" },
       { href: "/peanut-allergy-japan", label: "Peanut allergy in Japan" },
       { href: "/peanut-allergy-thailand", label: "Peanut allergy in Thailand" },
+      { href: "/thai-dishes-with-peanuts", label: "Thai dishes with peanuts" },
+      { href: "/does-ramen-have-peanuts", label: "Does ramen have peanuts?" },
       { href: "/equal-eats-alternative", label: "Equal Eats alternative" },
       ...(LAUNCH_PREVIEW ? [] : [{ href: "/#reviews", label: "Reviews" }]),
     ],

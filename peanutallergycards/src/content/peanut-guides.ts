@@ -127,6 +127,10 @@ export const japanGuide: CountryGuide = {
         "Jimami tofu. Okinawa's “peanut tofu” is made from peanuts, not soybeans, despite the name. A similar dish is served in parts of Kyushu.",
         "Busy kitchens. Places with long menus cook many dishes side by side, so ask about shared pans and oil, not just ingredients.",
       ],
+      link: {
+        href: "/does-ramen-have-peanuts",
+        label: "Does ramen have peanuts? The bowl to watch",
+      },
     },
     {
       id: "labels",
@@ -241,7 +245,7 @@ export const thailandGuide: CountryGuide = {
   countryName: "Thailand",
   path: "/peanut-allergy-thailand",
   published: "2026-11-28",
-  updated: "2026-11-28",
+  updated: "2026-11-30",
   title: "Peanut allergy in Thailand: a guide to eating out",
   metaTitle: "Peanut Allergy in Thailand: A Guide to Eating Out",
   metaDescription:
@@ -277,9 +281,13 @@ export const thailandGuide: CountryGuide = {
         "Som tam (ส้มตำ), green papaya salad: peanuts are pounded in with the dressing.",
         "Satay (สะเต๊ะ): grilled skewers served with peanut sauce.",
         "Massaman curry (แกงมัสมั่น): peanuts are cooked into the curry.",
-        "Panang curry (พะแนง): ground peanuts go into the sauce.",
+        "Panang curry (พะแนง): ground peanuts often go into the paste or the sauce.",
         "Yam (ยำ), Thai salads: often finished with peanuts.",
       ],
+      link: {
+        href: "/thai-dishes-with-peanuts",
+        label: "All sixteen dishes, and where the peanut is in each",
+      },
     },
     {
       id: "oil-and-sauces",
@@ -322,7 +330,7 @@ export const thailandGuide: CountryGuide = {
     {
       question: "Which Thai dishes contain peanuts?",
       answer:
-        "Pad thai, som tam (green papaya salad), satay with peanut sauce, massaman curry and panang curry usually do, and many yam (Thai salads) are topped with peanuts.",
+        "Pad thai, som tam (green papaya salad), satay with peanut sauce and massaman curry usually do. Panang curry often does, and many yam (Thai salads) are topped with peanuts.",
     },
     {
       question: "How do you say peanut in Thai?",

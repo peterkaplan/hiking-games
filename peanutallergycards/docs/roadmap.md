@@ -30,7 +30,8 @@ Tick items off as they're done; add new ones as they come up.
 - [ ] After the next deploy: "Request indexing" in Search Console for `/peanut-free-restaurants-tokyo`, `/equal-eats-alternative` and the two guides (owner)
 - [ ] Owner answers in the forum threads that already rank (Fodor's, Tokyo Cheapo, Mumsnet, Reddit), linking the free guides
 - [ ] Decide on a free card (free printables win every "free" search)
-- [ ] Question pages: "Thai dishes that usually contain peanuts", "Does ramen have peanuts?", peanut oil in Japan
+- [x] Question pages: "Thai dishes that usually contain peanuts" and "Does ramen have peanuts?" (peanut oil in Japan is a section of the ramen page)
+- [ ] Native-speaker check of the Thai and Japanese dish names on the question pages
 - [ ] "How to say peanut allergy" pages for Japanese and Thai (after the native-speaker check)
 - [ ] Tell Bing when pages change (IndexNow) and submit the sitemap in Bing Webmaster Tools
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images

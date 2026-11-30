@@ -201,7 +201,7 @@ export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
         id={section.id}
         key={section.id}
       >
-        <div className={index % 2 === 1 ? "md:order-2" : undefined}>
+        <div className={`min-w-0 ${index % 2 === 1 ? "md:order-2" : ""}`}>
           <SectionText section={section} />
         </div>
         {section.scene ? (
@@ -265,8 +265,10 @@ export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
         Sources
       </h2>
       <p className="mt-2 text-base">
-        Checked on {guide.updated}. Rules change: the official pages have the
-        final word.
+        Checked on {guide.updated}.{" "}
+        {guide.parent
+          ? "Recipes and menus change: ask every time."
+          : "Rules change: the official pages have the final word."}
       </p>
       <ul className="mt-4 space-y-2 text-base">
         {guide.sources.map((source) => (
