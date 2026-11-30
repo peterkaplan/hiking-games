@@ -12,7 +12,7 @@ import type { Destination } from "./types";
  * Bump this when the card design itself changes (design/cards), so every
  * picture is redrawn.
  */
-export const PICTURE_DESIGN = 12;
+export const PICTURE_DESIGN = 13;
 
 const MODULUS = 4_294_967_291;
 const SEED = 7;

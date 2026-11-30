@@ -22,7 +22,7 @@ Tick items off as they're done; add new ones as they come up.
 - [ ] Finalise the English wording (compare with FARE's chef card; decide peanut oil wording)
 - [ ] Find native Japanese and Thai reviewers ([process](translation-process.md))
 - [ ] Decide the physical card size (e.g. credit card, A6/4×6 postcard) and design the print layout
-- [x] Agree the card design from the mockups in `design/cards/`: the owner chose version 9 with different kinds of picture (version 12), at bank-card size
+- [x] Agree the card design from the mockups in `design/cards/`: the owner chose version 9 with one photo under the sign (version 12), at bank-card size
 - [x] Show the chosen design on the product pages, as pictures drawn from the card wording (`npm run cards`)
 - [ ] Settle the no-peanut sign: license the owner's picture or keep the drawn one
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images

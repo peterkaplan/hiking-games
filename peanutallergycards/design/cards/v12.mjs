@@ -1,8 +1,8 @@
 /**
- * Version 12: the design the owner chose (version 9), with one change they
- * asked for: no two pictures of the same kind. The sign shows a whole
- * peanut, so the two photos beneath it are now shelled peanuts and peanut
- * sauce, the forms a kitchen actually handles.
+ * Version 12: the design the owner chose (version 9), with the pictures cut
+ * down as they asked. The sign shows a whole peanut; one photo of shelled
+ * peanuts sits beneath it, crossed out. (A second photo, first of peanuts
+ * in their shells and then of peanut sauce, was tried and dropped.)
  *
  * This is the design the shop's card pictures are made from; see
  * site-pictures.mjs.
@@ -14,7 +14,7 @@ import { sign as signHtml } from "./sign.mjs";
 const RED = "#d21f2b";
 
 const sign = signHtml(RED);
-const photos = `<div class="photos"><div class="tile"><img src="${dataUri("peanuts-shelled.jpg")}" alt="Shelled peanuts"></div><div class="tile sauce"><img src="${dataUri("peanut-sauce.jpg")}" alt="Peanut sauce"></div></div>`;
+const photos = `<div class="photos"><div class="tile"><img src="${dataUri("peanuts-shelled.jpg")}" alt="Shelled peanuts"></div></div>`;
 
 const warnIcon = `<svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5 22.5 21h-21z" fill="#ffc933" stroke="#1d1d1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v6" stroke="#1d1d1b" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.8" r="1.25" fill="#1d1d1b"/></svg>`;
 const phoneIcon = `<svg viewBox="0 0 24 24" class="ic"><path fill="currentColor" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>`;
@@ -90,10 +90,9 @@ export const css = `
 .pics { position: absolute; left: 2.6mm; top: 1.7mm; bottom: 2.6mm; width: 23.4mm; display: flex; flex-direction: column; gap: 1.5mm; z-index: 2; }
 .sign { width: 100%; height: 100%; display: block; border-radius: 50%; }
 .pics .sign { width: 23.4mm; height: 23.4mm; flex: none; box-shadow: 0 0 0 .55mm #fff; }
-.photos { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: .9mm; }
+.photos { flex: 1; min-height: 0; display: grid; }
 .tile { position: relative; min-height: 0; border-radius: 1.2mm; overflow: hidden; }
 .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tile.sauce img { object-position: 50% 62%; }
 /* The red line through each photo, with a hairline of white either side. */
 .tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .35mm ${RED};
   background: linear-gradient(to top right, transparent calc(50% - .24mm), #fff calc(50% - .24mm), #fff calc(50% - .14mm), ${RED} calc(50% - .14mm), ${RED} calc(50% + .14mm), #fff calc(50% + .14mm), #fff calc(50% + .24mm), transparent calc(50% + .24mm)); }
@@ -126,7 +125,7 @@ li::before { content: "•"; display: inline-block; width: .95em; text-indent: 0
 .ptop .sign { width: 25mm; height: 25mm; margin: 0 auto 1.6mm; box-shadow: 0 0 0 .8mm #fff; }
 .ptop .head { font-weight: 700; font-size: 4.1mm; line-height: 1.15; }
 .ptop .aside { font-weight: 600; font-size: 3mm; }
-.phone .photos { flex: none; height: 14mm; grid-template-rows: none; grid-template-columns: 1fr 1fr; gap: 0; }
+.phone .photos { flex: none; height: 14mm; }
 .phone .tile { border-radius: 0; }
 .pbody { flex: 1; min-height: 0; overflow: hidden; margin-bottom: 5mm; padding: 2.6mm 3.5mm 0; font-size: var(--fs, 3.2mm); line-height: 1.3; }
 .emp { background: ${RED}; color: #fff; padding: 8mm 4mm 5.5mm; gap: 3.5mm; }
@@ -159,7 +158,7 @@ export const build = (cards) => {
     css,
     `
 <h1>Card design, version 12</h1>
-<p class="note">The design you chose (version 9) with three different kinds of picture: a whole peanut in the sign, then shelled peanuts and peanut sauce. Cards are real size, 85.6 × 54 mm. Wording comes straight from the card files.</p>
+<p class="note">The design you chose (version 9) with one photo instead of two: a whole peanut in the sign, shelled peanuts beneath it. Cards are real size, 85.6 × 54 mm. Wording comes straight from the card files.</p>
 ${country(cards, thailand, thaiChef, "th", "")}
 ${country(cards, japan, japanChefFromPhoto, "ja", " · typed from the ramen photo")}
 <h2>On your phone (the digital set)</h2>

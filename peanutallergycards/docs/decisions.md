@@ -6,10 +6,11 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ## 2026-11-30: The shop shows the cards as pictures of the chosen design
 
-- The owner chose version 9 of the card design, with one change: no two
-  pictures of the same kind. The sign shows a whole peanut, so the two
-  photos under it are now shelled peanuts and peanut sauce (the sauce is
-  cut from the owner's own satay illustration). That is version 12.
+- The owner chose version 9 of the card design, then cut its pictures
+  down: no two of the same kind, and then no second photo at all. So the
+  sign shows a whole peanut and one photo of shelled peanuts sits beneath
+  it, crossed out. That is version 12. (Peanut sauce was tried as a second
+  photo and dropped the same day.)
 - The product pages, the Trip Pack and the homepage phone now show the
   cards as pictures drawn from the wording in `src/content/cards/` by
   `npm run cards`, instead of rebuilding the cards in HTML. Reasons: the
