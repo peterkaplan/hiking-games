@@ -14,8 +14,9 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   `src/content/peanut-guides.ts`). This replaces "no named author" in the
   entry below.
 - The pages were drafted for her from sourced research, in the site's
-  "we". Her own note on Our story is still marked unapproved
-  (`approvedByJulia`), so she should read the pages that carry her name.
+  "we". The owner then confirmed, the same day, that Julia has approved
+  them, and her note on Our story with them, so `approvedByJulia` is now
+  `true`. Anything rewritten under her name goes back to her first.
 - The ramen page now shows two of the owners' own photos from the trip:
   the card on the tray beside a bowl of ramen, and the spicy ramen at
   Kyushu Jangara. No photos from Thailand have been sent yet, so the Thai

@@ -9,17 +9,21 @@
  * - Peter, her fiancé, made her the cards so she could feel safe eating.
  *   They worked, and now she wants to share them with everyone (2026-11-21).
  *
- * Filled in by us and still to confirm with Julia:
+ * Filled in by us, and approved by Julia on 2026-11-30 (the owner's word):
  * - that Peter made them before the trip, while they were engaged;
  * - "read every label, ask every server" as her routine at home;
  * - that the cards "came to every meal";
  * - the exact wording of the note below, which is in her voice.
+ * If the note is rewritten, it needs her approval again.
  * The Thailand food details come from our own "where peanuts hide" list.
  */
 
 /** A note in Julia's voice. */
 export interface FounderNote {
-  /** Show the note as final only once Julia has approved the wording. */
+  /**
+   * Show the note as final only once Julia has approved the wording. Set
+   * it back to false whenever the note changes, until she has read it.
+   */
   approvedByJulia: boolean;
   greeting: string;
   paragraphs: readonly string[];
@@ -28,7 +32,7 @@ export interface FounderNote {
 }
 
 const note: FounderNote = {
-  approvedByJulia: false,
+  approvedByJulia: true,
   greeting: "Hi, I'm Julia.",
   paragraphs: [
     "I've been allergic to peanuts my whole life, so eating out has always meant asking a lot of questions. That works at home. In a restaurant in Thailand or Japan, where I can't read the menu or speak to the chef, it doesn't.",

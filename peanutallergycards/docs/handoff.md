@@ -123,8 +123,10 @@ Needs the owner:
    pass (needs an Apple Developer account). Still open with the owner:
    a Japanese chef card, and a larger copy of their no-peanut sign
    picture.
-5. **Julia** to approve or rewrite her note in `src/content/story.ts`
-   (`approvedByJulia`), and a real photo of her.
+5. **A real photo of Julia** for the story page, if she is happy to share
+   one. She has approved her note on Our story and the four guide pages
+   that name her as author (the owner said so on 2026-11-30). If her note
+   or those pages are rewritten, she reads them again.
 6. Shipping prices and countries, a way to reply as
    `hello@peanutallergycards.com` (mail to it is forwarded to the owner;
    replies come from their personal address), a service to send newsletters from (sign-ups are saved; see

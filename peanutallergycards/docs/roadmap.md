@@ -36,7 +36,7 @@ Tick items off as they're done; add new ones as they come up.
 - [x] Tell Bing when pages change (IndexNow): key file in `public/`, first twelve addresses sent on 2026-11-30 and accepted. Repeat after each deploy for the pages that changed
 - [ ] Owner: submit the sitemap in Bing Webmaster Tools
 - [x] Named author on the guides: Julia Chin, by the owner's instruction
-- [ ] Julia to read the four pages that carry her name
+- [x] Julia to read the four pages that carry her name: approved, the owner said on 2026-11-30
 - [x] Real photos on the ramen page (the owners' own, from Japan)
 - [ ] Real photos from Thailand for the Thai dishes page (none sent yet)
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images
@@ -54,7 +54,7 @@ Tick items off as they're done; add new ones as they come up.
 - [ ] Card size and printed-shipping details, to replace "to be confirmed" on product pages
 - [ ] Write the pieces in [content to make](content-to-make.md), starting with the Japan and Thailand guides
 - [x] Founder story: homepage teaser plus an "Our story" page (`/v2/our-story`), structured like the reference stores' story pages
-- [ ] Julia to approve or rewrite her note, then set `approvedByJulia: true` in `src/content/story.ts` (removes the draft tag); confirm the other details marked "to confirm" there
+- [x] Julia approved her note (2026-11-30, the owner's word); `approvedByJulia` is `true` in `src/content/story.ts`. Set it back to `false` if the note is rewritten
 - [ ] Write the local peanut guide for each country (promised on the store; see `docs/content-to-make.md` #8). Free web versions are live for Japan and Thailand (2026-11-28); the download that comes with the set is still to make
 - [ ] Native speaker to check the Japanese and Thai words and dish names on `/peanut-allergy-japan` and `/peanut-allergy-thailand`
 - [ ] Re-check the medicine import rules and Japan's allergen list on the two guides once a year (next: November 2027)
