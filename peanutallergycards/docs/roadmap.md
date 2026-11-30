@@ -35,8 +35,10 @@ Tick items off as they're done; add new ones as they come up.
 - [ ] "How to say peanut allergy" pages for Japanese and Thai (after the native-speaker check)
 - [x] Tell Bing when pages change (IndexNow): key file in `public/`, first twelve addresses sent on 2026-11-30 and accepted. Repeat after each deploy for the pages that changed
 - [ ] Owner: submit the sitemap in Bing Webmaster Tools
-- [ ] Ask the owners whether to show a named author on the guides (search engines favour a real named person; not added without their say)
-- [ ] Real photos from the trip for the question pages (the dishes, the card on the table)
+- [x] Named author on the guides: Julia Chin, by the owner's instruction
+- [ ] Julia to read the four pages that carry her name
+- [x] Real photos on the ramen page (the owners' own, from Japan)
+- [ ] Real photos from Thailand for the Thai dishes page (none sent yet)
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images
 - [x] Homepage and destination buy page (`/thailand`, `/japan`): card viewer, format picker, FAQ
 - [ ] Set real prices in `src/content/pricing.ts` (currently placeholders: $8 digital, $18 printed)

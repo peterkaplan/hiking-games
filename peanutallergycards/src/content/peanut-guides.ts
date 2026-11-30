@@ -54,6 +54,13 @@ export const PEANUT_ALLERGY_TOPIC: GuideTopic = {
   sameAs: "https://en.wikipedia.org/wiki/Peanut_allergy",
 };
 
+/** One of the owners' own photos (the list is in peanut-guide.tsx). */
+export interface GuidePhoto {
+  alt: string;
+  caption: string;
+  id: "ramen-with-card" | "tokyo-kyushu-jangara";
+}
+
 export interface GuideSection {
   heading: string;
   id: string;
@@ -61,6 +68,8 @@ export interface GuideSection {
   link?: GuideLink;
   list?: readonly string[];
   paragraphs: readonly string[];
+  /** A real photo beside the section. It takes the place of the scene. */
+  photo?: GuidePhoto;
   scene?: GuideScene;
   table?: GuideTable;
 }
@@ -95,11 +104,17 @@ export interface CountryGuide {
 }
 
 /**
- * Who is behind the guides, shown under each title. Keep it to what is
- * true and already said on the Our story page.
+ * The guides' author, shown under each title and named in the page data.
+ * The owner asked for Julia to be named, as "Julia Chin" (2026-11-30).
+ * Keep the line to what is true and already said on the Our story page.
  */
-export const guideAbout =
-  "Julia has been allergic to peanuts her whole life. We took her cards to Thailand and Japan in November 2026.";
+export const guideAuthor = {
+  name: "Julia Chin",
+  /** Where a reader finds out who she is. */
+  path: "/our-story",
+  about:
+    "who has been allergic to peanuts her whole life and took these cards to Thailand and Japan in November 2026",
+} as const;
 
 export const guideWarning =
   "This is a traveller's guide, not medical advice. Kitchens differ and rules change. Carry your prescribed medication, follow your doctor's allergy plan, and check the official pages linked at the bottom before you go.";

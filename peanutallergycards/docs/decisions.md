@@ -4,6 +4,25 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-11-30: Julia Chin is the named author of the guides
+
+- The owner asked for Julia to be named, as "Julia Chin". The two country
+  guides and the two question pages now open with "By Julia Chin, who has
+  been allergic to peanuts her whole life and took these cards to
+  Thailand and Japan in November 2026", linked to Our story, and name her
+  as the author in the page data (`guideAuthor` in
+  `src/content/peanut-guides.ts`). This replaces "no named author" in the
+  entry below.
+- The pages were drafted for her from sourced research, in the site's
+  "we". Her own note on Our story is still marked unapproved
+  (`approvedByJulia`), so she should read the pages that carry her name.
+- The ramen page now shows two of the owners' own photos from the trip:
+  the card on the tray beside a bowl of ramen, and the spicy ramen at
+  Kyushu Jangara. No photos from Thailand have been sent yet, so the Thai
+  dishes page has none.
+
+---
+
 ## 2026-11-30: What "best practice" means on the guides, and what we won't do
 
 - The owner asked whether the question pages follow every search and

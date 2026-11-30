@@ -137,6 +137,7 @@ export const faqData = (items: readonly FaqItem[]): StructuredData => ({
 /** A guide or story we wrote, with the date it was last true. */
 export const articleData = ({
   about = [],
+  author,
   description,
   path,
   published,
@@ -145,6 +146,8 @@ export const articleData = ({
 }: {
   /** What it is about, each tied to a well-known page such as Wikipedia's. */
   about?: readonly { name: string; sameAs: string }[];
+  /** A named person, where the page shows one. Otherwise it is ours. */
+  author?: { name: string; path: string };
   description: string;
   path: string;
   /** ISO dates, e.g. "2026-11-24". */
@@ -162,7 +165,15 @@ export const articleData = ({
   datePublished: published,
   dateModified: updated,
   inLanguage: "en",
-  author: { "@id": ORGANIZATION_ID },
+  author: author
+    ? {
+        "@type": "Person",
+        "@id": absolute(`${author.path}#author`),
+        name: author.name,
+        url: absolute(author.path),
+        worksFor: { "@id": ORGANIZATION_ID },
+      }
+    : { "@id": ORGANIZATION_ID },
   publisher: { "@id": ORGANIZATION_ID },
   ...(about.length > 0
     ? {

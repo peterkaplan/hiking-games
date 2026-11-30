@@ -1,6 +1,8 @@
+import type { StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { JsonLd } from "@/components/json-ld";
+import { Photo } from "@/components/photo";
 import { palette } from "@/components/pixel/pixel";
 import {
   AnswerVignette,
@@ -18,17 +20,26 @@ import { productPath } from "@/content/catalogue";
 import type {
   CountryGuide,
   GuideLink,
+  GuidePhoto,
   GuideScene,
   GuideSection,
   GuideTable,
 } from "@/content/peanut-guides";
-import { guideAbout, guideWarning } from "@/content/peanut-guides";
+import { guideAuthor, guideWarning } from "@/content/peanut-guides";
 import {
   articleData,
   breadcrumbData,
   faqData,
   itemListData,
 } from "@/content/seo";
+import ramenWithCard from "@/images/ramen-with-card.webp";
+import tokyoKyushuJangara from "@/images/tokyo-kyushu-jangara.webp";
+
+/** The owners' own photos a section can show. */
+const photos: Record<GuidePhoto["id"], StaticImageData> = {
+  "ramen-with-card": ramenWithCard,
+  "tokyo-kyushu-jangara": tokyoKyushuJangara,
+};
 
 /**
  * A country's peanut guide (src/content/peanut-guides.ts) or a page about
@@ -174,12 +185,45 @@ const SectionText = ({ section }: { section: GuideSection }) => (
 
 /** A section with no scene uses the full width, which a table needs. */
 const sectionColumns = (section: GuideSection, index: number): string => {
+  if (section.photo) {
+    return index % 2 === 1
+      ? "md:grid-cols-[20rem_1fr]"
+      : "md:grid-cols-[1fr_20rem]";
+  }
   if (!section.scene) {
     return "";
   }
   return index % 2 === 1
     ? "md:grid-cols-[15rem_1fr]"
     : "md:grid-cols-[1fr_15rem]";
+};
+
+/** What sits beside a section's words: a real photo, or a pixel scene. */
+const SectionPicture = ({
+  guide,
+  section,
+}: {
+  guide: CountryGuide;
+  section: GuideSection;
+}) => {
+  if (section.photo) {
+    return (
+      <figure>
+        <Photo
+          alt={section.photo.alt}
+          className="border-shop-ink h-auto w-full rounded-[20px] border-2"
+          sizes="(min-width: 768px) 20rem, calc(100vw - 2rem)"
+          src={photos[section.photo.id]}
+        />
+        <figcaption className="mt-2 font-mono text-xs tracking-widest uppercase">
+          {section.photo.caption}
+        </figcaption>
+      </figure>
+    );
+  }
+  return section.scene ? (
+    <SceneFrame>{sceneFor(section.scene, guide)}</SceneFrame>
+  ) : null;
 };
 
 const trail = (guide: CountryGuide) => [
@@ -239,6 +283,7 @@ const GuideBody = ({ guide }: { guide: CountryGuide }) => (
           published: guide.published,
           updated: guide.updated,
           about: guide.topics,
+          author: guideAuthor,
         }),
         breadcrumbData(trail(guide)),
         faqData(guide.faq),
@@ -251,14 +296,15 @@ const GuideBody = ({ guide }: { guide: CountryGuide }) => (
     </h1>
     <p className="mt-6 max-w-3xl text-xl">{guide.intro}</p>
     <p className="mt-5 max-w-3xl text-base">
-      {guideAbout}{" "}
+      By{" "}
       <Link
         className="font-semibold underline decoration-2 underline-offset-4"
-        href="/our-story"
+        href={guideAuthor.path}
+        rel="author"
       >
-        Who we are
+        {guideAuthor.name}
       </Link>
-      . Updated{" "}
+      , {guideAuthor.about}. Updated{" "}
       <time dateTime={guide.updated}>
         {longDate.format(new Date(guide.updated))}
       </time>
@@ -292,11 +338,11 @@ const GuideBody = ({ guide }: { guide: CountryGuide }) => (
         <div className={`min-w-0 ${index % 2 === 1 ? "md:order-2" : ""}`}>
           <SectionText section={section} />
         </div>
-        {section.scene ? (
+        {section.photo || section.scene ? (
           <div
-            className={`mx-auto w-full max-w-60 md:mt-2 ${index % 2 === 1 ? "md:order-1" : ""}`}
+            className={`mx-auto w-full md:mt-2 ${section.photo ? "max-w-80" : "max-w-60"} ${index % 2 === 1 ? "md:order-1" : ""}`}
           >
-            <SceneFrame>{sceneFor(section.scene, guide)}</SceneFrame>
+            <SectionPicture guide={guide} section={section} />
           </div>
         ) : null}
       </section>

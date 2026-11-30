@@ -571,7 +571,11 @@ export const ramenPage: CountryGuide = {
     {
       id: "what-to-ask",
       heading: "What to ask at a ramen shop",
-      scene: "answer",
+      photo: {
+        id: "ramen-with-card",
+        alt: "A bowl of ramen on a restaurant counter in Japan, with a laminated Japanese peanut allergy card beside it",
+        caption: "The card on the tray, Japan, November 2026",
+      },
       paragraphs: ["Three questions cover it:"],
       list: [
         "Is there peanut, peanut butter or peanut paste in the soup or on top?",
@@ -583,7 +587,11 @@ export const ramenPage: CountryGuide = {
     {
       id: "when-we-asked",
       heading: "What happened when we asked",
-      scene: "eat",
+      photo: {
+        id: "tokyo-kyushu-jangara",
+        alt: "A bowl of spicy red ramen with pork, a soft-boiled egg and wood-ear mushrooms",
+        caption: "The spicy ramen at Kyushu Jangara, Ginza",
+      },
       paragraphs: [
         "We wanted ramen in Tokyo in November 2026. At Kyushu Jangara in Ginza the card went over first, before we ordered. The kitchen said yes, and we ate the spicy ramen.",
         "That was one kitchen on one day. A yes at one shop tells you nothing about the next, so the card goes over every time.",
