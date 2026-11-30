@@ -222,9 +222,29 @@ Unanswered questions to the owner:
   `GET .../scripts/peanutallergycards/content/v2` instead (done for the
   second deploy on 2026-11-25, the Tokyo journal). Only files whose content
   changed are uploaded; photos keep their hashes between deploys.
-- `ADMIN_PASSWORD` has never been set on the Worker, so `/admin/subscribers`
-  and `/admin/events` answer "locked" until the owner adds it (Cloudflare
-  dashboard, the Worker, Settings, Variables and Secrets).
+- `ADMIN_PASSWORD` is set on the Worker (seen in its bindings on
+  2026-11-30), so `/admin/subscribers` and `/admin/events` open with it.
+  A hand deploy keeps it only if it passes `keep_bindings: ["secret_text"]`.
+- Deployed by hand again on 2026-11-30: the cards as pictures, the SEO
+  fixes and the two question pages. What changed in the method, for the
+  next hand deploy:
+  - The file list is sent in a short form, about 9 KB instead of 25 KB:
+    one line per file with its path and size, plus an 8-character content
+    id only for files whose names don't already change with their content.
+    The connector's sandbox works out each file's 32-character hash:
+    `sha256("p:" + path)` for `/img/<name>.<10 hex>.<width>.webp|avif` and
+    everything under `/_next/static/`, and
+    `sha256("c:" + path + ":" + id)` for the rest, where `id` is the first
+    8 hex characters of `sha256(base64(content) + extension)`. Both cut to
+    32 hex characters. The sandbox checks a checksum of the finished list
+    against one worked out in the container before it asks for an upload
+    session.
+  - Keep to that rule and only changed files are uploaded. Change it and
+    every file uploads again, as all 636 did this time (it took under two
+    minutes).
+  - Node's own `fetch` ignores the proxy here unless the command is run
+    with `NODE_USE_ENV_PROXY=1`.
+  - Uploads of 24 files or 2.5 MB a request went through with no waiting.
 - Not set up: an uptime check. Logs exist only for the mailing-list
   requests (Cloudflare dashboard, the Worker's Logs tab); page views are in
   Web Analytics.
