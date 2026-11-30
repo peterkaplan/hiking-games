@@ -191,7 +191,8 @@ Unanswered questions to the owner:
   add a line when a page is added. The 32-character `.txt` file beside it
   is the IndexNow key, which lets us tell Bing that pages changed (send
   the changed addresses to `api.indexnow.org/indexnow` with that key
-  after a deploy).
+  after a deploy: a POST with `host`, `key`, `keyLocation` and `urlList`;
+  202 means accepted. Done once, on 2026-11-30, for twelve pages).
 - How the shop is used: PostHog (us.posthog.com, project 766203). Page
   views and clicks are automatic; the named shop events are listed in
   `src/components/posthog.ts`. It sets a cookie, except for visitors in
