@@ -17,12 +17,18 @@ import { cardsName, findDestination } from "@/content/cards";
 import { productPath } from "@/content/catalogue";
 import type {
   CountryGuide,
+  GuideLink,
   GuideScene,
   GuideSection,
   GuideTable,
 } from "@/content/peanut-guides";
-import { guideWarning } from "@/content/peanut-guides";
-import { articleData, breadcrumbData, faqData } from "@/content/seo";
+import { guideAbout, guideWarning } from "@/content/peanut-guides";
+import {
+  articleData,
+  breadcrumbData,
+  faqData,
+  itemListData,
+} from "@/content/seo";
 
 /**
  * A country's peanut guide (src/content/peanut-guides.ts) or a page about
@@ -63,8 +69,29 @@ const cardsLinkText = (guide: CountryGuide): string => {
   return destination ? cardsName(destination) : `${guide.countryName} cards`;
 };
 
+/** The last cell of a table row: a link to where the row's facts come from. */
+const SourceCell = ({ source }: { source: GuideLink | undefined }) =>
+  source ? (
+    <td className="py-3 text-base">
+      <a
+        className="underline decoration-1 underline-offset-4"
+        href={source.href}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        {source.label}
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    </td>
+  ) : null;
+
+/*
+ * The wrapper is `relative` so the hidden "opens in a new tab" labels, which
+ * are absolutely positioned, scroll with the table instead of widening the
+ * whole page on a phone.
+ */
 const GuideTableView = ({ table }: { table: GuideTable }) => (
-  <div className="mt-6 overflow-x-auto">
+  <div className="relative mt-6 overflow-x-auto">
     <table className="w-full min-w-[34rem] border-collapse text-left">
       <caption className="sr-only">{table.caption}</caption>
       <thead>
@@ -78,10 +105,18 @@ const GuideTableView = ({ table }: { table: GuideTable }) => (
               {column}
             </th>
           ))}
+          {table.sources ? (
+            <th
+              className="py-2 font-mono text-xs tracking-widest uppercase"
+              scope="col"
+            >
+              Source
+            </th>
+          ) : null}
         </tr>
       </thead>
       <tbody>
-        {table.rows.map((row) => (
+        {table.rows.map((row, rowIndex) => (
           <tr className="border-shop-ink/25 border-b align-top" key={row.at(0)}>
             {row.map((cell, index) =>
               index === 0 ? (
@@ -94,6 +129,7 @@ const GuideTableView = ({ table }: { table: GuideTable }) => (
                 </td>
               )
             )}
+            <SourceCell source={table.sources?.at(rowIndex)} />
           </tr>
         ))}
       </tbody>
@@ -156,7 +192,43 @@ const trail = (guide: CountryGuide) => [
     : [{ name: `Peanut allergy in ${guide.countryName}`, path: guide.path }]),
 ];
 
-export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
+/** A table's sources line up with its rows; stop the build if they don't. */
+const checkSources = (guide: CountryGuide): void => {
+  for (const { table, id } of guide.sections) {
+    if (table?.sources && table.sources.length !== table.rows.length) {
+      throw new Error(
+        `${guide.path}, section "${id}": ${table.rows.length} rows but ${table.sources.length} sources`
+      );
+    }
+  }
+};
+
+/** Each table on the page as a named list, for search engines. */
+const listsIn = (guide: CountryGuide) =>
+  guide.sections.flatMap((section) =>
+    section.table
+      ? [
+          itemListData(
+            section.table.caption,
+            section.table.rows.map((row) => row.at(0) ?? "")
+          ),
+        ]
+      : []
+  );
+
+const longDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+  year: "numeric",
+});
+
+export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => {
+  checkSources(guide);
+  return <GuideBody guide={guide} />;
+};
+
+const GuideBody = ({ guide }: { guide: CountryGuide }) => (
   <main className="mx-auto max-w-5xl px-4 pt-10 sm:px-6 lg:pt-14">
     <JsonLd
       data={[
@@ -166,9 +238,11 @@ export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
           path: guide.path,
           published: guide.published,
           updated: guide.updated,
+          about: guide.topics,
         }),
         breadcrumbData(trail(guide)),
         faqData(guide.faq),
+        ...listsIn(guide),
       ]}
     />
     <Eyebrow>Guide · {guide.countryName} · peanut allergy</Eyebrow>
@@ -176,6 +250,20 @@ export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
       {guide.title}
     </h1>
     <p className="mt-6 max-w-3xl text-xl">{guide.intro}</p>
+    <p className="mt-5 max-w-3xl text-base">
+      {guideAbout}{" "}
+      <Link
+        className="font-semibold underline decoration-2 underline-offset-4"
+        href="/our-story"
+      >
+        Who we are
+      </Link>
+      . Updated{" "}
+      <time dateTime={guide.updated}>
+        {longDate.format(new Date(guide.updated))}
+      </time>
+      , with sources linked on the page.
+    </p>
 
     <dl className="border-shop-ink bg-shop-panel mt-8 grid gap-x-8 gap-y-4 rounded-[24px] border-2 p-6 sm:grid-cols-2">
       {guide.quickFacts.map((fact) => (

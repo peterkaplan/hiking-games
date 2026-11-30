@@ -36,7 +36,23 @@ export interface GuideTable {
   caption: string;
   columns: readonly string[];
   rows: readonly (readonly string[])[];
+  /**
+   * Where each row's facts come from, one per row and in the same order.
+   * Shown as a last column, so the claim and its source sit side by side.
+   */
+  sources?: readonly GuideLink[];
 }
+
+/** A thing the page is about, tied to its Wikipedia entry for search engines. */
+export interface GuideTopic {
+  name: string;
+  sameAs: string;
+}
+
+export const PEANUT_ALLERGY_TOPIC: GuideTopic = {
+  name: "Peanut allergy",
+  sameAs: "https://en.wikipedia.org/wiki/Peanut_allergy",
+};
 
 export interface GuideSection {
   heading: string;
@@ -73,8 +89,17 @@ export interface CountryGuide {
   sections: readonly GuideSection[];
   sources: readonly GuideLink[];
   title: string;
+  /** What the page is about, for the structured data. */
+  topics?: readonly GuideTopic[];
   updated: string;
 }
+
+/**
+ * Who is behind the guides, shown under each title. Keep it to what is
+ * true and already said on the Our story page.
+ */
+export const guideAbout =
+  "Julia has been allergic to peanuts her whole life. We took her cards to Thailand and Japan in November 2026.";
 
 export const guideWarning =
   "This is a traveller's guide, not medical advice. Kitchens differ and rules change. Carry your prescribed medication, follow your doctor's allergy plan, and check the official pages linked at the bottom before you go.";
@@ -87,6 +112,13 @@ const CHEF_CARD_GUIDE: GuideLink = {
 export const japanGuide: CountryGuide = {
   country: "japan",
   countryName: "Japan",
+  topics: [
+    PEANUT_ALLERGY_TOPIC,
+    {
+      name: "Japanese cuisine",
+      sameAs: "https://en.wikipedia.org/wiki/Japanese_cuisine",
+    },
+  ],
   path: "/peanut-allergy-japan",
   published: "2026-11-28",
   updated: "2026-11-28",
@@ -243,6 +275,13 @@ export const japanGuide: CountryGuide = {
 export const thailandGuide: CountryGuide = {
   country: "thailand",
   countryName: "Thailand",
+  topics: [
+    PEANUT_ALLERGY_TOPIC,
+    {
+      name: "Thai cuisine",
+      sameAs: "https://en.wikipedia.org/wiki/Thai_cuisine",
+    },
+  ],
   path: "/peanut-allergy-thailand",
   published: "2026-11-28",
   updated: "2026-11-30",

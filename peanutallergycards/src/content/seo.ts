@@ -136,12 +136,15 @@ export const faqData = (items: readonly FaqItem[]): StructuredData => ({
 
 /** A guide or story we wrote, with the date it was last true. */
 export const articleData = ({
+  about = [],
   description,
   path,
   published,
   title,
   updated,
 }: {
+  /** What it is about, each tied to a well-known page such as Wikipedia's. */
+  about?: readonly { name: string; sameAs: string }[];
   description: string;
   path: string;
   /** ISO dates, e.g. "2026-11-24". */
@@ -158,8 +161,34 @@ export const articleData = ({
   image: absolute(SHARE_IMAGE.url),
   datePublished: published,
   dateModified: updated,
+  inLanguage: "en",
   author: { "@id": ORGANIZATION_ID },
   publisher: { "@id": ORGANIZATION_ID },
+  ...(about.length > 0
+    ? {
+        about: about.map((topic) => ({
+          "@type": "Thing",
+          name: topic.name,
+          sameAs: topic.sameAs,
+        })),
+      }
+    : {}),
+});
+
+/** A named list on a page, such as the dishes in a table. */
+export const itemListData = (
+  name: string,
+  items: readonly string[]
+): StructuredData => ({
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name,
+  numberOfItems: items.length,
+  itemListElement: items.map((item, index) => ({
+    "@type": "ListItem",
+    position: index + 1,
+    name: item,
+  })),
 });
 
 /** The trail of pages above this one, e.g. Home › Japan. */

@@ -33,7 +33,9 @@ Tick items off as they're done; add new ones as they come up.
 - [x] Question pages: "Thai dishes that usually contain peanuts" and "Does ramen have peanuts?" (peanut oil in Japan is a section of the ramen page)
 - [ ] Native-speaker check of the Thai and Japanese dish names on the question pages
 - [ ] "How to say peanut allergy" pages for Japanese and Thai (after the native-speaker check)
-- [ ] Tell Bing when pages change (IndexNow) and submit the sitemap in Bing Webmaster Tools
+- [ ] Tell Bing when pages change: the IndexNow key file is in `public/` (a 32-character `.txt`); after each deploy, send the changed addresses to `api.indexnow.org`. Owner: submit the sitemap in Bing Webmaster Tools
+- [ ] Ask the owners whether to show a named author on the guides (search engines favour a real named person; not added without their say)
+- [ ] Real photos from the trip for the question pages (the dishes, the card on the table)
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images
 - [x] Homepage and destination buy page (`/thailand`, `/japan`): card viewer, format picker, FAQ
 - [ ] Set real prices in `src/content/pricing.ts` (currently placeholders: $8 digital, $18 printed)

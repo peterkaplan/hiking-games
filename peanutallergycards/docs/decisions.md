@@ -4,6 +4,35 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-11-30: What "best practice" means on the guides, and what we won't do
+
+- The owner asked whether the question pages follow every search and
+  answer-engine best practice, "even sneakily". Google's Lighthouse gave
+  both 100 for SEO and accessibility and 93 to 94 for speed, so the gaps
+  were in trust, not in the code.
+- Added to every guide and question page: a line under the title saying
+  who is behind it, with a link to Our story and the date it was updated;
+  what the page is about, tied to its Wikipedia entries in the article
+  data; and each table as a named list in the page data.
+- Added to the question pages: a source link beside every row of the
+  table, headings worded as the question people type, a first-hand
+  section on the ramen page (from the Tokyo journal), and three more
+  questions that the research supports.
+- Added to the site: `public/llms.txt`, a plain list of the pages for AI
+  tools (nobody has shown it helps yet; it costs nothing), and an IndexNow
+  key file so Bing can be told when pages change. ChatGPT's search and
+  Copilot read Bing's index.
+- Not done, on purpose: no named author is shown, because nobody asked
+  Julia or Peter whether they want their names on the pages, and an
+  invented byline would be a lie. No "medically reviewed" line, because
+  nobody medical has reviewed anything. No ratings or reviews in the page
+  data, hidden text, pages made only for search engines, or posts written
+  to look like they come from customers. Google removes sites for those,
+  and people trust these pages with their safety.
+- `llms.txt` is written by hand: add a line when a page is added.
+
+---
+
 ## 2026-11-30: Two pages that each answer one searched question
 
 - From the SEO plan, with the owner's go-ahead: `/thai-dishes-with-peanuts`

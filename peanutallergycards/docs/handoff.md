@@ -187,6 +187,11 @@ Unanswered questions to the owner:
   addresses are redirected in `public/_redirects`, which a hand deploy must
   pass as `assets.config._redirects`, like `_headers`.
 - Headers (caching, security) are in `public/_headers`.
+- `public/llms.txt` lists the pages for AI tools and is written by hand:
+  add a line when a page is added. The 32-character `.txt` file beside it
+  is the IndexNow key, which lets us tell Bing that pages changed (send
+  the changed addresses to `api.indexnow.org/indexnow` with that key
+  after a deploy).
 - How the shop is used: PostHog (us.posthog.com, project 766203). Page
   views and clicks are automatic; the named shop events are listed in
   `src/components/posthog.ts`. It sets a cookie, except for visitors in

@@ -1,0 +1,22 @@
+# Peanut Allergy Cards
+
+> Peanut allergy translation cards for travellers, and free guides to eating abroad with a peanut allergy. A chef card asks a restaurant kitchen, in its own language, whether it can cook for someone with a peanut allergy, and asks for a clear yes or no. An emergency card asks for an ambulance and gives the local number. Sets exist for Japan and Thailand. Nothing on this site is medical advice, and no page calls a dish or a restaurant safe.
+
+## Cards
+
+- [Japanese peanut allergy cards](https://peanutallergycards.com/japanese-peanut-allergy-card): the set for Japan, with the ambulance number 119
+- [Thai peanut allergy cards](https://peanutallergycards.com/thai-peanut-allergy-card): the set for Thailand, with the ambulance number 1669
+- [The Trip Pack](https://peanutallergycards.com/trip-pack): both countries together
+
+## Guides
+
+- [Peanut allergy in Japan](https://peanutallergycards.com/peanut-allergy-japan): where peanuts hide, food labels, what to say in restaurants
+- [Does ramen have peanuts?](https://peanutallergycards.com/does-ramen-have-peanuts): which bowls involve peanuts, chain allergen charts, what to ask
+- [Peanut allergy in Thailand](https://peanutallergycards.com/peanut-allergy-thailand): the dishes to watch, shared woks and mortars, what to ask
+- [Thai dishes that usually contain peanuts](https://peanutallergycards.com/thai-dishes-with-peanuts): sixteen dishes and where the peanut is in each, with a source for every one
+- [How to use a chef card](https://peanutallergycards.com/how-to-use-a-chef-card): when to hand it over and what to do when the answer is no
+- [Where we ate in Tokyo](https://peanutallergycards.com/peanut-free-restaurants-tokyo): first-hand notes from November 2026
+
+## About
+
+- [Our story](https://peanutallergycards.com/our-story): who makes the cards and why

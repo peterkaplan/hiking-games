@@ -18,6 +18,7 @@
  */
 
 import type { CountryGuide, GuideLink } from "./peanut-guides";
+import { PEANUT_ALLERGY_TOPIC } from "./peanut-guides";
 
 const CHEF_CARD_GUIDE: GuideLink = {
   href: "/how-to-use-a-chef-card",
@@ -32,10 +33,17 @@ export const thaiDishesPage: CountryGuide = {
     label: "Peanut allergy in Thailand",
   },
   path: "/thai-dishes-with-peanuts",
+  topics: [
+    PEANUT_ALLERGY_TOPIC,
+    {
+      name: "Thai cuisine",
+      sameAs: "https://en.wikipedia.org/wiki/Thai_cuisine",
+    },
+  ],
   published: "2026-11-30",
   updated: "2026-11-30",
   title: "Thai dishes that usually contain peanuts",
-  metaTitle: "Thai Dishes That Usually Contain Peanuts, and Where They Hide",
+  metaTitle: "16 Thai Dishes That Usually Contain Peanuts (With Sources)",
   metaDescription:
     "Sixteen Thai dishes that usually or often contain peanuts, and where the peanut is in each: on top, in the dip, in the curry paste or pounded in the mortar.",
   intro:
@@ -55,7 +63,7 @@ export const thaiDishesPage: CountryGuide = {
   sections: [
     {
       id: "the-dishes",
-      heading: "The dishes, and where the peanut is",
+      heading: "Which Thai dishes have peanuts?",
       paragraphs: [
         "“Usually” and “often” are how recipes and Thai food writers describe each dish. A cook can always do it differently, in either direction, so ask every time.",
       ],
@@ -160,6 +168,69 @@ export const thaiDishesPage: CountryGuide = {
             "Always",
           ],
         ],
+        sources: [
+          {
+            href: "https://en.wikipedia.org/wiki/Pad_thai",
+            label: "Wikipedia",
+          },
+          { href: "https://en.wikipedia.org/wiki/Satay", label: "Wikipedia" },
+          {
+            href: "https://en.wikipedia.org/wiki/Thai_cuisine",
+            label: "Wikipedia",
+          },
+          {
+            href: "https://en.wikipedia.org/wiki/Massaman_curry",
+            label: "Wikipedia",
+          },
+          {
+            href: "https://hot-thai-kitchen.com/panang-curry",
+            label: "Hot Thai Kitchen",
+          },
+          {
+            href: "https://hot-thai-kitchen.com/tom-yum-noodle/",
+            label: "Hot Thai Kitchen",
+          },
+          {
+            href: "https://en.wikipedia.org/wiki/Sukhothai_rice_noodles",
+            label: "Wikipedia",
+          },
+          {
+            href: "https://en.wikipedia.org/wiki/Khanom_chin",
+            label: "Wikipedia",
+          },
+          {
+            href: "https://commons.wikimedia.org/wiki/File:Yam_som-o.JPG",
+            label: "Wikimedia Commons",
+          },
+          {
+            href: "https://en.wikipedia.org/wiki/Miang_kham",
+            label: "Wikipedia",
+          },
+          {
+            href: "https://commons.wikimedia.org/wiki/File:Thanin_market_tod_man_pla.jpg",
+            label: "Wikimedia Commons",
+          },
+          {
+            href: "https://messyvegancook.com/thai-fried-tofu-with-sweet-peanut-dipping-sauce/",
+            label: "Messy Vegan Cook",
+          },
+          {
+            href: "https://en.wikipedia.org/wiki/Sakhu_sai_mu",
+            label: "Wikipedia",
+          },
+          {
+            href: "https://en.wikipedia.org/wiki/Kaeng_hang_le",
+            label: "Wikipedia",
+          },
+          {
+            href: "https://guide.michelin.com/th/en/article/dining-in/recipe-how-to-make-coconut-milk-ice-cream",
+            label: "Michelin Guide",
+          },
+          {
+            href: "https://www.thaicookbook.tv/thai-recipes/desserts/spicy-peanut-brittle-candy/",
+            label: "Thai Cookbook",
+          },
+        ],
       },
     },
     {
@@ -251,6 +322,16 @@ export const thaiDishesPage: CountryGuide = {
       question: "Is Thai food cooked in peanut oil?",
       answer:
         "Palm oil is about 60% of the cooking oil used in Thailand and soybean oil is the other everyday oil. Some cooks use peanut oil and nobody publishes how many, so ask.",
+    },
+    {
+      question: "Is Thai cashew chicken made with peanuts?",
+      answer:
+        "It is made with cashews. Cashews are a tree nut, a different allergy from peanut, and some cooks swap one nut for the other. Ask which nut is in the wok.",
+    },
+    {
+      question: "Does mango sticky rice have peanuts?",
+      answer:
+        "The crunchy yellow topping is usually roasted mung beans, not peanuts. Toppings vary from stall to stall, so ask.",
     },
     {
       question: "Can I just ask for no peanuts?",
@@ -361,6 +442,10 @@ export const ramenPage: CountryGuide = {
   countryName: "Japan",
   parent: { href: "/peanut-allergy-japan", label: "Peanut allergy in Japan" },
   path: "/does-ramen-have-peanuts",
+  topics: [
+    PEANUT_ALLERGY_TOPIC,
+    { name: "Ramen", sameAs: "https://en.wikipedia.org/wiki/Ramen" },
+  ],
   published: "2026-11-30",
   updated: "2026-11-30",
   title: "Does ramen have peanuts? What to ask in Japan",
@@ -378,7 +463,7 @@ export const ramenPage: CountryGuide = {
   sections: [
     {
       id: "by-bowl",
-      heading: "Bowl by bowl",
+      heading: "Which ramen has peanuts?",
       paragraphs: [
         "This is what recipes and chain charts say goes into each style. A shop can add anything, and every chart warns that the kitchen shares its equipment.",
       ],
@@ -412,6 +497,28 @@ export const ramenPage: CountryGuide = {
             "Packaged versions list peanuts. For shops we found nothing either way.",
           ],
         ],
+        sources: [
+          {
+            href: "https://en.ichiran.com/ramen/allergie.html",
+            label: "Ichiran chart",
+          },
+          {
+            href: "https://stores.kourakuen.co.jp/grandmenu/info.html?id=15466",
+            label: "Kourakuen",
+          },
+          {
+            href: "https://www.kourakuen.co.jp/upload/pdf/allergy.pdf",
+            label: "Kourakuen chart",
+          },
+          {
+            href: "https://stores.kourakuen.co.jp/grandmenu/info.html?id=17082",
+            label: "Kourakuen",
+          },
+          {
+            href: "https://www.nissin.com/jp/product/items/13891/",
+            label: "Nissin",
+          },
+        ],
       },
     },
     {
@@ -442,7 +549,7 @@ export const ramenPage: CountryGuide = {
     },
     {
       id: "no-rule",
-      heading: "A ramen shop doesn't have to tell you",
+      heading: "Do ramen shops have to list allergens?",
       scene: "show",
       paragraphs: [
         "Japan's allergen rule covers packaged food. Nine allergens must be declared on the packet, and peanuts (落花生) are one of them.",
@@ -463,7 +570,7 @@ export const ramenPage: CountryGuide = {
     },
     {
       id: "what-to-ask",
-      heading: "What to ask",
+      heading: "What to ask at a ramen shop",
       scene: "answer",
       paragraphs: ["Three questions cover it:"],
       list: [
@@ -471,9 +578,19 @@ export const ramenPage: CountryGuide = {
         "Do you make tantanmen in the same pots?",
         "Can I see your allergy information?",
       ],
+      link: CHEF_CARD_GUIDE,
+    },
+    {
+      id: "when-we-asked",
+      heading: "What happened when we asked",
+      scene: "eat",
+      paragraphs: [
+        "We wanted ramen in Tokyo in November 2026. At Kyushu Jangara in Ginza the card went over first, before we ordered. The kitchen said yes, and we ate the spicy ramen.",
+        "That was one kitchen on one day. A yes at one shop tells you nothing about the next, so the card goes over every time.",
+      ],
       link: {
         href: "/peanut-free-restaurants-tokyo",
-        label: "Where we ate in Tokyo, ramen included",
+        label: "Where we ate in Tokyo, and what each kitchen said",
       },
     },
   ],
@@ -493,6 +610,11 @@ export const ramenPage: CountryGuide = {
       question: "Does tonkotsu ramen have peanuts?",
       answer:
         "Peanuts aren't part of tonkotsu broth as recipes describe it, and Ichiran's chart marks no peanuts on its classic tonkotsu. The same kitchen may make other bowls, so ask.",
+    },
+    {
+      question: "Does shoyu ramen have peanuts?",
+      answer:
+        "Peanuts aren't part of shoyu ramen as recipes describe it: the soup is stock seasoned with soy sauce. Hidakaya's chart lists no peanuts for its soy-sauce ramen. Ask at each shop.",
     },
     {
       question: "Does miso ramen have peanuts?",
