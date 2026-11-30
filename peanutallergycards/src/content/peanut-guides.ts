@@ -30,6 +30,14 @@ export interface GuideLink {
   label: string;
 }
 
+/** A table in a section. The first cell of each row names the row. */
+export interface GuideTable {
+  /** Read out by screen readers; not shown. */
+  caption: string;
+  columns: readonly string[];
+  rows: readonly (readonly string[])[];
+}
+
 export interface GuideSection {
   heading: string;
   id: string;
@@ -38,6 +46,7 @@ export interface GuideSection {
   list?: readonly string[];
   paragraphs: readonly string[];
   scene?: GuideScene;
+  table?: GuideTable;
 }
 
 export interface QuickFact {
@@ -50,9 +59,13 @@ export interface CountryGuide {
   /** The country's name in sentences, e.g. "Japan". */
   countryName: string;
   faq: readonly FaqItem[];
+  /** Over the questions. Left out, it asks about the country. */
+  faqHeading?: string;
   intro: string;
   metaDescription: string;
   metaTitle: string;
+  /** The guide this page belongs under, for a page about one question. */
+  parent?: GuideLink;
   path: string;
   published: string;
   /** The answers people look for first, shown in a box at the top. */

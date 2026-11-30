@@ -15,13 +15,19 @@ import { Eyebrow } from "@/components/shop/bits";
 import { ShopFaq } from "@/components/shop/sections";
 import { cardsName, findDestination } from "@/content/cards";
 import { productPath } from "@/content/catalogue";
-import type { CountryGuide, GuideScene } from "@/content/peanut-guides";
+import type {
+  CountryGuide,
+  GuideScene,
+  GuideSection,
+  GuideTable,
+} from "@/content/peanut-guides";
 import { guideWarning } from "@/content/peanut-guides";
 import { articleData, breadcrumbData, faqData } from "@/content/seo";
 
 /**
- * A country's peanut guide (src/content/peanut-guides.ts), with a small
- * pixel scene beside each section, like the homepage's "how it works".
+ * A country's peanut guide (src/content/peanut-guides.ts) or a page about
+ * one question (src/content/question-pages.ts), with a small pixel scene
+ * beside each section, like the homepage's "how it works".
  */
 
 const sceneFor = (scene: GuideScene, guide: CountryGuide): ReactNode => {
@@ -57,6 +63,99 @@ const cardsLinkText = (guide: CountryGuide): string => {
   return destination ? cardsName(destination) : `${guide.countryName} cards`;
 };
 
+const GuideTableView = ({ table }: { table: GuideTable }) => (
+  <div className="mt-6 overflow-x-auto">
+    <table className="w-full min-w-[34rem] border-collapse text-left">
+      <caption className="sr-only">{table.caption}</caption>
+      <thead>
+        <tr className="border-shop-ink border-b-2">
+          {table.columns.map((column) => (
+            <th
+              className="py-2 pr-5 font-mono text-xs tracking-widest uppercase"
+              key={column}
+              scope="col"
+            >
+              {column}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {table.rows.map((row) => (
+          <tr className="border-shop-ink/25 border-b align-top" key={row.at(0)}>
+            {row.map((cell, index) =>
+              index === 0 ? (
+                <th className="py-3 pr-5 font-semibold" key={cell} scope="row">
+                  {cell}
+                </th>
+              ) : (
+                <td className="py-3 pr-5" key={table.columns.at(index)}>
+                  {cell}
+                </td>
+              )
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+
+/** A section's words: heading, paragraphs, then any table, list and link. */
+const SectionText = ({ section }: { section: GuideSection }) => (
+  <>
+    <h2
+      className="font-serif text-3xl leading-tight sm:text-4xl"
+      id={`${section.id}-heading`}
+    >
+      {section.heading}
+    </h2>
+    {section.paragraphs.map((paragraph) => (
+      <p className="mt-4 max-w-3xl" key={paragraph}>
+        {paragraph}
+      </p>
+    ))}
+    {section.table ? <GuideTableView table={section.table} /> : null}
+    {section.list ? (
+      <ul className="mt-4 max-w-3xl list-disc space-y-3 pl-6">
+        {section.list.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    ) : null}
+    {section.link ? (
+      <p className="mt-5">
+        <Link
+          className="font-semibold underline decoration-2 underline-offset-4"
+          href={section.link.href}
+        >
+          {section.link.label} <span aria-hidden="true">→</span>
+        </Link>
+      </p>
+    ) : null}
+  </>
+);
+
+/** A section with no scene uses the full width, which a table needs. */
+const sectionColumns = (section: GuideSection, index: number): string => {
+  if (!section.scene) {
+    return "";
+  }
+  return index % 2 === 1
+    ? "md:grid-cols-[15rem_1fr]"
+    : "md:grid-cols-[1fr_15rem]";
+};
+
+const trail = (guide: CountryGuide) => [
+  { name: "Home", path: "/" },
+  ...(guide.parent
+    ? [
+        { name: guide.parent.label, path: guide.parent.href },
+        { name: guide.title, path: guide.path },
+      ]
+    : [{ name: `Peanut allergy in ${guide.countryName}`, path: guide.path }]),
+];
+
 export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
   <main className="mx-auto max-w-5xl px-4 pt-10 sm:px-6 lg:pt-14">
     <JsonLd
@@ -68,10 +167,7 @@ export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
           published: guide.published,
           updated: guide.updated,
         }),
-        breadcrumbData([
-          { name: "Home", path: "/" },
-          { name: `Peanut allergy in ${guide.countryName}`, path: guide.path },
-        ]),
+        breadcrumbData(trail(guide)),
         faqData(guide.faq),
       ]}
     />
@@ -101,39 +197,12 @@ export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
     {guide.sections.map((section, index) => (
       <section
         aria-labelledby={`${section.id}-heading`}
-        className={`border-shop-ink mt-12 grid scroll-mt-28 items-start gap-8 border-t pt-8 ${index % 2 === 1 ? "md:grid-cols-[15rem_1fr]" : "md:grid-cols-[1fr_15rem]"}`}
+        className={`border-shop-ink mt-12 grid scroll-mt-28 items-start gap-8 border-t pt-8 ${sectionColumns(section, index)}`}
         id={section.id}
         key={section.id}
       >
         <div className={index % 2 === 1 ? "md:order-2" : undefined}>
-          <h2
-            className="font-serif text-3xl leading-tight sm:text-4xl"
-            id={`${section.id}-heading`}
-          >
-            {section.heading}
-          </h2>
-          {section.paragraphs.map((paragraph) => (
-            <p className="mt-4" key={paragraph}>
-              {paragraph}
-            </p>
-          ))}
-          {section.list ? (
-            <ul className="mt-4 list-disc space-y-3 pl-6">
-              {section.list.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          ) : null}
-          {section.link ? (
-            <p className="mt-5">
-              <Link
-                className="font-semibold underline decoration-2 underline-offset-4"
-                href={section.link.href}
-              >
-                {section.link.label} <span aria-hidden="true">→</span>
-              </Link>
-            </p>
-          ) : null}
+          <SectionText section={section} />
         </div>
         {section.scene ? (
           <div
@@ -150,7 +219,8 @@ export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
         className="font-serif text-3xl leading-tight sm:text-4xl"
         id="guide-faq-heading"
       >
-        Questions travellers ask about {guide.countryName}
+        {guide.faqHeading ??
+          `Questions travellers ask about ${guide.countryName}`}
       </h2>
       <div className="mt-6">
         <ShopFaq items={guide.faq} />
