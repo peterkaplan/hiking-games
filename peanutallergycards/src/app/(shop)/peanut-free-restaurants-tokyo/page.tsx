@@ -242,7 +242,7 @@ const TokyoRestaurantsPage = () => (
         if they can cook for us.
       </p>
       <Link className={`${buttonPrimary} mt-8`} href={productPath("japan")}>
-        See the Japanese cards <span aria-hidden="true">→</span>
+        See the Japanese peanut allergy cards <span aria-hidden="true">→</span>
       </Link>
     </section>
   </main>

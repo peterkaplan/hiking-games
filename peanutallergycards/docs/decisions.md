@@ -4,6 +4,33 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-11-30: First SEO audit: nothing is broken, the site is new
+
+- Search Console showed three impressions and no clicks a week after
+  launch, and the owner asked how to do far better. The audit
+  ([research](research/2026-11-30-seo-audit-and-plan.md)) found no
+  technical fault: every page is reachable, canonical and indexable, and
+  Google has fetched 10 of 13 pages. The numbers are the domain's age.
+- Fixed from it: links to the card pages now say what people search for
+  ("Japanese peanut allergy cards", not "The Japan Set"); the sitemap gives
+  the day each page really changed (keep those dates true, see
+  `src/app/sitemap.ts`); `/cart` is no longer blocked in `robots.txt`, so
+  its `noindex` can be read; Next.js page-data `.txt` files are `noindex`;
+  a `favicon.ico` exists.
+- Two lines said the cards were checked by native speakers
+  (`story.ts`, `equal-eats.ts`). They aren't yet, so the claim is removed.
+  The Japan page no longer says its chef card is "written for how Japan
+  cooks": that line now only appears where a destination has kitchen
+  lines of its own (`kitchenFocus`).
+- The plan, in order: the owner answers in the forum threads that already
+  rank; a native-speaker check; a Japanese chef card; a free card (a
+  business decision); pages for questions nobody answers well ("Thai
+  dishes that usually contain peanuts", "does ramen have peanuts"); Etsy.
+  Not worth doing: the broad phrases held by the charities and Equal Eats,
+  and switching on the 100-country catalogue for search.
+
+---
+
 ## 2026-11-30: The shop shows the cards as pictures of the chosen design
 
 - The owner chose version 9 of the card design, then cut its pictures

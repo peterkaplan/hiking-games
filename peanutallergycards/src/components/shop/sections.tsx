@@ -9,7 +9,7 @@ import {
 } from "@/components/pixel/vignettes";
 import { stateLabel } from "@/components/status-badge";
 import type { Destination } from "@/content/cards";
-import { findDestination, frontLanguages } from "@/content/cards";
+import { cardsName, findDestination, frontLanguages } from "@/content/cards";
 import { productPath } from "@/content/catalogue";
 import type { Mark } from "@/content/comparison";
 import { comparisonColumns, comparisonRows } from "@/content/comparison";
@@ -60,7 +60,7 @@ export const ProductTile = ({ destination }: { destination: Destination }) => {
         Chef card + emergency card · ambulance {destination.emergencyNumber}
       </p>
       <span className="border-shop-ink group-hover:bg-shop-ink group-hover:text-shop-bg mt-5 inline-flex items-center gap-2 rounded-full border-2 px-5 py-2.5 font-semibold transition">
-        See the {destination.country} cards <span aria-hidden="true">→</span>
+        {cardsName(destination)} <span aria-hidden="true">→</span>
       </span>
     </Link>
   );

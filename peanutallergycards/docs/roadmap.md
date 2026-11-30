@@ -26,6 +26,13 @@ Tick items off as they're done; add new ones as they come up.
 - [x] Show the chosen design on the product pages, as pictures drawn from the card wording (`npm run cards`)
 - [x] Settle the no-peanut sign: the owner confirmed their picture is theirs to use
 - [ ] Get a larger copy of the no-peanut sign picture from the owner (the one we have is 287 px across)
+- [x] SEO audit of the live site and quick fixes ([research and plan](research/2026-11-30-seo-audit-and-plan.md))
+- [ ] After the next deploy: "Request indexing" in Search Console for `/peanut-free-restaurants-tokyo`, `/equal-eats-alternative` and the two guides (owner)
+- [ ] Owner answers in the forum threads that already rank (Fodor's, Tokyo Cheapo, Mumsnet, Reddit), linking the free guides
+- [ ] Decide on a free card (free printables win every "free" search)
+- [ ] Question pages: "Thai dishes that usually contain peanuts", "Does ramen have peanuts?", peanut oil in Japan
+- [ ] "How to say peanut allergy" pages for Japanese and Thai (after the native-speaker check)
+- [ ] Tell Bing when pages change (IndexNow) and submit the sitemap in Bing Webmaster Tools
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images
 - [x] Homepage and destination buy page (`/thailand`, `/japan`): card viewer, format picker, FAQ
 - [ ] Set real prices in `src/content/pricing.ts` (currently placeholders: $8 digital, $18 printed)

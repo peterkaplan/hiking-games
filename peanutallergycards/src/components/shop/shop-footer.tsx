@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Disclaimer } from "@/components/disclaimer";
 import { Photo } from "@/components/photo";
-import { destinations } from "@/content/cards";
+import { cardsName, destinations } from "@/content/cards";
 import { catalogue, NEEDS_SEARCH, productPath } from "@/content/catalogue";
 import { LAUNCH_PREVIEW } from "@/content/launch-preview";
 import { maxSaving } from "@/content/pricing";
@@ -29,7 +29,7 @@ const columns: readonly { heading: string; links: readonly FooterLink[] }[] = [
     links: [
       ...destinations.map((destination) => ({
         href: productPath(destination.slug),
-        label: `The ${destination.country} Set`,
+        label: cardsName(destination),
       })),
       { href: "/trip-pack", label: `The Trip Pack: save ${maxSaving}%` },
       {

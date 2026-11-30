@@ -66,7 +66,7 @@ export const story = {
     },
     {
       title: "Now they're yours",
-      body: "Julia wanted everyone with a peanut allergy to have what she had. Those same cards, checked by native speakers, for wherever you're eating next.",
+      body: "Julia wanted everyone with a peanut allergy to have what she had. Those same cards, for wherever you're eating next.",
     },
   ],
 

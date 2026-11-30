@@ -497,7 +497,9 @@ const ProductPage = async ({ params }: PageProps) => {
           <h2 className="mt-8 font-semibold">Three things in every set</h2>
           <ul className="mt-3 space-y-2.5">
             {[
-              `Chef card: written for how ${destination.country} cooks${destination.kitchenFocus ? `, down to ${destination.kitchenFocus}` : ""}. It asks if they can cook for you`,
+              destination.kitchenFocus
+                ? `Chef card: written for how ${destination.country} cooks, down to ${destination.kitchenFocus}. It asks if they can cook for you`
+                : "Chef card: tells the kitchen what you can't have and asks if they can cook for you",
               `Emergency card: gets someone to call an ambulance${ambulance(destination)}, fast`,
               `Peanut guide: how to say it and where it hides in ${destination.country}`,
             ].map((point) => (

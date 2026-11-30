@@ -272,7 +272,7 @@ export const equalEatsFaq: readonly FaqItem[] = [
   {
     question: "Is a translation app as good as a peanut allergy card?",
     answer:
-      "No. A translation app turns your words into another language. It doesn't know that “I can die” has to read as serious, or which pans a kitchen shares. A card checked by a native speaker says the same thing every time, and it works when your phone has no signal.",
+      "No. A translation app turns your words into another language. It doesn't know that “I can die” has to read as serious, or which pans a kitchen shares. A card says the same thing every time, and it works when your phone has no signal.",
   },
   {
     question: "Can I use Equal Eats and Peanut Allergy Cards together?",

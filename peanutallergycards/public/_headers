@@ -25,6 +25,15 @@
 /flags/*
   Cache-Control: public, max-age=86400
 
+# Next.js writes each page's data to .txt files beside the page. They are
+# for the site's own use, not for search results. robots.txt is a .txt
+# file too, so it is let off again on the next line.
+/*.txt
+  X-Robots-Tag: noindex
+
+/robots.txt
+  ! X-Robots-Tag
+
 # The workers.dev address is a test address, never the one to index.
 https://:worker.:account.workers.dev/*
   X-Robots-Tag: noindex

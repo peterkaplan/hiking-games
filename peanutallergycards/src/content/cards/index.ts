@@ -41,6 +41,18 @@ export const frontLanguages = (destination: Destination): Language[] => {
   );
 };
 
+/**
+ * What people type into a search engine, e.g. "Japanese peanut allergy
+ * cards". Use it as the text of links to a destination's card page: a
+ * link's words are much of how a search engine learns what the page is.
+ */
+export const cardsName = (destination: Destination): string => {
+  const language = frontLanguages(destination).at(0)?.name;
+  return language
+    ? `${language} peanut allergy cards`
+    : `peanut allergy cards for ${destination.country}`;
+};
+
 export type TranslationState = "missing" | "draft" | "out-of-date" | "ready";
 
 /** Worst first: a destination takes the worst state of any of its parts. */

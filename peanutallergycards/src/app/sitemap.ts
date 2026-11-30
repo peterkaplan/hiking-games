@@ -4,23 +4,37 @@ import { SITE_URL } from "@/content/seo";
 
 export const dynamic = "force-static";
 
-/** When this build was made: the pages are rebuilt together. */
-const BUILT = new Date();
+/**
+ * Every page and the day its content last changed. Search engines only
+ * trust these dates while they are true, so change a page's date when you
+ * change what the page says, and not otherwise.
+ */
+const pages: readonly (readonly [path: string, changed: string])[] = [
+  ["", "2026-11-30"],
+  ["/trip-pack", "2026-11-30"],
+  ["/our-story", "2026-11-30"],
+  ["/peanut-free-restaurants-tokyo", "2026-11-25"],
+  ["/how-to-use-a-chef-card", "2026-11-24"],
+  ["/peanut-allergy-japan", "2026-11-28"],
+  ["/peanut-allergy-thailand", "2026-11-28"],
+  ["/equal-eats-alternative", "2026-11-30"],
+  ["/shipping", "2026-11-24"],
+  ["/privacy", "2026-11-25"],
+  ["/terms", "2026-11-24"],
+];
+
+/** The card pages change together, whenever the cards or their pictures do. */
+const CARD_PAGES_CHANGED = "2026-11-30";
 
 const sitemap = (): MetadataRoute.Sitemap =>
   [
-    "",
-    "/trip-pack",
-    "/our-story",
-    "/peanut-free-restaurants-tokyo",
-    "/how-to-use-a-chef-card",
-    "/peanut-allergy-japan",
-    "/peanut-allergy-thailand",
-    "/equal-eats-alternative",
-    "/shipping",
-    "/privacy",
-    "/terms",
-    ...catalogue.map(({ slug }) => productPath(slug)),
-  ].map((path) => ({ url: `${SITE_URL}${path}`, lastModified: BUILT }));
+    ...pages,
+    ...catalogue.map(
+      ({ slug }) => [productPath(slug), CARD_PAGES_CHANGED] as const
+    ),
+  ].map(([path, changed]) => ({
+    url: `${SITE_URL}${path}`,
+    lastModified: changed,
+  }));
 
 export default sitemap;

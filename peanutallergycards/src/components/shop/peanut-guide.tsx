@@ -13,6 +13,7 @@ import {
 } from "@/components/pixel/vignettes";
 import { Eyebrow } from "@/components/shop/bits";
 import { ShopFaq } from "@/components/shop/sections";
+import { cardsName, findDestination } from "@/content/cards";
 import { productPath } from "@/content/catalogue";
 import type { CountryGuide, GuideScene } from "@/content/peanut-guides";
 import { guideWarning } from "@/content/peanut-guides";
@@ -49,6 +50,12 @@ const SceneFrame = ({ children }: { children: ReactNode }) => (
     {children}
   </div>
 );
+
+/** The words on the button to the country's cards. */
+const cardsLinkText = (guide: CountryGuide): string => {
+  const destination = findDestination(guide.country);
+  return destination ? cardsName(destination) : `${guide.countryName} cards`;
+};
 
 export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
   <main className="mx-auto max-w-5xl px-4 pt-10 sm:px-6 lg:pt-14">
@@ -170,7 +177,7 @@ export const PeanutGuidePage = ({ guide }: { guide: CountryGuide }) => (
           className="bg-shop-bg text-shop-ink hover:bg-shop-panel focus-visible:outline-shop-on-band mt-6 inline-flex rounded-full px-7 py-4 font-semibold focus-visible:outline-3 focus-visible:outline-offset-4"
           href={productPath(guide.country)}
         >
-          See the {guide.countryName} cards <span aria-hidden="true">→</span>
+          See the {cardsLinkText(guide)} <span aria-hidden="true">→</span>
         </Link>
       </div>
       <div className="mx-auto w-full max-w-52">
