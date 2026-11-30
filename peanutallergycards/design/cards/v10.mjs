@@ -32,7 +32,7 @@ const PEANUT_WORDS = {
 const PEANUT_LABEL = { th: "ถั่วลิสง", ja: "ピーナッツ", en: "PEANUTS" };
 const SIDE_LABEL = { th: "THAI", ja: "JAPANESE", en: "ENGLISH" };
 
-const sign = () => signHtml(RED);
+const sign = signHtml;
 
 const crossMark = `<svg class="mk" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="${RED}"/><path d="M3.7 3.7 8.3 8.3M8.3 3.7 3.7 8.3" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>`;
 const tickMark = `<svg class="mk" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="${GREEN}"/><path d="M3.2 6.3 5.2 8.3 8.9 4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

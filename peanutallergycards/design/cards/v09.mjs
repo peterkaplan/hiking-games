@@ -10,7 +10,7 @@ import { sign as signHtml } from "./sign.mjs";
 
 const RED = "#d21f2b";
 
-const sign = signHtml(RED);
+const sign = signHtml();
 const photos = `<div class="photos"><div class="tile"><img src="${dataUri("peanuts-in-shell.jpg")}" alt="Peanuts in their shells"></div><div class="tile"><img src="${dataUri("peanuts-shelled.jpg")}" alt="Shelled peanuts"></div></div>`;
 
 const warnIcon = `<svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5 22.5 21h-21z" fill="#ffc933" stroke="#1d1d1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v6" stroke="#1d1d1b" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.8" r="1.25" fill="#1d1d1b"/></svg>`;

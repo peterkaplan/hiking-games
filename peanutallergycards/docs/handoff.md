@@ -119,8 +119,8 @@ Needs the owner:
    Still to make from the same design: the print-ready PDF and the phone
    images buyers get, then the local peanut guide and the Apple Wallet
    pass (needs an Apple Developer account). Still open with the owner:
-   the no-peanut sign (their preferred picture has no known licence, so
-   the pictures in git use one we drew) and a Japanese chef card.
+   a Japanese chef card, and a larger copy of their no-peanut sign
+   picture.
 5. **Julia** to approve or rewrite her note in `src/content/story.ts`
    (`approvedByJulia`), and a real photo of her.
 6. Shipping prices and countries, a way to reply as

@@ -5,7 +5,7 @@
  * card; this file loads the real card wording, embeds the pictures and turns
  * the page into a PNG and a real-size PDF.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -61,8 +61,6 @@ export const headParts = (headline) => {
     ? { main: match.groups.main, aside: match.groups.aside }
     : { main: headline, aside: "" };
 };
-
-export const hasAsset = (file) => existsSync(join(here, "assets", file));
 
 /** A picture from ./assets as a data address, so the page needs no files. */
 export const dataUri = (file) => {
@@ -164,8 +162,8 @@ const settle = async (sheet) => {
   });
 };
 
-export const render = async (name, html, folder = "") => {
-  const out = join(here, "renders", folder);
+export const render = async (name, html) => {
+  const out = join(here, "renders");
   await mkdir(out, { recursive: true });
   const browser = await launch();
   const page = await browser.newPage({

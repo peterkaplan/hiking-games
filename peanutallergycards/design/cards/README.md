@@ -7,10 +7,10 @@ and nothing here is a print file.
 ## Draw them
 
 ```bash
-node design/cards/make.mjs 9
+node design/cards/make.mjs 12
 ```
 
-That writes `renders/v09.png` (every card on one sheet) and `renders/v09.pdf`
+That writes `renders/v12.png` (every card on one sheet) and `renders/v12.pdf`
 (the same sheet on Letter paper; printed at 100% the cards are real size,
 85.6 × 54 mm). It needs Playwright with Chromium on the machine and a
 connection for the fonts.
@@ -33,27 +33,16 @@ and `sign.mjs` the no-peanut sign.
 
 ## The pictures
 
-| File                             | What                                            | Where from                                                                                                    | May we sell cards with it?                           |
-| -------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `assets/peanuts-in-shell.jpg`    | Peanuts in their shells (versions 9 to 11 only) | Cut from "ARS peanuts.jpg", Jack Dykinga, USDA Agricultural Research Service, on Wikimedia Commons            | Listed as public domain. Check the page again first. |
-| `assets/peanuts-shelled.jpg`     | Shelled peanuts                                 | Cut from "K7236-3 (8455835573).jpg", USDA, on Wikimedia Commons. The cut has none of the branded packs in it. | Listed as public domain. Check the page again first. |
-| `assets/mortar-with-peanuts.jpg` | A mortar with peanuts (version 11 only)         | Cut from `src/images/mortar.webp`, one of the owner's own illustrations                                       | Yes, it is the owner's.                              |
-| the drawn sign (`sign.mjs`)      | No-peanut sign                                  | Drawn here to match the sign on the owner's laminated card                                                    | Yes, it is ours.                                     |
-| `assets/sign-from-owner.jpg`     | The sign the owner prefers                      | Sent by the owner on 2026-11-28. Source not known; it looks like a stock illustration.                        | **Not until we know its licence.**                   |
+| File                             | What                                            | Where from                                                                                                    | May we sell cards with it?                                       |
+| -------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `assets/peanuts-in-shell.jpg`    | Peanuts in their shells (versions 9 to 11 only) | Cut from "ARS peanuts.jpg", Jack Dykinga, USDA Agricultural Research Service, on Wikimedia Commons            | Listed as public domain. Check the page again first.             |
+| `assets/peanuts-shelled.jpg`     | Shelled peanuts                                 | Cut from "K7236-3 (8455835573).jpg", USDA, on Wikimedia Commons. The cut has none of the branded packs in it. | Listed as public domain. Check the page again first.             |
+| `assets/mortar-with-peanuts.jpg` | A mortar with peanuts (version 11 only)         | Cut from `src/images/mortar.webp`, one of the owner's own illustrations                                       | Yes, it is the owner's.                                          |
+| `assets/no-peanut-sign.jpg`      | The no-peanut sign                              | Supplied by the owner on 2026-11-28                                                                           | Yes: the owner confirmed on 2026-11-30 that it is theirs to use. |
 
-### The owner's sign is not in git
-
-This repository is public, and we don't yet know whether we may publish or
-sell the sign picture the owner chose. So:
-
-- `assets/sign-from-owner.jpg` is ignored by git. Put the file there (as the
-  owner sent it, 588 × 321) and every version uses it.
-- Drawings made with it go to `renders/with-owner-sign/`, also ignored.
-- Without the file, or with `--drawn-sign`, the drawn sign is used. Those are
-  the drawings kept in git.
-
-To settle it: find where the picture came from and buy its licence (then use
-the full-size file), or redraw ours to match it more closely.
+The sign picture is small (588 × 321, the sign itself 287 across). It prints
+fine at card size; a larger copy would look sharper on the phone version.
+`sign.mjs` says how it is cropped.
 
 ## The shop's card pictures
 
@@ -71,10 +60,6 @@ in `src/content/cards/pictures.json`. The site build stops if a fingerprint
 no longer matches the wording, so a picture can't show old text. Run it, and
 commit the pictures, whenever card wording or this design changes (for a
 design change, bump `PICTURE_DESIGN` in `src/content/cards/pictures.ts`).
-
-It draws the sign from `sign.mjs` unless you pass `--owner-sign`. Only
-publish pictures made with `--owner-sign` once the owner's picture is
-licensed.
 
 ## Mock-only Japanese text
 
@@ -96,7 +81,6 @@ draft and that file is deleted.
 
 ## Still to decide
 
-- Which sign goes on what is sold (see above).
 - Bank-card size is what every version assumes. On the chef card that gives
   body text of about 6.5 pt in Thai and 6 pt in English.
 - A Japanese chef card: there is none yet, so Japan's set shows the chef

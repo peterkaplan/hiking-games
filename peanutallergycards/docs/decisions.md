@@ -21,9 +21,9 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   fingerprinted when its pictures are drawn. `contentProblems()` reports a
   mismatch and the build stops. Change the wording, run `npm run cards`,
   commit the pictures.
-- The pictures in git use the sign we drew. The owner's preferred sign is
-  still of unknown source and stays out of the public repository; pictures
-  made with it are only published once it is licensed.
+- The no-peanut sign is the owner's picture. They confirmed on 2026-11-30
+  that it is theirs to use, so it is in the repository and on every card
+  picture, and the sign we had drawn as a stand-in is removed.
 - Japan still has no Japanese chef card, so its set shows the chef card's
   English side beside the Japanese emergency card.
 - Still open: whether a full-size readable card on the page gives too much

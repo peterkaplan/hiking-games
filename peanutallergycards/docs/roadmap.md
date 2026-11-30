@@ -24,7 +24,8 @@ Tick items off as they're done; add new ones as they come up.
 - [ ] Decide the physical card size (e.g. credit card, A6/4×6 postcard) and design the print layout
 - [x] Agree the card design from the mockups in `design/cards/`: the owner chose version 9 with one photo under the sign (version 12), at bank-card size
 - [x] Show the chosen design on the product pages, as pictures drawn from the card wording (`npm run cards`)
-- [ ] Settle the no-peanut sign: license the owner's picture or keep the drawn one
+- [x] Settle the no-peanut sign: the owner confirmed their picture is theirs to use
+- [ ] Get a larger copy of the no-peanut sign picture from the owner (the one we have is 287 px across)
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images
 - [x] Homepage and destination buy page (`/thailand`, `/japan`): card viewer, format picker, FAQ
 - [ ] Set real prices in `src/content/pricing.ts` (currently placeholders: $8 digital, $18 printed)

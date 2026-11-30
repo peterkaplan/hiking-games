@@ -14,10 +14,6 @@
  * fingerprint is out of date, so run this and commit the pictures whenever
  * card wording or the design changes.
  *
- * The no-peanut sign is the one drawn in sign.mjs. `--owner-sign` uses the
- * owner's picture instead (assets/sign-from-owner.jpg): only for pictures
- * that will be published once its licence is settled. See README.md.
- *
  * Needs Playwright with Chromium, and a connection for the fonts.
  */
 import { readFile, writeFile } from "node:fs/promises";
@@ -25,18 +21,18 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { loadContent, page, shoot } from "./lib.mjs";
+import {
+  chefFace,
+  css,
+  emergencyFace,
+  phoneChef,
+  phoneEmergency,
+} from "./v12.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const IMAGES = join(root, "src/images");
 const FINGERPRINTS = join(root, "src/content/cards/pictures.json");
 const PICTURE_MAP = join(root, "src/components/shop/card-pictures.ts");
-
-// sign.mjs chooses the sign when it is first loaded, from the command line.
-if (!process.argv.includes("--owner-sign")) {
-  process.argv.push("--drawn-sign");
-}
-const { chefFace, css, emergencyFace, phoneChef, phoneEmergency } =
-  await import("./v12.mjs");
 
 /** One card alone on a see-through page: no shadow, no phone frame. */
 const alone = `

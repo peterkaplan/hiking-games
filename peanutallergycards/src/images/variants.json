@@ -1,6 +1,6 @@
 {
   "card-japan-chef-back": {
-    "hash": "df13169c90",
+    "hash": "973b62100b",
     "widths": [
       320,
       480,
@@ -11,7 +11,7 @@
     ]
   },
   "card-japan-emergency-back": {
-    "hash": "466aae8c58",
+    "hash": "162a6d15ec",
     "widths": [
       320,
       480,
@@ -22,7 +22,7 @@
     ]
   },
   "card-japan-emergency-front": {
-    "hash": "b8cd05b96e",
+    "hash": "82ae33c6e5",
     "widths": [
       320,
       480,
@@ -33,7 +33,7 @@
     ]
   },
   "card-japan-phone": {
-    "hash": "95345a5bdb",
+    "hash": "e7592f4223",
     "widths": [
       320,
       480,
@@ -43,7 +43,7 @@
     ]
   },
   "card-thailand-chef-back": {
-    "hash": "df13169c90",
+    "hash": "973b62100b",
     "widths": [
       320,
       480,
@@ -54,7 +54,7 @@
     ]
   },
   "card-thailand-chef-front": {
-    "hash": "da5337246d",
+    "hash": "1938b466fb",
     "widths": [
       320,
       480,
@@ -65,7 +65,7 @@
     ]
   },
   "card-thailand-emergency-back": {
-    "hash": "0585335de5",
+    "hash": "0045c0c7cb",
     "widths": [
       320,
       480,
@@ -76,7 +76,7 @@
     ]
   },
   "card-thailand-emergency-front": {
-    "hash": "cd19eb2cda",
+    "hash": "eef6398f7f",
     "widths": [
       320,
       480,
@@ -87,7 +87,7 @@
     ]
   },
   "card-thailand-phone": {
-    "hash": "f7c5a378cd",
+    "hash": "fd2eb612d3",
     "widths": [
       320,
       480,
