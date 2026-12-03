@@ -24,7 +24,7 @@ const pages: readonly (readonly [path: string, changed: string])[] = [
   ["/does-ramen-have-peanuts", "2026-11-30"],
   ["/equal-eats-alternative", "2026-11-30"],
   ["/shipping", "2026-11-24"],
-  ["/privacy", "2026-11-25"],
+  ["/privacy", "2026-12-03"],
   ["/terms", "2026-11-24"],
 ];
 

@@ -109,6 +109,8 @@ Tick items off as they're done; add new ones as they come up.
 - [x] PostHog for how the shop is used: page views, clicks and shop events (2026-11-25)
 - [x] PostHog cookies, with a yes/no banner for UK and European visitors and "Cookie settings" in the footer (2026-11-25)
 - [ ] PostHog: owner to switch on "cookieless server hash mode" in the project settings (events are thrown away until then) and, ideally, "discard client IP data"
+- [x] PostHog session recordings, only for visitors whose cookie answer is yes; typed text and the email forms left out (2026-12-03)
+- [ ] PostHog recordings: owner to check how long the plan keeps a recording, so the privacy page can say
 - [ ] PostHog: build a funnel (product page, add to cart, Checkout press) and a dashboard once a week of data is in
 - [ ] Launch, and post in relevant Reddit communities (e.g. Japan travel, food allergies)
 

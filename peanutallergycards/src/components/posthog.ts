@@ -1,6 +1,11 @@
 import type { PostHog } from "posthog-js";
 import { useSyncExternalStore } from "react";
-import { POSTHOG_HOST, POSTHOG_KEY, POSTHOG_ON } from "@/content/analytics";
+import {
+  POSTHOG_HOST,
+  POSTHOG_KEY,
+  POSTHOG_ON,
+  RECORD_SESSIONS,
+} from "@/content/analytics";
 
 /*
  * PostHog, loaded late, with cookies only where they are allowed.
@@ -20,10 +25,17 @@ import { POSTHOG_HOST, POSTHOG_KEY, POSTHOG_ON } from "@/content/analytics";
  * Cookie-free events are thrown away unless cookieless mode is also on in
  * the PostHog project's settings. Keep it on.
  *
- * No session recordings, surveys or chat, and no extra scripts fetched from
- * PostHog. Never send anything that says who a person is: no email
- * addresses, no names. Keep the privacy page (src/content/privacy.ts) in
- * step with what is sent here.
+ * Recordings: a visit is recorded (the pages, scrolling, clicks) only while
+ * the visitor's cookie answer is yes. So everyone outside the UK and Europe
+ * is recorded unless they say no, and visitors in the UK and Europe only
+ * after they say yes. Anything typed into a form is replaced with stars in
+ * the browser, and what forms send is never recorded. The recorder is our
+ * own copy from the posthog-js package, fetched only when it is needed.
+ *
+ * No surveys or chat, and no scripts fetched from PostHog. Never send
+ * anything that says who a person is: no email addresses, no names. Keep
+ * the privacy page (src/content/privacy.ts) and the cookie question
+ * (src/components/shop/cookie-banner.tsx) in step with what is sent here.
  */
 
 /** Every shop event we send by name. Page views and clicks are automatic. */
@@ -101,6 +113,33 @@ const mustAskFirst = async (): Promise<boolean> => {
   }
 };
 
+/**
+ * Starts recording the visit, if the visitor's cookie answer is yes.
+ * Fetches the recorder first: our own copy, so nothing is loaded from
+ * PostHog and the security rules in public/_headers stay as they are.
+ */
+const record = async (posthog: PostHog | null) => {
+  const saidYes = () => posthog?.get_explicit_consent_status() === "granted";
+  if (!(RECORD_SESSIONS && posthog && saidYes())) {
+    return;
+  }
+  try {
+    await import("posthog-js/dist/posthog-recorder");
+    // The answer may have changed while the recorder was on its way.
+    if (saidYes()) {
+      posthog.startSessionRecording();
+    }
+  } catch {
+    // No recorder, no recording. Counting carries on without it.
+  }
+};
+
+const recordQuietly = (posthog: PostHog | null) => {
+  record(posthog).catch(() => {
+    // Already handled inside; nothing to do here.
+  });
+};
+
 let client: Promise<PostHog | null> | null = null;
 
 const start = async (): Promise<PostHog | null> => {
@@ -120,8 +159,17 @@ const start = async (): Promise<PostHog | null> => {
       disable_conversations: true,
       disable_external_dependency_loading: true,
       disable_product_tours: true,
+      // Off here; record() switches it on once there is a yes.
       disable_session_recording: true,
       disable_surveys: true,
+      enable_recording_console_log: false,
+      session_recording: {
+        // Typed text becomes stars before it leaves the browser.
+        maskAllInputs: true,
+        // Never what a form sends: that is where an email address would be.
+        recordBody: false,
+        recordHeaders: false,
+      },
     });
     if (posthog.get_explicit_consent_status() === "pending") {
       if (askFirst) {
@@ -133,6 +181,7 @@ const start = async (): Promise<PostHog | null> => {
         posthog.opt_in_capturing({ captureEventName: false });
       }
     }
+    recordQuietly(posthog);
     return posthog;
   } catch {
     // Blocked or offline: the shop works the same without it.
@@ -170,12 +219,18 @@ export const capture = (
 
 export const acceptCookies = () => {
   setQuestion({ choice: "granted", showing: "hidden" });
-  withPostHog((posthog) => posthog?.opt_in_capturing());
+  withPostHog((posthog) => {
+    posthog?.opt_in_capturing();
+    recordQuietly(posthog);
+  });
 };
 
 export const rejectCookies = () => {
   setQuestion({ choice: "denied", showing: "hidden" });
-  withPostHog((posthog) => posthog?.opt_out_capturing());
+  withPostHog((posthog) => {
+    posthog?.stopSessionRecording();
+    posthog?.opt_out_capturing();
+  });
 };
 
 export const closeCookieQuestion = () => {

@@ -4,6 +4,44 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-12-03: PostHog session recordings, only after a yes
+
+- The owner asked why PostHog showed no recordings, then said to switch
+  them on. They had been off in the site's code since 2026-11-25; the
+  PostHog project itself already had them enabled.
+- A visit is recorded only while the visitor's cookie answer is yes. So
+  everyone outside the UK and Europe is recorded unless they say no with
+  "Cookie settings", and visitors in the UK and Europe only after they
+  press yes on the banner. The banner now says a yes also records the
+  visit, and its status line reads "Cookies and recording are on / off".
+- What a recording holds: the pages as shown, scrolling, clicks, pointer
+  movement. Not held: the two email forms (already marked `ph-no-capture`,
+  so they are replaced by an empty box), anything typed anywhere else
+  (replaced with stars in the browser), what forms send, and the browser's
+  console. Checked in a real browser on 2026-12-03: an email typed into
+  the sign-up form appears nowhere in what is uploaded.
+- The recorder (about 70 KB compressed) is our own copy from the
+  `posthog-js` package, fetched only once there is a yes, so nothing is
+  loaded from PostHog and the security rules did not need loosening. No
+  rule was broken in testing, so `worker-src` was not added.
+- Font files now send `Access-Control-Allow-Origin: *`. A replay is drawn
+  on PostHog's address and a browser will not lend fonts to another
+  address without it. All three fonts are open-licence Google Fonts.
+- The privacy page has a new paragraph on recordings, and its search
+  description no longer says "no tracking cookies" (it has set a PostHog
+  cookie since 2026-11-25).
+- One switch, `RECORD_SESSIONS` in `src/content/analytics.ts`, turns the
+  recordings, the banner's wording and the privacy paragraph off together.
+- Not known: how long PostHog keeps a recording on the owner's plan, so
+  the privacy page doesn't give a figure. Add it once the owner has
+  checked (PostHog, Settings, Session replay).
+- Found while testing and fixed: on a destination page the sticky buy bar
+  stayed up at the bottom of the page and covered the footer's last line,
+  which holds the disclaimer and "Cookie settings". It now slides away
+  when the footer comes into view.
+
+---
+
 ## 2026-12-03: A Thai cooking class journal and two recipes
 
 - The owner sent three photos from Thailand and asked for a post about

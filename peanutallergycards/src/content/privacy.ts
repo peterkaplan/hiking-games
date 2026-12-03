@@ -7,10 +7,10 @@
  * takes payments.
  */
 
-import { POSTHOG_ON } from "./analytics";
+import { POSTHOG_ON, RECORD_SESSIONS } from "./analytics";
 import { CONTACT_EMAIL } from "./contact";
 
-export const LAST_UPDATED = "25 November 2026";
+export const LAST_UPDATED = "3 December 2026";
 
 export interface PrivacySection {
   heading: string;
@@ -19,13 +19,31 @@ export interface PrivacySection {
   paragraphs: readonly string[];
 }
 
+/**
+ * Only shown while recordings are switched on (src/content/analytics.ts).
+ * What is and isn't recorded is set in src/components/posthog.ts; the email
+ * forms are left out by their "ph-no-capture" class.
+ */
+const recordings = {
+  what: RECORD_SESSIONS
+    ? [
+        "PostHog also records visits, so we can play one back and see where the shop is confusing. A recording shows the pages as you saw them, where you scrolled and what you clicked. The email forms are blanked out, and anything you type is replaced with stars before it leaves your browser.",
+      ]
+    : [],
+  untilYes: RECORD_SESSIONS
+    ? "PostHog sets no cookies, saves nothing on your device and makes no recording."
+    : "PostHog sets no cookies and saves nothing on your device.",
+  sayingNo: RECORD_SESSIONS ? " Saying no there stops the recordings too." : "",
+} as const;
+
 /** Only shown while PostHog is switched on (src/content/analytics.ts). */
 const postHogCounting: readonly string[] = POSTHOG_ON
   ? [
       "We also use PostHog to see how the shop is used: which pages are opened, which buttons are pressed, and when something is added to a cart or removed from it. We never send it your email address or anything you type.",
+      ...recordings.what,
       "PostHog sets a cookie so it can tell when the same visitor comes back. The cookie holds a random code, not your name, and lasts a year.",
-      "If you're in the UK or Europe, we ask before setting it. Until you say yes, or if you say no, PostHog sets no cookies and saves nothing on your device. It counts your visit with a scrambled code made from your IP address and browser type, which changes every day and can't be turned back into either.",
-      'You can change your answer at any time with "Cookie settings" at the bottom of every page.',
+      `If you're in the UK or Europe, we ask first. Until you say yes, or if you say no, ${recordings.untilYes} It counts your visit with a scrambled code made from your IP address and browser type, which changes every day and can't be turned back into either.`,
+      `You can change your answer at any time with "Cookie settings" at the bottom of every page.${recordings.sayingNo}`,
     ]
   : [];
 

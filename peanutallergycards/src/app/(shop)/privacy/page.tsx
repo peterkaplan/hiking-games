@@ -6,7 +6,7 @@ import { pageMetadata } from "@/content/seo";
 export const metadata: Metadata = pageMetadata({
   title: "Privacy policy",
   description:
-    "What Peanut Allergy Cards collects, why, and how to have it removed. No tracking cookies, no ad trackers.",
+    "What Peanut Allergy Cards collects, why, and how to have it removed. No ads, no ad trackers, and nothing is sold.",
   path: "/privacy",
 });
 

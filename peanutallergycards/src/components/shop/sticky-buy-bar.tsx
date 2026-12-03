@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 
 /**
  * A bar that slides up once the main buy button has scrolled out of view,
- * so the price and a way back to it are always at hand.
+ * so the price and a way back to it are always at hand. It slides away
+ * again at the footer: left up, it covers the footer's last line, which
+ * holds the disclaimer and "Cookie settings".
  */
 export const StickyBuyBar = ({
   buyButtonId,
@@ -18,17 +20,29 @@ export const StickyBuyBar = ({
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const target = document.querySelector(`#${buyButtonId}`);
-    if (!target) {
+    const button = document.querySelector(`#${buyButtonId}`);
+    if (!button) {
       return;
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry) {
-        // Show only after the button has scrolled up past the viewport.
-        setVisible(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    const footer = document.querySelector("footer");
+    let pastButton = false;
+    let atFooter = false;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === button) {
+          // Only after the button has scrolled up past the viewport.
+          pastButton =
+            !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        } else {
+          atFooter = entry.isIntersecting;
+        }
       }
+      setVisible(pastButton && !atFooter);
     });
-    observer.observe(target);
+    observer.observe(button);
+    if (footer) {
+      observer.observe(footer);
+    }
     return () => observer.disconnect();
   }, [buyButtonId]);
 

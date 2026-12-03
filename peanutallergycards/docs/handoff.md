@@ -208,6 +208,14 @@ Unanswered questions to the owner:
   visitor's first tap or scroll, or five seconds after load, so its page
   views read a little lower than Cloudflare's. The key and region
   are in `src/content/analytics.ts`; the hosts are also in `public/_headers`.
+- Session recordings (since 2026-12-03): a visit is recorded only while
+  the visitor's cookie answer is yes, so UK and European visitors are
+  recorded only after pressing yes. Typed text and the email forms are
+  never in a recording. Two switches, both needed: `RECORD_SESSIONS` in
+  `src/content/analytics.ts`, and session replay in the PostHog project's
+  settings. PostHog holds a recording until the visitor first scrolls or
+  moves, so a visit with no movement leaves none. If the privacy page or
+  the cookie banner is reworded, keep what they say about recordings true.
 - Visitor numbers: Cloudflare dashboard, Analytics & Logs, Web Analytics.
   The snippet is `src/components/web-analytics.tsx`.
 - Alerts (Cloudflare dashboard, Notifications): spend of $1 or more, spend of
@@ -234,8 +242,10 @@ Unanswered questions to the owner:
 - `ADMIN_PASSWORD` is set on the Worker (seen in its bindings on
   2026-11-30), so `/admin/subscribers` and `/admin/events` open with it.
   A hand deploy keeps it only if it passes `keep_bindings: ["secret_text"]`.
-- Last deployed 2026-12-03 (the cooking class journal and the two recipes;
-  187 changed files uploaded, and the changed addresses sent to IndexNow).
+- Last deployed 2026-12-03, twice: the cooking class journal and the two
+  recipes (187 changed files uploaded, and the changed addresses sent to
+  IndexNow), then session recordings. `public/_headers` changed in the
+  second one, so the copy typed into the hand deploy changed with it.
 - Deployed by hand on 2026-11-30: the cards as pictures, the SEO
   fixes and the two question pages. What changed in the method, for the
   next hand deploy:

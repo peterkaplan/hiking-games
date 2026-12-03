@@ -9,15 +9,30 @@ import {
   rejectCookies,
   useCookieQuestion,
 } from "@/components/posthog";
+import { RECORD_SESSIONS } from "@/content/analytics";
 
 const choiceButton =
   "inline-flex flex-1 items-center justify-center rounded-full border-2 border-shop-ink bg-shop-panel px-5 py-2.5 font-semibold transition hover:bg-shop-ink hover:text-shop-bg sm:flex-none";
 
-const answers = {
-  granted: "Cookies are on.",
-  denied: "Cookies are off.",
-  pending: "",
-} as const;
+/**
+ * A yes also switches on recordings of the visit while RECORD_SESSIONS is
+ * true, so the question has to say so.
+ */
+const answers = RECORD_SESSIONS
+  ? ({
+      granted: "Cookies and recording are on.",
+      denied: "Cookies and recording are off.",
+      pending: "",
+    } as const)
+  : ({
+      granted: "Cookies are on.",
+      denied: "Cookies are off.",
+      pending: "",
+    } as const);
+
+const explanation = RECORD_SESSIONS
+  ? "They tell us when someone comes back. If you say yes, we also record your visit (the pages, scrolling and clicks, never what you type), so we can see what helps people choose a card. No ads, and nothing is sold."
+  : "They tell us when someone comes back, so we can see what helps people choose a card. No ads, and nothing is sold.";
 
 /**
  * The cookie question. Shown unprompted only to visitors in the UK and
@@ -50,8 +65,7 @@ export const CookieBanner = () => {
         Can we use cookies?
       </h2>
       <p className="mt-1">
-        They tell us when someone comes back, so we can see what helps people
-        choose a card. No ads, and nothing is sold.{" "}
+        {explanation}{" "}
         <Link className="underline underline-offset-4" href="/privacy">
           Privacy policy
         </Link>

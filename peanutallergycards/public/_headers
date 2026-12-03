@@ -5,7 +5,8 @@
 # script-src and style-src need 'unsafe-inline' because Next.js writes the
 # page data into inline <script> tags. Add Stripe's hosts here when checkout
 # is built. The two posthog.com hosts are where PostHog sends events and
-# reads its settings (src/content/analytics.ts).
+# recordings and reads its settings (src/content/analytics.ts). The
+# recorder itself is served from this site, so script-src stays as it is.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -20,6 +21,13 @@
 
 /img/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The fonts. A recorded visit is played back inside PostHog, on PostHog's
+# own address, and a browser only lends fonts to another address when this
+# header says it may. Without it a replay shows the wrong typefaces. All
+# three fonts are open-licence Google Fonts.
+/_next/static/media/*.woff2
+  Access-Control-Allow-Origin: *
 
 # Flags keep the same name when the artwork changes: a day is enough.
 /flags/*
