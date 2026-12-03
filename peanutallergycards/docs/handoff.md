@@ -214,8 +214,9 @@ Unanswered questions to the owner:
   never in a recording. Two switches, both needed: `RECORD_SESSIONS` in
   `src/content/analytics.ts`, and session replay in the PostHog project's
   settings. PostHog holds a recording until the visitor first scrolls or
-  moves, so a visit with no movement leaves none. If the privacy page or
-  the cookie banner is reworded, keep what they say about recordings true.
+  moves, so a visit with no movement leaves none. The cookie banner only
+  asks "Can we use cookies?" (the owner's wording); what a yes switches on
+  is on the privacy page, so keep that page true if anything changes.
 - Visitor numbers: Cloudflare dashboard, Analytics & Logs, Web Analytics.
   The snippet is `src/components/web-analytics.tsx`.
 - Alerts (Cloudflare dashboard, Notifications): spend of $1 or more, spend of
@@ -242,9 +243,10 @@ Unanswered questions to the owner:
 - `ADMIN_PASSWORD` is set on the Worker (seen in its bindings on
   2026-11-30), so `/admin/subscribers` and `/admin/events` open with it.
   A hand deploy keeps it only if it passes `keep_bindings: ["secret_text"]`.
-- Last deployed 2026-12-03, twice: the cooking class journal and the two
+- Last deployed 2026-12-03, three times: the cooking class journal and the two
   recipes (187 changed files uploaded, and the changed addresses sent to
-  IndexNow), then session recordings. `public/_headers` changed in the
+  IndexNow), then session recordings, then the shorter cookie banner.
+  `public/_headers` changed in the
   second one, so the copy typed into the hand deploy changed with it.
 - Deployed by hand on 2026-11-30: the cards as pictures, the SEO
   fixes and the two question pages. What changed in the method, for the

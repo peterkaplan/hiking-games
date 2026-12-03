@@ -34,8 +34,8 @@ import {
  *
  * No surveys or chat, and no scripts fetched from PostHog. Never send
  * anything that says who a person is: no email addresses, no names. Keep
- * the privacy page (src/content/privacy.ts) and the cookie question
- * (src/components/shop/cookie-banner.tsx) in step with what is sent here.
+ * the privacy page (src/content/privacy.ts) in step with what is sent
+ * here: the cookie question only links to it.
  */
 
 /** Every shop event we send by name. Page views and clicks are automatic. */

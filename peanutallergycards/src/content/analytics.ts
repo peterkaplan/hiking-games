@@ -27,7 +27,7 @@ export const POSTHOG_ON = POSTHOG_KEY !== "";
  * Session recordings: PostHog replays a visit as the visitor saw it (the
  * pages, scrolling, clicks). Only for visitors whose cookie answer is yes
  * (src/components/posthog.ts), and never what they type. The privacy page
- * and the cookie question only mention recordings while this is true.
+ * only mentions recordings while this is true.
  *
  * Recording must also be switched on in the PostHog project (Settings >
  * Session replay). Either switch off means no recordings.

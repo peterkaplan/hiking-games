@@ -9,36 +9,25 @@ import {
   rejectCookies,
   useCookieQuestion,
 } from "@/components/posthog";
-import { RECORD_SESSIONS } from "@/content/analytics";
 
 const choiceButton =
   "inline-flex flex-1 items-center justify-center rounded-full border-2 border-shop-ink bg-shop-panel px-5 py-2.5 font-semibold transition hover:bg-shop-ink hover:text-shop-bg sm:flex-none";
 
-/**
- * A yes also switches on recordings of the visit while RECORD_SESSIONS is
- * true, so the question has to say so.
- */
-const answers = RECORD_SESSIONS
-  ? ({
-      granted: "Cookies and recording are on.",
-      denied: "Cookies and recording are off.",
-      pending: "",
-    } as const)
-  : ({
-      granted: "Cookies are on.",
-      denied: "Cookies are off.",
-      pending: "",
-    } as const);
-
-const explanation = RECORD_SESSIONS
-  ? "They tell us when someone comes back. If you say yes, we also record your visit (the pages, scrolling and clicks, never what you type), so we can see what helps people choose a card. No ads, and nothing is sold."
-  : "They tell us when someone comes back, so we can see what helps people choose a card. No ads, and nothing is sold.";
+const answers = {
+  granted: "Cookies are on.",
+  denied: "Cookies are off.",
+  pending: "",
+} as const;
 
 /**
  * The cookie question. Shown unprompted only to visitors in the UK and
  * Europe (see src/components/posthog.ts), and to anyone who presses
  * "Cookie settings" in the footer. Yes and no are the same size: saying no
  * must be as easy as saying yes. It doesn't block the page.
+ *
+ * The owner wants it to ask the question and nothing more (2026-12-03).
+ * What a yes switches on, recordings included, is on the privacy page, so
+ * keep the link to it.
  */
 export const CookieBanner = () => {
   const { choice, showing } = useCookieQuestion();
@@ -65,7 +54,6 @@ export const CookieBanner = () => {
         Can we use cookies?
       </h2>
       <p className="mt-1">
-        {explanation}{" "}
         <Link className="underline underline-offset-4" href="/privacy">
           Privacy policy
         </Link>

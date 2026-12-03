@@ -12,8 +12,14 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 - A visit is recorded only while the visitor's cookie answer is yes. So
   everyone outside the UK and Europe is recorded unless they say no with
   "Cookie settings", and visitors in the UK and Europe only after they
-  press yes on the banner. The banner now says a yes also records the
-  visit, and its status line reads "Cookies and recording are on / off".
+  press yes on the banner.
+- The banner asks "Can we use cookies?" and links to the privacy policy,
+  nothing more. A first version also said that a yes records the visit;
+  the owner found it too much the same day and asked for the question
+  alone. So the privacy page is the only place that says a yes switches
+  recording on. If that ever needs to be stricter for UK and European
+  visitors, the simple fix is not to record them at all (skip `record()`
+  when `/api/region` says to ask first).
 - What a recording holds: the pages as shown, scrolling, clicks, pointer
   movement. Not held: the two email forms (already marked `ph-no-capture`,
   so they are replaced by an empty box), anything typed anywhere else
