@@ -234,7 +234,9 @@ Unanswered questions to the owner:
 - `ADMIN_PASSWORD` is set on the Worker (seen in its bindings on
   2026-11-30), so `/admin/subscribers` and `/admin/events` open with it.
   A hand deploy keeps it only if it passes `keep_bindings: ["secret_text"]`.
-- Deployed by hand again on 2026-11-30: the cards as pictures, the SEO
+- Last deployed 2026-12-03 (the cooking class journal and the two recipes;
+  187 changed files uploaded, and the changed addresses sent to IndexNow).
+- Deployed by hand on 2026-11-30: the cards as pictures, the SEO
   fixes and the two question pages. What changed in the method, for the
   next hand deploy:
   - The file list is sent in a short form, about 9 KB instead of 25 KB:
