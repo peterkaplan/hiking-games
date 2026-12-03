@@ -6,12 +6,16 @@
  * without peanuts. They sent three photos: the finished pad thai, the
  * ingredients laid out, and pandan parcels frying in a wok. Everything the
  * journal says comes from that sentence or from what the photos show.
- * Not known, so not said: where the class was, the school's name, and how
- * the school handled the allergy. Add them when the owners say.
+ * Later the same day the owner added: the class was at the Ritz-Carlton's
+ * Phulay Bay, and they showed the card. (The hotel's full name is "Phulay
+ * Bay, a Ritz-Carlton Reserve"; it is in Krabi.)
+ * Still not known, so not said: who read the card, what they said back,
+ * and whether Julia had her own wok and oil. Add them when the owners say.
+ * We have no connection to the hotel, and the page says so.
  *
  * The recipes were written by us at the owner's request ("make up recipes
  * for these, peanut-free version"). They are standard versions of the two
- * dishes with no peanuts in them. They are not the school's recipes and
+ * dishes with no peanuts in them. They are not the hotel's recipes and
  * nobody has cooked them from this page yet, so the page calls them "our
  * version" and never says they were tested or taught. Their author in the
  * page data is the site, not Julia.
@@ -25,6 +29,14 @@ import type { FaqItem } from "./faq";
 
 /** When the class was. */
 export const CLASS_WHEN = "November 2026";
+
+/** Where the class was, as the owner told us. */
+export const classPlace = {
+  name: "Phulay Bay, a Ritz-Carlton Reserve",
+  short: "Phulay Bay",
+  town: "Krabi",
+  country: "Thailand",
+} as const;
 
 export const PUBLISHED = "2026-12-03";
 export const UPDATED = "2026-12-03";
@@ -44,12 +56,12 @@ export interface ClassPhoto {
 export const classTitle = "We took a Thai cooking class with a peanut allergy";
 
 export const classDescription =
-  "A Thai cooking class with a peanut allergy: we made pad thai and pandan chicken without peanuts. Photos, what to ask a cooking school, and both recipes.";
+  "A Thai cooking class with a peanut allergy, at Phulay Bay in Krabi. We showed our chef card and made pad thai and pandan chicken with no peanuts.";
 
 /** The first lines. The second paragraph must stay. */
 export const classOpening: readonly string[] = [
-  "In Thailand in November 2026 we took a cooking class. Julia has had a peanut allergy her whole life. We cooked two dishes, pad thai and pandan chicken, and both were made without peanuts.",
-  "Quick note before the food: this was one class on one day. A cooking school is a kitchen like any other. Ask before you book, and ask again when you arrive.",
+  "In November 2026 we took a cooking class at Phulay Bay, a Ritz-Carlton Reserve, in Krabi, Thailand. Julia has had a peanut allergy her whole life, so we showed her Thai chef card. We cooked pad thai and pandan chicken, and both were made without peanuts.",
+  "Quick note before the food: this was one class on one day, and a hotel kitchen is a kitchen like any other. Bring your own card, ask before you book, and ask again when you arrive.",
 ];
 
 export interface ClassMoment {
@@ -115,7 +127,7 @@ export const classMoments: readonly ClassMoment[] = [
 export const classQuestions = {
   heading: "What to ask a cooking school",
   intro:
-    "Send these before you book, and ask them again on the day. Show the teacher your chef card when you arrive, the same as in a restaurant.",
+    "Send these before you book, and ask them again on the day. We showed our chef card at the class, the same as we do in a restaurant.",
   questions: [
     "Do you use peanuts in the class, and in which dishes?",
     "Can my dishes be made without them?",
@@ -129,7 +141,12 @@ export const classFaq: readonly FaqItem[] = [
   {
     question: "Can you take a Thai cooking class with a peanut allergy?",
     answer:
-      "We did, in November 2026, and cooked pad thai and pandan chicken without peanuts. That was one class on one day. Ask the school before you book, and again when you arrive.",
+      "We did, in November 2026, at Phulay Bay in Krabi. We showed our Thai chef card and cooked pad thai and pandan chicken without peanuts. That was one class on one day. Ask the school before you book, and again when you arrive.",
+  },
+  {
+    question: "Where was the cooking class?",
+    answer:
+      "At Phulay Bay, a Ritz-Carlton Reserve, in Krabi, Thailand, in November 2026. We have no connection to the hotel and can only speak for the class we took.",
   },
   {
     question: "What should I ask a Thai cooking school about peanuts?",
@@ -207,7 +224,7 @@ export const padThai: Recipe = {
   metaDescription:
     "Pad thai with no peanuts: rice noodles, chicken, tofu and egg in a tamarind sauce. Our version of the one we cooked in a Thai cooking class. Serves 2.",
   intro:
-    "Pad thai doesn't need peanuts. In Thailand they go on top or at the side of the plate, so you can leave them off and cook it the same way. This is our version of the one we made in a cooking class in Thailand: rice noodles, chicken, tofu and egg in a tamarind sauce.",
+    "Pad thai doesn't need peanuts. In Thailand they go on top or at the side of the plate, so you can leave them off and cook it the same way. This is our version of the one we made in a cooking class in Krabi, Thailand: rice noodles, chicken, tofu and egg in a tamarind sauce.",
   category: "Main course",
   cardLine: "serves 2",
   keywords: [
@@ -227,7 +244,7 @@ export const padThai: Recipe = {
   photo: {
     id: "pad-thai",
     alt: "Pad thai without peanuts: rice noodles with chicken, tofu, egg, bean sprouts and garlic chives, and a squeezed lime at the side",
-    caption: "The pad thai we made in class, Thailand, November 2026",
+    caption: "The pad thai we made in class, Krabi, November 2026",
   },
   images: [
     "/recipes/pad-thai-without-peanuts-1x1.jpg",
@@ -368,7 +385,7 @@ export const pandanChicken: Recipe = {
   photo: {
     id: "pandan-wok",
     alt: "Chicken tied in green pandan leaves, frying in oil in a wok",
-    caption: "Pandan chicken in the wok at our class, Thailand, November 2026",
+    caption: "Pandan chicken in the wok at our class, Krabi, November 2026",
   },
   images: [
     "/recipes/pandan-chicken-1x1.jpg",

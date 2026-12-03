@@ -24,6 +24,7 @@ import {
   classFaq,
   classMoments,
   classOpening,
+  classPlace,
   classQuestions,
   classTitle,
   PUBLISHED,
@@ -32,17 +33,19 @@ import {
 } from "@/content/thai-cooking-class";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Thai Cooking Class With a Peanut Allergy: What We Made",
+  title: "A Thai Cooking Class in Krabi With a Peanut Allergy",
   titleIsComplete: true,
   description: classDescription,
   path: CLASS_PATH,
   shareTitle: classTitle,
   shareDescription:
-    "Pad thai and pandan chicken, both made without peanuts. What to ask a cooking school, and both recipes.",
+    "We showed the card, then cooked pad thai and pandan chicken without peanuts. What to ask a cooking school, and both recipes.",
   shareImage: THAI_CLASS_SHARE_IMAGE,
 });
 
 const thailand = findDestination("thailand");
+
+const mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${classPlace.name} ${classPlace.town}`)}`;
 
 const textLink = "font-semibold underline decoration-2 underline-offset-4";
 
@@ -132,7 +135,9 @@ const ThaiCookingClassPage = () => (
         faqData(classFaq),
       ]}
     />
-    <Eyebrow>A food journal · Thailand, {CLASS_WHEN}</Eyebrow>
+    <Eyebrow>
+      A food journal · {classPlace.town}, {classPlace.country}, {CLASS_WHEN}
+    </Eyebrow>
     <h1 className="mt-3 max-w-4xl font-serif text-5xl leading-[1.05] tracking-tight sm:text-7xl">
       {classTitle}
     </h1>
@@ -148,6 +153,20 @@ const ThaiCookingClassPage = () => (
       </Link>
       , {guideAuthor.about}. Updated{" "}
       <time dateTime={UPDATED}>{longDate.format(new Date(UPDATED))}</time>.
+    </p>
+    <p className="mt-3 max-w-2xl text-base">
+      {classPlace.name}, {classPlace.town}.{" "}
+      <a
+        className={textLink}
+        href={mapLink}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        Find it on a map
+        <span className="sr-only">
+          : {classPlace.name} (opens in a new tab)
+        </span>
+      </a>
     </p>
 
     <div className="mt-14 space-y-12">
@@ -170,7 +189,7 @@ const ThaiCookingClassPage = () => (
       </h2>
       <p className="mt-4 max-w-2xl">
         Our versions of the two dishes, with no peanuts in either. They are our
-        recipes, not the school&apos;s.
+        recipes, not the hotel&apos;s.
       </p>
       <ul className="mt-8 grid gap-6 md:grid-cols-2">
         {recipes.map((recipe) => (
@@ -229,11 +248,13 @@ const ThaiCookingClassPage = () => (
           className="font-serif text-4xl tracking-tight sm:text-5xl"
           id="card-heading"
         >
-          Going to Thailand?
+          The card we showed.
         </h2>
         <p className="mt-4 max-w-2xl">
-          Our Thailand set has a chef card that asks the kitchen for a clear yes
-          or no, in Thai, and an emergency card with the ambulance number.
+          We showed Julia&apos;s Thai chef card at the class. It tells the
+          kitchen what she can&apos;t eat, in Thai, and asks if they can cook
+          for her. Our Thailand set has it, with an emergency card that gives
+          the ambulance number.
         </p>
         <Link
           className={`${buttonPrimary} mt-8`}

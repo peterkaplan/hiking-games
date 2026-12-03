@@ -41,7 +41,8 @@ Tick items off as they're done; add new ones as they come up.
 - [x] Real photos from Thailand: the pad thai from the cooking class is on the Thai dishes page and the Thailand guide
 - [x] Thai cooking class journal and two recipes (pad thai without peanuts, pandan chicken)
 - [ ] Owners to cook both recipes once and say what to change; then Julia's name can go on them
-- [ ] Ask the owners where the cooking class was, the school's name (if they want it named) and how it handled the allergy, and add that to the journal
+- [x] Where the cooking class was (Phulay Bay, Krabi) and that the card was shown: on the journal page
+- [ ] Ask the owners who read the card at the class, what they said, and whether Julia had her own wok and oil; add it to the journal
 - [ ] Julia to read the cooking class journal, which carries her name
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images
 - [x] Homepage and destination buy page (`/thailand`, `/japan`): card viewer, format picker, FAQ

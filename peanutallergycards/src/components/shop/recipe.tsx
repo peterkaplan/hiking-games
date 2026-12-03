@@ -10,6 +10,7 @@ import type { Recipe } from "@/content/thai-cooking-class";
 import {
   CLASS_PATH,
   CLASS_WHEN,
+  classPlace,
   PUBLISHED,
   recipeNote,
   UPDATED,
@@ -197,8 +198,9 @@ export const RecipePage = ({
           From{" "}
           <Link className={textLink} href={CLASS_PATH}>
             our Thai cooking class
-          </Link>
-          , {CLASS_WHEN}. Updated{" "}
+          </Link>{" "}
+          in {classPlace.town}, {CLASS_WHEN}. The recipe is ours, not the
+          hotel&apos;s. Updated{" "}
           <time dateTime={UPDATED}>{longDate.format(new Date(UPDATED))}</time>.
         </p>
         <dl className="border-shop-ink bg-shop-panel mt-8 grid grid-cols-2 gap-x-8 gap-y-4 rounded-[24px] border-2 p-6 sm:grid-cols-4">
