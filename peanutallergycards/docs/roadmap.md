@@ -42,7 +42,7 @@ Tick items off as they're done; add new ones as they come up.
 - [x] Thai cooking class journal and two recipes (pad thai without peanuts, pandan chicken)
 - [ ] Owners to cook both recipes once and say what to change; then Julia's name can go on them
 - [x] Where the cooking class was (Phulay Bay, Krabi) and that the card was shown: on the journal page
-- [ ] Ask the owners who read the card at the class, what they said, and whether Julia had her own wok and oil; add it to the journal
+- [x] Who read the card at the cooking class and what happened (the chef read both sides and took the peanuts out of everything): on the journal page
 - [ ] Julia to read the cooking class journal, which carries her name
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images
 - [x] Homepage and destination buy page (`/thailand`, `/japan`): card viewer, format picker, FAQ

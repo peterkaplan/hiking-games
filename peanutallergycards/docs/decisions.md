@@ -17,9 +17,11 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 - The journal says only what the owner said and what the photos show.
   The owner added the same day that the class was at the Ritz-Carlton's
   Phulay Bay (Krabi) and that they showed the card; both are on the page,
-  with a line that we have no connection to the hotel. Still not known,
-  so not written: who read the card, what they said back, and whether
-  Julia had her own wok and oil.
+  with a line that we have no connection to the hotel. Then: they gave
+  the card to the chef, who flipped it over, read both sides, understood,
+  and took the peanuts out of everything. The page says that, in those
+  terms. Still not known, so not written: whether Julia had her own wok
+  and oil, and anything the chef said.
 - The recipes are ours, written at the owner's request from the standard
   versions of the two dishes. Nobody has cooked them from the page yet.
   So the pages call them "our version", say they are not the hotel's,

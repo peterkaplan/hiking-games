@@ -378,7 +378,7 @@ export const thailandGuide: CountryGuide = {
         caption: "Pad thai from our cooking class, made without peanuts",
       },
       paragraphs: [
-        "In November 2026 we took a cooking class in Krabi. We showed Julia's card and made pad thai and pandan chicken, both without peanuts.",
+        "In November 2026 we took a cooking class in Krabi. We gave the chef Julia's card. They read both sides, took the peanuts out of everything, and we made pad thai and pandan chicken.",
         "That was one class on one day. We wrote up what we made, what to ask a cooking school, and both recipes.",
       ],
       link: {

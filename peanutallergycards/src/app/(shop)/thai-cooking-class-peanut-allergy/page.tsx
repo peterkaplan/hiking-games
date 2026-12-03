@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { Photo } from "@/components/photo";
-import { buttonPrimary, Eyebrow } from "@/components/shop/bits";
+import { buttonPrimary, CheckIcon, Eyebrow } from "@/components/shop/bits";
 import { RecipeCard } from "@/components/shop/recipe";
 import { ShopFaq } from "@/components/shop/sections";
 import { classPhotos } from "@/components/shop/thai-class-photos";
@@ -20,6 +20,7 @@ import type { ClassMoment } from "@/content/thai-cooking-class";
 import {
   CLASS_PATH,
   CLASS_WHEN,
+  classCardResult,
   classDescription,
   classFaq,
   classMoments,
@@ -39,7 +40,7 @@ export const metadata: Metadata = pageMetadata({
   path: CLASS_PATH,
   shareTitle: classTitle,
   shareDescription:
-    "We showed the card, then cooked pad thai and pandan chicken without peanuts. What to ask a cooking school, and both recipes.",
+    "The chef read both sides of the card and took the peanuts out of everything. Pad thai and pandan chicken, with both recipes.",
   shareImage: THAI_CLASS_SHARE_IMAGE,
 });
 
@@ -146,6 +147,10 @@ const ThaiCookingClassPage = () => (
         <p key={paragraph}>{paragraph}</p>
       ))}
     </div>
+    <p className="mt-5 flex max-w-2xl items-start gap-2 font-semibold">
+      <CheckIcon className="mt-1 size-5 shrink-0" />
+      {classCardResult}
+    </p>
     <p className="mt-5 max-w-2xl text-base">
       By{" "}
       <Link className={textLink} href={guideAuthor.path} rel="author">
@@ -251,10 +256,10 @@ const ThaiCookingClassPage = () => (
           The card we showed.
         </h2>
         <p className="mt-4 max-w-2xl">
-          We showed Julia&apos;s Thai chef card at the class. It tells the
-          kitchen what she can&apos;t eat, in Thai, and asks if they can cook
-          for her. Our Thailand set has it, with an emergency card that gives
-          the ambulance number.
+          We gave Julia&apos;s chef card to the chef, and they read both sides:
+          Thai on the front, English on the back. It tells the kitchen what she
+          can&apos;t eat and asks if they can cook for her. Our Thailand set has
+          it, with an emergency card that gives the ambulance number.
         </p>
         <Link
           className={`${buttonPrimary} mt-8`}

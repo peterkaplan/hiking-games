@@ -9,8 +9,11 @@
  * Later the same day the owner added: the class was at the Ritz-Carlton's
  * Phulay Bay, and they showed the card. (The hotel's full name is "Phulay
  * Bay, a Ritz-Carlton Reserve"; it is in Krabi.)
- * Still not known, so not said: who read the card, what they said back,
- * and whether Julia had her own wok and oil. Add them when the owners say.
+ * And then: "We gave [it to] the chef and they flipped both sides and got
+ * it. Removed the peanuts from it all." So the page says the chef read
+ * both sides, understood, and took the peanuts out of everything.
+ * Still not known, so not said: whether Julia had her own wok and oil, and
+ * anything the chef said. Add them when the owners say.
  * We have no connection to the hotel, and the page says so.
  *
  * The recipes were written by us at the owner's request ("make up recipes
@@ -56,11 +59,16 @@ export interface ClassPhoto {
 export const classTitle = "We took a Thai cooking class with a peanut allergy";
 
 export const classDescription =
-  "A Thai cooking class with a peanut allergy, at Phulay Bay in Krabi. We showed our chef card and made pad thai and pandan chicken with no peanuts.";
+  "A Thai cooking class with a peanut allergy, at Phulay Bay in Krabi. We gave the chef our card and made pad thai and pandan chicken with no peanuts.";
 
-/** The first lines. The second paragraph must stay. */
+/** What happened with the card, in a line. The owners' own account. */
+export const classCardResult =
+  "Gave the chef the card. They read both sides and took the peanuts out of everything.";
+
+/** The first lines. The last paragraph must stay. */
 export const classOpening: readonly string[] = [
-  "In November 2026 we took a cooking class at Phulay Bay, a Ritz-Carlton Reserve, in Krabi, Thailand. Julia has had a peanut allergy her whole life, so we showed her Thai chef card. We cooked pad thai and pandan chicken, and both were made without peanuts.",
+  "In November 2026 we took a cooking class at Phulay Bay, a Ritz-Carlton Reserve, in Krabi, Thailand. Julia has had a peanut allergy her whole life, so we gave the chef her Thai chef card.",
+  "They flipped it over, read both sides and got it. The peanuts came out of everything, and we cooked pad thai and pandan chicken without them.",
   "Quick note before the food: this was one class on one day, and a hotel kitchen is a kitchen like any other. Bring your own card, ask before you book, and ask again when you arrive.",
 ];
 
@@ -127,7 +135,7 @@ export const classMoments: readonly ClassMoment[] = [
 export const classQuestions = {
   heading: "What to ask a cooking school",
   intro:
-    "Send these before you book, and ask them again on the day. We showed our chef card at the class, the same as we do in a restaurant.",
+    "Send these before you book, and ask them again on the day. We gave the chef our card at the class, the same as we do in a restaurant.",
   questions: [
     "Do you use peanuts in the class, and in which dishes?",
     "Can my dishes be made without them?",
@@ -141,7 +149,7 @@ export const classFaq: readonly FaqItem[] = [
   {
     question: "Can you take a Thai cooking class with a peanut allergy?",
     answer:
-      "We did, in November 2026, at Phulay Bay in Krabi. We showed our Thai chef card and cooked pad thai and pandan chicken without peanuts. That was one class on one day. Ask the school before you book, and again when you arrive.",
+      "We did, in November 2026, at Phulay Bay in Krabi. We gave the chef our Thai chef card. They read both sides, took the peanuts out of everything, and we cooked pad thai and pandan chicken without them. That was one class on one day. Ask the school before you book, and again when you arrive.",
   },
   {
     question: "Where was the cooking class?",
