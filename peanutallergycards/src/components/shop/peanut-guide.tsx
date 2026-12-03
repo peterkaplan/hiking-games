@@ -33,11 +33,13 @@ import {
   itemListData,
 } from "@/content/seo";
 import ramenWithCard from "@/images/ramen-with-card.webp";
+import thaiClassPadThai from "@/images/thai-class-pad-thai.webp";
 import tokyoKyushuJangara from "@/images/tokyo-kyushu-jangara.webp";
 
 /** The owners' own photos a section can show. */
 const photos: Record<GuidePhoto["id"], StaticImageData> = {
   "ramen-with-card": ramenWithCard,
+  "thai-class-pad-thai": thaiClassPadThai,
   "tokyo-kyushu-jangara": tokyoKyushuJangara,
 };
 
@@ -378,7 +380,7 @@ const GuideBody = ({ guide }: { guide: CountryGuide }) => (
           number. English is on the back of both.
         </p>
         <Link
-          className="bg-shop-bg text-shop-ink hover:bg-shop-panel focus-visible:outline-shop-on-band mt-6 inline-flex rounded-full px-7 py-4 font-semibold focus-visible:outline-3 focus-visible:outline-offset-4"
+          className="bg-shop-bg text-shop-ink hover:bg-shop-panel focus-visible:outline-shop-on-band mt-6 inline-flex gap-2 rounded-full px-7 py-4 font-semibold focus-visible:outline-3 focus-visible:outline-offset-4"
           href={productPath(guide.country)}
         >
           See the {cardsLinkText(guide)} <span aria-hidden="true">→</span>
@@ -399,7 +401,7 @@ const GuideBody = ({ guide }: { guide: CountryGuide }) => (
         Sources
       </h2>
       <p className="mt-2 text-base">
-        Checked on {guide.updated}.{" "}
+        Checked on {guide.sourcesChecked ?? guide.updated}.{" "}
         {guide.parent
           ? "Recipes and menus change: ask every time."
           : "Rules change: the official pages have the final word."}

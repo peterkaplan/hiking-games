@@ -719,7 +719,7 @@ const ProductPage = async ({ params }: PageProps) => {
                 : [
                     readingLinks.thailand,
                     readingLinks.thaiDishes,
-                    readingLinks.chefCard,
+                    readingLinks.thaiClass,
                   ]
             }
           />

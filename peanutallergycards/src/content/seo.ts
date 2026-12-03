@@ -19,7 +19,7 @@ import { DISPATCH_DAYS, REFUND_DAYS } from "./shipping";
 export const SITE_URL = "https://peanutallergycards.com";
 export const SITE_NAME = "Peanut Allergy Cards";
 
-interface ShareImage {
+export interface ShareImage {
   alt: string;
   height: number;
   url: string;
@@ -37,6 +37,14 @@ const SHARE_IMAGE: ShareImage = {
   width: 1200,
   height: 630,
   alt: "A laminated Japanese peanut allergy card on a restaurant counter, beside a bowl of ramen",
+};
+
+/** For the Thai cooking class journal: the ingredients on the table. */
+export const THAI_CLASS_SHARE_IMAGE: ShareImage = {
+  url: "/share-thai-class.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Pandan leaves, garlic chives and bean sprouts laid out for a Thai cooking class",
 };
 
 /** For the Tokyo restaurants page. */
@@ -114,6 +122,17 @@ export const organizationData: StructuredData = {
   logo: absolute("/apple-icon.png"),
 };
 
+/**
+ * Us, as the author or publisher of a page. The full entry is only on the
+ * homepage, so every other page gives the name and address with the link.
+ */
+const organizationRef = {
+  "@type": "Organization",
+  "@id": ORGANIZATION_ID,
+  name: SITE_NAME,
+  url: absolute("/"),
+};
+
 export const websiteData: StructuredData = {
   "@context": "https://schema.org",
   "@type": "WebSite",
@@ -139,6 +158,7 @@ export const articleData = ({
   about = [],
   author,
   description,
+  image = SHARE_IMAGE.url,
   path,
   published,
   title,
@@ -149,6 +169,8 @@ export const articleData = ({
   /** A named person, where the page shows one. Otherwise it is ours. */
   author?: { name: string; path: string };
   description: string;
+  /** The page's own picture, as a path in public/. */
+  image?: string;
   path: string;
   /** ISO dates, e.g. "2026-11-24". */
   published: string;
@@ -161,7 +183,7 @@ export const articleData = ({
   headline: title,
   description,
   url: absolute(path),
-  image: absolute(SHARE_IMAGE.url),
+  image: absolute(image),
   datePublished: published,
   dateModified: updated,
   inLanguage: "en",
@@ -173,8 +195,8 @@ export const articleData = ({
         url: absolute(author.path),
         worksFor: { "@id": ORGANIZATION_ID },
       }
-    : { "@id": ORGANIZATION_ID },
-  publisher: { "@id": ORGANIZATION_ID },
+    : organizationRef,
+  publisher: organizationRef,
   ...(about.length > 0
     ? {
         about: about.map((topic) => ({
@@ -184,6 +206,68 @@ export const articleData = ({
         })),
       }
     : {}),
+});
+
+/**
+ * A recipe, for Google's recipe results. The author is the site: we wrote
+ * the recipes. No ratings, reviews or nutrition figures, because we have
+ * none that are real.
+ */
+export const recipeData = ({
+  category,
+  description,
+  images,
+  ingredients,
+  keywords,
+  path,
+  published,
+  steps,
+  times,
+  title,
+  updated,
+  yield: makes,
+}: {
+  category: string;
+  description: string;
+  /** Paths in public/: the same photo at 1:1, 4:3 and 16:9. */
+  images: readonly string[];
+  ingredients: readonly string[];
+  keywords: readonly string[];
+  path: string;
+  published: string;
+  steps: readonly { name: string; text: string }[];
+  /** ISO 8601 durations, e.g. "PT1H15M". */
+  times: { cook: string; prep: string; total: string };
+  title: string;
+  updated: string;
+  yield: { count: number; text: string };
+}): StructuredData => ({
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  "@id": absolute(`${path}#recipe`),
+  name: title,
+  description,
+  url: absolute(path),
+  image: images.map(absolute),
+  author: organizationRef,
+  publisher: organizationRef,
+  datePublished: published,
+  dateModified: updated,
+  inLanguage: "en",
+  prepTime: times.prep,
+  cookTime: times.cook,
+  totalTime: times.total,
+  recipeYield: [String(makes.count), makes.text],
+  recipeCategory: category,
+  recipeCuisine: "Thai",
+  keywords: keywords.join(", "),
+  recipeIngredient: ingredients,
+  recipeInstructions: steps.map((step, index) => ({
+    "@type": "HowToStep",
+    name: step.name,
+    text: step.text,
+    url: absolute(`${path}#step-${index + 1}`),
+  })),
 });
 
 /** A named list on a page, such as the dishes in a table. */

@@ -58,7 +58,7 @@ export const PEANUT_ALLERGY_TOPIC: GuideTopic = {
 export interface GuidePhoto {
   alt: string;
   caption: string;
-  id: "ramen-with-card" | "tokyo-kyushu-jangara";
+  id: "ramen-with-card" | "thai-class-pad-thai" | "tokyo-kyushu-jangara";
 }
 
 export interface GuideSection {
@@ -97,6 +97,11 @@ export interface CountryGuide {
   quickFacts: readonly QuickFact[];
   sections: readonly GuideSection[];
   sources: readonly GuideLink[];
+  /**
+   * The day the sources were last read, when that is earlier than
+   * `updated` (a photo or a link was added since). Left out, it is `updated`.
+   */
+  sourcesChecked?: string;
   title: string;
   /** What the page is about, for the structured data. */
   topics?: readonly GuideTopic[];
@@ -299,7 +304,8 @@ export const thailandGuide: CountryGuide = {
   ],
   path: "/peanut-allergy-thailand",
   published: "2026-11-28",
-  updated: "2026-11-30",
+  updated: "2026-12-03",
+  sourcesChecked: "2026-11-30",
   title: "Peanut allergy in Thailand: a guide to eating out",
   metaTitle: "Peanut Allergy in Thailand: A Guide to Eating Out",
   metaDescription:
@@ -362,6 +368,23 @@ export const thailandGuide: CountryGuide = {
         "Many travellers fall back on Japanese restaurants and shabu-shabu chains, which use far fewer peanuts. Show your card there too.",
       ],
       link: CHEF_CARD_GUIDE,
+    },
+    {
+      id: "cooking-class",
+      heading: "We cooked it ourselves",
+      photo: {
+        id: "thai-class-pad-thai",
+        alt: "Pad thai without peanuts: rice noodles with chicken, tofu, egg and a squeezed lime at the side",
+        caption: "Pad thai from our cooking class, made without peanuts",
+      },
+      paragraphs: [
+        "In November 2026 we took a cooking class in Thailand and made pad thai and pandan chicken, both without peanuts.",
+        "That was one class on one day. We wrote up what we made, what to ask a cooking school, and both recipes.",
+      ],
+      link: {
+        href: "/thai-cooking-class-peanut-allergy",
+        label: "Our Thai cooking class, and the two recipes",
+      },
     },
     {
       id: "emergency",

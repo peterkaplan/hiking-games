@@ -264,6 +264,36 @@
       1400
     ]
   },
+  "thai-class-ingredients": {
+    "hash": "a0bf3f0e58",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200
+    ]
+  },
+  "thai-class-pad-thai": {
+    "hash": "c115db6328",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200
+    ]
+  },
+  "thai-class-pandan-wok": {
+    "hash": "5422f19f71",
+    "widths": [
+      320,
+      480,
+      720,
+      800,
+      1200
+    ]
+  },
   "tokyo-gyu-kaku": {
     "hash": "b22362360b",
     "widths": [

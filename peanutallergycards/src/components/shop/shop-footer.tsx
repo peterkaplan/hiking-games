@@ -52,6 +52,11 @@ const columns: readonly { heading: string; links: readonly FooterLink[] }[] = [
       { href: "/peanut-allergy-japan", label: "Peanut allergy in Japan" },
       { href: "/peanut-allergy-thailand", label: "Peanut allergy in Thailand" },
       { href: "/thai-dishes-with-peanuts", label: "Thai dishes with peanuts" },
+      {
+        href: "/thai-cooking-class-peanut-allergy",
+        label: "Our Thai cooking class",
+      },
+      { href: "/pad-thai-without-peanuts", label: "Pad thai without peanuts" },
       { href: "/does-ramen-have-peanuts", label: "Does ramen have peanuts?" },
       { href: "/equal-eats-alternative", label: "Equal Eats alternative" },
       ...(LAUNCH_PREVIEW ? [] : [{ href: "/#reviews", label: "Reviews" }]),

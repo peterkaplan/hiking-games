@@ -38,7 +38,11 @@ Tick items off as they're done; add new ones as they come up.
 - [x] Named author on the guides: Julia Chin, by the owner's instruction
 - [x] Julia to read the four pages that carry her name: approved, the owner said on 2026-11-30
 - [x] Real photos on the ramen page (the owners' own, from Japan)
-- [ ] Real photos from Thailand for the Thai dishes page (none sent yet)
+- [x] Real photos from Thailand: the pad thai from the cooking class is on the Thai dishes page and the Thailand guide
+- [x] Thai cooking class journal and two recipes (pad thai without peanuts, pandan chicken)
+- [ ] Owners to cook both recipes once and say what to change; then Julia's name can go on them
+- [ ] Ask the owners where the cooking class was, the school's name (if they want it named) and how it handled the allergy, and add that to the journal
+- [ ] Julia to read the cooking class journal, which carries her name
 - [ ] Downloadable print-ready PDF (front and back, fonts embedded) and phone-sized images
 - [x] Homepage and destination buy page (`/thailand`, `/japan`): card viewer, format picker, FAQ
 - [ ] Set real prices in `src/content/pricing.ts` (currently placeholders: $8 digital, $18 printed)

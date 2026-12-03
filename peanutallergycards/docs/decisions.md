@@ -4,6 +4,38 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-12-03: A Thai cooking class journal and two recipes
+
+- The owner sent three photos from Thailand and asked for a post about
+  the cooking class where they made pad thai and pandan chicken without
+  peanuts, with recipes: "make up recipes for these, peanut-free version".
+- Three pages, because search engines show one recipe per page:
+  `/thai-cooking-class-peanut-allergy` (the journal, by Julia Chin like
+  the guides), `/pad-thai-without-peanuts` and `/pandan-chicken-recipe`.
+  The Thailand guide and the Thai dishes page now show the pad thai photo
+  and link to them. Content is in `src/content/thai-cooking-class.ts`.
+- The journal says only what the owner said and what the photos show. Not
+  known, so not written: where the class was, the school's name, and how
+  the school handled the allergy.
+- The recipes are ours, written at the owner's request from the standard
+  versions of the two dishes. Nobody has cooked them from the page yet.
+  So the pages call them "our version", say they are not the school's,
+  and name the site as their author, not Julia. If she cooks them and is
+  happy, her name can go on them.
+- "No peanuts" on these pages is a statement about the ingredient list.
+  Each recipe says to read the label on everything bought for it and to
+  choose the frying oil. Neither page calls a dish, a school or a kitchen
+  safe.
+- Recipe data for search engines has times, yield, ingredients, steps and
+  three crops of the photo. No ratings, reviews or nutrition figures: we
+  have none that are real.
+- Photos are the owners' own. Location data is stripped when they are
+  converted (`src/images/thai-class-*.webp`, `public/recipes/`).
+- A guide's "sources checked" date is now separate from its "updated"
+  date, so adding a photo doesn't claim the sources were re-read.
+
+---
+
 ## 2026-11-30: Julia Chin is the named author of the guides
 
 - The owner asked for Julia to be named, as "Julia Chin". The two country

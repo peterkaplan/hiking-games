@@ -315,6 +315,11 @@ export const readingLinks = {
     title: "Thai dishes that usually contain peanuts",
     blurb: "Sixteen dishes, and where the peanut is in each.",
   },
+  thaiClass: {
+    href: "/thai-cooking-class-peanut-allergy",
+    title: "A Thai cooking class with a peanut allergy",
+    blurb: "Pad thai and pandan chicken, no peanuts. With both recipes.",
+  },
   ramen: {
     href: "/does-ramen-have-peanuts",
     title: "Does ramen have peanuts?",

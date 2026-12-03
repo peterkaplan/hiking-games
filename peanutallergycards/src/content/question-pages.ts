@@ -41,7 +41,8 @@ export const thaiDishesPage: CountryGuide = {
     },
   ],
   published: "2026-11-30",
-  updated: "2026-11-30",
+  updated: "2026-12-03",
+  sourcesChecked: "2026-11-30",
   title: "Thai dishes that usually contain peanuts",
   metaTitle: "16 Thai Dishes That Usually Contain Peanuts (With Sources)",
   metaDescription:
@@ -236,7 +237,15 @@ export const thaiDishesPage: CountryGuide = {
     {
       id: "on-top-or-cooked-in",
       heading: "On top, in the dip, or cooked in",
-      scene: "hunt",
+      photo: {
+        id: "thai-class-pad-thai",
+        alt: "Pad thai without peanuts: rice noodles with chicken, tofu, egg and a squeezed lime at the side",
+        caption: "Pad thai from our cooking class, made without peanuts",
+      },
+      link: {
+        href: "/pad-thai-without-peanuts",
+        label: "Pad thai without peanuts: our recipe",
+      },
       paragraphs: ["Where the peanut is decides what asking can do."],
       list: [
         "On top: pad thai, Sukhothai noodles, coconut ice cream. The cook can leave it off. That takes the peanuts off your plate, not out of the wok or off the spoon.",
