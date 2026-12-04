@@ -34,7 +34,7 @@ Tick items off as they're done; add new ones as they come up.
 - [ ] Native-speaker check of the Thai and Japanese dish names on the question pages
 - [ ] "How to say peanut allergy" pages for Japanese and Thai (after the native-speaker check)
 - [x] Tell Bing when pages change (IndexNow): key file in `public/`, first twelve addresses sent on 2026-11-30 and accepted. Repeat after each deploy for the pages that changed
-- [ ] Owner: submit the sitemap in Bing Webmaster Tools
+- [x] Owner: submit the sitemap in Bing Webmaster Tools. Done by 2026-12-04: no errors, 26 addresses found. An early "could not connect to DNS" result on the home page was stale; the live test passed the same day
 - [x] Named author on the guides: Julia Chin, by the owner's instruction
 - [x] Julia to read the four pages that carry her name: approved, the owner said on 2026-11-30
 - [x] Real photos on the ramen page (the owners' own, from Japan)
