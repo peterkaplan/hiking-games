@@ -41,12 +41,12 @@ export const thaiDishesPage: CountryGuide = {
     },
   ],
   published: "2026-11-30",
-  updated: "2026-12-03",
+  updated: "2026-12-04",
   sourcesChecked: "2026-11-30",
-  title: "Thai dishes that usually contain peanuts",
-  metaTitle: "16 Thai Dishes That Usually Contain Peanuts (With Sources)",
+  title: "Thai food that usually contains peanuts",
+  metaTitle: "Thai Food With Peanuts: 16 Dishes to Check (With Sources)",
   metaDescription:
-    "Sixteen Thai dishes that usually or often contain peanuts, and where the peanut is in each: on top, in the dip, in the curry paste or pounded in the mortar.",
+    "Thai food with peanuts: sixteen dishes that usually or often contain them, and where the peanut is in each: on top, in the dip, in the curry paste or pounded in the mortar.",
   intro:
     "Pad thai, satay, som tam and massaman curry usually come with peanuts. So do a dozen dishes most visitors have never heard of. Here is each one and where the peanut is: on top, in the dip, or cooked in where you can't see it.",
   quickFacts: [
@@ -64,12 +64,12 @@ export const thaiDishesPage: CountryGuide = {
   sections: [
     {
       id: "the-dishes",
-      heading: "Which Thai dishes have peanuts?",
+      heading: "Which Thai food has peanuts?",
       paragraphs: [
         "“Usually” and “often” are how recipes and Thai food writers describe each dish. A cook can always do it differently, in either direction, so ask every time.",
       ],
       table: {
-        caption: "Thai dishes that commonly contain peanuts",
+        caption: "Thai food that commonly contains peanuts",
         columns: ["Dish", "Thai name", "Where the peanut is", "How often"],
         rows: [
           [
@@ -456,13 +456,14 @@ export const ramenPage: CountryGuide = {
     { name: "Ramen", sameAs: "https://en.wikipedia.org/wiki/Ramen" },
   ],
   published: "2026-11-30",
-  updated: "2026-11-30",
+  updated: "2026-12-04",
+  sourcesChecked: "2026-11-30",
   title: "Does ramen have peanuts? What to ask in Japan",
   metaTitle: "Does Ramen Have Peanuts? What to Ask in Japan",
   metaDescription:
-    "Peanuts aren't listed in classic shoyu, shio or tonkotsu ramen. Tantanmen often has peanut butter or chopped peanuts. Which bowls to check and what to ask.",
+    "Peanuts aren't listed in classic shoyu, shio or tonkotsu ramen. Tan tan ramen (tantanmen) often has peanut butter or chopped peanuts. What to ask.",
   intro:
-    "It depends on the bowl. Peanuts aren't an ingredient in the classic styles (shoyu, shio, tonkotsu) as recipes and the big chains' allergen charts describe them. Tantanmen is the one to watch: peanut butter or chopped peanuts often go in with the sesame. And no ramen shop has to tell you what is in the bowl, so ask every time.",
+    "It depends on the bowl. Peanuts aren't an ingredient in the classic styles (shoyu, shio, tonkotsu) as recipes and the big chains' allergen charts describe them. Tan tan ramen (tantanmen) is the one to watch: peanut butter or chopped peanuts often go in with the sesame. And no ramen shop has to tell you what is in the bowl, so ask every time.",
   quickFacts: [
     { label: "The bowl to watch", value: "Tantanmen (担々麺)" },
     { label: "Peanut on a chart", value: "落花生 or ピーナッツ" },
@@ -532,10 +533,10 @@ export const ramenPage: CountryGuide = {
     },
     {
       id: "tantanmen",
-      heading: "Why tantanmen is the one to watch",
+      heading: "Why tan tan ramen is the one to watch",
       scene: "hunt",
       paragraphs: [
-        "Tantanmen is Japan's take on Sichuan dandan noodles: a spicy soup built on sesame paste and chilli oil. Peanut butter stands in for sesame paste in some recipes, and some bowls are topped with chopped peanuts.",
+        "Tan tan ramen, written tantanmen on most menus, is Japan's take on Sichuan dan dan noodles: a spicy soup built on sesame paste and chilli oil. Peanut butter stands in for sesame paste in some recipes, and some bowls are topped with chopped peanuts.",
         "It isn't only the specialist shops. Kourakuen, a big chain, marks peanuts on both of its tantanmen. T's Tantan, the vegan ramen shop in Tokyo Station, has peanuts in its soups, according to press reviews.",
         "A sesame smell doesn't tell you either way. Ask.",
       ],
@@ -619,9 +620,9 @@ export const ramenPage: CountryGuide = {
         "Peanuts aren't an ingredient in the classic bowls (shoyu, shio, tonkotsu) in the recipes and chain charts we read. Tantanmen often has peanut butter or chopped peanuts. Ramen shops don't have to label allergens, so ask every time.",
     },
     {
-      question: "Does tantanmen have peanuts?",
+      question: "Does tan tan ramen have peanuts?",
       answer:
-        "Often. The soup is built on sesame paste and chilli oil, and some makers add peanut butter, peanut paste or chopped peanuts. Kourakuen marks peanuts on both of its tantanmen.",
+        "Often. Tan tan ramen (tantanmen) is built on sesame paste and chilli oil, and some makers add peanut butter, peanut paste or chopped peanuts. Kourakuen marks peanuts on both of its tantanmen.",
     },
     {
       question: "Does tonkotsu ramen have peanuts?",

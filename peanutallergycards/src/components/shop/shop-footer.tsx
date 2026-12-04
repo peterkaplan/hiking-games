@@ -51,7 +51,7 @@ const columns: readonly { heading: string; links: readonly FooterLink[] }[] = [
       { href: "/how-to-use-a-chef-card", label: "How to use a chef card" },
       { href: "/peanut-allergy-japan", label: "Peanut allergy in Japan" },
       { href: "/peanut-allergy-thailand", label: "Peanut allergy in Thailand" },
-      { href: "/thai-dishes-with-peanuts", label: "Thai dishes with peanuts" },
+      { href: "/thai-dishes-with-peanuts", label: "Thai food with peanuts" },
       {
         href: "/thai-cooking-class-peanut-allergy",
         label: "Our Thai cooking class",

@@ -312,7 +312,7 @@ export const readingLinks = {
   },
   thaiDishes: {
     href: "/thai-dishes-with-peanuts",
-    title: "Thai dishes that usually contain peanuts",
+    title: "Thai food that usually contains peanuts",
     blurb: "Sixteen dishes, and where the peanut is in each.",
   },
   thaiClass: {

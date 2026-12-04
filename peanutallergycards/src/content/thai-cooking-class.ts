@@ -338,7 +338,7 @@ export const padThai: Recipe = {
     ],
     link: {
       href: "/thai-dishes-with-peanuts",
-      label: "Thai dishes that usually contain peanuts",
+      label: "Thai food that usually contains peanuts",
     },
   },
   faqHeading: "Questions about pad thai and peanuts",

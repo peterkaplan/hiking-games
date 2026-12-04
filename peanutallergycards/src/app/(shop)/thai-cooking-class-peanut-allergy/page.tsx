@@ -226,7 +226,7 @@ const ThaiCookingClassPage = () => (
       </p>
       <p className="mt-3">
         <Link className={textLink} href="/thai-dishes-with-peanuts">
-          Thai dishes that usually contain peanuts{" "}
+          Thai food that usually contains peanuts{" "}
           <span aria-hidden="true">→</span>
         </Link>
       </p>

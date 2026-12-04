@@ -4,6 +4,24 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 
 ---
 
+## 2026-12-04: Question pages reworded to the words people search
+
+- Search Console's first queries for the two question pages were "does
+  tan tan ramen have peanuts", "thai food with peanuts" and "thai dish
+  with peanuts". The ramen page only ever said "tantanmen", and the Thai
+  page said "dishes" far more than "food". The owner asked for both to
+  change.
+- Ramen page: the section heading, its first line, the question in the
+  FAQ, the intro and the search description now say "tan tan ramen",
+  with "tantanmen" kept beside it because that is what menus say.
+- Thai page: the title, the search title, the first heading and the links
+  to it now say "Thai food". "Dishes" stays where it counts them ("16
+  dishes") and the address stays `/thai-dishes-with-peanuts`, so the
+  "thai dish" search still matches and no link breaks.
+- No facts changed, so the "sources checked" dates stay 2026-11-30.
+
+---
+
 ## 2026-12-03: PostHog session recordings, only after a yes
 
 - The owner asked why PostHog showed no recordings, then said to switch
