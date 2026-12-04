@@ -243,11 +243,11 @@ Unanswered questions to the owner:
 - `ADMIN_PASSWORD` is set on the Worker (seen in its bindings on
   2026-11-30), so `/admin/subscribers` and `/admin/events` open with it.
   A hand deploy keeps it only if it passes `keep_bindings: ["secret_text"]`.
-- Last deployed 2026-12-03, three times: the cooking class journal and the two
-  recipes (187 changed files uploaded, and the changed addresses sent to
-  IndexNow), then session recordings, then the shorter cookie banner.
-  `public/_headers` changed in the
-  second one, so the copy typed into the hand deploy changed with it.
+- Last deployed 2026-12-04 (the shorter cookie banner). Before that,
+  twice on 2026-12-03: the cooking class journal and the two recipes (187
+  changed files uploaded, and the changed addresses sent to IndexNow),
+  then session recordings. `public/_headers` changed with the recordings,
+  so the copy typed into the hand deploy changed with it.
 - Deployed by hand on 2026-11-30: the cards as pictures, the SEO
   fixes and the two question pages. What changed in the method, for the
   next hand deploy:
