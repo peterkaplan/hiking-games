@@ -2,8 +2,8 @@
 export const EP01 = `TITLE: I Died at My Desk and Woke Up as the Villainess
 EP: 1
 HANDLE: @villainess.exe
-HOOKLINE: She said the villainess should fight back. The AUTHOR heard her
-NEXT: Why did he write her a way IN?
+HOOKLINE: She died reading a villainess novel. Now she IS the villainess
+NEXT: How does he know her REAL name?
 
 CAST sera = Seraphina, villainess
 CAST mika = Mika, officelady
@@ -19,34 +19,26 @@ CEDRIC: Seraphina! Our engagement is OVER!
 CEDRIC: Now KNEEL.
 
 ## READER
-> phone | zoom-in, flash | 5.2
-NARR: "Kneel," said the prince. And the villainess KNELT.
-NARR: She was executed at dawn.
-
 > office | CU mika(tired) | fade
-TAG: Mika, 27. Hour 96 of her work week.
-MIKA: She KNELT?! I'd have slapped him.
+TAG: Mika, 27. Reading a villainess novel at her desk. At 3am.
+MIKA: And she just KNEELS?! I'd have slapped him.
 
-## NOTE
-> phone | zoom-in | 3.4
-NARR: Author's note: Then show me, MIKA.
-
-> office | ECU mika(shock) | snap-zoom | 1.8
-MIKA: ...that's MY name?
-
-> office | CU mika(dead) | dark, whiteout | 2.4
+> office | CU mika(dead) | dark, whiteout | 2.6
 SFX: thump
-MIKA (thought): Huh. I can't feel my hands...
+MIKA (thought): Hour 96 at work... my chest...
 
 ## REBIRTH
-> ballroom | ECU sera(shock) | flash, zoom-out
-SERA (thought): Silver curls. A ballroom. This dress...
+> ballroom | CU cedric(angry, point) | flash, shake
+CEDRIC: Are you LISTENING, Seraphina?!
 
-> ballroom | CU cedric(glare) | tilt, dark | 2.2
-CEDRIC: Now KNEEL.
+> ballroom | CU sera(shock) | zoom-in
+SERA (thought): Seraphina? Why is the prince from my novel yelling at ME?
 
-> ballroom | CU sera(panic) | shake
-SERA (thought): I'm IN the book. I'm the villainess!
+> ballroom | CU sera(shock) | mirror, zoom-in | 3.2
+SERA (thought): Silver curls. Crimson eyes. That is NOT my face.
+
+> ballroom | ECU sera(panic) | shake
+SERA (thought): It's HERS. I'm the villainess!
 SYSTEM: ROLE: Villainess / EXECUTION: at dawn
 
 ## HUMILIATION
@@ -58,16 +50,17 @@ CROWD: Wicked!
 CROWD: Shameless!
 
 > gloom | CU sera(sad) | zoom-in, dark
-SERA (thought): In the book, she kneels here. And dies.
+SERA (thought): I know this chapter. Next, he says...
 
-> gloom | ECU sera(sad) | zoom-in | 1.8
+> ballroom | CU cedric(glare) | tilt, dark, impact | 2.0
+CEDRIC: KNEEL.
+
+> gloom | ECU sera(sad) | zoom-in
+SERA (thought): She kneels. And at dawn, she dies.
 
 ## REVERSAL
 > roses | ECU sera(smirk) | snap-zoom, sparkle
-SERA (thought): But the author said: SHOW me.
-
-> ballroom | CU sera(cold) | zoom-in
-SERA: Your Highness. One thing first.
+SERA (thought): ...but I said I'd SLAP him.
 
 > ballroom | CU cedric(shock) | impact, shake | 1.6
 BIG: SLAP
@@ -83,7 +76,7 @@ SFX: OHOHOHO!
 CEDRIC: GUARDS! Seize her!
 
 > gloom | CU sera(panic) | zoom-in
-SERA (thought): ...the book has no page for this.
+SERA (thought): Oh no. THIS part wasn't in the book.
 
 ## ENTRANCE
 > doors | shake, flash | 1.4
@@ -93,27 +86,24 @@ SFX: BOOM
 KAEL: Who dares touch her?
 
 > roses | CU kael(cold) | snap-zoom, sparkle
-TAG: Duke Kael. Tyrant of the North.
+TAG: Duke Kael. Tyrant of the North. The final boss.
 
 > ballroom | CU sera(shock) | shake
-SERA (thought): The Tyrant Duke?! He's not in this scene!
+SERA (thought): He doesn't show up until chapter 200!
 
 ## KNEEL
 > ballroom | WS crowd(shock) | pan-left, impact | 1.8
 CROWD: The Tyrant... is KNEELING?!
 
 > roses | MS kael(smile, kneel) + sera(blush) | petals | 4.0
-KAEL: Three hundred chapters. No one ever hit him.
+KAEL: At last. Someone finally hit him.
 
 ## CLIFFHANGER
-> phone | flash | 2.2
-NARR: Author's note: Then show me, MIKA.
+> sky | ECU kael(love) | zoom-in, sparkle | 3.6
+KAEL: I've been waiting for you... Mika.
 
-> sky | ECU kael(love) | zoom-in, sparkle | 3.4
-KAEL: You showed me... Mika.
-
-> ballroom | ECU sera(shock) | impact | 2.6
-SERA (thought): HE wrote the book?!
+> ballroom | ECU sera(shock) | impact | 2.8
+SERA (thought): That's my REAL name. Nobody here knows it!
 
 > black | end | 3.0
 `;

@@ -207,7 +207,6 @@ export const SUBJECT_FLAGS = ["left", "right", "front", "silhouette"];
 export const LOCATIONS: Record<string, string> = {
   office: "open-plan office at 3am",
   truck: "night street, headlights coming",
-  phone: "her phone held up in the dark office, the novel open on it",
   ballroom: "royal ballroom, chandeliers",
   doors: "the great doors of the ballroom",
   void: "the space between worlds",
@@ -241,6 +240,7 @@ export const FX: Record<string, string> = {
   thunder: "lightning flashes",
   hearts: "floating hearts",
   freeze: "freeze frame, desaturated",
+  mirror: "seen in a gilt mirror: how she learns whose face she has",
   end: "to-be-continued end card",
 };
 

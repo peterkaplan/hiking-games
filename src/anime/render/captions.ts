@@ -7,7 +7,6 @@ import {
   FONT_IMPACT,
   FONT_SERIF,
   isLoud,
-  roundRect,
   wrapWords,
 } from "./text";
 
@@ -453,84 +452,6 @@ const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot) => {
   ctx.restore();
 };
 
-/**
- * The novel, on her phone. Every narration line of the shot is a paragraph on
- * the page, and they arrive in order, as if she were scrolling.
- */
-const drawPhone = (ctx: Ctx2D, shot: Shot, localT: number) => {
-  const paras = shot.lines.filter((l) => l.kind === "narr");
-  const pw = 760;
-  const ph = 1140;
-  const x = CX - pw / 2;
-  const y = 440;
-  const rise = easeOutCubic(localT / 0.35);
-  ctx.save();
-  ctx.translate(CX, y + ph / 2 + (1 - rise) * 240);
-  ctx.rotate(-0.03 + (1 - rise) * 0.05);
-  ctx.translate(-CX, -(y + ph / 2));
-  // the glow of the screen on a dark room
-  const glow = ctx.createRadialGradient(CX, y + ph / 2, 200, CX, y + ph / 2, 900);
-  glow.addColorStop(0, "rgba(255,236,200,0.28)");
-  glow.addColorStop(1, "rgba(255,236,200,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(-200, 0, W + 400, H);
-  ctx.fillStyle = "#15121c";
-  roundRect(ctx, x - 26, y - 26, pw + 52, ph + 52, 70);
-  ctx.fill();
-  ctx.save();
-  roundRect(ctx, x, y, pw, ph, 46);
-  ctx.clip();
-  ctx.fillStyle = "#fbf5e6";
-  ctx.fillRect(x, y, pw, ph);
-  // the reading app's header: which book, which chapter
-  ctx.fillStyle = "#efe4cc";
-  ctx.fillRect(x, y, pw, 190);
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#3a2c22";
-  ctx.font = `italic 800 46px ${FONT_SERIF}`;
-  ctx.fillText("The Villainess Must Die", CX, y + 96);
-  ctx.fillStyle = ROSE;
-  ctx.font = `700 30px ${FONT_COMIC}`;
-  ctx.fillText("CHAPTER 3  ·  THE ROYAL BALL", CX, y + 150);
-  let ty = y + 290;
-  for (const para of paras) {
-    const a = clamp((localT - para.start) * 3.5);
-    if (a <= 0) {
-      break;
-    }
-    const note = /^author/i.test(para.text);
-    const body = letter(ctx, para.text, note ? 54 : 46, pw - 130, `italic 800 SIZEpx ${FONT_SERIF}`);
-    if (note) {
-      ctx.globalAlpha = a;
-      ctx.fillStyle = "#b9aa90";
-      ctx.fillRect(x + 65, ty - 30, pw - 130, 2);
-      ty += 50;
-    }
-    ctx.textAlign = "left";
-    for (const l of body.lines) {
-      for (const word of l.words) {
-        ctx.globalAlpha = a;
-        ctx.fillStyle = word.loud ? ROSE : "#2a2018";
-        ctx.fillText(word.text, x + 65 + word.x, ty);
-      }
-      ty += body.lh * 1.12;
-    }
-    ty += 46;
-  }
-  ctx.globalAlpha = 1;
-  // reading progress along the bottom
-  ctx.fillStyle = "#d9cbb0";
-  ctx.fillRect(x + 65, y + ph - 70, pw - 130, 6);
-  ctx.fillStyle = ROSE;
-  ctx.fillRect(x + 65, y + ph - 70, (pw - 130) * 0.04, 6);
-  ctx.fillStyle = "#8a7b62";
-  ctx.font = `700 26px ${FONT_COMIC}`;
-  ctx.textAlign = "right";
-  ctx.fillText("3 of 300", x + pw - 65, y + ph - 90);
-  ctx.restore();
-  ctx.restore();
-};
-
 export const drawLines = (
   ctx: Ctx2D,
   episode: Episode,
@@ -539,11 +460,7 @@ export const drawLines = (
   time: number,
   places: Placement[]
 ) => {
-  const phone = shot.location === "phone";
-  if (phone) {
-    drawPhone(ctx, shot, localT);
-  }
-  const live = shot.lines.filter((l) => localT >= l.start && localT < l.end && !(phone && l.kind === "narr"));
+  const live = shot.lines.filter((l) => localT >= l.start && localT < l.end);
   // speech first: info cards stack on top of whatever it takes up
   let infoBottom = INFO_BOTTOM;
   for (const line of live) {

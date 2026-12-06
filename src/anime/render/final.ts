@@ -277,6 +277,68 @@ const drawCast = (
   }
 };
 
+/** A gilt wall mirror around the figure: everything outside the glass is wall. */
+const drawMirror = (ctx: Ctx2D, who: Placement | undefined) => {
+  const cx = who ? who.x : W / 2;
+  const cy = who ? who.y + who.u * 0.25 : H * 0.45;
+  const rx = 400;
+  const ry = 600;
+  ctx.save();
+  // a cool sheen over the glass, with one hard glint across it
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = "rgba(190,215,255,0.16)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(255,255,255,0.2)";
+  ctx.beginPath();
+  ctx.moveTo(cx - rx, cy - ry * 0.55);
+  ctx.lineTo(cx - rx * 0.2, cy - ry);
+  ctx.lineTo(cx + rx * 0.1, cy - ry);
+  ctx.lineTo(cx - rx, cy - ry * 0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  // the wall, with the glass cut out of it
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  const wall = ctx.createLinearGradient(0, 0, 0, H);
+  wall.addColorStop(0, "#3a2440");
+  wall.addColorStop(1, "#22142a");
+  ctx.fillStyle = wall;
+  ctx.fill("evenodd");
+  ctx.clip("evenodd");
+  ctx.fillStyle = "rgba(255,255,255,0.035)";
+  for (let x = 0; x < W; x += 120) {
+    ctx.fillRect(x, 0, 60, H);
+  }
+  ctx.restore();
+  // the frame: a heavy gold band, a dark seam and a bright inner lip
+  ctx.save();
+  for (const [grow, width, color] of [
+    [22, 48, "#8a6426"],
+    [22, 34, "#d9b25a"],
+    [30, 8, "#f6e3a4"],
+    [2, 6, "#5c4016"],
+  ] as const) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + grow, ry + grow, 0, 0, Math.PI * 2);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  // a crest at the top of the frame
+  ctx.fillStyle = "#d9b25a";
+  ctx.beginPath();
+  ctx.moveTo(cx - 110, cy - ry - 30);
+  ctx.quadraticCurveTo(cx, cy - ry - 150, cx + 110, cy - ry - 30);
+  ctx.quadraticCurveTo(cx, cy - ry - 70, cx - 110, cy - ry - 30);
+  ctx.fill();
+  ctx.restore();
+};
+
 const drawOverlays = (
   ctx: Ctx2D,
   shot: Shot,
@@ -285,6 +347,9 @@ const drawOverlays = (
   time: number
 ) => {
   const has = (name: string) => shot.fx.includes(name);
+  if (has("mirror")) {
+    drawMirror(ctx, places[0]);
+  }
   if (has("roses")) {
     drawRoseCorners(ctx, shot.index, localT);
   }
