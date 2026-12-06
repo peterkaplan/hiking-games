@@ -33,6 +33,12 @@ type FaceDef = {
   mouth: P;
   browY: number;
   neck: [number, number];
+  /** traced outline of the near ear, lobe round to the top */
+  ear?: P[];
+  /** traced mark under the tip of the nose */
+  noseLine?: P[];
+  /** traced brows, inner end to outer end */
+  brows?: { near: P[]; far: P[] };
 };
 
 const GIRL: FaceDef = {
@@ -61,38 +67,43 @@ const GIRL: FaceDef = {
 const BOY: FaceDef = {
   near: { x: -0.4, y: 0, a: 0.235, h: 0.155 },
   far: { x: 0.55, y: 0.01, a: 0.18, h: 0.148 },
-  // traced by hand on the lightbox, far side to near side
+  // traced by hand on the lightbox from a turned face, far side to near side
   contour: [
-    [0.9, -0.5],
-    [0.9, 0.002],
-    [0.837, 0.3],
-    [0.75, 0.604],
-    [0.71, 0.692],
-    [0.64, 0.802],
-    [0.531, 0.921],
-    [0.328, 1.097],
-    [0.285, 1.129],
-    [0.244, 1.161],
-    [0.199, 1.194],
-    [0.157, 1.22],
-    [0.104, 1.238],
-    [0.046, 1.236],
-    [0.018, 1.23],
-    [-0.022, 1.204],
-    [-0.186, 1.089],
-    [-0.327, 0.969],
-    [-0.457, 0.842],
-    [-0.533, 0.754],
-    [-0.592, 0.657],
-    [-0.655, 0.423],
-    [-0.699, 0.216],
-    [-0.764, 0.016],
-    [-0.8, -0.4],
+    [0.95, -0.5],
+    [0.965, 0.016],
+    [0.914, 0.313],
+    [0.846, 0.575],
+    [0.748, 0.799],
+    [0.625, 0.969],
+    [0.505, 1.109],
+    [0.347, 1.253],
+    [0.236, 1.345],
+    [0.178, 1.361],
+    [0.144, 1.365],
+    [0.089, 1.35],
+    [0.007, 1.31],
+    [-0.107, 1.237],
+    [-0.234, 1.13],
+    [-0.379, 1.015],
+    [-0.501, 0.879],
+    [-0.593, 0.76],
+    [-0.656, 0.634],
+    [-0.692, 0.522],
+    [-0.767, 0.281],
+    [-0.852, -0.008],
+    [-0.86, -0.4],
   ],
-  nose: [0.093, 0.581],
-  mouth: [0.084, 0.795],
-  browY: -0.26,
-  neck: [-0.482, 0.635],
+  nose: [0.165, 0.545],
+  mouth: [0.12, 0.845],
+  browY: -0.2,
+  // the traced neck, in the seated face's units
+  neck: [-0.66, 0.53],
+  ear: [[-0.701, 0.555], [-0.751, 0.615], [-0.792, 0.633], [-0.897, 0.44], [-0.899, 0.356], [-0.948, 0.046], [-0.923, 0.013], [-0.856, 0.017]],
+  noseLine: [[0.187, 0.542], [0.157, 0.559], [0.149, 0.537], [0.179, 0.539]],
+  brows: {
+    near: [[-0.084, -0.142], [-0.44, -0.225], [-0.565, -0.235], [-0.637, -0.241]],
+    far: [[0.343, -0.123], [0.84, -0.252]],
+  },
 };
 
 const faceOf = (look: Look) => (look.male ? BOY : GIRL);
@@ -952,6 +963,13 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
   const tilt = spec.brow * 0.13;
   const inner = e.x - side * e.a * 0.95;
   const outer = e.x + side * e.a * 1.12;
+  const traced = side < 0 ? f.brows?.near : f.brows?.far;
+  if (traced) {
+    // the traced brow, lifted and tilted about the eye by the expression
+    const pts = traced.map(([x, py]): P => [x, py - spec.browUp * 0.16 - (tilt * (x - e.x) * side) / e.a]);
+    brush(ctx, smooth(pts), { w: [0.02, 0.03, 0.024, 0], color: look.hairLine, alpha });
+    return;
+  }
   if (look.male) {
     // a man's brow is a straight, low stroke that drops toward the nose
     brush(ctx, spline([[inner + side * 0.03, y + tilt + 0.045], [e.x, y - 0.012], [outer + side * 0.04, y - tilt - 0.035]], false, 10), {
@@ -972,11 +990,18 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
 const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: number) => {
   const f = faceOf(look);
   // near ear, mostly behind the side hair
-  const back = look.male ? -0.24 : 0;
-  const ear = spline(([[-0.78, -0.02], [-0.93, -0.1], [-1.03, 0.08], [-0.99, 0.36], [-0.86, 0.54], [-0.78, 0.46]] as P[]).map(([x, y]): P => [x + back, y - back * 0.7]), false, 8);
-  flat(ctx, ear, look.skin);
-  pen(ctx, ear, { w: 0.02, color: look.skinLine, in: 0.2, out: 0.2 });
-  pen(ctx, spline([[-0.93 + back, 0.02], [-0.87 + back, 0.2], [-0.92 + back, 0.36]]), { w: 0.014, color: look.skinLine, alpha: 0.7 });
+  if (f.ear) {
+    const ear = smooth(f.ear);
+    flat(ctx, ear, look.skin);
+    brush(ctx, ear, { w: [0.012, 0.018, 0.018, 0.012], color: look.skinLine });
+    const [ax, ay] = f.ear.at(3) ?? [0, 0];
+    pen(ctx, smooth([[ax + 0.07, ay - 0.3], [ax + 0.1, ay - 0.12], [ax + 0.07, ay + 0.02]]), { w: 0.013, color: look.skinLine, alpha: 0.7 });
+  } else {
+    const ear = spline([[-0.78, -0.02], [-0.93, -0.1], [-1.03, 0.08], [-0.99, 0.36], [-0.86, 0.54], [-0.78, 0.46]], false, 8);
+    flat(ctx, ear, look.skin);
+    pen(ctx, ear, { w: 0.02, color: look.skinLine, in: 0.2, out: 0.2 });
+    pen(ctx, spline([[-0.93, 0.02], [-0.87, 0.2], [-0.92, 0.36]]), { w: 0.014, color: look.skinLine, alpha: 0.7 });
+  }
 
   // a man's jaw has real corners: the far cheek, the chin and the angle under
   // the ear are separate straight pulls, not one rounded curve
@@ -1076,19 +1101,17 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   // side away from the light; the men also get a hint of the bridge
   const [nx, ny] = f.nose;
   const k = look.male ? 0.62 : 0.7;
-  if (look.male) {
-    // the traced nose: a light pull down the bridge that hooks back under the tip
-    brush(ctx, smooth([[nx - 0.023, ny - 0.192], [nx - 0.027, ny - 0.102], [nx - 0.007, ny - 0.024], [nx, ny], [nx - 0.045, ny - 0.002]]), { w: [0, 0.011, 0.013, 0.012, 0], color: look.skinLine, alpha: 0.85 });
+  if (f.noseLine) {
+    // the traced nose: one small mark under the tip
+    const mark = smooth([...f.noseLine, f.noseLine.at(0) ?? [nx, ny]]);
+    flat(ctx, mark, look.skinShade);
+    brush(ctx, smooth(f.noseLine.slice(0, 3)), { w: [0, 0.012, 0.012, 0], color: look.skinLine, alpha: 0.85 });
   } else {
     flat(
       ctx,
       spline([[nx - 0.005 * k, ny - 0.1 * k], [nx + 0.075 * k, ny - 0.02 * k], [nx + 0.06 * k, ny + 0.06 * k], [nx - 0.02 * k, ny + 0.045 * k]], true, 8),
       look.skinShade
     );
-  }
-  if (look.male) {
-    flat(ctx, smooth([[nx - 0.05, ny + 0.02], [nx - 0.01, ny + 0.03], [nx - 0.03, ny + 0.055]]), look.skinShade);
-  } else {
     brush(ctx, [[nx - 0.018, ny + 0.05], [nx + 0.004, ny + 0.058]], { w: [0, 0.011, 0], color: look.skinLine, alpha: 0.7 });
   }
   if (look.extras.includes("glasses")) {
