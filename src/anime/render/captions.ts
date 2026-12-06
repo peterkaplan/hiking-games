@@ -1,7 +1,7 @@
 import { H, type Placement, SAFE, W } from "../engine/layout";
 import type { Episode, Line, Shot } from "../engine/types";
 import { clamp, easeOutBack, easeOutCubic, easeOutExpo, noise } from "../engine/util";
-import { LOOK_TABLE } from "./character";
+import { LOOK_TABLE } from "./looks";
 import {
   FONT_CAPTION,
   FONT_IMPACT,

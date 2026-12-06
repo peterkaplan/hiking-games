@@ -1,5 +1,6 @@
 import { EXPRESSIONS } from "../engine/vocab";
-import { drawCharacter, type Look, LOOK_TABLE } from "./character";
+import { drawCharacter } from "./character";
+import { type Look, LOOK_TABLE } from "./looks";
 import { H, W } from "../engine/layout";
 import type { Shot } from "../engine/types";
 import { clamp, easeOutCubic, hash, rng, TAU } from "../engine/util";

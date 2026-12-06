@@ -11,7 +11,8 @@ import { rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
-import { drawCharacter, LOOK_TABLE, type Look } from "./character";
+import { drawCharacter } from "./character";
+import { LOOK_TABLE, type Look } from "./looks";
 import {
   drawBokeh,
   drawFocusLines,

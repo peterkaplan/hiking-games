@@ -56,5 +56,6 @@ its words. The full vocabulary is in `engine/vocab.ts` and in the studio's
   captions). `drawFrame(ctx, episode, t)` is a pure function of time, which is
   what makes scrubbing and parallel rendering work.
 - `studio/` – the React UI. `episodes/` – scripts.
-- New character look: add to `LOOK_TABLE` in `render/character.ts`.
+- New character look: add to `LOOK_TABLE` in `render/looks.ts`. Heads are
+  painted per pixel by `render/paint.ts` from regions laid out in `render/head.ts`.
   New set: add to `render/backgrounds.ts` and `LOCATIONS`.
