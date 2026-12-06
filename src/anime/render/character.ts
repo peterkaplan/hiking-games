@@ -3,7 +3,7 @@ import { type Arm, FEMALE, MALE, type Skeleton, skeleton } from "../engine/rig";
 import { hash, noise, TAU } from "../engine/util";
 import { drawEmotes, drawHeadBack, drawHeadFront } from "./head";
 import type { CharState, Look } from "./looks";
-import { ink, LINE, vGrad } from "./pen";
+import { brush, flat, ink, LINE, type P, spline, vGrad } from "./pen";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -119,40 +119,36 @@ const limb = (ctx: Ctx2D, segs: Seg[], fills: string[], line: string) => {
   ctx.restore();
 };
 
-/** A mitten hand with a thumb, pointing the way the forearm does. */
+/**
+ * A relaxed hand seen from the side: the fingers read as one tapering shape
+ * with a couple of lines between them, the thumb sits apart. Sized like a
+ * real hand, about three-quarters of the face.
+ */
 const drawHand = (ctx: Ctx2D, arm: Arm, hs: number, fill: string, line: string, pointing: boolean) => {
   ctx.save();
   ctx.translate(arm.hand.x, arm.hand.y);
   ctx.rotate(Math.atan2(arm.hand.y - arm.elbow.y, arm.hand.x - arm.elbow.x));
-  ctx.beginPath();
-  ctx.ellipse(0.9 * hs, -0.8 * hs, 0.6 * hs, 0.24 * hs, 0.5, 0, TAU);
-  ink(ctx, fill, line);
+  ctx.scale(hs, hs);
+  const sp = (pts: P[]) => spline(pts, false, 8);
+  // thumb, behind the palm
+  const thumb = sp([[0.15, -0.42], [0.7, -0.78], [1.3, -0.86], [1.52, -0.7], [1.2, -0.5], [0.7, -0.3]]);
+  flat(ctx, thumb, fill);
+  brush(ctx, thumb, { w: [0.02, 0.07, 0.07, 0.05, 0.02], color: line });
   if (pointing) {
-    ctx.beginPath();
-    ctx.moveTo(1.4 * hs, -0.62 * hs);
-    ctx.lineTo(3.7 * hs, -0.5 * hs);
-    ctx.quadraticCurveTo(4.0 * hs, -0.3 * hs, 3.7 * hs, -0.12 * hs);
-    ctx.lineTo(1.4 * hs, -0.05 * hs);
-    ctx.closePath();
-    ink(ctx, fill, line);
+    const finger = sp([[1.1, -0.5], [2.6, -0.46], [3.5, -0.36], [3.66, -0.2], [3.5, -0.06], [2.5, 0.0], [1.3, 0.05]]);
+    flat(ctx, finger, fill);
+    brush(ctx, finger, { w: [0.03, 0.07, 0.07, 0.06, 0.07, 0.05, 0.02], color: line });
   }
-  const reach = pointing ? 1.9 : 2.5;
-  ctx.beginPath();
-  ctx.moveTo(-0.2 * hs, -0.6 * hs);
-  ctx.bezierCurveTo(0.8 * hs, -0.98 * hs, 1.7 * hs, -0.8 * hs, reach * hs, -0.25 * hs);
-  ctx.quadraticCurveTo((reach + 0.2) * hs, 0.15 * hs, (reach - 0.3) * hs, 0.45 * hs);
-  ctx.bezierCurveTo(1.5 * hs, 0.9 * hs, 0.7 * hs, 0.8 * hs, -0.2 * hs, 0.6 * hs);
-  ctx.closePath();
-  ink(ctx, fill, line);
-  ctx.strokeStyle = line;
-  ctx.globalAlpha = 0.6;
-  ctx.lineWidth = LINE * 0.8;
-  ctx.beginPath();
-  for (const y of [-0.18, 0.12]) {
-    ctx.moveTo(1.55 * hs, y * hs);
-    ctx.lineTo((reach - 0.15) * hs, (y + 0.08) * hs);
+  const reach = pointing ? 1.75 : 2.55;
+  const top = sp([[-0.25, -0.46], [0.6, -0.56], [1.4, -0.5], [reach - 0.3, -0.26], [reach, 0.04]]);
+  const bottom = sp([[reach, 0.04], [reach - 0.12, 0.3], [reach - 0.7, 0.5], [0.9, 0.62], [-0.25, 0.46]]);
+  flat(ctx, [...top, ...bottom], fill);
+  brush(ctx, top, { w: [0, 0.06, 0.07, 0.06, 0.05], color: line });
+  brush(ctx, bottom, { w: [0.05, 0.07, 0.07, 0.06, 0], color: line });
+  // the gaps between fingers: two short strokes that stop before the knuckle
+  for (const y of [-0.08, 0.2]) {
+    brush(ctx, [[reach - 0.12 - Math.abs(y) * 0.5, y + 0.06], [1.5, y]], { w: [0.05, 0.03, 0], color: line, alpha: 0.7 });
   }
-  ctx.stroke();
   ctx.restore();
 };
 
@@ -170,7 +166,7 @@ const drawArm = (ctx: Ctx2D, look: Look, arm: Arm, sk: Skeleton, pointing: boole
   const w = sk.build.armW / 2;
   const sleeved = s.lower !== look.skin;
   const wrist = w * (sleeved ? 0.78 : 0.6);
-  drawHand(ctx, arm, w * (look.male ? 0.6 : 0.52), s.hand, lineColor, pointing);
+  drawHand(ctx, arm, w * (look.male ? 1.2 : 1.25), s.hand, lineColor, pointing);
   limb(
     ctx,
     [

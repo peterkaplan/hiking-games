@@ -2,7 +2,7 @@ import { hash, TAU } from "../engine/util";
 import type { ExprSpec } from "../engine/vocab";
 import type { CharState, Look } from "./looks";
 import { brush, flat, ink, type P, pen, spline, trace } from "./pen";
-import { type Clump, SHEETS, type Sheet, type SheetEye } from "./sheets";
+import { BORROWED, type Clump, SHEETS, type Sheet, type SheetEye } from "./sheets";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -427,7 +427,7 @@ const drawDrill = (ctx: Ctx2D, look: Look, x: number, top: number, side: number,
 };
 
 const drawBackHair = (ctx: Ctx2D, look: Look, sway: number) => {
-  const sheet = sheetOf(look);
+  const sheet = ownSheet(look);
   if (sheet) {
     drawSheetBack(ctx, look, sheet, sway);
     return;
@@ -565,7 +565,10 @@ const drawWisps = (ctx: Ctx2D, look: Look, sway: number) => {
 
 // ---------------------------------------------------------------- model sheets
 
-const sheetOf = (look: Look): Sheet | undefined => (look.sheet ? SHEETS[look.sheet] : undefined);
+/** The character's own sheet, or one borrowed for the face and fringe. */
+const sheetOf = (look: Look): Sheet | undefined => SHEETS[look.sheet ?? BORROWED[look.bangs] ?? ""];
+
+const ownSheet = (look: Look): Sheet | undefined => (look.sheet ? SHEETS[look.sheet] : undefined);
 
 /** Hair moves most at its tips: shift each point by how far along the clump it is. */
 const swing = (pts: P[], sway: number, tipLast: boolean): P[] =>
