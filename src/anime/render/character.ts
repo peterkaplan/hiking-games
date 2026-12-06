@@ -321,10 +321,12 @@ const drawOutfit = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number) => {
     ctx.fill();
     // the slope from the neck out to each shoulder
     const sy = b.shoulderY;
-    const slope: P[] = [[-b.shoulderW * 0.86, sy + 0.02], [-0.7, sy - 0.12], [-0.42, sy - 0.3], [-0.36, sy - 0.5], [0.07, sy - 0.5], [0.16, sy - 0.3], [0.5, sy - 0.12], [b.shoulderW * 0.8, sy + 0.02]];
-    flat(ctx, slope, look.skin);
-    brush(ctx, spline(slope.slice(0, 3), false, 8), { w: [0.018, 0.016, 0], color: look.skinLine });
-    brush(ctx, spline(slope.slice(5), false, 8), { w: [0, 0.016, 0.018], color: look.skinLine });
+    const nearSlope: P[] = [[-b.shoulderW * 0.86, sy + 0.02], [-0.7, sy - 0.12], [-0.44, sy - 0.3], [-0.4, sy - 0.46]];
+    const farSlope: P[] = [[0.0, sy - 0.4], [0.1, sy - 0.26], [0.5, sy - 0.12], [b.shoulderW * 0.8, sy + 0.02]];
+    flat(ctx, [...spline(nearSlope, false, 8), [-0.4, sy + 0.02]], look.skin);
+    flat(ctx, [...spline(farSlope, false, 8), [0.0, sy + 0.02]], look.skin);
+    brush(ctx, spline(nearSlope, false, 8), { w: [0.018, 0.016, 0.012, 0], color: look.skinLine });
+    brush(ctx, spline(farSlope, false, 8), { w: [0, 0.012, 0.016, 0.018], color: look.skinLine });
     ctx.save();
     ctx.beginPath();
     ctx.rect(-9, b.shoulderY + 0.05, 18, 20);
@@ -637,9 +639,9 @@ const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
     ctx.fillStyle = "#1c0a14";
     ctx.beginPath();
     ctx.moveTo(-0.37, cy - 0.02);
-    ctx.quadraticCurveTo(-0.1, cy + 0.1, 0.1, cy + 0.02);
-    ctx.lineTo(0.1, cy + 0.15);
-    ctx.quadraticCurveTo(-0.1, cy + 0.23, -0.38, cy + 0.11);
+    ctx.quadraticCurveTo(-0.14, cy + 0.1, 0.02, cy + 0.03);
+    ctx.lineTo(0.02, cy + 0.16);
+    ctx.quadraticCurveTo(-0.14, cy + 0.23, -0.38, cy + 0.11);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
