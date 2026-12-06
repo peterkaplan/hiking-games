@@ -525,7 +525,7 @@ const drawCape = (ctx: Ctx2D, sk: Skeleton, sway: number) => {
 const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
   if (look.extras.includes("crown")) {
     ctx.save();
-    ctx.translate(-0.2, -1.36);
+    ctx.translate(-0.2, -1.17);
     ctx.rotate(-0.2);
     ctx.beginPath();
     ctx.moveTo(-0.36, 0.12);
@@ -545,7 +545,7 @@ const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
   }
   if (look.extras.includes("tiara")) {
     ctx.save();
-    ctx.translate(0.2, 0);
+    ctx.translate(0.2, 0.13);
     ctx.beginPath();
     ctx.moveTo(-0.62, -0.84);
     ctx.quadraticCurveTo(-0.25, -1.04, -0.12, -1.06);
@@ -563,7 +563,7 @@ const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
   }
   if (look.extras.includes("bow")) {
     ctx.save();
-    ctx.translate(-0.82, -0.98);
+    ctx.translate(-0.82, -0.84);
     ctx.rotate(-0.55);
     for (const side of [-1, 1]) {
       ctx.beginPath();
