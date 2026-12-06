@@ -1,3 +1,5 @@
+import { EXPRESSIONS } from "../engine/vocab";
+import { drawCharacter, type Look, LOOK_TABLE } from "./character";
 import { H, W } from "../engine/layout";
 import type { Shot } from "../engine/types";
 import { clamp, easeOutCubic, hash, rng, TAU } from "../engine/util";
@@ -558,64 +560,76 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
 };
 
 /** A gasping crowd of nobles for reaction shots. */
+const CROWD_HAIR: [string, string, string, string][] = [
+  ["#5a443a", "#3c2c26", "#8f7868", "#20140f"],
+  ["#d9c08a", "#b4945a", "#f6ecc8", "#6e5630"],
+  ["#8a5a48", "#643c30", "#b98a76", "#3a2018"],
+  ["#c9c4d8", "#a29ab8", "#f4f2fa", "#5a4f72"],
+  ["#3a3a4c", "#262634", "#70708a", "#0c0c14"],
+];
+const CROWD_CLOTH: [string, string][] = [
+  ["#6b5a8a", "#4a3c66"],
+  ["#4a5f8a", "#334466"],
+  ["#8a5066", "#643648"],
+  ["#4f7a72", "#365850"],
+  ["#8a744a", "#645232"],
+];
+
+/** A gasping bystander, built from the same rig as the cast. */
+const bystander = (seed: string): Look => {
+  const base = LOOK_TABLE.extra as Look;
+  const hair = CROWD_HAIR[Math.floor(hash(`${seed}h`) * CROWD_HAIR.length)] ?? CROWD_HAIR[0];
+  const cloth = CROWD_CLOTH[Math.floor(hash(`${seed}c`) * CROWD_CLOTH.length)] ?? CROWD_CLOTH[0];
+  const male = hash(`${seed}m`) > 0.55;
+  const pick = hash(`${seed}s`);
+  const style: Pick<Look, "back" | "bangs" | "sides"> = male
+    ? { back: "short", bangs: pick > 0.5 ? "parted" : "messy", sides: "none" }
+    : { back: pick > 0.5 ? "bob" : "long", bangs: pick > 0.25 ? "hime" : "swept", sides: "locks" };
+  return {
+    ...base,
+    ...style,
+    male,
+    age: male ? 0.8 : 0.4,
+    hair: hair?.[0] ?? base.hair,
+    hairShade: hair?.[1] ?? base.hairShade,
+    hairLight: hair?.[2] ?? base.hairLight,
+    hairLine: hair?.[3] ?? base.hairLine,
+    cloth: cloth?.[0] ?? base.cloth,
+    clothShade: cloth?.[1] ?? base.clothShade,
+  };
+};
+
 export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number) => {
-  const palette = ["#6b4a8a", "#3f5a8f", "#8a3f5f", "#3f7a72", "#8a6a3a", "#5a4a9a"];
-  const hairs = ["#3a2a22", "#c9a25a", "#7a3a2a", "#d8d2e8", "#2a2a3a"];
   const rows = [
-    { y: 800, r: 78, n: 5 },
-    { y: 1010, r: 104, n: 4 },
+    { y: 780, u: 84, n: 5 },
+    { y: 1000, u: 112, n: 4 },
   ];
+  const spec = EXPRESSIONS.shock ?? EXPRESSIONS.neutral;
+  if (!spec) {
+    return;
+  }
   for (const [ri, row] of rows.entries()) {
     for (let i = 0; i < row.n; i += 1) {
       const seed = `${shot.index}:${ri}:${i}`;
-      const x = ((i + 0.5 + (ri % 2) * 0.0) / row.n) * (W + 160) - 80 + (hash(seed) - 0.5) * 60;
+      const x = ((i + 0.5) / row.n) * (W + 160) - 80 + (hash(seed) - 0.5) * 60;
       const bob = Math.sin(time * 9 + hash(seed) * 6) * 5;
       const y = row.y + hash(`${seed}y`) * 60 + bob;
-      const r = row.r;
-      const cloth = palette[Math.floor(hash(`${seed}c`) * palette.length)] ?? "#555";
-      const hair = hairs[Math.floor(hash(`${seed}h`) * hairs.length)] ?? "#333";
-      ctx.fillStyle = cloth;
-      ctx.beginPath();
-      ctx.moveTo(x - r * 1.7, Y1);
-      ctx.quadraticCurveTo(x - r * 1.7, y + r * 1.3, x - r * 0.4, y + r * 1.1);
-      ctx.lineTo(x + r * 0.4, y + r * 1.1);
-      ctx.quadraticCurveTo(x + r * 1.7, y + r * 1.3, x + r * 1.7, Y1);
-      ctx.fill();
-      ctx.fillStyle = hair;
-      ctx.beginPath();
-      ctx.arc(x, y - r * 0.12, r * 1.1, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = "#f6dccd";
-      ctx.beginPath();
-      ctx.ellipse(x, y + r * 0.08, r * 0.86, r * 0.95, 0, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = hair;
-      ctx.beginPath();
-      ctx.ellipse(x, y - r * 0.62, r * 0.95, r * 0.5, 0, Math.PI, TAU);
-      ctx.fill();
-      // shocked dot eyes and open mouth
-      ctx.fillStyle = "#fff";
-      ctx.strokeStyle = "#2a1626";
-      ctx.lineWidth = r * 0.05;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.arc(x + side * r * 0.34, y + r * 0.05, r * 0.2, 0, TAU);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#2a1626";
-        ctx.beginPath();
-        ctx.arc(x + side * r * 0.34, y + r * 0.05, r * 0.06, 0, TAU);
-        ctx.fill();
-        ctx.fillStyle = "#fff";
-      }
-      ctx.fillStyle = "#7a2a3a";
-      ctx.beginPath();
-      ctx.ellipse(x, y + r * 0.55, r * 0.14, r * 0.2, 0, 0, TAU);
-      ctx.fill();
+      drawCharacter(
+        ctx,
+        {
+          subject: { id: seed, expr: "shock", pose: "idle", flags: [] },
+          x,
+          y,
+          u: row.u,
+          turn: x < W / 2 ? 0.4 : -0.4,
+        },
+        bystander(seed),
+        { time, talking: false, spec, silhouette: false, seed }
+      );
     }
     // each row sits in a little more haze than the one in front
     if (ri === 0) {
-      ctx.fillStyle = "rgba(255,226,190,0.25)";
+      ctx.fillStyle = "rgba(255,226,190,0.3)";
       ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
     }
   }
