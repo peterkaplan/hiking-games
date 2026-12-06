@@ -1005,7 +1005,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   // nose: not a line but a small flat patch of shadow beside the tip, on the
   // side away from the light; the men also get a hint of the bridge
   const [nx, ny] = f.nose;
-  const k = look.male ? 0.8 : 0.7;
+  const k = look.male ? 0.62 : 0.7;
   flat(
     ctx,
     spline([[nx - 0.005 * k, ny - 0.1 * k], [nx + 0.075 * k, ny - 0.02 * k], [nx + 0.06 * k, ny + 0.06 * k], [nx - 0.02 * k, ny + 0.045 * k]], true, 8),
@@ -1123,16 +1123,16 @@ const drawMouth = (
 };
 
 const drawTears = (ctx: Ctx2D, x: number, time: number, phase: number) => {
+  // a bead welling on the lower lid, and a thin trail down the cheek
+  const trail = spline([[x - 0.02, 0.4], [x - 0.05, 0.56], [x - 0.02, 0.74], [x + 0.03, 0.9], [x + 0.06, 1.0]], false, 8);
+  brush(ctx, trail, { w: [0.05, 0.035, 0.03, 0.045, 0.07, 0.02], color: "rgba(120,180,230,0.9)" });
+  brush(ctx, trail, { w: [0.03, 0.018, 0.014, 0.026, 0.05, 0.006], color: "#eefaff" });
+  ctx.fillStyle = "rgba(225,245,255,0.95)";
+  ctx.strokeStyle = "rgba(120,180,230,0.9)";
+  ctx.lineWidth = 0.012;
   ctx.beginPath();
-  ctx.moveTo(x - 0.08, 0.38);
-  ctx.bezierCurveTo(x - 0.14, 0.6, x - 0.02, 0.8, x + 0.02, 1.0);
-  ctx.lineTo(x + 0.14, 0.96);
-  ctx.bezierCurveTo(x + 0.12, 0.76, x + 0.1, 0.56, x + 0.08, 0.38);
-  ctx.closePath();
-  ctx.fillStyle = "rgba(190,232,255,0.85)";
+  ctx.ellipse(x - 0.03, 0.4, 0.1, 0.05, 0.1, 0, TAU);
   ctx.fill();
-  ctx.strokeStyle = "rgba(90,160,220,0.9)";
-  ctx.lineWidth = 0.02;
   ctx.stroke();
   const fall = (time * 1.3 + phase) % 1;
   const dy = 1.02 + fall * 0.7;
@@ -1146,7 +1146,7 @@ const drawTears = (ctx: Ctx2D, x: number, time: number, phase: number) => {
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#fff";
   ctx.beginPath();
-  ctx.arc(x, 0.42, 0.045, 0, TAU);
+  ctx.arc(x - 0.06, 0.39, 0.02, 0, TAU);
   ctx.fill();
 };
 
