@@ -784,9 +784,12 @@ const drawSheetLid = (ctx: Ctx2D, look: Look, e: SheetEye, happy: boolean) => {
   const lash = look.male ? look.hairLine : LASH;
   const w = e.lash.map((v) => Math.max(0.012, v * 0.6));
   if (happy) {
-    const x0 = (e.upper.at(0) ?? [0, 0])[0];
-    const dx = (e.upper.at(-1) ?? [0, 0])[0] - x0;
-    const rise = e.ry * 0.55;
+    // centred on the iris, so a winged lid does not drag the arch sideways
+    const dir = (e.upper.at(-1) ?? [0, 0])[0] > (e.upper.at(0) ?? [0, 0])[0] ? 1 : -1;
+    const half = Math.max(e.rx * 1.45, 0.14);
+    const x0 = e.cx - dir * half;
+    const dx = dir * half * 2;
+    const rise = Math.max(e.ry * 0.5, 0.11);
     const arch = spline([[x0, 0.1], [x0 + dx * 0.18, 0.1 - rise * 0.62], [x0 + dx * 0.5, 0.1 - rise], [x0 + dx * 0.82, 0.1 - rise * 0.62], [x0 + dx, 0.1]], false, 10);
     brush(ctx, arch, { w: [0, 0.03, 0.04, 0.03, 0], color: lash });
     return;
@@ -1089,10 +1092,14 @@ const drawMouth = (
   // hook at one end doing the expression. The lower lip is a dab of shadow.
   const ink2 = look.skinLine;
   const line = (pts: P[], w: number[] = [0, 0.016, 0.018, 0.014, 0]) => brush(ctx, spline(pts, false, 8), { w, color: ink2, alpha: 0.9 });
-  const lip = (dy = 0.07) => brush(ctx, [[x - 0.03, y + dy], [x + 0.03, y + dy + 0.004]], { w: [0, 0.02, 0], color: look.skinShade });
+  const lip = (dy = 0.07) => {
+    const under = spline([[x - 0.045, y + dy - 0.006], [x, y + dy + 0.006], [x + 0.04, y + dy - 0.004]], false, 6);
+    brush(ctx, under, { w: [0, 0.022, 0.024, 0], color: look.skinShade });
+    brush(ctx, under, { w: [0, 0.008, 0.008, 0], color: look.skinLine, alpha: 0.22 });
+  };
   const inside = "#e79a9c";
   if (shape === "flat") {
-    line([[x - 0.085, y + 0.004], [x - 0.02, y + 0.012], [x + 0.07, y]]);
+    line([[x - 0.08, y - 0.004], [x - 0.045, y + 0.008], [x + 0.01, y + 0.01], [x + 0.066, y + 0.002]], [0, 0.015, 0.014, 0.011, 0]);
     lip();
   } else if (shape === "tiny") {
     line([[x - 0.035, y], [x, y + 0.01], [x + 0.03, y]], [0, 0.016, 0]);
