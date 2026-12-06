@@ -753,7 +753,21 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   if (e.flick) {
     brush(ctx, lid(e.flick, open), { w: [0.02, 0], color: lash });
   }
-  brush(ctx, spline(lid(e.crease, open), false, 8), { w: [0, 0.011, 0], color: look.skinLine });
+  brush(ctx, spline(lid(e.crease, open), false, 8), { w: [0, 0.014, 0.012, 0], color: look.male ? look.skinLine : lash, alpha: look.male ? 1 : 0.55 });
+  if (!look.male) {
+    // the lash wraps down around the outer corner
+    const tail = e.upper.at(-1) ?? [0, 0];
+    const l0 = e.lower.at(0) ?? tail;
+    const l1 = e.lower.at(1) ?? l0;
+    brush(ctx, spline([[tail[0], tail[1] * open], [l0[0], l0[1] * open], [l1[0], l1[1] * (0.55 + 0.45 * open)]], false, 8), { w: [0.024, 0.02, 0], color: lash });
+    // three small strokes of colour on the cheek below
+    const out = tail[0] > (e.upper.at(0) ?? [0, 0])[0] ? 1 : -1;
+    for (const i of [0, 1, 2]) {
+      const hx = e.cx + out * (0.02 + i * 0.045);
+      const hy = e.ry + 0.16;
+      brush(ctx, [[hx + 0.022, hy - 0.03], [hx - 0.022, hy + 0.03]], { w: [0.004, 0.016, 0.004], color: "#e07f80", alpha: 0.8 });
+    }
+  }
 };
 
 /**
@@ -1019,8 +1033,9 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     look.skinShade
   );
   if (look.male) {
-    brush(ctx, spline([[nx - 0.05, ny - 0.26], [nx - 0.02, ny - 0.17], [nx - 0.015, ny - 0.1]], false, 8), { w: [0, 0.012, 0], color: look.skinLine, alpha: 0.8 });
-    brush(ctx, [[nx - 0.03, ny + 0.065], [nx + 0.01, ny + 0.075]], { w: [0, 0.012, 0], color: look.skinLine, alpha: 0.8 });
+    // the bridge: one long light pull that firms up at the tip
+    brush(ctx, spline([[nx - 0.045, ny - 0.2], [nx - 0.02, ny - 0.1], [nx + 0.02, ny - 0.02], [nx + 0.035, ny + 0.03]], false, 8), { w: [0, 0.01, 0.013, 0], color: look.skinLine, alpha: 0.8 });
+    brush(ctx, [[nx - 0.04, ny + 0.07], [nx + 0.01, ny + 0.078]], { w: [0, 0.012, 0], color: look.skinLine, alpha: 0.8 });
   } else {
     brush(ctx, [[nx - 0.018, ny + 0.05], [nx + 0.004, ny + 0.058]], { w: [0, 0.011, 0], color: look.skinLine, alpha: 0.7 });
   }
@@ -1060,7 +1075,7 @@ const drawMouth = (
   const ink2 = look.skinLine;
   const line = (pts: P[], w: number[] = [0, 0.016, 0.018, 0.014, 0]) => brush(ctx, spline(pts, false, 8), { w, color: ink2, alpha: 0.9 });
   const lip = (dy = 0.07) => brush(ctx, [[x - 0.03, y + dy], [x + 0.03, y + dy + 0.004]], { w: [0, 0.02, 0], color: look.skinShade });
-  const inside = "#d98a8e";
+  const inside = "#e79a9c";
   if (shape === "flat") {
     line([[x - 0.085, y + 0.004], [x - 0.02, y + 0.012], [x + 0.07, y]]);
     lip();
@@ -1070,8 +1085,8 @@ const drawMouth = (
     line([[x - 0.125, y - 0.03], [x - 0.09, y + 0.012], [x - 0.01, y + 0.03], [x + 0.07, y + 0.012], [x + 0.1, y - 0.012]], [0.006, 0.018, 0.016, 0.012, 0]);
     lip(0.085);
   } else if (shape === "smirk") {
-    line([[x - 0.13, y - 0.05], [x - 0.09, y + 0.004], [x - 0.01, y + 0.022], [x + 0.085, y + 0.012]], [0.008, 0.02, 0.016, 0.012, 0]);
-    brush(ctx, [[x - 0.148, y - 0.075], [x - 0.128, y - 0.04]], { w: [0, 0.014], color: ink2, alpha: 0.9 });
+    line([[x - 0.15, y - 0.085], [x - 0.125, y - 0.03], [x - 0.08, y + 0.008], [x - 0.01, y + 0.022], [x + 0.085, y + 0.012]], [0, 0.013, 0.02, 0.016, 0.012, 0]);
+    lip(0.08);
   } else if (shape === "frown") {
     line([[x - 0.095, y + 0.03], [x - 0.07, y + 0.002], [x, y - 0.012], [x + 0.06, y + 0.002], [x + 0.078, y + 0.026]], [0.004, 0.016, 0.016, 0.014, 0.004]);
     lip(0.075);
@@ -1080,8 +1095,7 @@ const drawMouth = (
   } else if (shape === "o") {
     const o = spline([[x - 0.045, y - 0.012], [x, y - 0.028], [x + 0.04, y - 0.012], [x + 0.034, y + 0.034], [x, y + 0.05], [x - 0.038, y + 0.034]], true, 8);
     flat(ctx, o, inside);
-    brush(ctx, o.slice(0, 20), { w: [0.006, 0.018, 0.006], color: ink2, alpha: 0.9 });
-    brush(ctx, o.slice(28, 44), { w: [0, 0.01, 0], color: ink2, alpha: 0.6 });
+    brush(ctx, [...o, o.at(0) ?? [x, y]], { w: [0.012, 0.016, 0.012, 0.007, 0.006, 0.007, 0.012], color: ink2, alpha: 0.9 });
     lip(0.09);
   } else if (shape === "grit") {
     ctx.strokeStyle = look.skinLine;
@@ -1103,29 +1117,36 @@ const drawMouth = (
     ctx.lineWidth = 0.014;
     ctx.stroke();
   } else {
+    // An open mouth is a leaning bean: the top line smiles, the deepest point
+    // of the bottom sits toward the near cheek. One flat pink inside, the
+    // tongue a paler mound, the teeth a clean strip under the top line.
     const laugh = shape === "laugh";
-    const wide = laugh ? 0.15 : 0.085;
-    const tall = (laugh ? 0.17 : 0.12) * (state.talking ? 0.4 + flap * 0.6 : 1);
-    const top: P[] = spline([[x - wide, y - 0.035], [x - wide * 0.3, y - 0.012], [x + wide * 0.4, y - 0.014], [x + wide * 0.86, y - 0.04]], false, 8);
-    const bottom: P[] = spline([[x + wide * 0.86, y - 0.04], [x + wide * 0.62, y + tall * 0.62], [x, y + tall], [x - wide * 0.68, y + tall * 0.62], [x - wide, y - 0.035]], false, 8);
+    const wide = laugh ? 0.145 : 0.085;
+    const tall = (laugh ? 0.15 : 0.1) * (state.talking ? 0.4 + flap * 0.6 : 1);
+    const lift = laugh ? 0.05 : 0.03;
+    const topPts: P[] = [[x - wide, y - lift], [x - wide * 0.45, y - 0.006], [x + wide * 0.3, y - 0.004], [x + wide * 0.8, y - lift * 0.9]];
+    const top = spline(topPts, false, 8);
+    const bottom = spline(
+      [[x + wide * 0.8, y - lift * 0.9], [x + wide * 0.56, y + tall * 0.55], [x + wide * 0.02, y + tall], [x - wide * 0.56, y + tall * 0.8], [x - wide * 0.93, y + tall * 0.22], [x - wide, y - lift]],
+      false,
+      8
+    );
     const shapePts = [...top, ...bottom];
-    flat(ctx, shapePts, inside);
+    flat(ctx, shapePts, "#e79a9c");
     ctx.save();
     ctx.beginPath();
     trace(ctx, shapePts);
     ctx.closePath();
     ctx.clip();
-    ctx.fillStyle = "#b9666e";
-    ctx.fillRect(x - wide, y - 0.06, wide * 2, 0.06 + tall * 0.42);
-    ctx.beginPath();
-    ctx.ellipse(x - wide * 0.05, y + tall * 0.98, wide * 0.62, tall * 0.36, 0, 0, TAU);
-    ctx.fillStyle = "#f0a4aa";
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(x - wide, y - 0.06, wide * 2, laugh ? 0.066 : 0.05);
+    const tongue = spline([[x - wide * 0.8, y + tall * 1.1], [x - wide * 0.5, y + tall * 0.62], [x - wide * 0.05, y + tall * 0.52], [x + wide * 0.4, y + tall * 0.72], [x + wide * 0.6, y + tall * 1.1]], false, 8);
+    flat(ctx, tongue, "#f4b9b6");
+    brush(ctx, tongue, { w: [0, 0.007, 0.007, 0], color: ink2, alpha: 0.35 });
+    const teeth = laugh ? 0.04 : 0.026;
+    flat(ctx, [...top, ...spline(topPts.map(([px, py]): P => [px, py + teeth]), false, 8).reverse()], "#fff");
     ctx.restore();
-    brush(ctx, top, { w: [0.006, 0.02, 0.02, 0.006], color: ink2, alpha: 0.9 });
-    brush(ctx, bottom, { w: [0.006, 0.01, 0.012, 0.01, 0.006], color: ink2, alpha: 0.7 });
+    brush(ctx, top, { w: [0.004, 0.013, 0.014, 0.004], color: ink2, alpha: 0.95 });
+    brush(ctx, bottom, { w: [0.004, 0.009, 0.01, 0.009, 0.004], color: ink2, alpha: 0.8 });
+    lip(tall + 0.045);
   }
 };
 
