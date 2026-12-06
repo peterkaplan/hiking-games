@@ -24,6 +24,8 @@ export type Look = {
   /** caption and name-tag colour */
   accent: string;
   extras: string[];
+  /** name of a hand-designed model sheet in sheets.ts, if the character has one */
+  sheet?: string;
 };
 
 export const LOOK_TABLE: Record<string, Look> = {
@@ -49,6 +51,7 @@ export const LOOK_TABLE: Record<string, Look> = {
     trim: "#d9bd7a",
     accent: "#ff4d7d",
     extras: ["choker", "tiara"],
+    sheet: "villainess",
   },
   officelady: {
     male: false,
@@ -95,6 +98,7 @@ export const LOOK_TABLE: Record<string, Look> = {
     trim: "#d2b46c",
     accent: "#ffd24d",
     extras: ["crown"],
+    sheet: "prince",
   },
   heroine: {
     male: false,
@@ -118,6 +122,7 @@ export const LOOK_TABLE: Record<string, Look> = {
     trim: "#d98aa2",
     accent: "#ff9ec4",
     extras: ["bow"],
+    sheet: "heroine",
   },
   duke: {
     male: true,
@@ -141,6 +146,7 @@ export const LOOK_TABLE: Record<string, Look> = {
     trim: "#c2cce2",
     accent: "#8fd6ff",
     extras: ["fur"],
+    sheet: "duke",
   },
   extra: {
     male: false,

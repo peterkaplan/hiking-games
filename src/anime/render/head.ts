@@ -1,7 +1,8 @@
 import { hash, TAU } from "../engine/util";
 import type { ExprSpec } from "../engine/vocab";
 import type { CharState, Look } from "./looks";
-import { flat, ink, type P, pen, spline, trace } from "./pen";
+import { brush, flat, ink, type P, pen, spline, trace } from "./pen";
+import { type Clump, SHEETS, type Sheet, type SheetEye } from "./sheets";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -63,19 +64,19 @@ const BOY: FaceDef = {
   contour: [
     [0.76, -0.62],
     [0.715, -0.12],
-    [0.77, 0.36],
-    [0.61, 0.76],
-    [0.36, 1.08],
-    [0.14, 1.27],
-    [0.04, 1.3],
-    [-0.12, 1.24],
-    [-0.44, 0.97],
-    [-0.69, 0.6],
+    [0.77, 0.34],
+    [0.62, 0.72],
+    [0.4, 1.0],
+    [0.19, 1.19],
+    [0.1, 1.22],
+    [-0.04, 1.16],
+    [-0.38, 0.92],
+    [-0.67, 0.58],
     [-0.8, 0.2],
     [-0.82, -0.4],
   ],
-  nose: [0.25, 0.46],
-  mouth: [0.09, 0.87],
+  nose: [0.29, 0.42],
+  mouth: [0.15, 0.8],
   browY: -0.3,
   neck: [-0.68, 0.1],
 };
@@ -426,6 +427,11 @@ const drawDrill = (ctx: Ctx2D, look: Look, x: number, top: number, side: number,
 };
 
 const drawBackHair = (ctx: Ctx2D, look: Look, sway: number) => {
+  const sheet = sheetOf(look);
+  if (sheet) {
+    drawSheetBack(ctx, look, sheet, sway);
+    return;
+  }
   if (look.back === "bun") {
     ctx.save();
     ctx.translate(-1.05, -1.5);
@@ -486,6 +492,11 @@ const drawNeck = (ctx: Ctx2D, look: Look) => {
 };
 
 const drawFrontHair = (ctx: Ctx2D, look: Look, sway: number) => {
+  const sheet = sheetOf(look);
+  if (sheet) {
+    drawSheetFront(ctx, look, sheet, sway);
+    return;
+  }
   const style = STYLE[look.bangs];
   for (const lock of style.spikes) {
     drawLock(ctx, look, lock, sway);
@@ -550,6 +561,175 @@ const drawWisps = (ctx: Ctx2D, look: Look, sway: number) => {
     pen(ctx, path, { w: 0.05, color: look.hairLine, in: 0.25, out: 0.6 });
     pen(ctx, path, { w: 0.028, color: look.hair, in: 0.25, out: 0.6 });
   }
+};
+
+// ---------------------------------------------------------------- model sheets
+
+const sheetOf = (look: Look): Sheet | undefined => (look.sheet ? SHEETS[look.sheet] : undefined);
+
+/** Hair moves most at its tips: shift each point by how far along the clump it is. */
+const swing = (pts: P[], sway: number, tipLast: boolean): P[] =>
+  pts.map(([x, y], i) => {
+    const t = pts.length > 1 ? i / (pts.length - 1) : 0;
+    const k = tipLast ? t : 1 - t;
+    return [x + sway * k * k * 0.5, y];
+  });
+
+type ClumpGeo = { L: P[]; R: P[]; poly: P[] };
+
+const clumpGeo = (c: Clump, sway: number): ClumpGeo => {
+  const L = spline(swing(c.l, sway, true), false, 12);
+  const R = spline(swing(c.r, sway, false), false, 12);
+  return { L, R, poly: [...L, ...R] };
+};
+
+const drawSheetBack = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number) => {
+  const hang = (pts: P[]): P[] => pts.map(([x, y]) => [x + sway * Math.max(0, y) * 0.12, y]);
+  const dome = spline(sheet.dome, false, 12);
+  const far = spline(hang(sheet.back.far), false, 12);
+  const near = spline(hang(sheet.back.near), false, 12);
+  const back = [...dome, ...far, ...hang(sheet.back.hem ?? []), ...near];
+  flat(ctx, back, look.hairShade);
+  ctx.save();
+  ctx.beginPath();
+  trace(ctx, back);
+  ctx.closePath();
+  ctx.clip();
+  // the deep tone where hair falls behind the neck and shoulder
+  if (sheet.back.deep.length > 2) {
+    flat(ctx, spline(sheet.back.deep, false, 10), "rgba(50,30,90,0.2)");
+  }
+  for (const strand of sheet.back.strands) {
+    brush(ctx, spline(hang(strand), false, 12), { w: [0, 0.014, 0.012, 0.012, 0], color: look.hairLine });
+  }
+  ctx.restore();
+  // flicked locks that break the silhouette
+  for (const [a, b] of sheet.back.flicks) {
+    const L = spline(hang(a), false, 10);
+    const R = spline(hang(b), false, 10);
+    flat(ctx, [...L, ...R], look.hairShade);
+    brush(ctx, L, { w: [0, 0.016, 0.02, 0.004], color: look.hairLine });
+    brush(ctx, R, { w: [0.004, 0.014, 0.01, 0], color: look.hairLine });
+  }
+  brush(ctx, far, { w: [0.012, 0.018, 0.014, 0.02, 0.01], color: look.hairLine, gaps: [[0.4, 0.46]] });
+  brush(ctx, near.slice().reverse(), { w: [0.012, 0.02, 0.016, 0.02, 0.01], color: look.hairLine, gaps: [[0.52, 0.58]] });
+};
+
+const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number) => {
+  const dome = spline(sheet.dome, false, 12);
+  const cap = [...dome, ...spline(sheet.hairline, false, 10)];
+  const clumps = sheet.fringe.map((c) => clumpGeo(c, sway));
+  flat(ctx, cap, look.hair);
+  for (const c of clumps) {
+    flat(ctx, c.poly, look.hair);
+  }
+  ctx.save();
+  ctx.beginPath();
+  trace(ctx, cap);
+  ctx.closePath();
+  for (const c of clumps) {
+    trace(ctx, c.poly);
+    ctx.closePath();
+  }
+  ctx.clip();
+  // one shade tone, in designed shapes
+  for (const shape of sheet.shade) {
+    flat(ctx, spline(shape, false, 10), look.hairShade);
+  }
+  // the highlight is a broken band of slashes that follow the flow
+  for (const s of sheet.shine) {
+    brush(ctx, spline(s.p, false, 10), { w: [0, s.w, s.w * 0.8, 0], color: look.hairLight });
+  }
+  ctx.restore();
+  // ink the tips and outer edges; the roots are left to the mass
+  for (const [i, c] of clumps.entries()) {
+    const d = sheet.fringe[i];
+    const wl = d?.wl ?? 0.016;
+    const wr = d?.wr ?? 0.014;
+    brush(ctx, c.L, { w: [0, 0, wl * 0.5, wl, wl * 0.5], color: look.hairLine });
+    brush(ctx, c.R, { w: [wr * 0.5, wr, wr * 0.4, 0, 0], color: look.hairLine });
+  }
+  for (const strand of sheet.strands) {
+    brush(ctx, spline(strand, false, 12), { w: [0, 0.012, 0.01, 0], color: look.hairLine });
+  }
+  brush(ctx, dome, { w: [0, 0.02, 0.024, 0.018, 0.022, 0.016, 0], color: look.hairLine, gaps: [[0.44, 0.5]] });
+  for (const hair of sheet.loose) {
+    brush(ctx, spline(swing(hair, sway * 2, true), false, 10), { w: [0.012, 0.012, 0], color: look.hairLine });
+  }
+};
+
+const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open: number) => {
+  const lid = (pts: P[], k: number): P[] => pts.map(([x, y]) => [x, y * k]);
+  const U = spline(lid(e.upper, open), false, 10);
+  const white = [...U, ...spline(lid(e.lower, 0.55 + 0.45 * open), false, 10)];
+  flat(ctx, white, "#fffdfb");
+  ctx.save();
+  ctx.beginPath();
+  trace(ctx, white);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = "rgba(120,104,160,0.2)";
+  ctx.fillRect(e.cx - 0.5, -0.5, 1, 0.5 - e.ry * 0.38 * open);
+  if (spec.blank) {
+    ctx.strokeStyle = "rgba(60,60,90,0.5)";
+    ctx.lineWidth = 0.03;
+    ctx.beginPath();
+    ctx.ellipse(e.cx, 0, e.rx * 0.8, e.ry * 0.8, 0, 0, TAU);
+    ctx.stroke();
+  } else {
+    const rx = e.rx * spec.iris;
+    const ry = e.ry * spec.iris;
+    ctx.fillStyle = look.eye;
+    ctx.beginPath();
+    ctx.ellipse(e.cx, 0, rx, ry, 0, 0, TAU);
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    // the lid's shadow: a hard edge across the upper iris
+    ctx.fillStyle = look.eyeDark;
+    ctx.globalAlpha = 0.86;
+    ctx.beginPath();
+    ctx.ellipse(e.cx, -ry * 1.02, rx * 1.6, ry * 0.92, 0, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(20,8,24,0.86)";
+    ctx.beginPath();
+    ctx.ellipse(e.cx, 0.01, rx * 0.4, ry * 0.36, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = look.eyeLight;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.ellipse(e.cx, ry * 0.84, rx * 0.7, ry * 0.22, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = look.eyeDark;
+    ctx.lineWidth = 0.022;
+    ctx.beginPath();
+    ctx.ellipse(e.cx, 0, rx, ry, 0, 0, TAU);
+    ctx.stroke();
+    // the light is on the near side of the face for both eyes
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.ellipse(e.cx - rx * 0.42, -ry * 0.42, rx * 0.3, ry * 0.2, -0.5, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(e.cx + rx * 0.36, ry * 0.42, rx * 0.11, 0, TAU);
+    ctx.fill();
+    if (spec.sparkle) {
+      ctx.beginPath();
+      ctx.arc(e.cx - rx * 0.1, ry * 0.66, rx * 0.12, 0, TAU);
+      ctx.arc(e.cx + rx * 0.5, -ry * 0.1, rx * 0.1, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  const lash = look.male ? look.hairLine : LASH;
+  brush(ctx, U, { w: e.lash, color: lash });
+  brush(ctx, spline(lid(e.lowerLine, 0.55 + 0.45 * open), false, 8), { w: [0, 0.016, 0], color: lash });
+  if (e.flick) {
+    brush(ctx, lid(e.flick, open), { w: [0.02, 0], color: lash });
+  }
+  brush(ctx, spline(lid(e.crease, open), false, 8), { w: [0, 0.011, 0], color: look.skinLine });
 };
 
 // ---------------------------------------------------------------- face
@@ -684,11 +864,10 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
   const tilt = spec.brow * 0.13;
   const inner = e.x - side * e.a * 0.95;
   const outer = e.x + side * e.a * 1.12;
-  pen(ctx, spline([[inner, y + tilt], [e.x, y - 0.065 - tilt * 0.2], [outer, y - tilt + 0.03]]), {
-    w: look.male ? 0.07 : 0.026,
+  const w = look.male ? 0.05 : 0.024;
+  brush(ctx, spline([[inner, y + tilt], [e.x, y - 0.065 - tilt * 0.2], [outer, y - tilt + 0.03]], false, 10), {
+    w: [w * 0.8, w, w * 0.7, 0],
     color: look.hairLine,
-    in: look.male ? 0.15 : 0.3,
-    out: 0.5,
     alpha,
   });
 };
@@ -711,11 +890,19 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   // the fringe's shadow: one flat tone, the same shapes dropped a little
   ctx.save();
   ctx.translate(-0.03, 0.09);
-  for (const lock of STYLE[look.bangs].fringe) {
-    const g = lockGeo(rooted(lock), sway * 0.5);
-    flat(ctx, [...g.left, ...g.right.slice().reverse()], look.skinShade);
+  const sheet = sheetOf(look);
+  if (sheet) {
+    for (const c of sheet.fringe) {
+      flat(ctx, clumpGeo(c, sway).poly, look.skinShade);
+    }
+    flat(ctx, [...spline(sheet.hairline, false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
+  } else {
+    for (const lock of STYLE[look.bangs].fringe) {
+      const g = lockGeo(rooted(lock), sway * 0.5);
+      flat(ctx, [...g.left, ...g.right.slice().reverse()], look.skinShade);
+    }
+    flat(ctx, [...spline(HAIRLINE.map(press), false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
   }
-  flat(ctx, [...spline(HAIRLINE.map(press), false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
   ctx.restore();
   if (spec.shade) {
     const g = ctx.createLinearGradient(0, -1.2, 0, 0.75);
@@ -749,21 +936,29 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   ctx.restore();
 
   // the line of the cheek, jaw and chin in one stroke
-  pen(ctx, spline(f.contour.slice(1, 11), false, 10), { w: 0.018, color: look.skinLine, in: 0.12, out: 0.15 });
+  // far cheek and chin, then the near jaw as a straighter pull; heaviest under the chin
+  brush(ctx, spline(f.contour.slice(0, 7), false, 12), { w: [0, 0.012, 0.02, 0.016, 0.02, 0.026], color: look.skinLine, gaps: [[0, 0.2]] });
+  brush(ctx, spline(f.contour.slice(6, 12), false, 12), { w: [0.026, 0.018, 0.014, 0.016, 0], color: look.skinLine, gaps: [[0.72, 1]] });
 
   if (look.extras.includes("eyebags")) {
     for (const e of [f.near, f.far]) {
       pen(ctx, spline([[e.x - e.a * 0.7, e.y + e.h + 0.07], [e.x, e.y + e.h + 0.12], [e.x + e.a * 0.7, e.y + e.h + 0.07]]), { w: 0.02, color: "#7a5a96", alpha: 0.6 });
     }
   }
-  drawEye(ctx, look, spec, f.far, 1, blink);
-  drawEye(ctx, look, spec, f.near, -1, blink);
+  const open = Math.min(1.14, spec.open) * (blink ? 0 : 1);
+  if (sheet && !spec.happyEyes && open >= 0.2) {
+    drawSheetEye(ctx, look, spec, sheet.far, open);
+    drawSheetEye(ctx, look, spec, sheet.near, open);
+  } else {
+    drawEye(ctx, look, spec, f.far, 1, blink);
+    drawEye(ctx, look, spec, f.near, -1, blink);
+  }
   drawBrow(ctx, look, spec, f.far, 1, 1);
   drawBrow(ctx, look, spec, f.near, -1, 1);
   // nose: a tick for the girls, a short bridge for the men
   const [nx, ny] = f.nose;
   if (look.male) {
-    pen(ctx, spline([[nx - 0.02, ny - 0.22], [nx + 0.03, ny], [nx - 0.02, ny + 0.05]]), { w: 0.02, color: look.skinLine, in: 0.5, out: 0.2 });
+    brush(ctx, spline([[nx - 0.01, ny - 0.12], [nx + 0.035, ny], [nx - 0.01, ny + 0.04]], false, 8), { w: [0, 0.012, 0.018, 0.006], color: look.skinLine });
   } else {
     pen(ctx, [[nx, ny - 0.03], [nx + 0.015, ny + 0.03]], { w: 0.02, color: look.skinLine, in: 0.3, out: 0.3 });
   }
