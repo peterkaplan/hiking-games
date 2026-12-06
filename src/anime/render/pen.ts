@@ -136,3 +136,73 @@ export const vGrad = (ctx: Ctx2D, y0: number, y1: number, stops: [number, string
   }
   return g;
 };
+
+export type BrushOpts = {
+  /** widths at evenly spaced stations along the stroke, start to end */
+  w: number[];
+  color: string;
+  /** stretches of the stroke where the nib lifts off the paper, as 0..1 ranges */
+  gaps?: [number, number][];
+  alpha?: number;
+};
+
+/**
+ * A calligraphic stroke: the width is designed along its length instead of
+ * following one pressure curve, and the line may break where it would
+ * otherwise close a shape the eye can finish on its own.
+ */
+export const brush = (ctx: Ctx2D, pts: P[], o: BrushOpts) => {
+  const n = pts.length;
+  if (n < 2 || o.w.length === 0) {
+    return;
+  }
+  const lengths: number[] = [0];
+  for (let i = 1; i < n; i += 1) {
+    const a = pts[i - 1] ?? [0, 0];
+    const b = pts[i] ?? [0, 0];
+    lengths.push((lengths[i - 1] ?? 0) + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const total = lengths[n - 1] || 1;
+  const widthAt = (t: number) => {
+    const k = t * (o.w.length - 1);
+    const i = Math.min(o.w.length - 1, Math.floor(k));
+    const a = o.w[i] ?? 0;
+    const b = o.w[Math.min(o.w.length - 1, i + 1)] ?? a;
+    return a + (b - a) * (k - i);
+  };
+  const lifted = (t: number) => (o.gaps ?? []).some(([from, to]) => t > from && t < to);
+  ctx.save();
+  ctx.globalAlpha *= o.alpha ?? 1;
+  ctx.fillStyle = o.color;
+  let left: P[] = [];
+  let right: P[] = [];
+  const flush = () => {
+    if (left.length > 1) {
+      ctx.beginPath();
+      trace(ctx, left);
+      trace(ctx, right.slice().reverse(), false);
+      ctx.closePath();
+      ctx.fill();
+    }
+    left = [];
+    right = [];
+  };
+  for (let i = 0; i < n; i += 1) {
+    const t = (lengths[i] ?? 0) / total;
+    if (lifted(t)) {
+      flush();
+    } else {
+      const prev = pts[Math.max(0, i - 1)] ?? [0, 0];
+      const next = pts[Math.min(n - 1, i + 1)] ?? [0, 0];
+      const here = pts[i] ?? [0, 0];
+      const dx = next[0] - prev[0];
+      const dy = next[1] - prev[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const half = widthAt(t) / 2;
+      left.push([here[0] - (dy / len) * half, here[1] + (dx / len) * half]);
+      right.push([here[0] + (dy / len) * half, here[1] - (dx / len) * half]);
+    }
+  }
+  flush();
+  ctx.restore();
+};
