@@ -232,6 +232,17 @@ const timeShot = (shot: Shot) => {
       line.end = shot.duration;
     }
   }
+  // the last words stay up until the cut; on a long hold they also arrive late,
+  // so the face plays first and the line lands on it
+  const spokenLines = shot.lines.filter((l) => l.kind === "say" || l.kind === "think" || l.kind === "narr");
+  const last = spokenLines.at(-1);
+  if (last) {
+    const slack = shot.duration - last.end;
+    if (spokenLines.length === 1 && slack > 1) {
+      last.start += Math.min(1, slack * 0.35);
+    }
+    last.end = shot.duration;
+  }
 };
 
 export const parseScript = (source: string): Episode => {

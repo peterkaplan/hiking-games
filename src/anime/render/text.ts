@@ -1,6 +1,7 @@
 type Ctx2D = CanvasRenderingContext2D;
 
 export const FONT_CAPTION = '"Nunito", "Arial Rounded MT Bold", sans-serif';
+export const FONT_COMIC = '"Comic Neue", "Comic Sans MS", sans-serif';
 export const FONT_IMPACT = '"Dela Gothic One", "Arial Black", sans-serif';
 export const FONT_SERIF = '"Playfair Display", Georgia, serif';
 export const FONT_MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';

@@ -9,6 +9,8 @@ export const FONT_LOADS = [
   'italic 800 40px "Nunito"',
   '400 40px "Dela Gothic One"',
   'italic 800 40px "Playfair Display"',
+  '700 40px "Comic Neue"',
+  'italic 700 40px "Comic Neue"',
 ];
 
 /** Canvas text silently falls back until the faces are loaded, so wait. */
