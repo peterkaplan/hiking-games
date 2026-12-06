@@ -64,21 +64,21 @@ const BOY: FaceDef = {
   contour: [
     [0.76, -0.62],
     [0.715, -0.12],
-    [0.74, 0.3],
-    [0.6, 0.64],
-    [0.39, 0.92],
-    [0.19, 1.09],
-    [0.1, 1.12],
-    [-0.04, 1.07],
-    [-0.36, 0.86],
-    [-0.63, 0.54],
-    [-0.77, 0.18],
+    [0.72, 0.3],
+    [0.56, 0.7],
+    [0.36, 1.0],
+    [0.17, 1.17],
+    [0.1, 1.2],
+    [-0.02, 1.15],
+    [-0.32, 0.92],
+    [-0.58, 0.58],
+    [-0.74, 0.2],
     [-0.8, -0.4],
   ],
-  nose: [0.29, 0.38],
-  mouth: [0.17, 0.67],
-  browY: -0.3,
-  neck: [-0.68, 0.1],
+  nose: [0.29, 0.42],
+  mouth: [0.17, 0.74],
+  browY: -0.2,
+  neck: [-0.54, 0.1],
 };
 
 const faceOf = (look: Look) => (look.male ? BOY : GIRL);
@@ -734,11 +734,17 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     // the light is on the near side of the face for both eyes
     ctx.fillStyle = "#fff";
     ctx.beginPath();
-    ctx.ellipse(e.cx - rx * 0.4, -ry * 0.46, rx * 0.36, ry * 0.2, -0.5, 0, TAU);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(e.cx + rx * 0.36, ry * 0.42, rx * 0.11, 0, TAU);
-    ctx.fill();
+    if (look.male) {
+      // one small, hard glint: a narrow eye has no room for more
+      ctx.ellipse(e.cx - rx * 0.38, -ry * 0.3, rx * 0.2, ry * 0.16, -0.5, 0, TAU);
+      ctx.fill();
+    } else {
+      ctx.ellipse(e.cx - rx * 0.4, -ry * 0.46, rx * 0.36, ry * 0.2, -0.5, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(e.cx + rx * 0.36, ry * 0.42, rx * 0.11, 0, TAU);
+      ctx.fill();
+    }
     if (spec.sparkle) {
       ctx.beginPath();
       ctx.arc(e.cx - rx * 0.1, ry * 0.66, rx * 0.12, 0, TAU);
@@ -929,7 +935,16 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
   const tilt = spec.brow * 0.13;
   const inner = e.x - side * e.a * 0.95;
   const outer = e.x + side * e.a * 1.12;
-  const w = look.male ? 0.05 : 0.024;
+  if (look.male) {
+    // a man's brow is a straight, low stroke that drops toward the nose
+    brush(ctx, spline([[inner + side * 0.03, y + tilt + 0.045], [e.x, y - 0.012], [outer + side * 0.04, y - tilt - 0.035]], false, 10), {
+      w: [0.03, 0.036, 0.026, 0],
+      color: look.hairLine,
+      alpha,
+    });
+    return;
+  }
+  const w = 0.024;
   brush(ctx, spline([[inner, y + tilt], [e.x, y - 0.065 - tilt * 0.2], [outer, y - tilt + 0.03]], false, 10), {
     w: [w * 0.8, w, w * 0.7, 0],
     color: look.hairLine,
