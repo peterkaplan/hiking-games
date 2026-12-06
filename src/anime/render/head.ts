@@ -62,25 +62,25 @@ const BOY: FaceDef = {
   near: { x: -0.4, y: 0, a: 0.235, h: 0.155 },
   far: { x: 0.55, y: 0.01, a: 0.18, h: 0.148 },
   contour: [
-    [0.8, -0.62],
-    [0.84, 0.0],
-    [0.82, 0.5],
-    [0.73, 0.93],
-    [0.6, 1.2],
-    [0.47, 1.31],
-    [0.38, 1.33],
-    [0.14, 1.24],
-    [-0.15, 1.14],
-    [-0.44, 1.01],
-    [-0.74, 0.86],
-    [-0.98, 0.63],
-    [-1.02, 0.3],
+    [0.72, -0.62],
+    [0.75, 0.0],
+    [0.72, 0.4],
+    [0.65, 0.8],
+    [0.5, 1.15],
+    [0.3, 1.42],
+    [0.15, 1.5],
+    [0.0, 1.46],
+    [-0.2, 1.33],
+    [-0.5, 1.1],
+    [-0.8, 0.85],
+    [-0.97, 0.6],
+    [-1.0, 0.3],
     [-0.98, -0.4],
   ],
-  nose: [0.44, 0.5],
-  mouth: [0.2, 0.86],
-  browY: -0.27,
-  neck: [-0.64, 0.06],
+  nose: [0.12, 0.6],
+  mouth: [0.06, 0.95],
+  browY: -0.2,
+  neck: [-0.6, 0.06],
 };
 
 const faceOf = (look: Look) => (look.male ? BOY : GIRL);
@@ -1058,8 +1058,8 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   const [nx, ny] = f.nose;
   const k = look.male ? 0.62 : 0.7;
   if (look.male) {
-    // the men's nose throws a broad flat shade onto the near cheek
-    flat(ctx, [[nx - 0.03, ny - 0.16], [nx + 0.02, ny + 0.0], [nx + 0.025, ny + 0.05], [nx - 0.1, ny + 0.035], [nx - 0.11, ny - 0.03]], look.skinShade);
+    // the men's nose is only a small mark of shade under the tip
+    flat(ctx, spline([[nx - 0.01, ny - 0.07], [nx + 0.05, ny - 0.01], [nx + 0.035, ny + 0.035], [nx - 0.03, ny + 0.025]], true, 8), look.skinShade);
   } else {
     flat(
       ctx,
@@ -1069,7 +1069,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   }
   if (look.male) {
     // the bridge: one long light pull that firms up at the tip
-    brush(ctx, spline([[nx - 0.045, ny - 0.2], [nx - 0.02, ny - 0.1], [nx + 0.02, ny - 0.02], [nx + 0.035, ny + 0.03]], false, 8), { w: [0, 0.01, 0.013, 0], color: look.skinLine, alpha: 0.8 });
+    brush(ctx, spline([[nx + 0.02, ny - 0.24], [nx + 0.035, ny - 0.14], [nx + 0.06, ny - 0.05]], false, 8), { w: [0, 0.01, 0.011, 0], color: look.skinLine, alpha: 0.7 });
     brush(ctx, [[nx - 0.04, ny + 0.07], [nx + 0.01, ny + 0.078]], { w: [0, 0.012, 0], color: look.skinLine, alpha: 0.8 });
   } else {
     brush(ctx, [[nx - 0.018, ny + 0.05], [nx + 0.004, ny + 0.058]], { w: [0, 0.011, 0], color: look.skinLine, alpha: 0.7 });
@@ -1291,7 +1291,7 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: CharState, sway: nu
   // the men's face is traced at its true width, then seated inside the hair
   const seat = () => {
     if (look.male) {
-      ctx.translate(-0.06, 0.02);
+      ctx.translate(-0.02, 0.0);
       ctx.scale(0.86, 0.86);
     }
   };
