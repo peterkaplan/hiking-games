@@ -51,6 +51,79 @@ const scratchFor = (ctx: Ctx2D) => {
   return scratch;
 };
 
+/** Margin drawn around the frame so camera moves never reveal an edge. */
+const BLEED = 300;
+let setCanvas: HTMLCanvasElement | null = null;
+let setKey = "";
+const MOVING_SETS = new Set(["truck", "doors", "void", "gloom", "sky"]);
+
+/** The set, painted to its own layer. Still sets are painted once per shot. */
+const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
+  const k = ctx.canvas.width / W;
+  const w = Math.round((W + BLEED * 2) * k);
+  const h = Math.round((H + BLEED * 2) * k);
+  if (!setCanvas) {
+    setCanvas = document.createElement("canvas");
+  }
+  const moving = MOVING_SETS.has(shot.location);
+  const key = `${shot.index}:${shot.location}:${w}`;
+  if (!moving && key === setKey) {
+    return setCanvas;
+  }
+  if (setCanvas.width !== w || setCanvas.height !== h) {
+    setCanvas.width = w;
+    setCanvas.height = h;
+  }
+  const sctx = setCanvas.getContext("2d");
+  if (sctx) {
+    sctx.setTransform(k, 0, 0, k, BLEED * k, BLEED * k);
+    drawBackground(sctx, shot, localT, moving ? time : shot.start);
+  }
+  setKey = moving ? "" : key;
+  return setCanvas;
+};
+
+let glowCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * The soft diffusion that makes cel art read as anime: the picture, blurred,
+ * screened back over itself, then a warm-to-cool grade.
+ */
+const drawGlow = (ctx: Ctx2D, shot: Shot) => {
+  const { width, height } = ctx.canvas;
+  if (!glowCanvas) {
+    glowCanvas = document.createElement("canvas");
+  }
+  const gw = Math.round(width / 4);
+  const gh = Math.round(height / 4);
+  if (glowCanvas.width !== gw || glowCanvas.height !== gh) {
+    glowCanvas.width = gw;
+    glowCanvas.height = gh;
+  }
+  const gctx = glowCanvas.getContext("2d");
+  if (!gctx) {
+    return;
+  }
+  gctx.filter = `blur(${Math.max(2, gw / 60)}px) saturate(1.4)`;
+  gctx.drawImage(ctx.canvas, 0, 0, gw, gh);
+  gctx.filter = "none";
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "screen";
+  ctx.globalAlpha = shot.location === "roses" || shot.location === "sky" ? 0.3 : 0.2;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(glowCanvas, 0, 0, width, height);
+  ctx.globalCompositeOperation = "soft-light";
+  ctx.globalAlpha = 1;
+  const grade = ctx.createLinearGradient(0, 0, width * 0.4, height);
+  grade.addColorStop(0, "rgba(255,226,196,0.25)");
+  grade.addColorStop(0.55, "rgba(255,226,196,0)");
+  grade.addColorStop(1, "rgba(60,30,140,0.5)");
+  ctx.fillStyle = grade;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+};
+
 const lookFor = (episode: Episode, id: string): Look => {
   const look = episode.cast[id]?.look ?? "extra";
   return LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look);
@@ -98,8 +171,21 @@ const drawCast = (
     if (silhouette) {
       lctx.fillStyle = "#0a0614";
       lctx.fillRect(0, 0, layer.width, layer.height);
-    } else if (light.wash) {
-      lctx.fillStyle = light.wash;
+    } else {
+      if (light.wash) {
+        lctx.fillStyle = light.wash;
+        lctx.fillRect(0, 0, layer.width, layer.height);
+      }
+      // key light from the side the character faces, shadow falling away
+      const cx = place.x * base.a + base.e;
+      const span = place.u * 2.6 * pixel;
+      const dir = place.turn < 0 ? -1 : 1;
+      const g = lctx.createLinearGradient(cx + dir * span, 0, cx - dir * span, 0);
+      g.addColorStop(0, "rgba(255,244,224,0.16)");
+      g.addColorStop(0.42, "rgba(255,244,224,0)");
+      g.addColorStop(0.62, "rgba(44,20,84,0)");
+      g.addColorStop(1, "rgba(44,20,84,0.3)");
+      lctx.fillStyle = g;
       lctx.fillRect(0, 0, layer.width, layer.height);
     }
     lctx.globalCompositeOperation = "source-over";
@@ -110,14 +196,18 @@ const drawCast = (
       lctx.fillStyle = look.eyeLight;
       lctx.shadowColor = look.eye;
       lctx.shadowBlur = 30 * pixel;
-      for (const side of [-1, 1]) {
+      const facing = place.turn < 0 ? -1 : 1;
+      for (const [ex, ew] of [
+        [-0.07, 0.2],
+        [0.53, 0.13],
+      ] as const) {
         lctx.beginPath();
         lctx.ellipse(
-          place.x + (place.turn * 0.15 + side * 0.42) * place.u,
+          place.x + ex * facing * place.u,
           place.y + 0.2 * place.u,
-          0.16 * place.u,
+          ew * place.u,
           0.05 * place.u,
-          side * -0.15,
+          0,
           0,
           Math.PI * 2
         );
@@ -185,9 +275,17 @@ export const drawFinal = (
   const cam = cameraAt(shot, localT);
   const ending = shot.fx.includes("end");
 
+  const pixel = ctx.canvas.width / W;
+  const closeUp = shot.framing === "CU" || shot.framing === "ECU";
   ctx.save();
   applyCamera(ctx, cam, 0.5);
-  drawBackground(ctx, shot, localT, time);
+  // shallow depth of field: the set goes soft behind a close-up
+  const soft = places.length > 0 ? (closeUp ? 9 : 4) : 0;
+  if (soft > 0) {
+    ctx.filter = `blur(${soft * pixel}px)`;
+  }
+  ctx.drawImage(setFor(ctx, shot, localT, time), -BLEED, -BLEED, W + BLEED * 2, H + BLEED * 2);
+  ctx.filter = "none";
   ctx.restore();
 
   if (shot.subjects.some((s) => s.id === "crowd")) {
@@ -206,7 +304,8 @@ export const drawFinal = (
   ctx.restore();
 
   drawOverlays(ctx, shot, places, localT, time);
-  drawVignette(ctx, 0.28);
+  drawGlow(ctx, shot);
+  drawVignette(ctx, 0.3);
   if (shot.fx.includes("freeze")) {
     drawFreeze(ctx, localT);
   }

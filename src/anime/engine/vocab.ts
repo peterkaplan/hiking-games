@@ -48,6 +48,8 @@ export type ExprSpec = {
   sparkle?: boolean;
   /** dead white eyes */
   blank?: boolean;
+  /** head tilt in radians; negative lifts the chin */
+  tilt?: number;
 };
 
 export const EXPRESSIONS: Record<string, ExprSpec> = {
@@ -62,7 +64,7 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     happyEyes: true,
     blush: 0.5,
   },
-  smirk: { brow: 0.35, browUp: 0, open: 0.72, iris: 1, mouth: "smirk" },
+  smirk: { tilt: -0.07, brow: 0.35, browUp: 0, open: 0.72, iris: 1, mouth: "smirk" },
   angry: {
     brow: 0.9,
     browUp: -0.15,
@@ -71,7 +73,7 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     mouth: "open",
     vein: true,
   },
-  glare: {
+  glare: { tilt: 0.07,
     brow: 0.8,
     browUp: -0.2,
     open: 0.62,
@@ -79,8 +81,8 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     mouth: "flat",
     shade: 0.55,
   },
-  cold: { brow: 0.3, browUp: -0.1, open: 0.66, iris: 0.95, mouth: "flat" },
-  shock: {
+  cold: { tilt: -0.05, brow: 0.3, browUp: -0.1, open: 0.66, iris: 0.95, mouth: "flat" },
+  shock: { tilt: -0.04,
     brow: -0.3,
     browUp: 0.55,
     open: 1.25,
@@ -97,7 +99,7 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     sweat: true,
     gloom: true,
   },
-  cry: {
+  cry: { tilt: 0.06,
     brow: -0.9,
     browUp: 0.2,
     open: 0.85,
@@ -106,8 +108,8 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     tears: true,
     blush: 0.4,
   },
-  sad: { brow: -0.7, browUp: 0.1, open: 0.8, iris: 1, mouth: "frown" },
-  evil: {
+  sad: { tilt: 0.08, brow: -0.7, browUp: 0.1, open: 0.8, iris: 1, mouth: "frown" },
+  evil: { tilt: 0.09,
     brow: 0.7,
     browUp: 0,
     open: 0.6,
@@ -115,7 +117,7 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     mouth: "smirk",
     shade: 0.8,
   },
-  blush: {
+  blush: { tilt: 0.05,
     brow: -0.4,
     browUp: 0.3,
     open: 1.1,
@@ -133,7 +135,7 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     blush: 0.8,
     sparkle: true,
   },
-  tired: {
+  tired: { tilt: 0.1,
     brow: -0.3,
     browUp: -0.1,
     open: 0.45,

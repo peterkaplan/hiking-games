@@ -20,29 +20,29 @@ export type Build = {
 };
 
 export const FEMALE: Build = {
-  shoulderY: 1.72,
-  shoulderW: 1.08,
-  waistY: 4.0,
-  waistW: 0.62,
-  hipY: 4.9,
-  hipW: 0.95,
+  shoulderY: 1.62,
+  shoulderW: 1.42,
+  waistY: 4.3,
+  waistW: 0.7,
+  hipY: 5.2,
+  hipW: 1.1,
   floorY: 12.6,
-  upperArm: 1.65,
-  foreArm: 1.5,
-  armW: 0.42,
+  upperArm: 1.85,
+  foreArm: 1.65,
+  armW: 0.46,
 };
 
 export const MALE: Build = {
-  shoulderY: 1.78,
-  shoulderW: 1.28,
-  waistY: 4.5,
-  waistW: 0.9,
-  hipY: 5.4,
-  hipW: 1.05,
+  shoulderY: 1.72,
+  shoulderW: 1.82,
+  waistY: 4.9,
+  waistW: 1.15,
+  hipY: 5.8,
+  hipW: 1.2,
   floorY: 13.6,
-  upperArm: 1.85,
-  foreArm: 1.65,
-  armW: 0.54,
+  upperArm: 2.1,
+  foreArm: 1.9,
+  armW: 0.62,
 };
 
 export type Pt = { x: number; y: number };

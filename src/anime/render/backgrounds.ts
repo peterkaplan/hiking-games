@@ -173,7 +173,7 @@ const ballroom = (ctx: Ctx2D, time: number) => {
   chandelier(ctx, 170, 250, 0.8, time);
   chandelier(ctx, 880, 180, 1.05, time + 2);
   // warm haze pushes the set back behind the cast
-  fillAll(ctx, "rgba(255,226,190,0.22)");
+  fillAll(ctx, "rgba(255,226,190,0.08)");
 };
 
 const office = (ctx: Ctx2D, time: number) => {
