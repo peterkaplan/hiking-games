@@ -35,8 +35,6 @@ type FaceDef = {
   neck: [number, number];
   /** traced outline of the near ear, lobe round to the top */
   ear?: P[];
-  /** traced mark under the tip of the nose */
-  noseLine?: P[];
   /** traced brows, inner end to outer end */
   brows?: { near: P[]; far: P[] };
 };
@@ -99,14 +97,78 @@ const BOY: FaceDef = {
   // the traced neck, in the seated face's units
   neck: [-0.66, 0.53],
   ear: [[-0.701, 0.555], [-0.751, 0.615], [-0.792, 0.633], [-0.897, 0.44], [-0.899, 0.356], [-0.948, 0.046], [-0.923, 0.013], [-0.856, 0.017]],
-  noseLine: [[0.187, 0.542], [0.157, 0.559], [0.149, 0.537], [0.179, 0.539]],
   brows: {
     near: [[-0.084, -0.142], [-0.44, -0.225], [-0.565, -0.235], [-0.637, -0.241]],
     far: [[0.343, -0.123], [0.84, -0.252]],
   },
 };
 
-const faceOf = (look: Look) => (look.male ? BOY : GIRL);
+/** The same skull, drawn shorter and softer below the eyes. */
+const soften = (f: FaceDef, k: number): FaceDef => {
+  const sy = (p: P): P => [p[0], p[1] > 0 ? p[1] * k : p[1]];
+  return {
+    ...f,
+    contour: f.contour.map(sy),
+    nose: sy(f.nose),
+    mouth: sy(f.mouth),
+    ear: f.ear?.map(sy),
+  };
+};
+
+// the prince is younger than the duke: a shorter jaw on the same trace
+const PRINCE = soften(BOY, 0.93);
+
+const faceOf = (look: Look) => {
+  if (!look.male) {
+    return GIRL;
+  }
+  return look.sheet === "prince" ? PRINCE : BOY;
+};
+
+type NoseStyle = "bridge" | "hook" | "tick" | "sharp" | "wedge";
+const NOSES: Record<string, NoseStyle> = { duke: "bridge", prince: "hook", heroine: "tick", villainess: "sharp" };
+
+/**
+ * A nose in a cel is a choice of what to leave out. Each character keeps one
+ * recipe, so the faces read apart even at the same angle.
+ */
+const drawNose = (ctx: Ctx2D, look: Look, nx: number, ny: number) => {
+  const style = NOSES[look.sheet ?? ""] ?? (look.male ? "hook" : "wedge");
+  const line = look.skinLine;
+  switch (style) {
+    case "bridge": {
+      // a long straight bridge, a sharp tip, and a flat shadow down its far side
+      flat(ctx, smooth([[nx + 0.0, ny - 0.3], [nx + 0.06, ny - 0.02], [nx + 0.085, ny + 0.03], [nx + 0.02, ny + 0.05], [nx + 0.035, ny - 0.04]]), look.skinShade);
+      brush(ctx, smooth([[nx - 0.03, ny - 0.3], [nx - 0.005, ny - 0.16], [nx + 0.045, ny - 0.02], [nx + 0.06, ny + 0.012]]), { w: [0, 0.01, 0.013, 0.014], color: line, alpha: 0.9 });
+      brush(ctx, smooth([[nx + 0.06, ny + 0.012], [nx + 0.03, ny + 0.034], [nx - 0.015, ny + 0.03]]), { w: [0.014, 0.012, 0], color: line, alpha: 0.9 });
+      break;
+    }
+    case "hook": {
+      // only the tip: a short curve that turns back under itself
+      flat(ctx, smooth([[nx + 0.02, ny - 0.1], [nx + 0.07, ny - 0.005], [nx + 0.05, ny + 0.04], [nx + 0.005, ny + 0.035]]), look.skinShade);
+      brush(ctx, smooth([[nx + 0.005, ny - 0.11], [nx + 0.035, ny - 0.03], [nx + 0.04, ny + 0.005], [nx + 0.015, ny + 0.026], [nx - 0.02, ny + 0.022]]), { w: [0, 0.011, 0.013, 0.011, 0], color: line, alpha: 0.85 });
+      break;
+    }
+    case "tick": {
+      // the smallest nose: a dab of shadow and one short tick under it
+      flat(ctx, spline([[nx + 0.0, ny - 0.045], [nx + 0.042, ny - 0.005], [nx + 0.03, ny + 0.03], [nx - 0.008, ny + 0.022]], true, 8), look.skinShade);
+      brush(ctx, [[nx - 0.014, ny + 0.034], [nx + 0.008, ny + 0.04]], { w: [0, 0.011, 0], color: line, alpha: 0.7 });
+      break;
+    }
+    case "sharp": {
+      // a fine slanted stroke for the tip and a sliver of shadow: a proud nose
+      flat(ctx, smooth([[nx + 0.01, ny - 0.1], [nx + 0.055, ny + 0.0], [nx + 0.035, ny + 0.035], [nx + 0.012, ny + 0.01]]), look.skinShade);
+      brush(ctx, smooth([[nx - 0.004, ny - 0.085], [nx + 0.022, ny - 0.02], [nx + 0.03, ny + 0.016]]), { w: [0, 0.009, 0.012], color: line, alpha: 0.8 });
+      brush(ctx, [[nx + 0.03, ny + 0.016], [nx + 0.004, ny + 0.03]], { w: [0.012, 0], color: line, alpha: 0.8 });
+      break;
+    }
+    default: {
+      const k = 0.7;
+      flat(ctx, spline([[nx - 0.005 * k, ny - 0.1 * k], [nx + 0.075 * k, ny - 0.02 * k], [nx + 0.06 * k, ny + 0.06 * k], [nx - 0.02 * k, ny + 0.045 * k]], true, 8), look.skinShade);
+      brush(ctx, [[nx - 0.018, ny + 0.05], [nx + 0.004, ny + 0.058]], { w: [0, 0.011, 0], color: line, alpha: 0.7 });
+    }
+  }
+};
 
 // ---------------------------------------------------------------- hair
 
@@ -1097,23 +1159,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   }
   drawBrow(ctx, look, spec, f.far, 1, 1);
   drawBrow(ctx, look, spec, f.near, -1, 1);
-  // nose: not a line but a small flat patch of shadow beside the tip, on the
-  // side away from the light; the men also get a hint of the bridge
-  const [nx, ny] = f.nose;
-  const k = look.male ? 0.62 : 0.7;
-  if (f.noseLine) {
-    // the traced nose: one small mark under the tip
-    const mark = smooth([...f.noseLine, f.noseLine.at(0) ?? [nx, ny]]);
-    flat(ctx, mark, look.skinShade);
-    brush(ctx, smooth(f.noseLine.slice(0, 3)), { w: [0, 0.012, 0.012, 0], color: look.skinLine, alpha: 0.85 });
-  } else {
-    flat(
-      ctx,
-      spline([[nx - 0.005 * k, ny - 0.1 * k], [nx + 0.075 * k, ny - 0.02 * k], [nx + 0.06 * k, ny + 0.06 * k], [nx - 0.02 * k, ny + 0.045 * k]], true, 8),
-      look.skinShade
-    );
-    brush(ctx, [[nx - 0.018, ny + 0.05], [nx + 0.004, ny + 0.058]], { w: [0, 0.011, 0], color: look.skinLine, alpha: 0.7 });
-  }
+  drawNose(ctx, look, f.nose[0], f.nose[1]);
   if (look.extras.includes("glasses")) {
     ctx.strokeStyle = "#3b3550";
     ctx.lineWidth = 0.035;
