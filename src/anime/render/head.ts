@@ -42,14 +42,14 @@ const GIRL: FaceDef = {
     [0.78, -0.62],
     [0.84, -0.1],
     [0.8, 0.3],
-    [0.675, 0.55],
-    [0.45, 0.83],
-    [0.2, 1.02],
-    [0.125, 1.05],
-    [-0.025, 0.99],
-    [-0.3, 0.83],
-    [-0.55, 0.58],
-    [-0.76, 0.3],
+    [0.7, 0.6],
+    [0.49, 0.88],
+    [0.25, 1.03],
+    [0.125, 1.06],
+    [0.0, 1.03],
+    [-0.33, 0.88],
+    [-0.6, 0.66],
+    [-0.79, 0.34],
     [-0.82, -0.4],
   ],
   nose: [0.31, 0.32],
@@ -64,19 +64,19 @@ const BOY: FaceDef = {
   contour: [
     [0.76, -0.62],
     [0.715, -0.12],
-    [0.77, 0.34],
-    [0.62, 0.72],
-    [0.4, 1.0],
-    [0.19, 1.19],
-    [0.1, 1.22],
-    [-0.04, 1.16],
-    [-0.38, 0.92],
-    [-0.67, 0.58],
-    [-0.8, 0.2],
-    [-0.82, -0.4],
+    [0.74, 0.3],
+    [0.6, 0.64],
+    [0.39, 0.92],
+    [0.19, 1.09],
+    [0.1, 1.12],
+    [-0.04, 1.07],
+    [-0.36, 0.86],
+    [-0.63, 0.54],
+    [-0.77, 0.18],
+    [-0.8, -0.4],
   ],
-  nose: [0.29, 0.42],
-  mouth: [0.17, 0.73],
+  nose: [0.29, 0.38],
+  mouth: [0.17, 0.67],
   browY: -0.3,
   neck: [-0.68, 0.1],
 };
@@ -666,7 +666,7 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   const lid = (pts: P[], k: number): P[] => pts.map(([x, y]) => [x, y * k]);
   const U = spline(lid(e.upper, open), false, 10);
   const white = [...U, ...spline(lid(e.lower, 0.55 + 0.45 * open), false, 10)];
-  flat(ctx, white, "#fffdfb");
+  flat(ctx, white, "#fdf8f4");
   ctx.save();
   ctx.beginPath();
   trace(ctx, white);
@@ -699,6 +699,23 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     ctx.beginPath();
     ctx.ellipse(e.cx, -ry * 1.1, rx * 1.6, ry * 0.8, 0, 0, TAU);
     ctx.fill();
+    // a darker band inside the rim, so the middle of the iris glows
+    ctx.strokeStyle = look.eyeDark;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = rx * 0.36;
+    ctx.beginPath();
+    ctx.ellipse(e.cx, 0, rx, ry, 0, 0, TAU);
+    ctx.stroke();
+    const pool = ctx.createRadialGradient(e.cx, ry * 0.62, 0, e.cx, ry * 0.62, ry * 0.6);
+    pool.addColorStop(0, look.eyeLight);
+    pool.addColorStop(0.45, look.eyeLight);
+    pool.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = pool;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.ellipse(e.cx, ry * 0.5, rx, ry * 0.6, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = look.eyeDark;
     // pupil: a deeper tone of the iris, not a black hole
     ctx.globalAlpha = 0.9;
     ctx.beginPath();
@@ -707,16 +724,6 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     ctx.fillStyle = "rgba(20,8,24,0.45)";
     ctx.fill();
     // light pooling in the bottom of the iris
-    ctx.fillStyle = look.eyeLight;
-    ctx.globalAlpha = 0.8;
-    ctx.beginPath();
-    ctx.ellipse(e.cx, ry * 0.8, rx * 0.72, ry * 0.3, 0, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.globalAlpha = 0.35;
-    ctx.beginPath();
-    ctx.ellipse(e.cx, ry * 0.92, rx * 0.5, ry * 0.16, 0, 0, TAU);
-    ctx.fill();
     ctx.restore();
     // the rim is firm above and at the sides and fades out below
     ctx.strokeStyle = look.eyeDark;
