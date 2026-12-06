@@ -62,23 +62,23 @@ const BOY: FaceDef = {
   near: { x: -0.4, y: 0, a: 0.235, h: 0.155 },
   far: { x: 0.55, y: 0.01, a: 0.18, h: 0.148 },
   contour: [
-    [0.76, -0.62],
-    [0.8, 0.0],
-    [0.77, 0.3],
-    [0.67, 0.67],
-    [0.53, 0.93],
-    [0.33, 1.16],
-    [0.15, 1.24],
-    [-0.02, 1.2],
-    [-0.3, 1.04],
-    [-0.6, 0.8],
-    [-0.8, 0.55],
-    [-0.84, -0.4],
+    [0.74, -0.62],
+    [0.75, 0.0],
+    [0.72, 0.25],
+    [0.6, 0.63],
+    [0.45, 0.92],
+    [0.3, 1.13],
+    [0.17, 1.23],
+    [0.02, 1.16],
+    [-0.2, 0.96],
+    [-0.42, 0.75],
+    [-0.7, 0.44],
+    [-0.86, -0.4],
   ],
-  nose: [0.37, 0.4],
-  mouth: [0.1, 0.82],
-  browY: -0.2,
-  neck: [-0.66, 0.2],
+  nose: [0.37, 0.45],
+  mouth: [0.16, 0.83],
+  browY: -0.18,
+  neck: [-0.56, 0.16],
 };
 
 const faceOf = (look: Look) => (look.male ? BOY : GIRL);
@@ -958,10 +958,11 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
 const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: number) => {
   const f = faceOf(look);
   // near ear, mostly behind the side hair
-  const ear = spline([[-0.78, -0.02], [-0.93, -0.1], [-1.03, 0.08], [-0.99, 0.36], [-0.86, 0.54], [-0.78, 0.46]], false, 8);
+  const back = look.male ? -0.1 : 0;
+  const ear = spline(([[-0.78, -0.02], [-0.93, -0.1], [-1.03, 0.08], [-0.99, 0.36], [-0.86, 0.54], [-0.78, 0.46]] as P[]).map(([x, y]): P => [x + back, y]), false, 8);
   flat(ctx, ear, look.skin);
   pen(ctx, ear, { w: 0.02, color: look.skinLine, in: 0.2, out: 0.2 });
-  pen(ctx, spline([[-0.93, 0.02], [-0.87, 0.2], [-0.92, 0.36]]), { w: 0.014, color: look.skinLine, alpha: 0.7 });
+  pen(ctx, spline([[-0.93 + back, 0.02], [-0.87 + back, 0.2], [-0.92 + back, 0.36]]), { w: 0.014, color: look.skinLine, alpha: 0.7 });
 
   const skin = spline([...f.contour, [-0.7, -1.3], [0.0, -1.7], [0.6, -1.3]], true, 10);
   flat(ctx, skin, look.skin);
@@ -1286,7 +1287,7 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: CharState, sway: nu
   if (look.male) {
     // a man's mouth is a longer line
     ctx.translate(mx, my);
-    ctx.scale(1.4, 1.15);
+    ctx.scale(1.12, 1.05);
     ctx.translate(-mx, -my);
   }
   drawMouth(ctx, look, spec, mx, my, state);
