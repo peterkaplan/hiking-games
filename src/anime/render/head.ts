@@ -367,8 +367,8 @@ const rasterUV = (ctx: Ctx2D, pieces: Piece[]) => {
       ctx.fill();
       ctx.save();
       ctx.clip();
-      const strands = 12;
-      ctx.lineWidth = ((g.hw * 2) / strands) * 2.4;
+      const strands = 28;
+      ctx.lineWidth = ((g.hw * 2) / strands) * 3;
       for (let i = 0; i < strands; i += 1) {
         const s = (i + 0.5) / strands;
         ctx.strokeStyle = grad(Math.round(s * 255));
@@ -441,15 +441,62 @@ const rasterInk = (ctx: Ctx2D, look: Look, pieces: Piece[]) => {
 
 // ---------------------------------------------------------------- face
 
-type FaceGeo = { chinY: number; chinX: number; cheek: number; jawY: number; full: number };
+type FaceGeo = {
+  chinY: number;
+  chinX: number;
+  cheek: number;
+  jawY: number;
+  full: number;
+  /** eye centre height, and the lid's reach above and below it */
+  eyeY: number;
+  eyeB: number;
+  eyeC: number;
+  nearA: number;
+  farA: number;
+  noseY: number;
+  mouthY: number;
+};
 
-export const faceGeo = (look: Look): FaceGeo => ({
-  chinY: 1.04 + look.age * 0.16,
-  chinX: 0.34,
-  cheek: (look.male ? 0.75 : 0.77) - look.age * 0.03,
-  jawY: 0.58 + look.age * 0.06,
-  full: (look.male ? 0.24 : 0.36) - look.age * 0.06,
-});
+/**
+ * Proportions. Girls get a round face with a short chin and large, low-set
+ * eyes; men get a longer jaw and narrow eyes.
+ */
+export const faceGeo = (look: Look): FaceGeo => {
+  if (look.male) {
+    const chinY = 1.08 + look.age * 0.1;
+    return {
+      chinY,
+      chinX: 0.34,
+      cheek: 0.75 - look.age * 0.03,
+      jawY: 0.58 + look.age * 0.06,
+      full: 0.26 - look.age * 0.06,
+      eyeY: 0.2,
+      eyeB: 0.15,
+      eyeC: 0.08,
+      nearA: 0.27,
+      farA: 0.17,
+      noseY: 0.52 + look.age * 0.05,
+      mouthY: chinY - 0.27,
+    };
+  }
+  const chinY = 0.97 + look.age * 0.1;
+  const eyeY = 0.3 - look.age * 0.05;
+  const eyeC = 0.2 - look.age * 0.04;
+  return {
+    chinY,
+    chinX: 0.3,
+    cheek: 0.8,
+    jawY: 0.5,
+    full: 0.44 - look.age * 0.06,
+    eyeY,
+    eyeB: 0.34 - look.age * 0.07,
+    eyeC,
+    nearA: 0.31,
+    farA: 0.2,
+    noseY: eyeY + eyeC + 0.1,
+    mouthY: chinY - 0.19,
+  };
+};
 
 const facePath = (ctx: Ctx2D, f: FaceGeo) => {
   ctx.beginPath();
@@ -457,9 +504,16 @@ const facePath = (ctx: Ctx2D, f: FaceGeo) => {
   ctx.bezierCurveTo(0.8, -0.45, 0.84, -0.2, 0.8, 0.02);
   ctx.quadraticCurveTo(0.75, 0.1, 0.76, 0.2);
   ctx.quadraticCurveTo(f.cheek + 0.04, 0.34, f.cheek - 0.05, 0.5);
-  ctx.bezierCurveTo(f.cheek - 0.1, 0.72, f.chinX + 0.19, f.chinY - 0.13, f.chinX + 0.05, f.chinY - 0.01);
+  ctx.bezierCurveTo(
+    f.cheek - 0.1 + f.full * 0.2,
+    0.72 + f.full * 0.25,
+    f.chinX + 0.19 + f.full * 0.3,
+    f.chinY - 0.13 + f.full * 0.22,
+    f.chinX + 0.05,
+    f.chinY - 0.01
+  );
   ctx.quadraticCurveTo(f.chinX - 0.01, f.chinY + 0.03, f.chinX - 0.08, f.chinY - 0.025);
-  ctx.bezierCurveTo(f.chinX - 0.24, f.chinY - 0.07, -0.4, f.jawY + f.full, -0.54, f.jawY - 0.04);
+  ctx.bezierCurveTo(f.chinX - 0.26, f.chinY - 0.06, -0.46, f.jawY + f.full, -0.57, f.jawY - 0.04);
   ctx.quadraticCurveTo(-0.62, 0.45, -0.6, 0.2);
   ctx.lineTo(-0.7, -0.6);
   ctx.bezierCurveTo(-0.5, -1.1, 0.5, -1.1, 0.7, -0.62);
@@ -486,14 +540,14 @@ type Eye = {
 };
 
 const eyesFor = (look: Look, spec: ExprSpec, blink: boolean): Eye[] => {
+  const f = faceGeo(look);
   const open = spec.open * (blink ? 0.05 : 1);
-  const size = 1 - look.age * 0.22;
   const shut = Boolean(spec.happyEyes) || open < 0.18;
-  const b = (look.male ? 0.14 : 0.29) * open * size;
-  const c = (look.male ? 0.075 : 0.165) * open * size;
+  const b = f.eyeB * open;
+  const c = f.eyeC * open;
   return [
-    { ...NEAR_EYE, side: -1, g: { a: look.male ? 0.26 : 0.275, b, c }, shut },
-    { ...FAR_EYE, side: 1, g: { a: look.male ? 0.165 : 0.175, b, c }, shut },
+    { x: NEAR_EYE.x, y: f.eyeY, side: -1, g: { a: f.nearA, b, c }, shut },
+    { x: FAR_EYE.x, y: f.eyeY, side: 1, g: { a: f.farA, b, c }, shut },
   ];
 };
 
@@ -521,7 +575,7 @@ const drawLashes = (ctx: Ctx2D, look: Look, spec: ExprSpec, eye: Eye) => {
     return;
   }
   // upper lash: a tapered blade, heaviest at the outer corner
-  const thick = look.male ? 0.055 : 0.08;
+  const thick = look.male ? 0.055 : 0.085;
   ctx.beginPath();
   ctx.moveTo(-g.a - 0.03, 0.1);
   ctx.bezierCurveTo(-g.a * 0.7, -g.b * 1.05, g.a * 0.45, -g.b * 1.2, g.a, -g.b * 0.25);
@@ -542,10 +596,20 @@ const drawLashes = (ctx: Ctx2D, look: Look, spec: ExprSpec, eye: Eye) => {
   ctx.closePath();
   ctx.fillStyle = lash;
   ctx.fill();
-  ctx.lineWidth = 0.022;
+  ctx.lineWidth = 0.02;
   ctx.beginPath();
   ctx.moveTo(g.a * 0.94, g.c * 0.2);
-  ctx.quadraticCurveTo(g.a * 0.6, g.c * 1.0, g.a * 0.1, g.c * 1.06);
+  ctx.quadraticCurveTo(g.a * 0.6, g.c * 1.0, -g.a * 0.1, g.c * 1.08);
+  if (!look.male) {
+    // little lash ticks at the outer corner
+    for (const [k, len] of [
+      [0.9, 0.05],
+      [0.74, 0.035],
+    ] as const) {
+      ctx.moveTo(g.a * k, g.c * (1.25 - k));
+      ctx.lineTo(g.a * k + len, g.c * (1.25 - k) + len * 0.7);
+    }
+  }
   ctx.stroke();
   // fold above the lid
   ctx.globalAlpha = 0.5;
@@ -567,7 +631,8 @@ const drawBrow = (
   side: number
 ) => {
   const tilt = spec.brow * 0.15;
-  const y = -0.2 - spec.browUp * 0.18 - (look.male ? 0 : 0.08) * (1 - look.age * 0.5);
+  const f = faceGeo(look);
+  const y = f.eyeY - f.eyeB - (look.male ? 0.1 : 0.15) - spec.browUp * 0.18;
   const thick = look.male ? 0.055 : 0.028;
   // inner end is toward the nose; a blade that tapers outward
   const ix = x - side * half * 0.95;
@@ -741,8 +806,8 @@ export const drawEmotes = (ctx: Ctx2D, spec: ExprSpec, time: number) => {
   }
 };
 
-export const NEAR_EYE = { x: -0.07, y: 0.22 };
-export const FAR_EYE = { x: 0.53, y: 0.2 };
+export const NEAR_EYE = { x: -0.1, y: 0.22 };
+export const FAR_EYE = { x: 0.52, y: 0.2 };
 
 const drawGlasses = (ctx: Ctx2D) => {
   ctx.strokeStyle = "#3b3550";
@@ -797,6 +862,10 @@ const drawFeatures = (ctx: Ctx2D, look: Look, spec: ExprSpec, eyes: Eye[]) => {
   ctx.stroke();
   facePath(ctx, f);
   ctx.stroke();
+  // glasses and eye bags were laid out around the old eye line
+  const eyeShift = f.eyeY - 0.22;
+  ctx.save();
+  ctx.translate(0, eyeShift);
   if (look.extras.includes("eyebags")) {
     ctx.strokeStyle = "rgba(110,80,140,0.65)";
     ctx.lineWidth = 0.03;
@@ -806,39 +875,48 @@ const drawFeatures = (ctx: Ctx2D, look: Look, spec: ExprSpec, eyes: Eye[]) => {
     ctx.arc(FAR_EYE.x, 0.24, 0.2, Math.PI * 0.25, Math.PI * 0.75);
     ctx.stroke();
   }
+  ctx.restore();
   if (spec.blush) {
     ctx.strokeStyle = `rgba(226,70,100,${0.7 * spec.blush})`;
     ctx.lineWidth = 0.02;
+    const by = f.eyeY + f.eyeC + 0.08 - 0.5;
     for (const [bx, r] of [
       [-0.1, 0.3],
       [0.6, 0.2],
     ] as const) {
       for (const dx of [-0.09, 0, 0.09]) {
         ctx.beginPath();
-        ctx.moveTo(bx + dx * (r / 0.3) + 0.04, 0.5);
-        ctx.lineTo(bx + dx * (r / 0.3) - 0.04, 0.62);
+        ctx.moveTo(bx + dx * (r / 0.3) + 0.04, 0.5 + by);
+        ctx.lineTo(bx + dx * (r / 0.3) - 0.04, 0.62 + by);
         ctx.stroke();
       }
     }
   }
   drawEyeLines(ctx, look, spec, eyes);
-  // nose: a short stroke with a touch of shadow under the tip
-  const ny = 0.5 + look.age * 0.05;
-  ctx.beginPath();
-  ctx.moveTo(0.44, ny);
-  ctx.lineTo(0.48, ny + 0.07);
+  // nose: barely a tick on the girls, a short stroke on the men
+  const ny = f.noseY;
   ctx.strokeStyle = look.skinLine;
-  ctx.lineWidth = 0.024;
   ctx.lineCap = "round";
-  ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(0.4, ny + 0.1);
-  ctx.quadraticCurveTo(0.44, ny + 0.12, 0.47, ny + 0.09);
-  ctx.globalAlpha = 0.4;
-  ctx.lineWidth = 0.016;
+  if (look.male) {
+    ctx.moveTo(0.44, ny);
+    ctx.lineTo(0.48, ny + 0.07);
+    ctx.lineWidth = 0.024;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0.4, ny + 0.1);
+    ctx.quadraticCurveTo(0.44, ny + 0.12, 0.47, ny + 0.09);
+    ctx.globalAlpha = 0.4;
+    ctx.lineWidth = 0.016;
+  } else {
+    ctx.moveTo(0.42, ny);
+    ctx.lineTo(0.44, ny + 0.03);
+    ctx.lineWidth = 0.022;
+  }
   ctx.stroke();
   ctx.globalAlpha = 1;
   if (look.extras.includes("glasses")) {
+    ctx.translate(0, eyeShift);
     drawGlasses(ctx);
   }
 };
@@ -999,14 +1077,15 @@ const paintFront = (look: Look, spec: ExprSpec, blink: boolean, ppu: number): Sp
   const front = hairLayers(look, pieces, box, ppu);
   const back = under.length > 0 ? hairLayers(look, under, box, ppu) : null;
 
-  const blush = Math.min(1, (look.male ? 0.08 : 0.34) + (spec.blush ?? 0) * 0.6);
+  const blush = Math.min(1, (look.male ? 0.06 : 0.5) + (spec.blush ?? 0) * 0.6);
   const paintedEyes: EyePaint[] = eyes.map((eye) => ({
     x: eye.x,
     y: eye.y,
     side: eye.side,
     b: eye.g.b,
-    rx: eye.g.a * 0.66 * spec.iris,
-    ry: Math.max(look.male ? 0.14 : 0.2, (eye.g.b + eye.g.c) * 0.6) * spec.iris,
+    rx: eye.g.a * (look.male ? 0.6 : 0.74) * spec.iris,
+    ry: Math.max(look.male ? 0.14 : 0.2, (eye.g.b + eye.g.c) * (look.male ? 0.62 : 0.54)) * spec.iris,
+    iy: (eye.g.c - eye.g.b) * 0.3,
     blank: Boolean(spec.blank),
     sparkle: Boolean(spec.sparkle) || !look.male,
   }));
@@ -1037,10 +1116,10 @@ const paintFront = (look: Look, spec: ExprSpec, blink: boolean, ppu: number): Sp
         blush,
         lips: look.male ? 0.25 : 0.75,
         gloom: spec.shade ?? 0,
-        mouth: [0.3, f.chinY - 0.27],
+        mouth: [0.3, f.mouthY],
         cheeks: [
-          [-0.1, 0.56, 0.3],
-          [0.6, 0.54, 0.2],
+          [-0.12, f.eyeY + f.eyeC + 0.14, 0.28],
+          [0.6, f.eyeY + f.eyeC + 0.12, 0.19],
         ],
       },
       eyeTone: { base: rgb(look.eye), dark: rgb(look.eyeDark), light: rgb(look.eyeLight) },
@@ -1061,7 +1140,7 @@ const paintFront = (look: Look, spec: ExprSpec, blink: boolean, ppu: number): Sp
   drawFeatures(features.ctx, look, spec, eyes);
   stamp(features, front.uv, "destination-out");
   // brows show faintly through the fringe
-  features.ctx.globalAlpha = 0.3;
+  features.ctx.globalAlpha = 0.5;
   for (const eye of eyes) {
     drawBrow(features.ctx, look, spec, eye.x, eye.g.a, eye.side);
   }

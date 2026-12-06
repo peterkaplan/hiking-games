@@ -181,7 +181,7 @@ const hairPixel = (p: HairPaint, x: number, y: number, r: number, g: number, b: 
     strand = n1(s * 7 + b * 1.73);
     fine = n1(s * 26 + b * 0.37);
     cyl = Math.sin(Math.PI * s);
-    side = step(0.56, 0.9, s);
+    side = step(0.6, 0.7, s);
     if (b >= UV_COIL) {
       d = (t - 0.3) * 0.55 + (strand - 0.5) * 0.08;
     } else {
@@ -196,13 +196,13 @@ const hairPixel = (p: HairPaint, x: number, y: number, r: number, g: number, b: 
   }
   const depth = p.depth(x, y);
   const coilUnder = b >= UV_COIL ? step(0.5, 0.78, t) * 0.8 : 0;
-  const k = Math.min(1, side * 0.6 + (1 - step(0, 0.3, cyl)) * 0.3 + depth * 0.75 + coilUnder);
-  const grain = 0.92 + 0.14 * strand + 0.06 * (fine - 0.5);
+  const k = Math.min(1, side * 0.55 + (1 - step(0, 0.25, cyl)) * 0.2 + depth * 0.75 + coilUnder);
+  const grain = 0.965 + 0.06 * strand + 0.025 * (fine - 0.5);
   const tip = 0.32 * t * t;
   const dome = 0.16 * step(-0.72, -1.3, y) * (1 - k);
-  const band = 1 - step(0.03, 0.12, Math.abs(d));
-  const hi = band * (0.3 + 0.7 * cyl) * (1 - 0.7 * k) * 0.92;
-  const glow = Math.exp((-d * d) / 0.08) * 0.16 * (1 - k);
+  const band = 1 - step(0.05, 0.085, Math.abs(d));
+  const hi = band * (0.45 + 0.55 * cyl) * (1 - 0.8 * k) * 0.7;
+  const glow = Math.exp((-d * d) / 0.1) * 0.12 * (1 - k);
   const tint = [1.06, 0.9, 1.02];
   for (let c = 0; c < 3; c += 1) {
     let v = (base[c] ?? 0) * (1 - k) + (shade[c] ?? 0) * k;
@@ -228,6 +228,8 @@ export type EyePaint = {
   b: number;
   rx: number;
   ry: number;
+  /** iris centre below the eye centre */
+  iy: number;
   blank: boolean;
   sparkle: boolean;
 };
@@ -254,7 +256,7 @@ const eyePixel = (eye: EyePaint, tone: EyeTone, x: number, y: number): RGB => {
     return out;
   }
   const ex = lx / eye.rx;
-  const ey = (ly - 0.01) / eye.ry;
+  const ey = (ly - eye.iy) / eye.ry;
   const r = Math.hypot(ex, ey);
   if (r > 1.06) {
     return out;
@@ -348,15 +350,15 @@ const skinPixel = (
   const rim = (1 - step(0.5, 0.8, edge)) * step(0.25, 0.7, x) * 0.55;
   let socket = 0;
   for (const eye of eyes) {
-    socket += gauss(x - eye.x, (y - eye.y + 0.12) * 1.6, 0.3) * 0.3;
+    socket += gauss(x - eye.x, (y - eye.y + eye.b * 0.6) * 1.6, 0.3) * 0.25;
   }
   let blush = 0;
   for (const [cx, cy, r] of p.cheeks) {
     blush += gauss(x - cx, (y - cy) * 1.5, r);
   }
   blush = Math.min(1, blush) * p.blush;
-  const lips = gauss((x - p.mouth[0]) / 2.2, y - p.mouth[1] - 0.02, 0.06) * p.lips;
-  const nose = gauss(x - 0.45, y - 0.6, 0.08) * 0.2;
+  const lips = gauss((x - p.mouth[0]) / 2, y - p.mouth[1] - 0.02, 0.045) * p.lips;
+  const nose = 0;
   const gloom = p.gloom * (1 - step(0.1, 0.95, y));
   const grain = 0.985 + 0.03 * n2(x * 11, y * 11);
   const warm = [1.0, 0.95, 0.95];
@@ -369,8 +371,8 @@ const skinPixel = (
     const base = p.base[c] ?? 1;
     // push the shadow tone toward rose so it reads as skin, not grey
     const shade = (p.shade[c] ?? 1) * (warm[c] ?? 1);
-    let v = shade + (base - shade) * form;
-    v += terminator * (c === 0 ? 0.035 : -0.02);
+    let v = shade + (base - shade) * (0.45 + 0.55 * form);
+    v += terminator * (c === 0 ? 0.012 : -0.008);
     v *= 1 - socket * (1 - (warm[c] ?? 1)) * 1.4;
     v *= 1 - hairNear * 0.5 * (1 - (softTint[c] ?? 1)) * 2;
     v *= 1 - cast * (1 - (castTint[c] ?? 1));

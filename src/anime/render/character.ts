@@ -741,7 +741,9 @@ export const drawCharacter = (
   const { spec } = state;
   const blinkPhase = (state.time + hash(state.seed) * 3) % 3.4;
   drawFrontHead(ctx, look, who, { expr: place.subject.expr, spec, blink: blinkPhase > 3.26 }, scale);
-  drawMouth(ctx, look, spec, 0.3, faceGeo(look).chinY - 0.27, state);
+  const face = faceGeo(look);
+  drawMouth(ctx, look, spec, 0.3, face.mouthY, state);
+  ctx.translate(0, face.eyeY - 0.22);
   if (spec.tears) {
     drawTears(ctx, NEAR_EYE.x, state.time, 0);
     drawTears(ctx, FAR_EYE.x - 0.02, state.time, 0.5);
@@ -757,6 +759,7 @@ export const drawCharacter = (
     }
     ctx.fill();
   }
+  ctx.translate(0, 0.22 - face.eyeY);
   drawAccessories(ctx, look, sk);
   drawEmotes(ctx, state.spec, state.time);
   ctx.restore();
