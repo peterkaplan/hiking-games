@@ -45,6 +45,55 @@ export const spline = (pts: P[], closed = false, seg = 10): P[] => {
   return out;
 };
 
+/**
+ * Centripetal Catmull-Rom through the given points. Unlike `spline` it never
+ * hooks or overshoots when points are unevenly spaced, so a traced outline
+ * comes out as it was traced.
+ */
+export const smooth = (pts: P[], seg = 12): P[] => {
+  const n = pts.length;
+  if (n < 3) {
+    return pts.slice();
+  }
+  const first = pts.at(0) ?? [0, 0];
+  const second = pts.at(1) ?? first;
+  const last = pts.at(-1) ?? [0, 0];
+  const beforeLast = pts.at(-2) ?? last;
+  const at = (i: number): P => {
+    if (i < 0) {
+      return [2 * first[0] - second[0], 2 * first[1] - second[1]];
+    }
+    if (i >= n) {
+      return [2 * last[0] - beforeLast[0], 2 * last[1] - beforeLast[1]];
+    }
+    return pts[i] ?? [0, 0];
+  };
+  const knot = (a: P, b: P) => Math.max(1e-4, Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])));
+  const mix = (a: P, b: P, ta: number, tb: number, t: number): P => [
+    ((tb - t) * a[0] + (t - ta) * b[0]) / (tb - ta),
+    ((tb - t) * a[1] + (t - ta) * b[1]) / (tb - ta),
+  ];
+  const out: P[] = [];
+  for (let i = 0; i < n - 1; i += 1) {
+    const p0 = at(i - 1);
+    const p1 = at(i);
+    const p2 = at(i + 1);
+    const p3 = at(i + 2);
+    const t1 = knot(p0, p1);
+    const t2 = t1 + knot(p1, p2);
+    const t3 = t2 + knot(p2, p3);
+    for (let s = 0; s < seg; s += 1) {
+      const t = t1 + ((t2 - t1) * s) / seg;
+      const a1 = mix(p0, p1, 0, t1, t);
+      const a2 = mix(p1, p2, t1, t2, t);
+      const a3 = mix(p2, p3, t2, t3, t);
+      out.push(mix(mix(a1, a2, 0, t2, t), mix(a2, a3, t1, t3, t), t1, t2, t));
+    }
+  }
+  out.push(last);
+  return out;
+};
+
 /** Add a polyline to the current path. */
 export const trace = (ctx: Ctx2D, pts: P[], start = true) => {
   for (const [i, [x, y]] of pts.entries()) {

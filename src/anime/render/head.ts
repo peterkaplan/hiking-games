@@ -1,7 +1,7 @@
 import { hash, TAU } from "../engine/util";
 import type { ExprSpec } from "../engine/vocab";
 import type { CharState, Look } from "./looks";
-import { brush, flat, ink, type P, pen, spline, trace } from "./pen";
+import { brush, flat, ink, type P, pen, smooth, spline, trace } from "./pen";
 import { BORROWED, type Clump, SHEETS, type Sheet, type SheetEye } from "./sheets";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -968,8 +968,8 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
 
   // a man's jaw has real corners: the far cheek, the chin and the angle under
   // the ear are separate straight pulls, not one rounded curve
-  const farJaw = spline(f.contour.slice(0, 7), false, 12);
-  const nearJaw = look.male ? [...spline(f.contour.slice(6, 11), false, 12), ...spline(f.contour.slice(10), false, 12)] : spline(f.contour.slice(6), false, 12);
+  const farJaw = smooth(f.contour.slice(0, 7));
+  const nearJaw = look.male ? [...smooth(f.contour.slice(6, 11)), ...smooth(f.contour.slice(10))] : smooth(f.contour.slice(6));
   const skin = [...farJaw, ...nearJaw, ...spline([f.contour.at(-1) ?? [0, 0], [-0.7, -1.3], [0.0, -1.7], [0.6, -1.3], f.contour.at(0) ?? [0, 0]], false, 10)];
   flat(ctx, skin, look.skin);
   ctx.save();
@@ -1029,10 +1029,10 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   // far cheek and chin, then the near jaw as a straighter pull; heaviest under the chin
   brush(ctx, farJaw, { w: [0, 0.01, 0.016, 0.013, 0.016, 0.021], color: look.skinLine, gaps: [[0, 0.2]] });
   if (look.male) {
-    brush(ctx, spline(f.contour.slice(6, 11), false, 12), { w: [0.021, 0.016, 0.014, 0.014, 0.012], color: look.skinLine });
-    brush(ctx, spline(f.contour.slice(10, 12), false, 12), { w: [0.012, 0.01, 0], color: look.skinLine });
+    brush(ctx, smooth(f.contour.slice(6, 11)), { w: [0.021, 0.016, 0.014, 0.014, 0.012], color: look.skinLine });
+    brush(ctx, smooth(f.contour.slice(10, 12)), { w: [0.012, 0.01, 0], color: look.skinLine });
   } else {
-    brush(ctx, spline(f.contour.slice(6, 12), false, 12), { w: [0.021, 0.015, 0.012, 0.013, 0], color: look.skinLine, gaps: [[0.72, 1]] });
+    brush(ctx, smooth(f.contour.slice(6, 12)), { w: [0.021, 0.015, 0.012, 0.013, 0], color: look.skinLine, gaps: [[0.72, 1]] });
   }
 
   if (look.extras.includes("eyebags")) {
