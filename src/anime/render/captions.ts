@@ -491,7 +491,7 @@ const drawPhone = (ctx: Ctx2D, shot: Shot, localT: number) => {
   ctx.fillText("The Villainess Must Die", CX, y + 96);
   ctx.fillStyle = ROSE;
   ctx.font = `700 30px ${FONT_COMIC}`;
-  ctx.fillText("CHAPTER 300  ·  FINAL", CX, y + 150);
+  ctx.fillText("CHAPTER 3  ·  THE ROYAL BALL", CX, y + 150);
   let ty = y + 290;
   for (const para of paras) {
     const a = clamp((localT - para.start) * 3.5);
@@ -522,11 +522,11 @@ const drawPhone = (ctx: Ctx2D, shot: Shot, localT: number) => {
   ctx.fillStyle = "#d9cbb0";
   ctx.fillRect(x + 65, y + ph - 70, pw - 130, 6);
   ctx.fillStyle = ROSE;
-  ctx.fillRect(x + 65, y + ph - 70, pw - 130, 6);
+  ctx.fillRect(x + 65, y + ph - 70, (pw - 130) * 0.04, 6);
   ctx.fillStyle = "#8a7b62";
   ctx.font = `700 26px ${FONT_COMIC}`;
   ctx.textAlign = "right";
-  ctx.fillText("100% read", x + pw - 65, y + ph - 90);
+  ctx.fillText("3 of 300", x + pw - 65, y + ph - 90);
   ctx.restore();
   ctx.restore();
 };
