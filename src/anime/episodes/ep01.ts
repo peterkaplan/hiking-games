@@ -3,7 +3,7 @@ export const EP01 = `TITLE: I Died at My Desk and Woke Up as the Villainess
 EP: 1
 HANDLE: @villainess.exe
 HOOKLINE: Dumped at the royal ball... but she already READ the ending
-NEXT: He knows her REAL name?!
+NEXT: Who was the letter REALLY for?
 
 CAST sera = Seraphina, villainess
 CAST mika = Mika, officelady
@@ -22,12 +22,19 @@ SERA (thought): Three minutes ago I was dying at my desk.
 ## FLASHBACK
 > office | MS mika(tired) | fade, pan-right
 TAG: Mika, 27. Hour 96 of her work week.
-MIKA: Just... one more spreadsheet...
+MIKA: One more spreadsheet. Then the LAST chapter.
+SFX: tak tak tak
 
 > office | CU mika(happy) | sparkle
-MIKA (thought): At least I finished all 300 chapters of my villainess novel!
+MIKA (thought): Chapter 300. The only thing that ever waited up for me.
 
-> truck | rumble, whiteout | 1.7
+> white | zoom-in | 3.8
+NARR: "...and if you are reading this, MIKA—"
+
+> office | ECU mika(shock) | snap-zoom | 1.6
+MIKA: ...huh? Typo?
+
+> truck | rumble, whiteout | 1.6
 SFX: HOOONK!!
 BIG: TRUCK-KUN
 
@@ -47,16 +54,18 @@ CEDRIC: You pushed sweet Lilia down the stairs!
 > ballroom | CU lilia(cry, weep) | zoom-in
 LILIA: I'm sure big sister didn't MEAN to...
 
-> ballroom | WS crowd(shock) | pan-right
+> ballroom | WS crowd(shock) | pan-right | 2.0
 CROWD: How wicked!
 CROWD: Shameless!
 
-> ballroom | CU cedric(glare) | tilt, dark
+> ballroom | CU cedric(glare) | tilt, dark | 2.6
 CEDRIC: KNEEL. And beg her forgiveness.
 
 ## REVERSAL
-> gloom | CU sera(sad) | zoom-in
-SERA (thought): In the novel, Seraphina begs here.
+> gloom | CU sera(sad) | zoom-in, dark
+SERA (thought): In the novel, Seraphina kneels here.
+
+> gloom | ECU sera(sad) | zoom-in | 2.0
 
 > roses | ECU sera(smirk) | snap-zoom, sparkle
 SERA (thought): But I've READ the novel.
@@ -72,9 +81,6 @@ SERA: Then the crown's debt to my family is due. TONIGHT.
 BIG: FACE SLAP
 CEDRIC: W-what debt?!
 
-> ballroom | WS crowd(shock) | pan-left
-CROWD: Her family bankrolls the CROWN?!
-
 ## REVEAL
 > ballroom | CU lilia(panic) | zoom-in
 LILIA: S-sister, how could you be so cruel...
@@ -84,34 +90,45 @@ SERA: Save it for chapter 212, Lilia. When you POISON the king.
 
 > gloom | ECU lilia(evil) | impact, thunder
 SFX: CRACK
-LILIA (thought): How does she KNOW?!
+LILIA (thought): That line... is NOT in the book.
 
 > ballroom | CU cedric(grit, point) | shake
 CEDRIC: GUARDS! Seize her!
 
 ## ENTRANCE
-> doors | shake, flash | 1.5
+> doors | shake, flash | 1.4
 SFX: BOOM
 
-> doors | MS kael(cold, silhouette) | zoom-in
+> doors | MS kael(cold, silhouette) | zoom-in | 2.6
 KAEL: Who dares touch her?
 
 > roses | CU kael(cold) | snap-zoom, sparkle
 TAG: Duke Kael. Tyrant of the North. Has never smiled.
 
 > ballroom | CU sera(shock) | shake
-SERA (thought): The Tyrant Duke?! He isn't even in this chapter!
+SERA (thought): The Tyrant Duke?! He isn't even IN this chapter!
 SYSTEM: ERROR / Unknown route unlocked
 
-## CLIFFHANGER
-> roses | MS kael(smile, kneel) + sera(blush) | petals
-KAEL: I have searched three lifetimes for you...
+## KNEEL
+> sky | CU sera(blush) | bokeh, zoom-in | 1.6
 
-> sky | ECU kael(love) | zoom-in, sparkle
+> ballroom | WS crowd(shock) | pan-left, impact | 1.8
+CROWD: The Tyrant... is KNEELING?!
+
+> ballroom | CU cedric(shock) | shake | 1.2
+
+> roses | MS kael(smile, kneel) + sera(blush) | petals | 4.2
+KAEL: Three hundred chapters. I wrote every one to find you.
+
+## CLIFFHANGER
+> white | zoom-in, flash | 2.2
+NARR: "...if you are reading this—"
+
+> sky | ECU kael(love) | zoom-in, sparkle | 3.4
 KAEL: ...Mika.
 
-> ballroom | ECU sera(shock) | impact
-SERA (thought): He knows my REAL name?!
+> ballroom | ECU sera(shock) | impact | 2.6
+SERA (thought): The novel... was a LETTER?!
 
-> black | end | 2.6
+> black | end | 3.0
 `;
