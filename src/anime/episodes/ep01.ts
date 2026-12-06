@@ -2,8 +2,8 @@
 export const EP01 = `TITLE: I Died at My Desk and Woke Up as the Villainess
 EP: 1
 HANDLE: @villainess.exe
-HOOKLINE: She died reading a villainess novel. Now she IS the villainess
-NEXT: How does he know her REAL name?
+HOOKLINE: Dumped at the royal ball. Then she changed the SCRIPT
+NEXT: What does her executioner WANT?
 
 CAST sera = Seraphina, villainess
 CAST mika = Mika, officelady
@@ -12,98 +12,82 @@ CAST lilia = Lilia, heroine
 CAST kael = Duke Kael, duke
 
 ## HOOK
-> ballroom | CU cedric(angry, point) | snap-zoom, shake
-CEDRIC: Seraphina! Our engagement is OVER!
+> ballroom | CU cedric(angry, point, right) | snap-zoom, shake | 3.0
+TAG: Prince Cedric. Seraphina's fiance.
+CEDRIC: Seraphina. Our engagement is OVER.
 
-> ballroom | CU cedric(glare) | tilt, dark, impact | 2.2
-CEDRIC: Now KNEEL.
+## ACCUSED
+> ballroom | WS cedric(angry) + sera(shock) | zoom-in | 3.2
+NARR: The royal ball. In front of everyone.
 
-## READER
-> office | CU mika(tired) | fade
-TAG: Mika, 27. Reading a villainess novel at her desk. At 3am.
-MIKA: And she just KNEELS?! I'd have slapped him.
+> ballroom | CU sera(cold, left) | zoom-in
+TAG: Lady Seraphina. The prince's fiancee.
+SERA: On what grounds?
 
-> office | CU mika(dead) | dark, whiteout | 2.6
-SFX: thump
-MIKA (thought): Hour 96 at work... my chest...
+> ballroom | MS cedric(glare) + lilia(cry, weep) | pan-left
+TAG: Lilia. The girl on his arm.
+CEDRIC: You tormented Lilia. She told me everything.
 
-## REBIRTH
-> ballroom | CU cedric(angry, point) | flash, shake
-CEDRIC: Are you LISTENING, Seraphina?!
+> ballroom | CU sera(angry, left) | zoom-in | 2.2
+SERA: That is a LIE.
 
-> ballroom | CU sera(shock) | zoom-in
-SERA (thought): Seraphina? Why is the prince from my novel yelling at ME?
+## DOWN
+> ballroom | MS cedric(angry, strike, right) | tilt, dark | 2.2
+CEDRIC: Silence!
 
-> ballroom | CU sera(shock) | mirror, zoom-in | 3.2
-SERA (thought): Silver curls. Crimson eyes. That is NOT my face.
-
-> ballroom | ECU sera(panic) | shake
-SERA (thought): It's HERS. I'm the villainess!
-SYSTEM: ROLE: Villainess / EXECUTION: at dawn
-
-## HUMILIATION
-> ballroom | MS cedric(angry) + lilia(cry, weep) | pan-left
-CEDRIC: You pushed sweet Lilia down the stairs!
-
-> ballroom | WS crowd(shock) | pan-right | 2.0
-CROWD: Wicked!
-CROWD: Shameless!
-
-> gloom | CU sera(sad) | zoom-in, dark
-SERA (thought): I know this chapter. Next, he says...
-
-> ballroom | CU cedric(glare) | tilt, dark, impact | 2.0
-CEDRIC: KNEEL.
-
-> gloom | ECU sera(sad) | zoom-in
-SERA (thought): She kneels. And at dawn, she dies.
-
-## REVERSAL
-> roses | ECU sera(smirk) | snap-zoom, sparkle
-SERA (thought): ...but I said I'd SLAP him.
-
-> ballroom | CU cedric(shock) | impact, shake | 1.6
+> ballroom | CU sera(shock, left) | impact, shake | 1.8
 BIG: SLAP
 
-> ballroom | WS crowd(shock) | pan-left | 1.8
-CROWD: She STRUCK the prince?!
+> ballroom | ECU sera(shock) | flash, zoom-in | 2.0
 
-> ballroom | MS sera(smirk, ohoho) | roses, sparkle
-SERA: Annulment? ACCEPTED.
-SFX: OHOHOHO!
+## TURN
+> office | CU mika(tired) | fade, freeze | 3.6
+NARR: The blow shakes a memory loose. Another life.
+TAG: Mika, 27. Who she was before.
 
-> ballroom | CU cedric(grit, point) | shake
-CEDRIC: GUARDS! Seize her!
+> office | CU mika(happy) | freeze | 3.4
+NARR: Every night, Mika read the same novel. Set at THIS ball.
 
-> gloom | CU sera(panic) | zoom-in
-SERA (thought): Oh no. THIS part wasn't in the book.
+> ballroom | ECU sera(panic) | flash, shake
+SERA (thought): I was MIKA. And I have READ this night.
+
+## DOOM
+> gloom | CU sera(sad) | zoom-in, dark
+SERA (thought): I am its villainess. Here, she begs. Then attacks Lilia.
+
+> gloom | ECU sera(panic) | impact, thunder
+SERA (thought): At dawn, she is executed for it.
+
+## REVERSAL
+> gloom | ECU sera(cold) | zoom-in | 2.4
+SERA (thought): So I will NOT beg.
+
+> ballroom | CU sera(smile, left) | sparkle
+SERA: Then it is over. Goodbye, Your Highness.
+
+> ballroom | MS cedric(shock) + lilia(shock) | shake | 2.0
+CEDRIC: ...what?
+
+> ballroom | WS crowd(shock) | pan-right | 2.2
+CROWD: She is just... LEAVING?
+
+> doors | MS sera(smirk, right) | zoom-in
+SERA (thought): Leave the story. Stay alive.
 
 ## ENTRANCE
-> doors | shake, flash | 1.4
+> doors | MS kael(cold, silhouette, left) | shake, flash, zoom-in | 4.4
 SFX: BOOM
+TAG: Duke Kael. In the novel, her executioner.
 
-> doors | MS kael(cold, silhouette) | zoom-in | 2.6
-KAEL: Who dares touch her?
-
-> roses | CU kael(cold) | snap-zoom, sparkle
-TAG: Duke Kael. Tyrant of the North. The final boss.
-
-> ballroom | CU sera(shock) | shake
-SERA (thought): He doesn't show up until chapter 200!
-
-## KNEEL
-> ballroom | WS crowd(shock) | pan-left, impact | 1.8
-CROWD: The Tyrant... is KNEELING?!
-
-> roses | MS kael(smile, kneel) + sera(blush) | petals | 4.0
-KAEL: At last. Someone finally hit him.
+> gloom | CU sera(shock, right) | shake
+SERA (thought): He is NOT in this scene!
 
 ## CLIFFHANGER
-> sky | ECU kael(love) | zoom-in, sparkle | 3.6
-KAEL: I've been waiting for you... Mika.
+> doors | CU kael(smile, left) | flash, zoom-in | 3.6
+KAEL: Leaving so soon... Mika?
 
-> ballroom | ECU sera(shock) | impact | 2.8
-SERA (thought): That's my REAL name. Nobody here knows it!
+> ballroom | ECU sera(shock) | impact | 3.0
+SERA (thought): That name. From my LAST life.
 
 > black | end | 3.0
 `;

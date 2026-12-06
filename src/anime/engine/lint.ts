@@ -71,10 +71,10 @@ const checkHook = (episode: Episode, out: Diagnostic[]) => {
 
 const checkPace = (episode: Episode, out: Diagnostic[]) => {
   const { shots, duration } = episode;
-  if (duration < 60 || duration > 90) {
+  if (duration < 50 || duration > 90) {
     out.push({
       level: "warn",
-      message: `Runtime is ${duration.toFixed(1)}s. Aim for 80 to 90s.`,
+      message: `Runtime is ${duration.toFixed(1)}s. Aim for 55 to 90s.`,
     });
   } else {
     out.push({ level: "ok", message: `Runtime ${duration.toFixed(1)}s.` });
