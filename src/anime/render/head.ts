@@ -78,7 +78,7 @@ const BOY: FaceDef = {
   nose: [0.29, 0.42],
   mouth: [0.17, 0.74],
   browY: -0.2,
-  neck: [-0.54, 0.1],
+  neck: [-0.6, 0.13],
 };
 
 const faceOf = (look: Look) => (look.male ? BOY : GIRL);

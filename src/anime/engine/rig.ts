@@ -33,7 +33,7 @@ export const FEMALE: Build = {
 };
 
 export const MALE: Build = {
-  shoulderY: 1.82,
+  shoulderY: 1.7,
   shoulderW: 1.84,
   waistY: 5.6,
   waistW: 1.35,
