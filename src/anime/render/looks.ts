@@ -15,7 +15,7 @@ export type Look = {
   eyeDark: string;
   eyeLight: string;
   back: "long" | "bob" | "short" | "nape" | "bun";
-  bangs: "swept" | "hime" | "parted" | "messy" | "fluffy";
+  bangs: "swept" | "hime" | "parted" | "messy" | "fluffy" | "wispy";
   sides: "drills" | "locks" | "none";
   outfit: "gown" | "blouse" | "uniform" | "dress" | "coat" | "plain";
   cloth: string;

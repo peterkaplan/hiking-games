@@ -35,26 +35,26 @@ type FaceDef = {
 };
 
 const GIRL: FaceDef = {
-  near: { x: -0.39, y: 0, a: 0.275, h: 0.3 },
-  far: { x: 0.52, y: 0.01, a: 0.19, h: 0.285 },
+  near: { x: -0.3, y: 0, a: 0.25, h: 0.27 },
+  far: { x: 0.59, y: 0, a: 0.16, h: 0.26 },
   contour: [
-    [0.76, -0.62],
-    [0.72, -0.12],
-    [0.8, 0.36],
-    [0.67, 0.72],
-    [0.44, 0.96],
-    [0.2, 1.11],
-    [0.03, 1.15],
-    [-0.16, 1.105],
-    [-0.45, 0.94],
-    [-0.69, 0.66],
-    [-0.8, 0.2],
+    [0.78, -0.62],
+    [0.84, -0.1],
+    [0.8, 0.3],
+    [0.675, 0.55],
+    [0.45, 0.83],
+    [0.2, 1.02],
+    [0.125, 1.05],
+    [-0.025, 0.99],
+    [-0.3, 0.83],
+    [-0.55, 0.58],
+    [-0.76, 0.3],
     [-0.82, -0.4],
   ],
-  nose: [0.22, 0.46],
-  mouth: [0.08, 0.76],
-  browY: -0.52,
-  neck: [-0.6, -0.02],
+  nose: [0.31, 0.32],
+  mouth: [0.175, 0.65],
+  browY: -0.42,
+  neck: [-0.475, 0.1],
 };
 
 const BOY: FaceDef = {
@@ -280,6 +280,24 @@ const STYLE: Record<Look["bangs"], Style> = {
       K(0.38, [-1.15, 0.0], [-1.36, 0.5], [-1.34, 1.0]),
       K(0.3, [-0.4, -1.84], [-0.66, -2.08], [-0.94, -2.14]),
     ],
+  },
+  // thin separate wisps that stop above the brows and let the forehead show
+  wispy: {
+    fringe: [
+      K(0.13, [0.5, -1.5], [0.78, -0.95], [0.78, -0.52]),
+      K(0.14, [0.36, -1.52], [0.56, -0.95], [0.52, -0.44]),
+      K(0.13, [0.26, -1.54], [0.38, -0.95], [0.34, -0.54]),
+      K(0.14, [0.1, -1.56], [0.08, -0.95], [0.06, -0.52]),
+      K(0.11, [0.04, -1.56], [-0.06, -0.95], [-0.06, -0.62]),
+      K(0.14, [-0.06, -1.56], [-0.24, -0.95], [-0.24, -0.54]),
+      K(0.16, [-0.22, -1.54], [-0.52, -0.95], [-0.56, -0.52]),
+      K(0.14, [-0.3, -1.52], [-0.68, -0.95], [-0.72, -0.40]),
+    ],
+    sides: [
+      K(0.16, [-0.8, -1.0], [-0.84, 0.0], [-0.8, 1.0], [-0.7, 2.2]),
+      K(0.2, [0.88, -0.9], [0.96, -0.1], [1.0, 0.8], [1.1, 1.6]),
+    ],
+    spikes: [],
   },
   // soft, rounded clumps that curl inward at the tips
   fluffy: {
@@ -516,8 +534,6 @@ const WISPS: P[][] = [
   [[-1.3, -0.9], [-1.54, -0.3], [-1.44, 0.4]],
   [[-1.0, 0.3], [-1.22, 0.95], [-1.06, 1.6]],
   [[0.92, 0.0], [1.08, 0.5], [0.98, 1.05]],
-  [[-0.5, -1.2], [-0.2, -0.7], [-0.3, -0.22]],
-  [[0.3, -1.2], [0.6, -0.75], [0.66, -0.3]],
 ];
 
 const drawWisps = (ctx: Ctx2D, look: Look, sway: number) => {
@@ -551,12 +567,12 @@ const drawEyeball = (ctx: Ctx2D, look: Look, spec: ExprSpec, a: number, h: numbe
     ctx.restore();
     return;
   }
-  const rx = a * (look.male ? 0.6 : 0.78) * spec.iris;
+  const rx = a * (look.male ? 0.6 : 0.66) * spec.iris;
   const ry = h * (look.male ? 1.2 : 1.04) * spec.iris;
   const cy = look.male ? -h * 0.08 : h * 0.02;
   const g = ctx.createLinearGradient(0, cy - ry, 0, cy + ry);
-  g.addColorStop(0, look.eyeDark);
-  g.addColorStop(0.5, look.eye);
+  g.addColorStop(0, look.eye);
+  g.addColorStop(0.6, look.eye);
   g.addColorStop(1, look.eyeLight);
   ctx.beginPath();
   ctx.ellipse(0, cy, rx, ry, 0, 0, TAU);
@@ -566,9 +582,9 @@ const drawEyeball = (ctx: Ctx2D, look: Look, spec: ExprSpec, a: number, h: numbe
   ctx.clip();
   // the lid's shadow across the top third, a crisp edge like a cel
   ctx.fillStyle = look.eyeDark;
-  ctx.globalAlpha = look.male ? 0.75 : 0.5;
+  ctx.globalAlpha = 0.85;
   ctx.beginPath();
-  ctx.ellipse(0, cy - ry * 1.05, rx * 1.5, ry * 0.72, 0, 0, TAU);
+  ctx.ellipse(0, cy - ry * 1.05, rx * 1.5, ry * 0.95, 0, 0, TAU);
   ctx.fill();
   ctx.globalAlpha = 1;
   // pupil, and a crescent of reflected light low in the iris
@@ -578,7 +594,7 @@ const drawEyeball = (ctx: Ctx2D, look: Look, spec: ExprSpec, a: number, h: numbe
   ctx.fill();
   ctx.fillStyle = look.male ? "rgba(20,10,30,0.8)" : "rgba(20,10,30,0.5)";
   ctx.fill();
-  ctx.globalAlpha = 0.7;
+  ctx.globalAlpha = 0.35;
   ctx.fillStyle = look.eyeLight;
   ctx.beginPath();
   ctx.ellipse(0, cy + ry * 0.78, rx * 0.66, ry * 0.2, 0, 0, TAU);
@@ -586,7 +602,7 @@ const drawEyeball = (ctx: Ctx2D, look: Look, spec: ExprSpec, a: number, h: numbe
   ctx.globalAlpha = 1;
   // a darker rim keeps the iris from bleeding into the white
   ctx.strokeStyle = look.eyeDark;
-  ctx.lineWidth = look.male ? 0.05 : 0.034;
+  ctx.lineWidth = look.male ? 0.05 : 0.03;
   ctx.beginPath();
   ctx.ellipse(0, cy, rx, ry, 0, 0, TAU);
   ctx.stroke();
@@ -594,10 +610,10 @@ const drawEyeball = (ctx: Ctx2D, look: Look, spec: ExprSpec, a: number, h: numbe
   // reflections sit on the light's side whichever way the eye is mirrored
   ctx.fillStyle = "#fff";
   ctx.beginPath();
-  ctx.ellipse(-side * rx * 0.36, cy - ry * 0.5, rx * 0.26, Math.min(ry * 0.2, rx * 0.3), -side * 0.3, 0, TAU);
+  ctx.ellipse(-side * rx * 0.36, cy - ry * 0.5, rx * 0.2, Math.min(ry * 0.16, rx * 0.22), 0, 0, TAU);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(side * rx * 0.42, cy + ry * 0.42, rx * 0.13, 0, TAU);
+  ctx.arc(side * rx * 0.3, cy + ry * 0.4, rx * 0.07, 0, TAU);
   ctx.fill();
   if (spec.sparkle) {
     ctx.beginPath();
@@ -634,16 +650,13 @@ const drawEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: number
   drawEyeball(ctx, look, spec, a, h, side, [...upper, ...spline(bottom, false, 8)]);
   // the upper lash is one confident stroke, heaviest past the middle
   pen(ctx, upper, {
-    w: look.male ? 0.055 : 0.04,
+    w: look.male ? 0.055 : 0.048,
     color: lash,
     in: 0.3,
-    out: 0.1,
+    out: 0.22,
   });
   pen(ctx, spline([[a * 0.78, h * 0.86], [a * 0.1, h * 1.04], [-a * 0.42, h * 0.94]]), { w: 0.02, color: lash, in: 0.3, out: 0.4, alpha: 0.85 });
   if (!look.male) {
-    for (const [k, len] of [[0.62, 0.1], [0.8, 0.13], [0.96, 0.14]] as const) {
-      pen(ctx, [[a * k, -h * (1.02 - (k - 0.36) * 0.62)], [a * (k + 0.2), -h * (1.02 - (k - 0.36) * 0.62) - len]], { w: 0.02, color: lash, in: 0.05, out: 0.8 });
-    }
     pen(ctx, [[a * 0.98, h * 0.42], [a * 1.2, h * 0.5]], { w: 0.014, color: lash, in: 0.1, out: 0.7 });
     pen(ctx, [[a * 0.94, h * 0.6], [a * 1.16, h * 0.74]], { w: 0.014, color: lash, in: 0.1, out: 0.7 });
   }
@@ -706,7 +719,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     ctx.fillRect(-1.2, -2, 2.4, 3);
   }
   // blush: a soft bloom under each eye
-  const blush = Math.min(1, (look.male ? 0 : 0.16) + (spec.blush ?? 0) * 0.6);
+  const blush = Math.min(1, (look.male ? 0 : 0.08) + (spec.blush ?? 0) * 0.6);
   for (const e of [f.near, f.far]) {
     const by = e.y + e.h + 0.2;
     const r = e.a * 1.5;
@@ -814,8 +827,8 @@ const drawMouth = (
     ctx.bezierCurveTo(x + 0.05, y - 0.12, x + 0.1, y + 0.1, x + 0.16, y - 0.02);
     ctx.stroke();
   } else if (shape === "o") {
-    ctx.ellipse(x, y + 0.04, 0.08, 0.12, 0, 0, TAU);
-    ink(ctx, inside, look.skinLine);
+    ctx.ellipse(x, y + 0.02, 0.06, 0.045, 0, 0, TAU);
+    ink(ctx, "#e9a3a4", look.skinLine);
   } else if (shape === "grit") {
     ctx.moveTo(x - 0.2, y - 0.07);
     ctx.quadraticCurveTo(x, y - 0.02, x + 0.17, y - 0.07);
