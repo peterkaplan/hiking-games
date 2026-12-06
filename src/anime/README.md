@@ -57,5 +57,6 @@ its words. The full vocabulary is in `engine/vocab.ts` and in the studio's
   what makes scrubbing and parallel rendering work.
 - `studio/` – the React UI. `episodes/` – scripts.
 - New character look: add to `LOOK_TABLE` in `render/looks.ts`. Heads are
-  painted per pixel by `render/paint.ts` from regions laid out in `render/head.ts`.
+  drawn in `render/head.ts` with the tools in `render/pen.ts`: splines through
+  hand-placed points, pressure-tapered pen strokes and flat cel fills.
   New set: add to `render/backgrounds.ts` and `LOCATIONS`.

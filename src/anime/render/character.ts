@@ -1,21 +1,9 @@
 import type { Placement } from "../engine/layout";
 import { type Arm, FEMALE, MALE, type Skeleton, skeleton } from "../engine/rig";
 import { hash, noise, TAU } from "../engine/util";
-import {
-  drawBackHead,
-  drawEmotes,
-  drawFrontHead,
-  drawMouth,
-  drawTears,
-  FAR_EYE,
-  faceGeo,
-  ink,
-  LINE,
-  NEAR_EYE,
-  unitScale,
-  vGrad,
-} from "./head";
+import { drawEmotes, drawHeadBack, drawHeadFront } from "./head";
 import type { CharState, Look } from "./looks";
+import { ink, LINE, vGrad } from "./pen";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -32,30 +20,6 @@ const shadeFill = (ctx: Ctx2D) => {
 };
 
 const outline = ink;
-
-const drawNeck = (ctx: Ctx2D, look: Look, bottom: number) => {
-  const f = faceGeo(look);
-  const w = look.male ? 0.33 : 0.23;
-  ctx.beginPath();
-  ctx.moveTo(-0.08 - w, 0.7);
-  ctx.quadraticCurveTo(-0.06 - w, bottom - 0.4, -0.2 - w, bottom);
-  ctx.lineTo(0.3 + w, bottom);
-  ctx.quadraticCurveTo(0.14 + w, bottom - 0.4, 0.12 + w, 0.8);
-  ctx.closePath();
-  ink(ctx, look.skin, look.skinLine);
-  ctx.save();
-  ctx.clip();
-  // the head's cast shadow
-  ctx.beginPath();
-  ctx.moveTo(-1, 0.6);
-  ctx.lineTo(1, 0.6);
-  ctx.lineTo(1, f.chinY + 0.22);
-  ctx.quadraticCurveTo(0.2, f.chinY + 0.5, -1, f.chinY + 0.18);
-  ctx.closePath();
-  ctx.fillStyle = look.skinShade;
-  ctx.fill();
-  ctx.restore();
-};
 
 // ---------------------------------------------------------------- body
 
@@ -311,7 +275,6 @@ const drawLegs = (ctx: Ctx2D, look: Look, sk: Skeleton, color: string, boots: st
 const drawOutfit = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number) => {
   const b = sk.build;
   const line = look.outfit === "coat" ? "#05040a" : look.skinLine;
-  drawNeck(ctx, look, b.shoulderY + 0.1);
 
   if (look.outfit === "gown") {
     torsoPath(ctx, sk, b.shoulderY - 0.3);
@@ -712,15 +675,11 @@ export const drawCharacter = (
   if (look.extras.includes("fur")) {
     drawCape(ctx, sk, sway);
   }
-  const scale = unitScale(ctx);
-  const who = state.seed;
   ctx.save();
   ctx.translate(0, 1.0);
   ctx.rotate(tilt);
   ctx.translate(0, -1.0);
-  // the painted hair is a still image, so sway it with a gentle shear
-  ctx.transform(1, 0, sway * 0.5, 1, 0, 0);
-  drawBackHead(ctx, look, who, scale);
+  drawHeadBack(ctx, look, sway);
   ctx.restore();
 
   ctx.save();
@@ -738,28 +697,7 @@ export const drawCharacter = (
   ctx.translate(0, 1.0);
   ctx.rotate(tilt);
   ctx.translate(0, -1.0);
-  const { spec } = state;
-  const blinkPhase = (state.time + hash(state.seed) * 3) % 3.4;
-  drawFrontHead(ctx, look, who, { expr: place.subject.expr, spec, blink: blinkPhase > 3.26 }, scale);
-  const face = faceGeo(look);
-  drawMouth(ctx, look, spec, 0.3, face.mouthY, state);
-  ctx.translate(0, face.eyeY - 0.22);
-  if (spec.tears) {
-    drawTears(ctx, NEAR_EYE.x, state.time, 0);
-    drawTears(ctx, FAR_EYE.x - 0.02, state.time, 0.5);
-  }
-  if (spec.shade && spec.shade > 0.7) {
-    // a cold glint in the eye of someone scheming
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    for (let i = 0; i < 8; i += 1) {
-      const r = i % 2 === 0 ? 0.22 : 0.035;
-      const ang = (i / 8) * TAU + state.time * 0.8;
-      ctx.lineTo(NEAR_EYE.x + Math.cos(ang) * r, NEAR_EYE.y + Math.sin(ang) * r);
-    }
-    ctx.fill();
-  }
-  ctx.translate(0, 0.22 - face.eyeY);
+  drawHeadFront(ctx, look, state, sway);
   drawAccessories(ctx, look, sk);
   drawEmotes(ctx, state.spec, state.time);
   ctx.restore();
