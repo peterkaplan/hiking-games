@@ -255,7 +255,7 @@ const drawNarration = (ctx: Ctx2D, line: Line, age: number, shot: Shot) => {
   const bw = body.width + 64;
   const bh = body.height + 40;
   const x = SAFE.left + 20;
-  const y = SAFE.top + 200;
+  const y = SAFE.top + 50;
   ctx.globalAlpha = clamp(age * 6);
   paperBox(ctx, x, y, bw, bh, "rgba(27,18,32,0.35)");
   ctx.fillStyle = INK;
@@ -494,7 +494,8 @@ export const drawChrome = (ctx: Ctx2D, episode: Episode, time: number) => {
   const inAt = easeOutCubic(time / 0.3);
   ctx.save();
   ctx.globalAlpha = inAt;
-  const top = SAFE.top - 6;
+  // high on the frame, clear of every face
+  const top = 96;
   const hook = episode.hookline ? letter(ctx, episode.hookline, 40, TEXT_W - 150, `700 SIZEpx ${FONT_COMIC}`) : null;
   const bh = 56 + (hook ? hook.height + 14 : 0);
   ctx.fillStyle = INK;
