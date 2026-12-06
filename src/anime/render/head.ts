@@ -955,12 +955,20 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   }
   drawBrow(ctx, look, spec, f.far, 1, 1);
   drawBrow(ctx, look, spec, f.near, -1, 1);
-  // nose: a tick for the girls, a short bridge for the men
+  // nose: not a line but a small flat patch of shadow beside the tip, on the
+  // side away from the light; the men also get a hint of the bridge
   const [nx, ny] = f.nose;
+  const k = look.male ? 1 : 0.7;
+  flat(
+    ctx,
+    spline([[nx - 0.005 * k, ny - 0.1 * k], [nx + 0.075 * k, ny - 0.02 * k], [nx + 0.06 * k, ny + 0.06 * k], [nx - 0.02 * k, ny + 0.045 * k]], true, 8),
+    look.skinShade
+  );
   if (look.male) {
-    brush(ctx, spline([[nx - 0.01, ny - 0.12], [nx + 0.035, ny], [nx - 0.01, ny + 0.04]], false, 8), { w: [0, 0.012, 0.018, 0.006], color: look.skinLine });
+    brush(ctx, spline([[nx - 0.05, ny - 0.26], [nx - 0.02, ny - 0.17], [nx - 0.015, ny - 0.1]], false, 8), { w: [0, 0.012, 0], color: look.skinLine, alpha: 0.8 });
+    brush(ctx, [[nx - 0.03, ny + 0.065], [nx + 0.01, ny + 0.075]], { w: [0, 0.012, 0], color: look.skinLine, alpha: 0.8 });
   } else {
-    pen(ctx, [[nx, ny - 0.03], [nx + 0.015, ny + 0.03]], { w: 0.02, color: look.skinLine, in: 0.3, out: 0.3 });
+    brush(ctx, [[nx - 0.018, ny + 0.05], [nx + 0.004, ny + 0.058]], { w: [0, 0.011, 0], color: look.skinLine, alpha: 0.7 });
   }
   if (look.extras.includes("glasses")) {
     ctx.strokeStyle = "#3b3550";
@@ -993,31 +1001,34 @@ const drawMouth = (
   if (closed && flap > 0.45) {
     shape = "open";
   }
-  // a mouth is one short pen stroke, a touch longer on the side nearer us
-  const line = (pts: P[], w = 0.021) => pen(ctx, spline(pts, false, 8), { w, color: look.skinLine, in: 0.3, out: 0.3 });
-  const lip = () => pen(ctx, [[x - 0.025, y + 0.075], [x + 0.02, y + 0.078]], { w: 0.012, color: look.skinLine, in: 0.4, out: 0.4, alpha: 0.45 });
-  const inside = "#8a3a48";
+  // A mouth is a long, thin, nearly straight line in a softened ink, with a
+  // hook at one end doing the expression. The lower lip is a dab of shadow.
+  const ink2 = look.skinLine;
+  const line = (pts: P[], w: number[] = [0, 0.016, 0.018, 0.014, 0]) => brush(ctx, spline(pts, false, 8), { w, color: ink2, alpha: 0.9 });
+  const lip = (dy = 0.07) => brush(ctx, [[x - 0.03, y + dy], [x + 0.03, y + dy + 0.004]], { w: [0, 0.02, 0], color: look.skinShade });
+  const inside = "#d98a8e";
   if (shape === "flat") {
-    line([[x - 0.06, y], [x, y + 0.012], [x + 0.05, y]]);
+    line([[x - 0.085, y + 0.004], [x - 0.02, y + 0.012], [x + 0.07, y]]);
     lip();
   } else if (shape === "tiny") {
-    line([[x - 0.03, y], [x, y + 0.014], [x + 0.03, y]], 0.018);
+    line([[x - 0.035, y], [x, y + 0.01], [x + 0.03, y]], [0, 0.016, 0]);
   } else if (shape === "smile") {
-    line([[x - 0.1, y - 0.035], [x - 0.05, y + 0.022], [x + 0.005, y + 0.04], [x + 0.055, y + 0.018], [x + 0.085, y - 0.03]], 0.023);
-    lip();
+    line([[x - 0.125, y - 0.03], [x - 0.09, y + 0.012], [x - 0.01, y + 0.03], [x + 0.07, y + 0.012], [x + 0.1, y - 0.012]], [0.006, 0.018, 0.016, 0.012, 0]);
+    lip(0.085);
   } else if (shape === "smirk") {
-    line([[x - 0.12, y - 0.06], [x - 0.07, y + 0.018], [x, y + 0.034], [x + 0.08, y + 0.012]], 0.023);
-    pen(ctx, [[x - 0.136, y - 0.088], [x - 0.114, y - 0.04]], { w: 0.016, color: look.skinLine, in: 0.2, out: 0.5 });
+    line([[x - 0.13, y - 0.05], [x - 0.09, y + 0.004], [x - 0.01, y + 0.022], [x + 0.085, y + 0.012]], [0.008, 0.02, 0.016, 0.012, 0]);
+    brush(ctx, [[x - 0.148, y - 0.075], [x - 0.128, y - 0.04]], { w: [0, 0.014], color: ink2, alpha: 0.9 });
   } else if (shape === "frown") {
-    line([[x - 0.07, y + 0.03], [x, y - 0.018], [x + 0.06, y + 0.03]]);
-    lip();
+    line([[x - 0.095, y + 0.03], [x - 0.07, y + 0.002], [x, y - 0.012], [x + 0.06, y + 0.002], [x + 0.078, y + 0.026]], [0.004, 0.016, 0.016, 0.014, 0.004]);
+    lip(0.075);
   } else if (shape === "wavy") {
-    line([[x - 0.11, y + 0.01], [x - 0.075, y - 0.03], [x - 0.04, y + 0.025], [x, y - 0.02], [x + 0.035, y + 0.025], [x + 0.065, y - 0.03], [x + 0.095, y + 0.01]]);
+    line([[x - 0.1, y + 0.008], [x - 0.07, y - 0.022], [x - 0.036, y + 0.02], [x, y - 0.016], [x + 0.032, y + 0.02], [x + 0.06, y - 0.022], [x + 0.086, y + 0.008]], [0, 0.016, 0.016, 0.016, 0]);
   } else if (shape === "o") {
-    const o = spline([[x - 0.045, y - 0.015], [x, y - 0.032], [x + 0.04, y - 0.015], [x + 0.036, y + 0.035], [x, y + 0.055], [x - 0.04, y + 0.035]], true, 8);
-    flat(ctx, o, "#c9707a");
-    pen(ctx, o.slice(0, 20), { w: 0.02, color: look.skinLine, in: 0.2, out: 0.3 });
-    pen(ctx, o.slice(26, 46), { w: 0.012, color: look.skinLine, in: 0.3, out: 0.3, alpha: 0.7 });
+    const o = spline([[x - 0.045, y - 0.012], [x, y - 0.028], [x + 0.04, y - 0.012], [x + 0.034, y + 0.034], [x, y + 0.05], [x - 0.038, y + 0.034]], true, 8);
+    flat(ctx, o, inside);
+    brush(ctx, o.slice(0, 20), { w: [0.006, 0.018, 0.006], color: ink2, alpha: 0.9 });
+    brush(ctx, o.slice(28, 44), { w: [0, 0.01, 0], color: ink2, alpha: 0.6 });
+    lip(0.09);
   } else if (shape === "grit") {
     ctx.strokeStyle = look.skinLine;
     ctx.lineJoin = "round";
@@ -1050,17 +1061,17 @@ const drawMouth = (
     trace(ctx, shapePts);
     ctx.closePath();
     ctx.clip();
+    ctx.fillStyle = "#b9666e";
+    ctx.fillRect(x - wide, y - 0.06, wide * 2, 0.06 + tall * 0.42);
     ctx.beginPath();
-    ctx.ellipse(x - wide * 0.05, y + tall * 0.98, wide * 0.62, tall * 0.4, 0, 0, TAU);
-    ctx.fillStyle = "#e88a98";
+    ctx.ellipse(x - wide * 0.05, y + tall * 0.98, wide * 0.62, tall * 0.36, 0, 0, TAU);
+    ctx.fillStyle = "#f0a4aa";
     ctx.fill();
-    if (laugh) {
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(x - wide, y - 0.06, wide * 2, 0.062);
-    }
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(x - wide, y - 0.06, wide * 2, laugh ? 0.066 : 0.05);
     ctx.restore();
-    pen(ctx, top, { w: 0.024, color: look.skinLine, in: 0.2, out: 0.2 });
-    pen(ctx, bottom, { w: 0.015, color: look.skinLine, in: 0.15, out: 0.15 });
+    brush(ctx, top, { w: [0.006, 0.02, 0.02, 0.006], color: ink2, alpha: 0.9 });
+    brush(ctx, bottom, { w: [0.006, 0.01, 0.012, 0.01, 0.006], color: ink2, alpha: 0.7 });
   }
 };
 
