@@ -58,7 +58,7 @@ LILIA: I'm sure big sister didn't MEAN to...
 CROWD: How wicked!
 CROWD: Shameless!
 
-> ballroom | CU cedric(glare) | tilt, dark | 2.6
+> ballroom | CU cedric(glare) | tilt, dark, impact | 2.6
 CEDRIC: KNEEL. And beg her forgiveness.
 
 ## REVERSAL
