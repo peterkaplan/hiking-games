@@ -1138,7 +1138,7 @@ const drawTears = (ctx: Ctx2D, x: number, time: number, phase: number) => {
   ctx.strokeStyle = "rgba(120,180,230,0.9)";
   ctx.lineWidth = 0.012;
   ctx.beginPath();
-  ctx.ellipse(x - 0.03, 0.4, 0.1, 0.05, 0.1, 0, TAU);
+  ctx.ellipse(x - 0.03, 0.4, 0.055, 0.035, 0.1, 0, TAU);
   ctx.fill();
   ctx.stroke();
   const fall = (time * 1.3 + phase) % 1;
