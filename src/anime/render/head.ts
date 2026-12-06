@@ -145,6 +145,15 @@ const drawLock = (ctx: Ctx2D, look: Look, lock: Lock, sway: number, opts: LockOp
     ctx.fillStyle = look.hairShade;
     opts.shadow(ctx);
   }
+  if (!look.male && look.hairLight.length === 7) {
+    const y0 = g.mid[0]?.[1] ?? 0;
+    const y1 = g.mid[n - 1]?.[1] ?? 1;
+    const tip = ctx.createLinearGradient(0, y0, 0, y1);
+    tip.addColorStop(0.35, `${look.hairLight}00`);
+    tip.addColorStop(1, `${look.hairLight}b0`);
+    ctx.fillStyle = tip;
+    ctx.fillRect(-4, y0, 8, y1 - y0 + 0.1);
+  }
   // one hard shadow tone down the side turned from the light
   const dark = (g.left[Math.floor(n / 2)]?.[0] ?? 0) < (g.right[Math.floor(n / 2)]?.[0] ?? 0) ? g.left : g.right;
   const from = Math.floor(n * 0.22);
@@ -295,12 +304,12 @@ const STYLE: Record<Look["bangs"], Style> = {
 
 const BACK: Record<Look["back"], Lock[]> = {
   long: [
-    { p: [[0.05, -0.6], [0.1, 3.0], [-0.05, 5.6], [0.1, 8.3]], w: 1.1 },
-    { p: [[-0.45, -0.6], [-0.6, 3.0], [-0.8, 5.4], [-0.7, 8.0]], w: 1.05 },
-    { p: [[0.45, -0.6], [0.7, 3.0], [0.6, 5.4], [0.8, 7.9]], w: 1.0 },
-    { p: [[0.6, -0.9], [1.2, 2.4], [1.05, 5.0], [1.32, 7.6]], w: 0.8 },
-    { p: [[-0.7, -0.9], [-1.3, 2.4], [-1.25, 5.0], [-1.5, 7.9]], w: 0.95 },
-    { p: [[-0.9, -1.1], [-1.62, 1.8], [-1.6, 4.6], [-1.95, 7.2]], w: 0.8 },
+    { p: [[0.05, -0.6], [0.1, 1.6], [0.3, 3.2], [-0.1, 4.8], [0.25, 6.4], [0.05, 8.3]], w: 1.1 },
+    { p: [[-0.45, -0.6], [-0.6, 1.6], [-0.4, 3.2], [-0.85, 4.8], [-0.5, 6.4], [-0.75, 8.0]], w: 1.05 },
+    { p: [[0.45, -0.6], [0.7, 1.6], [0.9, 3.2], [0.5, 4.8], [0.9, 6.3], [0.7, 7.9]], w: 1.0 },
+    { p: [[0.6, -0.9], [1.1, 1.4], [1.4, 3.0], [1.0, 4.6], [1.45, 6.1], [1.2, 7.6]], w: 0.8 },
+    { p: [[-0.7, -0.9], [-1.25, 1.4], [-1.05, 3.0], [-1.5, 4.6], [-1.15, 6.2], [-1.5, 7.9]], w: 0.95 },
+    { p: [[-0.9, -1.1], [-1.6, 1.0], [-1.45, 2.6], [-1.9, 4.2], [-1.6, 5.8], [-2.0, 7.2]], w: 0.8 },
   ],
   bob: [
     { p: [[0.0, -0.5], [0.0, 1.5], [0.05, 2.25]], w: 1.0 },
@@ -495,6 +504,29 @@ const drawFrontHair = (ctx: Ctx2D, look: Look, sway: number) => {
   for (const lock of style.fringe) {
     drawLock(ctx, look, rooted(lock), sway * 0.5, opts);
   }
+  if (!look.male) {
+    drawWisps(ctx, look, sway);
+  }
+};
+
+/** Loose strands that escape the mass and break up its outline. */
+const WISPS: P[][] = [
+  [[-0.95, -1.66], [-1.4, -1.36], [-1.5, -0.95]],
+  [[0.74, -1.6], [1.03, -1.25], [1.05, -0.9]],
+  [[-1.3, -0.9], [-1.54, -0.3], [-1.44, 0.4]],
+  [[-1.0, 0.3], [-1.22, 0.95], [-1.06, 1.6]],
+  [[0.92, 0.0], [1.08, 0.5], [0.98, 1.05]],
+  [[-0.5, -1.2], [-0.2, -0.7], [-0.3, -0.22]],
+  [[0.3, -1.2], [0.6, -0.75], [0.66, -0.3]],
+];
+
+const drawWisps = (ctx: Ctx2D, look: Look, sway: number) => {
+  for (const [i, wisp] of WISPS.entries()) {
+    const last = wisp.length - 1;
+    const path = spline(wisp.map(([x, y], k): P => [x + sway * (k / last) * (0.6 + (i % 3) * 0.3), y]), false, 8);
+    pen(ctx, path, { w: 0.05, color: look.hairLine, in: 0.25, out: 0.6 });
+    pen(ctx, path, { w: 0.028, color: look.hair, in: 0.25, out: 0.6 });
+  }
 };
 
 // ---------------------------------------------------------------- face
@@ -609,6 +641,9 @@ const drawEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: number
   });
   pen(ctx, spline([[a * 0.78, h * 0.86], [a * 0.1, h * 1.04], [-a * 0.42, h * 0.94]]), { w: 0.02, color: lash, in: 0.3, out: 0.4, alpha: 0.85 });
   if (!look.male) {
+    for (const [k, len] of [[0.62, 0.1], [0.8, 0.13], [0.96, 0.14]] as const) {
+      pen(ctx, [[a * k, -h * (1.02 - (k - 0.36) * 0.62)], [a * (k + 0.2), -h * (1.02 - (k - 0.36) * 0.62) - len]], { w: 0.02, color: lash, in: 0.05, out: 0.8 });
+    }
     pen(ctx, [[a * 0.98, h * 0.42], [a * 1.2, h * 0.5]], { w: 0.014, color: lash, in: 0.1, out: 0.7 });
     pen(ctx, [[a * 0.94, h * 0.6], [a * 1.16, h * 0.74]], { w: 0.014, color: lash, in: 0.1, out: 0.7 });
   }
