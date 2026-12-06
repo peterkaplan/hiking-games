@@ -1,7 +1,7 @@
 /**
  * Voice auditions with ElevenLabs.
  *
- *   node scripts/voice-tests.cjs            three candidate voices per character
+ *   NODE_USE_ENV_PROXY=1 node scripts/voice-tests.cjs    three candidate voices per character
  *   node scripts/voice-tests.cjs --list     only print the voices on the account
  *
  * The API key is never read here: the environment's network secret adds the
@@ -16,23 +16,14 @@ const OUT = path.resolve(__dirname, "..", "out", "voices");
 
 // who we are casting, the kind of voice wanted, and a line from episode one
 const CAST = [
-  { id: "seraphina", gender: "female", want: ["young", "calm", "elegant", "confident"], line: "Then it is over. Goodbye, Your Highness." },
-  { id: "seraphina-thought", gender: "female", want: ["young", "soft", "narration"], line: "I was Mika. And I have read this night." },
-  { id: "cedric", gender: "male", want: ["young", "confident", "intense"], line: "Seraphina. Our engagement is over." },
-  { id: "kael", gender: "male", want: ["deep", "calm", "middle aged", "smooth"], line: "Leaving so soon... Mika?" },
-  { id: "narrator", gender: "female", want: ["narration", "warm", "calm"], line: "Every night, Mika read the same novel. Set at this ball." },
+  { id: "seraphina", voices: ["Lily", "Alice", "Sarah"], line: "Then it is over. Goodbye, Your Highness." },
+  { id: "seraphina-thought", voices: ["Jessica", "Laura", "Sarah"], line: "I was Mika. And I have read this night." },
+  { id: "cedric", voices: ["Liam", "Harry", "Charlie"], line: "Seraphina. Our engagement is over." },
+  { id: "kael", voices: ["Brian", "George", "Adam"], line: "Leaving so soon... Mika?" },
+  { id: "narrator", voices: ["Alice", "Bella", "George"], line: "Every night, Mika read the same novel. Set at this ball." },
 ];
 
 const headers = { "xi-api-key": process.env.ELEVENLABS_API_KEY || "placeholder", "content-type": "application/json" };
-
-const score = (voice, role) => {
-  const labels = Object.values(voice.labels || {}).join(" ").toLowerCase();
-  const text = `${labels} ${(voice.description || "").toLowerCase()}`;
-  if (!labels.includes(role.gender)) {
-    return -1;
-  }
-  return role.want.filter((w) => text.includes(w)).length;
-};
 
 const main = async () => {
   const res = await fetch(`${API}/voices`, { headers });
@@ -47,27 +38,26 @@ const main = async () => {
     return;
   }
   fs.mkdirSync(OUT, { recursive: true });
-  for (const role of CAST) {
-    const picks = voices
-      .map((v) => ({ v, s: score(v, role) }))
-      .filter((x) => x.s >= 0)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, 3);
-    const jobs = picks.map(async ({ v }) => {
-      const tts = await fetch(`${API}/text-to-speech/${v.voice_id}?output_format=mp3_44100_128`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ text: role.line, model_id: "eleven_multilingual_v2" }),
-      });
-      if (!tts.ok) {
-        throw new Error(`${role.id} / ${v.name}: ${tts.status} ${await tts.text()}`);
-      }
-      const file = path.join(OUT, `${role.id}-${v.name.replace(/[^a-z0-9]+/gi, "_")}.mp3`);
-      fs.writeFileSync(file, Buffer.from(await tts.arrayBuffer()));
-      process.stdout.write(`${file}\n`);
-    });
-    await Promise.all(jobs);
-  }
+  // the account allows two requests at once, so the clips are made one after another
+  const jobs = CAST.flatMap((role) =>
+    role.voices
+      .map((name) => voices.find((v) => v.name.startsWith(name)))
+      .filter(Boolean)
+      .map((v) => async () => {
+        const tts = await fetch(`${API}/text-to-speech/${v.voice_id}?output_format=mp3_44100_128`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ text: role.line, model_id: "eleven_multilingual_v2" }),
+        });
+        if (!tts.ok) {
+          throw new Error(`${role.id} / ${v.name}: ${tts.status} ${await tts.text()}`);
+        }
+        const file = path.join(OUT, `${role.id}-${v.name.split(" ")[0]}.mp3`);
+        fs.writeFileSync(file, Buffer.from(await tts.arrayBuffer()));
+        process.stdout.write(`${file}\n`);
+      })
+  );
+  await jobs.reduce((chain, job) => chain.then(job), Promise.resolve());
 };
 
 main().catch((error) => {
