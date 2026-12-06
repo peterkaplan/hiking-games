@@ -39,23 +39,23 @@ const GIRL: FaceDef = {
   near: { x: -0.3, y: 0, a: 0.25, h: 0.27 },
   far: { x: 0.59, y: 0, a: 0.16, h: 0.26 },
   contour: [
-    [0.78, -0.62],
-    [0.84, -0.1],
-    [0.8, 0.3],
-    [0.7, 0.6],
-    [0.49, 0.88],
-    [0.25, 1.03],
-    [0.125, 1.06],
-    [0.0, 1.03],
-    [-0.33, 0.88],
-    [-0.6, 0.66],
-    [-0.79, 0.34],
-    [-0.82, -0.4],
+    [0.8, -0.62],
+    [0.83, 0.0],
+    [0.81, 0.37],
+    [0.73, 0.61],
+    [0.53, 0.84],
+    [0.3, 1.04],
+    [0.14, 1.135],
+    [-0.03, 1.07],
+    [-0.3, 0.9],
+    [-0.5, 0.74],
+    [-0.66, 0.45],
+    [-0.74, -0.4],
   ],
-  nose: [0.31, 0.32],
-  mouth: [0.19, 0.59],
+  nose: [0.3, 0.38],
+  mouth: [0.17, 0.69],
   browY: -0.42,
-  neck: [-0.44, 0.07],
+  neck: [-0.5, 0.13],
 };
 
 const BOY: FaceDef = {
@@ -63,22 +63,22 @@ const BOY: FaceDef = {
   far: { x: 0.55, y: 0.01, a: 0.18, h: 0.148 },
   contour: [
     [0.76, -0.62],
-    [0.715, -0.12],
-    [0.72, 0.3],
-    [0.56, 0.7],
-    [0.36, 1.0],
-    [0.17, 1.17],
-    [0.1, 1.2],
-    [-0.02, 1.15],
-    [-0.32, 0.92],
-    [-0.58, 0.58],
-    [-0.74, 0.2],
-    [-0.8, -0.4],
+    [0.8, 0.0],
+    [0.77, 0.3],
+    [0.67, 0.67],
+    [0.53, 0.93],
+    [0.33, 1.16],
+    [0.15, 1.24],
+    [-0.02, 1.2],
+    [-0.3, 1.04],
+    [-0.6, 0.8],
+    [-0.8, 0.55],
+    [-0.84, -0.4],
   ],
-  nose: [0.29, 0.42],
-  mouth: [0.17, 0.74],
+  nose: [0.37, 0.4],
+  mouth: [0.1, 0.82],
   browY: -0.2,
-  neck: [-0.6, 0.13],
+  neck: [-0.66, 0.2],
 };
 
 const faceOf = (look: Look) => (look.male ? BOY : GIRL);
@@ -941,7 +941,7 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
   if (look.male) {
     // a man's brow is a straight, low stroke that drops toward the nose
     brush(ctx, spline([[inner + side * 0.03, y + tilt + 0.045], [e.x, y - 0.012], [outer + side * 0.04, y - tilt - 0.035]], false, 10), {
-      w: [0.03, 0.036, 0.026, 0],
+      w: [0.04, 0.05, 0.036, 0],
       color: look.hairLine,
       alpha,
     });
@@ -1045,11 +1045,16 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   // side away from the light; the men also get a hint of the bridge
   const [nx, ny] = f.nose;
   const k = look.male ? 0.62 : 0.7;
-  flat(
-    ctx,
-    spline([[nx - 0.005 * k, ny - 0.1 * k], [nx + 0.075 * k, ny - 0.02 * k], [nx + 0.06 * k, ny + 0.06 * k], [nx - 0.02 * k, ny + 0.045 * k]], true, 8),
-    look.skinShade
-  );
+  if (look.male) {
+    // the men's nose throws a broad flat shade onto the near cheek
+    flat(ctx, [[nx - 0.03, ny - 0.16], [nx + 0.02, ny + 0.0], [nx + 0.025, ny + 0.05], [nx - 0.1, ny + 0.035], [nx - 0.11, ny - 0.03]], look.skinShade);
+  } else {
+    flat(
+      ctx,
+      spline([[nx - 0.005 * k, ny - 0.1 * k], [nx + 0.075 * k, ny - 0.02 * k], [nx + 0.06 * k, ny + 0.06 * k], [nx - 0.02 * k, ny + 0.045 * k]], true, 8),
+      look.skinShade
+    );
+  }
   if (look.male) {
     // the bridge: one long light pull that firms up at the tip
     brush(ctx, spline([[nx - 0.045, ny - 0.2], [nx - 0.02, ny - 0.1], [nx + 0.02, ny - 0.02], [nx + 0.035, ny + 0.03]], false, 8), { w: [0, 0.01, 0.013, 0], color: look.skinLine, alpha: 0.8 });
@@ -1275,7 +1280,17 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: CharState, sway: nu
   // the mouth and tears keep the rig's own units
   ctx.save();
   ctx.scale(1 / FACE_SCALE, 1 / FACE_SCALE);
-  drawMouth(ctx, look, spec, f.mouth[0] * FACE_SCALE, f.mouth[1] * FACE_SCALE, state);
+  const mx = f.mouth[0] * FACE_SCALE;
+  const my = f.mouth[1] * FACE_SCALE;
+  ctx.save();
+  if (look.male) {
+    // a man's mouth is a longer line
+    ctx.translate(mx, my);
+    ctx.scale(1.4, 1.15);
+    ctx.translate(-mx, -my);
+  }
+  drawMouth(ctx, look, spec, mx, my, state);
+  ctx.restore();
   if (spec.tears) {
     ctx.translate(0, (f.near.h + 0.02) * FACE_SCALE - 0.38);
     drawTears(ctx, f.near.x * FACE_SCALE, state.time, 0);
