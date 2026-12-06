@@ -1,0 +1,78 @@
+export type Framing = "ECU" | "CU" | "MS" | "WS";
+
+export type LineKind =
+  | "say"
+  | "think"
+  | "narr"
+  | "tag"
+  | "system"
+  | "big"
+  | "sfx";
+
+export type Subject = {
+  id: string;
+  expr: string;
+  pose: string;
+  flags: string[];
+};
+
+export type Line = {
+  kind: LineKind;
+  speaker: string;
+  speakerId: string | null;
+  text: string;
+  /** seconds, relative to the start of the shot */
+  start: number;
+  end: number;
+  src: number;
+};
+
+export type Shot = {
+  index: number;
+  beat: string;
+  location: string;
+  framing: Framing;
+  subjects: Subject[];
+  fx: string[];
+  start: number;
+  duration: number;
+  fixedDuration: boolean;
+  lines: Line[];
+  src: number;
+};
+
+export type CastMember = {
+  id: string;
+  name: string;
+  look: string;
+};
+
+export type DiagnosticLevel = "error" | "warn" | "ok";
+
+export type Diagnostic = {
+  level: DiagnosticLevel;
+  message: string;
+  /** 1-based line in the script source */
+  line?: number;
+  shot?: number;
+};
+
+export type Episode = {
+  title: string;
+  episode: string;
+  handle: string;
+  hookline: string;
+  next: string;
+  cast: Record<string, CastMember>;
+  shots: Shot[];
+  duration: number;
+  diagnostics: Diagnostic[];
+};
+
+export type RenderMode = "wire" | "final";
+
+export type RenderOptions = {
+  mode: RenderMode;
+  /** draw Instagram safe-area guides and the shot slate */
+  guides: boolean;
+};

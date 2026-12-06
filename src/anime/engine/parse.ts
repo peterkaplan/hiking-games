@@ -1,0 +1,345 @@
+import type {
+  CastMember,
+  Diagnostic,
+  Episode,
+  Framing,
+  Line,
+  LineKind,
+  Shot,
+  Subject,
+} from "./types";
+import { wordCount } from "./util";
+import {
+  EXPRESSIONS,
+  FRAMINGS,
+  FX,
+  LOCATIONS,
+  POSES,
+  SPECIAL_SPEAKERS,
+  SUBJECT_FLAGS,
+} from "./vocab";
+
+const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT)\s*:\s*(.*)$/i;
+const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+)\s*)?$/i;
+const BEAT_RE = /^##\s*(.+)$/;
+const LINE_RE = /^([A-Za-z][\w .'-]*?)\s*(?:\(([^)]*)\))?\s*:\s*(.+)$/;
+const DURATION_RE = /^(\d+(?:\.\d+)?)\s*s?$/i;
+const SUBJECT_RE = /^(\w+)\s*(?:\(([^)]*)\))?$/;
+const THOUGHT_RE = /th|inner|v\.?o/i;
+const SUBJECT_SPLIT_RE = /[+,](?![^(]*\))/;
+const LIST_SPLIT_RE = /[,\s]+/;
+
+/** Seconds a viewer needs to read a caption at short-drama pace. */
+export const readTime = (text: string) =>
+  Math.max(0.75, 0.35 + wordCount(text) * 0.27);
+
+const MIN_SHOT = 1.1;
+const POP_TIME = 0.9;
+
+type Ctx = {
+  diagnostics: Diagnostic[];
+  cast: Record<string, CastMember>;
+};
+
+const parseSubject = (raw: string, src: number, ctx: Ctx): Subject | null => {
+  const m = SUBJECT_RE.exec(raw.trim());
+  if (!m) {
+    ctx.diagnostics.push({
+      level: "error",
+      line: src,
+      message: `Can't read subject "${raw.trim()}". Write it like sera(smirk, point).`,
+    });
+    return null;
+  }
+  const id = (m[1] ?? "").toLowerCase();
+  const subject: Subject = { id, expr: "neutral", pose: "idle", flags: [] };
+  const words = (m[2] ?? "").split(LIST_SPLIT_RE).filter(Boolean);
+  for (const word of words) {
+    const w = word.toLowerCase();
+    if (w in EXPRESSIONS) {
+      subject.expr = w;
+    } else if (w in POSES) {
+      subject.pose = w;
+    } else if (SUBJECT_FLAGS.includes(w)) {
+      subject.flags.push(w);
+    } else {
+      ctx.diagnostics.push({
+        level: "warn",
+        line: src,
+        message: `"${word}" is not an expression, pose or flag I know. It will be ignored.`,
+      });
+    }
+  }
+  if (id !== "crowd" && !(id in ctx.cast)) {
+    ctx.diagnostics.push({
+      level: "warn",
+      line: src,
+      message: `"${id}" is not in the cast. Add a line like: CAST ${id} = Name, look`,
+    });
+  }
+  return subject;
+};
+
+const parseShotHeader = (
+  raw: string,
+  src: number,
+  beat: string,
+  ctx: Ctx
+): Shot => {
+  const shot: Shot = {
+    index: 0,
+    beat,
+    location: "black",
+    framing: "CU",
+    subjects: [],
+    fx: [],
+    start: 0,
+    duration: 0,
+    fixedDuration: false,
+    lines: [],
+    src,
+  };
+  const parts = raw
+    .slice(1)
+    .split("|")
+    .map((p) => p.trim());
+  shot.location = (parts[0] ?? "black").toLowerCase() || "black";
+  if (!(shot.location in LOCATIONS)) {
+    ctx.diagnostics.push({
+      level: "warn",
+      line: src,
+      message: `No artwork for location "${shot.location}" yet. It renders as a plain backdrop.`,
+    });
+  }
+  for (const part of parts.slice(1)) {
+    const dur = DURATION_RE.exec(part);
+    if (dur) {
+      shot.duration = Number(dur[1]);
+      shot.fixedDuration = true;
+    } else if (part) {
+      readShotPart(part, shot, ctx);
+    }
+  }
+  return shot;
+};
+
+const readShotPart = (part: string, shot: Shot, ctx: Ctx) => {
+  const first = part.split(/\s+/)[0] ?? "";
+  const upper = first.toUpperCase() as Framing;
+  const isFraming = FRAMINGS.includes(upper);
+  const isFx = part
+    .split(LIST_SPLIT_RE)
+    .every((w) => w.toLowerCase() in FX);
+  if (isFx && !isFraming) {
+    for (const w of part.split(LIST_SPLIT_RE).filter(Boolean)) {
+      shot.fx.push(w.toLowerCase());
+    }
+    return;
+  }
+  let rest = part;
+  if (isFraming) {
+    shot.framing = upper;
+    rest = part.slice(first.length);
+  }
+  const subjects = rest.split(SUBJECT_SPLIT_RE).filter((s) => s.trim());
+  const looksLikeFx = !isFraming && subjects.every((s) => !s.includes("("));
+  if (looksLikeFx && subjects.some((s) => !(s.trim().toLowerCase() in ctx.cast))) {
+    for (const w of part.split(LIST_SPLIT_RE).filter(Boolean)) {
+      const fx = w.toLowerCase();
+      if (fx in FX) {
+        shot.fx.push(fx);
+      } else {
+        ctx.diagnostics.push({
+          level: "warn",
+          line: shot.src,
+          message: `"${w}" is not an effect I know. It will be ignored.`,
+        });
+      }
+    }
+    return;
+  }
+  for (const raw of subjects) {
+    const subject = parseSubject(raw, shot.src, ctx);
+    if (subject) {
+      shot.subjects.push(subject);
+    }
+  }
+};
+
+const resolveSpeaker = (name: string, cast: Record<string, CastMember>) => {
+  const key = name.trim().toLowerCase();
+  if (key in cast) {
+    return key;
+  }
+  for (const member of Object.values(cast)) {
+    const full = member.name.toLowerCase();
+    if (full === key || full.split(" ").includes(key)) {
+      return member.id;
+    }
+  }
+  return null;
+};
+
+const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
+  const speaker = (m[1] ?? "").trim();
+  const paren = m[2] ?? "";
+  const text = (m[3] ?? "").trim();
+  const special = SPECIAL_SPEAKERS[speaker.toUpperCase()] as
+    | LineKind
+    | undefined;
+  let kind: LineKind = special ?? "say";
+  if (!special && THOUGHT_RE.test(paren)) {
+    kind = "think";
+  }
+  const speakerId = special ? null : resolveSpeaker(speaker, ctx.cast);
+  return { kind, speaker, speakerId, text, start: 0, end: 0, src };
+};
+
+/** Lay the lines of one shot out in time and settle the shot's length. */
+const timeShot = (shot: Shot) => {
+  let cursor = 0.12;
+  let needed = MIN_SHOT;
+  for (const line of shot.lines) {
+    if (line.kind === "say" || line.kind === "think" || line.kind === "narr") {
+      line.start = cursor;
+      cursor += readTime(line.text);
+      line.end = cursor;
+      needed = Math.max(needed, cursor + 0.2);
+    } else if (line.kind === "big" || line.kind === "sfx") {
+      line.start = Math.max(0, cursor - 0.1);
+      line.end = line.start + POP_TIME;
+      needed = Math.max(needed, line.end);
+    } else {
+      line.start = line.kind === "tag" ? 0.2 : 0.1;
+      line.end = Number.POSITIVE_INFINITY;
+      needed = Math.max(needed, line.start + readTime(line.text) + 0.5);
+    }
+  }
+  if (shot.fixedDuration) {
+    const spoken = Math.max(cursor, 0.001);
+    const squeeze = Math.min(1, Math.max(0.2, shot.duration - 0.1) / spoken);
+    for (const line of shot.lines) {
+      if (Number.isFinite(line.end)) {
+        line.start *= squeeze;
+        line.end *= squeeze;
+      }
+    }
+  } else {
+    shot.duration = Math.round(needed * 10) / 10;
+  }
+  for (const line of shot.lines) {
+    if (!Number.isFinite(line.end)) {
+      line.end = shot.duration;
+    }
+  }
+};
+
+export const parseScript = (source: string): Episode => {
+  const episode: Episode = {
+    title: "Untitled",
+    episode: "1",
+    handle: "",
+    hookline: "",
+    next: "",
+    cast: {},
+    shots: [],
+    duration: 0,
+    diagnostics: [],
+  };
+  const ctx: Ctx = { diagnostics: episode.diagnostics, cast: episode.cast };
+  let beat = "";
+  let current: Shot | null = null;
+
+  const rows = source.split("\n");
+  for (const [i, row] of rows.entries()) {
+    const src = i + 1;
+    const text = row.trim();
+    if (!text || text.startsWith("#!") || text.startsWith("//")) {
+      continue;
+    }
+    const beatMatch = BEAT_RE.exec(text);
+    if (beatMatch) {
+      beat = (beatMatch[1] ?? "").trim().toUpperCase();
+      continue;
+    }
+    if (text.startsWith("#")) {
+      continue;
+    }
+    if (text.startsWith(">")) {
+      current = parseShotHeader(text, src, beat, ctx);
+      current.index = episode.shots.length;
+      episode.shots.push(current);
+      continue;
+    }
+    const cast = CAST_RE.exec(text);
+    if (cast) {
+      const id = (cast[1] ?? "").toLowerCase();
+      episode.cast[id] = {
+        id,
+        name: (cast[2] ?? id).trim(),
+        look: (cast[3] ?? id).toLowerCase(),
+      };
+      continue;
+    }
+    const meta = current ? null : META_RE.exec(text);
+    if (meta) {
+      applyMeta(episode, (meta[1] ?? "").toUpperCase(), (meta[2] ?? "").trim());
+      continue;
+    }
+    const line = LINE_RE.exec(text);
+    if (line && current) {
+      current.lines.push(parseLine(line, src, ctx));
+      continue;
+    }
+    episode.diagnostics.push({
+      level: "error",
+      line: src,
+      message: current
+        ? `Can't read this line. Dialogue looks like NAME: words. Shots start with ">".`
+        : `This line comes before the first shot. Start a shot with "> location | CU who(expression)".`,
+    });
+  }
+
+  let clock = 0;
+  for (const shot of episode.shots) {
+    timeShot(shot);
+    shot.start = clock;
+    clock += shot.duration;
+  }
+  episode.duration = Math.round(clock * 100) / 100;
+  return episode;
+};
+
+const applyMeta = (episode: Episode, key: string, value: string) => {
+  if (key === "TITLE") {
+    episode.title = value;
+  } else if (key === "EP" || key === "EPISODE") {
+    episode.episode = value;
+  } else if (key === "HANDLE") {
+    episode.handle = value;
+  } else if (key === "HOOKLINE") {
+    episode.hookline = value;
+  } else if (key === "NEXT") {
+    episode.next = value;
+  }
+};
+
+/** The shot on screen at time t, clamped to the episode. */
+export const shotAt = (episode: Episode, t: number): Shot | null => {
+  const { shots } = episode;
+  if (shots.length === 0) {
+    return null;
+  }
+  let lo = 0;
+  let hi = shots.length - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const shot = shots[mid];
+    if (shot && shot.start <= t) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return shots[lo] ?? null;
+};

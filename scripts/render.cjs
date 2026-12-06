@@ -1,0 +1,166 @@
+/**
+ * Render an episode to MP4.
+ *
+ *   npm run render                         episode 1, final art, 1080x1920 @ 30fps
+ *   npm run render -- --script my.txt      a script exported from the studio
+ *   npm run render -- --wire               the animatic instead of final art
+ *   npm run render -- --from 20 --to 30    just a slice, for a quick look
+ *   npm run render -- --scale 0.5          half size, for drafts
+ *
+ * Every frame is a pure function of the script and the frame number, so the
+ * work is split across several headless Chromium pages and stitched together.
+ * Needs `playwright` (with Chromium) and `ffmpeg` on the machine.
+ */
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const esbuild = require("esbuild");
+
+const root = path.resolve(__dirname, "..");
+
+const parseArgs = (argv) => {
+  const args = { fps: 30, scale: 1, mode: "final", from: 0, to: null, script: null, out: null, workers: Math.max(1, Math.min(4, os.cpus().length)) };
+  for (let i = 0; i < argv.length; i += 1) {
+    const key = argv[i];
+    const value = argv[i + 1];
+    if (key === "--wire") {
+      args.mode = "wire";
+    } else if (["--fps", "--scale", "--from", "--to", "--workers"].includes(key)) {
+      args[key.slice(2)] = Number(value);
+      i += 1;
+    } else if (key === "--script" || key === "--out") {
+      args[key.slice(2)] = value;
+      i += 1;
+    } else {
+      throw new Error(`Unknown option ${key}`);
+    }
+  }
+  return args;
+};
+
+const loadPlaywright = () => {
+  try {
+    return require("playwright");
+  } catch {
+    throw new Error(
+      "Playwright is not installed. Run: npm i -D playwright && npx playwright install chromium"
+    );
+  }
+};
+
+const say = (text) => process.stdout.write(`${text}\n`);
+
+const encodeSegment = (file, fps) => {
+  const ff = spawn(
+    "ffmpeg",
+    ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(fps), "-i", "-",
+      "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p",
+      "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-r", String(fps), file],
+    { stdio: ["pipe", "inherit", "inherit"] }
+  );
+  const done = new Promise((resolve, reject) => {
+    ff.on("error", () => reject(new Error("ffmpeg is not installed or not on PATH")));
+    ff.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited with ${code}`))));
+  });
+  return { ff, done };
+};
+
+const main = async () => {
+  const args = parseArgs(process.argv.slice(2));
+  const { chromium } = loadPlaywright();
+  const width = Math.round((1080 * args.scale) / 2) * 2;
+  const height = Math.round((1920 * args.scale) / 2) * 2;
+  const script = args.script ? fs.readFileSync(path.resolve(args.script), "utf8") : null;
+
+  const bundle = await esbuild.build({
+    entryPoints: [path.join(root, "src/anime/render/entry.ts")],
+    bundle: true,
+    write: false,
+    format: "iife",
+    outdir: "out",
+    loader: { ".woff2": "dataurl", ".woff": "empty" },
+  });
+  const js = bundle.outputFiles.find((f) => f.path.endsWith(".js")).text;
+  const css = bundle.outputFiles.find((f) => f.path.endsWith(".css")).text;
+
+  const browser = await chromium.launch();
+  const openPage = async () => {
+    const page = await browser.newPage();
+    page.on("pageerror", (error) => process.stderr.write(`[page] ${error.message}\n`));
+    await page.setContent("<!DOCTYPE html><html><body></body></html>");
+    await page.addStyleTag({ content: css });
+    await page.addScriptTag({ content: js });
+    const info = await page.evaluate(([s, w, h]) => window.anime.init(s, w, h), [script, width, height]);
+    return { page, info };
+  };
+
+  const first = await openPage();
+  const { info } = first;
+  const start = Math.round(args.from * args.fps);
+  const end = Math.min(Math.round((args.to ?? info.duration) * args.fps), Math.round(info.duration * args.fps));
+  const total = end - start;
+  if (total <= 0) {
+    throw new Error("Nothing to render: check --from and --to");
+  }
+  const outFile = path.resolve(args.out ?? path.join(root, "out", `ep${String(info.episode).padStart(2, "0")}-${args.mode}.mp4`));
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "anime-render-"));
+  say(`${info.title}  EP ${info.episode}`);
+  say(`${info.shots} shots, ${(total / args.fps).toFixed(1)}s, ${total} frames at ${width}x${height}, ${args.mode} art, ${args.workers} workers`);
+
+  let rendered = 0;
+  const began = Date.now();
+  const report = setInterval(() => {
+    const rate = rendered / ((Date.now() - began) / 1000);
+    process.stdout.write(`\r  ${rendered}/${total} frames  ${rate.toFixed(1)} fps   `);
+  }, 500);
+
+  const workers = Math.min(args.workers, total);
+  const per = Math.ceil(total / workers);
+  const segments = [];
+  const jobs = [];
+  for (let w = 0; w < workers; w += 1) {
+    const a = start + w * per;
+    const b = Math.min(end, a + per);
+    if (a >= b) {
+      continue;
+    }
+    const file = path.join(tmp, `seg${String(w).padStart(2, "0")}.mp4`);
+    segments.push(file);
+    jobs.push(
+      (async () => {
+        const { page } = w === 0 ? first : await openPage();
+        const { ff, done } = encodeSegment(file, args.fps);
+        for (let i = a; i < b; i += 1) {
+          const data = await page.evaluate(([n, fps, mode]) => window.anime.frame(n, fps, mode), [i, args.fps, args.mode]);
+          if (!ff.stdin.write(Buffer.from(data, "base64"))) {
+            await new Promise((resolve) => ff.stdin.once("drain", resolve));
+          }
+          rendered += 1;
+        }
+        ff.stdin.end();
+        await done;
+      })()
+    );
+  }
+  await Promise.all(jobs);
+  clearInterval(report);
+  await browser.close();
+
+  const list = path.join(tmp, "list.txt");
+  fs.writeFileSync(list, segments.map((f) => `file '${f}'`).join("\n"));
+  await new Promise((resolve, reject) => {
+    const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", outFile], { stdio: "inherit" });
+    ff.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg concat exited with ${code}`))));
+  });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  const mb = fs.statSync(outFile).size / 1_048_576;
+  say(`\r  done in ${((Date.now() - began) / 1000).toFixed(0)}s                      `);
+  say(`${outFile}  (${mb.toFixed(1)} MB)`);
+};
+
+main().catch((error) => {
+  process.stderr.write(`\n${error.message}\n`);
+  process.exit(1);
+});

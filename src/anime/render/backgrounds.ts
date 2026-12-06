@@ -1,0 +1,622 @@
+import { H, W } from "../engine/layout";
+import type { Shot } from "../engine/types";
+import { clamp, easeOutCubic, hash, rng, TAU } from "../engine/util";
+
+type Ctx2D = CanvasRenderingContext2D;
+
+/** Backgrounds overdraw the frame so camera moves never show an edge. */
+const X0 = -260;
+const X1 = W + 260;
+const Y0 = -300;
+const Y1 = H + 300;
+
+const fillAll = (ctx: Ctx2D, style: string | CanvasGradient) => {
+  ctx.fillStyle = style;
+  ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+};
+
+const vertical = (ctx: Ctx2D, stops: [number, string][]) => {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  for (const [at, color] of stops) {
+    g.addColorStop(at, color);
+  }
+  return g;
+};
+
+const glow = (
+  ctx: Ctx2D,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  alpha = 1
+) => {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color);
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.globalAlpha = 1;
+};
+
+const chandelier = (ctx: Ctx2D, x: number, y: number, s: number, time: number) => {
+  ctx.strokeStyle = "#b98a2e";
+  ctx.lineWidth = 6 * s;
+  ctx.beginPath();
+  ctx.moveTo(x, Y0);
+  ctx.lineTo(x, y);
+  ctx.stroke();
+  glow(ctx, x, y + 40 * s, 420 * s, "rgba(255,236,170,0.9)", 0.75);
+  for (let tier = 0; tier < 3; tier += 1) {
+    const w = (150 - tier * 38) * s;
+    const ty = y + tier * 52 * s;
+    ctx.beginPath();
+    ctx.ellipse(x, ty, w, 16 * s, 0, 0, TAU);
+    ctx.fillStyle = "#e5b84a";
+    ctx.fill();
+    ctx.strokeStyle = "#9c6f1c";
+    ctx.lineWidth = 3 * s;
+    ctx.stroke();
+    const lights = 7 - tier * 2;
+    for (let i = 0; i < lights; i += 1) {
+      const lx = x + ((i / (lights - 1)) * 2 - 1) * w * 0.92;
+      const flicker = 0.8 + 0.2 * Math.sin(time * 7 + i * 2.1 + tier);
+      glow(ctx, lx, ty - 22 * s, 34 * s, "rgba(255,255,235,1)", flicker);
+      ctx.fillStyle = "#fffbe0";
+      ctx.beginPath();
+      ctx.ellipse(lx, ty - 22 * s, 5 * s, 11 * s, 0, 0, TAU);
+      ctx.fill();
+    }
+  }
+};
+
+const ballroom = (ctx: Ctx2D, time: number) => {
+  const horizon = 1260;
+  fillAll(
+    ctx,
+    vertical(ctx, [
+      [0, "#5a3a78"],
+      [0.25, "#c98fa8"],
+      [0.5, "#f8d9a8"],
+      [0.66, "#f1c184"],
+    ])
+  );
+  // arched windows onto the night
+  for (let i = -1; i <= 3; i += 1) {
+    const x = 60 + i * 400;
+    const w = 220;
+    ctx.beginPath();
+    ctx.moveTo(x, horizon - 40);
+    ctx.lineTo(x, 520);
+    ctx.arc(x + w / 2, 520, w / 2, Math.PI, 0);
+    ctx.lineTo(x + w, horizon - 40);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, 400, 0, horizon);
+    g.addColorStop(0, "#1c2a6b");
+    g.addColorStop(1, "#7a6fc0");
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = "#e9c877";
+    ctx.lineWidth = 14;
+    ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, 410);
+    ctx.lineTo(x + w / 2, horizon - 40);
+    for (const y of [640, 860, 1060]) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w, y);
+    }
+    ctx.stroke();
+    const r = rng(`star${i}`);
+    ctx.fillStyle = "#fff";
+    for (let s = 0; s < 10; s += 1) {
+      ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(time * 1.5 + s));
+      ctx.fillRect(x + 20 + r() * (w - 40), 450 + r() * 500, 4, 4);
+    }
+    ctx.globalAlpha = 1;
+    // pillar between windows
+    const px = x + w + 50;
+    const pg = ctx.createLinearGradient(px, 0, px + 80, 0);
+    pg.addColorStop(0, "#f7e3bd");
+    pg.addColorStop(0.5, "#fffaf0");
+    pg.addColorStop(1, "#d9b88a");
+    ctx.fillStyle = pg;
+    ctx.fillRect(px, Y0, 80, horizon - Y0);
+    ctx.fillStyle = "#e5b84a";
+    ctx.fillRect(px - 14, horizon - 60, 108, 60);
+    ctx.fillRect(px - 14, 330, 108, 36);
+  }
+  // crimson drapes
+  for (const side of [-1, 1]) {
+    const dx = side < 0 ? X0 : X1;
+    ctx.beginPath();
+    ctx.moveTo(dx, Y0);
+    ctx.lineTo(dx - side * 380, Y0);
+    ctx.quadraticCurveTo(dx - side * 330, 700, dx - side * 90, 1000);
+    ctx.lineTo(dx, 1100);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(dx, 0, dx - side * 380, 0);
+    g.addColorStop(0, "#5c0a24");
+    g.addColorStop(1, "#a51a3c");
+    ctx.fillStyle = g;
+    ctx.fill();
+  }
+  // marble floor
+  const fg = ctx.createLinearGradient(0, horizon, 0, Y1);
+  fg.addColorStop(0, "#f6dcb4");
+  fg.addColorStop(1, "#c98e7a");
+  ctx.fillStyle = fg;
+  ctx.fillRect(X0, horizon, X1 - X0, Y1 - horizon);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X0, horizon, X1 - X0, Y1 - horizon);
+  ctx.clip();
+  ctx.strokeStyle = "rgba(160,96,84,0.45)";
+  ctx.lineWidth = 3;
+  for (let i = -14; i <= 14; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(W / 2 + i * 60, horizon);
+    ctx.lineTo(W / 2 + i * 300, Y1);
+    ctx.stroke();
+  }
+  for (let j = 0; j < 9; j += 1) {
+    const y = horizon + 14 * (j + 1) ** 2;
+    ctx.beginPath();
+    ctx.moveTo(X0, y);
+    ctx.lineTo(X1, y);
+    ctx.stroke();
+  }
+  glow(ctx, W / 2, horizon + 120, 700, "rgba(255,246,214,0.9)", 0.6);
+  ctx.restore();
+  chandelier(ctx, 170, 250, 0.8, time);
+  chandelier(ctx, 880, 180, 1.05, time + 2);
+  // warm haze pushes the set back behind the cast
+  fillAll(ctx, "rgba(255,226,190,0.22)");
+};
+
+const office = (ctx: Ctx2D, time: number) => {
+  fillAll(
+    ctx,
+    vertical(ctx, [
+      [0, "#080c1c"],
+      [0.6, "#131b3a"],
+      [1, "#0a0e20"],
+    ])
+  );
+  // window wall with the city outside
+  const r = rng("office");
+  for (let col = -1; col < 5; col += 1) {
+    const x = col * 260 + 40;
+    ctx.fillStyle = "#0e1a44";
+    ctx.fillRect(x, 300, 230, 720);
+    for (let n = 0; n < 34; n += 1) {
+      const lit = r() > 0.45;
+      const wx = x + 12 + Math.floor(r() * 9) * 23;
+      const wy = 520 + Math.floor(r() * 20) * 24;
+      if (lit) {
+        ctx.fillStyle = r() > 0.5 ? "#ffd98a" : "#9fd0ff";
+        ctx.globalAlpha = 0.35 + r() * 0.5;
+        ctx.fillRect(wx, wy, 13, 10);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#232c55";
+    ctx.lineWidth = 12;
+    ctx.strokeRect(x, 300, 230, 720);
+  }
+  // ceiling strip lights, mostly off
+  for (let i = 0; i < 3; i += 1) {
+    const on = i === 1;
+    ctx.fillStyle = on ? "#dfe9ff" : "#1c2444";
+    ctx.fillRect(160 + i * 300, 150, 200, 16);
+    if (on) {
+      glow(ctx, 260 + i * 300, 158, 330, "rgba(190,210,255,0.55)", 0.7 + 0.1 * Math.sin(time * 23));
+    }
+  }
+  // desk, monitor and its glow
+  ctx.fillStyle = "#0a0d1c";
+  ctx.fillRect(X0, 1290, X1 - X0, Y1 - 1290);
+  ctx.fillStyle = "#151a33";
+  ctx.fillRect(-60, 990, 380, 270);
+  ctx.fillStyle = "#bfeaff";
+  ctx.fillRect(-40, 1010, 340, 230);
+  ctx.fillStyle = "#2b3b78";
+  for (let row = 0; row < 8; row += 1) {
+    ctx.fillRect(-24, 1028 + row * 26, 120 + hash(`row${row}`) * 180, 10);
+  }
+  glow(ctx, 130, 1120, 760, "rgba(120,215,255,0.6)", 0.8);
+  // cans of energy drink
+  for (let i = 0; i < 4; i += 1) {
+    ctx.fillStyle = i % 2 ? "#35d07f" : "#e8483f";
+    ctx.fillRect(780 + i * 62, 1200 - (i % 2) * 14, 44, 92 + (i % 2) * 14);
+    ctx.fillStyle = "#cfd6e6";
+    ctx.fillRect(780 + i * 62, 1196 - (i % 2) * 14, 44, 10);
+  }
+  // wall clock
+  ctx.fillStyle = "#12172e";
+  ctx.fillRect(760, 380, 250, 92);
+  ctx.fillStyle = "#ff4d4d";
+  ctx.font = '700 64px ui-monospace, Menlo, monospace';
+  ctx.textAlign = "center";
+  ctx.fillText(Math.floor(time * 2) % 2 ? "3:07" : "3 07", 885, 450);
+};
+
+const truck = (ctx: Ctx2D, p: number, time: number) => {
+  fillAll(
+    ctx,
+    vertical(ctx, [
+      [0, "#05060f"],
+      [0.5, "#161a35"],
+      [0.56, "#0b0c16"],
+      [1, "#1c1d2a"],
+    ])
+  );
+  // road markings rushing past
+  ctx.strokeStyle = "#e9d27a";
+  ctx.lineWidth = 16;
+  for (let i = 0; i < 6; i += 1) {
+    const k = (i / 6 + time * 1.4) % 1;
+    const y = 1080 + k * k * 900;
+    ctx.globalAlpha = k;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, y);
+    ctx.lineTo(W / 2, y + 30 + k * 120);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const grow = easeOutCubic(p) ** 1.6;
+  const s = 0.25 + grow * 2.3;
+  const cy = 940 + grow * 120;
+  // cab
+  ctx.fillStyle = "#101226";
+  ctx.fillRect(W / 2 - 330 * s, cy - 520 * s, 660 * s, 700 * s);
+  ctx.fillStyle = "#1e2550";
+  ctx.fillRect(W / 2 - 280 * s, cy - 450 * s, 560 * s, 230 * s);
+  ctx.fillStyle = "#2c2f48";
+  ctx.fillRect(W / 2 - 350 * s, cy + 110 * s, 700 * s, 70 * s);
+  for (const side of [-1, 1]) {
+    const hx = W / 2 + side * 215 * s;
+    glow(ctx, hx, cy, 520 * s, "rgba(255,244,200,1)", 1);
+    glow(ctx, hx, cy, 190 * s, "rgba(255,255,255,1)", 1);
+  }
+  // rain
+  ctx.strokeStyle = "rgba(200,220,255,0.35)";
+  ctx.lineWidth = 3;
+  const r = rng("rain");
+  for (let i = 0; i < 70; i += 1) {
+    const x = r() * (W + 400) - 200;
+    const y = ((r() + time * (1.6 + r())) % 1) * (H + 200) - 100;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 22, y + 80);
+    ctx.stroke();
+  }
+};
+
+const doors = (ctx: Ctx2D, p: number, time: number) => {
+  fillAll(
+    ctx,
+    vertical(ctx, [
+      [0, "#120a22"],
+      [0.6, "#2a1740"],
+      [1, "#150b24"],
+    ])
+  );
+  const open = easeOutCubic(clamp(p * 1.6));
+  const left = 190;
+  const right = W - 190;
+  const top = 330;
+  const floor = 1420;
+  // light pouring through
+  const lg = ctx.createLinearGradient(0, top, 0, floor);
+  lg.addColorStop(0, "#ffffff");
+  lg.addColorStop(1, "#bfe6ff");
+  ctx.fillStyle = lg;
+  ctx.beginPath();
+  ctx.moveTo(left, floor);
+  ctx.lineTo(left, top + 180);
+  ctx.arc(W / 2, top + 180, (right - left) / 2, Math.PI, 0);
+  ctx.lineTo(right, floor);
+  ctx.closePath();
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // leaves slide apart
+  const leaf = (right - left) / 2;
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? left - open * leaf : W / 2 + open * leaf;
+    const g = ctx.createLinearGradient(x, 0, x + leaf, 0);
+    g.addColorStop(0, "#5a2a1c");
+    g.addColorStop(0.5, "#8a4a2a");
+    g.addColorStop(1, "#4a2016");
+    ctx.fillStyle = g;
+    ctx.fillRect(x, top - 200, leaf, floor - top + 200);
+    ctx.strokeStyle = "#e5b84a";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(x + 40, top + 60, leaf - 80, 420);
+    ctx.strokeRect(x + 40, top + 540, leaf - 80, 470);
+  }
+  ctx.restore();
+  // frame
+  ctx.strokeStyle = "#e9c877";
+  ctx.lineWidth = 26;
+  ctx.beginPath();
+  ctx.moveTo(left, floor);
+  ctx.lineTo(left, top + 180);
+  ctx.arc(W / 2, top + 180, (right - left) / 2, Math.PI, 0);
+  ctx.lineTo(right, floor);
+  ctx.stroke();
+  // light rays and floor spill
+  if (open > 0.02) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 9; i += 1) {
+      const ang = -Math.PI / 2 + (i - 4) * 0.2 + Math.sin(time + i) * 0.03;
+      ctx.beginPath();
+      ctx.moveTo(W / 2, 900);
+      ctx.lineTo(W / 2 + Math.cos(ang - 0.05) * 2200, 900 + Math.sin(ang - 0.05) * 2200);
+      ctx.lineTo(W / 2 + Math.cos(ang + 0.05) * 2200, 900 + Math.sin(ang + 0.05) * 2200);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(190,225,255,${0.1 * open})`;
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - open * leaf, floor);
+    ctx.lineTo(W / 2 + open * leaf, floor);
+    ctx.lineTo(W / 2 + open * leaf * 2.6, Y1);
+    ctx.lineTo(W / 2 - open * leaf * 2.6, Y1);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(200,232,255,0.4)";
+    ctx.fill();
+    glow(ctx, W / 2, 900, 900, "rgba(220,240,255,0.9)", 0.5 * open);
+  }
+};
+
+const voidSpace = (ctx: Ctx2D, time: number) => {
+  const g = ctx.createRadialGradient(W / 2, 860, 60, W / 2, 860, 1300);
+  g.addColorStop(0, "#f6e9ff");
+  g.addColorStop(0.25, "#9b6fe0");
+  g.addColorStop(1, "#150a33");
+  fillAll(ctx, g);
+  ctx.save();
+  ctx.translate(W / 2, 860);
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  ctx.lineWidth = 5;
+  for (const [radius, speed, sides] of [
+    [420, 0.25, 6],
+    [330, -0.4, 3],
+    [520, 0.12, 12],
+  ] as const) {
+    ctx.save();
+    ctx.rotate(time * speed);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, TAU);
+    for (let i = 0; i <= sides; i += 1) {
+      const a = (i / sides) * TAU;
+      ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+  const r = rng("void");
+  ctx.fillStyle = "#fff";
+  for (let i = 0; i < 90; i += 1) {
+    ctx.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(time * 2 + i));
+    ctx.fillRect(r() * W, r() * H, 5, 5);
+  }
+  ctx.globalAlpha = 1;
+};
+
+const roses = (ctx: Ctx2D, time: number) => {
+  fillAll(
+    ctx,
+    vertical(ctx, [
+      [0, "#ffe9f1"],
+      [0.5, "#ffc2d8"],
+      [1, "#ff8fba"],
+    ])
+  );
+  // screentone dots fading down the frame
+  ctx.fillStyle = "#ffffff";
+  for (let y = 0; y < 44; y += 1) {
+    const size = 13 * (1 - y / 44);
+    for (let x = 0; x < 26; x += 1) {
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.arc(x * 46 + (y % 2) * 23 - 20, y * 46 - 40, size, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  const r = rng("rosebg");
+  for (let i = 0; i < 16; i += 1) {
+    const x = r() * W;
+    const y = r() * H;
+    const drift = Math.sin(time * 0.6 + i) * 20;
+    glow(ctx, x + drift, y, 90 + r() * 150, "rgba(255,255,255,0.9)", 0.55);
+  }
+};
+
+const gloom = (ctx: Ctx2D, time: number) => {
+  fillAll(
+    ctx,
+    vertical(ctx, [
+      [0, "#0c0718"],
+      [0.6, "#2c1650"],
+      [1, "#4a2a78"],
+    ])
+  );
+  const r = rng("gloom");
+  ctx.strokeStyle = "rgba(170,140,255,0.4)";
+  for (let i = 0; i < 46; i += 1) {
+    const x = X0 + r() * (X1 - X0);
+    const len = 200 + r() * 700;
+    const y = ((r() + time * (0.08 + r() * 0.1)) % 1) * (H + 900) - 900;
+    ctx.lineWidth = 2 + r() * 5;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + len);
+    ctx.stroke();
+  }
+};
+
+const spotlight = (ctx: Ctx2D) => {
+  fillAll(ctx, "#07050d");
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 90, Y0);
+  ctx.lineTo(W / 2 + 90, Y0);
+  ctx.lineTo(W / 2 + 620, 1500);
+  ctx.lineTo(W / 2 - 620, 1500);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, 0, 0, 1500);
+  g.addColorStop(0, "rgba(255,244,214,0.75)");
+  g.addColorStop(1, "rgba(255,244,214,0.16)");
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(W / 2, 1500, 620, 130, 0, 0, TAU);
+  ctx.fillStyle = "rgba(255,240,200,0.4)";
+  ctx.fill();
+};
+
+const sky = (ctx: Ctx2D, time: number) => {
+  fillAll(
+    ctx,
+    vertical(ctx, [
+      [0, "#8fc4ff"],
+      [0.5, "#d6c8ff"],
+      [0.8, "#ffd0e0"],
+      [1, "#fff0d8"],
+    ])
+  );
+  glow(ctx, 820, 420, 720, "rgba(255,255,255,0.95)", 0.8);
+  const r = rng("sky");
+  for (let i = 0; i < 7; i += 1) {
+    const cx = ((r() * 1600 + time * (8 + r() * 14)) % 1600) - 260;
+    const cy = 250 + r() * 1300;
+    const s = 0.7 + r() * 1.1;
+    ctx.fillStyle = "rgba(255,255,255,0.82)";
+    for (let b = 0; b < 6; b += 1) {
+      ctx.beginPath();
+      ctx.ellipse(cx + (b - 2.5) * 70 * s, cy - Math.sin(b * 1.3) * 26 * s, 90 * s, 54 * s, 0, 0, TAU);
+      ctx.fill();
+    }
+  }
+};
+
+export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
+  const p = clamp(localT / Math.max(shot.duration, 0.001));
+  switch (shot.location) {
+    case "ballroom":
+      ballroom(ctx, time);
+      break;
+    case "office":
+      office(ctx, time);
+      break;
+    case "truck":
+      truck(ctx, p, time);
+      break;
+    case "doors":
+      doors(ctx, shot.subjects.length > 0 ? 1 : p, time);
+      break;
+    case "void":
+      voidSpace(ctx, time);
+      break;
+    case "roses":
+      roses(ctx, time);
+      break;
+    case "gloom":
+      gloom(ctx, time);
+      break;
+    case "spotlight":
+      spotlight(ctx);
+      break;
+    case "sky":
+      sky(ctx, time);
+      break;
+    case "white":
+      fillAll(ctx, "#ffffff");
+      break;
+    case "black":
+      fillAll(ctx, "#08060e");
+      break;
+    default: {
+      const hue = Math.floor(hash(shot.location) * 360);
+      fillAll(
+        ctx,
+        vertical(ctx, [
+          [0, `hsl(${hue} 45% 78%)`],
+          [1, `hsl(${(hue + 40) % 360} 50% 52%)`],
+        ])
+      );
+    }
+  }
+};
+
+/** A gasping crowd of nobles for reaction shots. */
+export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number) => {
+  const palette = ["#6b4a8a", "#3f5a8f", "#8a3f5f", "#3f7a72", "#8a6a3a", "#5a4a9a"];
+  const hairs = ["#3a2a22", "#c9a25a", "#7a3a2a", "#d8d2e8", "#2a2a3a"];
+  const rows = [
+    { y: 800, r: 78, n: 5 },
+    { y: 1010, r: 104, n: 4 },
+  ];
+  for (const [ri, row] of rows.entries()) {
+    for (let i = 0; i < row.n; i += 1) {
+      const seed = `${shot.index}:${ri}:${i}`;
+      const x = ((i + 0.5 + (ri % 2) * 0.0) / row.n) * (W + 160) - 80 + (hash(seed) - 0.5) * 60;
+      const bob = Math.sin(time * 9 + hash(seed) * 6) * 5;
+      const y = row.y + hash(`${seed}y`) * 60 + bob;
+      const r = row.r;
+      const cloth = palette[Math.floor(hash(`${seed}c`) * palette.length)] ?? "#555";
+      const hair = hairs[Math.floor(hash(`${seed}h`) * hairs.length)] ?? "#333";
+      ctx.fillStyle = cloth;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 1.7, Y1);
+      ctx.quadraticCurveTo(x - r * 1.7, y + r * 1.3, x - r * 0.4, y + r * 1.1);
+      ctx.lineTo(x + r * 0.4, y + r * 1.1);
+      ctx.quadraticCurveTo(x + r * 1.7, y + r * 1.3, x + r * 1.7, Y1);
+      ctx.fill();
+      ctx.fillStyle = hair;
+      ctx.beginPath();
+      ctx.arc(x, y - r * 0.12, r * 1.1, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = "#f6dccd";
+      ctx.beginPath();
+      ctx.ellipse(x, y + r * 0.08, r * 0.86, r * 0.95, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = hair;
+      ctx.beginPath();
+      ctx.ellipse(x, y - r * 0.62, r * 0.95, r * 0.5, 0, Math.PI, TAU);
+      ctx.fill();
+      // shocked dot eyes and open mouth
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "#2a1626";
+      ctx.lineWidth = r * 0.05;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(x + side * r * 0.34, y + r * 0.05, r * 0.2, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#2a1626";
+        ctx.beginPath();
+        ctx.arc(x + side * r * 0.34, y + r * 0.05, r * 0.06, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+      }
+      ctx.fillStyle = "#7a2a3a";
+      ctx.beginPath();
+      ctx.ellipse(x, y + r * 0.55, r * 0.14, r * 0.2, 0, 0, TAU);
+      ctx.fill();
+    }
+    // each row sits in a little more haze than the one in front
+    if (ri === 0) {
+      ctx.fillStyle = "rgba(255,226,190,0.25)";
+      ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+    }
+  }
+};

@@ -1,0 +1,261 @@
+import type { Framing } from "./types";
+
+/**
+ * The shared vocabulary of the script language. Both renderers read these
+ * tables, so a wireframe is always an honest preview of the final render.
+ */
+
+export const FRAMINGS: Framing[] = ["ECU", "CU", "MS", "WS"];
+
+export const FRAMING_LABEL: Record<Framing, string> = {
+  ECU: "extreme close-up (eyes)",
+  CU: "close-up (head and shoulders)",
+  MS: "medium shot (waist up)",
+  WS: "wide shot (full body)",
+};
+
+export type ExprSpec = {
+  /** brow tilt: + is angry (inner end down), - is worried */
+  brow: number;
+  /** brow raise: + is up */
+  browUp: number;
+  /** eye openness, 1 is neutral, 0 is closed */
+  open: number;
+  /** iris scale, small is shock */
+  iris: number;
+  mouth:
+    | "flat"
+    | "smile"
+    | "smirk"
+    | "open"
+    | "o"
+    | "frown"
+    | "grit"
+    | "wavy"
+    | "laugh"
+    | "tiny";
+  blush?: number;
+  tears?: boolean;
+  /** dark shadow across the eyes */
+  shade?: number;
+  /** gloom lines on the forehead */
+  gloom?: boolean;
+  sweat?: boolean;
+  vein?: boolean;
+  /** happy closed eyes ^ ^ */
+  happyEyes?: boolean;
+  /** extra-sparkly irises */
+  sparkle?: boolean;
+  /** dead white eyes */
+  blank?: boolean;
+};
+
+export const EXPRESSIONS: Record<string, ExprSpec> = {
+  neutral: { brow: 0, browUp: 0, open: 1, iris: 1, mouth: "flat" },
+  smile: { brow: -0.1, browUp: 0.1, open: 1, iris: 1, mouth: "smile" },
+  happy: {
+    brow: -0.1,
+    browUp: 0.2,
+    open: 1,
+    iris: 1,
+    mouth: "laugh",
+    happyEyes: true,
+    blush: 0.5,
+  },
+  smirk: { brow: 0.35, browUp: 0, open: 0.72, iris: 1, mouth: "smirk" },
+  angry: {
+    brow: 0.9,
+    browUp: -0.15,
+    open: 0.9,
+    iris: 0.9,
+    mouth: "open",
+    vein: true,
+  },
+  glare: {
+    brow: 0.8,
+    browUp: -0.2,
+    open: 0.62,
+    iris: 0.85,
+    mouth: "flat",
+    shade: 0.55,
+  },
+  cold: { brow: 0.3, browUp: -0.1, open: 0.66, iris: 0.95, mouth: "flat" },
+  shock: {
+    brow: -0.3,
+    browUp: 0.55,
+    open: 1.25,
+    iris: 0.55,
+    mouth: "o",
+    gloom: true,
+  },
+  panic: {
+    brow: -0.7,
+    browUp: 0.4,
+    open: 1.2,
+    iris: 0.6,
+    mouth: "wavy",
+    sweat: true,
+    gloom: true,
+  },
+  cry: {
+    brow: -0.9,
+    browUp: 0.2,
+    open: 0.85,
+    iris: 1,
+    mouth: "wavy",
+    tears: true,
+    blush: 0.4,
+  },
+  sad: { brow: -0.7, browUp: 0.1, open: 0.8, iris: 1, mouth: "frown" },
+  evil: {
+    brow: 0.7,
+    browUp: 0,
+    open: 0.6,
+    iris: 0.7,
+    mouth: "smirk",
+    shade: 0.8,
+  },
+  blush: {
+    brow: -0.4,
+    browUp: 0.3,
+    open: 1.1,
+    iris: 1.05,
+    mouth: "tiny",
+    blush: 1,
+    sparkle: true,
+  },
+  love: {
+    brow: -0.2,
+    browUp: 0.3,
+    open: 1.1,
+    iris: 1.1,
+    mouth: "smile",
+    blush: 0.8,
+    sparkle: true,
+  },
+  tired: {
+    brow: -0.3,
+    browUp: -0.1,
+    open: 0.45,
+    iris: 0.95,
+    mouth: "frown",
+    gloom: true,
+  },
+  dead: {
+    brow: -0.2,
+    browUp: 0.3,
+    open: 1.1,
+    iris: 1,
+    mouth: "o",
+    blank: true,
+    gloom: true,
+  },
+  talk: { brow: 0, browUp: 0.05, open: 1, iris: 1, mouth: "open" },
+  grit: {
+    brow: 0.8,
+    browUp: -0.1,
+    open: 0.9,
+    iris: 0.8,
+    mouth: "grit",
+    sweat: true,
+  },
+};
+
+export type ArmPose = {
+  upper: number;
+  lower: number;
+  /** foreshortening of the upper arm, for arms raised toward the camera */
+  short: number;
+};
+export type PoseSpec = {
+  /** the arm on the side the character faces */
+  lead: ArmPose;
+  /** the other arm */
+  rear: ArmPose;
+  /** lean of the whole body in radians, toward facing */
+  lean?: number;
+  /** drop the whole figure by this many head-radii (kneeling) */
+  drop?: number;
+};
+
+const deg = (d: number) => (d * Math.PI) / 180;
+const arm = (upper: number, lower: number, short = 1): ArmPose => ({
+  upper: deg(upper),
+  lower: deg(lower),
+  short,
+});
+
+/**
+ * Angles are measured from "hanging straight down". Positive swings outward,
+ * negative swings back in across the body.
+ */
+export const POSES: Record<string, PoseSpec> = {
+  idle: { lead: arm(7, 3), rear: arm(7, 3) },
+  point: { lead: arm(82, 88), rear: arm(10, 20), lean: 0.05 },
+  ohoho: { lead: arm(30, -143, 0.5), rear: arm(8, 14) },
+  reach: { lead: arm(48, 72), rear: arm(6, 6), lean: 0.06 },
+  weep: { lead: arm(10, -168, 0.55), rear: arm(10, -168, 0.55) },
+  cling: { lead: arm(55, 95), rear: arm(30, 100), lean: 0.12 },
+  kneel: { lead: arm(50, 80), rear: arm(10, 40), lean: 0.08, drop: 3.2 },
+  hips: { lead: arm(38, -42), rear: arm(38, -42) },
+};
+
+export const SUBJECT_FLAGS = ["left", "right", "front", "silhouette"];
+
+export const LOCATIONS: Record<string, string> = {
+  office: "open-plan office at 3am",
+  truck: "night street, headlights coming",
+  ballroom: "royal ballroom, chandeliers",
+  doors: "the great doors of the ballroom",
+  void: "the space between worlds",
+  roses: "shoujo rose backdrop",
+  gloom: "dread backdrop, falling lines",
+  spotlight: "black stage, single spotlight",
+  sky: "dreamy pastel sky",
+  white: "white",
+  black: "black",
+};
+
+export const FX: Record<string, string> = {
+  "zoom-in": "slow push in",
+  "zoom-out": "slow pull back",
+  "snap-zoom": "crash zoom on the face",
+  "pan-left": "drift left",
+  "pan-right": "drift right",
+  shake: "impact shake at the start",
+  rumble: "constant tremble",
+  tilt: "dutch angle",
+  sparkle: "sparkles",
+  bokeh: "soft floating lights",
+  petals: "falling petals",
+  roses: "rose corners",
+  speedlines: "focus lines",
+  impact: "impact frame on the cut",
+  flash: "white flash on the cut",
+  fade: "fade in from black",
+  whiteout: "burn out to white at the end",
+  dark: "darken and vignette",
+  thunder: "lightning flashes",
+  hearts: "floating hearts",
+  freeze: "freeze frame, desaturated",
+  end: "to-be-continued end card",
+};
+
+export const SPECIAL_SPEAKERS: Record<string, string> = {
+  NARR: "narr",
+  NARRATOR: "narr",
+  TAG: "tag",
+  SYSTEM: "system",
+  SYS: "system",
+  BIG: "big",
+  SFX: "sfx",
+};
+
+export const LOOKS = [
+  "villainess",
+  "officelady",
+  "prince",
+  "heroine",
+  "duke",
+  "extra",
+];

@@ -1,0 +1,144 @@
+import type { Shot, Subject } from "./types";
+import { clamp, easeOutExpo, lerp, noise, smooth } from "./util";
+
+/** Everything is drawn in a 1080 x 1920 space (9:16 Reels / TikTok). */
+export const W = 1080;
+export const H = 1920;
+
+/** Instagram Reels UI covers these margins; keep text out of them. */
+export const SAFE = { top: 250, bottom: 400, left: 60, right: 130 };
+
+export type Placement = {
+  subject: Subject;
+  /** head centre */
+  x: number;
+  y: number;
+  /** head radius in px; the whole figure scales from this */
+  u: number;
+  /** -1 faces screen-left, +1 faces screen-right */
+  turn: number;
+};
+
+type Slot = { u: number; y: number; xs: number[] };
+
+const SLOTS: Record<string, Slot[]> = {
+  ECU: [{ u: 500, y: 800, xs: [540] }],
+  CU: [
+    { u: 290, y: 800, xs: [540] },
+    { u: 230, y: 830, xs: [300, 780] },
+    { u: 190, y: 850, xs: [210, 540, 870] },
+  ],
+  MS: [
+    { u: 172, y: 640, xs: [540] },
+    { u: 158, y: 670, xs: [330, 750] },
+    { u: 132, y: 700, xs: [220, 540, 860] },
+  ],
+  WS: [
+    { u: 80, y: 600, xs: [540] },
+    { u: 80, y: 600, xs: [380, 700] },
+    { u: 76, y: 620, xs: [260, 540, 820] },
+    { u: 70, y: 640, xs: [180, 420, 660, 900] },
+  ],
+};
+
+export const placeSubjects = (shot: Shot): Placement[] => {
+  const people = shot.subjects.filter((s) => s.id !== "crowd");
+  const table = SLOTS[shot.framing] ?? [];
+  const slot = table[Math.min(people.length, table.length) - 1];
+  if (!slot) {
+    return [];
+  }
+  const n = Math.min(people.length, slot.xs.length);
+  const out: Placement[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const subject = people[i];
+    if (!subject) {
+      continue;
+    }
+    const x = slot.xs[i] ?? W / 2;
+    let turn = 0.3;
+    if (n > 1) {
+      const side = x < W / 2 - 1 ? 1 : -1;
+      turn = Math.abs(x - W / 2) < 1 ? 0.2 : side * 0.6;
+    }
+    if (subject.flags.includes("left")) {
+      turn = -0.6;
+    } else if (subject.flags.includes("right")) {
+      turn = 0.6;
+    } else if (subject.flags.includes("front")) {
+      turn = 0;
+    }
+    const stagger = n > 1 && i % 2 === 1 ? slot.u * 0.12 : 0;
+    out.push({ subject, x, y: slot.y + stagger, u: slot.u, turn });
+  }
+  return out;
+};
+
+export type Camera = {
+  scale: number;
+  tx: number;
+  ty: number;
+  rot: number;
+  /** the point the camera scales and rotates about */
+  ox: number;
+  oy: number;
+};
+
+export const cameraAt = (shot: Shot, localT: number): Camera => {
+  const p = clamp(localT / Math.max(shot.duration, 0.001));
+  const has = (name: string) => shot.fx.includes(name);
+  const first = placeSubjects(shot)[0];
+  const cam: Camera = {
+    scale: 1,
+    tx: 0,
+    ty: 0,
+    rot: 0,
+    ox: first ? first.x : W / 2,
+    oy: first && shot.framing !== "WS" ? first.y + first.u * 0.2 : H * 0.45,
+  };
+  // Nothing ever sits perfectly still: a slow push is the default.
+  cam.scale = lerp(1.0, 1.045, p);
+  if (has("zoom-in")) {
+    cam.scale = lerp(1.0, 1.16, smooth(p));
+  }
+  if (has("zoom-out")) {
+    cam.scale = lerp(1.18, 1.0, smooth(p));
+  }
+  if (has("snap-zoom")) {
+    const snap = easeOutExpo(localT / 0.28);
+    cam.scale = lerp(0.92, 1.3, snap) + p * 0.05;
+  }
+  if (has("pan-left")) {
+    cam.tx = lerp(50, -50, p);
+    cam.scale += 0.08;
+  }
+  if (has("pan-right")) {
+    cam.tx = lerp(-50, 50, p);
+    cam.scale += 0.08;
+  }
+  if (has("tilt")) {
+    cam.rot = lerp(-0.07, -0.05, p);
+    cam.scale += 0.1;
+  }
+  if (has("shake") || has("impact")) {
+    const decay = Math.max(0, 1 - localT / 0.45) ** 2;
+    cam.tx += noise(localT * 38, shot.index) * 34 * decay;
+    cam.ty += noise(localT * 41, shot.index + 99) * 34 * decay;
+  }
+  if (has("rumble")) {
+    cam.tx += noise(localT * 30, shot.index + 7) * 7;
+    cam.ty += noise(localT * 33, shot.index + 13) * 7;
+  }
+  return cam;
+};
+
+type Ctx2D = CanvasRenderingContext2D;
+
+/** Apply the camera. `depth` < 1 makes a layer move less (parallax). */
+export const applyCamera = (ctx: Ctx2D, cam: Camera, depth = 1) => {
+  const s = 1 + (cam.scale - 1) * depth;
+  ctx.translate(cam.ox + cam.tx * depth, cam.oy + cam.ty * depth);
+  ctx.rotate(cam.rot * depth);
+  ctx.scale(s, s);
+  ctx.translate(-cam.ox, -cam.oy);
+};
