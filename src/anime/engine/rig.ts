@@ -20,8 +20,8 @@ export type Build = {
 };
 
 export const FEMALE: Build = {
-  shoulderY: 1.8,
-  shoulderW: 1.46,
+  shoulderY: 1.72,
+  shoulderW: 1.3,
   waistY: 4.9,
   waistW: 0.84,
   hipY: 6.1,
@@ -33,8 +33,8 @@ export const FEMALE: Build = {
 };
 
 export const MALE: Build = {
-  shoulderY: 1.9,
-  shoulderW: 2.0,
+  shoulderY: 1.82,
+  shoulderW: 1.84,
   waistY: 5.6,
   waistW: 1.35,
   hipY: 6.8,

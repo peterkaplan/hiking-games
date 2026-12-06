@@ -20,7 +20,7 @@ type Ctx2D = CanvasRenderingContext2D;
 const FACE_SCALE = 0.78;
 const EYE_LINE = 0.1;
 
-const LASH = "#3b2a36";
+const LASH = "#4a2f38";
 
 type EyeDef = { x: number; y: number; a: number; h: number };
 
@@ -53,7 +53,7 @@ const GIRL: FaceDef = {
     [-0.82, -0.4],
   ],
   nose: [0.31, 0.32],
-  mouth: [0.175, 0.65],
+  mouth: [0.19, 0.59],
   browY: -0.42,
   neck: [-0.475, 0.1],
 };
@@ -76,7 +76,7 @@ const BOY: FaceDef = {
     [-0.82, -0.4],
   ],
   nose: [0.29, 0.42],
-  mouth: [0.15, 0.8],
+  mouth: [0.17, 0.73],
   browY: -0.3,
   neck: [-0.68, 0.1],
 };
@@ -679,7 +679,10 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   } else {
     const rx = e.rx * spec.iris;
     const ry = e.ry * spec.iris;
-    ctx.fillStyle = look.eye;
+    const tone = ctx.createLinearGradient(0, -ry, 0, ry);
+    tone.addColorStop(0.3, look.eye);
+    tone.addColorStop(1, look.eyeLight);
+    ctx.fillStyle = tone;
     ctx.beginPath();
     ctx.ellipse(e.cx, 0, rx, ry, 0, 0, TAU);
     ctx.fill();
@@ -687,7 +690,7 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     ctx.clip();
     // the lid's shadow: a hard edge across the upper iris
     ctx.fillStyle = look.eyeDark;
-    ctx.globalAlpha = 0.86;
+    ctx.globalAlpha = 0.72;
     ctx.beginPath();
     ctx.ellipse(e.cx, -ry * 1.02, rx * 1.6, ry * 0.92, 0, 0, TAU);
     ctx.fill();
@@ -937,8 +940,8 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
 
   // the line of the cheek, jaw and chin in one stroke
   // far cheek and chin, then the near jaw as a straighter pull; heaviest under the chin
-  brush(ctx, spline(f.contour.slice(0, 7), false, 12), { w: [0, 0.012, 0.02, 0.016, 0.02, 0.026], color: look.skinLine, gaps: [[0, 0.2]] });
-  brush(ctx, spline(f.contour.slice(6, 12), false, 12), { w: [0.026, 0.018, 0.014, 0.016, 0], color: look.skinLine, gaps: [[0.72, 1]] });
+  brush(ctx, spline(f.contour.slice(0, 7), false, 12), { w: [0, 0.01, 0.016, 0.013, 0.016, 0.021], color: look.skinLine, gaps: [[0, 0.2]] });
+  brush(ctx, spline(f.contour.slice(6, 12), false, 12), { w: [0.021, 0.015, 0.012, 0.013, 0], color: look.skinLine, gaps: [[0.72, 1]] });
 
   if (look.extras.includes("eyebags")) {
     for (const e of [f.near, f.far]) {

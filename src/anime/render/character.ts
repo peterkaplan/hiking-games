@@ -26,65 +26,95 @@ const outline = ink;
 type Pt = { x: number; y: number };
 
 /** A tapered limb segment from `a` to `b`, shaded down its unlit edge. */
-const segment = (
-  ctx: Ctx2D,
-  a: Pt,
-  b: Pt,
-  w0: number,
-  w1: number,
-  fill: string,
-  line: string,
-  capEnd = true
-) => {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
+type Seg = { a: Pt; b: Pt; w0: number; w1: number };
+
+/** Add a tapered limb segment, with rounded ends, to the current path. */
+const segPath = (ctx: Ctx2D, s: Seg, grow: number, capEnd = true) => {
+  const dx = s.b.x - s.a.x;
+  const dy = s.b.y - s.a.y;
   const len = Math.hypot(dx, dy) || 1;
-  let nx = -dy / len;
-  let ny = dx / len;
-  // keep the normal pointing away from the light (screen-left, then down)
-  if (nx > 0.05 || (Math.abs(nx) <= 0.05 && ny < 0)) {
-    nx = -nx;
-    ny = -ny;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const w0 = s.w0 + grow;
+  const w1 = s.w1 + grow;
+  // wound the same way as the arcs, so overlaps add up instead of cancelling
+  ctx.moveTo(s.a.x - nx * w0, s.a.y - ny * w0);
+  ctx.lineTo(s.b.x - nx * w1, s.b.y - ny * w1);
+  ctx.lineTo(s.b.x + nx * w1, s.b.y + ny * w1);
+  ctx.lineTo(s.a.x + nx * w0, s.a.y + ny * w0);
+  ctx.closePath();
+  ctx.moveTo(s.a.x + w0, s.a.y);
+  ctx.arc(s.a.x, s.a.y, w0, 0, TAU);
+  if (capEnd) {
+    ctx.moveTo(s.b.x + w1, s.b.y);
+    ctx.arc(s.b.x, s.b.y, w1, 0, TAU);
   }
-  const path = () => {
+};
+
+/**
+ * A whole limb as one shape. The outline is laid down first as a slightly
+ * larger silhouette and the colour goes on top, so the line runs round the
+ * limb without ever crossing a joint.
+ */
+const limb = (ctx: Ctx2D, segs: Seg[], fills: string[], line: string) => {
+  const whole = (grow: number) => {
     ctx.beginPath();
-    ctx.moveTo(a.x + nx * w0, a.y + ny * w0);
-    ctx.lineTo(b.x + nx * w1, b.y + ny * w1);
-    ctx.lineTo(b.x - nx * w1, b.y - ny * w1);
-    ctx.lineTo(a.x - nx * w0, a.y - ny * w0);
-    ctx.closePath();
-    ctx.moveTo(a.x + w0, a.y);
-    ctx.arc(a.x, a.y, w0, 0, TAU);
-    if (capEnd) {
-      ctx.moveTo(b.x + w1, b.y);
-      ctx.arc(b.x, b.y, w1, 0, TAU);
+    for (const [i, s] of segs.entries()) {
+      segPath(ctx, s, grow, i < segs.length - 1);
     }
   };
-  path();
-  ctx.fillStyle = fill;
+  whole(LINE * 0.9);
+  ctx.fillStyle = line;
   ctx.fill();
-  ctx.strokeStyle = line;
-  ctx.lineWidth = LINE;
-  ctx.beginPath();
-  ctx.moveTo(a.x + nx * w0, a.y + ny * w0);
-  ctx.lineTo(b.x + nx * w1, b.y + ny * w1);
-  ctx.moveTo(a.x - nx * w0, a.y - ny * w0);
-  ctx.lineTo(b.x - nx * w1, b.y - ny * w1);
-  ctx.stroke();
+  whole(0);
+  ctx.fillStyle = fills[0] ?? "#fff";
+  ctx.fill();
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(a.x + nx * w0, a.y + ny * w0);
-  ctx.lineTo(b.x + nx * w1, b.y + ny * w1);
-  ctx.lineTo(b.x - nx * w1, b.y - ny * w1);
-  ctx.lineTo(a.x - nx * w0, a.y - ny * w0);
-  ctx.closePath();
+  whole(0);
   ctx.clip();
+  // a sleeve or glove starts at a clean cut across the limb, just past the joint
+  for (const [i, s] of segs.entries()) {
+    const fill = fills[i];
+    if (i > 0 && fill && fill !== fills[0]) {
+      const dx = s.b.x - s.a.x;
+      const dy = s.b.y - s.a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const far = len + 2;
+      const wide = s.w0 * 3;
+      const from = s.w0 * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(s.a.x + ux * from - uy * wide, s.a.y + uy * from + ux * wide);
+      ctx.lineTo(s.a.x + ux * far - uy * wide, s.a.y + uy * far + ux * wide);
+      ctx.lineTo(s.a.x + ux * far + uy * wide, s.a.y + uy * far - ux * wide);
+      ctx.lineTo(s.a.x + ux * from + uy * wide, s.a.y + uy * from - ux * wide);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+  }
+  // one shade tone down the side turned from the light
   ctx.beginPath();
-  ctx.moveTo(a.x + nx * w0 * 1.6, a.y + ny * w0 * 1.6);
-  ctx.lineTo(b.x + nx * w1 * 1.6, b.y + ny * w1 * 1.6);
-  ctx.lineTo(b.x + nx * w1 * 0.25, b.y + ny * w1 * 0.25);
-  ctx.lineTo(a.x + nx * w0 * 0.25, a.y + ny * w0 * 0.25);
-  ctx.closePath();
+  for (const s of segs) {
+    const dx = s.b.x - s.a.x;
+    const dy = s.b.y - s.a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    let nx = -dy / len;
+    let ny = dx / len;
+    if (nx > 0.05 || (Math.abs(nx) <= 0.05 && ny < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const ux = (dx / len) * s.w0;
+    const uy = (dy / len) * s.w0;
+    ctx.moveTo(s.a.x - ux + nx * s.w0 * 1.8, s.a.y - uy + ny * s.w0 * 1.8);
+    ctx.lineTo(s.b.x + ux + nx * s.w1 * 1.8, s.b.y + uy + ny * s.w1 * 1.8);
+    ctx.lineTo(s.b.x + ux + nx * s.w1 * 0.45, s.b.y + uy + ny * s.w1 * 0.45);
+    ctx.lineTo(s.a.x - ux + nx * s.w0 * 0.45, s.a.y - uy + ny * s.w0 * 0.45);
+    ctx.closePath();
+  }
+  // one fill for the whole limb: overlapping strips must not darken twice
   shadeFill(ctx);
   ctx.restore();
 };
@@ -141,8 +171,15 @@ const drawArm = (ctx: Ctx2D, look: Look, arm: Arm, sk: Skeleton, pointing: boole
   const sleeved = s.lower !== look.skin;
   const wrist = w * (sleeved ? 0.78 : 0.6);
   drawHand(ctx, arm, w * (look.male ? 0.6 : 0.52), s.hand, lineColor, pointing);
-  segment(ctx, arm.elbow, arm.hand, w * 0.86, wrist, s.lower, lineColor);
-  segment(ctx, arm.shoulder, arm.elbow, w * 1.05, w * 0.88, s.upper, lineColor, s.upper === s.lower);
+  limb(
+    ctx,
+    [
+      { a: arm.shoulder, b: arm.elbow, w0: w * 1.02, w1: w * 0.86 },
+      { a: arm.elbow, b: arm.hand, w0: w * 0.86, w1: wrist },
+    ],
+    [s.upper, s.lower],
+    lineColor
+  );
   if (look.outfit === "uniform" || look.outfit === "coat") {
     const dx = arm.hand.x - arm.elbow.x;
     const dy = arm.hand.y - arm.elbow.y;
@@ -168,6 +205,9 @@ const drawArm = (ctx: Ctx2D, look: Look, arm: Arm, sk: Skeleton, pointing: boole
     ctx.restore();
   }
 };
+
+/** Heads are drawn a little large for the body, as the style has them. */
+const HEAD = 1.13;
 
 /** Three-quarter torso: the chest is turned, so the far shoulder is shorter. */
 const TURN = 0.1;
@@ -678,6 +718,7 @@ export const drawCharacter = (
   ctx.save();
   ctx.translate(0, 1.0);
   ctx.rotate(tilt);
+  ctx.scale(HEAD, HEAD);
   ctx.translate(0, -1.0);
   drawHeadBack(ctx, look, sway);
   ctx.restore();
@@ -696,6 +737,7 @@ export const drawCharacter = (
   ctx.save();
   ctx.translate(0, 1.0);
   ctx.rotate(tilt);
+  ctx.scale(HEAD, HEAD);
   ctx.translate(0, -1.0);
   drawHeadFront(ctx, look, state, sway);
   drawAccessories(ctx, look, sk);
