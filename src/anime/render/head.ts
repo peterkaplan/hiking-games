@@ -36,12 +36,12 @@ type FaceDef = {
 
 const GIRL: FaceDef = {
   near: { x: -0.39, y: 0, a: 0.275, h: 0.3 },
-  far: { x: 0.53, y: 0.01, a: 0.21, h: 0.285 },
+  far: { x: 0.52, y: 0.01, a: 0.19, h: 0.285 },
   contour: [
-    [0.74, -0.6],
-    [0.775, -0.15],
-    [0.775, 0.34],
-    [0.66, 0.72],
+    [0.76, -0.62],
+    [0.72, -0.12],
+    [0.8, 0.36],
+    [0.67, 0.72],
     [0.44, 0.96],
     [0.2, 1.11],
     [0.03, 1.15],
@@ -61,10 +61,10 @@ const BOY: FaceDef = {
   near: { x: -0.4, y: 0, a: 0.235, h: 0.155 },
   far: { x: 0.55, y: 0.01, a: 0.18, h: 0.148 },
   contour: [
-    [0.74, -0.6],
-    [0.77, -0.15],
-    [0.75, 0.34],
-    [0.6, 0.76],
+    [0.76, -0.62],
+    [0.715, -0.12],
+    [0.77, 0.36],
+    [0.61, 0.76],
     [0.36, 1.08],
     [0.14, 1.27],
     [0.04, 1.3],
@@ -342,6 +342,11 @@ const HAIRLINE: P[] = [
   [-1.0, 0.2],
 ];
 
+/** Every lock of the fringe starts here, as it does on a real head. */
+const CROWN: P = [0.12, -1.9];
+
+const rooted = (lock: Lock): Lock => ({ ...lock, p: [CROWN, ...lock.p], belly: 0.62, root: 0.05 });
+
 const crownRing = (x: number) => -1.02 + (x + 0.1) * (x + 0.1) * 0.2;
 
 /** A ringlet: stacked, slanted coils that narrow toward the tip. */
@@ -476,8 +481,8 @@ const drawFrontHair = (ctx: Ctx2D, look: Look, sway: number) => {
   flat(ctx, band, look.hairLight);
   ctx.globalAlpha = 1;
   // strands combed away from the parting
-  for (const [ex, ey] of [[-1.3, -0.7], [-1.05, -0.2], [0.9, -0.9], [-0.7, -1.2]] as const) {
-    pen(ctx, spline([[0.2, -1.9], [ex * 0.7, -1.7], [ex, ey]]), { w: 0.012, color: look.hairLine, in: 0.5, out: 0.3, alpha: 0.5 });
+  for (const [ex, ey] of [[-1.34, -0.7], [-1.2, -0.1], [-1.05, -0.3], [0.95, -0.9], [-0.9, -1.1], [-1.3, -1.2]] as const) {
+    pen(ctx, spline([CROWN, [ex * 0.62, -1.72], [ex, ey]]), { w: 0.012, color: look.hairLine, in: 0.5, out: 0.3, alpha: 0.5 });
   }
   ctx.restore();
   pen(ctx, dome, { w: 0.018, color: look.hairLine, in: 0.08, out: 0.08 });
@@ -488,7 +493,7 @@ const drawFrontHair = (ctx: Ctx2D, look: Look, sway: number) => {
     }
   }
   for (const lock of style.fringe) {
-    drawLock(ctx, look, lock, sway * 0.5, opts);
+    drawLock(ctx, look, rooted(lock), sway * 0.5, opts);
   }
 };
 
@@ -652,7 +657,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   ctx.save();
   ctx.translate(-0.03, 0.09);
   for (const lock of STYLE[look.bangs].fringe) {
-    const g = lockGeo(lock, sway * 0.5);
+    const g = lockGeo(rooted(lock), sway * 0.5);
     flat(ctx, [...g.left, ...g.right.slice().reverse()], look.skinShade);
   }
   flat(ctx, [...spline(HAIRLINE, false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
