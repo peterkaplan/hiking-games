@@ -520,6 +520,11 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
     case "office":
       office(ctx, time);
       break;
+    case "phone":
+      office(ctx, time);
+      ctx.fillStyle = "rgba(8,6,18,0.72)";
+      ctx.fillRect(0, 0, W, H);
+      break;
     case "truck":
       truck(ctx, p, time);
       break;

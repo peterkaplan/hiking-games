@@ -207,6 +207,7 @@ export const SUBJECT_FLAGS = ["left", "right", "front", "silhouette"];
 export const LOCATIONS: Record<string, string> = {
   office: "open-plan office at 3am",
   truck: "night street, headlights coming",
+  phone: "her phone held up in the dark office, the novel open on it",
   ballroom: "royal ballroom, chandeliers",
   doors: "the great doors of the ballroom",
   void: "the space between worlds",

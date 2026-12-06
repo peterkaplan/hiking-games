@@ -22,21 +22,19 @@ SERA (thought): Three minutes ago I was dying at my desk.
 ## FLASHBACK
 > office | MS mika(tired) | fade, pan-right
 TAG: Mika, 27. Hour 96 of her work week.
-MIKA: One more spreadsheet. Then the LAST chapter.
+MIKA: One more spreadsheet... then my novel.
 SFX: tak tak tak
 
-> office | CU mika(happy) | sparkle
-MIKA (thought): Chapter 300. The only thing that ever waited up for me.
+> phone | zoom-in | 4.6
+NARR: ...and so the villainess SERAPHINA was executed. The end.
+NARR: Author's note: if you are reading this, MIKA—
 
-> white | zoom-in | 3.8
-NARR: "...and if you are reading this, MIKA—"
+> office | ECU mika(shock) | snap-zoom | 1.8
+MIKA: ...that's MY name?
 
-> office | ECU mika(shock) | snap-zoom | 1.6
-MIKA: ...huh? Typo?
-
-> truck | rumble, whiteout | 1.6
-SFX: HOOONK!!
-BIG: TRUCK-KUN
+> office | CU mika(dead) | dark, whiteout | 2.6
+SFX: thump
+MIKA (thought): Huh. I can't feel my hands...
 
 ## REBIRTH
 > ballroom | ECU sera(shock) | flash, zoom-out
@@ -121,8 +119,8 @@ CROWD: The Tyrant... is KNEELING?!
 KAEL: Three hundred chapters. I wrote every one to find you.
 
 ## CLIFFHANGER
-> white | zoom-in, flash | 2.2
-NARR: "...if you are reading this—"
+> phone | zoom-in, flash | 2.2
+NARR: Author's note: if you are reading this, MIKA—
 
 > sky | ECU kael(love) | zoom-in, sparkle | 3.4
 KAEL: ...Mika.
