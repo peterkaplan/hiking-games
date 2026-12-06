@@ -55,7 +55,7 @@ const GIRL: FaceDef = {
   nose: [0.31, 0.32],
   mouth: [0.19, 0.59],
   browY: -0.42,
-  neck: [-0.475, 0.1],
+  neck: [-0.44, 0.07],
 };
 
 const BOY: FaceDef = {
@@ -471,24 +471,25 @@ const drawBackHair = (ctx: Ctx2D, look: Look, sway: number) => {
 const drawNeck = (ctx: Ctx2D, look: Look) => {
   const f = faceOf(look);
   const [x0, x1] = f.neck;
-  const neck: P[] = [
-    [x0, 0.6],
-    [x0 - 0.02, 1.6],
-    [x0 - 0.14, 2.5],
-    [x1 + 0.2, 2.5],
-    [x1 + 0.04, 1.7],
-    [x1, 0.9],
-  ];
+  // the neck narrows under the jaw, then flares into the slope of the shoulders
+  const left: P[] = [[x0, 0.6], [x0 + 0.03, 1.2], [x0 + 0.01, 1.62], [x0 - 0.1, 1.98], [x0 - 0.42, 2.3], [x0 - 0.9, 2.5]];
+  const right: P[] = [[x1 + 0.9, 2.5], [x1 + 0.44, 2.3], [x1 + 0.13, 2.0], [x1 + 0.02, 1.66], [x1 - 0.01, 1.25], [x1, 0.9]];
+  const neck: P[] = [...spline(left, false, 8), ...spline(right, false, 8)];
   flat(ctx, neck, look.skin);
   ctx.save();
   ctx.beginPath();
   trace(ctx, neck);
   ctx.clip();
-  // the jaw's shadow, one flat tone with a slanted edge
-  flat(ctx, [[x0 - 0.3, 0.5], [x1 + 0.3, 0.5], [x1 + 0.3, 1.38], [x0 + 0.3, 1.62], [x0 - 0.3, 1.5]], look.skinShade);
+  // the jaw's shadow: one flat tone whose edge echoes the chin above it
+  const mid = (x0 + x1) / 2;
+  flat(
+    ctx,
+    spline([[x0 - 0.4, 0.4], [x1 + 0.4, 0.4], [x1 + 0.3, 1.0], [x1 - 0.06, 1.2], [mid + 0.06, 1.32], [x0 + 0.12, 1.2], [x0 - 0.3, 1.06]], true, 8),
+    look.skinShade
+  );
   ctx.restore();
-  pen(ctx, spline([[x0, 0.9], [x0 - 0.02, 1.6], [x0 - 0.14, 2.5]]), { w: 0.02, color: look.skinLine, in: 0.2, out: 0.2 });
-  pen(ctx, spline([[x1, 1.15], [x1 + 0.04, 1.7], [x1 + 0.2, 2.5]]), { w: 0.02, color: look.skinLine, in: 0.2, out: 0.2 });
+  brush(ctx, spline(left.slice(1, 5), false, 8), { w: [0, 0.016, 0.014, 0], color: look.skinLine });
+  brush(ctx, spline(right.slice(1, 5).reverse(), false, 8), { w: [0, 0.016, 0.014, 0], color: look.skinLine });
 };
 
 const drawFrontHair = (ctx: Ctx2D, look: Look, sway: number) => {
@@ -671,8 +672,8 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   trace(ctx, white);
   ctx.closePath();
   ctx.clip();
-  ctx.fillStyle = "rgba(120,104,160,0.2)";
-  ctx.fillRect(e.cx - 0.5, -0.5, 1, 0.5 - e.ry * 0.38 * open);
+  ctx.fillStyle = "rgba(120,104,160,0.14)";
+  ctx.fillRect(e.cx - 0.5, -0.5, 1, 0.5 - e.ry * 0.5 * open);
   if (spec.blank) {
     ctx.strokeStyle = "rgba(60,60,90,0.5)";
     ctx.lineWidth = 0.03;
@@ -683,7 +684,8 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     const rx = e.rx * spec.iris;
     const ry = e.ry * spec.iris;
     const tone = ctx.createLinearGradient(0, -ry, 0, ry);
-    tone.addColorStop(0.3, look.eye);
+    tone.addColorStop(0, look.eyeDark);
+    tone.addColorStop(0.42, look.eye);
     tone.addColorStop(1, look.eyeLight);
     ctx.fillStyle = tone;
     ctx.beginPath();
@@ -693,30 +695,39 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     ctx.clip();
     // the lid's shadow: a hard edge across the upper iris
     ctx.fillStyle = look.eyeDark;
-    ctx.globalAlpha = 0.72;
+    ctx.globalAlpha = 0.5;
     ctx.beginPath();
-    ctx.ellipse(e.cx, -ry * 1.02, rx * 1.6, ry * 0.92, 0, 0, TAU);
+    ctx.ellipse(e.cx, -ry * 1.1, rx * 1.6, ry * 0.8, 0, 0, TAU);
     ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "rgba(20,8,24,0.86)";
+    // pupil: a deeper tone of the iris, not a black hole
+    ctx.globalAlpha = 0.9;
     ctx.beginPath();
-    ctx.ellipse(e.cx, 0.01, rx * 0.4, ry * 0.36, 0, 0, TAU);
+    ctx.ellipse(e.cx, 0.0, rx * 0.34, ry * 0.3, 0, 0, TAU);
     ctx.fill();
+    ctx.fillStyle = "rgba(20,8,24,0.45)";
+    ctx.fill();
+    // light pooling in the bottom of the iris
     ctx.fillStyle = look.eyeLight;
-    ctx.globalAlpha = 0.75;
+    ctx.globalAlpha = 0.8;
     ctx.beginPath();
-    ctx.ellipse(e.cx, ry * 0.84, rx * 0.7, ry * 0.22, 0, 0, TAU);
+    ctx.ellipse(e.cx, ry * 0.8, rx * 0.72, ry * 0.3, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.ellipse(e.cx, ry * 0.92, rx * 0.5, ry * 0.16, 0, 0, TAU);
     ctx.fill();
     ctx.restore();
+    // the rim is firm above and at the sides and fades out below
     ctx.strokeStyle = look.eyeDark;
-    ctx.lineWidth = 0.022;
+    ctx.lineWidth = 0.013;
     ctx.beginPath();
-    ctx.ellipse(e.cx, 0, rx, ry, 0, 0, TAU);
+    ctx.ellipse(e.cx, 0, rx, ry, 0, Math.PI * 0.82, Math.PI * 2.18);
     ctx.stroke();
     // the light is on the near side of the face for both eyes
     ctx.fillStyle = "#fff";
     ctx.beginPath();
-    ctx.ellipse(e.cx - rx * 0.42, -ry * 0.42, rx * 0.3, ry * 0.2, -0.5, 0, TAU);
+    ctx.ellipse(e.cx - rx * 0.4, -ry * 0.46, rx * 0.36, ry * 0.2, -0.5, 0, TAU);
     ctx.fill();
     ctx.beginPath();
     ctx.arc(e.cx + rx * 0.36, ry * 0.42, rx * 0.11, 0, TAU);
@@ -730,12 +741,39 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   }
   ctx.restore();
   const lash = look.male ? look.hairLine : LASH;
-  brush(ctx, U, { w: e.lash, color: lash });
+  brush(ctx, U, { w: e.lash.map((w) => w * 0.72), color: lash });
   brush(ctx, spline(lid(e.lowerLine, 0.55 + 0.45 * open), false, 8), { w: [0, 0.016, 0], color: lash });
   if (e.flick) {
     brush(ctx, lid(e.flick, open), { w: [0.02, 0], color: lash });
   }
   brush(ctx, spline(lid(e.crease, open), false, 8), { w: [0, 0.011, 0], color: look.skinLine });
+};
+
+/**
+ * The same eye shut. A smiling eye is the upper lid pressed into a low arch;
+ * a blink is the lash line resting where the lower lid was.
+ */
+const drawSheetLid = (ctx: Ctx2D, look: Look, e: SheetEye, happy: boolean) => {
+  const lash = look.male ? look.hairLine : LASH;
+  const w = e.lash.map((v) => Math.max(0.012, v * 0.6));
+  if (happy) {
+    const x0 = (e.upper.at(0) ?? [0, 0])[0];
+    const dx = (e.upper.at(-1) ?? [0, 0])[0] - x0;
+    const rise = e.ry * 0.55;
+    const arch = spline([[x0, 0.1], [x0 + dx * 0.18, 0.1 - rise * 0.62], [x0 + dx * 0.5, 0.1 - rise], [x0 + dx * 0.82, 0.1 - rise * 0.62], [x0 + dx, 0.1]], false, 10);
+    brush(ctx, arch, { w: [0, 0.03, 0.04, 0.03, 0], color: lash });
+    return;
+  }
+  const first = e.upper.at(0) ?? [0, 0];
+  const last = e.upper.at(-1) ?? [0, 0];
+  const rest: P[] = [[first[0], 0.06], ...e.lower.slice(1, -1).reverse().map(([x, y]): P => [x, y * 0.7]), [last[0], 0.0]];
+  const line = spline(rest, false, 10);
+  brush(ctx, line, { w, color: lash });
+  if (!look.male) {
+    const tip = line.at(-3) ?? last;
+    const out = last[0] > first[0] ? 1 : -1;
+    brush(ctx, [tip, [tip[0] + out * 0.07, tip[1] + 0.06]], { w: [0.016, 0], color: lash });
+  }
 };
 
 // ---------------------------------------------------------------- face
@@ -952,7 +990,10 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     }
   }
   const open = Math.min(1.14, spec.open) * (blink ? 0 : 1);
-  if (sheet && !spec.happyEyes && open >= 0.2) {
+  if (sheet && (spec.happyEyes || open < 0.2)) {
+    drawSheetLid(ctx, look, sheet.far, Boolean(spec.happyEyes));
+    drawSheetLid(ctx, look, sheet.near, Boolean(spec.happyEyes));
+  } else if (sheet) {
     drawSheetEye(ctx, look, spec, sheet.far, open);
     drawSheetEye(ctx, look, spec, sheet.near, open);
   } else {
@@ -964,7 +1005,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   // nose: not a line but a small flat patch of shadow beside the tip, on the
   // side away from the light; the men also get a hint of the bridge
   const [nx, ny] = f.nose;
-  const k = look.male ? 1 : 0.7;
+  const k = look.male ? 0.8 : 0.7;
   flat(
     ctx,
     spline([[nx - 0.005 * k, ny - 0.1 * k], [nx + 0.075 * k, ny - 0.02 * k], [nx + 0.06 * k, ny + 0.06 * k], [nx - 0.02 * k, ny + 0.045 * k]], true, 8),

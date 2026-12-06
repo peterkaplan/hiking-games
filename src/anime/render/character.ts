@@ -209,7 +209,7 @@ const HEAD = 1.13;
 const TURN = 0.1;
 const FAR = 0.88;
 
-const torsoPath = (ctx: Ctx2D, sk: Skeleton, topY: number) => {
+const torsoPath = (ctx: Ctx2D, sk: Skeleton, topY: number, open = false) => {
   const b = sk.build;
   const sw = b.shoulderW;
   ctx.beginPath();
@@ -223,7 +223,9 @@ const torsoPath = (ctx: Ctx2D, sk: Skeleton, topY: number) => {
   ctx.quadraticCurveTo(b.waistW * 0.98, b.waistY - 0.9, sw * 0.84 * FAR + TURN, b.shoulderY + 1.25);
   ctx.quadraticCurveTo(sw * FAR + 0.1 + TURN, b.shoulderY + 0.9, sw * FAR + 0.06 + TURN, b.shoulderY + 0.22);
   ctx.quadraticCurveTo(sw * 0.8 * FAR + TURN, b.shoulderY - 0.1, TURN + 0.34, topY);
-  ctx.closePath();
+  if (!open) {
+    ctx.closePath();
+  }
 };
 
 /** A stand-up collar open at the throat. */
@@ -313,10 +315,27 @@ const drawOutfit = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number) => {
   const line = look.outfit === "coat" ? "#05040a" : look.skinLine;
 
   if (look.outfit === "gown") {
-    torsoPath(ctx, sk, b.shoulderY - 0.3);
-    outline(ctx, look.skin, look.skinLine);
+    // bare shoulders: the skin runs up into the neck, so only the sides are inked
+    torsoPath(ctx, sk, b.shoulderY - 0.06);
+    ctx.fillStyle = look.skin;
+    ctx.fill();
+    // the slope from the neck out to each shoulder
+    const sy = b.shoulderY;
+    const slope: P[] = [[-b.shoulderW * 0.86, sy + 0.02], [-0.7, sy - 0.12], [-0.42, sy - 0.3], [-0.36, sy - 0.5], [0.07, sy - 0.5], [0.16, sy - 0.3], [0.5, sy - 0.12], [b.shoulderW * 0.8, sy + 0.02]];
+    flat(ctx, slope, look.skin);
+    brush(ctx, spline(slope.slice(0, 3), false, 8), { w: [0.018, 0.016, 0], color: look.skinLine });
+    brush(ctx, spline(slope.slice(5), false, 8), { w: [0, 0.016, 0.018], color: look.skinLine });
     ctx.save();
-    torsoPath(ctx, sk, b.shoulderY - 0.3);
+    ctx.beginPath();
+    ctx.rect(-9, b.shoulderY + 0.05, 18, 20);
+    ctx.clip();
+    torsoPath(ctx, sk, b.shoulderY - 0.06, true);
+    ctx.strokeStyle = look.skinLine;
+    ctx.lineWidth = LINE;
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    torsoPath(ctx, sk, b.shoulderY - 0.06);
     ctx.clip();
     // collarbones
     ctx.strokeStyle = look.skinLine;
@@ -614,21 +633,22 @@ const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
     ctx.restore();
   }
   if (look.extras.includes("choker")) {
+    const cy = sk.build.shoulderY - 0.5;
     ctx.fillStyle = "#1c0a14";
     ctx.beginPath();
-    ctx.moveTo(-0.36, 1.42);
-    ctx.quadraticCurveTo(0.1, 1.56, 0.42, 1.44);
-    ctx.lineTo(0.43, 1.6);
-    ctx.quadraticCurveTo(0.1, 1.72, -0.38, 1.58);
+    ctx.moveTo(-0.37, cy - 0.02);
+    ctx.quadraticCurveTo(-0.1, cy + 0.1, 0.1, cy + 0.02);
+    ctx.lineTo(0.1, cy + 0.15);
+    ctx.quadraticCurveTo(-0.1, cy + 0.23, -0.38, cy + 0.11);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(0.12, 1.52);
-    ctx.lineTo(0.22, 1.66);
-    ctx.lineTo(0.12, 1.84);
-    ctx.lineTo(0.02, 1.66);
+    ctx.moveTo(-0.1, cy + 0.08);
+    ctx.lineTo(-0.03, cy + 0.2);
+    ctx.lineTo(-0.1, cy + 0.34);
+    ctx.lineTo(-0.17, cy + 0.2);
     ctx.closePath();
-    ink(ctx, look.eye, look.trim);
+    ink(ctx, look.eye, look.trim, 0.012);
   }
   if (look.extras.includes("fur")) {
     drawFur(ctx, sk);
