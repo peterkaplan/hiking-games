@@ -196,9 +196,9 @@ export const POSES: Record<string, PoseSpec> = {
   point: { lead: arm(82, 88), rear: arm(10, 20), lean: 0.05 },
   ohoho: { lead: arm(30, -143, 0.5), rear: arm(8, 14) },
   reach: { lead: arm(48, 72), rear: arm(6, 6), lean: 0.06 },
-  weep: { lead: arm(10, -168, 0.55), rear: arm(10, -168, 0.55) },
+  weep: { lead: arm(10, -152, 0.55), rear: arm(10, -152, 0.55) },
   cling: { lead: arm(55, 95), rear: arm(30, 100), lean: 0.12 },
-  kneel: { lead: arm(50, 80), rear: arm(10, 40), lean: 0.08, drop: 3.2 },
+  kneel: { lead: arm(50, 80), rear: arm(10, 40), lean: 0.08, drop: 4.6 },
   hips: { lead: arm(38, -42), rear: arm(38, -42) },
 };
 

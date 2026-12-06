@@ -35,35 +35,35 @@ export const LOOK_TABLE: Record<string, Look> = {
   villainess: {
     male: false,
     age: 0.55,
-    skin: "#fdeae3",
-    skinShade: "#f4c9c4",
-    skinLine: "#a3565a",
-    hair: "#e6e0f6",
-    hairShade: "#b4a8dc",
+    skin: "#fbeee6",
+    skinShade: "#ecccc2",
+    skinLine: "#6e4444",
+    hair: "#ded8ea",
+    hairShade: "#b3a9cc",
     hairLight: "#ffffff",
-    hairLine: "#6a5c9e",
-    eye: "#dc1f4e",
-    eyeDark: "#6b0728",
-    eyeLight: "#ff9aa8",
+    hairLine: "#5a4f72",
+    eye: "#b8334f",
+    eyeDark: "#4d1424",
+    eyeLight: "#e79aa4",
     back: "long",
     bangs: "swept",
     sides: "drills",
     outfit: "gown",
-    cloth: "#9a1236",
-    clothShade: "#5e0a24",
-    trim: "#edc66c",
+    cloth: "#8a2c40",
+    clothShade: "#5a1a2a",
+    trim: "#d9bd7a",
     accent: "#ff4d7d",
     extras: ["choker", "tiara"],
   },
   officelady: {
     male: false,
     age: 0.35,
-    skin: "#fbe4d8",
-    skinShade: "#efc4b4",
-    skinLine: "#9c5c4c",
-    hair: "#54392b",
-    hairShade: "#33221a",
-    hairLight: "#9a745c",
+    skin: "#faeadf",
+    skinShade: "#eaccbc",
+    skinLine: "#6e4a42",
+    hair: "#5a443a",
+    hairShade: "#3c2c26",
+    hairLight: "#8f7868",
     hairLine: "#20140f",
     eye: "#8a5a32",
     eyeDark: "#3d2413",
@@ -81,68 +81,68 @@ export const LOOK_TABLE: Record<string, Look> = {
   prince: {
     male: true,
     age: 0.7,
-    skin: "#fde7da",
-    skinShade: "#f1c7b4",
-    skinLine: "#a2624c",
-    hair: "#f7d96e",
-    hairShade: "#d6a93a",
-    hairLight: "#fffbd6",
-    hairLine: "#8c661a",
-    eye: "#2f80e4",
-    eyeDark: "#12397a",
-    eyeLight: "#a8d8ff",
+    skin: "#fbebe0",
+    skinShade: "#eaccbc",
+    skinLine: "#6e4a42",
+    hair: "#e6cf8e",
+    hairShade: "#c4a25c",
+    hairLight: "#fbf3d2",
+    hairLine: "#6e5630",
+    eye: "#4a78b4",
+    eyeDark: "#1e3558",
+    eyeLight: "#a9c8e2",
     back: "short",
     bangs: "parted",
     sides: "none",
     outfit: "uniform",
     cloth: "#fbfbff",
     clothShade: "#d3d8ee",
-    trim: "#e3b94c",
+    trim: "#d2b46c",
     accent: "#ffd24d",
     extras: ["crown"],
   },
   heroine: {
     male: false,
     age: 0.0,
-    skin: "#ffece5",
-    skinShade: "#f8cbc6",
-    skinLine: "#b0606a",
-    hair: "#ffaac8",
-    hairShade: "#ee7ba6",
-    hairLight: "#ffe6ef",
-    hairLine: "#b34a76",
-    eye: "#2fb98c",
-    eyeDark: "#0e5c46",
-    eyeLight: "#b0f5d6",
+    skin: "#fcefe8",
+    skinShade: "#eecfc8",
+    skinLine: "#74484c",
+    hair: "#eab4c4",
+    hairShade: "#d290a6",
+    hairLight: "#fbe6ec",
+    hairLine: "#7e4a5e",
+    eye: "#4e9c84",
+    eyeDark: "#1e4a40",
+    eyeLight: "#b4dccc",
     back: "bob",
     bangs: "fluffy",
     sides: "locks",
     outfit: "dress",
     cloth: "#fff5f9",
-    clothShade: "#ffcfe0",
-    trim: "#ff7fae",
+    clothShade: "#f0d0d8",
+    trim: "#d98aa2",
     accent: "#ff9ec4",
     extras: ["bow"],
   },
   duke: {
     male: true,
     age: 1.0,
-    skin: "#f8e4da",
-    skinShade: "#e6bfb2",
-    skinLine: "#8e5648",
-    hair: "#262233",
-    hairShade: "#13111c",
-    hairLight: "#6a64a0",
+    skin: "#f8e9df",
+    skinShade: "#e6cbbd",
+    skinLine: "#644640",
+    hair: "#2e2b36",
+    hairShade: "#1c1a22",
+    hairLight: "#6a6880",
     hairLine: "#07060c",
-    eye: "#58c8ff",
-    eyeDark: "#134f80",
-    eyeLight: "#e0f8ff",
+    eye: "#6aa6c4",
+    eyeDark: "#1e3e58",
+    eyeLight: "#c8e0ea",
     back: "nape",
     bangs: "messy",
     sides: "none",
     outfit: "coat",
-    cloth: "#211f30",
-    clothShade: "#0e0d17",
+    cloth: "#2a2834",
+    clothShade: "#17161e",
     trim: "#c2cce2",
     accent: "#8fd6ff",
     extras: ["fur"],
@@ -152,7 +152,7 @@ export const LOOK_TABLE: Record<string, Look> = {
     age: 0.4,
     skin: "#fbe6dc",
     skinShade: "#eec6b8",
-    skinLine: "#9c5c4c",
+    skinLine: "#6e4a42",
     hair: "#8a6f5c",
     hairShade: "#5f4a3c",
     hairLight: "#c3a892",
@@ -182,8 +182,8 @@ export type CharState = {
   seed: string;
 };
 
-const LINE = 0.03;
-const DARK = "#2a1626";
+const LINE = 0.02;
+const DARK = "#33232c";
 
 /**
  * Everything below is drawn in a canonical three-quarter view facing
@@ -276,10 +276,24 @@ const ringPath = (ctx: Ctx2D, y: number, thick: number) => {
     const k = i / steps;
     const x = -1.15 + k * 2.1;
     const arc = y - Math.sin(k * Math.PI) * 0.26;
-    const jag = i % 2 === 0 ? 0.11 : 0;
+    const jag = i % 2 === 0 ? 0.05 : 0;
     ctx.lineTo(x, arc + thick * 0.5 + jag);
   }
   ctx.closePath();
+};
+
+/** A soft sheen across the crown instead of a hard white zigzag. */
+const softRing = (ctx: Ctx2D, look: Look) => {
+  const g = ctx.createLinearGradient(0, -0.82, 0, -0.2);
+  g.addColorStop(0, "rgba(255,255,255,0)");
+  g.addColorStop(0.45, look.hairLight);
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = g;
+  ringPath(ctx, -0.46, 0.2);
+  ctx.fill();
+  ctx.restore();
 };
 
 const drawLock = (ctx: Ctx2D, look: Look, lock: Lock, sway: number, ring: boolean) => {
@@ -299,10 +313,17 @@ const drawLock = (ctx: Ctx2D, look: Look, lock: Lock, sway: number, ring: boolea
   ctx.fillStyle = look.hairShade;
   ctx.fill();
   if (ring) {
-    ringPath(ctx, -0.5, 0.1);
-    ctx.fillStyle = look.hairLight;
-    ctx.globalAlpha = 0.9;
-    ctx.fill();
+    softRing(ctx, look);
+  }
+  // fine strands following the lock
+  ctx.strokeStyle = look.hairLine;
+  ctx.globalAlpha = 0.4;
+  ctx.lineWidth = 0.011;
+  for (const k of [-0.28, 0.3]) {
+    ctx.beginPath();
+    ctx.moveTo(g.rx + g.nx * g.hw * k, g.ry + g.ny * g.hw * k);
+    ctx.quadraticCurveTo(g.mx + g.nx * g.hw * k * 0.9, g.my + g.ny * g.hw * k * 0.9, g.tx, g.ty);
+    ctx.stroke();
   }
   ctx.restore();
   // ink the two long edges only, so roots melt into the hair above them
@@ -514,10 +535,7 @@ const drawHairFront = (ctx: Ctx2D, look: Look, sway: number) => {
   ctx.ellipse(-1.0, -0.2, 0.62, 1.2, 0.2, 0, TAU);
   ctx.fillStyle = look.hairShade;
   ctx.fill();
-  ringPath(ctx, -0.5, 0.1);
-  ctx.fillStyle = look.hairLight;
-  ctx.globalAlpha = 0.9;
-  ctx.fill();
+  softRing(ctx, look);
   ctx.restore();
   if (look.sides !== "none" || look.male) {
     for (const lock of style.frame) {
@@ -534,9 +552,9 @@ const drawHairFront = (ctx: Ctx2D, look: Look, sway: number) => {
 type FaceGeo = { chinY: number; chinX: number; cheek: number; jawY: number };
 
 const faceGeo = (look: Look): FaceGeo => ({
-  chinY: 1.02 + look.age * 0.16,
-  chinX: 0.34,
-  cheek: 0.8 - look.age * 0.05,
+  chinY: 1.1 + look.age * 0.14,
+  chinX: 0.36,
+  cheek: 0.77 - look.age * 0.04,
   jawY: 0.58 + look.age * 0.06,
 });
 
@@ -574,7 +592,7 @@ const drawIris = (
   time: number
 ) => {
   const rx = g.a * 0.64 * spec.iris;
-  const ry = Math.max(look.male ? 0.17 : 0.25, (g.b + g.c) * 0.6) * spec.iris;
+  const ry = Math.max(look.male ? 0.14 : 0.19, (g.b + g.c) * 0.6) * spec.iris;
   const iy = 0.01;
   ctx.beginPath();
   ctx.ellipse(0, iy, rx, ry, 0, 0, TAU);
@@ -589,8 +607,8 @@ const drawIris = (
   ctx.stroke();
   // streaks radiating out of the pupil
   ctx.strokeStyle = look.eyeLight;
-  ctx.globalAlpha = 0.45;
-  ctx.lineWidth = 0.012;
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = 0.01;
   for (let i = 0; i < 14; i += 1) {
     const ang = (i / 14) * TAU + 0.2;
     ctx.beginPath();
@@ -611,17 +629,17 @@ const drawIris = (
   ctx.beginPath();
   ctx.ellipse(0, iy + ry * 0.58, rx * 0.6, ry * 0.24, 0, 0, TAU);
   ctx.fillStyle = look.eyeLight;
-  ctx.globalAlpha = 0.8;
+  ctx.globalAlpha = 0.5;
   ctx.fill();
   ctx.globalAlpha = 1;
   // catchlights: keep them on the light's side whichever way the eye is flipped
   const twinkle = spec.sparkle ? 1 + 0.14 * Math.sin(time * 9) : 1;
   ctx.fillStyle = "#fff";
   ctx.beginPath();
-  ctx.ellipse(rx * 0.4 * flip, iy - ry * 0.42, rx * 0.36 * twinkle, ry * 0.3 * twinkle, 0, 0, TAU);
+  ctx.ellipse(rx * 0.4 * flip, iy - ry * 0.4, rx * 0.26 * twinkle, ry * 0.22 * twinkle, 0, 0, TAU);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(-rx * 0.42 * flip, iy + ry * 0.36, rx * 0.17, 0, TAU);
+  ctx.arc(-rx * 0.42 * flip, iy + ry * 0.4, rx * 0.1, 0, TAU);
   ctx.fill();
   if (spec.sparkle) {
     ctx.beginPath();
@@ -667,14 +685,14 @@ const drawEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, opts: EyeOpts) => {
   const size = 1 - look.age * 0.22;
   const g: EyeGeo = {
     a,
-    b: (look.male ? 0.18 : 0.33) * opts.open * size,
-    c: (look.male ? 0.1 : 0.2) * opts.open * size,
+    b: (look.male ? 0.15 : 0.24) * opts.open * size,
+    c: (look.male ? 0.08 : 0.14) * opts.open * size,
   };
   lidPath(ctx, g);
   ctx.fillStyle = vGrad(ctx, -g.b, g.c, [
-    [0, "#cfcbe6"],
-    [0.45, "#ffffff"],
-    [1, "#ffffff"],
+    [0, "#cfc8d8"],
+    [0.5, "#fbf8f6"],
+    [1, "#fbf8f6"],
   ]);
   ctx.fill();
   ctx.save();
@@ -691,17 +709,15 @@ const drawEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, opts: EyeOpts) => {
   }
   ctx.restore();
   // upper lash: a tapered blade, heaviest at the outer corner
-  const thick = look.male ? 0.06 : 0.08;
+  const thick = look.male ? 0.045 : 0.055;
   ctx.beginPath();
   ctx.moveTo(-g.a - 0.03, 0.1);
   ctx.bezierCurveTo(-g.a * 0.7, -g.b * 1.05, g.a * 0.45, -g.b * 1.2, g.a, -g.b * 0.25);
   if (look.male) {
     ctx.lineTo(g.a + 0.08, -g.b * 0.3);
   } else {
-    ctx.lineTo(g.a + 0.14, -g.b * 0.72);
-    ctx.lineTo(g.a + 0.02, -g.b * 0.58);
-    ctx.lineTo(g.a + 0.07, -g.b * 1.02);
-    ctx.lineTo(g.a * 0.72, -g.b * 0.95);
+    ctx.lineTo(g.a + 0.1, -g.b * 0.7);
+    ctx.lineTo(g.a * 0.8, -g.b * 0.9);
   }
   ctx.bezierCurveTo(
     g.a * 0.45,
@@ -742,7 +758,7 @@ const drawBrow = (
 ) => {
   const tilt = spec.brow * 0.15;
   const y = -0.2 - spec.browUp * 0.18 - (look.male ? 0 : 0.08) * (1 - look.age * 0.5);
-  const thick = look.male ? 0.075 : 0.04;
+  const thick = look.male ? 0.055 : 0.028;
   // inner end is toward the nose; a blade that tapers outward
   const ix = x - side * half * 0.95;
   const ox = x + side * half * 1.1;
@@ -772,8 +788,8 @@ const drawMouth = (
   ctx.strokeStyle = look.skinLine;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.lineWidth = 0.035;
-  const inside = "#8c2740";
+  ctx.lineWidth = 0.024;
+  const inside = "#8a3a48";
   ctx.beginPath();
   if (shape === "flat") {
     ctx.moveTo(x - 0.12, y);
@@ -995,7 +1011,7 @@ const drawFace = (ctx: Ctx2D, look: Look, state: CharState, sway: number) => {
     ]);
     ctx.fillRect(-1.2, -1.2, 2.4, 2.2);
   }
-  const blush = (spec.blush ?? 0) + (look.male ? 0 : 0.18);
+  const blush = (spec.blush ?? 0) + (look.male ? 0 : 0.1);
   for (const [bx, r] of [
     [-0.1, 0.3],
     [0.6, 0.2],
@@ -1031,8 +1047,8 @@ const drawFace = (ctx: Ctx2D, look: Look, state: CharState, sway: number) => {
   const blinkPhase = (state.time + hash(state.seed) * 3) % 3.4;
   const blink = blinkPhase > 3.26 ? 0.05 : 1;
   const open = spec.open * blink;
-  const nearA = look.male ? 0.28 : 0.3;
-  const farA = look.male ? 0.18 : 0.19;
+  const nearA = look.male ? 0.25 : 0.26;
+  const farA = look.male ? 0.16 : 0.165;
   drawEye(ctx, look, spec, { ...FAR_EYE, a: farA, side: 1, open, time: state.time });
   drawEye(ctx, look, spec, { ...NEAR_EYE, a: nearA, side: -1, open, time: state.time });
   drawBrow(ctx, look, spec, FAR_EYE.x, farA, 1);

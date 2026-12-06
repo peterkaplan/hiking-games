@@ -7,6 +7,7 @@ import {
   W,
 } from "../engine/layout";
 import type { Episode, Shot } from "../engine/types";
+import { rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
@@ -78,9 +79,54 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
   if (sctx) {
     sctx.setTransform(k, 0, 0, k, BLEED * k, BLEED * k);
     drawBackground(sctx, shot, localT, moving ? time : shot.start);
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    washTexture(sctx, w, h, shot.location);
   }
   setKey = moving ? "" : key;
   return setCanvas;
+};
+
+let washCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Break up flat vector fills with a blotchy paper wash, the way painted
+ * anime backgrounds have uneven pigment. Seeded, so every render matches.
+ */
+const washTexture = (ctx: Ctx2D, w: number, h: number, seed: string) => {
+  if (seed === "white" || seed === "black") {
+    return;
+  }
+  if (!washCanvas) {
+    washCanvas = document.createElement("canvas");
+  }
+  const tctx = washCanvas.getContext("2d");
+  if (!tctx) {
+    return;
+  }
+  ctx.save();
+  ctx.imageSmoothingQuality = "high";
+  for (const [cells, alpha] of [
+    [7, 0.5],
+    [19, 0.34],
+    [53, 0.2],
+  ] as const) {
+    washCanvas.width = cells;
+    washCanvas.height = Math.round(cells * 1.7);
+    const r = rng(`wash:${seed}:${cells}`);
+    const img = tctx.createImageData(washCanvas.width, washCanvas.height);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 70 + r() * 150;
+      img.data[i] = v;
+      img.data[i + 1] = v;
+      img.data[i + 2] = v + 6;
+      img.data[i + 3] = 255;
+    }
+    tctx.putImageData(img, 0, 0);
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(washCanvas, 0, 0, w, h);
+  }
+  ctx.restore();
 };
 
 let glowCanvas: HTMLCanvasElement | null = null;
@@ -110,9 +156,14 @@ const drawGlow = (ctx: Ctx2D, shot: Shot) => {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "screen";
-  ctx.globalAlpha = shot.location === "roses" || shot.location === "sky" ? 0.3 : 0.2;
+  ctx.globalAlpha = shot.location === "roses" || shot.location === "sky" ? 0.22 : 0.14;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(glowCanvas, 0, 0, width, height);
+  // pull the palette back toward the muted look of broadcast shoujo
+  ctx.globalCompositeOperation = "saturation";
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(0, 0, width, height);
   ctx.globalCompositeOperation = "soft-light";
   ctx.globalAlpha = 1;
   const grade = ctx.createLinearGradient(0, 0, width * 0.4, height);
@@ -219,7 +270,7 @@ const drawCast = (
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.shadowColor = light.rim;
-    ctx.shadowBlur = (silhouette ? 60 : 34) * pixel;
+    ctx.shadowBlur = (silhouette ? 60 : 22) * pixel;
     ctx.drawImage(layer, 0, 0);
     ctx.restore();
   }

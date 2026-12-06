@@ -46,8 +46,8 @@ export const drawBokeh = (ctx: Ctx2D, seed: number, time: number, tint: string) 
   for (let i = 0; i < 14; i += 1) {
     const x = r() * W + Math.sin(time * 0.4 + i) * 24;
     const y = r() * H - ((time * (12 + r() * 20)) % 200);
-    const size = 40 + r() * 110;
-    ctx.globalAlpha = 0.1 + r() * 0.16;
+    const size = 24 + r() * 70;
+    ctx.globalAlpha = 0.04 + r() * 0.08;
     ctx.fillStyle = tint;
     ctx.beginPath();
     ctx.arc(x, y, size, 0, TAU);
