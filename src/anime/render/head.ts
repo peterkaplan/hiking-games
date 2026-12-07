@@ -1,7 +1,8 @@
 import { hash, TAU } from "../engine/util";
 import type { ExprSpec } from "../engine/vocab";
 import type { CharState, Look } from "./looks";
-import { brush, flat, ink, type P, pen, smooth, spline, trace } from "./pen";
+import { KEY, lum, mixColor, pathOf } from "./cel";
+import { brush, flat, ink, type P, pen, smooth, spline, trace, vGrad } from "./pen";
 import { BORROWED, type Clump, SHEETS, type Sheet, type SheetEye } from "./sheets";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -18,6 +19,10 @@ type Ctx2D = CanvasRenderingContext2D;
 
 /** Face units to the rig's head-radius units. */
 const FACE_SCALE = 0.78;
+/** A man's face is traced at its true width, then seated inside the hair at this scale and offset. */
+const SEAT = 0.94;
+const SEAT_X = -0.04;
+const EYE_UP = 1.1;
 const EYE_LINE = 0.1;
 
 const LASH = "#4a2f38";
@@ -44,16 +49,18 @@ const GIRL: FaceDef = {
   far: { x: 0.59, y: 0, a: 0.16, h: 0.26 },
   contour: [
     [0.8, -0.62],
-    [0.83, 0.0],
-    [0.81, 0.37],
-    [0.73, 0.61],
-    [0.53, 0.84],
-    [0.3, 1.04],
-    [0.14, 1.135],
-    [-0.03, 1.07],
-    [-0.3, 0.9],
-    [-0.5, 0.74],
-    [-0.66, 0.45],
+    [0.84, 0.0],
+    [0.835, 0.34],
+    [0.78, 0.6],
+    [0.65, 0.81],
+    [0.46, 0.97],
+    [0.29, 1.065],
+    [0.14, 1.095],
+    [-0.01, 1.06],
+    [-0.2, 0.97],
+    [-0.41, 0.83],
+    [-0.58, 0.63],
+    [-0.69, 0.36],
     [-0.74, -0.4],
   ],
   nose: [0.3, 0.38],
@@ -115,14 +122,30 @@ const soften = (f: FaceDef, k: number): FaceDef => {
   };
 };
 
-// the prince is younger than the duke: a shorter jaw on the same trace
-const PRINCE = soften(BOY, 0.93);
+/** Fill out the jaw between the cheekbone and the chin, so it turns instead of running straight. */
+const fuller = (f: FaceDef, k: number): FaceDef => {
+  const low = Math.max(...f.contour.map((p) => p[1]));
+  const mid = f.contour.find((p) => p[1] === low)?.[0] ?? 0;
+  return {
+    ...f,
+    contour: f.contour.map(([x, y]): P => {
+      const t = Math.min(1, Math.max(0, (y - 0.2) / (low - 0.2)));
+      // the chin itself is drawn a little blunter than it was traced
+      const blunt = y > low - 0.12 ? low - 0.12 + (y - low + 0.12) * 0.55 : y;
+      return [mid + (x - mid) * (1 + k * Math.sin(Math.PI * t) ** 0.8), blunt];
+    }),
+  };
+};
+
+// a grown man keeps the traced length; the prince is younger, with a shorter jaw
+const MAN = fuller(soften(BOY, 0.9), 0.12);
+const PRINCE = fuller(soften(BOY, 0.86), 0.14);
 
 const faceOf = (look: Look) => {
   if (!look.male) {
     return GIRL;
   }
-  return look.sheet === "prince" ? PRINCE : BOY;
+  return look.sheet === "prince" ? PRINCE : MAN;
 };
 
 type NoseStyle = "bridge" | "hook" | "tick" | "sharp" | "wedge";
@@ -557,7 +580,9 @@ const drawBackHair = (ctx: Ctx2D, look: Look, sway: number) => {
 
 const drawNeck = (ctx: Ctx2D, look: Look) => {
   const f = faceOf(look);
-  const [x0, x1] = f.neck;
+  const x0 = f.neck[0] + (look.male ? 0.1 : 0);
+  const x1 = f.neck[1] - (look.male ? 0.1 : 0);
+  const chinY = Math.max(...f.contour.map((p) => p[1])) * (look.male ? SEAT : 1);
   // the neck narrows under the jaw, then flares into the slope of the shoulders
   const left: P[] = [[x0, 0.6], [x0 + 0.03, 1.2], [x0 + 0.01, 1.62], [x0 - 0.1, 1.98], [x0 - 0.42, 2.3], [x0 - 0.9, 2.5]];
   const right: P[] = [[x1 + 0.9, 2.5], [x1 + 0.44, 2.3], [x1 + 0.13, 2.0], [x1 + 0.02, 1.66], [x1 - 0.01, 1.25], [x1, 0.9]];
@@ -571,7 +596,7 @@ const drawNeck = (ctx: Ctx2D, look: Look) => {
   const mid = (x0 + x1) / 2;
   flat(
     ctx,
-    spline([[x0 - 0.4, 0.4], [x1 + 0.4, 0.4], [x1 + 0.3, 1.0], [x1 - 0.06, 1.2], [mid + 0.06, 1.32], [x0 + 0.12, 1.2], [x0 - 0.3, 1.06]], true, 8),
+    spline([[x0 - 0.4, 0.4], [x1 + 0.4, 0.4], [x1 + 0.3, chinY - 0.12], [x1 - 0.06, chinY + 0.1], [mid + 0.06, chinY + 0.21], [x0 + 0.12, chinY + 0.1], [x0 - 0.3, chinY - 0.06]], true, 8),
     look.skinShade
   );
   ctx.restore();
@@ -674,45 +699,140 @@ const clumpGeo = (c: Clump, sway: number): ClumpGeo => {
   return { L, R, poly: [...L, ...R] };
 };
 
+/** Hair is lit from above: pale at the crown, its own colour through the middle, deeper toward the tips. */
+const hairTone = (ctx: Ctx2D, look: Look, y0: number, y1: number) =>
+  vGrad(ctx, y0, y1, [
+    [0, mixColor(look.hair, look.hairLight, 0.12)],
+    [0.4, look.hair],
+    [1, mixColor(look.hair, look.hairShade, 0.5)],
+  ]);
+
+/** The colour of a line drawn inside a mass of hair: darker than the shade tone, lighter than the outline. */
+const strandOf = (look: Look) => mixColor(look.hairShade, look.hairLine, 0.35);
+
+/** The shadow a lock carries down the side turned from the light, cut from its own shape. */
+const lockShade = (ctx: Ctx2D, poly: P[], color: string, band: number) => {
+  ctx.save();
+  pathOf(ctx, poly);
+  ctx.clip();
+  ctx.beginPath();
+  ctx.rect(-60, -60, 120, 120);
+  trace(ctx, poly.map(([x, y]): P => [x + KEY[0] * band, y + KEY[1] * band * 0.5]));
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill("evenodd");
+  ctx.restore();
+};
+
+/**
+ * The ring of light across the crown: a band that follows the curve of the
+ * skull, smooth above and broken into teeth below where it catches each lock.
+ */
+const drawHalo = (ctx: Ctx2D, look: Look, lift = 0) => {
+  const steps = 22;
+  const top: P[] = [];
+  const bottom: P[] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const x = -1.12 + t * 2.06;
+    const dx = x + 0.08;
+    const y = -1.02 + dx * dx * 0.46 + lift;
+    // widest ahead of the parting, gone at both ends
+    const body = Math.sin(Math.PI * t) ** 0.7;
+    const tooth = i % 2 === 0 ? 1 : 0.42;
+    top.push([x, y - 0.035 * body]);
+    bottom.push([x + 0.02, y + (0.04 + 0.12 * tooth) * body]);
+  }
+  ctx.save();
+  ctx.globalAlpha *= lum(look.hair) < 0.3 ? 0.5 : 0.75;
+  flat(ctx, [...top, ...bottom.reverse()], mixColor(look.hairLight, "#ffffff", 0.3));
+  ctx.restore();
+};
+
 const drawSheetBack = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number) => {
   const hang = (pts: P[]): P[] => pts.map(([x, y]) => [x + sway * Math.max(0, y) * 0.12, y]);
   const dome = spline(sheet.dome, false, 12);
   const far = spline(hang(sheet.back.far), false, 12);
   const near = spline(hang(sheet.back.near), false, 12);
   const back = [...dome, ...far, ...hang(sheet.back.hem ?? []), ...near];
-  flat(ctx, back, look.hairShade);
+  const deepTone = mixColor(look.hairShade, look.hairLine, 0.22);
+  flat(
+    ctx,
+    back,
+    vGrad(ctx, -0.4, 5, [
+      [0, look.hairShade],
+      [0.5, mixColor(look.hairShade, look.hair, 0.3)],
+      [1, look.hairShade],
+    ])
+  );
   ctx.save();
-  ctx.beginPath();
-  trace(ctx, back);
-  ctx.closePath();
+  pathOf(ctx, back);
   ctx.clip();
   // the deep tone where hair falls behind the neck and shoulder
   if (sheet.back.deep.length > 2) {
-    flat(ctx, spline(sheet.back.deep, false, 10), "rgba(50,30,90,0.2)");
+    flat(ctx, spline(sheet.back.deep, true, 10), deepTone);
   }
+  // long locks: each strand line carries a ribbon of the deep tone beside it
   for (const strand of sheet.back.strands) {
-    brush(ctx, spline(hang(strand), false, 12), { w: [0, 0.014, 0.012, 0.012, 0], color: look.hairLine });
+    const line = spline(hang(strand), false, 12);
+    brush(ctx, line.map(([x, y]): P => [x - 0.07, y + 0.02]), { w: [0, 0.07, 0.1, 0.08, 0], color: deepTone, alpha: 0.7 });
+    brush(ctx, line, { w: [0, 0.016, 0.014, 0.014, 0], color: strandOf(look) });
   }
+  // the lit edge of the fall, on the side the light comes from
+  ctx.beginPath();
+  ctx.rect(-60, -60, 120, 120);
+  trace(ctx, back.map(([x, y]): P => [x - 0.09, y + 0.05]));
+  ctx.closePath();
+  ctx.fillStyle = mixColor(look.hair, look.hairLight, 0.15);
+  ctx.globalAlpha = 0.85;
+  ctx.fill("evenodd");
   ctx.restore();
   // flicked locks that break the silhouette
   for (const [a, b] of sheet.back.flicks) {
     const L = spline(hang(a), false, 10);
     const R = spline(hang(b), false, 10);
     flat(ctx, [...L, ...R], look.hairShade);
-    brush(ctx, L, { w: [0, 0.016, 0.02, 0.004], color: look.hairLine });
-    brush(ctx, R, { w: [0.004, 0.014, 0.01, 0], color: look.hairLine });
+    brush(ctx, L, { w: [0, 0.022, 0.028, 0.006], color: look.hairLine });
+    brush(ctx, R, { w: [0.006, 0.02, 0.014, 0], color: look.hairLine });
   }
-  brush(ctx, far, { w: [0.012, 0.018, 0.014, 0.02, 0.01], color: look.hairLine, gaps: [[0.4, 0.46]] });
-  brush(ctx, near.slice().reverse(), { w: [0.012, 0.02, 0.016, 0.02, 0.01], color: look.hairLine, gaps: [[0.52, 0.58]] });
+  brush(ctx, far, { w: [0.016, 0.026, 0.02, 0.028, 0.014], color: look.hairLine });
+  brush(ctx, near.slice().reverse(), { w: [0.016, 0.028, 0.022, 0.028, 0.014], color: look.hairLine });
 };
 
 const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number) => {
   const dome = spline(sheet.dome, false, 12);
   const cap = [...dome, ...spline(sheet.hairline, false, 10)];
   const clumps = sheet.fringe.map((c) => clumpGeo(c, sway));
-  flat(ctx, cap, look.hair);
-  for (const c of clumps) {
-    flat(ctx, c.poly, look.hair);
+  const tone = hairTone(ctx, look, -1.75, 1.1);
+  flat(ctx, cap, tone);
+  ctx.save();
+  pathOf(ctx, cap);
+  ctx.clip();
+  // the far side of the skull turns from the light
+  for (const shape of sheet.shade.slice(0, 1)) {
+    flat(ctx, spline(shape, false, 10), look.hairShade);
+  }
+  ctx.restore();
+  // each lock in turn: colour, its own shadow, then its edges, so a lock
+  // laid over another covers it the way hair does
+  for (const [i, c] of clumps.entries()) {
+    const d = sheet.fringe[i];
+    flat(ctx, c.poly, tone);
+    lockShade(ctx, c.poly, look.hairShade, 0.075);
+    const wl = (d?.wl ?? 0.016) * 1.45;
+    const wr = (d?.wr ?? 0.014) * 1.45;
+    // one flow line down the middle of a broad lock
+    const span = Math.hypot((c.L.at(40) ?? [0, 0])[0] - (c.R.at(-41) ?? [0, 0])[0], (c.L.at(40) ?? [0, 0])[1] - (c.R.at(-41) ?? [0, 0])[1]);
+    if (span > 0.22 && c.L.length === c.R.length) {
+      const flow = c.L.map((a, j): P => {
+        const b = c.R.at(-1 - j) ?? a;
+        return [a[0] * 0.42 + b[0] * 0.58, a[1] * 0.42 + b[1] * 0.58];
+      });
+      const n = flow.length;
+      brush(ctx, flow.slice(Math.floor(n * 0.3), Math.floor(n * 0.82)), { w: [0, 0.012, 0.012, 0], color: strandOf(look), alpha: 0.7 });
+    }
+    brush(ctx, c.L, { w: [0, 0, wl * 0.5, wl, wl * 0.6], color: look.hairLine });
+    brush(ctx, c.R, { w: [wr * 0.6, wr, wr * 0.45, 0, 0], color: look.hairLine });
   }
   ctx.save();
   ctx.beginPath();
@@ -723,29 +843,18 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number) => {
     ctx.closePath();
   }
   ctx.clip();
-  // one shade tone, in designed shapes
-  for (const shape of sheet.shade) {
+  // the designed shade shapes that tuck one lock under the next
+  for (const shape of sheet.shade.slice(1)) {
     flat(ctx, spline(shape, false, 10), look.hairShade);
   }
-  // the highlight is a broken band of slashes that follow the flow
-  for (const s of sheet.shine) {
-    brush(ctx, spline(s.p, false, 10), { w: [0, s.w, s.w * 0.8, 0], color: look.hairLight });
+  drawHalo(ctx, look);
+  for (const strand of sheet.strands) {
+    brush(ctx, spline(strand, false, 12), { w: [0, 0, 0.011, 0.012, 0], color: strandOf(look), alpha: 0.5 });
   }
   ctx.restore();
-  // ink the tips and outer edges; the roots are left to the mass
-  for (const [i, c] of clumps.entries()) {
-    const d = sheet.fringe[i];
-    const wl = d?.wl ?? 0.016;
-    const wr = d?.wr ?? 0.014;
-    brush(ctx, c.L, { w: [0, 0, wl * 0.5, wl, wl * 0.5], color: look.hairLine });
-    brush(ctx, c.R, { w: [wr * 0.5, wr, wr * 0.4, 0, 0], color: look.hairLine });
-  }
-  for (const strand of sheet.strands) {
-    brush(ctx, spline(strand, false, 12), { w: [0, 0.012, 0.01, 0], color: look.hairLine });
-  }
-  brush(ctx, dome, { w: [0, 0.02, 0.024, 0.018, 0.022, 0.016, 0], color: look.hairLine, gaps: [[0.44, 0.5]] });
+  brush(ctx, dome, { w: [0, 0.03, 0.036, 0.028, 0.034, 0.024, 0], color: look.hairLine });
   for (const hair of sheet.loose) {
-    brush(ctx, spline(swing(hair, sway * 2, true), false, 10), { w: [0.012, 0.012, 0], color: look.hairLine });
+    brush(ctx, spline(swing(hair, sway * 2, true), false, 10), { w: [0.014, 0.014, 0], color: look.hairLine });
   }
 };
 
@@ -841,7 +950,7 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   }
   ctx.restore();
   const lash = look.male ? look.hairLine : LASH;
-  brush(ctx, U, { w: e.lash.map((w) => w * 0.72), color: lash });
+  brush(ctx, U, { w: e.lash.map((w) => w * (look.male ? 0.95 : 1)), color: lash });
   brush(ctx, spline(lid(e.lowerLine, 0.55 + 0.45 * open), false, 8), { w: [0, 0.016, 0], color: lash });
   if (e.flick) {
     brush(ctx, lid(e.flick, open), { w: [0.02, 0], color: lash });
@@ -1029,19 +1138,19 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
   if (traced) {
     // the traced brow, lifted and tilted about the eye by the expression
     const pts = traced.map(([x, py]): P => [x, py - spec.browUp * 0.16 - (tilt * (x - e.x) * side) / e.a]);
-    brush(ctx, smooth(pts), { w: [0.02, 0.03, 0.024, 0], color: look.hairLine, alpha });
+    brush(ctx, smooth(pts), { w: [0.026, 0.04, 0.03, 0], color: look.hairLine, alpha });
     return;
   }
   if (look.male) {
     // a man's brow is a straight, low stroke that drops toward the nose
     brush(ctx, spline([[inner + side * 0.03, y + tilt + 0.045], [e.x, y - 0.012], [outer + side * 0.04, y - tilt - 0.035]], false, 10), {
-      w: [0.022, 0.03, 0.022, 0],
+      w: [0.028, 0.04, 0.028, 0],
       color: look.hairLine,
       alpha,
     });
     return;
   }
-  const w = 0.024;
+  const w = 0.032;
   brush(ctx, spline([[inner, y + tilt], [e.x, y - 0.065 - tilt * 0.2], [outer, y - tilt + 0.03]], false, 10), {
     w: [w * 0.8, w, w * 0.7, 0],
     color: look.hairLine,
@@ -1060,7 +1169,8 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     pen(ctx, smooth([[ax + 0.07, ay - 0.3], [ax + 0.1, ay - 0.12], [ax + 0.07, ay + 0.02]]), { w: 0.013, color: look.skinLine, alpha: 0.7 });
   } else {
     const ear = spline([[-0.78, -0.02], [-0.93, -0.1], [-1.03, 0.08], [-0.99, 0.36], [-0.86, 0.54], [-0.78, 0.46]], false, 8);
-    flat(ctx, ear, look.skin);
+    // tucked under the side hair, so it sits in the hair's shadow
+    flat(ctx, ear, mixColor(look.skin, look.skinShade, 0.7));
     pen(ctx, ear, { w: 0.02, color: look.skinLine, in: 0.2, out: 0.2 });
     pen(ctx, spline([[-0.93, 0.02], [-0.87, 0.2], [-0.92, 0.36]]), { w: 0.014, color: look.skinLine, alpha: 0.7 });
   }
@@ -1074,8 +1184,10 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
       chin = i;
     }
   }
-  const farJaw = smooth(f.contour.slice(0, chin + 1));
-  const nearJaw = smooth(f.contour.slice(chin));
+  // one curve round the chin, so it turns instead of coming to a corner
+  const jaw = smooth(f.contour);
+  const farJaw = jaw.slice(0, chin * 12 + 1);
+  const nearJaw = jaw.slice(chin * 12);
   const skin = [...farJaw, ...nearJaw, ...spline([f.contour.at(-1) ?? [0, 0], [-0.7, -1.3], [0.0, -1.7], [0.6, -1.3], f.contour.at(0) ?? [0, 0]], false, 10)];
   flat(ctx, skin, look.skin);
   ctx.save();
@@ -1085,19 +1197,40 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   ctx.clip();
   // the fringe's shadow: one flat tone, the same shapes dropped a little
   ctx.save();
-  ctx.translate(-0.03, 0.09);
+  if (look.male) {
+    // the hair is not seated with the face: undo the seat so its shadow lies under it
+    ctx.scale(1 / SEAT, 1 / SEAT);
+    ctx.translate(-SEAT_X, 0);
+  }
   const sheet = sheetOf(look);
-  if (sheet) {
-    for (const c of sheet.fringe) {
-      flat(ctx, clumpGeo(c, sway).poly, look.skinShade);
+  const fringeShadow = () => {
+    if (sheet) {
+      for (const c of sheet.fringe) {
+        flat(ctx, clumpGeo(c, sway).poly, look.skinShade);
+      }
+      flat(ctx, [...spline(sheet.hairline, false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
+      return;
     }
-    flat(ctx, [...spline(sheet.hairline, false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
-  } else {
     for (const lock of STYLE[look.bangs].fringe) {
       const g = lockGeo(rooted(lock), sway * 0.5);
       flat(ctx, [...g.left, ...g.right.slice().reverse()], look.skinShade);
     }
     flat(ctx, [...spline(HAIRLINE.map(press), false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
+  };
+  ctx.save();
+  ctx.translate(-0.02, 0.065);
+  fringeShadow();
+  ctx.restore();
+  // high on the forehead the locks sit close to the skin and their shadows
+  // run together, so a narrow gap in the fringe does not read as a white bar
+  ctx.beginPath();
+  ctx.rect(-2, -3, 4, 3 + f.browY - 0.1);
+  ctx.clip();
+  for (const dx of [-0.07, 0.07]) {
+    ctx.save();
+    ctx.translate(dx, 0.03);
+    fringeShadow();
+    ctx.restore();
   }
   ctx.restore();
   if (spec.shade) {
@@ -1109,7 +1242,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     );
   }
   // blush: a soft bloom under each eye
-  const blush = Math.min(1, (look.male ? 0 : 0.08) + (spec.blush ?? 0) * 0.6);
+  const blush = Math.min(1, (look.male ? 0 : 0.3) + (spec.blush ?? 0) * 0.6);
   for (const e of [f.near, f.far]) {
     const by = e.y + e.h + 0.2;
     const r = e.a * 1.5;
@@ -1134,11 +1267,11 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   // the line of the cheek, jaw and chin in one stroke
   // far cheek and chin, then the near jaw as a straighter pull; heaviest under the chin
   if (look.male) {
-    brush(ctx, farJaw, { w: [0, 0.012, 0.015, 0.014, 0.016, 0.02], color: look.skinLine, gaps: [[0, 0.16]] });
-    brush(ctx, nearJaw, { w: [0.02, 0.016, 0.014, 0.014, 0.012, 0], color: look.skinLine, gaps: [[0.86, 1]] });
+    brush(ctx, farJaw, { w: [0, 0.016, 0.02, 0.02, 0.024, 0.03], color: look.skinLine, gaps: [[0, 0.16]] });
+    brush(ctx, nearJaw, { w: [0.03, 0.026, 0.022, 0.02, 0.016, 0], color: look.skinLine, gaps: [[0.86, 1]] });
   } else {
-    brush(ctx, farJaw, { w: [0, 0.01, 0.016, 0.013, 0.016, 0.021], color: look.skinLine, gaps: [[0, 0.2]] });
-    brush(ctx, nearJaw, { w: [0.021, 0.015, 0.012, 0.013, 0], color: look.skinLine, gaps: [[0.72, 1]] });
+    brush(ctx, farJaw, { w: [0, 0.014, 0.02, 0.02, 0.024, 0.03], color: look.skinLine, gaps: [[0, 0.2]] });
+    brush(ctx, nearJaw, { w: [0.03, 0.024, 0.02, 0.018, 0], color: look.skinLine, gaps: [[0.72, 1]] });
   }
 
   if (look.extras.includes("eyebags")) {
@@ -1151,8 +1284,15 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     drawSheetLid(ctx, look, sheet.far, Boolean(spec.happyEyes));
     drawSheetLid(ctx, look, sheet.near, Boolean(spec.happyEyes));
   } else if (sheet) {
-    drawSheetEye(ctx, look, spec, sheet.far, open);
-    drawSheetEye(ctx, look, spec, sheet.near, open);
+    // drawn a size up from the sheet: the eyes carry the face on a phone screen
+    for (const e of [sheet.far, sheet.near]) {
+      ctx.save();
+      ctx.translate(e.cx, 0.02);
+      ctx.scale(EYE_UP, EYE_UP);
+      ctx.translate(-e.cx, 0);
+      drawSheetEye(ctx, look, spec, e, open);
+      ctx.restore();
+    }
   } else {
     drawEye(ctx, look, spec, f.far, 1, blink);
     drawEye(ctx, look, spec, f.near, -1, blink);
@@ -1258,9 +1398,17 @@ const drawMouth = (
     // tongue a paler mound, the teeth a clean strip under the top line.
     const laugh = shape === "laugh";
     const talkTall = state.talking ? 0.4 + flap * 0.6 : 1;
-    const wide = laugh ? 0.145 : 0.085;
-    const tall = (laugh ? 0.15 : 0.1) * (synced ? 0.3 + flap * 0.9 : talkTall);
-    const lift = laugh ? 0.05 : 0.03;
+    // a shout in anger turns the corners down: the same bean, upside down along its top
+    const cross = !laugh && spec.brow > 0.5;
+    let bean = { wide: 0.085, tall: 0.1, lift: 0.03 };
+    if (laugh) {
+      bean = { wide: 0.145, tall: 0.15, lift: 0.05 };
+    } else if (cross) {
+      bean = { wide: 0.1, tall: 0.13, lift: -0.036 };
+    }
+    const { wide, lift } = bean;
+    const gape = bean.tall * (synced ? 0.3 + flap * 0.9 : talkTall);
+    const tall = cross ? Math.max(0.075, gape) : gape;
     const topPts: P[] = [[x - wide, y - lift], [x - wide * 0.45, y - 0.006], [x + wide * 0.3, y - 0.004], [x + wide * 0.8, y - lift * 0.9]];
     const top = spline(topPts, false, 8);
     const bottom = spline(
@@ -1389,8 +1537,8 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: CharState, sway: nu
   // the men's face is traced at its true width, then seated inside the hair
   const seat = () => {
     if (look.male) {
-      ctx.translate(-0.04, 0.0);
-      ctx.scale(0.94, 0.94);
+      ctx.translate(SEAT_X, 0.0);
+      ctx.scale(SEAT, SEAT);
     }
   };
   ctx.save();
@@ -1421,8 +1569,8 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: CharState, sway: nu
   // brows read through the fringe, as they do in a cel
   ctx.save();
   seat();
-  drawBrow(ctx, look, spec, f.far, 1, 0.45);
-  drawBrow(ctx, look, spec, f.near, -1, 0.45);
+  drawBrow(ctx, look, spec, f.far, 1, 0.85);
+  drawBrow(ctx, look, spec, f.near, -1, 0.85);
   ctx.restore();
   if (look.sides === "drills") {
     drawDrill(ctx, look, -1.3, 0.75, -1, sway);
