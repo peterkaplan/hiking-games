@@ -17,7 +17,7 @@ export type Look = {
   back: "long" | "bob" | "short" | "nape" | "bun";
   bangs: "swept" | "hime" | "parted" | "messy" | "fluffy" | "wispy";
   sides: "drills" | "locks" | "none";
-  outfit: "gown" | "blouse" | "uniform" | "dress" | "coat" | "plain";
+  outfit: "gown" | "blouse" | "uniform" | "dress" | "coat" | "plain" | "suit" | "scrubs";
   cloth: string;
   clothShade: string;
   trim: string;
@@ -190,7 +190,7 @@ export const LOOK_TABLE: Record<string, Look> = {
     back: "bun",
     bangs: "wispy",
     sides: "none",
-    outfit: "blouse",
+    outfit: "scrubs",
     cloth: "#9fd0d6",
     clothShade: "#74aab2",
     trim: "#e9f6f7",
@@ -282,6 +282,8 @@ export type CharState = {
   spec: ExprSpec;
   silhouette: boolean;
   seed: string;
+  /** seconds since this figure last struck a pose or was cut to; hair and cloth swing from it */
+  kick?: number;
   /** draw only the arms: a second pass that puts hands on top of whoever they are touching */
   armsOnly?: boolean;
 };

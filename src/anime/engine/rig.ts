@@ -29,7 +29,7 @@ export const FEMALE: Build = {
   floorY: 14.4,
   upperArm: 2.35,
   foreArm: 2.1,
-  armW: 0.42,
+  armW: 0.5,
 };
 
 export const MALE: Build = {
@@ -42,7 +42,7 @@ export const MALE: Build = {
   floorY: 15.4,
   upperArm: 2.6,
   foreArm: 2.35,
-  armW: 0.6,
+  armW: 0.66,
 };
 
 export type Pt = { x: number; y: number };

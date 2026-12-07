@@ -1,4 +1,4 @@
-import { actAt, actPlace } from "../engine/acting";
+import { actAt, actPlace, turnTime } from "../engine/acting";
 import { mouthAt } from "../engine/parse";
 import {
   applyCamera,
@@ -433,11 +433,17 @@ const drawCast = (
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.clearRect(0, 0, layer.width, layer.height);
     lctx.setTransform(base);
-    const act = actAt(shot, place.subject, localT);
+    // the cast is animated on twos, as drawn animation is; the camera stays smooth
+    const drawnT = shot.fx.includes("freeze") ? localT : Math.floor(localT * 12) / 12;
+    const act = actAt(shot, place.subject, drawnT);
+    const turn = turnTime(shot);
+    const changes = Boolean(place.subject.pose2 || place.subject.expr2);
+    const kick = changes && drawnT >= turn ? drawnT - turn : drawnT;
     // a loud syllable dips the head a little, so speech carries into the body
     const spec = mouth ? { ...act.spec, tilt: (act.spec.tilt ?? 0) + mouth.open * 0.022 } : act.spec;
     drawCharacter(lctx, actPlace(place, act), lookFor(episode, place.subject.id), {
-      time: shot.fx.includes("freeze") ? shot.start : time,
+      time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
+      kick,
       talking: speaking,
       ...(mouth ? { mouth } : {}),
       spec,
@@ -499,10 +505,16 @@ const drawCast = (
     }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // a hair-thin rim of the set's light, not a halo
+    // the set's light wraps the figure, then a dark contour cuts it out of the set
     ctx.shadowColor = light.rim;
-    ctx.shadowBlur = (silhouette ? 60 : 5) * pixel;
+    ctx.shadowBlur = (silhouette ? 60 : 9) * pixel;
     ctx.drawImage(layer, 0, 0);
+    if (!silhouette) {
+      ctx.shadowColor = "rgba(58,30,52,0.95)";
+      ctx.shadowBlur = 1.6 * pixel;
+      ctx.drawImage(layer, 0, 0);
+      ctx.drawImage(layer, 0, 0);
+    }
     ctx.restore();
   }
 };

@@ -204,7 +204,7 @@ export const POSES: Record<string, PoseSpec> = {
   kneel: { lead: arm(50, 80), rear: arm(10, 40), lean: 0.08, drop: 4.6 },
   hips: { lead: arm(38, -42), rear: arm(38, -42) },
   // hands clasped at the chest
-  pray: { lead: arm(24, -128, 0.7), rear: arm(24, -128, 0.7) },
+  pray: { lead: arm(28, -112, 0.8), rear: arm(28, -112, 0.8) },
   // both arms thrown up to heaven
   raise: { lead: arm(150, 168), rear: arm(150, 168), lean: -0.03 },
   // kneeling over someone, arms locked straight down onto their chest; acting.ts makes it pump

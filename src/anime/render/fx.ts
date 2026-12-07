@@ -209,11 +209,16 @@ export const drawTransitions = (ctx: Ctx2D, shot: Shot, localT: number) => {
   }
   if (has("impact")) {
     if (localT < 0.1) {
+      // an impact frame: the drawing in negative under one hot colour, black streaks off the centre
       ctx.save();
       ctx.globalCompositeOperation = "difference";
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = localT < 0.05 ? "#ffd84a" : "#ff6a4a";
+      ctx.fillRect(0, 0, W, H);
       ctx.restore();
+      drawFocusLines(ctx, W / 2, H * 0.46, shot.index, localT * 40, "#0a0612");
     } else if (localT < 0.3) {
       ctx.fillStyle = `rgba(255,255,255,${1 - (localT - 0.1) / 0.2})`;
       ctx.fillRect(0, 0, W, H);
