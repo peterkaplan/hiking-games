@@ -179,7 +179,7 @@ LAWYER [amused, already taking it]: Texting a DEAD man? Give me that.
 SFX: SNATCH!
 SND: thump
 
-> coffin | | dark, zoom-in | 2.25
+> coffin | | rumble, zoom-in | 2.25
 SND: knock
 SFX: KNOCK... KNOCK...
 
