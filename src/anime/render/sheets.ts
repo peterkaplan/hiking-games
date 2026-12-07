@@ -324,15 +324,15 @@ const S: P = [0.05, -1.64];
  * and the iris grows to fill the taller opening.
  */
 const openEye = (eye: SheetEye, lid: number): SheetEye => {
-  const lift = (pts: P[], f: number): P[] => pts.map(([x, y]) => [x, y * f - (f - 1) * 0.03]);
+  const lift = (pts: P[], f: number): P[] => pts.map(([x, y]) => [x * 1.14, y * f * 1.12 - (f - 1) * 0.03]);
   return {
     ...eye,
     upper: lift(eye.upper, lid),
     crease: lift(eye.crease, lid),
     lower: lift(eye.lower, 1.2),
     lowerLine: lift(eye.lowerLine, 1.2),
-    rx: eye.rx * 1.12,
-    ry: eye.ry * 1.5,
+    rx: eye.rx * 1.3,
+    ry: eye.ry * 1.72,
   };
 };
 for (const name of ["duke", "prince"]) {

@@ -57,6 +57,42 @@ const scratchFor = (ctx: Ctx2D) => {
   return scratch;
 };
 
+let rimCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * The set's light catching the figure: a thin band along every edge that
+ * faces the key, cut from the figure's own shape so it follows hair, shoulders
+ * and sleeves alike.
+ */
+const lightEdge = (layer: HTMLCanvasElement, color: string, dx: number, dy: number) => {
+  if (!rimCanvas) {
+    rimCanvas = document.createElement("canvas");
+  }
+  if (rimCanvas.width !== layer.width || rimCanvas.height !== layer.height) {
+    rimCanvas.width = layer.width;
+    rimCanvas.height = layer.height;
+  }
+  const rctx = rimCanvas.getContext("2d");
+  const lctx = layer.getContext("2d");
+  if (!(rctx && lctx)) {
+    return;
+  }
+  rctx.globalCompositeOperation = "copy";
+  rctx.drawImage(layer, 0, 0);
+  // what the figure covers that a copy pushed away from the light does not
+  rctx.globalCompositeOperation = "destination-out";
+  rctx.drawImage(layer, -dx, -dy);
+  rctx.globalCompositeOperation = "source-in";
+  rctx.fillStyle = color;
+  rctx.fillRect(0, 0, rimCanvas.width, rimCanvas.height);
+  lctx.save();
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.globalCompositeOperation = "source-atop";
+  lctx.globalAlpha = 0.6;
+  lctx.drawImage(rimCanvas, 0, 0);
+  lctx.restore();
+};
+
 /** Margin drawn around the frame so camera moves never reveal an edge. */
 const BLEED = 300;
 let setCanvas: HTMLCanvasElement | null = null;
@@ -476,6 +512,10 @@ const drawCast = (
       lctx.fill();
     }
     lctx.globalCompositeOperation = "source-over";
+    if (!(silhouette || armsOnly)) {
+      const side = place.turn < 0 ? -1 : 1;
+      lightEdge(layer, light.rim, side * place.u * 0.05 * pixel, -place.u * 0.07 * pixel);
+    }
     if (silhouette) {
       // two cold points of light where the eyes are
       const look = lookFor(episode, place.subject.id);

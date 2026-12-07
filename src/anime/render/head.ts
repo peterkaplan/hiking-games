@@ -1101,12 +1101,12 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   }
   ctx.restore();
   if (spec.shade) {
-    const g = ctx.createLinearGradient(0, -1.2, 0, 0.75);
-    g.addColorStop(0, `rgba(38,16,62,${spec.shade})`);
-    g.addColorStop(0.6, `rgba(38,16,62,${spec.shade * 0.85})`);
-    g.addColorStop(1, "rgba(38,16,62,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(-1.2, -2, 2.4, 3);
+    // a dark look: one hard-edged shadow from the fringe down over the eyes
+    flat(
+      ctx,
+      [[-1.4, -2], [1.4, -2], ...smooth([[1.4, 0.3], [0.7, 0.46], [0, 0.52], [-0.7, 0.46], [-1.4, 0.3]])],
+      `rgba(52,26,84,${Math.min(0.4, spec.shade * 0.5)})`
+    );
   }
   // blush: a soft bloom under each eye
   const blush = Math.min(1, (look.male ? 0 : 0.08) + (spec.blush ?? 0) * 0.6);

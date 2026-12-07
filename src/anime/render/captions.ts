@@ -174,13 +174,28 @@ const drawThought = (ctx: Ctx2D, episode: Episode, line: Line, age: number) => {
   const accent = accentFor(episode, line.speakerId);
   ctx.save();
   const fade = clamp(age * 5);
-  const band = ctx.createLinearGradient(0, top - 70, 0, CAPTION_BOTTOM + 50);
-  band.addColorStop(0, "rgba(30,14,40,0)");
-  band.addColorStop(0.3, `rgba(30,14,40,${0.62 * fade})`);
-  band.addColorStop(0.75, `rgba(30,14,40,${0.62 * fade})`);
-  band.addColorStop(1, "rgba(30,14,40,0)");
-  ctx.fillStyle = band;
-  ctx.fillRect(0, top - 70, W, CAPTION_BOTTOM + 120 - top);
+  // a solid slanted plate, like the name cards: no gradient to muddy the drawing under it
+  const px = CX - blockW / 2 - 44;
+  const pw = blockW + 88;
+  const ph = body.height + 44;
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.moveTo(px + 6, top - 4);
+  ctx.lineTo(px + pw + 20, top - 16);
+  ctx.lineTo(px + pw + 4, top + ph + 2);
+  ctx.lineTo(px - 10, top + ph + 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(30,14,44,0.94)";
+  ctx.beginPath();
+  ctx.moveTo(px, top - 12);
+  ctx.lineTo(px + pw + 12, top - 22);
+  ctx.lineTo(px + pw - 4, top + ph - 6);
+  ctx.lineTo(px - 16, top + ph + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.textAlign = "left";
   ctx.lineJoin = "round";
   for (const [li, l] of body.lines.entries()) {

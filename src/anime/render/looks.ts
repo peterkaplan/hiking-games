@@ -28,7 +28,7 @@ export type Look = {
   sheet?: string;
 };
 
-export const LOOK_TABLE: Record<string, Look> = {
+const BASE: Record<string, Look> = {
   villainess: {
     male: false,
     age: 0.55,
@@ -270,6 +270,56 @@ export const LOOK_TABLE: Record<string, Look> = {
     accent: "#d8dcec",
     extras: [],
   },
+};
+
+const derive = (from: string, over: Partial<Look>): Look => ({ ...(BASE[from] as Look), ...over });
+
+/** Hair, as [base, shade, light, line]. */
+const hair = (h: [string, string, string, string]): Partial<Look> => ({ hair: h[0], hairShade: h[1], hairLight: h[2], hairLine: h[3] });
+const eyes = (e: [string, string, string]): Partial<Look> => ({ eye: e[0], eyeDark: e[1], eyeLight: e[2] });
+
+const BLACK: [string, string, string, string] = ["#2c2a36", "#1a1822", "#6a6880", "#07060c"];
+const BROWN: [string, string, string, string] = ["#5a4038", "#3a2822", "#94786a", "#20120e"];
+const CHESTNUT: [string, string, string, string] = ["#a0603e", "#74401f", "#d59a72", "#40200e"];
+const SILVER: [string, string, string, string] = ["#c9ccd8", "#9a9eb2", "#f4f5fa", "#4c5068"];
+const BLONDE: [string, string, string, string] = ["#f0d890", "#cfae5a", "#fdf5d0", "#72582a"];
+const ROSE: [string, string, string, string] = ["#e89ab4", "#c06e8e", "#fbdbe6", "#743a52"];
+const BROWN_EYES: [string, string, string] = ["#8a5a32", "#3d2413", "#d7a66c"];
+const GREY_EYES: [string, string, string] = ["#7a8aa6", "#2c3850", "#c4d0e4"];
+const RED_EYES: [string, string, string] = ["#b8334f", "#4d1424", "#e79aa4"];
+const GOLD_EYES: [string, string, string] = ["#c9a24a", "#5a4214", "#f0d898"];
+
+/**
+ * The modern-day and extra fantasy cast: each is one of the hand-designed
+ * model sheets recoloured and redressed, so a new episode can cast without
+ * new drawing.
+ */
+export const LOOK_TABLE: Record<string, Look> = {
+  ...BASE,
+  // a hotel night cleaner in a plain work dress and apron
+  cleaner: derive("saintess", { ...hair(BROWN), ...eyes(BROWN_EYES), outfit: "plain", cloth: "#8fa3c8", clothShade: "#5f7096", trim: "#ffffff", accent: "#7fb2ff", extras: ["apron"] }),
+  // a plain young wife: cream cardigan, long skirt
+  wife: derive("saintess", { ...hair(CHESTNUT), ...eyes(BROWN_EYES), outfit: "plain", cloth: "#f1e6d2", clothShade: "#8a7a9c", trim: "#ffffff", accent: "#ffb26b", extras: [] }),
+  // a widow in black
+  widow: derive("saintess", { ...hair(BLACK), ...eyes(GREY_EYES), outfit: "gown", cloth: "#2e2a38", clothShade: "#1c1924", trim: "#9a94aa", accent: "#b9a8ff", extras: ["choker"] }),
+  // the other woman: loud pink, loud hair
+  mistress: derive("villainess", { ...hair(ROSE), ...eyes(GOLD_EYES), cloth: "#d83a7a", clothShade: "#9c2054", trim: "#ffe08a", accent: "#ff5c9d", extras: ["choker"] }),
+  // a mother-in-law who runs the family
+  matriarch: derive("villainess", { ...hair(SILVER), ...eyes(GREY_EYES), age: 1, cloth: "#4a2a5e", clothShade: "#2e183c", trim: "#d9bd7a", accent: "#c08aff", extras: ["choker"] }),
+  // men in suits
+  manager: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), outfit: "suit", cloth: "#7a2338", clothShade: "#531526", trim: "#e2b84a", accent: "#ff6b6b" }),
+  ceo: derive("duke", { ...hair(BLACK), ...eyes(GREY_EYES), outfit: "suit", cloth: "#27345a", clothShade: "#18203a", trim: "#b83a4a", accent: "#8fd6ff", extras: [] }),
+  butler: derive("duke", { ...hair(SILVER), ...eyes(GREY_EYES), outfit: "suit", cloth: "#24232e", clothShade: "#15141c", trim: "#8a8fa6", accent: "#d8dcec", extras: [] }),
+  lawyer: derive("knight", { ...hair(BROWN), ...eyes(BROWN_EYES), outfit: "suit", cloth: "#6a7088", clothShade: "#4a4f66", trim: "#2a3558", accent: "#b8c4e0" }),
+  boss: derive("knight", { ...hair(SILVER), ...eyes(BROWN_EYES), age: 1, outfit: "suit", cloth: "#3a3a46", clothShade: "#24242e", trim: "#c0392b", accent: "#ff8a5c" }),
+  // a senior doctor in a white coat
+  doctor: derive("prince", { extras: [], outfit: "suit", cloth: "#f6f8fc", clothShade: "#cfd6e6", trim: "#3f9c8a", accent: "#6fd0c0" }),
+  // a hospital janitor in a work shirt
+  janitor: derive("duke", { ...hair(BROWN), ...eyes(GOLD_EYES), outfit: "plain", cloth: "#7f9a90", clothShade: "#4f6a62", trim: "#d8dcec", accent: "#9be0c8", extras: [] }),
+  // the same man once he scrubs in
+  surgeon: derive("duke", { ...hair(BROWN), ...eyes(GOLD_EYES), outfit: "scrubs", cloth: "#5fae9c", clothShade: "#3f8272", trim: "#e9f6f7", accent: "#9be0c8", extras: [] }),
+  // a village girl dressed for sacrifice
+  bride: derive("heroine", { ...hair(SILVER), ...eyes(RED_EYES), back: "long", cloth: "#fbf7ee", clothShade: "#ddd3c0", trim: "#c0392b", accent: "#ff7a8a", extras: [] }),
 };
 
 export type CharState = {

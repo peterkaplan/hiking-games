@@ -2,6 +2,15 @@ import { EP01 } from "./ep01";
 import { EP01_SHORT } from "./ep01-short";
 import { VILLAINESS_EP01 } from "./villainess-ep01";
 
+import { T1_MAIDEN } from "./t1-maiden";
+import { T2_CLEANER } from "./t2-cleaner";
+import { T3_DIVORCE } from "./t3-divorce";
+import { T4_REBORN } from "./t4-reborn";
+import { T5_DEMON } from "./t5-demon";
+import { T6_JANITOR } from "./t6-janitor";
+import { T7_FUNERAL } from "./t7-funeral";
+import { T8_TIMER } from "./t8-timer";
+
 /**
  * Every script the tools can work on, by the name given in `EPISODE=name`
  * (`EPISODE=ep01-short npm run render`). Without a name the tools use ep01.
@@ -10,4 +19,12 @@ export const EPISODES: Record<string, string> = {
   ep01: EP01,
   "ep01-short": EP01_SHORT,
   "villainess-ep01": VILLAINESS_EP01,
+  "t1-maiden": T1_MAIDEN,
+  "t2-cleaner": T2_CLEANER,
+  "t3-divorce": T3_DIVORCE,
+  "t4-reborn": T4_REBORN,
+  "t5-demon": T5_DEMON,
+  "t6-janitor": T6_JANITOR,
+  "t7-funeral": T7_FUNERAL,
+  "t8-timer": T8_TIMER,
 };

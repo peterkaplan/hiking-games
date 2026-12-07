@@ -116,93 +116,56 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
 export const handsFor = (pose: string): [HandKind, HandKind] => HAND_OF[pose] ?? ["relaxed", "relaxed"];
 
 const drawHandShape = (ctx: Ctx2D, kind: HandKind, fill: string, line: string) => {
-  const piece = (pts: P[], shade = 0.07) => cel(ctx, pts, { fill, line, shade, weight: 1.5 });
-  const mark = (pts: P[]) => brush(ctx, pts, { w: [0.05, 0.035, 0], color: line, alpha: 0.8 });
-  if (kind === "open") {
-    // back of an open hand, fingers a little spread
-    const fingers: [number, number, number][] = [
-      [-0.2, -0.2, 0.42],
-      [-0.07, -0.07, 0.5],
-      [0.07, 0.06, 0.46],
-      [0.2, 0.2, 0.36],
-    ];
-    piece(capsule(0.16, 0.2, 0.95, 0.4, 0.105, 0.075));
-    for (const [y, ang, len] of fingers) {
-      piece(capsule(0.48, y, ang, len, 0.075, 0.055));
-    }
+  const piece = (pts: P[], shade = 0.06) => cel(ctx, pts, { fill, line, shade, weight: 1.4 });
+  const palm = (reach: number) =>
     piece(
       smooth(
         [
           [-0.06, -0.2],
-          [0.3, -0.29],
-          [0.52, -0.28],
-          [0.6, 0],
-          [0.54, 0.27],
-          [0.3, 0.3],
+          [0.28, -0.28],
+          [reach, -0.27],
+          [reach + 0.07, 0],
+          [reach, 0.25],
+          [0.28, 0.29],
           [-0.06, 0.2],
         ],
         6
       )
     );
+  if (kind === "open") {
+    // back of an open hand: four separate fingers fanned from the knuckles, thumb out to the side
+    const fingers: [number, number, number][] = [
+      [0.2, 0.22, 0.34],
+      [0.07, 0.07, 0.46],
+      [-0.07, -0.06, 0.5],
+      [-0.2, -0.2, 0.42],
+    ];
+    piece(capsule(0.16, 0.2, 0.95, 0.42, 0.105, 0.07));
+    for (const [y, ang, len] of fingers) {
+      piece(capsule(0.46, y, ang, len, 0.072, 0.052));
+    }
+    palm(0.5);
     return;
   }
   if (kind === "relaxed") {
-    piece(capsule(0.14, 0.14, 0.75, 0.4, 0.105, 0.07));
-    piece(
-      smooth(
-        [
-          [-0.06, -0.2],
-          [0.3, -0.27],
-          [0.62, -0.22],
-          [0.88, -0.1],
-          [1.0, 0.05],
-          [0.9, 0.17],
-          [0.62, 0.24],
-          [0.3, 0.27],
-          [-0.06, 0.2],
-        ],
-        6
-      )
-    );
-    mark([
-      [0.96, 0.0],
-      [0.78, -0.03],
-      [0.58, -0.02],
-    ]);
-    mark([
-      [0.92, 0.11],
-      [0.76, 0.1],
-      [0.6, 0.11],
-    ]);
+    // seen from the side: the fingers hang in a loose stagger, each one its own shape
+    piece(capsule(0.4, 0.15, 0.42, 0.3, 0.075, 0.055));
+    piece(capsule(0.44, 0.06, 0.3, 0.4, 0.08, 0.055));
+    piece(capsule(0.46, -0.04, 0.2, 0.47, 0.082, 0.056));
+    piece(capsule(0.46, -0.15, 0.1, 0.5, 0.085, 0.058));
+    palm(0.5);
+    piece(capsule(0.1, 0.13, 0.6, 0.36, 0.1, 0.068));
     return;
   }
-  // a fist, with the index out if pointing
+  // a fist: four knuckles along the front, the thumb folded across them
   if (kind === "point") {
-    piece(capsule(0.52, -0.19, -0.03, 0.62, 0.085, 0.06));
+    piece(capsule(0.5, -0.2, -0.03, 0.66, 0.082, 0.058));
   }
-  piece(
-    smooth(
-      [
-        [-0.06, -0.22],
-        [0.3, -0.3],
-        [0.58, -0.3],
-        [0.74, -0.17],
-        [0.77, 0.06],
-        [0.67, 0.27],
-        [0.3, 0.3],
-        [-0.06, 0.22],
-      ],
-      6
-    )
-  );
-  for (const y of [-0.1, 0.02, 0.14]) {
-    mark([
-      [0.75, y],
-      [0.62, y + 0.01],
-      [0.5, y],
-    ]);
+  for (const [k, y] of [0.17, 0.05, -0.07, -0.19].entries()) {
+    piece(capsule(0.46, y, 0.02 * (1 - k), kind === "point" && k === 3 ? 0 : 0.22, 0.08, 0.074));
   }
-  piece(capsule(0.16, 0.2, 0.12, 0.44, 0.1, 0.085));
+  palm(0.5);
+  piece(capsule(0.22, 0.2, -0.06, 0.4, 0.095, 0.08));
 };
 
 const drawHand = (ctx: Ctx2D, arm: Arm, side: number, kind: HandKind, size: number, fill: string, line: string) => {
@@ -223,59 +186,49 @@ const drawHand = (ctx: Ctx2D, arm: Arm, side: number, kind: HandKind, size: numb
   ctx.restore();
 };
 
-/** Two hands clasped in prayer, drawn as one shape where the wrists meet. */
+/** Two hands clasped in prayer: one wrapped over the other, every finger its own shape. */
 const drawClasp = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: string) => {
   const x = (sk.left.hand.x + sk.right.hand.x) / 2;
   const y = (sk.left.hand.y + sk.right.hand.y) / 2 - 0.1;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, size);
-  const piece = (pts: P[]) => cel(ctx, pts, { fill, line, shade: 0.08, weight: 1.5 });
-  // far hand behind, near hand wrapped over it
+  const piece = (pts: P[]) => cel(ctx, pts, { fill, line, shade: 0.06, weight: 1.4 });
+  // the far hand's back, behind
   piece(
     smooth(
       [
-        [0.1, 0.42],
-        [0.42, 0.2],
-        [0.46, -0.2],
-        [0.3, -0.5],
-        [0.05, -0.6],
-        [-0.1, -0.3],
-        [-0.1, 0.3],
+        [0.02, 0.42],
+        [0.4, 0.3],
+        [0.5, -0.1],
+        [0.36, -0.46],
+        [0.04, -0.52],
       ],
       6
     )
   );
+  // the near hand's back
   piece(
     smooth(
       [
-        [-0.42, 0.34],
-        [-0.5, 0.0],
-        [-0.42, -0.34],
-        [-0.16, -0.56],
-        [0.14, -0.5],
-        [0.3, -0.22],
-        [0.28, 0.14],
-        [0.1, 0.4],
-        [-0.2, 0.46],
+        [-0.5, 0.3],
+        [-0.56, -0.05],
+        [-0.44, -0.4],
+        [-0.14, -0.5],
+        [0.02, -0.2],
+        [0.0, 0.3],
+        [-0.22, 0.44],
       ],
       6
     )
   );
-  for (const k of [0, 1, 2, 3]) {
-    const fy = -0.36 + k * 0.17;
-    brush(
-      ctx,
-      [
-        [0.3 - k * 0.02, fy],
-        [0.08, fy + 0.04],
-        [-0.18, fy + 0.02],
-      ],
-      { w: [0.05, 0.04, 0], color: line, alpha: 0.85 }
-    );
+  // its fingers wrap over the far hand, top to bottom
+  for (const k of [3, 2, 1, 0]) {
+    piece(capsule(-0.16, -0.3 + k * 0.165, 0.1 - k * 0.04, 0.5 - Math.abs(k - 1.2) * 0.05, 0.08, 0.066));
   }
   // thumbs crossed on top
-  piece(capsule(-0.28, -0.42, -0.5, 0.36, 0.1, 0.075));
+  piece(capsule(0.2, -0.42, Math.PI - 0.5, 0.34, 0.09, 0.07));
+  piece(capsule(-0.3, -0.44, -0.4, 0.38, 0.095, 0.072));
   ctx.restore();
 };
 
@@ -353,13 +306,14 @@ const armArt = (arm: Arm, side: number, w: number, s: Sleeve): ArmArt => {
   const el = pt(arm.elbow);
   const ha = pt(arm.hand);
   const upperMid = mid(sh, el, 0.45);
-  const foreMid = mid(el, ha, 0.4);
-  const upper = tube([sh, upperMid, el], [w * k * 1.14, w * k * 1.04, w * k * 0.9], true, true);
-  let foreW = [w * 0.9, w * 0.86, w * 0.58];
+  const foreMid = mid(el, ha, 0.36);
+  // widest at the deltoid, narrow at the elbow, a swell below it, then down to the wrist
+  const upper = tube([sh, upperMid, el], [w * k * 1.28, w * k * 1.1, w * k * 0.82], true, true);
+  let foreW = [w * 0.8, w * 0.84, w * 0.5];
   if (s.kind === "long") {
-    foreW = [w * k * 0.9, w * k * 0.86, w * k * 0.68];
+    foreW = [w * k * 0.82, w * k * 0.88, w * k * 0.6];
   } else if (s.kind === "bell") {
-    foreW = [w * k * 0.92, w * k * 1.15, w * k * 1.55];
+    foreW = [w * k * 0.84, w * k * 1.12, w * k * 1.55];
   }
   const fore = tube([el, foreMid, ha], foreW, true, false);
   const sleeve =
@@ -668,32 +622,35 @@ const shirtCollar = (ctx: Ctx2D, sy: number, fill: string, spread: number) => {
 };
 
 /** A short cape over the shoulders: it hides the joints and gives the bust a silhouette. */
-const capelet = (ctx: Ctx2D, sk: Skeleton, fill: string, trim: string, drop: number) => {
+const capelet = (ctx: Ctx2D, sk: Skeleton, fill: string, trim: string, drop: number, lift: [number, number] = [0, 0]) => {
   const b = sk.build;
   const sy = b.shoulderY;
   const sw = b.shoulderW;
   const fx = (x: number) => x * FAR + TURN;
   const nearEdge = -sw - 0.46;
   const farEdge = fx(sw) + 0.44;
+  // an arm thrown up carries its side of the cape with it
+  const [upNear, upFar] = lift;
   const top: P[] = [
-    [nearEdge - 0.02, sy + drop * 0.72],
-    [nearEdge + 0.04, sy + 0.36],
+    [nearEdge - 0.02 - upNear * 0.3, sy + drop * 0.72 - upNear * drop * 0.6],
+    [nearEdge + 0.04 - upNear * 0.1, sy + 0.36 - upNear * 0.5],
     [-sw + 0.1, sy - 0.14],
     [-0.5, sy - 0.42],
     [TURN, sy - 0.5],
     [0.6 + TURN, sy - 0.42],
     [fx(sw) - 0.1, sy - 0.14],
-    [farEdge - 0.04, sy + 0.36],
-    [farEdge + 0.02, sy + drop * 0.72],
+    [farEdge - 0.04 + upFar * 0.1, sy + 0.36 - upFar * 0.5],
+    [farEdge + 0.02 + upFar * 0.3, sy + drop * 0.72 - upFar * drop * 0.6],
   ];
   // the lower edge hangs in soft points
   const count = 6;
   const lower: P[] = [];
   for (let i = 0; i <= count * 2; i += 1) {
     const k = i / (count * 2);
-    const x = farEdge + (nearEdge - farEdge) * k;
+    const x = farEdge + upFar * 0.3 + (nearEdge - upNear * 0.3 - farEdge - upFar * 0.3) * k;
     const sag = Math.sin(k * Math.PI) * 0.5;
-    lower.push([x, sy + drop * 0.78 + sag + (i % 2 === 0 ? 0.18 : 0)]);
+    const up = (upFar * (1 - k) ** 2 + upNear * k ** 2) * drop * 0.6;
+    lower.push([x, sy + drop * 0.78 + sag + (i % 2 === 0 ? 0.18 : 0) - up]);
   }
   const shape = [...smooth(top, 8), ...smooth(lower, 5).slice(1, -1)];
   // what it casts on the dress below
@@ -826,7 +783,7 @@ const belt = (ctx: Ctx2D, sk: Skeleton, fill: string, h: number, buckle: string 
   }
 };
 
-const dressCostume = (look: Look, sk: Skeleton, sway: number): Costume => {
+const dressCostume = (look: Look, sk: Skeleton, sway: number, lift: [number, number]): Costume => {
   const b = sk.build;
   const sy = b.shoulderY;
   const torso = torsoPts(sk, false, sy - 0.3);
@@ -862,7 +819,7 @@ const dressCostume = (look: Look, sk: Skeleton, sway: number): Costume => {
       }
     },
     over: (ctx) => {
-      capelet(ctx, sk, look.cloth, look.trim, 1.5);
+      capelet(ctx, sk, look.cloth, look.trim, 1.5, lift);
       highCollar(ctx, sy, false, look.cloth, look.trim);
       brooch(ctx, TURN + 0.02, sy + 0.36, 0.17, look.eye, look.trim);
     },
@@ -961,7 +918,7 @@ const uniformCostume = (look: Look, sk: Skeleton): Costume => {
   };
 };
 
-const coatCostume = (look: Look, sk: Skeleton, sway: number): Costume => {
+const coatCostume = (look: Look, sk: Skeleton, sway: number, lift: [number, number]): Costume => {
   const b = sk.build;
   const sy = b.shoulderY;
   const vestment = lum(look.cloth) > 0.6;
@@ -1019,7 +976,7 @@ const coatCostume = (look: Look, sk: Skeleton, sway: number): Costume => {
     },
     over: (ctx) => {
       if (vestment) {
-        capelet(ctx, sk, look.cloth, look.trim, 1.15);
+        capelet(ctx, sk, look.cloth, look.trim, 1.15, lift);
         highCollar(ctx, sy, true, look.cloth, look.trim);
         brooch(ctx, TURN + 0.02, sy + 0.32, 0.16, look.eye, look.trim);
       } else {
@@ -1239,16 +1196,16 @@ const plainCostume = (look: Look, sk: Skeleton, sway: number): Costume => {
   };
 };
 
-export const costumeFor = (look: Look, sk: Skeleton, sway: number): Costume => {
+export const costumeFor = (look: Look, sk: Skeleton, sway: number, lift: [number, number] = [0, 0]): Costume => {
   switch (look.outfit) {
     case "gown":
       return gownCostume(look, sk, sway);
     case "dress":
-      return dressCostume(look, sk, sway);
+      return dressCostume(look, sk, sway, lift);
     case "uniform":
       return uniformCostume(look, sk);
     case "coat":
-      return coatCostume(look, sk, sway);
+      return coatCostume(look, sk, sway, lift);
     case "suit":
       return suitCostume(look, sk);
     case "scrubs":
@@ -1277,7 +1234,9 @@ const crossesBody = (arm: Arm, sk: Skeleton) => Math.abs(arm.hand.x) < sk.build.
  * over the head afterwards: arms thrown up, hands at the face.
  */
 export const drawBody = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() => void) => {
-  const costume = costumeFor(look, sk, o.sway);
+  // how far each arm is thrown up, 0..1: near side, far side
+  const up = (arm: Arm) => Math.min(1, Math.max(0, (sk.build.shoulderY + 0.6 - arm.elbow.y) / 1.6));
+  const costume = costumeFor(look, sk, o.sway, [up(sk.left), up(sk.right)]);
   const s = sleeveOf(look);
   const [leadHand, rearHand] = handsFor(o.pose);
   const handOf = (arm: Arm): HandKind => {
