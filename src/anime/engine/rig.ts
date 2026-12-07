@@ -74,7 +74,7 @@ export type Skeleton = {
 };
 
 export const skeleton = (place: Placement, build: Build): Skeleton => {
-  const pose = POSES[place.subject.pose] ?? POSES.idle;
+  const pose = place.pose ?? POSES[place.subject.pose] ?? POSES.idle;
   const leadSide = place.turn >= 0 ? 1 : -1;
   const lead = pose?.lead ?? { upper: 0.1, lower: 0.05, short: 1 };
   const rear = pose?.rear ?? lead;

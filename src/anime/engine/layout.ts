@@ -1,4 +1,5 @@
 import type { Shot, Subject } from "./types";
+import type { PoseSpec } from "./vocab";
 import { clamp, easeOutExpo, lerp, noise, smooth } from "./util";
 
 /** Everything is drawn in a 1080 x 1920 space (9:16 Reels / TikTok). */
@@ -44,6 +45,8 @@ export type Placement = {
   u: number;
   /** -1 faces screen-left, +1 faces screen-right */
   turn: number;
+  /** the pose at this instant, when the figure is mid-gesture */
+  pose?: PoseSpec;
 };
 
 type Slot = { u: number; y: number; xs: number[] };

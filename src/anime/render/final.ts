@@ -1,3 +1,4 @@
+import { actAt, actPlace } from "../engine/acting";
 import { mouthAt } from "../engine/parse";
 import {
   applyCamera,
@@ -215,11 +216,14 @@ const drawCast = (
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.clearRect(0, 0, layer.width, layer.height);
     lctx.setTransform(base);
-    drawCharacter(lctx, place, lookFor(episode, place.subject.id), {
+    const act = actAt(shot, place.subject, localT);
+    // a loud syllable dips the head a little, so speech carries into the body
+    const spec = mouth ? { ...act.spec, tilt: (act.spec.tilt ?? 0) + mouth.open * 0.022 } : act.spec;
+    drawCharacter(lctx, actPlace(place, act), lookFor(episode, place.subject.id), {
       time: shot.fx.includes("freeze") ? shot.start : time,
       talking: speaking,
       ...(mouth ? { mouth } : {}),
-      spec: EXPRESSIONS[place.subject.expr] ?? (EXPRESSIONS.neutral as never),
+      spec,
       silhouette,
       seed: place.subject.id,
     });

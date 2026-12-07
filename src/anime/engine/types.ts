@@ -13,6 +13,9 @@ export type Subject = {
   id: string;
   expr: string;
   pose: string;
+  /** what the face and gesture change to partway through the shot: `sera(shock>cold)` */
+  expr2?: string;
+  pose2?: string;
   flags: string[];
 };
 

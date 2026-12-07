@@ -57,7 +57,15 @@ const parseSubject = (raw: string, src: number, ctx: Ctx): Subject | null => {
   const words = (m[2] ?? "").split(LIST_SPLIT_RE).filter(Boolean);
   for (const word of words) {
     const w = word.toLowerCase();
-    if (w in EXPRESSIONS) {
+    // `shock>cold` or `idle>point`: the second takes over partway through the shot
+    const [from = "", to = ""] = w.split(">");
+    if (to && from in EXPRESSIONS && to in EXPRESSIONS) {
+      subject.expr = from;
+      subject.expr2 = to;
+    } else if (to && from in POSES && to in POSES) {
+      subject.pose = from;
+      subject.pose2 = to;
+    } else if (w in EXPRESSIONS) {
       subject.expr = w;
     } else if (w in POSES) {
       subject.pose = w;

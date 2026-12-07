@@ -1,3 +1,4 @@
+import { actAt, actPlace } from "../engine/acting";
 import {
   applyCamera,
   BANNER,
@@ -426,7 +427,7 @@ export const drawWire = (
     drawCrowd(ctx, shot);
   }
   for (const place of places) {
-    drawMannequin(ctx, episode, place, shot);
+    drawMannequin(ctx, episode, actPlace(place, actAt(shot, place.subject, localT)), shot);
   }
   // the frame edge, so camera moves read on a still
   ctx.strokeStyle = RED;
