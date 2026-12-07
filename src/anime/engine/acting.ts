@@ -113,7 +113,9 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
   const strike = still ? 1 : easeOutBack(clamp((localT - 0.06) / 0.42));
   // ...unless a thing is in the hand: it was there before the cut, and must not jump up from the hip
   const holding = (subject.moves ?? []).some((move) => !move.verb.startsWith("takes-") && (move.verb.split("-").at(-1) ?? "") in PROPS);
-  let pose = subject.pose === "idle" || holding ? first : mixPose(rest, first, 0.35 + 0.65 * strike);
+  // ...and so must a gesture carried over from the shot before, written `raise@0`
+  const carried = poses[0]?.at === 0;
+  let pose = subject.pose === "idle" || holding || carried ? first : mixPose(rest, first, 0.35 + 0.65 * strike);
   let poseName = subject.pose;
   // a slap is a move, not a pose: wind up, then the arm whips across and the body follows
   let sinceStrike = subject.pose === "strike" && poses.length === 1 ? localT : -1;

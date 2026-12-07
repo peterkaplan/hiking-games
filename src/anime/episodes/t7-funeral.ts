@@ -231,7 +231,7 @@ SND: sting
 SND: drums
 RIN [a raw scream, running, nothing held back]: JULIAN!
 
-> doors | WS julian(cold, silhouette, front, bar>idle@1.5, @c, far) + rin(panic>shock, raise>shield@0.3, away, stagger@0.2, @l, near) | zoom-in | 2.4
+> doors | WS julian(cold, silhouette, front, bar>idle@1.5, @c, far) + rin(panic>shock, raise@0>shield@0.3, away, stagger@0.2, @l, near) | zoom-in | 2.4
 SND: creak
 SFX: CREAK...
 
