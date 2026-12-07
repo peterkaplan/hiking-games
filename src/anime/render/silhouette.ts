@@ -107,8 +107,30 @@ const trace = (ctx: Ctx2D, points: Pt[], x: number, top: number, h: number) => {
   ctx.fill();
 };
 
-/** The man, `h` pixels tall, standing with his feet at `feet` on the centre line `x`. */
-export const drawStandingMan = (ctx: Ctx2D, x: number, feet: number, h: number) => {
+/** Where each arm hangs from, and how far it swings out when both are thrown wide. */
+const SHOULDERS: Pt[] = [
+  [-0.124, 0.185],
+  [0.124, 0.185],
+];
+const WIDE = 1.2;
+
+/** An arm swung out from its shoulder by `angle` radians (positive is away from the body). */
+const swung = (points: Pt[], shoulder: Pt, angle: number): Pt[] => {
+  const turn = shoulder[0] < 0 ? angle : -angle;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  return points.map(([px, py]) => {
+    const dx = px - shoulder[0];
+    const dy = py - shoulder[1];
+    return [shoulder[0] + dx * cos - dy * sin, shoulder[1] + dx * sin + dy * cos] as const;
+  });
+};
+
+/**
+ * The man, `h` pixels tall, standing with his feet at `feet` on the centre line `x`.
+ * `spread` from 0 to 1 throws his arms out to the sides, as a man holding two doors open.
+ */
+export const drawStandingMan = (ctx: Ctx2D, x: number, feet: number, h: number, spread = 0) => {
   const top = feet - h;
   ctx.save();
   // one opaque shape: whatever fill the caller left behind must not show through where the pieces overlap
@@ -117,8 +139,9 @@ export const drawStandingMan = (ctx: Ctx2D, x: number, feet: number, h: number) 
   for (const leg of LEGS) {
     trace(ctx, leg, x, top, h);
   }
-  for (const arm of ARMS) {
-    trace(ctx, arm, x, top, h);
+  for (const [i, arm] of ARMS.entries()) {
+    const shoulder = SHOULDERS[i];
+    trace(ctx, shoulder && spread > 0 ? swung(arm, shoulder, spread * WIDE) : arm, x, top, h);
   }
   trace(ctx, COAT, x, top, h);
   // head, ears and hair

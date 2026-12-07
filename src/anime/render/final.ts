@@ -13,7 +13,7 @@ import {
 import { FEMALE, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
-import { fxTime, hash, rng } from "../engine/util";
+import { clamp, fxTime, hash, rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
@@ -654,7 +654,9 @@ const drawCast = (
     }
     if (silhouette && !cel && lookFor(episode, place.subject.id).male) {
       // against the light a man is one drawn shape, at a grown man's proportions; the rig's big head reads as a boy
-      drawStandingMan(lctx, place.x, place.y + place.u * 15.3, place.u * 17.4);
+      // ...whose arms follow the rig's when they are thrown wide
+      const spread = clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75);
+      drawStandingMan(lctx, place.x, place.y + place.u * 15.3, place.u * 17.4, spread);
     } else {
       drawCharacter(lctx, place, lookFor(episode, place.subject.id), {
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,

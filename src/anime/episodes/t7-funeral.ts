@@ -27,7 +27,7 @@
  *             and Madam, who thinks it is her son knocking, lets it slip to
  *             Crane: you swore he was dead. Crane hushes her, not in front of
  *             her, and both look round at Rin, who heard. THEREFORE Rin backs
- *             off with the phone at her ear: she is calling the police.
+ *             off dialling: she is calling the police, and never gets to.
  * ESCALATION  THEREFORE Madam orders the doors shut and Crane is seen to slam
  *             them and plant himself in front of them. THEREFORE he walks Rin
  *             down while she backs away: she wanted to see him, she will go
@@ -55,8 +55,8 @@
  *
  * Things in hands. The ring: clasped by Rin, torn off in the wide two-shot,
  * held up beside Madam's face. The paper: Crane walks in holding it out. The
- * phone: Rin pulls it out when it buzzes, hides it against her chest, puts it
- * to her ear, loses it to Crane, who reads it and lets it fall. A text is a
+ * phone: Rin pulls it out when it buzzes, hides it against her chest, dials
+ * on it, loses it to Crane, who reads it and lets it fall. A text is a
  * `SYSTEM:` window with a `From:` row, drawn as a thread on a handset; a
  * thread shot does not also carry the `phone` prop.
  *
@@ -107,7 +107,7 @@ MADAM [screaming it across the nave, grief curdled into hate]: You KILLED my son
 
 > funeral | WS | zoom-in | 2.2
 SND: bell
-TAG: Julian Vale. Her husband. A billionaire.
+TAG: Julian Vale. The dead man. A billionaire.
 
 > funeral | MS rin(shock>cry, idle>pray, left, ring, tremble)
 TAG: Rin. The waitress he married.
@@ -118,7 +118,7 @@ RIN [barely a whisper, stunned, close to tears]: I... I LOVED him. @1.57~0976755
 SND: gasp
 CROWD [a hiss of whispers behind gloved hands]: The WAITRESS? She married him for money. @2.56~249969982067530000000000089998775376406677654433000
 
-> funeral | WS madam(cold>angry@1.7, idle>reach@0.9, lunge@1.75, takes-ring@1.95) + rin(cry>shock@1.9, pray, recoil@1.95, loses-ring) | impact@1.95 | 2.9
+> funeral | WS madam(cold>angry@1.7, idle>reach@0.9, lunge@1.75, takes-ring@1.95) + rin(cry>shock@1.9, pray, cower@0.9, recoil@1.95, loses-ring) | impact@1.95 | 2.9
 MADAM [low and vicious, already reaching for her hand]: That RING belongs to a Vale. @1.65~068404989839898762007608776543000
 SFX: YANK!
 SND: shove
@@ -146,7 +146,8 @@ SND: heartbeat
 SND: gasp +1.6
 SYSTEM: From: Julian / Don't SIGN. / That is NOT me in there.
 
-> doors | WS julian(cold, silhouette, front, text, phone, cower@1.0) | ajar | 1.6
+> doors | WS julian(cold, silhouette, front, text, phone, cower@1.6) | ajar | 2.2
+SFX: TAP TAP TAP
 
 > funeral | CU rin(shock>cry@1.0>focus@2.1, left, tremble) | zoom-in | 2.8
 SND: buzz
@@ -183,9 +184,9 @@ MADAM [a strangled hiss, clawing at his sleeve, forgetting who is listening]: Cr
 > funeral | MS madam(panic>shock, cling>idle, far) + lawyer(panic>cold@0.3, reach>idle, far, left, turn) + rin(shock>focus, clutch, near, front, phone) | punch-in
 LAWYER [through his teeth, barely moving his lips, eyes sliding to the widow]: Not in front of HER.
 
-> funeral | MS rin(shock>focus, clutch>call@0.4, left, phone, back) | handheld, follow | 2.0
+> funeral | MS rin(shock>focus, clutch>text@0.4, left, phone, back) | handheld, follow | 2.0
 SND: drums
-RIN [voice shaking but loud, the phone already at her ear]: I'm calling the POLICE.
+RIN [voice shaking but loud, her thumb already on the screen]: I'm calling the POLICE.
 
 ## ESCALATION
 > funeral | MS madam(panic>cold, idle>point@0.5) | snap-zoom
@@ -195,13 +196,13 @@ MADAM [ice over the panic, a woman used to being obeyed]: Crane. The DOORS.
 SND: slam +0.35
 SFX: SLAM!
 
-> funeral | WS lawyer(cold>smirk>evil, idle>reach, advance, @l) + rin(focus>panic, call, phone, back, @c) | handheld
+> funeral | WS lawyer(cold>smirk>evil, idle>reach, advance, @l) + rin(focus>panic, text, phone, back, @c) | handheld
 SND: dread
 LAWYER [unhurried, almost kind, walking her down]: You wanted to SEE him?
 LAWYER [the same soft voice, dropping to a murmur]: You'll go IN with him.
 
 ## SNATCH
-> funeral | CU rin(panic>shock@0.2, call>text@0.4, left, phone, tremble) | shake | 1.2
+> funeral | CU rin(panic>shock@0.2, text, left, phone, tremble, hop@0.1) | shake | 1.2
 SND: buzz
 SFX: BZZT!
 
@@ -231,7 +232,7 @@ SND: sting
 SND: drums
 RIN [a raw scream, running, nothing held back]: JULIAN!
 
-> doors | WS julian(cold, silhouette, front, @c) + rin(panic>shock, away, back@1.0, @l) | zoom-in | 2.4
+> doors | WS julian(cold, silhouette, front, bar>idle@1.5, @c) + rin(panic>shock, away, stagger@0.2, @l) | zoom-in | 2.4
 SND: creak
 SFX: CREAK...
 
