@@ -111,7 +111,9 @@ const trace = (ctx: Ctx2D, points: Pt[], x: number, top: number, h: number) => {
 export const drawStandingMan = (ctx: Ctx2D, x: number, feet: number, h: number) => {
   const top = feet - h;
   ctx.save();
-  ctx.lineJoin = "round";
+  // one opaque shape: whatever fill the caller left behind must not show through where the pieces overlap
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#000000";
   for (const leg of LEGS) {
     trace(ctx, leg, x, top, h);
   }
