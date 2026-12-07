@@ -655,9 +655,30 @@ const drawSkirt = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number, o: SkirtO
 
 // ---------------------------------------------------------------- collars and trims
 
+/** Set while a figure is drawn from behind: the back of a dress has no brooch, and a collar there is a plain band. */
+let fromBehind = false;
+
 /** A stand-up collar open at the throat. */
 const highCollar = (ctx: Ctx2D, sy: number, male: boolean, fill: string, trim: string) => {
   const w = male ? 0.2 : 0.12;
+  if (fromBehind) {
+    const half = 0.36 + w;
+    cel(
+      ctx,
+      smooth(
+        [
+          [TURN - half, sy + 0.2],
+          [TURN - half + 0.04, sy - 0.4],
+          [TURN + half - 0.04, sy - 0.4],
+          [TURN + half, sy + 0.2],
+        ],
+        6
+      ),
+      { fill, shade: 0.08, weight: 1.1 }
+    );
+    seam(ctx, [[TURN - half + 0.06, sy - 0.32], [TURN + half - 0.06, sy - 0.32]], trim, 0.045);
+    return;
+  }
   for (const dir of [-1, 1]) {
     const x0 = TURN + dir * (0.34 + w) - (dir < 0 ? 0.05 : 0);
     const x1 = TURN + 0.04;
@@ -688,6 +709,9 @@ const highCollar = (ctx: Ctx2D, sy: number, male: boolean, fill: string, trim: s
 
 /** A shirt collar: two points folded down from the neck. */
 const shirtCollar = (ctx: Ctx2D, sy: number, fill: string, spread: number) => {
+  if (fromBehind) {
+    return;
+  }
   for (const dir of [-1, 1]) {
     cel(
       ctx,
@@ -757,6 +781,9 @@ const capelet = (ctx: Ctx2D, sk: Skeleton, fill: string, trim: string, drop: num
 };
 
 const brooch = (ctx: Ctx2D, x: number, y: number, r: number, gem: string, trim: string) => {
+  if (fromBehind) {
+    return;
+  }
   cel(ctx, circle(x, y, r, 14), { fill: trim, shade: r * 0.5, line: GOLD_DARK, weight: 0.9 });
   cel(ctx, circle(x, y, r * 0.62, 12), { fill: gem, shade: r * 0.35, weight: 0.6 });
   fillPts(ctx, circle(x + r * 0.18, y - r * 0.2, r * 0.18, 8), "rgba(255,255,255,0.9)");
@@ -1310,6 +1337,7 @@ const crossesBody = (arm: Arm, sk: Skeleton) => Math.abs(arm.hand.x) < sk.build.
 export const drawBody = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() => void) => {
   // how far each arm is thrown up, 0..1: near side, far side
   const up = (arm: Arm) => Math.min(1, Math.max(0, (sk.build.shoulderY + 0.6 - arm.elbow.y) / 1.6));
+  fromBehind = Boolean(o.back);
   const costume = costumeFor(look, sk, o.sway, [up(sk.left), up(sk.right)]);
   const s = sleeveOf(look);
   const [leadHand, rearHand] = handsFor(o.pose);

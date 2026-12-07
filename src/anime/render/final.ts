@@ -493,18 +493,12 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   lctx.clearRect(0, 0, layer.width, layer.height);
   lctx.setTransform(base);
   drawCrowd(lctx, shot, time, "front");
-  // a crowd running is a wall of dark shapes going one way: faces would only slow it down
+  // the front row are people, running or not: frightened faces carry a stampede, dark lumps do not
   const running = shot.subjects.some((s) => s.id === "crowd" && s.pose === "reach");
-  if (running) {
-    // below the shoulders the rush is one mass: slivers of wall between the bodies read as broken glass
-    lctx.fillStyle = "#000000";
-    lctx.fillRect(-600, 1390, W + 1200, H);
-  } else {
-    treatFigure(layer, time, moodOf(shot, time - shot.start));
-  }
+  treatFigure(layer, time, moodOf(shot, time - shot.start));
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.globalCompositeOperation = "source-atop";
-  lctx.fillStyle = running ? inkColor() : plateWash(moodOf(shot, time - shot.start));
+  lctx.fillStyle = plateWash(moodOf(shot, time - shot.start));
   lctx.fillRect(0, 0, layer.width, layer.height);
   lctx.globalCompositeOperation = "source-over";
   ctx.save();
@@ -521,8 +515,9 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
       const len = 260 + hash(seed) * 420;
       const y = 640 + hash(`${seed}y`) * 900;
       const x = ((hash(`${seed}x`) * (W + 900) - (time - shot.start) * (900 + hash(`${seed}v`) * 700)) % (W + 900)) + W;
-      ctx.globalAlpha = 0.5 + hash(`${seed}a`) * 0.4;
-      ctx.lineWidth = 5 + hash(`${seed}w`) * 7;
+      // thin, as pen strokes: a fat bar across a face reads as a redaction
+      ctx.globalAlpha = 0.45 + hash(`${seed}a`) * 0.35;
+      ctx.lineWidth = 2 + hash(`${seed}w`) * 3;
       ctx.beginPath();
       ctx.moveTo(((x % (W + 900)) + W + 900) % (W + 900) - 450, y);
       ctx.lineTo((((x % (W + 900)) + W + 900) % (W + 900)) - 450 + len, y);
@@ -530,6 +525,31 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
     }
     ctx.restore();
   }
+};
+
+/** Someone behind doors left ajar stands a little to one side of the gap, so a head and one shoulder show. */
+const peekOf = (shot: Shot, place: Placement) =>
+  shot.fx.includes("ajar") && place.subject.flags.includes("silhouette") ? -place.u * 0.55 : 0;
+
+/** Fingers curled round the edge of a door leaf: whoever is behind it is holding it. They let go when the figure ducks back. */
+const drawGrip = (ctx: Ctx2D, shot: Shot, place: Placement, edge: number, localT: number) => {
+  const ducks = (place.subject.moves ?? []).find((move) => move.verb === "cower");
+  const turn = ducks ? (ducks.at ?? shot.duration * 0.5) : Number.POSITIVE_INFINITY;
+  const held = 1 - clamp((localT - turn) / 0.18);
+  if (held <= 0) {
+    return;
+  }
+  const u = place.u;
+  ctx.save();
+  ctx.fillStyle = "#0a0614";
+  for (let i = 0; i < 4; i += 1) {
+    const y = place.y + u * (5.1 + i * 0.3);
+    const reach = u * (0.5 - Math.abs(i - 1.2) * 0.07) * held;
+    ctx.beginPath();
+    ctx.roundRect(edge - u * 0.08, y, reach + u * 0.08, u * 0.22, u * 0.11);
+    ctx.fill();
+  }
+  ctx.restore();
 };
 
 /** Ink streaks behind a body that is moving fast: where it has just been. */
@@ -656,13 +676,13 @@ const drawCast = (
       // against the light a man is one drawn shape, at a grown man's proportions; the rig's big head reads as a boy
       // ...whose arms follow the rig's when they are thrown wide
       const spread = clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75);
-      drawStandingMan(lctx, place.x, place.y + place.u * 15.3, place.u * 17.4, spread);
+      drawStandingMan(lctx, place.x + peekOf(shot, place), place.y + place.u * 15.3, place.u * 17.4, spread);
     } else {
       drawCharacter(lctx, place, lookFor(episode, place.subject.id), {
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
         kick: place.kick,
         pose: act.poseName,
-        back: place.away,
+        back: place.away || past,
         talking: speaking,
         ...(mouth ? { mouth } : {}),
         spec,
@@ -682,11 +702,8 @@ const drawCast = (
       lctx.fill();
       lctx.strokeStyle = look.hairLight;
       lctx.lineCap = "round";
-      for (const [r, w, span] of [
-        [0.78, 0.06, 0.26],
-        [0.6, 0.045, 0.2],
-        [0.42, 0.035, 0.14],
-      ] as const) {
+      // one band of light: stacked arcs read as a signal icon
+      for (const [r, w, span] of [[0.8, 0.07, 0.3]] as const) {
         const from = toCentre < 0 ? Math.PI * 1.12 : Math.PI * (1.88 - span);
         lctx.lineWidth = place.u * w;
         lctx.beginPath();
@@ -730,6 +747,14 @@ const drawCast = (
       lctx.fillStyle = plateWash(moodOf(shot, localT));
       lctx.fillRect(0, 0, layer.width, layer.height);
       lctx.globalAlpha = 1;
+      lctx.globalCompositeOperation = "source-over";
+    }
+    if (place.away && shot.location === "doors" && !cel) {
+      // with their back to us and the light coming through the doors, a figure is most of the way to a cut-out
+      const open = clamp(doorGap(shot, localT) / 280);
+      lctx.globalCompositeOperation = "source-atop";
+      lctx.fillStyle = `rgba(14,8,28,${(0.22 + 0.5 * open).toFixed(3)})`;
+      lctx.fillRect(0, 0, layer.width, layer.height);
       lctx.globalCompositeOperation = "source-over";
     }
     if (past) {
@@ -809,6 +834,9 @@ const drawCast = (
       ctx.drawImage(layer, 0, 0);
     }
     ctx.restore();
+    if (gap !== null && shot.fx.includes("ajar")) {
+      drawGrip(ctx, shot, place, W / 2 + gap, localT);
+    }
   }
   // what the hands hold goes on top of the hands, printed in the same inks
   const held = propsAt(shot, drawnT, places, (id) => (lookFor(episode, id).male ? MALE : FEMALE));
@@ -825,7 +853,8 @@ const drawCast = (
     const dark = prop.holder.subject.flags.includes("silhouette");
     behind = behind || dark;
     // a drawn silhouette has no rig hand: the thing is held at the chest, on the centre line
-    drawProp(lctx, dark ? { ...prop, x: prop.holder.x + prop.u * 0.1, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : prop, time);
+    const at = prop.holder.x + peekOf(shot, prop.holder) + prop.u * 0.1;
+    drawProp(lctx, dark ? { ...prop, x: at, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : prop, time);
   }
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!cel) {

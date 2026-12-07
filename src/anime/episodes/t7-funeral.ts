@@ -191,7 +191,7 @@ RIN [voice shaking but loud, her thumb already on the screen]: I'm calling the P
 > funeral | MS madam(panic>cold, idle>point@0.5) | snap-zoom
 MADAM [ice over the panic, a woman used to being obeyed]: Crane. The DOORS.
 
-> doors | WS lawyer(cold>smirk, bar, away, front, turn@1.0) | shut@0.35, shake@0.35 | 2.0
+> doors | WS lawyer(cold>smirk, bar>hips@1.25, away, front, turn@1.0) | shut@0.35, shake@0.35 | 2.0
 SND: slam +0.35
 SFX: SLAM!
 

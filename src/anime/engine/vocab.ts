@@ -225,11 +225,12 @@ export const POSES: Record<string, PoseSpec> = {
   // holding something out at arm's length to the other
   offer: { lead: arm(62, 92), rear: arm(8, 10), lean: 0.04 },
   // a hand shot out at chest height for what the other is holding there
-  grab: { lead: arm(80, 94), rear: arm(8, 12), lean: 0.1 },
+  grab: { lead: arm(68, 100, 0.92), rear: arm(8, 12), lean: 0.12 },
   // both hands flat against something heavy in front: a lid, a person
   push: { lead: arm(46, 96, 0.6), rear: arm(-62, -98), lean: 0.14 },
   // arms spread wide across a doorway: nobody passes. From behind (`away`) it is a man holding two doors shut
-  bar: { lead: arm(64, 84), rear: arm(56, 80) },
+  // the forearms are foreshortened: the hands are planted on the doors, not flung out in a T
+  bar: { lead: arm(54, 80, 0.7), rear: arm(48, 76, 0.7) },
   // one hand closed over something at the chest
   clutch: { lead: arm(26, -112, 0.8), rear: arm(10, 16), lean: -0.02 },
   // both arms thrown up in front of the face

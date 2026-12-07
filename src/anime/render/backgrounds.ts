@@ -313,8 +313,8 @@ const doorSwing = (shot: Shot, localT: number) => {
     return 0;
   }
   if (shot.fx.includes("ajar")) {
-    // open a hand's width, and it moves: someone is behind it
-    return 0.028 + Math.sin(localT * 2.1) * 0.006;
+    // open far enough to show a head and a shoulder, and it moves: someone is behind it
+    return 0.064 + Math.sin(localT * 2.1) * 0.006;
   }
   // whoever has their back to the lens, or is seen past in the foreground, is on this side of them
   const inside = (subject: Shot["subjects"][number]) =>
@@ -1539,7 +1539,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
             ? // a runner's face is all fright: brows up and in, eyes wide, mouth open
               { ...spec, brow: -0.9, browUp: 0.6, open: 1.3, mouth: "grit", sweat: true, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 + 0.1 }
             : { ...spec, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 },
-          silhouette: (back || running) && part !== "all",
+          silhouette: back && part !== "all",
           seed,
         }
       );

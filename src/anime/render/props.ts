@@ -65,16 +65,16 @@ const glint = (ctx: Ctx2D, x: number, y: number, r: number) => {
 };
 
 const ring = (ctx: Ctx2D, _prop: PropAt, time: number) => {
-  // drawn well over life size: a ring at its true size is a dot
-  ctx.scale(1.5, 1.5);
-  // the band: one fat hoop of light metal with the ink line outside and in
+  // drawn over life size, but no bigger than the fingers that hold it: the glint is what finds the eye
+  ctx.scale(1.05, 1.05);
+  // the band: a slim hoop of light metal with the ink line outside and in
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 0.19;
+  ctx.lineWidth = 0.13;
   ctx.beginPath();
-  ctx.ellipse(0, 0.08, 0.21, 0.23, 0, 0, TAU);
+  ctx.ellipse(0, 0.08, 0.2, 0.22, 0, 0, TAU);
   ctx.stroke();
   ctx.strokeStyle = GOLD;
-  ctx.lineWidth = 0.11;
+  ctx.lineWidth = 0.07;
   ctx.stroke();
   // the stone, in its claws
   ctx.beginPath();
@@ -89,7 +89,7 @@ const ring = (ctx: Ctx2D, _prop: PropAt, time: number) => {
   ctx.strokeStyle = INK;
   ctx.lineWidth = 0.04;
   ctx.stroke();
-  glint(ctx, 0.2, -0.44, 0.22 + 0.07 * Math.sin(time * 9));
+  glint(ctx, 0.2, -0.44, 0.3 + 0.09 * Math.sin(time * 9));
 };
 
 const paper = (ctx: Ctx2D) => {
