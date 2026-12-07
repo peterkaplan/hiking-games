@@ -318,6 +318,31 @@ export const SHEETS: Record<string, Sheet> = {
 
 const S: P = [0.05, -1.64];
 
+/**
+ * The men's eyes were traced narrow, which reads cold and old at phone size.
+ * Open them: the upper lid and its crease lift, the lower lid drops a little,
+ * and the iris grows to fill the taller opening.
+ */
+const openEye = (eye: SheetEye, lid: number): SheetEye => {
+  const lift = (pts: P[], f: number): P[] => pts.map(([x, y]) => [x, y * f - (f - 1) * 0.03]);
+  return {
+    ...eye,
+    upper: lift(eye.upper, lid),
+    crease: lift(eye.crease, lid),
+    lower: lift(eye.lower, 1.2),
+    lowerLine: lift(eye.lowerLine, 1.2),
+    rx: eye.rx * 1.12,
+    ry: eye.ry * 1.5,
+  };
+};
+for (const name of ["duke", "prince"]) {
+  const sheet = SHEETS[name];
+  if (sheet) {
+    sheet.near = openEye(sheet.near, 1.9);
+    sheet.far = openEye(sheet.far, 1.9);
+  }
+}
+
 // a straight fringe cut level above the eyes, with side locks cut at the jaw
 SHEETS.straight = {
   near: SHEETS.heroine?.near as SheetEye,
