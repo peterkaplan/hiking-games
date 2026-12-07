@@ -6,23 +6,30 @@ export const W = 1080;
 export const H = 1920;
 
 /**
- * What Instagram Reels lays over a 1080 x 1920 video on a phone, measured off a
- * screenshot of the posted episode. The app also scales the video up to fill a
+ * What each app lays over a 1080 x 1920 video on a phone, measured off
+ * screenshots of the posted episode. Both also scale the video up to fill a
  * taller screen, cropping a strip off each side.
  */
-export const REELS = {
-  /** status bar and the "Reels / Friends" tabs */
-  tabs: 232,
+export type Overlay = {
+  name: string;
+  /** status bar and the app's own controls along the top */
+  top: number;
   /** cropped away on each side of a tall phone */
-  crop: 54,
+  crop: number;
   /** like, comment, share: the button column down the right */
-  rail: { x: 916, top: 1270, bottom: 1830 },
-  /** account name, caption and the audio tile */
-  caption: 1630,
-} as const;
+  rail: { x: number; top: number; bottom: number };
+  /** account name, caption and whatever sits under them */
+  caption: number;
+};
 
-/** Text keeps inside these margins, clear of all of it. */
-export const SAFE = { top: 244, bottom: 400, left: 92, right: 172 };
+export const OVERLAYS: Overlay[] = [
+  { name: "REELS", top: 232, crop: 54, rail: { x: 916, top: 1270, bottom: 1830 }, caption: 1630 },
+  // Shorts stacks five labelled buttons, so its column starts higher and is wider
+  { name: "SHORTS", top: 226, crop: 54, rail: { x: 888, top: 1130, bottom: 1890 }, caption: 1560 },
+];
+
+/** Text keeps inside these margins, clear of every app's controls. */
+export const SAFE = { top: 244, bottom: 400, left: 92, right: 198 };
 
 /** The pinned banner sits right under the app's tabs; faces and captions start below it. */
 export const BANNER = { top: SAFE.top, height: 168 };

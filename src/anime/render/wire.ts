@@ -5,8 +5,8 @@ import {
   cameraAt,
   H,
   type Placement,
+  OVERLAYS,
   placeSubjects,
-  REELS,
   SAFE,
   W,
 } from "../engine/layout";
@@ -326,24 +326,27 @@ const drawBannerBlock = (ctx: Ctx2D, episode: Episode) => {
   ctx.restore();
 };
 
-const hatch = (ctx: Ctx2D, x: number, y: number, w: number, h: number, label: string) => {
+// one colour per app: Reels red, Shorts blue
+const OVERLAY_TINTS = ["216,67,59", "38,110,200"];
+
+const hatch = (ctx: Ctx2D, tint: string, x: number, y: number, w: number, h: number, label: string, row: number) => {
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
-  ctx.fillStyle = "rgba(216,67,59,0.16)";
+  ctx.fillStyle = `rgba(${tint},0.14)`;
   ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = "rgba(216,67,59,0.4)";
+  ctx.strokeStyle = `rgba(${tint},0.4)`;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  for (let d = -h; d < w; d += 26) {
+  for (let d = -h + row * 13; d < w; d += 26) {
     ctx.moveTo(x + d, y + h);
     ctx.lineTo(x + d + h, y);
   }
   ctx.stroke();
   ctx.restore();
   ctx.save();
-  ctx.strokeStyle = "rgba(216,67,59,0.85)";
+  ctx.strokeStyle = `rgba(${tint},0.85)`;
   ctx.lineWidth = 3;
   ctx.strokeRect(x, y, w, h);
   if (label) {
@@ -351,15 +354,15 @@ const hatch = (ctx: Ctx2D, x: number, y: number, w: number, h: number, label: st
     ctx.textAlign = "left";
     const tw = ctx.measureText(label).width + 20;
     const lx = Math.min(x + 8, W - tw - 8);
-    ctx.fillStyle = "rgba(216,67,59,0.92)";
-    ctx.fillRect(lx, y + h - 42, tw, 34);
+    ctx.fillStyle = `rgba(${tint},0.92)`;
+    ctx.fillRect(lx, y + h - 42 - row * 38, tw, 34);
     ctx.fillStyle = "#fff";
-    ctx.fillText(label, lx + 10, y + h - 17);
+    ctx.fillText(label, lx + 10, y + h - 17 - row * 38);
   }
   ctx.restore();
 };
 
-/** Block out everything the Reels app lays over the video, and the area left for us. */
+/** Block out everything Reels and Shorts lay over the video, and the area left for us. */
 export const drawGuides = (
   ctx: Ctx2D,
   episode: Episode,
@@ -367,11 +370,14 @@ export const drawGuides = (
   t: number
 ) => {
   ctx.save();
-  hatch(ctx, 0, 0, W, REELS.tabs, "REELS TABS + STATUS BAR");
-  hatch(ctx, REELS.rail.x, REELS.rail.top, W - REELS.rail.x, REELS.rail.bottom - REELS.rail.top, "BUTTONS");
-  hatch(ctx, 0, REELS.caption, W, H - REELS.caption, "ACCOUNT + CAPTION");
-  hatch(ctx, 0, REELS.tabs, REELS.crop, REELS.caption - REELS.tabs, "");
-  hatch(ctx, W - REELS.crop, REELS.tabs, REELS.crop, REELS.rail.top - REELS.tabs, "");
+  for (const [i, app] of OVERLAYS.entries()) {
+    const tint = OVERLAY_TINTS[i % OVERLAY_TINTS.length] ?? "216,67,59";
+    hatch(ctx, tint, 0, 0, W, app.top, `${app.name} TOP BAR`, i);
+    hatch(ctx, tint, app.rail.x, app.rail.top, W - app.rail.x, app.rail.bottom - app.rail.top, `${app.name} BUTTONS`, i);
+    hatch(ctx, tint, 0, app.caption, W, H - app.caption, `${app.name} ACCOUNT + CAPTION`, i);
+    hatch(ctx, tint, 0, app.top, app.crop, app.caption - app.top, "", i);
+    hatch(ctx, tint, W - app.crop, app.top, app.crop, app.rail.top - app.top, "", i);
+  }
   // what is left for lettering
   ctx.strokeStyle = "rgba(38,51,92,0.8)";
   ctx.lineWidth = 3;
