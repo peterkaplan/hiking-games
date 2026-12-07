@@ -34,17 +34,17 @@
  *             with him. THEREFORE she no longer hides anything from the
  *             widow and turns on Crane by name: she paid him to kill her son,
  *             and he is to finish it. THEREFORE Crane goes to the coffin:
- *             forget noon, it goes in the furnace now.
- * SNATCH      BUT her phone buzzes a second time, in front of them, and Crane
- *             takes it out of her hand.
+ *             forget noon, it burns now, and the widow goes in with it.
+ * SNATCH      BUT as he comes for her the phone buzzes a second time, in front
+ *             of them, and Crane takes it out of her hand.
  * EXPOSED     THEREFORE he and Madam see the new text: don't let them burn
  *             it, I'm outside. THEREFORE the villains learn what Rin knew and
  *             more: Julian is not in the box, he is at the door, and they do
  *             not know who they put in it.
  * CLIFFHANGER It knocks again. Rin is left with the consequence: the man she
- *             wanted to see must not walk in, because his killers are waiting
- *             for him. BUT the doors creak open on a man's shape against the
- *             light. The card promises what comes next and asks who climbs
+ *             wanted to see must not walk in, because the two people in the
+ *             room want him dead. BUT the doors creak open on a man's shape
+ *             against the light (a long coat, no face, his shadow down the floor). The card promises what comes next and asks who climbs
  *             out of the coffin.
  *
  * What each of them knows: Rin has the first text and was told to trust
@@ -77,7 +77,7 @@ STYLE: print
 CAST rin = Rin, widow
 CAST madam = Madam Vale, matriarch
 CAST lawyer = Mr Crane, lawyer
-CAST julian = Julian, lawyer
+CAST julian = Julian, duke
 
 ## HOOK
 > funeral | MS madam(angry, strike) + rin(shock) | impact, shake | 1.1
@@ -168,15 +168,15 @@ SFX: SLAM!
 
 > funeral | CU madam(shock>cold) | zoom-in
 SND: drums
-MADAM [ice cold now the witnesses are gone, not a tear left]: He cut us OFF for HER... now she dies WITH him.
+MADAM [ice cold now the witnesses are gone, not a tear left]: No WITNESSES now. He cut us OFF for HER... she dies WITH him.
 
 > funeral | MS madam(angry, far) + lawyer(cold>shock, far, left) + rin(focus>shock, near, front) | rumble
 SND: dread
 MADAM [a furious hiss, past caring that the widow can hear]: Crane! I PAID you to KILL my son... now FINISH him!
 
-> coffin | MS lawyer(shock>cold, idle>reach) | 2.7
+> coffin | MS lawyer(shock>cold, idle>reach) | 3.4
 SND: knock
-LAWYER [calm again, the calm of a man with a plan]: Forget noon... it goes in the FURNACE. Now.
+LAWYER [calm again, the calm of a man with a plan]: Forget noon... the coffin BURNS now. And she goes IN with it.
 
 ## SNATCH
 > funeral | WS lawyer(cold>smirk, idle>reach) + rin(focus>shock) | shake | 4.2
@@ -187,7 +187,7 @@ SFX: SNATCH!
 SND: thump
 
 ## EXPOSED
-> funeral | MS madam(angry>shock) + lawyer(smirk>shock) | | 3.0
+> funeral | MS madam(angry>shock) + lawyer(smirk>shock) | | 3.4
 SND: heartbeat
 SYSTEM: From: Julian / Don't let them BURN it. / I'm OUTSIDE.
 
@@ -199,12 +199,12 @@ LAWYER [the smirk gone, staring at her phone, barely breathing]: He's OUTSIDE?..
 SND: knock
 SFX: KNOCK... KNOCK...
 
-> funeral | CU rin(panic>shock, left) | impact, zoom-in
+> funeral | CU rin(shock>panic, right) | impact, zoom-in
 SND: sting
-RIN (thought) [inner voice, the floor gone from under her]: Julian... don't come IN. They're WAITING for you.
+RIN (thought) [inner voice, the floor gone from under her]: Julian... don't come IN. They want you DEAD.
 
-> doors | WS julian(cold, silhouette, front) | zoom-in | 2.0
-SND: knock
+> doors | WS julian(cold, silhouette, front, far) | zoom-in | 2.4
+SND: creak
 SFX: CREAK...
 
 > black | end | 2.4

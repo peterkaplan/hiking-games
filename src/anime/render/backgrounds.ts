@@ -299,6 +299,27 @@ const truck = (ctx: Ctx2D, p: number, time: number) => {
   }
 };
 
+/** The great doors: the arch they hang in, and how far each leaf has swung. */
+const DOOR = { left: 190, right: W - 190, top: 330, floor: 1420 };
+const doorOpen = (swing: number) => easeOutCubic(clamp(swing * 1.6));
+
+/** `shut` slams them in the first third of a second; a silhouette waits while they open; anyone else finds them open. */
+const doorSwing = (shot: Shot, localT: number) => {
+  if (shot.fx.includes("shut")) {
+    return (1 - clamp(localT / 0.3)) * 0.6;
+  }
+  const waiting = shot.subjects.length > 0 && shot.subjects.every((subject) => subject.flags.includes("silhouette"));
+  // they creak open over the first 1.4 s, slow to start, so the sound word has gone before whoever waits is seen whole
+  return waiting ? clamp(localT / 1.4) ** 1.6 * 0.625 : 1;
+};
+
+/** Half the width of the gap between the leaves, in set pixels: what of a figure in the doorway can be seen. */
+export const doorGap = (shot: Shot, localT: number) =>
+  ((DOOR.right - DOOR.left) / 2) * 0.8 * doorOpen(doorSwing(shot, localT));
+
+/** Where the doors' floor line is, for a shadow thrown through them. */
+export const DOOR_FLOOR = DOOR.floor;
+
 const doors = (ctx: Ctx2D, p: number, time: number) => {
   fillAll(
     ctx,
@@ -308,11 +329,8 @@ const doors = (ctx: Ctx2D, p: number, time: number) => {
       [1, "#150b24"],
     ])
   );
-  const open = easeOutCubic(clamp(p * 1.6));
-  const left = 190;
-  const right = W - 190;
-  const top = 330;
-  const floor = 1420;
+  const open = doorOpen(p);
+  const { left, right, top, floor } = DOOR;
   // light pouring through
   const lg = ctx.createLinearGradient(0, top, 0, floor);
   lg.addColorStop(0, "#ffffff");
@@ -327,22 +345,37 @@ const doors = (ctx: Ctx2D, p: number, time: number) => {
   ctx.fill();
   ctx.save();
   ctx.clip();
-  // leaves slide apart
+  // each leaf swings on its jamb: open, it is seen nearly edge-on and still stands in the arch
   const leaf = (right - left) / 2;
   for (const side of [-1, 1]) {
-    const x = side < 0 ? left - open * leaf : W / 2 + open * leaf;
-    const g = ctx.createLinearGradient(x, 0, x + leaf, 0);
+    const wide = leaf * (1 - open * 0.8);
+    const x = side < 0 ? left : right - wide;
+    const g = ctx.createLinearGradient(x, 0, x + wide, 0);
     g.addColorStop(0, "#5a2a1c");
     g.addColorStop(0.5, "#8a4a2a");
     g.addColorStop(1, "#4a2016");
     ctx.fillStyle = g;
-    ctx.fillRect(x, top - 200, leaf, floor - top + 200);
+    ctx.fillRect(x, top - 200, wide, floor - top + 200);
+    const inset = 40 * (wide / leaf);
     ctx.strokeStyle = "#e5b84a";
     ctx.lineWidth = 10;
-    ctx.strokeRect(x + 40, top + 60, leaf - 80, 420);
-    ctx.strokeRect(x + 40, top + 540, leaf - 80, 470);
+    ctx.strokeRect(x + inset, top + 60, wide - inset * 2, 420);
+    ctx.strokeRect(x + inset, top + 540, wide - inset * 2, 470);
+    // the meeting edge and its handle
+    const edge = side < 0 ? x + wide : x;
+    ctx.fillStyle = "#2a100c";
+    ctx.fillRect(edge - 5, top - 200, 10, floor - top + 200);
+    ctx.fillStyle = "#e9c877";
+    ctx.beginPath();
+    ctx.ellipse(edge + side * 34 * (wide / leaf), top + 520, 15 * (wide / leaf) + 3, 44, 0, 0, TAU);
+    ctx.fill();
   }
   ctx.restore();
+  // the floor the doors stand on
+  ctx.fillStyle = "rgba(233,200,119,0.16)";
+  ctx.fillRect(0, floor, W, Y1 - floor);
+  ctx.fillStyle = "#e9c877";
+  ctx.fillRect(0, floor - 5, W, 10);
   // frame
   ctx.strokeStyle = "#e9c877";
   ctx.lineWidth = 26;
@@ -368,10 +401,11 @@ const doors = (ctx: Ctx2D, p: number, time: number) => {
     }
     ctx.restore();
     ctx.beginPath();
-    ctx.moveTo(W / 2 - open * leaf, floor);
-    ctx.lineTo(W / 2 + open * leaf, floor);
-    ctx.lineTo(W / 2 + open * leaf * 2.6, Y1);
-    ctx.lineTo(W / 2 - open * leaf * 2.6, Y1);
+    const gap = open * leaf * 0.8;
+    ctx.moveTo(W / 2 - gap, floor);
+    ctx.lineTo(W / 2 + gap, floor);
+    ctx.lineTo(W / 2 + gap * 2.6, Y1);
+    ctx.lineTo(W / 2 - gap * 2.6, Y1);
     ctx.closePath();
     ctx.fillStyle = "rgba(200,232,255,0.4)";
     ctx.fill();
@@ -1321,16 +1355,9 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
     case "truck":
       truck(ctx, p, time);
       break;
-    case "doors": {
-      // `shut` slams them in the first third of a second; a silhouette waits while they open; anyone else finds them open
-      const waiting = shot.subjects.every((subject) => subject.flags.includes("silhouette"));
-      let swing = waiting ? p : 1;
-      if (shot.fx.includes("shut")) {
-        swing = (1 - clamp(localT / 0.3)) * 0.6;
-      }
-      doors(ctx, swing, time);
+    case "doors":
+      doors(ctx, doorSwing(shot, localT), time);
       break;
-    }
     case "void":
       voidSpace(ctx, time);
       break;

@@ -14,7 +14,7 @@ import {
 import type { Episode, Shot } from "../engine/types";
 import { hash, rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
-import { drawBackground, drawCrowd } from "./backgrounds";
+import { DOOR_FLOOR, doorGap, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { drawCharacter } from "./character";
@@ -566,6 +566,32 @@ const drawCast = (
     // a foreground figure is someone the shot is seen past: their back, in the dress they wear
     const past = place.subject.flags.includes("fg");
     const silhouette = place.subject.flags.includes("silhouette");
+    // someone waiting in the doorway is seen only through the gap between the leaves
+    const gap = silhouette && shot.location === "doors" ? doorGap(shot, localT) : null;
+    if (silhouette && !cel) {
+      // lit from behind, the figure throws its shadow down the floor towards the lens
+      const feet = place.y + place.u * 15.2;
+      const drop = H + 40 - DOOR_FLOOR;
+      ctx.save();
+      if (gap !== null) {
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - gap, DOOR_FLOOR);
+        ctx.lineTo(W / 2 + gap, DOOR_FLOOR);
+        ctx.lineTo(W / 2 + gap * 2.6, DOOR_FLOOR + drop * 1.4);
+        ctx.lineTo(W / 2 - gap * 2.6, DOOR_FLOOR + drop * 1.4);
+        ctx.closePath();
+        ctx.clip();
+      }
+      ctx.fillStyle = "rgba(14,8,26,0.78)";
+      ctx.beginPath();
+      ctx.moveTo(place.x - place.u * 1.9, feet);
+      ctx.lineTo(place.x + place.u * 1.9, feet);
+      ctx.lineTo(place.x + place.u * 5.4, H + 40);
+      ctx.lineTo(place.x - place.u * 5.4, H + 40);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
     if (!(isLying(place) || silhouette || armsOnly || past)) {
       // a contact shadow pins the figure to the floor
       const feet = place.y + place.u * (lookFor(episode, place.subject.id).male ? 15.4 : 14.4);
@@ -679,7 +705,7 @@ const drawCast = (
       const reach = Math.min(place.u * 0.05, 5) * pixel;
       lightEdge(layer, light.rim, side * reach, -reach * 1.3);
     }
-    if (silhouette) {
+    if (silhouette && cel) {
       // two cold points of light where the eyes are
       const look = lookFor(episode, place.subject.id);
       lctx.setTransform(base);
@@ -707,6 +733,11 @@ const drawCast = (
       lctx.setTransform(1, 0, 0, 1, 0, 0);
     }
     ctx.save();
+    if (gap !== null) {
+      ctx.beginPath();
+      ctx.rect(W / 2 - gap, -400, gap * 2, H + 800);
+      ctx.clip();
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!(cel || silhouette)) {
       stamp(ctx, layer);
@@ -715,7 +746,8 @@ const drawCast = (
     }
     // the set's light wraps the figure, then a dark contour cuts it out of the set
     ctx.shadowColor = light.rim;
-    ctx.shadowBlur = (silhouette ? 60 : 3.5) * pixel;
+    // a printed silhouette is a cut-out against the light: no halo
+    ctx.shadowBlur = (silhouette && cel ? 60 : 3.5) * pixel;
     ctx.drawImage(layer, 0, 0);
     if (!silhouette) {
       ctx.shadowColor = "rgba(58,30,52,0.95)";
