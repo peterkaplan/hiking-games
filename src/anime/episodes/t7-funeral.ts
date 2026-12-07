@@ -122,7 +122,7 @@ SYSTEM: From: Julian / Sign NOTHING. Trust NOBODY. / I'm NOT in the coffin.
 > funeral | WS | zoom-in | 1.3
 SND: heartbeat
 
-> funeral | CU rin(shock>grit, left) | zoom-in
+> funeral | CU rin(shock>focus, left) | zoom-in
 RIN (thought) [inner voice, breathless, daring to hope]: He's ALIVE? Then that coffin... is EMPTY.
 
 ## TURN
