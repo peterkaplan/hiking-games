@@ -18,12 +18,12 @@ type Ctx2D = CanvasRenderingContext2D;
  */
 
 /** Face units to the rig's head-radius units. */
-const FACE_SCALE = 0.78;
+export const FACE_SCALE = 0.78;
 /** A man's face is traced at its true width, then seated inside the hair at this scale and offset. */
 const SEAT = 0.94;
 const SEAT_X = -0.04;
 const EYE_UP = 1.1;
-const EYE_LINE = 0.1;
+export const EYE_LINE = 0.1;
 
 const LASH = "#4a2f38";
 
@@ -1382,7 +1382,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   }
 };
 
-const drawMouth = (
+export const drawMouth = (
   ctx: Ctx2D,
   look: Look,
   spec: ExprSpec,

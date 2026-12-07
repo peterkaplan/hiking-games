@@ -27,6 +27,8 @@ export type Look = {
   extras: string[];
   /** name of a hand-designed model sheet in sheets.ts, if the character has one */
   sheet?: string;
+  /** name of a designed head in portrait.ts: a face, eyes and hair drawn for this character alone */
+  design?: "lady" | "dowager" | "counsel";
 };
 
 const BASE: Record<string, Look> = {
@@ -302,16 +304,16 @@ const CAST: Record<string, Look> = {
   // a plain young wife: cream cardigan, long skirt
   wife: derive("saintess", { ...hair(CHESTNUT), ...eyes(BROWN_EYES), outfit: "plain", cloth: "#f1e6d2", clothShade: "#8a7a9c", trim: "#ffffff", accent: "#ffb26b", extras: [] }),
   // a widow in black
-  widow: derive("saintess", { ...hair(BLACK), ...eyes(GREY_EYES), outfit: "dress", cloth: "#2e2a38", clothShade: "#1c1924", trim: "#9a94aa", accent: "#b9a8ff", extras: ["choker"] }),
+  widow: derive("saintess", { ...hair(BLACK), ...eyes(GREY_EYES), outfit: "dress", cloth: "#2e2a38", clothShade: "#1c1924", trim: "#9a94aa", accent: "#b9a8ff", extras: ["choker"], design: "lady", hair: "#3b3050", hairShade: "#241b36", hairLight: "#8676a8", hairLine: "#120c1c" }),
   // the other woman: loud pink, loud hair
   mistress: derive("villainess", { ...hair(ROSE), ...eyes(GOLD_EYES), cloth: "#d83a7a", clothShade: "#9c2054", trim: "#ffe08a", accent: "#ff5c9d", extras: ["choker"] }),
   // a mother-in-law who runs the family
-  matriarch: derive("villainess", { ...hair(SILVER), ...eyes(GREY_EYES), age: 1, outfit: "dress", cloth: "#4a2a5e", clothShade: "#2e183c", trim: "#d9bd7a", accent: "#c08aff", extras: ["choker", "aged"] }),
+  matriarch: derive("villainess", { ...hair(SILVER), ...eyes(GREY_EYES), age: 1, outfit: "dress", cloth: "#4a2a5e", clothShade: "#2e183c", trim: "#d9bd7a", accent: "#c08aff", extras: ["choker"], design: "dowager", sides: "none" }),
   // men in suits
   manager: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), outfit: "suit", cloth: "#7a2338", clothShade: "#531526", trim: "#e2b84a", accent: "#ff6b6b" }),
   ceo: derive("duke", { ...hair(BLACK), ...eyes(GREY_EYES), outfit: "suit", cloth: "#27345a", clothShade: "#18203a", trim: "#b83a4a", accent: "#8fd6ff", extras: [] }),
   butler: derive("duke", { ...hair(SILVER), ...eyes(GREY_EYES), outfit: "suit", cloth: "#24232e", clothShade: "#15141c", trim: "#8a8fa6", accent: "#d8dcec", extras: ["aged"] }),
-  lawyer: derive("prince", { ...hair(BROWN), ...eyes(BROWN_EYES), outfit: "suit", cloth: "#4a5068", clothShade: "#30354a", trim: "#2a3558", accent: "#b8c4e0", back: "short", extras: ["glasses", "aged"] }),
+  lawyer: derive("prince", { ...hair(BROWN), ...eyes(BROWN_EYES), outfit: "suit", cloth: "#4a5068", clothShade: "#30354a", trim: "#2a3558", accent: "#b8c4e0", back: "short", extras: [], design: "counsel" }),
   boss: derive("knight", { ...hair(SILVER), ...eyes(BROWN_EYES), age: 1, outfit: "suit", cloth: "#3a3a46", clothShade: "#24242e", trim: "#c0392b", accent: "#ff8a5c", extras: ["aged"] }),
   // a senior doctor in a white coat
   doctor: derive("prince", { extras: [], outfit: "suit", cloth: "#f6f8fc", clothShade: "#cfd6e6", trim: "#3f9c8a", accent: "#6fd0c0" }),

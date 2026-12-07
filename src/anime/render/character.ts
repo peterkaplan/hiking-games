@@ -2,6 +2,7 @@ import type { Placement } from "../engine/layout";
 import { FEMALE, MALE, type Skeleton, skeleton } from "../engine/rig";
 import { hash, noise, TAU } from "../engine/util";
 import { drawEmotes, drawHeadBack, drawHeadFront } from "./head";
+import { designOf, drawPortraitBack, drawPortraitFront } from "./portrait";
 import type { CharState, Look } from "./looks";
 import { drawBody } from "./figure";
 import { ink, vGrad } from "./pen";
@@ -217,7 +218,12 @@ export const drawCharacter = (
   ctx.rotate(tilt);
   ctx.scale(HEAD, HEAD);
   ctx.translate(0, -1.0);
-  drawHeadBack(ctx, look, sway);
+  const design = designOf(look);
+  if (design) {
+    drawPortraitBack(ctx, look, design, sway);
+  } else {
+    drawHeadBack(ctx, look, sway);
+  }
   ctx.restore();
 
   ctx.save();
@@ -230,7 +236,11 @@ export const drawCharacter = (
   ctx.rotate(tilt);
   ctx.scale(HEAD, HEAD);
   ctx.translate(0, -1.0);
-  drawHeadFront(ctx, look, state, sway);
+  if (design) {
+    drawPortraitFront(ctx, look, design, state, sway);
+  } else {
+    drawHeadFront(ctx, look, state, sway);
+  }
   drawAccessories(ctx, look, sk);
   drawEmotes(ctx, state.spec, state.time);
   ctx.restore();
