@@ -1245,7 +1245,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   }
   // blush: a soft bloom under each eye
   // women carry a little colour in the cheek at rest; a face in shadow loses most of it
-  const rest = spec.shade ? 0.1 : 0.3;
+  const rest = spec.shade || look.extras.includes("aged") ? 0.08 : 0.3;
   const blush = Math.min(1, (look.male ? 0 : rest) + (spec.blush ?? 0) * 0.6);
   for (const e of [f.near, f.far]) {
     const by = e.y + e.h + 0.2;
@@ -1304,6 +1304,17 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   drawBrow(ctx, look, spec, f.far, 1, 1);
   drawBrow(ctx, look, spec, f.near, -1, 1);
   drawNose(ctx, look, f.nose[0], f.nose[1]);
+  if (look.extras.includes("aged")) {
+    // age is three short lines: under each eye, and the fold from the nose past the mouth
+    for (const e of [f.near, f.far]) {
+      const y = e.y + e.h * EYE_UP + 0.1;
+      pen(ctx, spline([[e.x - e.a * 0.7, y - 0.03], [e.x, y + 0.02], [e.x + e.a * 0.6, y - 0.02]]), { w: 0.014, color: look.skinLine, alpha: 0.65, in: 0.3, out: 0.3 });
+    }
+    const [mx, my] = f.mouth;
+    for (const [s, reach] of [[-1, 0.3], [1, 0.2]] as const) {
+      pen(ctx, spline([[mx + s * reach * 0.7, my - 0.21], [mx + s * reach, my - 0.07], [mx + s * reach * 0.9, my + 0.06]]), { w: 0.016, color: look.skinLine, alpha: 0.7, in: 0.3, out: 0.3 });
+    }
+  }
   if (look.extras.includes("glasses")) {
     ctx.strokeStyle = "#3b3550";
     ctx.lineWidth = 0.035;

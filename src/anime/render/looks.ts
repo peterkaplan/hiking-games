@@ -305,13 +305,13 @@ export const LOOK_TABLE: Record<string, Look> = {
   // the other woman: loud pink, loud hair
   mistress: derive("villainess", { ...hair(ROSE), ...eyes(GOLD_EYES), cloth: "#d83a7a", clothShade: "#9c2054", trim: "#ffe08a", accent: "#ff5c9d", extras: ["choker"] }),
   // a mother-in-law who runs the family
-  matriarch: derive("villainess", { ...hair(SILVER), ...eyes(GREY_EYES), age: 1, cloth: "#4a2a5e", clothShade: "#2e183c", trim: "#d9bd7a", accent: "#c08aff", extras: ["choker"] }),
+  matriarch: derive("villainess", { ...hair(SILVER), ...eyes(GREY_EYES), age: 1, cloth: "#4a2a5e", clothShade: "#2e183c", trim: "#d9bd7a", accent: "#c08aff", extras: ["choker", "aged"] }),
   // men in suits
   manager: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), outfit: "suit", cloth: "#7a2338", clothShade: "#531526", trim: "#e2b84a", accent: "#ff6b6b" }),
   ceo: derive("duke", { ...hair(BLACK), ...eyes(GREY_EYES), outfit: "suit", cloth: "#27345a", clothShade: "#18203a", trim: "#b83a4a", accent: "#8fd6ff", extras: [] }),
-  butler: derive("duke", { ...hair(SILVER), ...eyes(GREY_EYES), outfit: "suit", cloth: "#24232e", clothShade: "#15141c", trim: "#8a8fa6", accent: "#d8dcec", extras: [] }),
+  butler: derive("duke", { ...hair(SILVER), ...eyes(GREY_EYES), outfit: "suit", cloth: "#24232e", clothShade: "#15141c", trim: "#8a8fa6", accent: "#d8dcec", extras: ["aged"] }),
   lawyer: derive("knight", { ...hair(BROWN), ...eyes(BROWN_EYES), outfit: "suit", cloth: "#6a7088", clothShade: "#4a4f66", trim: "#2a3558", accent: "#b8c4e0" }),
-  boss: derive("knight", { ...hair(SILVER), ...eyes(BROWN_EYES), age: 1, outfit: "suit", cloth: "#3a3a46", clothShade: "#24242e", trim: "#c0392b", accent: "#ff8a5c" }),
+  boss: derive("knight", { ...hair(SILVER), ...eyes(BROWN_EYES), age: 1, outfit: "suit", cloth: "#3a3a46", clothShade: "#24242e", trim: "#c0392b", accent: "#ff8a5c", extras: ["aged"] }),
   // a senior doctor in a white coat
   doctor: derive("prince", { extras: [], outfit: "suit", cloth: "#f6f8fc", clothShade: "#cfd6e6", trim: "#3f9c8a", accent: "#6fd0c0" }),
   // a hospital janitor in a work shirt
