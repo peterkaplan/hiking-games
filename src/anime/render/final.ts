@@ -19,6 +19,7 @@ import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { drawCharacter } from "./character";
 import { LOOK_TABLE, type Look } from "./looks";
+import { drawStandingMan } from "./silhouette";
 import {
   drawBokeh,
   drawFocusLines,
@@ -625,16 +626,21 @@ const drawCast = (
     const kick = changes && drawnT >= turn ? drawnT - turn : drawnT;
     // a loud syllable dips the head a little, so speech carries into the body
     const spec = mouth ? { ...act.spec, tilt: (act.spec.tilt ?? 0) + mouth.open * 0.022 } : act.spec;
-    drawCharacter(lctx, actPlace(place, act), lookFor(episode, place.subject.id), {
-      time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
-      kick,
-      talking: speaking,
-      ...(mouth ? { mouth } : {}),
-      spec,
-      silhouette,
-      seed: place.subject.id,
-      armsOnly,
-    });
+    if (silhouette && !cel && lookFor(episode, place.subject.id).male) {
+      // against the light a man is one drawn shape, at a grown man's proportions; the rig's big head reads as a boy
+      drawStandingMan(lctx, place.x, place.y + place.u * 15.3, place.u * 17.4);
+    } else {
+      drawCharacter(lctx, actPlace(place, act), lookFor(episode, place.subject.id), {
+        time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
+        kick,
+        talking: speaking,
+        ...(mouth ? { mouth } : {}),
+        spec,
+        silhouette,
+        seed: place.subject.id,
+        armsOnly,
+      });
+    }
     if (past) {
       // seen from behind: where the face would be there is hair, with the light caught across the crown
       const look = lookFor(episode, place.subject.id);

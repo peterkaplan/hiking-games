@@ -44,7 +44,7 @@
  * CLIFFHANGER It knocks again. Rin is left with the consequence: the man she
  *             wanted to see must not walk in, because the two people in the
  *             room want him dead. BUT the doors creak open on a man's shape
- *             against the light (a suit, hands on his hips, no face, his shadow
+ *             against the light (a grown man in an open coat, no face, his shadow
  *             down the floor). The card promises what comes next and asks who climbs
  *             out of the coffin.
  *
@@ -204,7 +204,7 @@ SFX: KNOCK... KNOCK...
 SND: sting
 RIN (thought) [inner voice, the floor gone from under her]: Julian... don't come IN. They want you DEAD.
 
-> doors | WS julian(cold, hips, silhouette, front) | zoom-in | 2.4
+> doors | WS julian(cold, silhouette, front) | zoom-in | 2.4
 SND: creak
 SFX: CREAK...
 
