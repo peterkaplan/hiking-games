@@ -453,7 +453,7 @@ const stamp = (ctx: Ctx2D, layer: HTMLCanvasElement) => {
     ctx.shadowColor = paperColor();
     ctx.shadowBlur = 0;
     // the band lies on the side the light comes from and is gone on the other, so a figure is lit, not stickered
-    const band = Math.max(2, 5.5 * (layer.width / W));
+    const band = Math.max(1, 2 * (layer.width / W));
     for (const [dx, dy] of [[-1, 0], [-0.7, -0.7], [0, -1], [0.6, -0.8]] as const) {
       ctx.shadowOffsetX = dx * band;
       ctx.shadowOffsetY = dy * band;

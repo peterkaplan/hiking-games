@@ -189,6 +189,15 @@ const coverage = (tone: number, dot: number) => {
 
 const isSpot = (r: number, g: number, b: number) => r > 150 && r - g > 80 && r - b > 50;
 
+/** How red a pixel is, 0 to 1, with a soft shoulder where `isSpot` has a cliff. */
+const spotOf = (r: number, g: number, b: number) => {
+  if (r < 120) {
+    return 0;
+  }
+  const k = Math.min(1, Math.max(0, (Math.min(r - g, r - b + 30) - 50) / 60));
+  return k * k * (3 - 2 * k);
+};
+
 /** A manga page: one ink through a dot screen. Red survives on figures as the one spot colour. */
 const inkPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
   const { width, height } = ctx.canvas;
@@ -257,10 +266,6 @@ const printPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
         d[i] = deep[0] + (bare[0] - deep[0]) * t;
         d[i + 1] = deep[1] + (bare[1] - deep[1]) * t;
         d[i + 2] = deep[2] + (bare[2] - deep[2]) * t;
-      } else if (isSpot(r, g, b)) {
-        d[i] = SPOT[0];
-        d[i + 1] = SPOT[1];
-        d[i + 2] = SPOT[2];
       } else {
         // three flat inks and the paper: no screen, so nothing turns to mush on a small phone
         const tone = Math.min(1, Math.max(0, (FIGURE[l] ?? 0) / 255));
@@ -278,9 +283,16 @@ const printPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
           to = bounce;
           t = (k - 0.5) / 0.3;
         }
+        // the red spot comes in by degrees, so its edge is as smooth as the drawing's
+        const red = spotOf(r, g, b);
         d[i] = from[0] + (to[0] - from[0]) * t;
         d[i + 1] = from[1] + (to[1] - from[1]) * t;
         d[i + 2] = from[2] + (to[2] - from[2]) * t;
+        if (red > 0) {
+          d[i] += (SPOT[0] - (d[i] ?? 0)) * red;
+          d[i + 1] += (SPOT[1] - (d[i + 1] ?? 0)) * red;
+          d[i + 2] += (SPOT[2] - (d[i + 2] ?? 0)) * red;
+        }
       }
     }
     p += 1;

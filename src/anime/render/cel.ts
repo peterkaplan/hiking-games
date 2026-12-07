@@ -148,27 +148,39 @@ export const cel = (ctx: Ctx2D, pts: P[], o: CelOpts) => {
   pathOf(ctx, pts);
   ctx.fillStyle = o.fill;
   ctx.fill();
-  const band = o.shade ?? 0.2;
+  const band = o.shade ?? 0;
   if (band > 0) {
     ctx.save();
     pathOf(ctx, pts);
     ctx.clip();
-    // everything the shape covers that a copy slid toward the light does not
+    // Everything the shape covers that a copy slid toward the light does not.
+    // The copy also swings a little about the top of the piece, so the shadow
+    // is a sliver up where the light lands and broad at the bottom: a strip of
+    // one width all the way round is a bevel, not a shadow.
+    let top = Number.POSITIVE_INFINITY;
+    let bottom = Number.NEGATIVE_INFINITY;
+    let mid = 0;
+    for (const [x, y] of pts) {
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+      mid += x / pts.length;
+    }
+    const swing = (-KEY[0] * band) / Math.max(bottom - top, band * 4);
+    const cos = Math.cos(swing);
+    const sin = Math.sin(swing);
     ctx.beginPath();
     ctx.rect(-60, -60, 120, 120);
-    trace(ctx, pts.map(([x, y]): P => [x + KEY[0] * band, y + KEY[1] * band]));
+    trace(
+      ctx,
+      pts.map(([x, y]): P => {
+        const dx = x - mid;
+        const dy = y - top;
+        return [mid + dx * cos - dy * sin + KEY[0] * band * 0.3, top + dx * sin + dy * cos + KEY[1] * band * 0.6];
+      })
+    );
     ctx.closePath();
     ctx.fillStyle = o.shadeColor ?? shadeOf(o.fill);
     ctx.fill("evenodd");
-    if (lum(o.fill) < 0.36) {
-      // dark cloth also gets a lit edge
-      ctx.beginPath();
-      ctx.rect(-60, -60, 120, 120);
-      trace(ctx, pts.map(([x, y]): P => [x - KEY[0] * band * 0.45, y - KEY[1] * band * 0.45]));
-      ctx.closePath();
-      ctx.fillStyle = lightOf(o.fill);
-      ctx.fill("evenodd");
-    }
     ctx.restore();
   }
   if (o.line !== null) {

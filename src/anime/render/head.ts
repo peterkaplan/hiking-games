@@ -1420,7 +1420,8 @@ export const drawMouth = (
   // a man's open mouth is a dark warm shape; a girl's stays pink
   const inside = look.male ? "#8a3a3c" : "#e79a9c";
   if (shape === "flat") {
-    line([[x - 0.08, y - 0.004], [x - 0.045, y + 0.008], [x + 0.01, y + 0.01], [x + 0.066, y + 0.002]], [0, 0.015, 0.014, 0.011, 0]);
+    // level, the corners a hair down: a shut mouth that curls up reads as a smile
+    line([[x - 0.08, y + 0.008], [x - 0.045, y + 0.001], [x + 0.01, y], [x + 0.066, y + 0.007]], [0, 0.015, 0.014, 0.011, 0]);
     lip();
   } else if (shape === "tiny") {
     line([[x - 0.035, y], [x, y + 0.01], [x + 0.03, y]], [0, 0.016, 0]);

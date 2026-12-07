@@ -509,7 +509,7 @@ const KEYS: Record<"glare" | "hood" | "wide" | "sad", { upper: P[]; lower: P[] }
   // contempt or calm: half shut, level
   hood: { upper: [[0, 0], [0, 0.3], [0, 0.4], [0, 0.3], [0, 0]], lower: [[0, 0], [0, -0.06], [0, -0.08], [0, -0.04]] },
   // shock: both lids pull clear of the iris
-  wide: { upper: [[0, -0.04], [-0.02, -0.22], [0, -0.26], [0, -0.24], [0, -0.08]], lower: [[0, 0.02], [0, 0.16], [0, 0.18], [0, 0.1]] },
+  wide: { upper: [[0, -0.03], [-0.02, -0.12], [0, -0.14], [0, -0.13], [0, -0.05]], lower: [[0, 0.02], [0, 0.12], [0, 0.14], [0, 0.08]] },
   // grief: the inner end lifts, the outer end falls
   sad: { upper: [[0, -0.16], [0, -0.08], [0, 0.06], [0, 0.2], [0, 0.18]], lower: [[0, 0.1], [0, 0.03], [0, 0], [0, 0]] },
 };
@@ -573,12 +573,14 @@ const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, blink: boole
     ctx.save();
     clipTo(ctx, [opening]);
     const iris = eye.iris;
-    const small = clamp(spec.iris, 0.4, 1.1);
+    // a shocked iris shrinks only a little and stays hung from the upper lid: a
+    // small disc loose in the white is a doll's eye, white under it is a fright
+    const small = spec.iris < 1 ? 1 - (1 - clamp(spec.iris, 0.4, 1)) * 0.45 : Math.min(spec.iris, 1.1);
     const rx = iris.rx * a * (side < 0 ? 1 : 1.12) * small;
     const ry = iris.ry * b * small;
     // looking where the head is turned: a little toward screen right
     const ix = cx + a * 0.07;
-    const iy = cy + iris.cy * b;
+    const iy = cy + (iris.cy - moodOf(spec).wide * 0.24) * b;
     const dark = mixColor(look.eyeDark, "#120a16", 0.35);
     ctx.fillStyle = look.eye;
     ctx.beginPath();
@@ -601,11 +603,6 @@ const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, blink: boole
     ctx.ellipse(ix, iy - ry * 0.04, rx * 0.4, ry * 0.42, 0, 0, TAU);
     ctx.fill();
     ctx.restore();
-    ctx.strokeStyle = dark;
-    ctx.lineWidth = 0.016;
-    ctx.beginPath();
-    ctx.ellipse(ix, iy, rx, ry, 0, 0, TAU);
-    ctx.stroke();
     // the lid's shadow across the white and the top of the iris
     ctx.fillStyle = "rgba(70,48,96,0.3)";
     ctx.beginPath();
@@ -616,7 +613,7 @@ const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, blink: boole
     // one clean highlight toward the light, one small answer below
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.ellipse(ix + rx * 0.36, iy - ry * 0.4, rx * 0.3, ry * 0.2, -0.5, 0, TAU);
+    ctx.ellipse(ix + rx * 0.36, iy - ry * 0.4, rx * 0.4, ry * 0.27, -0.5, 0, TAU);
     ctx.fill();
     if (!look.male) {
       ctx.beginPath();

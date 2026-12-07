@@ -1423,7 +1423,7 @@ const bystander = (seed: string, mourning: boolean): Look => {
 /** The faces a crowd wears around the one it was asked for: a room of people never all pull the same one. */
 const CROWD_MOODS: Record<string, string[]> = {
   shock: ["shock", "talk", "cold", "shock", "smirk"],
-  panic: ["panic", "shock", "panic", "cry"],
+  panic: ["panic", "shock", "panic", "shock"],
 };
 
 const CROWD_ROWS = [
@@ -1463,7 +1463,14 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
       const y = row.y + hash(`${seed}y`) * 60 + bob;
       // standing, neighbours turn to each other to whisper; running, everyone faces the door
       const whisper = (i % 2 === 0 ? 1 : -1) * (0.3 + hash(`${seed}t`) * 0.3);
-      const pose = running && hash(`${seed}p`) > 0.5 ? "reach" : "idle";
+      const pose = running && (back || hash(`${seed}p`) > 0.3) ? "reach" : "idle";
+      // a runner leans into the run: the whole figure tips about its hips toward the door
+      ctx.save();
+      if (running) {
+        ctx.translate(x, y + u * 4);
+        ctx.rotate(-0.16 - hash(`${seed}l`) * 0.08);
+        ctx.translate(-x, -(y + u * 4));
+      }
       drawCharacter(
         ctx,
         {
@@ -1471,7 +1478,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
           x,
           y,
           u,
-          turn: running ? -0.6 : whisper,
+          turn: running ? -0.85 : whisper,
         },
         styleLook(bystander(seed, shot.location === "funeral" || shot.location === "coffin")),
         {
@@ -1482,6 +1489,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
           seed,
         }
       );
+      ctx.restore();
     }
     // each row sits in a little more haze than the one in front
     if (back && styleNow() === "cel") {
