@@ -74,7 +74,7 @@ const SLOTS: Record<string, Slot[]> = {
 };
 
 /** How much bigger or smaller a figure is drawn for its distance from the lens. */
-const DEPTH: Record<string, number> = { near: 1.3, far: 0.75 };
+const DEPTH: Record<string, number> = { near: 1.24, far: 0.8 };
 /** Where a mark is across the room, in wide-shot pixels. */
 const MARKS: Record<string, number> = { "@l": 250, "@c": 540, "@r": 830 };
 /** How far off the centre line a lone figure sits, so it looks into the open side of the frame. */

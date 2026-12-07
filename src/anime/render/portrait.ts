@@ -87,12 +87,12 @@ type Design = {
 
 /** Rin: early twenties. A soft oval, large gentle eyes whose outer corners fall, long dark hair parted off-centre. */
 const LADY: Design = {
-  near: [-0.3, 0.04],
-  far: [0.57, 0.04],
+  near: [-0.3, 0.1],
+  far: [0.57, 0.1],
   farScale: 0.8,
   eye: {
-    a: 0.215,
-    b: 0.2,
+    a: 0.25,
+    b: 0.24,
     tilt: 0.1,
     upper: [[-1, 0.14], [-0.6, -0.5], [-0.05, -0.74], [0.55, -0.6], [1, -0.02]],
     lower: [[0.95, 0.2], [0.5, 0.66], [-0.12, 0.74], [-0.72, 0.5]],
@@ -109,24 +109,24 @@ const LADY: Design = {
     [0.8, 0.1],
     [0.815, 0.3],
     [0.775, 0.54],
-    [0.66, 0.78],
-    [0.52, 0.95],
-    [0.39, 1.05],
-    [0.27, 1.095],
-    [0.15, 1.1],
-    [0.03, 1.065],
-    [-0.13, 0.975],
-    [-0.33, 0.83],
-    [-0.52, 0.65],
+    [0.665, 0.74],
+    [0.525, 0.88],
+    [0.39, 0.96],
+    [0.27, 0.995],
+    [0.15, 1.0],
+    [0.03, 0.97],
+    [-0.13, 0.895],
+    [-0.33, 0.775],
+    [-0.52, 0.63],
     [-0.66, 0.42],
     [-0.73, 0.12],
     [-0.75, -0.4],
   ],
   chin: 0.56,
-  sideShade: [[-0.8, -0.5], [-0.62, -0.2], [-0.56, 0.2], [-0.5, 0.52], [-0.3, 0.8], [-0.02, 1.0], [0.2, 1.1], [0.0, 1.2], [-0.5, 1.0], [-0.9, 0.5]],
+  sideShade: [[-0.8, -0.5], [-0.62, -0.2], [-0.56, 0.2], [-0.5, 0.52], [-0.3, 0.74], [-0.02, 0.91], [0.2, 1.0], [0.0, 1.1], [-0.5, 0.92], [-0.9, 0.5]],
   nose: "tip",
-  nosePt: [0.33, 0.42],
-  mouth: [0.21, 0.71],
+  nosePt: [0.33, 0.44],
+  mouth: [0.21, 0.69],
   neck: [
     [[-0.52, 0.5], [-0.5, 1.1], [-0.5, 1.6], [-0.6, 1.98], [-0.92, 2.3], [-1.4, 2.5]],
     [[0.14, 0.9], [0.12, 1.3], [0.14, 1.66], [0.26, 2.0], [0.58, 2.3], [1.04, 2.5]],
@@ -509,7 +509,7 @@ const KEYS: Record<"glare" | "hood" | "wide" | "sad", { upper: P[]; lower: P[] }
   // contempt or calm: half shut, level
   hood: { upper: [[0, 0], [0, 0.3], [0, 0.4], [0, 0.3], [0, 0]], lower: [[0, 0], [0, -0.06], [0, -0.08], [0, -0.04]] },
   // shock: both lids pull clear of the iris
-  wide: { upper: [[0, -0.03], [-0.02, -0.12], [0, -0.14], [0, -0.13], [0, -0.05]], lower: [[0, 0.02], [0, 0.12], [0, 0.14], [0, 0.08]] },
+  wide: { upper: [[0, -0.03], [-0.02, -0.12], [0, -0.14], [0, -0.13], [0, -0.05]], lower: [[0, 0.01], [0, 0.05], [0, 0.06], [0, 0.03]] },
   // grief: the inner end lifts, the outer end falls
   sad: { upper: [[0, -0.16], [0, -0.08], [0, 0.06], [0, 0.2], [0, 0.18]], lower: [[0, 0.1], [0, 0.03], [0, 0], [0, 0]] },
 };
@@ -653,8 +653,11 @@ const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, blink: boole
     });
   }
   // the lower lid is only hinted, under the outer half
-  const lowerPts = eye.lowerLine ? lower : lower.slice(Math.floor(lower.length * 0.12), Math.floor(lower.length * 0.62));
-  pen(ctx, lowerPts, { w: eye.lowerLine ? 0.014 : 0.011, color: look.male ? lashColor : look.skinLine, in: 0.3, out: 0.4, alpha: 0.8 });
+  // ...unless the eye is wide with fright: then the white shows under the iris and the lid must close the shape, or it reads as a bag
+  const stark = moodOf(spec).wide > 0.5;
+  const whole = eye.lowerLine || stark;
+  const lowerPts = whole ? lower : lower.slice(Math.floor(lower.length * 0.12), Math.floor(lower.length * 0.62));
+  pen(ctx, lowerPts, { w: whole ? 0.014 : 0.011, color: look.male || stark ? lashColor : look.skinLine, in: 0.15, out: 0.2, alpha: stark ? 0.95 : 0.8 });
 };
 
 /** A tear: a bead brimming on the lower lid, a thin run down the cheek, a drop let go at the jaw. */
@@ -814,7 +817,8 @@ const drawFrontHair = (ctx: Ctx2D, look: Look, d: Design, sway: number) => {
 /** Face, features, and the hair in front of them. */
 export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: CharState, sway: number) => {
   const { spec } = state;
-  const blink = (state.time + hash(state.seed) * 3) % 3.4 > 3.26;
+  // nobody blinks through a scream or a fright
+  const blink = (state.time + hash(state.seed) * 3) % 3.4 > 3.26 && !(spec.brow > 0.6 || spec.open > 1.1);
   ctx.save();
   toFace(ctx);
   if (d.ear) {

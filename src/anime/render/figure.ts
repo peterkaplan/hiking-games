@@ -719,15 +719,6 @@ const capelet = (ctx: Ctx2D, sk: Skeleton, fill: string, trim: string, drop: num
     lower.push([x, sy + drop * 0.78 + sag + (i % 2 === 0 ? 0.18 : 0) - up]);
   }
   const shape = [...smooth(top, 8), ...smooth(lower, 5).slice(1, -1)];
-  // what it casts on the dress below
-  ctx.save();
-  ctx.globalAlpha = 0.5;
-  fillPts(
-    ctx,
-    shape.map(([x, y]): P => [x - 0.06, y + 0.16]),
-    shadeOf(shadeOf(fill))
-  );
-  ctx.restore();
   cel(ctx, shape, { fill, shade: 0.24, weight: 1.3 });
   ctx.save();
   clipTo(ctx, shape);

@@ -1600,7 +1600,8 @@ export const drawHeadBack = (ctx: Ctx2D, look: Look, sway: number) => {
 export const drawHeadFront = (ctx: Ctx2D, look: Look, state: CharState, sway: number) => {
   const { spec } = state;
   const f = faceOf(look);
-  const blink = (state.time + hash(state.seed) * 3) % 3.4 > 3.26;
+  // nobody blinks through a scream or a fright
+  const blink = (state.time + hash(state.seed) * 3) % 3.4 > 3.26 && !(spec.brow > 0.6 || spec.open > 1.1);
   ctx.save();
   toFace(ctx);
   if (look.sides === "drills") {

@@ -634,6 +634,15 @@ const drawCast = (
     if (!(cel || silhouette)) {
       treatFigure(layer, time, moodOf(shot, localT));
     }
+    if (place.subject.flags.includes("far") && !cel) {
+      // further back in the room there is more of the room's air in front of a figure
+      lctx.globalCompositeOperation = "source-atop";
+      lctx.globalAlpha = 0.6;
+      lctx.fillStyle = plateWash(moodOf(shot, localT));
+      lctx.fillRect(0, 0, layer.width, layer.height);
+      lctx.globalAlpha = 1;
+      lctx.globalCompositeOperation = "source-over";
+    }
     if (past) {
       // nearest the lens and out of the light: one step down, so the eye goes past it
       lctx.globalCompositeOperation = "source-atop";

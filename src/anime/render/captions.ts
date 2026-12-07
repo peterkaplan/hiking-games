@@ -487,13 +487,46 @@ const drawBig = (ctx: Ctx2D, line: Line, age: number, shot: Shot) => {
   ctx.restore();
 };
 
-const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot) => {
+type Spot = [number, number];
+
+/** Where a sound word may sit when there are people in the shot: above them, or down at chest height. */
+const SFX_SPOTS: Spot[] = [
+  [W / 2, 570],
+  [W / 2, 1090],
+  [W / 2, 1240],
+];
+
+/** The spot furthest from every face, measured in heads. */
+const sfxSpot = (places: Placement[]): Spot => {
+  let best: Spot = [W / 2, 570];
+  let room = -1;
+  for (const spot of SFX_SPOTS) {
+    let clear = Number.POSITIVE_INFINITY;
+    for (const place of places) {
+      if (place.subject.flags.includes("fg")) {
+        continue;
+      }
+      const dx = Math.max(0, Math.abs(spot[0] - place.x) - 330) / place.u;
+      const dy = Math.max(0, Math.abs(spot[1] - place.y) - 70) / place.u;
+      clear = Math.min(clear, Math.max(dx, dy));
+    }
+    // most of a head of air is enough: past that the higher spot wins
+    const capped = Math.min(clear, 0.8);
+    if (capped > room) {
+      room = capped;
+      best = spot;
+    }
+  }
+  return best;
+};
+
+const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placement[]) => {
   const grow = easeOutBack(clamp(age / 0.25));
   ctx.save();
   // over an empty set the letters sit mid-frame; over the coffin they clear its lid
   const open = shot.location === "coffin" ? 800 : 1010;
-  const y = shot.subjects.length > 0 ? 570 : open;
-  ctx.translate(W / 2 + noise(age * 30, 5) * 10, y + noise(age * 30, 9) * 10);
+  const [x, y] = places.length > 0 ? sfxSpot(places) : [W / 2, open];
+  ctx.translate(x + noise(age * 30, 5) * 10, y + noise(age * 30, 9) * 10);
   ctx.rotate(0.09);
   ctx.scale(0.5 + 0.5 * grow, 0.5 + 0.5 * grow);
   ctx.globalAlpha = clamp((line.end - line.start - age) * 6);
@@ -537,7 +570,7 @@ export const drawLines = (
     } else if (line.kind === "big") {
       drawBig(ctx, line, age, shot);
     } else {
-      drawSfx(ctx, line, age, shot);
+      drawSfx(ctx, line, age, shot, places);
     }
   }
 };

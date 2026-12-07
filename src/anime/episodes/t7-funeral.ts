@@ -13,8 +13,9 @@
  *             in front of the mourners.
  * HUMILIATION THEREFORE the room is against her and Madam strips her in public:
  *             the ring torn off her hand.
- * DOWN        THEREFORE the lawyer names the price of staying: sign away the
- *             fortune before the noon cremation or get out. She reaches to
+ * DOWN        THEREFORE the lawyer names the price: sign away the fortune
+ *             before the noon cremation or they call the police on the woman
+ *             Madam has just called his killer. She reaches to
  *             sign.
  * REVERSAL    BUT her phone buzzes: Julian. Sign nothing, trust nobody, I'm NOT
  *             in the coffin.
@@ -32,19 +33,20 @@
  *             turns on Crane by name: she paid him to kill her son, and he is
  *             to finish it. THEREFORE Crane goes to the coffin: forget noon,
  *             it goes in the furnace now.
- * SNATCH      THEREFORE, while he is busy with the coffin, Rin turns to the
- *             one ally she has and texts Julian that they are burning it and
- *             asks where he is, BUT Crane sees and takes the phone as it
- *             sends.
- * CLIFFHANGER THEREFORE he reads what she read, to Madam, and asks the
- *             question himself: if Julian is not in there, who is in the
- *             box? It knocks again. Rin is left with the consequence, not
- *             the question: the people who paid to kill Julian now know he is
- *             alive and hold the phone he texts. The card asks who is in the coffin, once.
+ * SNATCH      BUT her phone buzzes a second time, in front of them, and Crane
+ *             takes it out of her hand.
+ * CLIFFHANGER THEREFORE he reads the new text to Madam: don't let them burn
+ *             it, I'm outside. THEREFORE the villains learn what Rin knew and
+ *             more: Julian is not in the box, he is at the door, and they do
+ *             not know who they put in it. It knocks again. Rin is left with
+ *             the consequence: the man she wanted to see must not walk in,
+ *             because his killers are waiting for him. The card asks who is
+ *             in the coffin, once.
  *
- * What each of them knows: Rin has the text and was told to trust nobody; the villains
- * believe it is Julian knocking, not quite dead, until Crane reads her
- * phone in the last shots and learns he was never in the box; everybody in the church hears the knock.
+ * What each of them knows: Rin has the first text and was told to trust
+ * nobody; the villains believe it is Julian knocking, not quite dead, until
+ * Crane reads the second text off her phone in the last shots and learns he
+ * was never in the box and is outside; everybody in the church hears the knock.
  * The renderer cannot draw a phone, a ring or a paper: the phone and the
  * waiver are SYSTEM windows ("From:" or a clock time titles one "Message"), the
  * ring is a line and a sound word. The coffin
@@ -63,7 +65,7 @@ export const T7_FUNERAL = `TITLE: The Widow Gets Nothing
 EPISODE: 1
 HANDLE: @notinthecoffin
 HOOKLINE: My mother-in-law slapped me at my husband's FUNERAL
-NEXT: The fire is WAITING. WHO is in the coffin?
+NEXT: Julian is at the DOOR. So WHO is in the coffin?
 STYLE: print
 
 CAST rin = Rin, widow
@@ -99,10 +101,10 @@ SFX: YANK!
 SND: thump
 
 ## DOWN
-> funeral | MS lawyer(cold>smirk, idle>point, @c) | zoom-in
+> funeral | MS lawyer(cold>smirk, idle>point, @c) | zoom-in | 4.2
 TAG: Mr Crane. The Vale family lawyer.
 SND: bell
-LAWYER [soft, reasonable, a knife in a napkin]: Sign away his fortune before the NOON cremation... or get OUT.
+LAWYER [soft, reasonable, a knife in a napkin]: Sign away his fortune before the NOON cremation... or we call the POLICE.
 
 > funeral | MS rin(cry>sad, idle>reach, left) | zoom-in | 3.6
 SND: quiet
@@ -130,8 +132,9 @@ RIN (thought) [inner voice, breathless, daring to hope]: He's ALIVE? Then that c
 SND: drums
 RIN [quiet and level, steady for the first time]: No... I WON'T sign.
 
-> funeral | WS rin(cold, idle>point, left, @r) | zoom-in
-RIN [clear, carrying to the back row, a wife claiming her right]: I am his WIFE. Open that coffin... let me SEE him.
+> funeral | WS rin(cold, idle>point, left, @r)
+RIN [clear, carrying to the back row, a wife claiming her right]: I am his WIFE.
+RIN [the same level voice, pointing at it]: Open that coffin... let me SEE him.
 
 ## CRUSH
 > funeral | MS madam(shock>angry, idle>point) + rin(fg) | zoom-in
@@ -152,7 +155,7 @@ CROWD [a shriek, the pews emptying]: It came from INSIDE... RUN!
 RIN (thought) [inner voice, racing, ice-cold dread]: Julian is NOT in there... someone ELSE is!
 
 ## ESCALATION
-> funeral | CU madam(shock>angry) | impact
+> funeral | CU madam(shock>cold) | impact, zoom-in
 SND: drums
 MADAM [ice cold now the witnesses are gone, not a tear left]: He cut us OFF for HER... LOCK the doors. She dies WITH him.
 SFX: SLAM!
@@ -162,32 +165,35 @@ SND: slam
 SND: dread
 MADAM [a furious hiss, past caring that the widow can hear]: Crane! I PAID you to KILL my son... now FINISH him!
 
-> coffin | MS lawyer(shock>angry, idle>reach) | 2.7
+> coffin | MS lawyer(shock>cold, idle>reach) | 2.7
 SND: knock
 LAWYER [calm again, the calm of a man with a plan]: Forget noon... it goes in the FURNACE. Now.
 
 ## SNATCH
-> funeral | ECU rin(grit>focus, left) | zoom-in | 2.8
-SYSTEM: TO: Julian - 10:04 AM / They're BURNING the coffin! HURRY! / Sending...
+> funeral | CU rin(focus>shock, left) | shake | 1.1
+SND: buzz
+SFX: BZZT!
 
-> funeral | WS lawyer(cold>smirk, idle>reach) + rin(focus>shock) | shake
-LAWYER [amused, already taking it]: Who are you TEXTING? Give me that.
+> funeral | WS lawyer(cold>smirk, idle>reach) + rin(shock) | shake
+LAWYER [amused, already taking it]: Who is TEXTING you? Give me that.
 SFX: SNATCH!
 SND: thump
 
 ## CLIFFHANGER
-> funeral | MS madam(angry>shock) + lawyer(smirk>shock) | dark | 4.2
+> funeral | MS madam(angry>shock) + lawyer(smirk>shock) | | 3.0
 SND: heartbeat
-SYSTEM: From: Julian / Sign NOTHING. Trust NOBODY. / I'm NOT in the coffin.
-LAWYER [the smirk gone, reading it off her phone to Madam, barely breathing]: He's NOT in there?... Then WHO is in that box?
+SYSTEM: From: Julian / Don't let them BURN it. / I'm OUTSIDE.
+
+> funeral | CU lawyer(shock>panic, left) | snap-zoom
+LAWYER [the smirk gone, reading it off her phone to Madam, barely breathing]: He's OUTSIDE?... Then who did we put in that BOX?
 
 > coffin | | rumble, zoom-in | 2.3
 SND: knock
 SFX: KNOCK... KNOCK...
 
-> funeral | ECU rin(shock>panic, left) | impact, zoom-in
+> funeral | CU rin(shock>panic, left) | impact, zoom-in
 SND: sting
-RIN (thought) [inner voice, the floor gone from under her]: Now his KILLERS know he's ALIVE... and they have my PHONE.
+RIN (thought) [inner voice, the floor gone from under her]: Julian... don't come IN. They're WAITING for you.
 
 > black | end | 2.4
 SND: quiet

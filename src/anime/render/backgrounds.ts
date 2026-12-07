@@ -1468,7 +1468,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
       ctx.save();
       if (running) {
         ctx.translate(x, y + u * 4);
-        ctx.rotate(-0.16 - hash(`${seed}l`) * 0.08);
+        ctx.rotate(-0.2 - hash(`${seed}l`) * 0.1);
         ctx.translate(-x, -(y + u * 4));
       }
       drawCharacter(
@@ -1484,7 +1484,8 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
         {
           time,
           talking: false,
-          spec: { ...spec, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 + (running ? 0.1 : 0) },
+          // a runner's mouth is open: a shut one on a leaning body is a queue, not a stampede
+          spec: { ...spec, mouth: running ? "grit" : spec.mouth, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 + (running ? 0.1 : 0) },
           silhouette: back && part !== "all",
           seed,
         }
