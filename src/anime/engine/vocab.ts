@@ -210,7 +210,7 @@ export const POSES: Record<string, PoseSpec> = {
   // both arms thrown up to heaven
   raise: { lead: arm(150, 168), rear: arm(150, 168), lean: -0.03 },
   // kneeling over someone, arms locked straight down onto their chest; acting.ts makes it pump
-  pump: { lead: arm(-17, -17), rear: arm(-17, -17), lean: 0.06, drop: 0.25 },
+  pump: { lead: arm(-17, -17), rear: arm(-17, -17), lean: 0.15, drop: 0.5 },
   // head bowed, hand to the heart
   bow: { lead: arm(22, -118, 0.7), rear: arm(8, 6), lean: 0.14, drop: 1.1 },
   // one hand on the sword at the hip

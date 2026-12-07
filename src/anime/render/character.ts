@@ -318,27 +318,31 @@ const drawSkirt = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number, width: nu
 
 const drawLegs = (ctx: Ctx2D, look: Look, sk: Skeleton, color: string, boots: string) => {
   const b = sk.build;
-  for (const side of [-1, 1]) {
+  const line = look.outfit === "coat" ? "#05040a" : look.skinLine;
+  const knee = (b.hipY + b.floorY) / 2 - 0.2;
+  // the far leg first, so the near one overlaps it
+  for (const side of [1, -1]) {
+    const hx = side * b.hipW * 0.5 + (side > 0 ? TURN * 0.5 : 0);
+    const ax = side * b.hipW * 0.44 + (side > 0 ? TURN : 0);
+    const ankle = b.floorY - 0.5;
+    // the foot: a boot turned a little toward the camera
     ctx.beginPath();
-    ctx.moveTo(side * 0.04, b.hipY - 0.2);
-    ctx.lineTo(side * b.hipW, b.hipY - 0.3);
-    ctx.lineTo(side * b.hipW * 0.82, b.floorY - 0.5);
-    ctx.lineTo(side * 0.3, b.floorY - 0.5);
-    ctx.closePath();
-    outline(ctx, color, look.outfit === "coat" ? "#05040a" : look.skinLine);
-    ctx.save();
-    ctx.clip();
-    ctx.beginPath();
-    ctx.rect(side < 0 ? -b.hipW : 0.02, b.hipY - 0.4, side < 0 ? b.hipW * 0.5 : 0.36, b.floorY);
-    shadeFill(ctx);
-    ctx.restore();
-    ctx.beginPath();
-    ctx.moveTo(side * 0.26, b.floorY - 2.6);
-    ctx.lineTo(side * b.hipW * 0.9, b.floorY - 2.6);
-    ctx.lineTo(side * (b.hipW * 0.86 + 0.35), b.floorY);
-    ctx.lineTo(side * 0.24, b.floorY);
+    ctx.moveTo(ax - 0.3, ankle - 0.1);
+    ctx.lineTo(ax + 0.3, ankle - 0.1);
+    ctx.quadraticCurveTo(ax + 0.86, ankle + 0.2, ax + 0.9, b.floorY - 0.06);
+    ctx.quadraticCurveTo(ax + 0.9, b.floorY + 0.04, ax + 0.74, b.floorY + 0.04);
+    ctx.lineTo(ax - 0.32, b.floorY + 0.04);
     ctx.closePath();
     outline(ctx, boots, "#05040a");
+    limb(
+      ctx,
+      [
+        { a: { x: hx, y: b.hipY - 0.3 }, b: { x: (hx + ax) / 2 + 0.04, y: knee }, w0: b.hipW * 0.52, w1: 0.4 },
+        { a: { x: (hx + ax) / 2 + 0.04, y: knee }, b: { x: ax, y: ankle }, w0: 0.4, w1: 0.29 },
+      ],
+      [color, boots],
+      line
+    );
   }
 };
 
@@ -757,7 +761,10 @@ export const drawCharacter = (
 
   ctx.save();
   ctx.translate(place.x, place.y + sk.drop * place.u);
-  if (place.subject.flags.includes("lying")) {
+  if (place.above) {
+    // seen from above: the head rolled a little to one side on the pillow
+    ctx.rotate(-0.16);
+  } else if (place.subject.flags.includes("lying")) {
     // on their back, head to screen-left, face to the ceiling
     ctx.rotate(-Math.PI / 2);
   }

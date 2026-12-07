@@ -512,37 +512,71 @@ const sky = (ctx: Ctx2D, time: number) => {
 };
 
 /**
- * The cathedral: a dark stone nave, one tall window of coloured glass over the
+ * The cathedral: a pale stone nave in daylight, one tall window of coloured glass over the
  * altar, candles down both sides. `lit` (0..1) is the sun breaking through.
  */
 const GLASS = ["#c8433a", "#2f5fb8", "#e0a92e", "#3a9c78", "#7a4ab0", "#d9742e"];
+const archPath = (ctx: Ctx2D, x: number, half: number, top: number, bottom: number) => {
+  ctx.beginPath();
+  ctx.moveTo(x - half, bottom);
+  ctx.lineTo(x - half, top + half * 1.2);
+  ctx.quadraticCurveTo(x - half, top + half * 0.16, x, top - half * 0.24);
+  ctx.quadraticCurveTo(x + half, top + half * 0.16, x + half, top + half * 1.2);
+  ctx.lineTo(x + half, bottom);
+  ctx.closePath();
+};
+
 const cathedral = (ctx: Ctx2D, time: number, lit: number) => {
-  fillAll(ctx, vertical(ctx, [[0, "#141022"], [0.55, "#2a2140"], [1, "#1a1428"]]));
-  // the vault ribs
-  ctx.strokeStyle = "rgba(120,104,160,0.5)";
-  ctx.lineWidth = 10;
+  const FLOOR = 1380;
+  // pale stone in daylight: cool before the miracle, gold once the sun comes
+  fillAll(ctx, vertical(ctx, [[0, "#cfc8e6"], [0.45, "#efe6ee"], [0.72, "#f6ead8"], [1, "#e3d6dc"]]));
+  // the vault: ribs fanning up from the columns
+  ctx.lineCap = "round";
   for (const side of [-1, 1]) {
     for (let i = 0; i < 4; i += 1) {
+      ctx.strokeStyle = i % 2 === 0 ? "rgba(150,134,190,0.55)" : "rgba(255,250,240,0.7)";
+      ctx.lineWidth = 12 - i * 2;
       ctx.beginPath();
-      ctx.moveTo(W / 2 + side * (200 + i * 170), 1500);
-      ctx.quadraticCurveTo(W / 2 + side * (200 + i * 170), 80 - i * 60, W / 2, -200 - i * 40);
+      ctx.moveTo(W / 2 + side * (300 + i * 150), 620);
+      ctx.quadraticCurveTo(W / 2 + side * (280 + i * 150), 60 - i * 50, W / 2, -220 - i * 40);
       ctx.stroke();
     }
   }
-  // the great window: a pointed arch of leaded panes
+  // side aisles: tall arches falling back into cool shade
+  for (const side of [-1, 1]) {
+    for (let i = 1; i >= 0; i -= 1) {
+      const x = W / 2 + side * (470 + i * 240);
+      archPath(ctx, x, 104, 470 + i * 60, FLOOR);
+      ctx.fillStyle = vertical(ctx, [[0, "#8f86bd"], [0.6, "#b4a8d2"], [1, "#d6c8dc"]]);
+      ctx.fill();
+      ctx.strokeStyle = "#fbf4ea";
+      ctx.lineWidth = 14;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(128,110,170,0.6)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
+  // the apse: a deep arch that frames the great window
   const wx = W / 2;
-  const top = 250;
-  const bottom = 1180;
+  const top = 300;
+  const bottom = 1200;
   const half = 250;
+  archPath(ctx, wx, half + 64, top - 70, FLOOR);
+  ctx.fillStyle = vertical(ctx, [[0, "#a79ccc"], [0.7, "#cbbfdd"], [1, "#e6d8de"]]);
+  ctx.fill();
+  ctx.strokeStyle = "#fdf7ee";
+  ctx.lineWidth = 20;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(128,110,170,0.7)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  // the window: leaded panes with the sky behind them
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(wx - half, bottom);
-  ctx.lineTo(wx - half, top + 300);
-  ctx.quadraticCurveTo(wx - half, top + 40, wx, top - 60);
-  ctx.quadraticCurveTo(wx + half, top + 40, wx + half, top + 300);
-  ctx.lineTo(wx + half, bottom);
-  ctx.closePath();
+  archPath(ctx, wx, half, top, bottom);
   ctx.clip();
+  ctx.fillStyle = vertical(ctx, [[0, "#bfe4ff"], [0.6, "#f4fbff"], [1, "#fff4d6"]]);
+  ctx.fillRect(wx - half, top - 80, half * 2, bottom - top + 80);
   const r = rng("glass");
   const cols = 6;
   const rows = 13;
@@ -551,13 +585,15 @@ const cathedral = (ctx: Ctx2D, time: number, lit: number) => {
   for (let cx = 0; cx < cols; cx += 1) {
     for (let cy = 0; cy < rows; cy += 1) {
       ctx.fillStyle = GLASS[Math.floor(r() * GLASS.length)] ?? "#c8433a";
-      ctx.globalAlpha = 0.55 + 0.25 * r() + lit * 0.2;
+      // the border panes carry the colour; the middle stays light
+      const edge = cx === 0 || cx === cols - 1 || cy < 2 || cy > rows - 3;
+      ctx.globalAlpha = (edge ? 0.78 : 0.3 + 0.3 * r()) * (1 - lit * 0.25);
       ctx.fillRect(wx - half + cx * pw, top - 80 + cy * ph, pw + 1, ph + 1);
     }
   }
   ctx.globalAlpha = 1;
   // a pale figure in the glass, arms open
-  ctx.fillStyle = `rgba(255,246,214,${0.5 + lit * 0.4})`;
+  ctx.fillStyle = "rgba(255,250,232,0.92)";
   ctx.beginPath();
   ctx.ellipse(wx, top + 250, 46, 54, 0, 0, TAU);
   ctx.fill();
@@ -568,9 +604,15 @@ const cathedral = (ctx: Ctx2D, time: number, lit: number) => {
   ctx.lineTo(wx - 120, bottom);
   ctx.closePath();
   ctx.fill();
+  // a halo of gold glass behind the figure's head
+  ctx.strokeStyle = "rgba(240,190,80,0.9)";
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(wx, top + 250, 84, 0, TAU);
+  ctx.stroke();
   // the leading
-  ctx.strokeStyle = "#0e0a18";
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = "#6f5f8f";
+  ctx.lineWidth = 5;
   for (let cx = 1; cx < cols; cx += 1) {
     ctx.beginPath();
     ctx.moveTo(wx - half + cx * pw, top - 80);
@@ -583,76 +625,168 @@ const cathedral = (ctx: Ctx2D, time: number, lit: number) => {
     ctx.lineTo(wx + half, top - 80 + cy * ph);
     ctx.stroke();
   }
-  // daylight flooding the glass
-  ctx.fillStyle = `rgba(255,250,225,${lit * 0.55})`;
+  ctx.fillStyle = `rgba(255,250,225,${0.12 + lit * 0.5})`;
   ctx.fillRect(wx - half, top - 80, half * 2, bottom - top + 80);
   ctx.restore();
-  ctx.strokeStyle = "#0e0a18";
-  ctx.lineWidth = 16;
-  ctx.beginPath();
-  ctx.moveTo(wx - half, bottom);
-  ctx.lineTo(wx - half, top + 300);
-  ctx.quadraticCurveTo(wx - half, top + 40, wx, top - 60);
-  ctx.quadraticCurveTo(wx + half, top + 40, wx + half, top + 300);
-  ctx.lineTo(wx + half, bottom);
+  archPath(ctx, wx, half, top, bottom);
+  ctx.strokeStyle = "#fdf7ee";
+  ctx.lineWidth = 22;
   ctx.stroke();
-  glow(ctx, wx, 700, 900, "rgba(190,170,255,0.35)", 0.6 + lit * 0.4);
-  // columns
+  ctx.strokeStyle = "#8a78b0";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // the sill under the glass
+  ctx.fillStyle = "#fdf7ee";
+  ctx.fillRect(wx - half - 40, bottom - 6, half * 2 + 80, 34);
+  ctx.fillStyle = "rgba(128,110,170,0.5)";
+  ctx.fillRect(wx - half - 40, bottom + 28, half * 2 + 80, 10);
+  glow(ctx, wx, 700, 900, "rgba(255,246,220,0.5)", 0.7 + lit * 0.3);
+  // columns: lit on the window side, lavender in shade, with capitals and bases
   for (const side of [-1, 1]) {
     for (let i = 0; i < 2; i += 1) {
-      const x = W / 2 + side * (420 + i * 250);
-      const g = ctx.createLinearGradient(x - 60, 0, x + 60, 0);
-      g.addColorStop(0, "#1c162c");
-      g.addColorStop(0.5, "#4a3f66");
-      g.addColorStop(1, "#1c162c");
+      const x = W / 2 + side * (356 + i * 240);
+      const g = ctx.createLinearGradient(x - 50, 0, x + 50, 0);
+      g.addColorStop(side < 0 ? 1 : 0, "#fffaf0");
+      g.addColorStop(0.45, "#efe4e6");
+      g.addColorStop(side < 0 ? 0 : 1, "#b9abd4");
       ctx.fillStyle = g;
-      ctx.fillRect(x - 55, Y0, 110, 1500 - Y0);
-      ctx.fillStyle = "#5a4e7a";
-      ctx.fillRect(x - 75, 1460, 150, 50);
+      ctx.fillRect(x - 46, Y0, 92, FLOOR + 80 - Y0);
+      // fluting
+      ctx.strokeStyle = "rgba(140,122,180,0.35)";
+      ctx.lineWidth = 3;
+      for (const dx of [-22, 0, 22]) {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, Y0);
+        ctx.lineTo(x + dx, FLOOR + 60);
+        ctx.stroke();
+      }
+      for (const [y, h, wd] of [[560, 44, 132], [604, 18, 108], [FLOOR + 40, 26, 116], [FLOOR + 66, 44, 144]] as const) {
+        ctx.fillStyle = "#fdf7ee";
+        ctx.fillRect(x - wd / 2, y, wd, h);
+        ctx.fillStyle = "rgba(128,110,170,0.45)";
+        ctx.fillRect(x - wd / 2, y + h - 7, wd, 7);
+      }
+      // a long banner on each inner column
+      if (i === 0) {
+        ctx.fillStyle = "#3f62c4";
+        ctx.beginPath();
+        ctx.moveTo(x - 38, 640);
+        ctx.lineTo(x + 38, 640);
+        ctx.lineTo(x + 38, 1090);
+        ctx.lineTo(x, 1150);
+        ctx.lineTo(x - 38, 1090);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#f0c860";
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.fillStyle = "#f0c860";
+        ctx.beginPath();
+        ctx.arc(x, 860, 17, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = "rgba(30,30,110,0.25)";
+        ctx.fillRect(side < 0 ? x - 38 : x + 8, 644, 30, 450);
+      }
     }
   }
-  // the floor: polished stone carrying the window's colours
-  const floor = ctx.createLinearGradient(0, 1380, 0, H);
-  floor.addColorStop(0, "#2c2440");
-  floor.addColorStop(1, "#120e1c");
-  ctx.fillStyle = floor;
-  ctx.fillRect(X0, 1380, X1 - X0, Y1 - 1380);
-  glow(ctx, wx, 1560, 520, "rgba(214,172,74,0.45)", 0.5 + lit * 0.5);
+  // the floor: pale tiles running back to the altar, carrying the window's colours
+  ctx.fillStyle = vertical(ctx, [[0, "#f3e6dc"], [0.72, "#f3e6dc"], [1, "#d9cbe0"]]);
+  ctx.fillRect(X0, FLOOR, X1 - X0, Y1 - FLOOR);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X0, FLOOR, X1 - X0, Y1 - FLOOR);
+  ctx.clip();
+  const vanish = FLOOR - 520;
+  for (let row = 0; row < 9; row += 1) {
+    const y0 = FLOOR + (row / 9) ** 1.7 * (Y1 - FLOOR);
+    const y1 = FLOOR + ((row + 1) / 9) ** 1.7 * (Y1 - FLOOR);
+    for (let col = -9; col < 9; col += 1) {
+      if ((row + col) % 2 === 0) {
+        continue;
+      }
+      const at = (c: number, y: number) => wx + (c * 130 * (y - vanish)) / (FLOOR - vanish + 260);
+      ctx.fillStyle = "rgba(196,170,206,0.5)";
+      ctx.beginPath();
+      ctx.moveTo(at(col, y0), y0);
+      ctx.lineTo(at(col + 1, y0), y0);
+      ctx.lineTo(at(col + 1, y1), y1);
+      ctx.lineTo(at(col, y1), y1);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // the glass thrown across the stone
+  const spill = rng("spill");
+  for (let i = 0; i < 16; i += 1) {
+    ctx.fillStyle = GLASS[Math.floor(spill() * GLASS.length)] ?? "#c8433a";
+    ctx.globalAlpha = 0.16 + lit * 0.12;
+    const x = wx - 330 + spill() * 660;
+    const y = FLOOR + 30 + spill() * 380;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 60 + spill() * 50, 14 + spill() * 12, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  // where wall meets floor
+  ctx.fillStyle = "rgba(128,110,170,0.4)";
+  ctx.fillRect(X0, FLOOR - 4, X1 - X0, 8);
+  // a blue runner up the aisle
+  ctx.fillStyle = "#4a6cc8";
+  ctx.beginPath();
+  ctx.moveTo(wx - 150, FLOOR);
+  ctx.lineTo(wx + 150, FLOOR);
+  ctx.lineTo(wx + 330, Y1);
+  ctx.lineTo(wx - 330, Y1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#f0c860";
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(wx - 150, FLOOR);
+  ctx.lineTo(wx - 330, Y1);
+  ctx.moveTo(wx + 150, FLOOR);
+  ctx.lineTo(wx + 330, Y1);
+  ctx.stroke();
   // candles
   for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i += 1) {
-      const x = W / 2 + side * (330 + i * 120);
-      const y = 1330 - i * 26;
-      ctx.fillStyle = "#e8dcc0";
-      ctx.fillRect(x - 7, y, 14, 70);
+      const x = W / 2 + side * (250 + i * 30);
+      const y = 1300 - i * 22;
+      ctx.fillStyle = "#c9a04a";
+      ctx.fillRect(x - 3, y + 50, 6, FLOOR - y - 40);
+      ctx.fillStyle = "#fffaf0";
+      ctx.fillRect(x - 7, y, 14, 56);
       const flick = 0.75 + 0.25 * Math.sin(time * 9 + i * 1.7 + side);
-      glow(ctx, x, y - 12, 90, "rgba(255,214,130,0.9)", flick);
-      ctx.fillStyle = "#fff2c0";
+      glow(ctx, x, y - 12, 60, "rgba(255,214,130,0.8)", flick);
+      ctx.fillStyle = "#ffb44a";
       ctx.beginPath();
       ctx.ellipse(x, y - 12, 6, 14 * flick, 0, 0, TAU);
       ctx.fill();
     }
   }
-  // shafts of light through the glass, once the sun comes
+  // daylight slanting in: faint always, a flood once the sun comes
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let i = 0; i < 7; i += 1) {
+    const x0 = wx - half + (i + 0.5) * ((half * 2) / 7);
+    const spread = (i - 3) * 190 + Math.sin(time * 0.6 + i) * 24;
+    const g = ctx.createLinearGradient(x0, top, x0 + spread, H);
+    g.addColorStop(0, `rgba(255,240,190,${0.1 + 0.5 * lit})`);
+    g.addColorStop(1, "rgba(255,240,190,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x0 - 28, top + 60);
+    ctx.lineTo(x0 + 28, top + 60);
+    ctx.lineTo(x0 + spread + 150, H + 200);
+    ctx.lineTo(x0 + spread - 150, H + 200);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
   if (lit > 0) {
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    for (let i = 0; i < 7; i += 1) {
-      const x0 = wx - half + (i + 0.5) * ((half * 2) / 7);
-      const spread = (i - 3) * 190 + Math.sin(time * 0.6 + i) * 24;
-      const g = ctx.createLinearGradient(x0, top, x0 + spread, H);
-      g.addColorStop(0, `rgba(255,244,200,${0.5 * lit})`);
-      g.addColorStop(1, "rgba(255,244,200,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(x0 - 28, top + 60);
-      ctx.lineTo(x0 + 28, top + 60);
-      ctx.lineTo(x0 + spread + 150, H + 200);
-      ctx.lineTo(x0 + spread - 150, H + 200);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
+    ctx.fillStyle = `rgba(255,214,140,${lit * 0.14})`;
+    ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
   }
 };
 

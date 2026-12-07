@@ -14,7 +14,7 @@ export const EP01 = `TITLE: The Holy Maiden Has No Magic
 EPISODE: 1
 HANDLE: @nomiracles
 HOOKLINE: They begged her for a miracle. She only knows MEDICINE
-NEXT: Who poisons a nine-year-old PRINCE?
+NEXT: The poison is still in him. WHO did it?
 
 CAST hana = Holy Maiden, saintess
 CAST nurse = Hana, nurse
@@ -65,10 +65,10 @@ KNIGHT [low, dangerous, fierce young knight holding back fury]: Fail him, and yo
 > cathedral | CU leo(out, lying, child) | zoom-in
 SND: quiet
 SND: heartbeat
-HANA (thought) [the panic stops; quiet, focused, a professional noticing]: Not breathing. ...Wait. @1.70~0997203800058877400000000c79860000
+HANA (thought) [the panic stops; quiet, focused, a nurse reading a patient]: No breath. No pulse. ...I've SEEN this. @3.37~03997288786000000000gh700f76500000000000067632000399999988762000000
 
 > cathedral | ECU hana(panic>focus) | flash, zoom-in
-HANA (thought) [realising, voice hardening with resolve]: I can't pray. But I KNOW this. @2.59~05760339883000358765420000000778999hi986267540000000
+HANA (thought) [realising, voice hardening with resolve]: I can't pray. But I can do THIS. @2.27~049824598303087764000000078986449h47746865200
 
 > cathedral | WS hana(focus, pump) + leo(out, lying, child) | shake, speedlines | 2.4
 SND: drums
@@ -83,15 +83,17 @@ HANA [shouting the count, breathless, hard on each number]: One! Two! Three! FOU
 SND: sword
 KNIGHT [roaring, furious, sword drawn]: Take your HANDS off the prince! @2.30~0498602h964438998766430000c9920880005988740000
 
-> cathedral | CU hana(focus>glare, left) | impact, rumble
+> cathedral | CU hana(focus>angry, left) | impact, rumble
 SND: thump
 HANA [yelling back without stopping, fierce, out of breath]: If I stop, he DIES! @2.35~05700575300477hg000000004654200499899975543003
 
 > cathedral | CU priest(panic, pray, right) | shake
 PRIEST [commanding shout, urgent, an old man finding his authority]: Captain, HOLD! Let her work! @2.06~00587006666699996f530000000684775fhgg6000
 
-> cathedral | CU knight(angry>shock, right) | zoom-in | 1.4
+> cathedral | CU knight(angry>shock, right) | zoom-in
+KNIGHT [through his teeth]: ...One minute. No more. @1.99~00445679076e3302200000000eh9900hi977545
 
+## BREATHE
 > cathedral | WS hana(focus, pump) + leo(out, lying, child) | rumble | 2.4
 SND: thump
 BIG: PUSH!
@@ -100,7 +102,7 @@ BIG: PUSH!
 HANA (thought) [desperate inner voice, begging]: Come on. Come ON. Breathe! @3.53~023044cdee5444300000000034655000efiii876666540000000004678999867334300
 
 ## REVEAL
-> cathedral | CU leo(out>shock, lying, child) | impact, flash | 1.6
+> cathedral | CU leo(out>shock, lying, child) | impact, flash, shake | 1.6
 SND: quiet
 SND: cough
 BIG: KOFF!
@@ -109,7 +111,7 @@ BIG: KOFF!
 SND: miracle
 HANA [whisper, tearful relief, laughing breath]: ...there you are. @1.49~036665430000000399999i7776643
 
-> cathedral | WS crowd(shock) | godrays, pan-left
+> cathedral | WS crowd(shock>happy) | godrays, flash, pan-left
 SND: cheer
 CROWD [awed gasp swelling into a shout of joy]: He breathes... A MIRACLE! @2.01~0045005555555000000000889009978983057764
 
@@ -122,8 +124,8 @@ PRIEST [weeping with joy, crying out to heaven]: The goddess has ANSWERED us! @1
 > cathedral | CU hana(smile>tired, left) | zoom-in
 HANA (thought) [deadpan inner voice, exhausted, dry comedy]: That was not a miracle. That was CPR. @2.72~0885g8349i997900877443666520000000597e7200753360006667
 
-## CLIFFHANGER
-> cathedral | CU leo(tired, lying, child) | zoom-in
+## AFTERTASTE
+> cathedral | WS hana(tired, bow) + leo(tired, lying, child) | zoom-in
 SND: quiet
 SND: dread
 HANA (thought) [slow, a chill creeping in, noticing something wrong]: Wait. His breath. It smells of bitter ALMONDS. @4.18~027997d000000054206998730000000400007099885000ef4000088677654000000049999900f6663000
@@ -132,6 +134,7 @@ HANA (thought) [slow, a chill creeping in, noticing something wrong]: Wait. His 
 SND: sting
 HANA (thought) [horrified whisper]: I know that smell. Not a curse. POISON. @3.58~045678hi88688400000988874000000069998444gh760000000bcei999720h888500000
 
+## CLIFFHANGER
 > cathedral | WS priest(happy, raise) + knight(smile) + crowd(happy) | godrays, pan-right
 HANA (thought) [cold dread, barely breathing]: Someone poisoned this child. WHO? @3.37~008990i88700000004ii98405888520037500053666665300000000cbgiihh74000
 

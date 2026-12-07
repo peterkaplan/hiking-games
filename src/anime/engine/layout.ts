@@ -47,6 +47,8 @@ export type Placement = {
   turn: number;
   /** the pose at this instant, when the figure is mid-gesture */
   pose?: PoseSpec;
+  /** lying down and seen from straight above: drawn upright on the bedding */
+  above?: boolean;
 };
 
 type Slot = { u: number; y: number; xs: number[] };
@@ -82,6 +84,10 @@ export const placeSubjects = (shot: Shot): Placement[] => {
       return [];
     }
     const tended = people.length > 0;
+    if (!tended && shot.framing !== "WS" && shot.framing !== "MS") {
+      // a close-up of someone lying down looks straight down at their face
+      return lying.map((subject) => ({ subject, x: W / 2, y: row.y + row.u * 0.1, u: row.u, turn: 0.3, above: true }));
+    }
     if (!tended) {
       return lying.map((subject) => {
         const u = row.u * (subject.flags.includes("child") ? 0.8 : 1);

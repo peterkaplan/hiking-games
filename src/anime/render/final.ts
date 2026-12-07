@@ -33,7 +33,7 @@ type Ctx2D = CanvasRenderingContext2D;
 const LIGHT: Record<string, { wash?: string; rim: string }> = {
   ballroom: { rim: "rgba(255,240,205,0.9)" },
   office: { wash: "rgba(50,90,190,0.26)", rim: "rgba(110,210,255,0.8)" },
-  cathedral: { wash: "rgba(90,60,150,0.07)", rim: "rgba(255,236,200,0.8)" },
+  cathedral: { wash: "rgba(255,226,180,0.05)", rim: "rgba(255,246,220,0.85)" },
   ward: { wash: "rgba(40,90,160,0.18)", rim: "rgba(150,220,255,0.8)" },
   roses: { rim: "rgba(255,255,255,0.95)" },
   gloom: { wash: "rgba(60,30,110,0.3)", rim: "rgba(170,140,255,0.7)" },
@@ -95,6 +95,7 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
 };
 
 let sampleCanvas: HTMLCanvasElement | null = null;
+let keepCanvas: HTMLCanvasElement | null = null;
 
 /**
  * Repaint a vector set as gouache: thousands of short brush marks, each one
@@ -102,6 +103,49 @@ let sampleCanvas: HTMLCanvasElement | null = null;
  * edges break into worked paint while every shape stays where it was drawn.
  * Seeded, so every render matches.
  */
+/** The altar cloth and a pillow, seen from straight above, filling the frame. */
+const drawBedding = (ctx: Ctx2D, place: Placement) => {
+  const { x, y, u } = place;
+  ctx.save();
+  ctx.fillStyle = "#f6f0e4";
+  ctx.fillRect(x - u * 30, y - u * 30, u * 60, u * 60);
+  // long soft folds in the cloth
+  ctx.strokeStyle = "rgba(170,150,200,0.35)";
+  ctx.lineCap = "round";
+  for (let i = 0; i < 9; i += 1) {
+    const fx = x - u * 9 + i * u * 2.3;
+    ctx.lineWidth = u * (0.1 + (i % 3) * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(fx, y - u * 12);
+    ctx.bezierCurveTo(fx + u * 1.4, y - u * 3, fx - u * 1.2, y + u * 5, fx + u * 0.6, y + u * 14);
+    ctx.stroke();
+  }
+  // a gold-edged border running down each side
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = "#3f62c4";
+    ctx.fillRect(x + side * u * 4.9 - u * 0.5, y - u * 30, u, u * 60);
+    ctx.fillStyle = "#f0c860";
+    ctx.fillRect(x + side * u * 4.9 - u * 0.62, y - u * 30, u * 0.14, u * 60);
+    ctx.fillRect(x + side * u * 4.9 + u * 0.48, y - u * 30, u * 0.14, u * 60);
+  }
+  // the pillow under the head, with the dent the head makes
+  ctx.beginPath();
+  ctx.roundRect(x - u * 3.5, y - u * 2.3, u * 7, u * 4.3, u * 0.9);
+  ctx.fillStyle = "#e4dcf2";
+  ctx.fill();
+  ctx.strokeStyle = "#b9a8d6";
+  ctx.lineWidth = u * 0.07;
+  ctx.stroke();
+  const dent = ctx.createRadialGradient(x, y + u * 0.2, u * 0.6, x, y + u * 0.2, u * 2.6);
+  dent.addColorStop(0, "rgba(120,100,170,0.45)");
+  dent.addColorStop(1, "rgba(120,100,170,0)");
+  ctx.fillStyle = dent;
+  ctx.beginPath();
+  ctx.ellipse(x, y + u * 0.2, u * 2.8, u * 2.0, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+};
+
 const paintOver = (ctx: Ctx2D, w: number, h: number, seed: string) => {
   if (seed.startsWith("white") || seed.startsWith("black")) {
     return;
@@ -121,6 +165,13 @@ const paintOver = (ctx: Ctx2D, w: number, h: number, seed: string) => {
   const px = sctx.getImageData(0, 0, sw, sh).data;
   const r = rng(`paint:${seed}`);
   const unit = w / 1680;
+  // keep the clean drawing: it goes back over the brushwork so edges stay crisp
+  if (!keepCanvas) {
+    keepCanvas = document.createElement("canvas");
+  }
+  keepCanvas.width = w;
+  keepCanvas.height = h;
+  keepCanvas.getContext("2d")?.drawImage(ctx.canvas, 0, 0);
   ctx.save();
   ctx.lineCap = "round";
   // broad marks first, then finer ones on top
@@ -148,6 +199,8 @@ const paintOver = (ctx: Ctx2D, w: number, h: number, seed: string) => {
       ctx.stroke();
     }
   }
+  ctx.globalAlpha = 0.5;
+  ctx.drawImage(keepCanvas, 0, 0);
   ctx.restore();
 };
 
@@ -304,7 +357,9 @@ const drawCast = (
   const isLying = (pl: Placement) => pl.subject.flags.includes("lying");
   const order = [...places].reverse().sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)));
   for (const place of order) {
-    if (isLying(place)) {
+    if (isLying(place) && place.above) {
+      drawBedding(ctx, place);
+    } else if (isLying(place)) {
       const { x, y, u } = place;
       ctx.fillStyle = "#3a3052";
       ctx.fillRect(x - u * 3.4, y + u * 1.9, u * 26, u * 14);

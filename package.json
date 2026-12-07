@@ -9,6 +9,7 @@
     "lint": "next lint",
     "render": "node scripts/render.cjs",
     "storyboard": "node scripts/storyboard.cjs",
+    "lookdev": "node scripts/lookdev.cjs",
     "studio:build": "node scripts/build-studio.cjs"
   },
   "dependencies": {
