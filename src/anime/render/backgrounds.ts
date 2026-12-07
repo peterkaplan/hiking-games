@@ -309,6 +309,9 @@ const doorSwing = (shot: Shot, localT: number) => {
     // open until the second they are given, then slammed in a third of a second
     return (1 - clamp((localT - fxTime(shot, "shut")) / 0.3)) * 0.6;
   }
+  if (shot.fx.includes("closed")) {
+    return 0;
+  }
   if (shot.fx.includes("ajar")) {
     // open a hand's width, and it moves: someone is behind it
     return 0.028 + Math.sin(localT * 2.1) * 0.006;

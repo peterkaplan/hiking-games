@@ -338,6 +338,7 @@ export const FX: Record<string, string> = {
   follow: "the camera travels with the figure the shot is about",
   whip: "whips in sideways from the last shot, smeared",
   ajar: "the doors of the `doors` set stand open a hand's width",
+  closed: "the doors of the `doors` set are shut and stay shut",
   shut: "the doors of the `doors` set slam shut as the shot opens, or at `shut@seconds`",
   rumble: "constant tremble",
   tilt: "dutch angle",

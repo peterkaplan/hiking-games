@@ -379,14 +379,15 @@ export const stageAt = (shot: Shot, localT: number): Staged[] =>
   });
 
 /**
- * Where a caption should think each figure is: where the figure stands when it
- * starts to speak, or on the shot's turn if it never does. A balloon does not
- * chase a figure across the frame.
+ * Where a caption should think each figure is: where the figure has got to by
+ * the end of its last line, or on the shot's turn if it never speaks. A
+ * balloon does not chase a figure across the frame, and a figure that walks
+ * while it talks must not walk in under its own balloon.
  */
 export const captionPlaces = (shot: Shot): Placement[] =>
   baseOf(shot).map((place) => {
-    const line = shot.lines.find((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === place.subject.id);
-    const when = Math.min(shot.duration - 0.05, (line ? line.start : turnTime(shot)) + 0.4);
+    const line = shot.lines.findLast((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === place.subject.id);
+    const when = Math.min(shot.duration - 0.05, line ? line.end : turnTime(shot) + 0.4);
     const there = stageOne(shot, place, when);
     if (there.hidden) {
       return place;
