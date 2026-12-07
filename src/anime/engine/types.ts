@@ -55,6 +55,8 @@ export type Shot = {
   framing: Framing;
   subjects: Subject[];
   fx: string[];
+  /** the second an effect lands, for those given one: `impact@1.2` */
+  fxAt?: Record<string, number>;
   start: number;
   duration: number;
   fixedDuration: boolean;

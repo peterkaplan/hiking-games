@@ -1,6 +1,6 @@
 import type { Shot, Subject } from "./types";
 import type { PoseSpec } from "./vocab";
-import { clamp, easeOutExpo, lerp, noise, smooth } from "./util";
+import { clamp, easeOutExpo, fxTime, lerp, noise, smooth } from "./util";
 
 /** Everything is drawn in a 1080 x 1920 space (9:16 Reels / TikTok). */
 export const W = 1080;
@@ -301,9 +301,11 @@ export const cameraAt = (shot: Shot, localT: number): Camera => {
   if (has("zoom-out")) {
     cam.scale = lerp(1.18, 1.0, smooth(p));
   }
-  if (has("snap-zoom")) {
-    const snap = easeOutExpo(localT / 0.28);
-    cam.scale = lerp(0.92, 1.3, snap) + p * 0.05;
+  const sinceSnap = localT - fxTime(shot, "snap-zoom");
+  if (has("snap-zoom") && sinceSnap >= 0) {
+    // from the cut it starts wide and crashes in; given a second, it crashes in from where the camera was
+    const from = fxTime(shot, "snap-zoom") > 0 ? cam.scale : 0.92;
+    cam.scale = lerp(from, 1.3, easeOutExpo(sinceSnap / 0.28)) + p * 0.05;
   }
   if (has("pan-left")) {
     cam.tx = lerp(50, -50, p);
@@ -317,10 +319,13 @@ export const cameraAt = (shot: Shot, localT: number): Camera => {
     cam.rot = lerp(-0.07, -0.05, p);
     cam.scale += 0.1;
   }
-  if (has("shake") || has("impact")) {
-    const decay = Math.max(0, 1 - localT / 0.45) ** 2;
-    cam.tx += noise(localT * 38, shot.index) * 34 * decay;
-    cam.ty += noise(localT * 41, shot.index + 99) * 34 * decay;
+  for (const jolt of ["shake", "impact"]) {
+    const since = localT - fxTime(shot, jolt);
+    if (has(jolt) && since >= 0) {
+      const decay = Math.max(0, 1 - since / 0.45) ** 2;
+      cam.tx += noise(localT * 38, shot.index) * 34 * decay;
+      cam.ty += noise(localT * 41, shot.index + 99) * 34 * decay;
+    }
   }
   if (has("rumble")) {
     cam.tx += noise(localT * 30, shot.index + 7) * 7;

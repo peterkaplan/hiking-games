@@ -67,3 +67,6 @@ export const formatTime = (t: number) => {
   const r = s - m * 60;
   return `${m}:${r < 10 ? "0" : ""}${r.toFixed(1)}`;
 };
+
+/** When an effect of the shot lands: the second it was given (`impact@1.2`), else as the shot opens. */
+export const fxTime = (shot: { fxAt?: Record<string, number> }, name: string, fallback = 0) => shot.fxAt?.[name] ?? fallback;

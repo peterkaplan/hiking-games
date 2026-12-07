@@ -3,7 +3,7 @@ import { type Camera, cameraAt, EYE_OVER_HORIZON, focusOf, type Placement, place
 import { mouthAt } from "./parse";
 import { type Build, skeleton } from "./rig";
 import type { Shot, Subject } from "./types";
-import { clamp, easeOutBack, easeOutCubic, easeOutExpo, lerp, noise, smooth, TAU } from "./util";
+import { clamp, easeOutBack, easeOutCubic, easeOutExpo, fxTime, lerp, noise, smooth, TAU } from "./util";
 import { type ArmPose, MOVES_ON_TURN, type PoseSpec, PROPS } from "./vocab";
 
 /**
@@ -41,6 +41,8 @@ type Motion = {
   stride: number | null;
   hidden: boolean;
   away: boolean;
+  /** has turned round since the shot began */
+  turned: boolean;
   /** when its latest move began */
   began: number;
 };
@@ -232,6 +234,8 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
   },
   turn: (m, d) => {
     m.flip *= turnFlip(d.s / 0.17);
+    // someone with their back to the lens turns to face it, and the other way about
+    m.turned = d.s >= 0.085 ? !m.turned : m.turned;
   },
   tremble: (m, d) => {
     if (d.s >= 0) {
@@ -258,7 +262,7 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
 const startOf = (shot: Shot, verb: string, at: number | undefined) => at ?? (MOVES_ON_TURN.has(verb) ? turnTime(shot) : 0);
 
 const motionAt = (shot: Shot, place: Placement, t: number): Motion => {
-  const m: Motion = { dx: 0, dy: 0, lean: 0, tilt: 0, grow: 1, depth: 1, flip: 1, stride: null, hidden: false, away: false, began: 0 };
+  const m: Motion = { dx: 0, dy: 0, lean: 0, tilt: 0, grow: 1, depth: 1, flip: 1, stride: null, hidden: false, away: false, turned: false, began: 0 };
   const moves = place.subject.moves ?? [];
   const fast = moves.some((move) => move.verb === "run");
   for (const move of moves) {
@@ -349,7 +353,7 @@ const stageOne = (shot: Shot, place: Placement, t: number): Staged => {
     vx: 0,
     kick: Math.min(sinceChange(shot, place.subject, t), t - m.began),
     hidden: m.hidden,
-    away: m.away,
+    away: m.away && !m.turned,
   };
 };
 
@@ -408,6 +412,8 @@ export type PropAt = {
   buzz: number;
   /** 0 to 1 as it comes into the hand */
   shown: number;
+  /** whose hand it is in */
+  holder: Staged;
 };
 
 type Point = { x: number; y: number };
@@ -468,7 +474,7 @@ export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (
     const loser = uses.find((use) => use.how === "loses");
     const taker = uses.find((use) => use.how === "takes");
     for (const use of uses) {
-      const base = { kind, u: use.who.u, buzz, shown: 1 };
+      const base = { kind, u: use.who.u, buzz, shown: 1, holder: use.who };
       if (use.who.hidden) {
         continue;
       }
@@ -513,7 +519,7 @@ export const cameraOf = (shot: Shot, localT: number): Camera => {
     cam.scale += 0.05;
   }
   if (has("punch-in")) {
-    cam.scale += 0.16 * easeOutExpo((localT - turnTime(shot)) / 0.14);
+    cam.scale += 0.16 * easeOutExpo((localT - fxTime(shot, "punch-in", turnTime(shot))) / 0.14);
   }
   if (has("rise")) {
     cam.ty += lerp(-110, 40, smooth(clamp(p / 0.6)));

@@ -224,8 +224,10 @@ export const POSES: Record<string, PoseSpec> = {
   show: { lead: arm(52, -150, 0.8), rear: arm(8, 10) },
   // holding something out at arm's length to the other
   offer: { lead: arm(62, 92), rear: arm(8, 10), lean: 0.04 },
-  // both hands flat against something heavy: a door, a lid
-  push: { lead: arm(74, 96), rear: arm(62, 92), lean: 0.14 },
+  // both hands flat against something heavy in front: a lid, a person
+  push: { lead: arm(46, 96, 0.6), rear: arm(-62, -98), lean: 0.14 },
+  // arms spread wide across a doorway: nobody passes. From behind (`away`) it is a man holding two doors shut
+  bar: { lead: arm(64, 84), rear: arm(56, 80) },
   // one hand closed over something at the chest
   clutch: { lead: arm(26, -112, 0.8), rear: arm(10, 16), lean: -0.02 },
   // both arms thrown up in front of the face
@@ -319,6 +321,10 @@ export const LOCATIONS: Record<string, string> = {
   black: "black",
 };
 
+/**
+ * An effect that lands at a moment (`impact`, `shake`, `flash`, `snap-zoom`,
+ * `punch-in`, `shut`) can be given its second: `impact@1.2`.
+ */
 export const FX: Record<string, string> = {
   "zoom-in": "slow push in",
   "zoom-out": "slow pull back",
@@ -332,7 +338,7 @@ export const FX: Record<string, string> = {
   follow: "the camera travels with the figure the shot is about",
   whip: "whips in sideways from the last shot, smeared",
   ajar: "the doors of the `doors` set stand open a hand's width",
-  shut: "the doors of the `doors` set slam shut as the shot opens",
+  shut: "the doors of the `doors` set slam shut as the shot opens, or at `shut@seconds`",
   rumble: "constant tremble",
   tilt: "dutch angle",
   sparkle: "sparkles",

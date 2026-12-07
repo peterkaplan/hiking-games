@@ -353,4 +353,6 @@ export type CharState = {
   armsOnly?: boolean;
   /** the gesture being made at this instant, when it is not the one the shot opened on: it picks the hands */
   pose?: string;
+  /** back to the lens: nothing worn on the front is drawn */
+  back?: boolean;
 };

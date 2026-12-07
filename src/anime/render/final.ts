@@ -13,7 +13,7 @@ import {
 import { FEMALE, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
-import { hash, rng } from "../engine/util";
+import { fxTime, hash, rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
@@ -440,7 +440,7 @@ const moodOf = (shot: Shot, localT: number): Mood => {
   }
   // red is a flash on the cut, not a new room: held for the whole shot it read as another place
   // ...and when someone is struck in the shot, the flash is on the blow
-  const from = shot.subjects.some((s) => s.pose === "strike" && !s.pose2) ? SWING_AT : 0;
+  const from = shot.subjects.some((s) => s.pose === "strike" && !s.pose2) ? SWING_AT : fxTime(shot, "impact");
   if (shot.fx.includes("impact") && localT >= from && localT < from + IMPACT_HOLD) {
     return "hot";
   }
@@ -574,12 +574,15 @@ const drawCast = (
   // draw the far side first so the lead overlaps
   // ...and whoever is lying down goes last, on a draped stone slab that hides the legs of anyone behind it
   const isLying = (pl: Placement) => pl.subject.flags.includes("lying");
+  const isDark = (pl: Placement) => pl.subject.flags.includes("silhouette");
   // ...the nearer figure over the farther one...
   const order = places
     .filter((place) => !place.hidden)
     .reverse()
     .sort((p1, p2) => p1.u - p2.u)
-    .sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)));
+    .sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)))
+    // ...and a shape against the light is behind everybody
+    .sort((p1, p2) => Number(isDark(p2)) - Number(isDark(p1)));
   const passes = order.map((place) => ({ place, armsOnly: false }));
   // hands pressing on someone lying down go back on top of them
   const tender = order.find((p) => !isLying(p) && p.subject.pose === "pump");
@@ -657,6 +660,7 @@ const drawCast = (
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
         kick: place.kick,
         pose: act.poseName,
+        back: place.away,
         talking: speaking,
         ...(mouth ? { mouth } : {}),
         spec,
@@ -806,22 +810,34 @@ const drawCast = (
   }
   // what the hands hold goes on top of the hands, printed in the same inks
   const held = propsAt(shot, drawnT, places, (id) => (lookFor(episode, id).male ? MALE : FEMALE));
-  if (held.length > 0) {
-    lctx.setTransform(1, 0, 0, 1, 0, 0);
-    lctx.clearRect(0, 0, layer.width, layer.height);
-    lctx.setTransform(base);
-    for (const prop of held) {
-      drawProp(lctx, prop, time);
-    }
-    lctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!cel) {
-      treatFigure(layer, time, moodOf(shot, localT));
-    }
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    stamp(ctx, layer);
-    ctx.restore();
+  if (held.length === 0) {
+    return;
   }
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.clearRect(0, 0, layer.width, layer.height);
+  lctx.setTransform(base);
+  // someone standing behind the doors is seen only through the gap, and so is what they hold
+  const gap = shot.location === "doors" ? doorGap(shot, localT) : null;
+  let behind = false;
+  for (const prop of held) {
+    const dark = prop.holder.subject.flags.includes("silhouette");
+    behind = behind || dark;
+    // a drawn silhouette has no rig hand: the thing is held at the chest, on the centre line
+    drawProp(lctx, dark ? { ...prop, x: prop.holder.x + prop.u * 0.1, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : prop, time);
+  }
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!cel) {
+    treatFigure(layer, time, moodOf(shot, localT));
+  }
+  ctx.save();
+  if (behind && gap !== null) {
+    ctx.beginPath();
+    ctx.rect(W / 2 - gap, -400, gap * 2, H + 800);
+    ctx.clip();
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  stamp(ctx, layer);
+  ctx.restore();
 };
 
 /** A gilt wall mirror around the figure: everything outside the glass is wall. */

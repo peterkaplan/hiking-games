@@ -4,7 +4,7 @@ import { drawCharacter } from "./character";
 import { type Look, LOOK_TABLE } from "./looks";
 import { H, W } from "../engine/layout";
 import type { Shot } from "../engine/types";
-import { clamp, easeOutCubic, hash, rng, TAU } from "../engine/util";
+import { clamp, easeOutCubic, fxTime, hash, rng, TAU } from "../engine/util";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -306,13 +306,18 @@ const doorOpen = (swing: number) => easeOutCubic(clamp(swing * 1.6));
 /** `shut` slams them in the first third of a second; a silhouette waits while they open; anyone else finds them open. */
 const doorSwing = (shot: Shot, localT: number) => {
   if (shot.fx.includes("shut")) {
-    return (1 - clamp(localT / 0.3)) * 0.6;
+    // open until the second they are given, then slammed in a third of a second
+    return (1 - clamp((localT - fxTime(shot, "shut")) / 0.3)) * 0.6;
   }
   if (shot.fx.includes("ajar")) {
     // open a hand's width, and it moves: someone is behind it
     return 0.028 + Math.sin(localT * 2.1) * 0.006;
   }
-  const waiting = shot.subjects.length > 0 && shot.subjects.every((subject) => subject.flags.includes("silhouette"));
+  // whoever has their back to the lens, or is seen past in the foreground, is on this side of them
+  const inside = (subject: Shot["subjects"][number]) =>
+    subject.flags.includes("fg") || (subject.moves ?? []).some((move) => move.verb === "away" || move.verb === "flee");
+  const beyond = shot.subjects.filter((subject) => !inside(subject));
+  const waiting = beyond.length > 0 && beyond.every((subject) => subject.flags.includes("silhouette"));
   // they creak open over the first 1.4 s, slow to start, so the sound word has gone before whoever waits is seen whole
   return waiting ? clamp(localT / 1.4) ** 1.6 * 0.625 : 1;
 };

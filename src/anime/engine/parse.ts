@@ -142,6 +142,15 @@ const parseSubject = (raw: string, src: number, ctx: Ctx): Subject | null => {
   return subject;
 };
 
+/** `impact` lands as the shot opens; `impact@1.2` lands 1.2 seconds in. */
+const addFx = (shot: Shot, word: string) => {
+  const fx = timed(word.toLowerCase());
+  shot.fx.push(fx.name);
+  if (fx.at !== undefined) {
+    shot.fxAt = { ...shot.fxAt, [fx.name]: fx.at };
+  }
+};
+
 const parseShotHeader = (
   raw: string,
   src: number,
@@ -189,12 +198,11 @@ const readShotPart = (part: string, shot: Shot, ctx: Ctx) => {
   const first = part.split(/\s+/)[0] ?? "";
   const upper = first.toUpperCase() as Framing;
   const isFraming = FRAMINGS.includes(upper);
-  const isFx = part
-    .split(LIST_SPLIT_RE)
-    .every((w) => w.toLowerCase() in FX);
+  const words = part.split(LIST_SPLIT_RE).filter(Boolean);
+  const isFx = words.length > 0 && words.every((w) => timed(w.toLowerCase()).name in FX);
   if (isFx && !isFraming) {
-    for (const w of part.split(LIST_SPLIT_RE).filter(Boolean)) {
-      shot.fx.push(w.toLowerCase());
+    for (const w of words) {
+      addFx(shot, w);
     }
     return;
   }
@@ -206,10 +214,9 @@ const readShotPart = (part: string, shot: Shot, ctx: Ctx) => {
   const subjects = rest.split(SUBJECT_SPLIT_RE).filter((s) => s.trim());
   const looksLikeFx = !isFraming && subjects.every((s) => !s.includes("("));
   if (looksLikeFx && subjects.some((s) => !(s.trim().toLowerCase() in ctx.cast))) {
-    for (const w of part.split(LIST_SPLIT_RE).filter(Boolean)) {
-      const fx = w.toLowerCase();
-      if (fx in FX) {
-        shot.fx.push(fx);
+    for (const w of words) {
+      if (timed(w.toLowerCase()).name in FX) {
+        addFx(shot, w);
       } else {
         ctx.diagnostics.push({
           level: "warn",

@@ -110,6 +110,14 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
   pump: ["none", "none"],
   bow: ["open", "relaxed"],
   guard: ["fist", "relaxed"],
+  text: ["fist", "relaxed"],
+  call: ["fist", "relaxed"],
+  show: ["fist", "relaxed"],
+  offer: ["fist", "relaxed"],
+  clutch: ["fist", "relaxed"],
+  push: ["open", "open"],
+  bar: ["open", "open"],
+  shield: ["open", "open"],
 };
 
 /** Which hand each arm makes: [lead, rear]. */
@@ -1287,6 +1295,8 @@ export type BodyOpts = {
   sway: number;
   /** draw only the arms and hands */
   armsOnly: boolean;
+  /** seen from behind: the cut of the clothes, without what is worn on the front */
+  back?: boolean;
 };
 
 /** Is this arm's hand in front of the body, so the arm must overlap the torso? */
@@ -1342,10 +1352,12 @@ export const drawBody = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (()
   }
   costume.lower(ctx);
   paintTorso(ctx, true);
-  ctx.save();
-  clipTo(ctx, costume.torso);
-  costume.details(ctx);
-  ctx.restore();
+  if (!o.back) {
+    ctx.save();
+    clipTo(ctx, costume.torso);
+    costume.details(ctx);
+    ctx.restore();
+  }
   costume.mid?.(ctx);
   for (const [arm, side] of [
     [sk.right, 1],

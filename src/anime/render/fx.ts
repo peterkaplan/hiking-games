@@ -1,6 +1,6 @@
 import { H, W } from "../engine/layout";
 import type { Shot } from "../engine/types";
-import { clamp, hash, rng, TAU } from "../engine/util";
+import { clamp, fxTime, hash, rng, TAU } from "../engine/util";
 import { printing } from "./style";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -208,8 +208,9 @@ export const drawTransitions = (ctx: Ctx2D, shot: Shot, localT: number) => {
       ctx.fillRect(0, 0, W, H);
     }
   }
-  if (has("impact")) {
-    if (localT < 0.1) {
+  const hit = localT - fxTime(shot, "impact");
+  if (has("impact") && hit >= 0) {
+    if (hit < 0.1) {
       // an impact frame: the drawing in negative under one hot colour, black streaks off the centre
       ctx.save();
       ctx.globalCompositeOperation = "difference";
@@ -217,13 +218,13 @@ export const drawTransitions = (ctx: Ctx2D, shot: Shot, localT: number) => {
       ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = "multiply";
       // a printed page has one hot ink: the negative goes under the spot red, never yellow
-      const flare = localT < 0.05 ? "#ffd84a" : "#ff6a4a";
+      const flare = hit < 0.05 ? "#ffd84a" : "#ff6a4a";
       ctx.fillStyle = printing() ? "#ff3c5a" : flare;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
-      drawFocusLines(ctx, W / 2, H * 0.46, shot.index, localT * 40, "#0a0612");
-    } else if (localT < 0.3) {
-      ctx.fillStyle = `rgba(255,255,255,${1 - (localT - 0.1) / 0.2})`;
+      drawFocusLines(ctx, W / 2, H * 0.46, shot.index, hit * 40, "#0a0612");
+    } else if (hit < 0.3) {
+      ctx.fillStyle = `rgba(255,255,255,${1 - (hit - 0.1) / 0.2})`;
       ctx.fillRect(0, 0, W, H);
     }
   }
@@ -239,8 +240,9 @@ export const drawTransitions = (ctx: Ctx2D, shot: Shot, localT: number) => {
     }
     ctx.restore();
   }
-  if (has("flash") && localT < 0.45) {
-    ctx.fillStyle = `rgba(255,255,255,${(1 - localT / 0.45) ** 1.5})`;
+  const lit = localT - fxTime(shot, "flash");
+  if (has("flash") && lit >= 0 && lit < 0.45) {
+    ctx.fillStyle = `rgba(255,255,255,${(1 - lit / 0.45) ** 1.5})`;
     ctx.fillRect(0, 0, W, H);
   }
   if (has("fade") && localT < 0.5) {
