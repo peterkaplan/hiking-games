@@ -23,7 +23,7 @@ CAST priest = High Priest Aurel, priest
 CAST knight = Captain Rhys, knight
 
 ## HOOK
-> cathedral | CU priest(sad>panic, raise, right) | snap-zoom, shake | 3.0
+> cathedral | MS priest(sad>panic, raise, right) | snap-zoom, shake | 3.0
 SND: choir
 SND: bell
 TAG: High Priest Aurel. He believes in her.
@@ -33,7 +33,7 @@ PRIEST [priest crying out to the whole cathedral, desperate, voice breaking]: Ho
 > cathedral | CU leo(out, lying, child) | zoom-in
 TAG: Prince Leo, 9. He is not breathing.
 
-> cathedral | WS hana(shock, pray) + leo(out, lying, child)
+> cathedral | WS hana(shock, pray) + leo(out, lying, child) | tilt
 NARR [hushed, grave storyteller]: The whole kingdom waits for her miracle. @3.06~03664d34fi888980326998ec004c054650000000344545780997654032345
 
 > cathedral | CU hana(shock>panic, pray, front) | zoom-in
@@ -48,19 +48,16 @@ SND: monitor
 TAG: Hana, 26. Night nurse.
 NARR [hushed, grave storyteller]: A moment ago she was Hana, asleep on her feet at work. @3.84~0280i0999904034cb2233d35003245542000000004000267000565530054300200bee32000000
 
-> cathedral | ECU hana(out>shock) | flash
+> cathedral | MS hana(out>shock, front) | flash, zoom-in
 SND: choir
 SND: gasp +0.2
-NARR [hushed, grave storyteller]: She woke up here. At an altar. @2.53~03467ffi9807gh000004443300000007632596059973033354
-
-> cathedral | MS hana(shock>panic, front) | zoom-in
-HANA (thought) [bewildered, rising panic, breathless]: These robes. This hair. This is NOT my body! @4.70~05430078hi00200000000000048003336778774420000000596000772277779ii994000008875000eci87853340000
+NARR [hushed, grave storyteller]: She woke up here. In someone else's body. @3.92~02335556efh99807gi002003577533200000000038984000ff9999904565400353000ffi343003
 
 ## DOWN
 > cathedral | WS crowd(shock) | pan-right
 CROWD [frightened murmur rising, many voices]: Why does the light not come? @2.14~00e6667ce5000653345564057gf7300336hi0009776
 
-> cathedral | MS knight(glare, guard, right) | tilt
+> cathedral | MS knight(glare, guard, right) | impact, tilt
 TAG: Captain Rhys. Sworn to the prince's life.
 KNIGHT [low, dangerous, fierce young knight holding back fury]: Fail him, and you answer to ME. @3.11~0032399999633300000000000240cg850677g034887300c343300004332000
 
@@ -68,7 +65,7 @@ KNIGHT [low, dangerous, fierce young knight holding back fury]: Fail him, and yo
 > cathedral | CU leo(out, lying, child) | zoom-in
 SND: quiet
 SND: heartbeat
-HANA (thought) [the panic stops; quiet, focused, a professional noticing]: Not breathing. Chest not moving. ...Wait. @3.19~069i700598836776000000003547850079i8200ih56777500000000g9840037
+HANA (thought) [the panic stops; quiet, focused, a professional noticing]: Not breathing. ...Wait. @1.70~0997203800058877400000000c79860000
 
 > cathedral | ECU hana(panic>focus) | flash, zoom-in
 HANA (thought) [realising, voice hardening with resolve]: I can't pray. But I KNOW this. @2.59~05760339883000358765420000000778999hi986267540000000
@@ -81,15 +78,19 @@ BIG: PUSH!
 > cathedral | CU hana(focus, left) | rumble
 HANA [shouting the count, breathless, hard on each number]: One! Two! Three! FOUR! @3.13~04988643300000000268hgfec000000000058987643000000699iihih530000
 
-> cathedral | MS knight(shock>angry, guard>strike, right) | snap-zoom
+## PAYBACK
+> cathedral | WS knight(shock>angry, guard>strike, right) | snap-zoom
 SND: sword
 KNIGHT [roaring, furious, sword drawn]: Take your HANDS off the prince! @2.30~0498602h964438998766430000c9920880005988740000
 
-> cathedral | CU hana(focus>angry, left) | impact, rumble
+> cathedral | CU hana(focus>glare, left) | impact, rumble
 SND: thump
 HANA [yelling back without stopping, fierce, out of breath]: If I stop, he DIES! @2.35~05700575300477hg000000004654200499899975543003
 
-> cathedral | CU knight(angry>shock, right) | zoom-in | 1.6
+> cathedral | CU priest(panic, pray, right) | shake
+PRIEST [commanding shout, urgent, an old man finding his authority]: Captain, HOLD! Let her work! @2.06~00587006666699996f530000000684775fhgg6000
+
+> cathedral | CU knight(angry>shock, right) | zoom-in | 1.4
 
 > cathedral | WS hana(focus, pump) + leo(out, lying, child) | rumble | 2.4
 SND: thump
@@ -122,17 +123,17 @@ PRIEST [weeping with joy, crying out to heaven]: The goddess has ANSWERED us! @1
 HANA (thought) [deadpan inner voice, exhausted, dry comedy]: That was not a miracle. That was CPR. @2.72~0885g8349i997900877443666520000000597e7200753360006667
 
 ## CLIFFHANGER
-> cathedral | WS hana(tired>shock) + leo(tired, lying, child) | zoom-in
+> cathedral | CU leo(tired, lying, child) | zoom-in
 SND: quiet
 SND: dread
 HANA (thought) [slow, a chill creeping in, noticing something wrong]: Wait. His breath. It smells of bitter ALMONDS. @4.18~027997d000000054206998730000000400007099885000ef4000088677654000000049999900f6663000
 
-> cathedral | ECU hana(shock) | impact, flash
+> cathedral | ECU hana(tired>shock) | impact, flash, zoom-in
 SND: sting
-HANA (thought) [horrified whisper]: A nurse knows that smell. Not a curse. POISON. @4.88~0077889ii9864000000089iiih8960057775000000788877664000000089989443hg76300000000dce999970ehg785000
+HANA (thought) [horrified whisper]: I know that smell. Not a curse. POISON. @3.58~045678hi88688400000988874000000069998444gh760000000bcei999720h888500000
 
 > cathedral | WS priest(happy, raise) + knight(smile) + crowd(happy) | godrays, pan-right
-HANA (thought) [cold dread, barely breathing]: Someone here poisoned a child. WHO? @3.60~06798i98603987700002206gh72579730263364446765330000000000cdd8999ihhf3000
+HANA (thought) [cold dread, barely breathing]: Someone poisoned this child. WHO? @3.37~008990i88700000004ii98405888520037500053666665300000000cbgiihh74000
 
 > black | end | 3.4
 SND: quiet

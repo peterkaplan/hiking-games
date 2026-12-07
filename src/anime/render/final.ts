@@ -33,8 +33,8 @@ type Ctx2D = CanvasRenderingContext2D;
 const LIGHT: Record<string, { wash?: string; rim: string }> = {
   ballroom: { rim: "rgba(255,240,205,0.9)" },
   office: { wash: "rgba(50,90,190,0.26)", rim: "rgba(110,210,255,0.8)" },
-  cathedral: { wash: "rgba(70,50,130,0.16)", rim: "rgba(255,232,180,0.95)" },
-  ward: { wash: "rgba(40,90,160,0.26)", rim: "rgba(150,220,255,0.85)" },
+  cathedral: { wash: "rgba(90,60,150,0.07)", rim: "rgba(255,236,200,0.8)" },
+  ward: { wash: "rgba(40,90,160,0.18)", rim: "rgba(150,220,255,0.8)" },
   roses: { rim: "rgba(255,255,255,0.95)" },
   gloom: { wash: "rgba(60,30,110,0.3)", rim: "rgba(170,140,255,0.7)" },
   spotlight: { rim: "rgba(255,244,214,0.9)" },
@@ -85,10 +85,70 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
     sctx.setTransform(k, 0, 0, k, BLEED * k, BLEED * k);
     drawBackground(sctx, shot, localT, moving ? time : shot.start);
     sctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (!moving) {
+      paintOver(sctx, w, h, `${shot.location}:${shot.index % 3}`);
+    }
     washTexture(sctx, w, h, shot.location);
   }
   setKey = moving ? "" : key;
   return setCanvas;
+};
+
+let sampleCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Repaint a vector set as gouache: thousands of short brush marks, each one
+ * the colour of the picture under it, nudged lighter or darker. Hard vector
+ * edges break into worked paint while every shape stays where it was drawn.
+ * Seeded, so every render matches.
+ */
+const paintOver = (ctx: Ctx2D, w: number, h: number, seed: string) => {
+  if (seed.startsWith("white") || seed.startsWith("black")) {
+    return;
+  }
+  if (!sampleCanvas) {
+    sampleCanvas = document.createElement("canvas");
+  }
+  const sw = Math.max(1, Math.round(w / 6));
+  const sh = Math.max(1, Math.round(h / 6));
+  sampleCanvas.width = sw;
+  sampleCanvas.height = sh;
+  const sctx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+  if (!sctx) {
+    return;
+  }
+  sctx.drawImage(ctx.canvas, 0, 0, sw, sh);
+  const px = sctx.getImageData(0, 0, sw, sh).data;
+  const r = rng(`paint:${seed}`);
+  const unit = w / 1680;
+  ctx.save();
+  ctx.lineCap = "round";
+  // broad marks first, then finer ones on top
+  for (const [count, size, alpha] of [
+    [1600, 30, 0.45],
+    [5000, 14, 0.5],
+    [9000, 6, 0.55],
+  ] as const) {
+    for (let i = 0; i < count; i += 1) {
+      const x = r() * w;
+      const y = r() * h;
+      const at = (Math.min(sh - 1, Math.floor(y / 6)) * sw + Math.min(sw - 1, Math.floor(x / 6))) * 4;
+      const lift = 0.9 + r() * 0.2;
+      const red = Math.min(255, (px[at] ?? 0) * lift);
+      const green = Math.min(255, (px[at + 1] ?? 0) * lift);
+      const blue = Math.min(255, (px[at + 2] ?? 0) * (lift + 0.02));
+      // marks lean with the hand: mostly down-strokes, a little slant
+      const ang = Math.PI / 2 + (r() - 0.5) * 1.1;
+      const len = size * unit * (0.8 + r() * 1.6);
+      ctx.strokeStyle = `rgba(${red.toFixed(0)},${green.toFixed(0)},${blue.toFixed(0)},${alpha})`;
+      ctx.lineWidth = size * unit * (0.5 + r() * 0.6);
+      ctx.beginPath();
+      ctx.moveTo(x - Math.cos(ang) * len * 0.5, y - Math.sin(ang) * len * 0.5);
+      ctx.lineTo(x + Math.cos(ang) * len * 0.5, y + Math.sin(ang) * len * 0.5);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 };
 
 let washCanvas: HTMLCanvasElement | null = null;
@@ -161,22 +221,60 @@ const drawGlow = (ctx: Ctx2D, shot: Shot) => {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "screen";
-  ctx.globalAlpha = shot.location === "roses" || shot.location === "sky" ? 0.22 : 0.14;
+  ctx.globalAlpha = shot.location === "roses" || shot.location === "sky" ? 0.2 : 0.11;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(glowCanvas, 0, 0, width, height);
-  // pull the palette back toward the muted look of broadcast shoujo
-  ctx.globalCompositeOperation = "saturation";
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = "#808080";
-  ctx.fillRect(0, 0, width, height);
+  // the light: warm from the upper left, cool in the far corner, colours kept clean
   ctx.globalCompositeOperation = "soft-light";
   ctx.globalAlpha = 1;
   const grade = ctx.createLinearGradient(0, 0, width * 0.4, height);
-  grade.addColorStop(0, "rgba(255,226,196,0.25)");
-  grade.addColorStop(0.55, "rgba(255,226,196,0)");
-  grade.addColorStop(1, "rgba(60,30,140,0.5)");
+  grade.addColorStop(0, "rgba(255,232,200,0.3)");
+  grade.addColorStop(0.5, "rgba(255,232,200,0)");
+  grade.addColorStop(1, "rgba(70,50,150,0.28)");
   ctx.fillStyle = grade;
   ctx.fillRect(0, 0, width, height);
+  // a little more contrast and colour than the flat fills have on their own
+  ctx.globalCompositeOperation = "source-over";
+  ctx.filter = "contrast(1.06) saturate(1.12)";
+  ctx.drawImage(ctx.canvas, 0, 0);
+  ctx.filter = "none";
+  drawGrain(ctx, shot.index);
+  ctx.restore();
+};
+
+let grainCanvas: HTMLCanvasElement | null = null;
+
+/** Fine film grain, so flat colour never sits dead on the screen. */
+const drawGrain = (ctx: Ctx2D, seed: number) => {
+  const size = 256;
+  if (!grainCanvas) {
+    grainCanvas = document.createElement("canvas");
+    grainCanvas.width = size;
+    grainCanvas.height = size;
+    const gctx = grainCanvas.getContext("2d");
+    if (gctx) {
+      const r = rng("grain");
+      const img = gctx.createImageData(size, size);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = 128 + (r() - 0.5) * 90;
+        img.data[i] = v;
+        img.data[i + 1] = v;
+        img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+      gctx.putImageData(img, 0, 0);
+    }
+  }
+  const pattern = ctx.createPattern(grainCanvas, "repeat");
+  if (!pattern) {
+    return;
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, (seed * 37) % size, (seed * 91) % size);
+  ctx.globalCompositeOperation = "overlay";
+  ctx.globalAlpha = 0.07;
+  ctx.fillStyle = pattern;
+  ctx.fillRect(-size, -size, ctx.canvas.width + size * 2, ctx.canvas.height + size * 2);
   ctx.restore();
 };
 
@@ -250,17 +348,19 @@ const drawCast = (
         lctx.fillStyle = light.wash;
         lctx.fillRect(0, 0, layer.width, layer.height);
       }
-      // key light from the side the character faces, shadow falling away
+      // cel light: the side turned from the key falls into one flat shadow tone with a hard edge
       const cx = place.x * base.a + base.e;
-      const span = place.u * 2.6 * pixel;
       const dir = place.turn < 0 ? -1 : 1;
-      const g = lctx.createLinearGradient(cx + dir * span, 0, cx - dir * span, 0);
-      g.addColorStop(0, "rgba(255,244,224,0.16)");
-      g.addColorStop(0.42, "rgba(255,244,224,0)");
-      g.addColorStop(0.62, "rgba(44,20,84,0)");
-      g.addColorStop(1, "rgba(44,20,84,0.3)");
-      lctx.fillStyle = g;
-      lctx.fillRect(0, 0, layer.width, layer.height);
+      const edge = cx - dir * place.u * 1.9 * pixel;
+      lctx.globalCompositeOperation = "source-atop";
+      lctx.fillStyle = "rgba(60,36,110,0.2)";
+      lctx.beginPath();
+      lctx.moveTo(edge, 0);
+      lctx.lineTo(edge - dir * place.u * 0.5 * pixel, layer.height);
+      lctx.lineTo(dir > 0 ? 0 : layer.width, layer.height);
+      lctx.lineTo(dir > 0 ? 0 : layer.width, 0);
+      lctx.closePath();
+      lctx.fill();
     }
     lctx.globalCompositeOperation = "source-over";
     if (silhouette) {
@@ -292,8 +392,9 @@ const drawCast = (
     }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // a hair-thin rim of the set's light, not a halo
     ctx.shadowColor = light.rim;
-    ctx.shadowBlur = (silhouette ? 60 : 22) * pixel;
+    ctx.shadowBlur = (silhouette ? 60 : 5) * pixel;
     ctx.drawImage(layer, 0, 0);
     ctx.restore();
   }
@@ -419,7 +520,7 @@ export const drawFinal = (
   ctx.save();
   applyCamera(ctx, cam, 0.5);
   // shallow depth of field: the set goes soft behind a close-up
-  const soft = places.length > 0 ? (closeUp ? 9 : 4) : 0;
+  const soft = places.length > 0 ? (closeUp ? 4 : 1.2) : 0;
   if (soft > 0) {
     ctx.filter = `blur(${soft * pixel}px)`;
   }

@@ -28,93 +28,125 @@ type Pt = { x: number; y: number };
 /** A tapered limb segment from `a` to `b`, shaded down its unlit edge. */
 type Seg = { a: Pt; b: Pt; w0: number; w1: number };
 
-/** Add a tapered limb segment, with rounded ends, to the current path. */
-const segPath = (ctx: Ctx2D, s: Seg, grow: number, capEnd = true) => {
-  const dx = s.b.x - s.a.x;
-  const dy = s.b.y - s.a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len;
-  const ny = dx / len;
-  const w0 = s.w0 + grow;
-  const w1 = s.w1 + grow;
-  // wound the same way as the arcs, so overlaps add up instead of cancelling
-  ctx.moveTo(s.a.x - nx * w0, s.a.y - ny * w0);
-  ctx.lineTo(s.b.x - nx * w1, s.b.y - ny * w1);
-  ctx.lineTo(s.b.x + nx * w1, s.b.y + ny * w1);
-  ctx.lineTo(s.a.x + nx * w0, s.a.y + ny * w0);
-  ctx.closePath();
-  ctx.moveTo(s.a.x + w0, s.a.y);
-  ctx.arc(s.a.x, s.a.y, w0, 0, TAU);
-  if (capEnd) {
-    ctx.moveTo(s.b.x + w1, s.b.y);
-    ctx.arc(s.b.x, s.b.y, w1, 0, TAU);
-  }
-};
-
 /**
- * A whole limb as one shape. The outline is laid down first as a slightly
- * larger silhouette and the colour goes on top, so the line runs round the
- * limb without ever crossing a joint.
+ * A whole limb as one flowing shape. The centre line runs through the joints
+ * with the elbow rounded off, the width tapers along it, and the outline,
+ * sleeve cut and shade tone are all taken from that one curve, so nothing
+ * breaks at a joint.
  */
 const limb = (ctx: Ctx2D, segs: Seg[], fills: string[], line: string) => {
-  const whole = (grow: number) => {
-    ctx.beginPath();
-    for (const [i, s] of segs.entries()) {
-      segPath(ctx, s, grow, i < segs.length - 1);
+  const first = segs[0];
+  const last = segs.at(-1);
+  if (!(first && last)) {
+    return;
+  }
+  // control points: each joint softened toward its neighbours, a point mid-segment to hold the taper
+  const ctrl: P[] = [[first.a.x, first.a.y]];
+  const widths: number[] = [first.w0];
+  for (const [i, sg] of segs.entries()) {
+    ctrl.push([(sg.a.x + sg.b.x) / 2, (sg.a.y + sg.b.y) / 2]);
+    widths.push((sg.w0 + sg.w1) / 2);
+    const next = segs[i + 1];
+    if (next) {
+      const mx = (sg.a.x + sg.b.x + next.a.x + next.b.x) / 4;
+      const my = (sg.a.y + sg.b.y + next.a.y + next.b.y) / 4;
+      ctrl.push([sg.b.x * 0.82 + mx * 0.18, sg.b.y * 0.82 + my * 0.18]);
+      widths.push(sg.w1 * 1.04);
+    } else {
+      ctrl.push([sg.b.x, sg.b.y]);
+      widths.push(sg.w1);
     }
+  }
+  const STEP = 8;
+  const centre = spline(ctrl, false, STEP);
+  const count = centre.length;
+  const widthAt = (j: number) => {
+    const f = Math.min(widths.length - 1, j / STEP);
+    const i = Math.min(widths.length - 2, Math.floor(f));
+    const w0 = widths[i] ?? 0;
+    const w1 = widths[i + 1] ?? w0;
+    return w0 + (w1 - w0) * (f - i);
   };
-  whole(LINE * 0.9);
+  const normalAt = (j: number): P => {
+    const p0 = centre[Math.max(0, j - 1)] ?? [0, 0];
+    const p1 = centre[Math.min(count - 1, j + 1)] ?? [0, 0];
+    const dx = p1[0] - p0[0];
+    const dy = p1[1] - p0[1];
+    const len = Math.hypot(dx, dy) || 1;
+    return [-dy / len, dx / len];
+  };
+  // the limb's outline from sample `from` to the hand, both ends rounded
+  const shape = (grow: number, from = 0) => {
+    const left: P[] = [];
+    const right: P[] = [];
+    for (let j = from; j < count; j += 1) {
+      const c = centre[j] ?? [0, 0];
+      const n = normalAt(j);
+      const w = widthAt(j) + grow;
+      left.push([c[0] + n[0] * w, c[1] + n[1] * w]);
+      right.push([c[0] - n[0] * w, c[1] - n[1] * w]);
+    }
+    const cap = (j: number, turn: number): P[] => {
+      const c = centre[j] ?? [0, 0];
+      const n = normalAt(j);
+      const w = widthAt(j) + grow;
+      const base = Math.atan2(n[1], n[0]);
+      const out: P[] = [];
+      for (let k = 1; k < 6; k += 1) {
+        const ang = base + turn - (k / 6) * Math.PI;
+        out.push([c[0] + Math.cos(ang) * w, c[1] + Math.sin(ang) * w]);
+      }
+      return out;
+    };
+    const pts = [...left, ...cap(count - 1, 0), ...right.reverse(), ...(from === 0 ? cap(0, Math.PI) : [])];
+    ctx.beginPath();
+    for (const [i, pt] of pts.entries()) {
+      if (i === 0) {
+        ctx.moveTo(pt[0], pt[1]);
+      } else {
+        ctx.lineTo(pt[0], pt[1]);
+      }
+    }
+    ctx.closePath();
+  };
+  shape(LINE * 0.9);
   ctx.fillStyle = line;
   ctx.fill();
-  whole(0);
+  shape(0);
   ctx.fillStyle = fills[0] ?? "#fff";
   ctx.fill();
   ctx.save();
-  whole(0);
+  shape(0);
   ctx.clip();
   // a sleeve or glove starts at a clean cut across the limb, just past the joint
-  for (const [i, s] of segs.entries()) {
-    const fill = fills[i];
+  for (const [i, fill] of fills.entries()) {
     if (i > 0 && fill && fill !== fills[0]) {
-      const dx = s.b.x - s.a.x;
-      const dy = s.b.y - s.a.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const ux = dx / len;
-      const uy = dy / len;
-      const far = len + 2;
-      const wide = s.w0 * 3;
-      const from = s.w0 * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(s.a.x + ux * from - uy * wide, s.a.y + uy * from + ux * wide);
-      ctx.lineTo(s.a.x + ux * far - uy * wide, s.a.y + uy * far + ux * wide);
-      ctx.lineTo(s.a.x + ux * far + uy * wide, s.a.y + uy * far - ux * wide);
-      ctx.lineTo(s.a.x + ux * from + uy * wide, s.a.y + uy * from - ux * wide);
-      ctx.closePath();
+      shape(LINE, Math.round((i * 2 + 0.35) * STEP));
       ctx.fillStyle = fill;
       ctx.fill();
     }
   }
   // one shade tone down the side turned from the light
-  ctx.beginPath();
-  for (const s of segs) {
-    const dx = s.b.x - s.a.x;
-    const dy = s.b.y - s.a.y;
-    const len = Math.hypot(dx, dy) || 1;
-    let nx = -dy / len;
-    let ny = dx / len;
-    if (nx > 0.05 || (Math.abs(nx) <= 0.05 && ny < 0)) {
-      nx = -nx;
-      ny = -ny;
-    }
-    const ux = (dx / len) * s.w0;
-    const uy = (dy / len) * s.w0;
-    ctx.moveTo(s.a.x - ux + nx * s.w0 * 1.8, s.a.y - uy + ny * s.w0 * 1.8);
-    ctx.lineTo(s.b.x + ux + nx * s.w1 * 1.8, s.b.y + uy + ny * s.w1 * 1.8);
-    ctx.lineTo(s.b.x + ux + nx * s.w1 * 0.45, s.b.y + uy + ny * s.w1 * 0.45);
-    ctx.lineTo(s.a.x - ux + nx * s.w0 * 0.45, s.a.y - uy + ny * s.w0 * 0.45);
-    ctx.closePath();
+  const mid = normalAt(Math.floor(count / 2));
+  const side = mid[0] > 0.05 || (Math.abs(mid[0]) <= 0.05 && mid[1] < 0) ? -1 : 1;
+  const inner: P[] = [];
+  const outer: P[] = [];
+  for (let j = 0; j < count; j += 1) {
+    const c = centre[j] ?? [0, 0];
+    const n = normalAt(j);
+    const w = widthAt(j);
+    inner.push([c[0] + side * n[0] * w * 0.38, c[1] + side * n[1] * w * 0.38]);
+    outer.push([c[0] + side * n[0] * w * 1.6, c[1] + side * n[1] * w * 1.6]);
   }
-  // one fill for the whole limb: overlapping strips must not darken twice
+  ctx.beginPath();
+  for (const [i, pt] of [...inner, ...outer.reverse()].entries()) {
+    if (i === 0) {
+      ctx.moveTo(pt[0], pt[1]);
+    } else {
+      ctx.lineTo(pt[0], pt[1]);
+    }
+  }
+  ctx.closePath();
   shadeFill(ctx);
   ctx.restore();
 };
@@ -191,12 +223,12 @@ const drawArm = (ctx: Ctx2D, look: Look, arm: Arm, sk: Skeleton, pointing: boole
   }
   if (look.outfit === "dress") {
     ctx.beginPath();
-    ctx.ellipse(arm.shoulder.x * 1.02, arm.shoulder.y + 0.28, 0.44, 0.52, 0, 0, TAU);
+    ctx.ellipse(arm.shoulder.x * 1.0, arm.shoulder.y + 0.24, 0.36, 0.44, 0, 0, TAU);
     outline(ctx, look.cloth, look.trim);
     ctx.save();
     ctx.clip();
     ctx.beginPath();
-    ctx.ellipse(arm.shoulder.x * 1.02 - 0.3, arm.shoulder.y + 0.5, 0.44, 0.5, 0, 0, TAU);
+    ctx.ellipse(arm.shoulder.x * 1.0 - 0.26, arm.shoulder.y + 0.44, 0.36, 0.42, 0, 0, TAU);
     shadeFill(ctx);
     ctx.restore();
   }

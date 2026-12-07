@@ -68,6 +68,11 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
   if (second) {
     pose = mixPose(pose, second, still ? 0 : easeOutBack(clamp((localT - turn + 0.1) / 0.4)));
   }
+  if (subject.flags.includes("lying")) {
+    // arms rest along the body
+    const flat: ArmPose = { upper: -0.07, lower: -0.1, short: 1 };
+    pose = { lead: flat, rear: flat };
+  }
   const a = EXPRESSIONS[subject.expr] ?? (EXPRESSIONS.neutral as ExprSpec);
   const b = subject.expr2 ? EXPRESSIONS[subject.expr2] : null;
   const spec = b && !still ? mixExpr(a, b, smooth(clamp((localT - turn + 0.08) / 0.22))) : a;
