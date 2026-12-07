@@ -16,7 +16,7 @@ const REST: ArmPose = { upper: 0.12, lower: 0.05, short: 1 };
 export const SWING_AT = 0.36;
 // the hand stops on the cheek: the elbow comes round in front of the body (so the upper arm is
 // foreshortened) and the forearm stands up to the face. An arm thrown straight past the head reads as pointing.
-const SWUNG: ArmPose = { upper: (59 * Math.PI) / 180, lower: (161 * Math.PI) / 180, short: 0.45 };
+const SWUNG: ArmPose = { upper: (95 * Math.PI) / 180, lower: (120 * Math.PI) / 180, short: 0.5 };
 
 const mixArm = (a: ArmPose, b: ArmPose, k: number): ArmPose => ({
   upper: lerp(a.upper, b.upper, k),

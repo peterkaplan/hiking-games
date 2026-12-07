@@ -264,6 +264,7 @@ export const FX: Record<string, string> = {
   "pan-left": "drift left",
   "pan-right": "drift right",
   shake: "impact shake at the start",
+  shut: "the doors of the `doors` set slam shut as the shot opens",
   rumble: "constant tremble",
   tilt: "dutch angle",
   sparkle: "sparkles",

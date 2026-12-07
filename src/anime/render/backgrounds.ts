@@ -1321,9 +1321,16 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
     case "truck":
       truck(ctx, p, time);
       break;
-    case "doors":
-      doors(ctx, shot.subjects.length > 0 ? 1 : p, time);
+    case "doors": {
+      // `shut` slams them in the first third of a second; a silhouette waits while they open; anyone else finds them open
+      const waiting = shot.subjects.every((subject) => subject.flags.includes("silhouette"));
+      let swing = waiting ? p : 1;
+      if (shot.fx.includes("shut")) {
+        swing = (1 - clamp(localT / 0.3)) * 0.6;
+      }
+      doors(ctx, swing, time);
       break;
+    }
     case "void":
       voidSpace(ctx, time);
       break;
@@ -1391,7 +1398,10 @@ const FAIR_HAIR = [
 /** A gasping bystander, built from the same rig and the same drawn heads as the cast. */
 const bystander = (seed: string, mourning: boolean): Look => {
   const base = LOOK_TABLE.extra as Look;
-  const hair = CROWD_HAIR[Math.floor(hash(`${seed}h`) * CROWD_HAIR.length)] ?? CROWD_HAIR[0];
+  // neighbours in a row never share a head of hair: step through the list by place in the row
+  const place = Number(seed.split(":").at(-1) ?? 0);
+  const row = seed.slice(0, seed.lastIndexOf(":"));
+  const hair = CROWD_HAIR[(place + Math.floor(hash(`${row}h`) * CROWD_HAIR.length)) % CROWD_HAIR.length] ?? CROWD_HAIR[0];
   const wardrobe = mourning ? MOURNING : CROWD_CLOTH;
   const cloth = wardrobe[Math.floor(hash(`${seed}c`) * wardrobe.length)] ?? wardrobe[0];
   const male = hash(`${seed}m`) > 0.55;
@@ -1399,7 +1409,7 @@ const bystander = (seed: string, mourning: boolean): Look => {
   const style: Pick<Look, "back" | "bangs" | "sides"> = male
     ? { back: "short", bangs: pick > 0.5 ? "parted" : "messy", sides: "none" }
     : { back: pick > 0.5 ? "bob" : "long", bangs: pick > 0.25 ? "hime" : "swept", sides: "locks" };
-  const fair = FAIR_HAIR[Math.floor(hash(`${seed}f`) * FAIR_HAIR.length)] ?? FAIR_HAIR[0];
+  const fair = FAIR_HAIR[(place + Math.floor(hash(`${row}f`) * FAIR_HAIR.length)) % FAIR_HAIR.length] ?? FAIR_HAIR[0];
   const elder = hash(`${seed}e`) > 0.72;
   // the dowager's head is Madam Vale's alone: in the pews it read as her
   return {
@@ -1468,7 +1478,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
       ctx.save();
       if (running) {
         ctx.translate(x, y + u * 4);
-        ctx.rotate(-0.2 - hash(`${seed}l`) * 0.1);
+        ctx.rotate(-0.26 - hash(`${seed}l`) * 0.12);
         ctx.translate(-x, -(y + u * 4));
       }
       drawCharacter(
@@ -1485,8 +1495,11 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
           time,
           talking: false,
           // a runner's mouth is open: a shut one on a leaning body is a queue, not a stampede
-          spec: { ...spec, mouth: running ? "grit" : spec.mouth, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 + (running ? 0.1 : 0) },
-          silhouette: back && part !== "all",
+          spec: running
+            ? // a runner's face is all fright: brows up and in, eyes wide, mouth open
+              { ...spec, brow: -0.9, browUp: 0.6, open: 1.3, mouth: "grit", sweat: true, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 + 0.1 }
+            : { ...spec, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 },
+          silhouette: (back || running) && part !== "all",
           seed,
         }
       );

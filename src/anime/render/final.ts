@@ -12,7 +12,7 @@ import {
   W,
 } from "../engine/layout";
 import type { Episode, Shot } from "../engine/types";
-import { rng } from "../engine/util";
+import { hash, rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
@@ -490,16 +490,39 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   lctx.clearRect(0, 0, layer.width, layer.height);
   lctx.setTransform(base);
   drawCrowd(lctx, shot, time, "front");
-  treatFigure(layer, time, moodOf(shot, time - shot.start));
+  // a crowd running is a wall of dark shapes going one way: faces would only slow it down
+  const running = shot.subjects.some((s) => s.id === "crowd" && s.pose === "reach");
+  if (!running) {
+    treatFigure(layer, time, moodOf(shot, time - shot.start));
+  }
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.globalCompositeOperation = "source-atop";
-  lctx.fillStyle = plateWash(moodOf(shot, time - shot.start));
+  lctx.fillStyle = running ? inkColor() : plateWash(moodOf(shot, time - shot.start));
   lctx.fillRect(0, 0, layer.width, layer.height);
   lctx.globalCompositeOperation = "source-over";
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   stamp(ctx, layer);
   ctx.restore();
+  if (running) {
+    // streaks across the rush, each one sliding the way the crowd goes
+    ctx.save();
+    ctx.strokeStyle = paperColor();
+    ctx.lineCap = "round";
+    for (let i = 0; i < 9; i += 1) {
+      const seed = `${shot.index}:streak:${i}`;
+      const len = 260 + hash(seed) * 420;
+      const y = 640 + hash(`${seed}y`) * 900;
+      const x = ((hash(`${seed}x`) * (W + 900) - (time - shot.start) * (900 + hash(`${seed}v`) * 700)) % (W + 900)) + W;
+      ctx.globalAlpha = 0.5 + hash(`${seed}a`) * 0.4;
+      ctx.lineWidth = 5 + hash(`${seed}w`) * 7;
+      ctx.beginPath();
+      ctx.moveTo(((x % (W + 900)) + W + 900) % (W + 900) - 450, y);
+      ctx.lineTo((((x % (W + 900)) + W + 900) % (W + 900)) - 450 + len, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 };
 
 const drawCast = (

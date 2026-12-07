@@ -509,7 +509,7 @@ const KEYS: Record<"glare" | "hood" | "wide" | "sad", { upper: P[]; lower: P[] }
   // contempt or calm: half shut, level
   hood: { upper: [[0, 0], [0, 0.3], [0, 0.4], [0, 0.3], [0, 0]], lower: [[0, 0], [0, -0.06], [0, -0.08], [0, -0.04]] },
   // shock: both lids pull clear of the iris
-  wide: { upper: [[0, -0.03], [-0.02, -0.12], [0, -0.14], [0, -0.13], [0, -0.05]], lower: [[0, 0.01], [0, 0.05], [0, 0.06], [0, 0.03]] },
+  wide: { upper: [[0, -0.03], [-0.02, -0.12], [0, -0.14], [0, -0.13], [0, -0.05]], lower: [[0, 0], [0, 0.02], [0, 0.02], [0, 0.01]] },
   // grief: the inner end lifts, the outer end falls
   sad: { upper: [[0, -0.16], [0, -0.08], [0, 0.06], [0, 0.2], [0, 0.18]], lower: [[0, 0.1], [0, 0.03], [0, 0], [0, 0]] },
 };
@@ -580,7 +580,7 @@ const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, blink: boole
     const ry = iris.ry * b * small;
     // looking where the head is turned: a little toward screen right
     const ix = cx + a * 0.07;
-    const iy = cy + (iris.cy - moodOf(spec).wide * 0.24) * b;
+    const iy = cy + (iris.cy - moodOf(spec).wide * 0.08) * b;
     const dark = mixColor(look.eyeDark, "#120a16", 0.35);
     ctx.fillStyle = look.eye;
     ctx.beginPath();
@@ -653,11 +653,8 @@ const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, blink: boole
     });
   }
   // the lower lid is only hinted, under the outer half
-  // ...unless the eye is wide with fright: then the white shows under the iris and the lid must close the shape, or it reads as a bag
-  const stark = moodOf(spec).wide > 0.5;
-  const whole = eye.lowerLine || stark;
-  const lowerPts = whole ? lower : lower.slice(Math.floor(lower.length * 0.12), Math.floor(lower.length * 0.62));
-  pen(ctx, lowerPts, { w: whole ? 0.014 : 0.011, color: look.male || stark ? lashColor : look.skinLine, in: 0.15, out: 0.2, alpha: stark ? 0.95 : 0.8 });
+  const lowerPts = eye.lowerLine ? lower : lower.slice(Math.floor(lower.length * 0.12), Math.floor(lower.length * 0.62));
+  pen(ctx, lowerPts, { w: eye.lowerLine ? 0.014 : 0.011, color: look.male ? lashColor : look.skinLine, in: 0.3, out: 0.4, alpha: 0.8 });
 };
 
 /** A tear: a bead brimming on the lower lid, a thin run down the cheek, a drop let go at the jaw. */

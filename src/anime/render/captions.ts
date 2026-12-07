@@ -135,7 +135,7 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
     const d = Math.hypot(mx, my) || 1;
     // the tail points at the mouth but stops well short of the face
     const edge = 1 / Math.hypot(mx / d / a, my / d / b);
-    const reach = Math.min(d - who.u * 0.5, edge + 84);
+    const reach = Math.min(d - who.u * 0.8, edge + 84);
     if (reach > edge + 24) {
       tail = [(mx / d) * reach, (my / d) * reach];
     }
@@ -507,7 +507,7 @@ const sfxSpot = (places: Placement[]): Spot => {
         continue;
       }
       const dx = Math.max(0, Math.abs(spot[0] - place.x) - 330) / place.u;
-      const dy = Math.max(0, Math.abs(spot[1] - place.y) - 70) / place.u;
+      const dy = Math.max(0, Math.abs(spot[1] - place.y) - 70 - place.u * 1.2) / place.u;
       clear = Math.min(clear, Math.max(dx, dy));
     }
     // most of a head of air is enough: past that the higher spot wins
@@ -529,8 +529,7 @@ const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placem
   ctx.translate(x + noise(age * 30, 5) * 10, y + noise(age * 30, 9) * 10);
   ctx.rotate(0.09);
   ctx.scale(0.5 + 0.5 * grow, 0.5 + 0.5 * grow);
-  ctx.globalAlpha = clamp((line.end - line.start - age) * 6);
-  // ink letters with a paper edge, as sound words sit on a manga page
+  // ink letters with a paper edge, as sound words sit on a manga page; the word cuts out, it does not fade
   drawLetters(ctx, line.text, 130, 800, [
     { dx: 0, dy: 0, stroke: PAPER, width: 30 },
     { dx: 0, dy: 0, fill: INK },
