@@ -492,7 +492,11 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   drawCrowd(lctx, shot, time, "front");
   // a crowd running is a wall of dark shapes going one way: faces would only slow it down
   const running = shot.subjects.some((s) => s.id === "crowd" && s.pose === "reach");
-  if (!running) {
+  if (running) {
+    // below the shoulders the rush is one mass: slivers of wall between the bodies read as broken glass
+    lctx.fillStyle = "#000000";
+    lctx.fillRect(-600, 1390, W + 1200, H);
+  } else {
     treatFigure(layer, time, moodOf(shot, time - shot.start));
   }
   lctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -584,10 +588,10 @@ const drawCast = (
       }
       ctx.fillStyle = "rgba(14,8,26,0.78)";
       ctx.beginPath();
-      ctx.moveTo(place.x - place.u * 1.9, feet);
-      ctx.lineTo(place.x + place.u * 1.9, feet);
-      ctx.lineTo(place.x + place.u * 5.4, H + 40);
-      ctx.lineTo(place.x - place.u * 5.4, H + 40);
+      ctx.moveTo(place.x - place.u * 1.3, feet);
+      ctx.lineTo(place.x + place.u * 1.3, feet);
+      ctx.lineTo(place.x + place.u * 4.6, H + 40);
+      ctx.lineTo(place.x - place.u * 4.6, H + 40);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -747,7 +751,11 @@ const drawCast = (
     // the set's light wraps the figure, then a dark contour cuts it out of the set
     ctx.shadowColor = light.rim;
     // a printed silhouette is a cut-out against the light: no halo
-    ctx.shadowBlur = (silhouette && cel ? 60 : 3.5) * pixel;
+    let wrap = 3.5;
+    if (silhouette) {
+      wrap = cel ? 60 : 0;
+    }
+    ctx.shadowBlur = wrap * pixel;
     ctx.drawImage(layer, 0, 0);
     if (!silhouette) {
       ctx.shadowColor = "rgba(58,30,52,0.95)";

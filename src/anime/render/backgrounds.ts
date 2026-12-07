@@ -1431,8 +1431,9 @@ const bystander = (seed: string, mourning: boolean): Look => {
   const hair = CROWD_HAIR[(place + Math.floor(hash(`${row}h`) * CROWD_HAIR.length)) % CROWD_HAIR.length] ?? CROWD_HAIR[0];
   const wardrobe = mourning ? MOURNING : CROWD_CLOTH;
   const cloth = wardrobe[Math.floor(hash(`${seed}c`) * wardrobe.length)] ?? wardrobe[0];
-  const male = hash(`${seed}m`) > 0.55;
-  const pick = hash(`${seed}s`);
+  // nor a build: men and women alternate along a row, and so do their cuts
+  const male = (place + Math.floor(hash(`${row}m`) * 2)) % 2 === 0;
+  const pick = (Math.floor(place / 2) + Math.floor(hash(`${row}s`) * 2)) % 2 === 0 ? 0.8 : 0.2;
   const style: Pick<Look, "back" | "bangs" | "sides"> = male
     ? { back: "short", bangs: pick > 0.5 ? "parted" : "messy", sides: "none" }
     : { back: pick > 0.5 ? "bob" : "long", bangs: pick > 0.25 ? "hime" : "swept", sides: "locks" };
@@ -1459,7 +1460,7 @@ const bystander = (seed: string, mourning: boolean): Look => {
 
 /** The faces a crowd wears around the one it was asked for: a room of people never all pull the same one. */
 const CROWD_MOODS: Record<string, string[]> = {
-  shock: ["shock", "talk", "cold", "shock", "smirk"],
+  shock: ["shock", "talk", "cold", "shock", "cold"],
   panic: ["panic", "shock", "panic", "shock"],
 };
 

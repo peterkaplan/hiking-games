@@ -135,7 +135,7 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
     const d = Math.hypot(mx, my) || 1;
     // the tail points at the mouth but stops well short of the face
     const edge = 1 / Math.hypot(mx / d / a, my / d / b);
-    const reach = Math.min(d - who.u * 0.8, edge + 84);
+    const reach = Math.min(d - who.u * 1.1, edge + 84);
     if (reach > edge + 24) {
       tail = [(mx / d) * reach, (my / d) * reach];
     }

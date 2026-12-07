@@ -44,7 +44,8 @@
  * CLIFFHANGER It knocks again. Rin is left with the consequence: the man she
  *             wanted to see must not walk in, because the two people in the
  *             room want him dead. BUT the doors creak open on a man's shape
- *             against the light (a long coat, no face, his shadow down the floor). The card promises what comes next and asks who climbs
+ *             against the light (a suit, hands on his hips, no face, his shadow
+ *             down the floor). The card promises what comes next and asks who climbs
  *             out of the coffin.
  *
  * What each of them knows: Rin has the first text and was told to trust
@@ -77,7 +78,7 @@ STYLE: print
 CAST rin = Rin, widow
 CAST madam = Madam Vale, matriarch
 CAST lawyer = Mr Crane, lawyer
-CAST julian = Julian, duke
+CAST julian = Julian, ceo
 
 ## HOOK
 > funeral | MS madam(angry, strike) + rin(shock) | impact, shake | 1.1
@@ -168,7 +169,7 @@ SFX: SLAM!
 
 > funeral | CU madam(shock>cold) | zoom-in
 SND: drums
-MADAM [ice cold now the witnesses are gone, not a tear left]: No WITNESSES now. He cut us OFF for HER... she dies WITH him.
+MADAM [ice cold now the witnesses are gone, not a tear left]: Nobody's WATCHING now. He cut us OFF for HER... she dies WITH him.
 
 > funeral | MS madam(angry, far) + lawyer(cold>shock, far, left) + rin(focus>shock, near, front) | rumble
 SND: dread
@@ -199,11 +200,11 @@ LAWYER [the smirk gone, staring at her phone, barely breathing]: He's OUTSIDE?..
 SND: knock
 SFX: KNOCK... KNOCK...
 
-> funeral | CU rin(shock>panic, right) | impact, zoom-in
+> funeral | CU rin(panic>cry, left) | impact, zoom-in
 SND: sting
 RIN (thought) [inner voice, the floor gone from under her]: Julian... don't come IN. They want you DEAD.
 
-> doors | WS julian(cold, silhouette, front, far) | zoom-in | 2.4
+> doors | WS julian(cold, hips, silhouette, front) | zoom-in | 2.4
 SND: creak
 SFX: CREAK...
 
