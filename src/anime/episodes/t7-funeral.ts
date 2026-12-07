@@ -176,7 +176,7 @@ SFX: SNATCH!
 SND: thump
 
 ## CLIFFHANGER
-> funeral | CU madam(angry>shock) + lawyer(smirk>shock) | dark | 4.2
+> funeral | MS madam(angry>shock) + lawyer(smirk>shock) | dark | 4.2
 SND: heartbeat
 SYSTEM: From: Julian / Sign NOTHING. Trust NOBODY. / I'm NOT in the coffin.
 LAWYER [the smirk gone, reading it off her phone to Madam, barely breathing]: He's NOT in there?... Then WHO is in that box?
