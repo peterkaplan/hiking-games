@@ -625,7 +625,7 @@ const drawCast = (
       const feet = place.y + place.u * 15.2;
       const drop = H + 40 - DOOR_FLOOR;
       ctx.save();
-      if (gap !== null) {
+      if (gap !== null && gap > 3) {
         ctx.beginPath();
         ctx.moveTo(W / 2 - gap, DOOR_FLOOR);
         ctx.lineTo(W / 2 + gap, DOOR_FLOOR);

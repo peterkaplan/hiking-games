@@ -178,18 +178,18 @@ CROWD [a shriek, the pews emptying]: It came from INSIDE... RUN! @2.38~088000999
 
 > funeral | MS madam(shock>panic@0.4, idle>cling@0.4, loom@0.4) + lawyer(shock>panic, cower@0.5) | shake, handheld
 SND: dread
-MADAM [a strangled hiss, clawing at his sleeve, forgetting who is listening]: Crane... you SWORE he was DEAD!
+MADAM [a strangled hiss, clawing at his sleeve, forgetting who is listening]: Crane... you SWORE he was DEAD! @2.09~009987664000000089302899947774059877032000
 
 > funeral | MS madam(panic>shock, cling>idle, far) + lawyer(panic>cold@0.3, reach>idle, far, left, turn) + rin(shock>focus, clutch, near, front, phone)
-LAWYER [through his teeth, barely moving his lips, eyes sliding to the widow]: Not in front of HER.
+LAWYER [through his teeth, barely moving his lips, eyes sliding to the widow]: Not in front of HER. @1.41~0599859995009886976976640000
 
 > funeral | MS rin(shock>focus, clutch>text@0.4, left, phone, back) | handheld, follow | 2.0
 SND: drums
-RIN [voice shaking but loud, her thumb already on the screen]: I'm calling the POLICE.
+RIN [voice shaking but loud, her thumb already on the screen]: I'm calling the POLICE. @1.23~0599602667765004454000000
 
 ## ESCALATION
 > funeral | MS madam(panic>cold, idle>point@0.5) | snap-zoom
-MADAM [ice over the panic, a woman used to being obeyed]: Crane. The DOORS.
+MADAM [ice over the panic, a woman used to being obeyed]: Crane. The DOORS. @1.10~0289977862737988763000
 
 > doors | WS lawyer(cold>smirk, bar>hips@1.25, away, front, turn@1.0) | shut@0.35, shake@0.35 | 2.0
 SND: slam +0.35
@@ -197,8 +197,8 @@ SFX: SLAM!
 
 > funeral | WS lawyer(cold>smirk>evil, enter-l, advance, @l) + rin(focus>panic, text, phone, back@1.2) | handheld
 SND: dread
-LAWYER [unhurried, almost kind, walking her down]: You wanted to SEE him?
-LAWYER [the same soft voice, dropping to a murmur]: You'll go IN with him.
+LAWYER [unhurried, almost kind, walking her down]: You wanted to SEE him? @1.49~099898639644850398888655530000
+LAWYER [the same soft voice, dropping to a murmur]: You'll go IN with him. @1.44~09986987735877787359765530000
 
 ## SNATCH
 > funeral | CU rin(panic>shock@0.2, text, left, phone, tremble, hop@0.1) | shake | 1.2
@@ -229,7 +229,7 @@ SND: sting
 
 > doors | WS rin(panic, idle>raise, flee, run) | closed, handheld | 1.8
 SND: drums
-RIN [a raw scream, running, nothing held back]: JULIAN!
+RIN [a raw scream, running, nothing held back]: JULIAN! @0.76~000987965434000
 
 > doors | WS julian(cold, silhouette, front, bar>idle@1.5, @c, far) + rin(panic>shock, raise@0>shield@0.3, away, stagger@0.2, @l, near) | zoom-in | 2.4
 SND: creak
