@@ -740,7 +740,8 @@ const drawCast = (
     if (!(cel || silhouette)) {
       treatFigure(layer, time, moodOf(shot, localT));
     }
-    if (place.subject.flags.includes("far") && !cel) {
+    // (a cut-out against the light stays black however far off it is)
+    if (place.subject.flags.includes("far") && !(cel || silhouette)) {
       // further back in the room there is more of the room's air in front of a figure
       lctx.globalCompositeOperation = "source-atop";
       lctx.globalAlpha = 0.6;

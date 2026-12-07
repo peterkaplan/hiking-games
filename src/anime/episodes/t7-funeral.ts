@@ -96,7 +96,7 @@ CAST lawyer = Mr Crane, lawyer
 CAST julian = Julian, ceo
 
 ## HOOK
-> funeral | MS madam(angry, strike) + rin(shock) | impact, shake | 1.1
+> funeral | MS madam(angry, strike) + rin(shock, recoil@0.4) | impact, shake | 1.1
 SND: choir
 SND: slap
 SFX: SLAP!
@@ -114,7 +114,7 @@ TAG: Rin. The waitress he married.
 RIN [barely a whisper, stunned, close to tears]: I... I LOVED him. @1.57~0976755300000008999976004433000
 
 ## HUMILIATION
-> funeral | WS crowd(shock) + rin(cry, fg, @r) | pan-left
+> funeral | MS crowd(shock) + rin(cry, fg, @r) | pan-left
 SND: gasp
 CROWD [a hiss of whispers behind gloved hands]: The WAITRESS? She married him for money. @2.56~249969982067530000000000089998775376406677654433000
 
@@ -131,9 +131,9 @@ TAG: Mr Crane. The Vale family lawyer.
 SND: bell
 LAWYER [soft, reasonable, a knife in a napkin]: Sign before the NOON cremation... or the POLICE hear you KILLED him. @4.75~09877777685068877500007999877762698877434644300000000598953988773000029887667873069886675443000
 
-> funeral | MS rin(cry>sad, idle>reach, left, tremble) | zoom-in | 3.6
+> funeral | MS rin(cry>sad@1.2, idle>reach@2.8, left, tremble, cower@2.8) | zoom-in | 3.6
 SND: quiet
-SYSTEM: WAIVER OF INHERITANCE / I give up ALL claim. / Sign here: ______
+SYSTEM: WAIVER / I give up ALL claim. / Sign: ______
 RIN (thought) [inner voice, hollow, giving up]: Julian is gone... let them have it ALL. @2.48~00987998730475430000000003994099837737545542200000
 
 ## REVERSAL
@@ -141,7 +141,7 @@ RIN (thought) [inner voice, hollow, giving up]: Julian is gone... let them have 
 SND: buzz
 SFX: BZZT!
 
-> funeral | CU rin(shock>focus@0.5>shock@1.6, left) | zoom-in, dark | 3.2
+> funeral | ECU rin(shock>focus@0.5>shock@1.6, left) | zoom-in, dark | 3.2
 SND: heartbeat
 SND: gasp +1.6
 SYSTEM: From: Julian / Don't SIGN. / That is NOT me in there.
@@ -157,7 +157,7 @@ SYSTEM: From: Julian / They think I'm DEAD. / Let them.
 SND: drums
 RIN [quiet and level, steady for the first time]: No... I WON'T sign. @1.70~0797653320000000897973036543230000
 
-> funeral | WS rin(cold, clutch>point, left, @r, advance@1.3) | zoom-in
+> funeral | WS rin(cold, clutch>point, left, advance@1.3) | zoom-in
 RIN [clear, carrying to the back row, a wife claiming her right]: I am his WIFE. @0.91~089989980364420000
 RIN [the same level voice, pointing at it]: Open that coffin... let me SEE him. @2.22~08950799500055203320000000984990056553330000
 
@@ -176,11 +176,11 @@ SFX: KNOCK KNOCK KNOCK
 SND: gasp
 CROWD [a shriek, the pews emptying]: It came from INSIDE... RUN! @2.38~088000999907877740086654440000000035998767750000
 
-> funeral | MS madam(shock>panic@0.4, idle>cling@0.4, loom@0.4) + lawyer(shock>panic, recoil@0.5) | shake, handheld
+> funeral | MS madam(shock>panic@0.4, idle>cling@0.4, loom@0.4) + lawyer(shock>panic, cower@0.5) | shake, handheld
 SND: dread
 MADAM [a strangled hiss, clawing at his sleeve, forgetting who is listening]: Crane... you SWORE he was DEAD!
 
-> funeral | MS madam(panic>shock, cling>idle, far) + lawyer(panic>cold@0.3, reach>idle, far, left, turn) + rin(shock>focus, clutch, near, front, phone) | punch-in
+> funeral | MS madam(panic>shock, cling>idle, far) + lawyer(panic>cold@0.3, reach>idle, far, left, turn) + rin(shock>focus, clutch, near, front, phone)
 LAWYER [through his teeth, barely moving his lips, eyes sliding to the widow]: Not in front of HER.
 
 > funeral | MS rin(shock>focus, clutch>text@0.4, left, phone, back) | handheld, follow | 2.0
@@ -195,7 +195,7 @@ MADAM [ice over the panic, a woman used to being obeyed]: Crane. The DOORS.
 SND: slam +0.35
 SFX: SLAM!
 
-> funeral | WS lawyer(cold>smirk>evil, idle>grab, advance, @l) + rin(focus>panic, text, phone, back) | handheld
+> funeral | WS lawyer(cold>smirk>evil, enter-l, advance, @l) + rin(focus>panic, text, phone, back@1.2) | handheld
 SND: dread
 LAWYER [unhurried, almost kind, walking her down]: You wanted to SEE him?
 LAWYER [the same soft voice, dropping to a murmur]: You'll go IN with him.
@@ -205,7 +205,7 @@ LAWYER [the same soft voice, dropping to a murmur]: You'll go IN with him.
 SND: buzz
 SFX: BZZT!
 
-> funeral | WS lawyer(smirk>cold@2.9>focus@3.5, idle>grab@2.2>text@3.45, lunge@2.85, takes-phone@3.05) + rin(shock>panic@1.3, text>clutch@1.3>shield@3.2, cower@1.3, recoil@3.05, loses-phone) | impact@3.05 | 4.1
+> funeral | WS lawyer(smirk>cold@2.9>focus@3.5, idle>reach@1.9>text@3.3, lunge@2.85, takes-phone@3.05, @l) + rin(shock>panic@1.3, text>clutch@1.3>shield@3.2, cower@1.3, recoil@3.05, loses-phone) | impact@3.05 | 4.1
 LAWYER [amused, already taking it]: Who is TEXTING you? Give me that. @2.74~0996787402983200888888765430000000089889898887642000000
 SFX: SNATCH!
 SND: shove
@@ -231,7 +231,7 @@ SND: sting
 SND: drums
 RIN [a raw scream, running, nothing held back]: JULIAN!
 
-> doors | WS julian(cold, silhouette, front, bar>idle@1.5, @c) + rin(panic>shock, away, stagger@0.2, @l) | zoom-in | 2.4
+> doors | WS julian(cold, silhouette, front, bar>idle@1.5, @c, far) + rin(panic>shock, raise>shield@0.3, away, stagger@0.2, @l, near) | zoom-in | 2.4
 SND: creak
 SFX: CREAK...
 
