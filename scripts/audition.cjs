@@ -309,7 +309,9 @@ const lengthOf = (file) => Number(execFileSync("ffprobe", ["-v", "error", "-show
 
 /** The takes in the order they are shown, numbered so a take can be named in a reply. */
 const ordered = () => {
-  const all = Object.keys(GROUPS).flatMap((group) => (ledger.takes ?? []).filter((take) => take.group === group));
+  // a take asked for twice (the first call is also the model probe) is listed once, where it was last asked for
+  const listed = (ledger.takes ?? []).filter((take, i, list) => list.map((other) => other.name).lastIndexOf(take.name) === i);
+  const all = Object.keys(GROUPS).flatMap((group) => listed.filter((take) => take.group === group));
   return all.map((take, i) => ({ ...take, number: i + 1 }));
 };
 
