@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+"use strict";
+
+/**
+ * Sound effects made on this machine with ffmpeg, for cues the sound service
+ * has not been asked for (or cannot be, when the account is out of credits).
+ * Each is a few seconds of synthesis: noise bursts, decaying tones, sweeps.
+ * They are placeholders with the right length and envelope, not recordings.
+ *
+ *   node scripts/sfx_local.cjs            make every cue that has no file yet
+ *   node scripts/sfx_local.cjs slap buzz  make (or remake) only these
+ *
+ * Files go to out/sound/<name>.mp3, where scripts/voice.cjs looks for them.
+ */
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+
+const root = path.join(__dirname, "..");
+const dir = path.join(root, "out/sound");
+
+const NOISE = "(random(0)*2-1)";
+
+/** name -> [seconds, aevalsrc expression, filter chain] */
+const RECIPES = {
+  // an open hand on a cheek: a bright crack over a short body
+  slap: [0.35, `${NOISE}*exp(-34*t)+0.5*sin(2*PI*190*t)*exp(-40*t)`, "highpass=f=500,lowpass=f=8000"],
+  // a phone on a table: two bursts of a low rattle
+  buzz: [1.15, `0.8*sin(2*PI*168*t)*(0.55+0.45*sin(2*PI*31*t))*lt(mod(t\\,0.58)\\,0.36)`, "lowpass=f=1200"],
+  // knuckles on wood, three times
+  knock: [1.1, `(sin(2*PI*118*t)+0.3*${NOISE})*exp(-30*mod(t\\,0.3))*lt(t\\,0.9)`, "lowpass=f=1800"],
+  // papers or a palm brought down on a desk
+  slam: [0.8, `sin(2*PI*72*t)*exp(-10*t)+0.7*${NOISE}*exp(-38*t)`, "lowpass=f=3200"],
+  // a nib across paper: three quick scratches
+  pen: [0.9, `${NOISE}*(0.5+0.5*sin(2*PI*7*t))*lt(mod(t\\,0.3)\\,0.2)*0.6`, "highpass=f=2200,lowpass=f=7000"],
+  // a fixture straining: a rising, rough tone
+  creak: [1.3, `sin(2*PI*(260*t+70*t*t))*(0.5+0.5*sin(2*PI*43*t))*sin(PI*t/1.3)`, "bandpass=f=700:w=600"],
+  // a body pushed: a rush of air and a soft hit
+  shove: [0.5, `${NOISE}*sin(PI*min(t/0.3\\,1))*exp(-6*max(t-0.3\\,0))*0.7+0.8*sin(2*PI*85*t)*exp(-16*max(t-0.22\\,0))*gt(t\\,0.22)`, "lowpass=f=1600"],
+  // something heavy and glass coming down
+  crash: [2.0, `${NOISE}*exp(-3.2*t)+0.8*sin(2*PI*58*t)*exp(-7*t)+0.25*sin(2*PI*3100*t)*exp(-5*t)`, "highpass=f=40"],
+  // cloth or a tag torn away
+  rip: [0.45, `${NOISE}*(0.6+0.4*sin(2*PI*55*t))*sin(PI*t/0.45)`, "highpass=f=1500,lowpass=f=9000"],
+};
+
+const make = (name) => {
+  const recipe = RECIPES[name];
+  if (!recipe) {
+    process.stderr.write(`No recipe for "${name}". Known: ${Object.keys(RECIPES).join(", ")}\n`);
+    return false;
+  }
+  const [seconds, expr, filters] = recipe;
+  fs.mkdirSync(dir, { recursive: true });
+  const out = path.join(dir, `${name}.mp3`);
+  const fade = `afade=t=out:st=${Math.max(0, seconds - 0.06).toFixed(2)}:d=0.06`;
+  const run = spawnSync(
+    "ffmpeg",
+    ["-y", "-v", "error", "-f", "lavfi", "-i", `aevalsrc=${expr}:d=${seconds}:s=44100`, "-af", `${filters},${fade},loudnorm=I=-18:TP=-2`, "-ac", "2", "-b:a", "160k", out],
+    { stdio: ["ignore", "ignore", "inherit"] }
+  );
+  if (run.status !== 0) {
+    process.stderr.write(`ffmpeg failed on "${name}"\n`);
+    return false;
+  }
+  process.stdout.write(`${name}  ${seconds}s  ${out}\n`);
+  return true;
+};
+
+const asked = process.argv.slice(2);
+const names = asked.length > 0 ? asked : Object.keys(RECIPES).filter((name) => !fs.existsSync(path.join(dir, `${name}.mp3`)));
+const failed = names.filter((name) => !make(name));
+process.exitCode = failed.length > 0 ? 1 : 0;

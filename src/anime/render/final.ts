@@ -514,7 +514,9 @@ const drawCast = (
     lctx.globalCompositeOperation = "source-over";
     if (!(silhouette || armsOnly)) {
       const side = place.turn < 0 ? -1 : 1;
-      lightEdge(layer, light.rim, side * place.u * 0.05 * pixel, -place.u * 0.07 * pixel);
+      // a thin band whatever the framing: in a close-up it must not grow into a halo
+      const reach = Math.min(place.u * 0.05, 5) * pixel;
+      lightEdge(layer, light.rim, side * reach, -reach * 1.3);
     }
     if (silhouette) {
       // two cold points of light where the eyes are
