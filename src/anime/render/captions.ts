@@ -319,6 +319,7 @@ const drawTag = (ctx: Ctx2D, episode: Episode, line: Line, age: number, places: 
 const PHONE = /phone|new text|from:|\b\d{1,2}:\d{2} [AP]M/i;
 const CLOCK = /life left|^\d{2}:\d{2}:\d{2}/i;
 const VITALS = /pulse|heart rate/i;
+const DEED = /sign here|waiver|contract|last will|deed\b/i;
 const WHEN = /earlier|later|years ago/i;
 
 /** What the window is, read off its own rows: a phone, a countdown, a monitor, or the game's status box. */
@@ -335,6 +336,9 @@ const plaqueFor = (rows: string[]) => {
   }
   if (WHEN.test(all)) {
     return "Rewind";
+  }
+  if (DEED.test(all)) {
+    return "Document";
   }
   return "Status";
 };
