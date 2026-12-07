@@ -547,7 +547,7 @@ const drawCast = (
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // the set's light wraps the figure, then a dark contour cuts it out of the set
     ctx.shadowColor = light.rim;
-    ctx.shadowBlur = (silhouette ? 60 : 9) * pixel;
+    ctx.shadowBlur = (silhouette ? 60 : 3.5) * pixel;
     ctx.drawImage(layer, 0, 0);
     if (!silhouette) {
       ctx.shadowColor = "rgba(58,30,52,0.95)";

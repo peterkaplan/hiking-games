@@ -1,4 +1,5 @@
 import type { ExprSpec } from "../engine/vocab";
+import { lum, mixColor } from "./cel";
 
 export type Look = {
   male: boolean;
@@ -294,7 +295,7 @@ const GOLD_EYES: [string, string, string] = ["#c9a24a", "#5a4214", "#f0d898"];
  * model sheets recoloured and redressed, so a new episode can cast without
  * new drawing.
  */
-export const LOOK_TABLE: Record<string, Look> = {
+const CAST: Record<string, Look> = {
   ...BASE,
   // a hotel night cleaner in a plain work dress and apron
   cleaner: derive("saintess", { ...hair(BROWN), ...eyes(BROWN_EYES), outfit: "plain", cloth: "#8fa3c8", clothShade: "#5f7096", trim: "#ffffff", accent: "#7fb2ff", extras: ["apron"] }),
@@ -321,6 +322,18 @@ export const LOOK_TABLE: Record<string, Look> = {
   // a village girl dressed for sacrifice
   bride: derive("heroine", { ...hair(SILVER), ...eyes(RED_EYES), back: "long", cloth: "#fbf7ee", clothShade: "#ddd3c0", trim: "#c0392b", accent: "#ff7a8a", extras: [] }),
 };
+
+/**
+ * Skin is a warm peach under any light, and the eye white is the only pure
+ * white on a face: pale skins are pulled warm here so the eyes have something
+ * to sit in.
+ */
+const warmed = (look: Look): Look =>
+  lum(look.skin) > 0.9
+    ? { ...look, skin: mixColor(look.skin, "#f3d2b6", 0.42), skinShade: mixColor(look.skinShade, "#dfae96", 0.35) }
+    : look;
+
+export const LOOK_TABLE: Record<string, Look> = Object.fromEntries(Object.entries(CAST).map(([id, look]) => [id, warmed(look)]));
 
 export type CharState = {
   /** episode time in seconds; drives blinking, hair sway and breathing */

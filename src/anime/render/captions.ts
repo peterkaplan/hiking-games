@@ -316,6 +316,29 @@ const drawTag = (ctx: Ctx2D, episode: Episode, line: Line, age: number, places: 
 };
 
 /** The game's own window: an otome menu, not a terminal. */
+const PHONE = /phone|new text|from:|\b\d{1,2}:\d{2} [AP]M/i;
+const CLOCK = /life left|^\d{2}:\d{2}:\d{2}/i;
+const VITALS = /pulse|heart rate/i;
+const WHEN = /earlier|later|years ago/i;
+
+/** What the window is, read off its own rows: a phone, a countdown, a monitor, or the game's status box. */
+const plaqueFor = (rows: string[]) => {
+  const all = rows.join(" / ");
+  if (PHONE.test(all)) {
+    return "Message";
+  }
+  if (rows.some((row) => CLOCK.test(row))) {
+    return "Countdown";
+  }
+  if (VITALS.test(all)) {
+    return "Monitor";
+  }
+  if (WHEN.test(all)) {
+    return "Rewind";
+  }
+  return "Status";
+};
+
 const drawSystem = (ctx: Ctx2D, line: Line, age: number, time: number, bottom: number) => {
   const rows = line.text.split(" / ");
   const isError = /^error/i.test(line.text);
@@ -355,7 +378,7 @@ const drawSystem = (ctx: Ctx2D, line: Line, age: number, time: number, bottom: n
   }
   // the title plaque sits across the top edge
   ctx.font = `italic 800 30px ${FONT_SERIF}`;
-  const title = isError ? "Route Error" : "Status";
+  const title = isError ? "Route Error" : plaqueFor(rows);
   const pw = ctx.measureText(title).width + 90;
   ctx.fillRect(CX - pw / 2, y - 24, pw, 48);
   ctx.fillStyle = isError ? "#2e0a18" : "#fff7ee";

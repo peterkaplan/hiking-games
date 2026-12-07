@@ -693,9 +693,12 @@ const swing = (pts: P[], sway: number, tipLast: boolean): P[] =>
 
 type ClumpGeo = { L: P[]; R: P[]; poly: P[] };
 
-const clumpGeo = (c: Clump, sway: number): ClumpGeo => {
-  const L = spline(swing(c.l, sway, true), false, 12);
-  const R = spline(swing(c.r, sway, false), false, 12);
+/** A man's fringe stops above the brow: a lock that would fall between the eyes is drawn short. */
+const cropped = (pts: P[]): P[] => pts.map(([x, y]): P => (y > -0.36 && x > -0.5 && x < 0.62 ? [x, -0.36 + (y + 0.36) * 0.25] : [x, y]));
+
+const clumpGeo = (c: Clump, sway: number, crop = false): ClumpGeo => {
+  const L = spline(swing(crop ? cropped(c.l) : c.l, sway, true), false, 12);
+  const R = spline(swing(crop ? cropped(c.r) : c.r, sway, false), false, 12);
   return { L, R, poly: [...L, ...R] };
 };
 
@@ -706,6 +709,9 @@ const hairTone = (ctx: Ctx2D, look: Look, y0: number, y1: number) =>
     [0.4, look.hair],
     [1, mixColor(look.hair, look.hairShade, 0.5)],
   ]);
+
+/** Hair is inked in its own shade tone taken darker, never in black. */
+const hairInk = (look: Look) => mixColor(look.hairShade, lum(look.hairShade) < 0.2 ? "#5a5870" : "#2a1420", lum(look.hairShade) < 0.2 ? 0.3 : 0.38);
 
 /** The colour of a line drawn inside a mass of hair: darker than the shade tone, lighter than the outline. */
 const strandOf = (look: Look) => mixColor(look.hairShade, look.hairLine, 0.35);
@@ -734,7 +740,7 @@ const drawHalo = (ctx: Ctx2D, look: Look, lift = 0) => {
   const bottom: P[] = [];
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
-    const x = -1.12 + t * 2.06;
+    const x = -1.0 + t * 1.78;
     const dx = x + 0.08;
     const y = -1.02 + dx * dx * 0.46 + lift;
     // widest ahead of the parting, gone at both ends
@@ -743,10 +749,8 @@ const drawHalo = (ctx: Ctx2D, look: Look, lift = 0) => {
     top.push([x, y - 0.035 * body]);
     bottom.push([x + 0.02, y + (0.04 + 0.12 * tooth) * body]);
   }
-  ctx.save();
-  ctx.globalAlpha *= lum(look.hair) < 0.3 ? 0.5 : 0.75;
-  flat(ctx, [...top, ...bottom.reverse()], mixColor(look.hairLight, "#ffffff", 0.3));
-  ctx.restore();
+  // an opaque lighter tone of the hair, laid under the lines
+  flat(ctx, [...top, ...bottom.reverse()], mixColor(look.hair, mixColor(look.hairLight, "#ffffff", 0.25), lum(look.hair) < 0.3 ? 0.4 : 0.72));
 };
 
 const drawSheetBack = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number) => {
@@ -802,37 +806,24 @@ const drawSheetBack = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number) => {
 const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number) => {
   const dome = spline(sheet.dome, false, 12);
   const cap = [...dome, ...spline(sheet.hairline, false, 10)];
-  const clumps = sheet.fringe.map((c) => clumpGeo(c, sway));
+  const clumps = sheet.fringe.map((c) => clumpGeo(c, sway, look.male));
   const tone = hairTone(ctx, look, -1.75, 1.1);
-  flat(ctx, cap, tone);
+  const line = hairInk(look);
+  // ink first, colour second: every lock is outlined, then the colour of the
+  // whole mass goes over the top, so only the silhouette and the tips keep
+  // their line and the fringe reads as one head of hair
   ctx.save();
-  pathOf(ctx, cap);
-  ctx.clip();
-  // the far side of the skull turns from the light
-  for (const shape of sheet.shade.slice(0, 1)) {
-    flat(ctx, spline(shape, false, 10), look.hairShade);
+  ctx.strokeStyle = line;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 0.036;
+  for (const c of clumps) {
+    pathOf(ctx, c.poly);
+    ctx.stroke();
   }
   ctx.restore();
-  // each lock in turn: colour, its own shadow, then its edges, so a lock
-  // laid over another covers it the way hair does
-  for (const [i, c] of clumps.entries()) {
-    const d = sheet.fringe[i];
+  flat(ctx, cap, tone);
+  for (const c of clumps) {
     flat(ctx, c.poly, tone);
-    lockShade(ctx, c.poly, look.hairShade, 0.075);
-    const wl = (d?.wl ?? 0.016) * 1.45;
-    const wr = (d?.wr ?? 0.014) * 1.45;
-    // one flow line down the middle of a broad lock
-    const span = Math.hypot((c.L.at(40) ?? [0, 0])[0] - (c.R.at(-41) ?? [0, 0])[0], (c.L.at(40) ?? [0, 0])[1] - (c.R.at(-41) ?? [0, 0])[1]);
-    if (span > 0.22 && c.L.length === c.R.length) {
-      const flow = c.L.map((a, j): P => {
-        const b = c.R.at(-1 - j) ?? a;
-        return [a[0] * 0.42 + b[0] * 0.58, a[1] * 0.42 + b[1] * 0.58];
-      });
-      const n = flow.length;
-      brush(ctx, flow.slice(Math.floor(n * 0.3), Math.floor(n * 0.82)), { w: [0, 0.012, 0.012, 0], color: strandOf(look), alpha: 0.7 });
-    }
-    brush(ctx, c.L, { w: [0, 0, wl * 0.5, wl, wl * 0.6], color: look.hairLine });
-    brush(ctx, c.R, { w: [wr * 0.6, wr, wr * 0.45, 0, 0], color: look.hairLine });
   }
   ctx.save();
   ctx.beginPath();
@@ -843,18 +834,28 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number) => {
     ctx.closePath();
   }
   ctx.clip();
-  // the designed shade shapes that tuck one lock under the next
-  for (const shape of sheet.shade.slice(1)) {
+  // one shade tone, in the designed shapes
+  for (const shape of sheet.shade) {
     flat(ctx, spline(shape, false, 10), look.hairShade);
   }
   drawHalo(ctx, look);
+  // where one lock lies over the next: a hairline up from the tip that
+  // fades out before the roots, and a sliver of shade beside it
+  for (const c of clumps) {
+    const n = c.L.length;
+    const lower = c.L.slice(Math.floor(n * 0.42));
+    const upper = c.R.slice(0, Math.ceil(n * 0.58));
+    brush(ctx, lower.map(([x, y]): P => [x + 0.03, y]), { w: [0, 0.03, 0.045, 0.02], color: look.hairShade, alpha: 0.9 });
+    brush(ctx, lower, { w: [0, 0.01, 0.014, 0.012], color: line });
+    brush(ctx, upper, { w: [0.012, 0.014, 0.01, 0], color: line });
+  }
   for (const strand of sheet.strands) {
-    brush(ctx, spline(strand, false, 12), { w: [0, 0, 0.011, 0.012, 0], color: strandOf(look), alpha: 0.5 });
+    brush(ctx, spline(strand, false, 12), { w: [0, 0, 0.01, 0.011, 0], color: strandOf(look), alpha: 0.45 });
   }
   ctx.restore();
-  brush(ctx, dome, { w: [0, 0.03, 0.036, 0.028, 0.034, 0.024, 0], color: look.hairLine });
+  brush(ctx, dome, { w: [0, 0.02, 0.024, 0.02, 0.024, 0.018, 0], color: line });
   for (const hair of sheet.loose) {
-    brush(ctx, spline(swing(hair, sway * 2, true), false, 10), { w: [0.014, 0.014, 0], color: look.hairLine });
+    brush(ctx, spline(swing(hair, sway * 2, true), false, 10), { w: [0.012, 0.012, 0], color: line });
   }
 };
 
@@ -862,14 +863,15 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   const lid = (pts: P[], k: number): P[] => pts.map(([x, y]) => [x, y * k]);
   const U = spline(lid(e.upper, open), false, 10);
   const white = [...U, ...spline(lid(e.lower, 0.55 + 0.45 * open), false, 10)];
-  flat(ctx, white, "#fdf8f4");
+  flat(ctx, white, "#ffffff");
   ctx.save();
   ctx.beginPath();
   trace(ctx, white);
   ctx.closePath();
   ctx.clip();
-  ctx.fillStyle = "rgba(120,104,160,0.14)";
-  ctx.fillRect(e.cx - 0.5, -0.5, 1, 0.5 - e.ry * 0.5 * open);
+  // the lid's shadow on the white: a lavender band under the lash
+  ctx.fillStyle = "rgba(120,104,170,0.26)";
+  ctx.fillRect(e.cx - 0.5, -0.5, 1, 0.5 - e.ry * 0.42 * open);
   if (spec.blank) {
     ctx.strokeStyle = "rgba(60,60,90,0.5)";
     ctx.lineWidth = 0.03;
@@ -922,11 +924,14 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     // light pooling in the bottom of the iris
     ctx.restore();
     // the rim is firm above and at the sides and fades out below
+    // one thin ring round the whole iris
     ctx.strokeStyle = look.eyeDark;
-    ctx.lineWidth = 0.013;
+    ctx.lineWidth = 0.012;
+    ctx.globalAlpha = 0.85;
     ctx.beginPath();
-    ctx.ellipse(e.cx, 0, rx, ry, 0, Math.PI * 0.82, Math.PI * 2.18);
+    ctx.ellipse(e.cx, 0, rx, ry, 0, 0, TAU);
     ctx.stroke();
+    ctx.globalAlpha = 1;
     // the light is on the near side of the face for both eyes
     ctx.fillStyle = "#fff";
     ctx.beginPath();
@@ -950,8 +955,15 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   }
   ctx.restore();
   const lash = look.male ? look.hairLine : LASH;
-  brush(ctx, U, { w: e.lash.map((w) => w * (look.male ? 0.95 : 1)), color: lash });
-  brush(ctx, spline(lid(e.lowerLine, 0.55 + 0.45 * open), false, 8), { w: [0, 0.016, 0], color: lash });
+  // the lash is one crescent: a point at the inner corner, fullest past the
+  // middle, and still carrying weight where it turns down round the outer corner
+  const tailW = look.male ? 0.012 : 0.022;
+  brush(ctx, U, { w: e.lash.map((w, i) => (i === e.lash.length - 1 ? tailW : w)), color: lash });
+  if (look.male) {
+    // a narrow eye needs its lower edge closed, or the white runs out into the cheek
+    brush(ctx, spline(lid(e.lower, 0.55 + 0.45 * open), false, 10), { w: [0.01, 0.012, 0.011, 0.009, 0], color: look.skinLine, alpha: 0.75 });
+  }
+  brush(ctx, spline(lid(e.lowerLine, 0.55 + 0.45 * open), false, 8), { w: [0, 0.012, 0], color: look.skinLine });
   if (e.flick) {
     brush(ctx, lid(e.flick, open), { w: [0.02, 0], color: lash });
   }
@@ -961,7 +973,7 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     const tail = e.upper.at(-1) ?? [0, 0];
     const l0 = e.lower.at(0) ?? tail;
     const l1 = e.lower.at(1) ?? l0;
-    brush(ctx, spline([[tail[0], tail[1] * open], [l0[0], l0[1] * open], [l1[0], l1[1] * (0.55 + 0.45 * open)]], false, 8), { w: [0.024, 0.02, 0], color: lash });
+    brush(ctx, spline([[tail[0], tail[1] * open], [l0[0], l0[1] * open], [l1[0], l1[1] * (0.55 + 0.45 * open)]], false, 8), { w: [0.022, 0.018, 0], color: lash });
     // three small strokes of colour on the cheek below
     const out = tail[0] > (e.upper.at(0) ?? [0, 0])[0] ? 1 : -1;
     for (const i of [0, 1, 2]) {
@@ -1128,6 +1140,9 @@ const drawEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: number
   ctx.restore();
 };
 
+/** Brows are drawn in the hair's shadow tone taken darker: they belong to the face, not to the outline. */
+const browInk = (look: Look) => mixColor(look.hairShade, look.hairLine, 0.55);
+
 const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: number, alpha: number) => {
   const f = faceOf(look);
   const y = f.browY - spec.browUp * 0.16;
@@ -1137,23 +1152,24 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
   const traced = side < 0 ? f.brows?.near : f.brows?.far;
   if (traced) {
     // the traced brow, lifted and tilted about the eye by the expression
-    const pts = traced.map(([x, py]): P => [x, py - spec.browUp * 0.16 - (tilt * (x - e.x) * side) / e.a]);
-    brush(ctx, smooth(pts), { w: [0.026, 0.04, 0.03, 0], color: look.hairLine, alpha });
+    // sits clear of the lash, so a frown does not cross the eye in an X
+    const pts = traced.map(([x, py]): P => [x, py - 0.08 - spec.browUp * 0.16 - (tilt * 0.7 * (x - e.x) * side) / e.a]);
+    brush(ctx, smooth(pts), { w: [0.014, 0.034, 0.026, 0], color: browInk(look), alpha });
     return;
   }
   if (look.male) {
     // a man's brow is a straight, low stroke that drops toward the nose
     brush(ctx, spline([[inner + side * 0.03, y + tilt + 0.045], [e.x, y - 0.012], [outer + side * 0.04, y - tilt - 0.035]], false, 10), {
-      w: [0.028, 0.04, 0.028, 0],
-      color: look.hairLine,
+      w: [0.014, 0.034, 0.026, 0],
+      color: browInk(look),
       alpha,
     });
     return;
   }
   const w = 0.032;
   brush(ctx, spline([[inner, y + tilt], [e.x, y - 0.065 - tilt * 0.2], [outer, y - tilt + 0.03]], false, 10), {
-    w: [w * 0.8, w, w * 0.7, 0],
-    color: look.hairLine,
+    w: [w * 0.4, w, w * 0.7, 0],
+    color: browInk(look),
     alpha,
   });
 };
@@ -1206,7 +1222,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   const fringeShadow = () => {
     if (sheet) {
       for (const c of sheet.fringe) {
-        flat(ctx, clumpGeo(c, sway).poly, look.skinShade);
+        flat(ctx, clumpGeo(c, sway, look.male).poly, look.skinShade);
       }
       flat(ctx, [...spline(sheet.hairline, false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
       return;
@@ -1221,20 +1237,15 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   ctx.translate(-0.02, 0.065);
   fringeShadow();
   ctx.restore();
-  // high on the forehead the locks sit close to the skin and their shadows
-  // run together, so a narrow gap in the fringe does not read as a white bar
-  ctx.beginPath();
-  ctx.rect(-2, -3, 4, 3 + f.browY - 0.1);
-  ctx.clip();
-  for (const dx of [-0.07, 0.07]) {
+  // a second, shallower pair either side closes the narrow gaps between locks
+  for (const dx of [-0.055, 0.035]) {
     ctx.save();
-    ctx.translate(dx, 0.03);
+    ctx.translate(dx, 0.04);
     fringeShadow();
     ctx.restore();
   }
   ctx.restore();
   if (spec.shade) {
-    // a dark look: one hard-edged shadow from the fringe down over the eyes
     // deepest under the fringe, thinning out across the cheeks: a face in its own shadow, not a mask
     const depth = Math.min(0.46, spec.shade * 0.56);
     const veil = ctx.createLinearGradient(0, -1.2, 0, 0.78);
@@ -1271,11 +1282,11 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   // the line of the cheek, jaw and chin in one stroke
   // far cheek and chin, then the near jaw as a straighter pull; heaviest under the chin
   if (look.male) {
-    brush(ctx, farJaw, { w: [0, 0.016, 0.02, 0.02, 0.024, 0.03], color: look.skinLine, gaps: [[0, 0.16]] });
-    brush(ctx, nearJaw, { w: [0.03, 0.026, 0.022, 0.02, 0.016, 0], color: look.skinLine, gaps: [[0.86, 1]] });
+    brush(ctx, farJaw.slice(Math.floor(farJaw.length * 0.14)), { w: [0, 0.014, 0.02, 0.02, 0.024, 0.028], color: look.skinLine });
+    brush(ctx, nearJaw.slice(0, Math.ceil(nearJaw.length * 0.88)), { w: [0.028, 0.024, 0.022, 0.02, 0.014, 0], color: look.skinLine });
   } else {
-    brush(ctx, farJaw, { w: [0, 0.014, 0.02, 0.02, 0.024, 0.03], color: look.skinLine, gaps: [[0, 0.2]] });
-    brush(ctx, nearJaw, { w: [0.03, 0.024, 0.02, 0.018, 0], color: look.skinLine, gaps: [[0.72, 1]] });
+    brush(ctx, farJaw.slice(Math.floor(farJaw.length * 0.18)), { w: [0, 0.012, 0.02, 0.02, 0.024, 0.028], color: look.skinLine });
+    brush(ctx, nearJaw.slice(0, Math.ceil(nearJaw.length * 0.76)), { w: [0.028, 0.024, 0.02, 0.014, 0], color: look.skinLine });
   }
 
   if (look.extras.includes("eyebags")) {
@@ -1292,7 +1303,9 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     for (const e of [sheet.far, sheet.near]) {
       ctx.save();
       ctx.translate(e.cx, 0.02);
-      ctx.scale(EYE_UP, EYE_UP);
+      // a man's eye is drawn taller than it was traced; the far one is kept narrow so its white stays on the face
+      const wide = e === sheet.far ? 0.9 : 1.08;
+      ctx.scale(look.male ? EYE_UP * wide : EYE_UP, look.male ? EYE_UP * 1.24 : EYE_UP);
       ctx.translate(-e.cx, 0);
       drawSheetEye(ctx, look, spec, e, open);
       ctx.restore();
@@ -1414,8 +1427,10 @@ const drawMouth = (
     const laugh = shape === "laugh";
     const talkTall = state.talking ? 0.4 + flap * 0.6 : 1;
     // a shout in anger turns the corners down: the same bean, upside down along its top
-    const cross = !laugh && spec.brow > 0.5;
-    let bean = { wide: 0.085, tall: 0.1, lift: 0.03 };
+    // the mood the mouth speaks in comes from the face it had when shut
+    const cross = !laugh && (spec.brow > 0.5 || spec.mouth === "frown" || spec.mouth === "grit" || spec.mouth === "wavy");
+    const plain = spec.mouth === "flat" || spec.mouth === "tiny";
+    let bean = { wide: 0.085, tall: 0.1, lift: plain ? 0.004 : 0.03 };
     if (laugh) {
       bean = { wide: 0.145, tall: 0.15, lift: 0.05 };
     } else if (cross) {
@@ -1432,7 +1447,8 @@ const drawMouth = (
       8
     );
     const shapePts = [...top, ...bottom];
-    flat(ctx, shapePts, "#e79a9c");
+    // a man's open mouth is a dark warm shape; a girl's stays pink
+    flat(ctx, shapePts, look.male ? "#8a3a3c" : "#e79a9c");
     ctx.save();
     ctx.beginPath();
     trace(ctx, shapePts);
@@ -1584,8 +1600,8 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: CharState, sway: nu
   // brows read through the fringe, as they do in a cel
   ctx.save();
   seat();
-  drawBrow(ctx, look, spec, f.far, 1, 0.85);
-  drawBrow(ctx, look, spec, f.near, -1, 0.85);
+  drawBrow(ctx, look, spec, f.far, 1, 0.55);
+  drawBrow(ctx, look, spec, f.near, -1, 0.55);
   ctx.restore();
   if (look.sides === "drills") {
     drawDrill(ctx, look, -1.3, 0.75, -1, sway);
