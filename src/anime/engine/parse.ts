@@ -33,6 +33,7 @@ const LIST_SPLIT_RE = /[,\s]+/;
 export const readTime = (text: string) =>
   Math.max(0.75, 0.35 + wordCount(text) * 0.27);
 
+const VOICE_RE = /\s@(\d+(?:\.\d+)?)$/;
 const MIN_SHOT = 1.1;
 const POP_TIME = 0.9;
 
@@ -183,7 +184,10 @@ const resolveSpeaker = (name: string, cast: Record<string, CastMember>) => {
 const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
   const speaker = (m[1] ?? "").trim();
   const paren = m[2] ?? "";
-  const text = (m[3] ?? "").trim();
+  // a recorded line carries its spoken length: `KAEL: Leaving so soon? @1.84`
+  const raw = (m[3] ?? "").trim();
+  const voiced = VOICE_RE.exec(raw);
+  const text = voiced ? raw.slice(0, voiced.index).trim() : raw;
   const special = SPECIAL_SPEAKERS[speaker.toUpperCase()] as
     | LineKind
     | undefined;
@@ -192,7 +196,11 @@ const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
     kind = "think";
   }
   const speakerId = special ? null : resolveSpeaker(speaker, ctx.cast);
-  return { kind, speaker, speakerId, text, start: 0, end: 0, src };
+  const line: Line = { kind, speaker, speakerId, text, start: 0, end: 0, src };
+  if (voiced) {
+    line.voice = Number(voiced[1]);
+  }
+  return line;
 };
 
 /** Lay the lines of one shot out in time and settle the shot's length. */
@@ -202,7 +210,8 @@ const timeShot = (shot: Shot) => {
   for (const line of shot.lines) {
     if (line.kind === "say" || line.kind === "think" || line.kind === "narr") {
       line.start = cursor;
-      cursor += readTime(line.text);
+      // a voiced line lasts as long as its recording, plus a breath
+      cursor += line.voice ? Math.max(line.voice + 0.3, readTime(line.text) * 0.8) : readTime(line.text);
       line.end = cursor;
       needed = Math.max(needed, cursor + 0.2);
     } else if (line.kind === "big" || line.kind === "sfx") {
@@ -215,7 +224,11 @@ const timeShot = (shot: Shot) => {
       needed = Math.max(needed, line.start + readTime(line.text) + 0.5);
     }
   }
-  if (shot.fixedDuration) {
+  const voicedShot = shot.lines.some((l) => l.voice);
+  if (shot.fixedDuration && voicedShot && needed > shot.duration) {
+    // recorded speech is never squeezed: the shot grows to hold it
+    shot.duration = Math.round(needed * 10) / 10;
+  } else if (shot.fixedDuration) {
     const spoken = Math.max(cursor, 0.001);
     const squeeze = Math.min(1, Math.max(0.2, shot.duration - 0.1) / spoken);
     for (const line of shot.lines) {

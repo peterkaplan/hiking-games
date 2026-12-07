@@ -21,6 +21,8 @@ export type Line = {
   speaker: string;
   speakerId: string | null;
   text: string;
+  /** length of the recorded voice for this line, if it has one */
+  voice?: number;
   /** seconds, relative to the start of the shot */
   start: number;
   end: number;
