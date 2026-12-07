@@ -423,10 +423,12 @@ const drawBig = (ctx: Ctx2D, line: Line, age: number, shot: Shot) => {
   const slam = easeOutExpo(age / 0.16);
   const scale = 2.6 - 1.6 * slam;
   const y = shot.subjects.length > 0 ? 1210 : 700;
+  // someone bending over a body: the letters go beside her, not across her hands
+  const tending = shot.subjects.length > 1 && shot.subjects.some((s) => s.flags.includes("lying"));
   ctx.save();
-  ctx.translate(W / 2 + noise(age * 40, 3) * 14 * (1 - clamp(age / 0.4)), y);
-  ctx.rotate(-0.07);
-  ctx.scale(scale, scale);
+  ctx.translate((tending ? 262 : W / 2) + noise(age * 40, 3) * 14 * (1 - clamp(age / 0.4)), tending ? 1010 : y);
+  ctx.rotate(tending ? -0.16 : -0.07);
+  ctx.scale(scale * (tending ? 0.6 : 1), scale * (tending ? 0.6 : 1));
   ctx.globalAlpha = clamp(age * 14) * clamp((line.end - line.start - age) * 8);
   drawLetters(ctx, line.text, 170, 880, [
     { dx: 12, dy: 14, stroke: ROSE, width: 40, fill: ROSE },

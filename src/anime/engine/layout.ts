@@ -96,7 +96,8 @@ export const placeSubjects = (shot: Shot): Placement[] => {
     }
     // one person bends over the slab from behind it: a staging of its own, mid-sized
     const u = 92;
-    const y = 630;
+    // low enough that a caption under the banner clears her face
+    const y = 730;
     const out: Placement[] = people.slice(0, 1).map((subject) => ({ subject, x: W / 2 + 50, y, u, turn: -0.6 }));
     for (const subject of lying) {
       const lu = u * (subject.flags.includes("child") ? 0.8 : 1);

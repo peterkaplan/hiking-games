@@ -33,7 +33,7 @@ PRIEST [priest crying out to the whole cathedral, desperate, voice breaking]: Ho
 > cathedral | MS leo(out, lying, child) | zoom-in
 TAG: Prince Leo, 9. He is not breathing.
 
-> cathedral | WS hana(shock, pray) + leo(out, lying, child) | tilt
+> cathedral | WS hana(shock, pray) + leo(out, lying, child) | pan-right
 NARR [hushed, grave storyteller]: The whole kingdom waits for her miracle. @3.06~03664d34fi888980326998ec004c054650000000344545780997654032345
 
 > cathedral | CU hana(shock>panic, pray, front) | snap-zoom, shake
@@ -42,7 +42,7 @@ TAG: The Holy Maiden.
 HANA (thought) [panicked inner voice, fast, anime heroine freaking out]: A miracle?! I'm just a NURSE! @2.17~037766884350640000000005073g5005999h9974000
 
 ## TURN
-> ward | WS nurse(tired>out) | fade, zoom-in
+> ward | MS nurse(tired>out) | fade, zoom-in
 SND: quiet
 SND: monitor
 TAG: Hana, 26. Night nurse.

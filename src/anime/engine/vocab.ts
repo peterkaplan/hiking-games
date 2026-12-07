@@ -88,7 +88,6 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     open: 1.25,
     iris: 0.55,
     mouth: "o",
-    gloom: true,
   },
   panic: {
     brow: -0.7,
@@ -141,7 +140,6 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     open: 0.45,
     iris: 0.95,
     mouth: "frown",
-    gloom: true,
   },
   // unconscious: eyes shut, slack
   out: { tilt: 0.02, brow: -0.25, browUp: 0, open: 0, iris: 1, mouth: "flat" },

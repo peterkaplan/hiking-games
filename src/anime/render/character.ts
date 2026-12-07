@@ -22,10 +22,12 @@ const shadeFill = (ctx: Ctx2D) => {
 const outline = ink;
 
 /** Pale cloth is inked in warm brown, dark cloth in near-black: never black on white. */
+const INK = [70, 34, 40];
 const clothLine = (look: Look) => {
   const hex = look.cloth.replace("#", "");
-  const light = Number.parseInt(hex.slice(0, 2), 16) + Number.parseInt(hex.slice(2, 4), 16) + Number.parseInt(hex.slice(4, 6), 16);
-  return light < 300 ? "#0d0b18" : look.skinLine;
+  // the costume's own colour pulled most of the way to a red-brown ink
+  const parts = [0, 2, 4].map((at, i) => Math.round(Number.parseInt(hex.slice(at, at + 2), 16) * 0.42 + (INK[i] ?? 0) * 0.58));
+  return `rgb(${parts.join(",")})`;
 };
 
 // ---------------------------------------------------------------- body
@@ -204,7 +206,7 @@ const drawArm = (ctx: Ctx2D, look: Look, arm: Arm, sk: Skeleton, pointing: boole
   const lineColor = clothLine(look);
   const w = sk.build.armW / 2;
   const sleeved = s.lower !== look.skin;
-  const wrist = w * (sleeved ? 0.78 : 0.6);
+  const wrist = w * (sleeved ? 0.7 : 0.6);
   drawHand(ctx, arm, w * (look.male ? 1.2 : 1.25), s.hand, lineColor, pointing);
   limb(
     ctx,
@@ -305,6 +307,7 @@ const highCollar = (ctx: Ctx2D, sy: number, male: boolean, fill: string, trim: s
     ctx.lineTo(x1 + 0.02, sy + 0.22);
     ctx.closePath();
     outline(ctx, fill, trim);
+    ctx.strokeStyle = trim;
   }
 };
 
@@ -450,7 +453,7 @@ const drawOutfit = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number) => {
       ctx.quadraticCurveTo(side * 0.7, b.shoulderY + 0.62, side * 0.62, b.shoulderY - 0.12);
       ctx.lineTo(side * 0.28, b.shoulderY - 0.28);
       ctx.closePath();
-      outline(ctx, "#ffffff", look.trim);
+      outline(ctx, "#ffffff", look.skinLine);
       ctx.beginPath();
       ctx.moveTo(0, b.shoulderY + 0.62);
       ctx.lineTo(side * 0.62, b.shoulderY + 0.36);
@@ -538,7 +541,7 @@ const drawOutfit = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number) => {
       }
     }
     // high collar and epaulettes
-    highCollar(ctx, b.shoulderY, true, look.cloth, look.trim);
+    highCollar(ctx, b.shoulderY, true, look.cloth, line);
     for (const side of [-1, 1]) {
       ctx.beginPath();
       ctx.ellipse(side * (b.shoulderW - 0.12) * (side > 0 ? FAR : 1) + (side > 0 ? TURN : 0), b.shoulderY + 0.12, 0.4, 0.16, side * 0.25, 0, TAU);

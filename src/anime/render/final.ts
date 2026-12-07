@@ -34,7 +34,7 @@ const LIGHT: Record<string, { wash?: string; rim: string }> = {
   ballroom: { rim: "rgba(255,240,205,0.9)" },
   office: { wash: "rgba(50,90,190,0.26)", rim: "rgba(110,210,255,0.8)" },
   cathedral: { rim: "rgba(255,246,220,0.85)" },
-  ward: { wash: "rgba(40,90,160,0.18)", rim: "rgba(150,220,255,0.8)" },
+  ward: { wash: "rgba(70,110,190,0.1)", rim: "rgba(220,244,255,0.85)" },
   roses: { rim: "rgba(255,255,255,0.95)" },
   gloom: { wash: "rgba(60,30,110,0.3)", rim: "rgba(170,140,255,0.7)" },
   spotlight: { rim: "rgba(255,244,214,0.9)" },
@@ -125,8 +125,11 @@ const drawAltar = (ctx: Ctx2D, place: Placement) => {
   // the shadow the table top throws down its own front
   ctx.fillStyle = "rgba(70,50,120,0.3)";
   ctx.fillRect(left, top, u * 26, u * 0.7);
-  ctx.fillStyle = "#fdf8ee";
+  ctx.fillStyle = "#c6b8de";
   ctx.fillRect(x - u * 3.8, y + u * 1.25, u * 26.8, u * 0.9);
+  // the hard shadow under whoever lies on it
+  ctx.fillStyle = "rgba(60,40,120,0.5)";
+  ctx.fillRect(x - u * 1.2, y + u * 1.25, u * 22, u * 0.22);
   ctx.fillStyle = "#d6ac4a";
   ctx.fillRect(x - u * 3.8, y + u * 2.05, u * 26.8, u * 0.14);
 };
