@@ -51,7 +51,8 @@
  * and runs at least 2.3 s. Screen direction is fixed: Madam Vale on the left,
  * Rin on the right, Crane at the coffin between them. Staging: singles sit
  * off-centre against their own side of the nave; Rin claims the coffin from
- * her mark in a wide shot; Crane's refusals are seen past a shoulder (`fg`);
+ * her mark in a wide shot; the waiver is seen past Crane's shoulder and his
+ * refusal past hers (`fg`);
  * the confession is staged in depth, the two of them back by the wall and Rin
  * near the lens, so that she is plainly in earshot. `[...]` directs the voice actor; the offline engine
  * ignores it and breaks a line into phrases at "...".
