@@ -1,7 +1,7 @@
 import type { Placement } from "./layout";
 import type { Beat, Shot, Subject } from "./types";
 import { clamp, easeOutBack, easeOutCubic, lerp, smooth } from "./util";
-import { type ArmPose, EXPRESSIONS, type ExprSpec, POSES, type PoseSpec } from "./vocab";
+import { type ArmPose, EXPRESSIONS, type ExprSpec, POSES, type PoseSpec, PROPS } from "./vocab";
 
 /**
  * Acting: what a character does over the length of a shot, rather than one
@@ -111,7 +111,9 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
   const still = shot.fx.includes("freeze");
   // strike the pose: start a third of the way there, swing through and overshoot
   const strike = still ? 1 : easeOutBack(clamp((localT - 0.06) / 0.42));
-  let pose = subject.pose === "idle" ? first : mixPose(rest, first, 0.35 + 0.65 * strike);
+  // ...unless a thing is in the hand: it was there before the cut, and must not jump up from the hip
+  const holding = (subject.moves ?? []).some((move) => !move.verb.startsWith("takes-") && (move.verb.split("-").at(-1) ?? "") in PROPS);
+  let pose = subject.pose === "idle" || holding ? first : mixPose(rest, first, 0.35 + 0.65 * strike);
   let poseName = subject.pose;
   // a slap is a move, not a pose: wind up, then the arm whips across and the body follows
   let sinceStrike = subject.pose === "strike" && poses.length === 1 ? localT : -1;

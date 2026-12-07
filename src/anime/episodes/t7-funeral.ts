@@ -146,8 +146,7 @@ SND: heartbeat
 SND: gasp +1.6
 SYSTEM: From: Julian / Don't SIGN. / That is NOT me in there.
 
-> doors | WS julian(cold, silhouette, front, text, phone, cower@1.6) | ajar | 2.2
-SFX: TAP TAP TAP
+> doors | WS julian(cold, silhouette, front, text, phone, cower@1.5) | ajar | 2.0
 
 > funeral | CU rin(shock>cry@1.0>focus@2.1, left, tremble) | zoom-in | 2.8
 SND: buzz
@@ -196,7 +195,7 @@ MADAM [ice over the panic, a woman used to being obeyed]: Crane. The DOORS.
 SND: slam +0.35
 SFX: SLAM!
 
-> funeral | WS lawyer(cold>smirk>evil, idle>reach, advance, @l) + rin(focus>panic, text, phone, back, @c) | handheld
+> funeral | WS lawyer(cold>smirk>evil, idle>grab, advance, @l) + rin(focus>panic, text, phone, back) | handheld
 SND: dread
 LAWYER [unhurried, almost kind, walking her down]: You wanted to SEE him?
 LAWYER [the same soft voice, dropping to a murmur]: You'll go IN with him.
@@ -206,7 +205,7 @@ LAWYER [the same soft voice, dropping to a murmur]: You'll go IN with him.
 SND: buzz
 SFX: BZZT!
 
-> funeral | WS lawyer(smirk>cold@2.9>focus@3.5, idle>reach@2.2>text@3.45, lunge@2.85, takes-phone@3.05) + rin(shock>panic@1.3, text>clutch@1.3>shield@3.2, cower@1.3, recoil@3.05, loses-phone) | impact@3.05 | 4.1
+> funeral | WS lawyer(smirk>cold@2.9>focus@3.5, idle>grab@2.2>text@3.45, lunge@2.85, takes-phone@3.05) + rin(shock>panic@1.3, text>clutch@1.3>shield@3.2, cower@1.3, recoil@3.05, loses-phone) | impact@3.05 | 4.1
 LAWYER [amused, already taking it]: Who is TEXTING you? Give me that. @2.74~0996787402983200888888765430000000089889898887642000000
 SFX: SNATCH!
 SND: shove
