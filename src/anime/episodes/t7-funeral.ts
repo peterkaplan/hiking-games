@@ -31,7 +31,8 @@
  * ESCALATION  THEREFORE the doors slam behind the mourners (a shot of the
  *             doors alone) and, with no witnesses left, Madam drops the
  *             grief: he cut the family off for the waitress, now she dies
- *             with him. THEREFORE she no longer hides anything from the
+ *             with him.
+ * CONFESSION  THEREFORE she no longer hides anything from the
  *             widow and turns on Crane by name: she paid him to kill her son,
  *             and he is to finish it. THEREFORE Crane goes to the coffin:
  *             forget noon, it burns now, and the widow goes in with it.
@@ -88,7 +89,7 @@ SFX: SLAP!
 
 > funeral | MS madam(angry, strike>point) | snap-zoom
 TAG: Madam Vale. The dead man's mother.
-MADAM [screaming it across the nave, grief curdled into hate]: You KILLED my son!
+MADAM [screaming it across the nave, grief curdled into hate]: You KILLED my son! @1.31~07823999389886008876640000
 
 > funeral | WS | zoom-in | 2.0
 SND: bell
@@ -96,15 +97,15 @@ TAG: Julian Vale. The billionaire. Killed in a car crash.
 
 > funeral | MS rin(shock>cry, idle>pray, left)
 TAG: Rin. The waitress he married.
-RIN [barely a whisper, stunned, close to tears]: I... I LOVED him.
+RIN [barely a whisper, stunned, close to tears]: I... I LOVED him. @1.57~0976755300000008999976004433000
 
 ## HUMILIATION
 > funeral | WS crowd(shock) + rin(cry, fg, @r) | pan-left
 SND: gasp
-CROWD [a hiss of whispers behind gloved hands]: The WAITRESS? She married him for money.
+CROWD [a hiss of whispers behind gloved hands]: The WAITRESS? She married him for money. @2.56~249969982067530000000000089998775376406677654433000
 
 > funeral | WS madam(cold>angry, idle>reach) + rin(cry>shock)
-MADAM [low and vicious, already reaching for her hand]: That RING belongs to a Vale.
+MADAM [low and vicious, already reaching for her hand]: That RING belongs to a Vale. @1.65~068404989839898762007608776543000
 SFX: YANK!
 SND: thump
 
@@ -112,12 +113,12 @@ SND: thump
 > funeral | MS lawyer(cold>smirk, idle>point, @c) | zoom-in | 4.2
 TAG: Mr Crane. The Vale family lawyer.
 SND: bell
-LAWYER [soft, reasonable, a knife in a napkin]: Sign before the NOON cremation... or the POLICE hear you KILLED him.
+LAWYER [soft, reasonable, a knife in a napkin]: Sign before the NOON cremation... or the POLICE hear you KILLED him. @4.75~09877777685068877500007999877762698877434644300000000598953988773000029887667873069886675443000
 
 > funeral | MS rin(cry>sad, idle>reach, left) | zoom-in | 3.6
 SND: quiet
 SYSTEM: WAIVER OF INHERITANCE / I give up ALL claim. / Sign here: ______
-RIN (thought) [inner voice, hollow, giving up]: Julian is gone... let them have it ALL.
+RIN (thought) [inner voice, hollow, giving up]: Julian is gone... let them have it ALL. @2.48~00987998730475430000000003994099837737545542200000
 
 ## REVERSAL
 > funeral | CU rin(sad>shock, left) | shake | 1.1
@@ -133,21 +134,21 @@ SYSTEM: From: Julian / Sign NOTHING. Trust NOBODY. / I'm NOT in the coffin.
 SND: heartbeat
 
 > funeral | CU rin(shock>focus, left) | zoom-in
-RIN (thought) [inner voice, breathless, daring to hope]: He's ALIVE? Then that coffin... is EMPTY.
+RIN (thought) [inner voice, breathless, daring to hope]: He's ALIVE? Then that coffin... is EMPTY. @3.06~0595887654320000000049999860005400320000000009934887004333000
 
 ## TURN
 > funeral | MS madam(cold>shock, far) + rin(sad>focus, near) | impact
 SND: drums
-RIN [quiet and level, steady for the first time]: No... I WON'T sign.
+RIN [quiet and level, steady for the first time]: No... I WON'T sign. @1.70~0797653320000000897973036543230000
 
 > funeral | WS rin(cold, idle>point, left, @r)
-RIN [clear, carrying to the back row, a wife claiming her right]: I am his WIFE.
-RIN [the same level voice, pointing at it]: Open that coffin... let me SEE him.
+RIN [clear, carrying to the back row, a wife claiming her right]: I am his WIFE. @0.91~089989980364420000
+RIN [the same level voice, pointing at it]: Open that coffin... let me SEE him. @2.22~08950799500055203320000000984990056553330000
 
 ## CRUSH
 > funeral | MS madam(shock>angry, idle>point) + rin(fg) | zoom-in
 SND: dread
-MADAM [a wounded mother, playing the room, voice breaking on purpose]: The crash RUINED his face... and she wants to STARE?
+MADAM [a wounded mother, playing the room, voice breaking on purpose]: The crash RUINED his face... and she wants to STARE? @2.95~07239986334898875450068650000000069936869940054008987653000
 
 ## REVEAL
 > coffin | | shake, zoom-in | 2.65
@@ -157,10 +158,10 @@ SFX: KNOCK KNOCK KNOCK
 
 > funeral | WS crowd(panic, reach) | impact, shake
 SND: gasp
-CROWD [a shriek, the pews emptying]: It came from INSIDE... RUN!
+CROWD [a shriek, the pews emptying]: It came from INSIDE... RUN! @2.38~088000999907877740086654440000000035998767750000
 
 > funeral | CU rin(focus>shock, left) | snap-zoom
-RIN (thought) [inner voice, racing, ice-cold dread]: Julian is NOT in there... someone ELSE is!
+RIN (thought) [inner voice, racing, ice-cold dread]: Julian is NOT in there... someone ELSE is! @2.40~008768876353276546863300000000059999865034320000
 
 ## ESCALATION
 > doors | | shut, shake | 1.6
@@ -169,21 +170,22 @@ SFX: SLAM!
 
 > funeral | CU madam(shock>cold) | zoom-in
 SND: drums
-MADAM [ice cold now the witnesses are gone, not a tear left]: Nobody's WATCHING now. He cut us OFF for HER... she dies WITH him.
+MADAM [ice cold now the witnesses are gone, not a tear left]: Nobody's WATCHING now. He cut us OFF for HER... she dies WITH him. @4.26~0899939678405940346676665530000000953892760795007767765300000000285999996075377763000
 
-> funeral | MS madam(angry, far) + lawyer(cold>shock, far, left) + rin(focus>shock, near, front) | rumble
+## CONFESSION
+> funeral | MS madam(angry, far) + lawyer(cold>shock, far, left) + rin(focus>shock, near, front) | impact, rumble
 SND: dread
-MADAM [a furious hiss, past caring that the widow can hear]: Crane! I PAID you to KILL my son... now FINISH him!
+MADAM [a furious hiss, past caring that the widow can hear]: Crane! I PAID you to KILL my son... now FINISH him! @3.76~029999777400000000697059974705026987776006866520000000799982299732587652000
 
 > coffin | MS lawyer(shock>cold, idle>reach) | 3.4
 SND: knock
-LAWYER [calm again, the calm of a man with a plan]: Forget noon... the coffin BURNS now. And she goes IN with it.
+LAWYER [calm again, the calm of a man with a plan]: Forget noon... the coffin BURNS now. And she goes IN with it. @4.81~089898309999898776540000000095489607988884099888875997765540000000089769799889757989997486300000
 
 ## SNATCH
 > funeral | WS lawyer(cold>smirk, idle>reach) + rin(focus>shock) | shake | 4.2
 SND: buzz
 SFX: BZZT!
-LAWYER [amused, already taking it]: Who is TEXTING you? Give me that.
+LAWYER [amused, already taking it]: Who is TEXTING you? Give me that. @2.74~0996787402983200888888765430000000089889898887642000000
 SFX: SNATCH!
 SND: thump
 
@@ -193,7 +195,7 @@ SND: heartbeat
 SYSTEM: From: Julian / Don't let them BURN it. / I'm OUTSIDE.
 
 > funeral | CU lawyer(shock>panic, left) | snap-zoom
-LAWYER [the smirk gone, staring at her phone, barely breathing]: He's OUTSIDE?... Then who did we put in that BOX?
+LAWYER [the smirk gone, staring at her phone, barely breathing]: He's OUTSIDE?... Then who did we put in that BOX? @3.76~099987784008888767543000000006987899686884298620000079987634649777888654000
 
 ## CLIFFHANGER
 > coffin | | rumble, zoom-in | 2.3
@@ -202,7 +204,7 @@ SFX: KNOCK... KNOCK...
 
 > funeral | CU rin(panic>cry, left) | impact, zoom-in
 SND: sting
-RIN (thought) [inner voice, the floor gone from under her]: Julian... don't come IN. They want you DEAD.
+RIN (thought) [inner voice, the floor gone from under her]: Julian... don't come IN. They want you DEAD. @2.82~05977854330000000009962279754430000000999972483654320000
 
 > doors | WS julian(cold, silhouette, front) | zoom-in | 2.4
 SND: creak
