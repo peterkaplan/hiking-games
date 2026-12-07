@@ -242,7 +242,8 @@ const printPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
         // the rose plate, a little uneven where the roller ran dry
         const dry = ((grain[p] ?? 128) - 128) / 255;
         const k = Math.min(1, Math.max(0, (l - 30) / 205 + dry * 0.1));
-        const t = k * k * (3 - 2 * k);
+        // a night set is painted dark already: lift it, or the plate prints as a black page
+        const t = mood === "night" ? k ** 0.55 : k * k * (3 - 2 * k);
         d[i] = deep[0] + (bare[0] - deep[0]) * t;
         d[i + 1] = deep[1] + (bare[1] - deep[1]) * t;
         d[i + 2] = deep[2] + (bare[2] - deep[2]) * t;
