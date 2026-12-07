@@ -33,7 +33,7 @@ type Ctx2D = CanvasRenderingContext2D;
 const LIGHT: Record<string, { wash?: string; rim: string }> = {
   ballroom: { rim: "rgba(255,240,205,0.9)" },
   office: { wash: "rgba(50,90,190,0.26)", rim: "rgba(110,210,255,0.8)" },
-  cathedral: { wash: "rgba(255,226,180,0.05)", rim: "rgba(255,246,220,0.85)" },
+  cathedral: { rim: "rgba(255,246,220,0.85)" },
   ward: { wash: "rgba(40,90,160,0.18)", rim: "rgba(150,220,255,0.8)" },
   roses: { rim: "rgba(255,255,255,0.95)" },
   gloom: { wash: "rgba(60,30,110,0.3)", rim: "rgba(170,140,255,0.7)" },
@@ -103,6 +103,34 @@ let keepCanvas: HTMLCanvasElement | null = null;
  * edges break into worked paint while every shape stays where it was drawn.
  * Seeded, so every render matches.
  */
+/** The altar under someone lying down: pale stone, a white cloth, a blue runner hanging at the front. */
+const drawAltar = (ctx: Ctx2D, place: Placement) => {
+  const { x, y, u } = place;
+  const left = x - u * 3.4;
+  const top = y + u * 1.9;
+  ctx.fillStyle = "#d8cbe0";
+  ctx.fillRect(left, top, u * 26, u * 14);
+  // panels cut into the stone
+  ctx.strokeStyle = "rgba(128,110,170,0.5)";
+  ctx.lineWidth = u * 0.08;
+  for (let i = 0; i < 5; i += 1) {
+    ctx.strokeRect(left + u * (0.7 + i * 5.1), top + u * 0.9, u * 4.3, u * 12);
+  }
+  // the runner
+  ctx.fillStyle = "#3f62c4";
+  ctx.fillRect(x + u * 2.2, top, u * 5.4, u * 14);
+  ctx.fillStyle = "#f0c860";
+  ctx.fillRect(x + u * 2.2, top, u * 0.24, u * 14);
+  ctx.fillRect(x + u * 7.36, top, u * 0.24, u * 14);
+  // the shadow the table top throws down its own front
+  ctx.fillStyle = "rgba(70,50,120,0.3)";
+  ctx.fillRect(left, top, u * 26, u * 0.7);
+  ctx.fillStyle = "#fdf8ee";
+  ctx.fillRect(x - u * 3.8, y + u * 1.25, u * 26.8, u * 0.9);
+  ctx.fillStyle = "#d6ac4a";
+  ctx.fillRect(x - u * 3.8, y + u * 2.05, u * 26.8, u * 0.14);
+};
+
 /** The altar cloth and a pillow, seen from straight above, filling the frame. */
 const drawBedding = (ctx: Ctx2D, place: Placement) => {
   const { x, y, u } = place;
@@ -130,18 +158,30 @@ const drawBedding = (ctx: Ctx2D, place: Placement) => {
   }
   // the pillow under the head, with the dent the head makes
   ctx.beginPath();
-  ctx.roundRect(x - u * 3.5, y - u * 2.3, u * 7, u * 4.3, u * 0.9);
-  ctx.fillStyle = "#e4dcf2";
+  ctx.roundRect(x - u * 2.7, y - u * 2.0, u * 5.4, u * 3.7, u * 0.8);
+  ctx.fillStyle = "#dcd0f0";
   ctx.fill();
-  ctx.strokeStyle = "#b9a8d6";
-  ctx.lineWidth = u * 0.07;
+  ctx.strokeStyle = "#a08cc8";
+  ctx.lineWidth = u * 0.06;
   ctx.stroke();
+  // piping and a tassel at each corner
+  ctx.strokeStyle = "#f0c860";
+  ctx.lineWidth = u * 0.05;
+  ctx.beginPath();
+  ctx.roundRect(x - u * 2.5, y - u * 1.8, u * 5, u * 3.3, u * 0.65);
+  ctx.stroke();
+  ctx.fillStyle = "#f0c860";
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    ctx.beginPath();
+    ctx.arc(x + sx * u * 2.62, y - u * 0.15 + sy * u * 1.78, u * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const dent = ctx.createRadialGradient(x, y + u * 0.2, u * 0.6, x, y + u * 0.2, u * 2.6);
-  dent.addColorStop(0, "rgba(120,100,170,0.45)");
+  dent.addColorStop(0, "rgba(110,90,170,0.3)");
   dent.addColorStop(1, "rgba(120,100,170,0)");
   ctx.fillStyle = dent;
   ctx.beginPath();
-  ctx.ellipse(x, y + u * 0.2, u * 2.8, u * 2.0, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y + u * 0.2, u * 2.3, u * 1.7, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 };
@@ -356,19 +396,27 @@ const drawCast = (
   // ...and whoever is lying down goes last, on a draped stone slab that hides the legs of anyone behind it
   const isLying = (pl: Placement) => pl.subject.flags.includes("lying");
   const order = [...places].reverse().sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)));
-  for (const place of order) {
+  const passes = order.map((place) => ({ place, armsOnly: false }));
+  // hands pressing on someone lying down go back on top of them
+  const tender = order.find((p) => !isLying(p) && p.subject.pose === "pump");
+  if (tender && order.some(isLying)) {
+    passes.push({ place: tender, armsOnly: true });
+  }
+  for (const { place, armsOnly } of passes) {
     if (isLying(place) && place.above) {
       drawBedding(ctx, place);
     } else if (isLying(place)) {
-      const { x, y, u } = place;
-      ctx.fillStyle = "#3a3052";
-      ctx.fillRect(x - u * 3.4, y + u * 1.9, u * 26, u * 14);
-      ctx.fillStyle = "#f1ebdd";
-      ctx.fillRect(x - u * 3.8, y + u * 1.25, u * 26.8, u * 0.9);
-      ctx.fillStyle = "#d6ac4a";
-      ctx.fillRect(x - u * 3.8, y + u * 2.05, u * 26.8, u * 0.14);
+      drawAltar(ctx, place);
     }
     const silhouette = place.subject.flags.includes("silhouette");
+    if (!(isLying(place) || silhouette || armsOnly)) {
+      // a contact shadow pins the figure to the floor
+      const feet = place.y + place.u * (lookFor(episode, place.subject.id).male ? 15.4 : 14.4);
+      ctx.fillStyle = "rgba(84,60,130,0.26)";
+      ctx.beginPath();
+      ctx.ellipse(place.x, feet, place.u * 2.5, place.u * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     const said = shot.lines.find(
       (l) =>
         l.kind === "say" &&
@@ -392,6 +440,7 @@ const drawCast = (
       spec,
       silhouette,
       seed: place.subject.id,
+      armsOnly,
     });
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = "source-atop";
@@ -545,18 +594,6 @@ const drawOverlays = (
     ctx.fillRect(0, 0, W, H);
     drawVignette(ctx, 0.75);
   }
-  if (has("speedlines") || has("impact") || has("snap-zoom")) {
-    const first = places[0];
-    const dark = shot.location === "roses" || shot.location === "sky";
-    drawFocusLines(
-      ctx,
-      first ? first.x : W / 2,
-      first ? first.y : H * 0.45,
-      shot.index,
-      time,
-      dark ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.5)"
-    );
-  }
 };
 
 export const drawFinal = (
@@ -575,7 +612,7 @@ export const drawFinal = (
   ctx.save();
   applyCamera(ctx, cam, 0.5);
   // shallow depth of field: the set goes soft behind a close-up
-  const soft = places.length > 0 ? (closeUp ? 4 : 1.2) : 0;
+  const soft = places.length > 0 ? (closeUp ? 7 : 1.2) : 0;
   if (soft > 0) {
     ctx.filter = `blur(${soft * pixel}px)`;
   }
@@ -591,6 +628,20 @@ export const drawFinal = (
   }
   if (shot.fx.includes("bokeh") || shot.location === "ballroom") {
     drawBokeh(ctx, shot.index, time, "#fff0c8");
+  }
+
+  // focus lines sit behind the figures, never across a face
+  if (shot.fx.includes("speedlines") || shot.fx.includes("snap-zoom")) {
+    const first = places[0];
+    const dark = shot.location === "roses" || shot.location === "sky" || shot.location === "black";
+    drawFocusLines(
+      ctx,
+      first ? first.x : W / 2,
+      first ? first.y : H * 0.45,
+      shot.index,
+      time,
+      dark ? "rgba(255,255,255,0.85)" : "rgba(104,84,170,0.3)"
+    );
   }
 
   ctx.save();

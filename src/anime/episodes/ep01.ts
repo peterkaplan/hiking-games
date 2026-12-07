@@ -30,13 +30,13 @@ TAG: High Priest Aurel. He believes in her.
 PRIEST [priest crying out to the whole cathedral, desperate, voice breaking]: Holy Maiden! Break the CURSE! @2.59~0567766606654243420000000797620406700064hhi999984000
 
 ## ACCUSED
-> cathedral | CU leo(out, lying, child) | zoom-in
+> cathedral | MS leo(out, lying, child) | zoom-in
 TAG: Prince Leo, 9. He is not breathing.
 
 > cathedral | WS hana(shock, pray) + leo(out, lying, child) | tilt
 NARR [hushed, grave storyteller]: The whole kingdom waits for her miracle. @3.06~03664d34fi888980326998ec004c054650000000344545780997654032345
 
-> cathedral | CU hana(shock>panic, pray, front) | zoom-in
+> cathedral | CU hana(shock>panic, pray, front) | snap-zoom, shake
 SND: heartbeat
 TAG: The Holy Maiden.
 HANA (thought) [panicked inner voice, fast, anime heroine freaking out]: A miracle?! I'm just a NURSE! @2.17~037766884350640000000005073g5005999h9974000
@@ -79,11 +79,11 @@ BIG: PUSH!
 HANA [shouting the count, breathless, hard on each number]: One! Two! Three! FOUR! @3.13~04988643300000000268hgfec000000000058987643000000699iihih530000
 
 ## PAYBACK
-> cathedral | WS knight(shock>angry, guard>strike, right) | snap-zoom
+> cathedral | MS knight(angry, guard>point, right) | snap-zoom
 SND: sword
 KNIGHT [roaring, furious, sword drawn]: Take your HANDS off the prince! @2.30~0498602h964438998766430000c9920880005988740000
 
-> cathedral | CU hana(focus>angry, left) | impact, rumble
+> cathedral | CU hana(focus>grit, left) | impact, rumble
 SND: thump
 HANA [yelling back without stopping, fierce, out of breath]: If I stop, he DIES! @2.35~05700575300477hg000000004654200499899975543003
 
@@ -125,7 +125,7 @@ PRIEST [weeping with joy, crying out to heaven]: The goddess has ANSWERED us! @1
 HANA (thought) [deadpan inner voice, exhausted, dry comedy]: That was not a miracle. That was CPR. @2.72~0885g8349i997900877443666520000000597e7200753360006667
 
 ## AFTERTASTE
-> cathedral | WS hana(tired, bow) + leo(tired, lying, child) | zoom-in
+> cathedral | MS leo(tired, lying, child) | zoom-in, dark
 SND: quiet
 SND: dread
 HANA (thought) [slow, a chill creeping in, noticing something wrong]: Wait. His breath. It smells of bitter ALMONDS. @4.18~027997d000000054206998730000000400007099885000ef4000088677654000000049999900f6663000
@@ -135,7 +135,7 @@ SND: sting
 HANA (thought) [horrified whisper]: I know that smell. Not a curse. POISON. @3.58~045678hi88688400000988874000000069998444gh760000000bcei999720h888500000
 
 ## CLIFFHANGER
-> cathedral | WS priest(happy, raise) + knight(smile) + crowd(happy) | godrays, pan-right
+> cathedral | MS priest(happy, pray) + knight(smile) + crowd(happy) | godrays, pan-right
 HANA (thought) [cold dread, barely breathing]: Someone poisoned this child. WHO? @3.37~008990i88700000004ii98405888520037500053666665300000000cbgiihh74000
 
 > black | end | 3.4

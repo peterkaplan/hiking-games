@@ -282,4 +282,6 @@ export type CharState = {
   spec: ExprSpec;
   silhouette: boolean;
   seed: string;
+  /** draw only the arms: a second pass that puts hands on top of whoever they are touching */
+  armsOnly?: boolean;
 };

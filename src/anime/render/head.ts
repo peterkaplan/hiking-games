@@ -1317,11 +1317,11 @@ const drawTears = (ctx: Ctx2D, x: number, time: number, phase: number) => {
 
 export const drawEmotes = (ctx: Ctx2D, spec: ExprSpec, time: number) => {
   if (spec.gloom) {
-    ctx.strokeStyle = "rgba(50,40,110,0.6)";
-    ctx.lineWidth = 0.03;
-    for (let i = 0; i < 9; i += 1) {
-      const x = -0.5 + i * 0.16;
-      const len = 0.25 + hash(`gloom${i}`) * 0.45;
+    ctx.strokeStyle = "rgba(70,56,130,0.38)";
+    ctx.lineWidth = 0.022;
+    for (let i = 0; i < 5; i += 1) {
+      const x = 0.1 + i * 0.13;
+      const len = 0.16 + hash(`gloom${i}`) * 0.26;
       ctx.beginPath();
       ctx.moveTo(x, -0.95);
       ctx.lineTo(x, -0.95 + len);

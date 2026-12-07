@@ -21,6 +21,13 @@ const shadeFill = (ctx: Ctx2D) => {
 
 const outline = ink;
 
+/** Pale cloth is inked in warm brown, dark cloth in near-black: never black on white. */
+const clothLine = (look: Look) => {
+  const hex = look.cloth.replace("#", "");
+  const light = Number.parseInt(hex.slice(0, 2), 16) + Number.parseInt(hex.slice(2, 4), 16) + Number.parseInt(hex.slice(4, 6), 16);
+  return light < 300 ? "#0d0b18" : look.skinLine;
+};
+
 // ---------------------------------------------------------------- body
 
 type Pt = { x: number; y: number };
@@ -194,7 +201,7 @@ const drawArm = (ctx: Ctx2D, look: Look, arm: Arm, sk: Skeleton, pointing: boole
     plain: { upper: look.cloth, lower: look.cloth, hand: look.skin },
   };
   const s = sleeves[look.outfit];
-  const lineColor = look.outfit === "coat" ? "#05040a" : look.skinLine;
+  const lineColor = clothLine(look);
   const w = sk.build.armW / 2;
   const sleeved = s.lower !== look.skin;
   const wrist = w * (sleeved ? 0.78 : 0.6);
@@ -202,12 +209,33 @@ const drawArm = (ctx: Ctx2D, look: Look, arm: Arm, sk: Skeleton, pointing: boole
   limb(
     ctx,
     [
-      { a: arm.shoulder, b: arm.elbow, w0: w * 1.02, w1: w * 0.86 },
-      { a: arm.elbow, b: arm.hand, w0: w * 0.86, w1: wrist },
+      { a: arm.shoulder, b: arm.elbow, w0: w * (sleeved ? 1.16 : 1.0), w1: w * 0.88 },
+      { a: arm.elbow, b: arm.hand, w0: w * 0.88, w1: wrist },
     ],
     [s.upper, s.lower],
     lineColor
   );
+  if (s.upper !== look.skin) {
+    // two creases where the sleeve bunches inside the elbow
+    const ux = arm.elbow.x - arm.shoulder.x;
+    const uy = arm.elbow.y - arm.shoulder.y;
+    const ul = Math.hypot(ux, uy) || 1;
+    const nx = -uy / ul;
+    const ny = ux / ul;
+    for (const [back, reach] of [[0.16, 0.62], [0.42, 0.4]] as const) {
+      const bx = arm.elbow.x - (ux / ul) * back;
+      const by = arm.elbow.y - (uy / ul) * back;
+      brush(
+        ctx,
+        [
+          [bx + nx * w * 0.86, by + ny * w * 0.86],
+          [bx + nx * w * 0.3 + (ux / ul) * 0.08, by + ny * w * 0.3 + (uy / ul) * 0.08],
+          [bx + nx * w * (0.86 - reach * 1.6), by + ny * w * (0.86 - reach * 1.6)],
+        ],
+        { w: [0.035, 0.025, 0], color: lineColor, alpha: 0.6 }
+      );
+    }
+  }
   if (look.outfit === "uniform" || look.outfit === "coat") {
     const dx = arm.hand.x - arm.elbow.x;
     const dy = arm.hand.y - arm.elbow.y;
@@ -224,7 +252,7 @@ const drawArm = (ctx: Ctx2D, look: Look, arm: Arm, sk: Skeleton, pointing: boole
   if (look.outfit === "dress") {
     ctx.beginPath();
     ctx.ellipse(arm.shoulder.x * 1.0, arm.shoulder.y + 0.24, 0.36, 0.44, 0, 0, TAU);
-    outline(ctx, look.cloth, look.trim);
+    outline(ctx, look.cloth, look.skinLine);
     ctx.save();
     ctx.clip();
     ctx.beginPath();
@@ -235,7 +263,10 @@ const drawArm = (ctx: Ctx2D, look: Look, arm: Arm, sk: Skeleton, pointing: boole
 };
 
 /** Heads are drawn a little large for the body, as the style has them. */
-const HEAD = 1.13;
+const HEAD = 1.27;
+
+/** How far the head is set down onto the shoulders: a short neck reads younger. */
+const NECK = 0.2;
 
 /** Three-quarter torso: the chest is turned, so the far shoulder is shorter. */
 const TURN = 0.1;
@@ -290,11 +321,7 @@ const drawSkirt = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number, width: nu
   }
   ctx.bezierCurveTo(width + sway, hem - 3, b.hipW * 1.6, b.hipY, b.waistW, b.waistY - 0.05);
   ctx.closePath();
-  const fill = vGrad(ctx, b.waistY, hem, [
-    [0, look.cloth],
-    [1, look.clothShade],
-  ]);
-  outline(ctx, fill, look.outfit === "gown" ? "#3a0616" : look.trim);
+  outline(ctx, look.cloth, look.outfit === "gown" ? "#3a0616" : look.skinLine);
   ctx.save();
   ctx.clip();
   const mid = (b.waistY + hem) / 2;
@@ -318,7 +345,7 @@ const drawSkirt = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number, width: nu
 
 const drawLegs = (ctx: Ctx2D, look: Look, sk: Skeleton, color: string, boots: string) => {
   const b = sk.build;
-  const line = look.outfit === "coat" ? "#05040a" : look.skinLine;
+  const line = clothLine(look);
   const knee = (b.hipY + b.floorY) / 2 - 0.2;
   // the far leg first, so the near one overlaps it
   for (const side of [1, -1]) {
@@ -348,7 +375,7 @@ const drawLegs = (ctx: Ctx2D, look: Look, sk: Skeleton, color: string, boots: st
 
 const drawOutfit = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number) => {
   const b = sk.build;
-  const line = look.outfit === "coat" ? "#05040a" : look.skinLine;
+  const line = clothLine(look);
 
   if (look.outfit === "gown") {
     // bare shoulders: the skin runs up into the neck, so only the sides are inked
@@ -412,7 +439,7 @@ const drawOutfit = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number) => {
     ctx.fillRect(-b.waistW - 0.02, b.waistY - 0.14, b.waistW * 2 + 0.04, 0.2);
   } else if (look.outfit === "dress") {
     torsoPath(ctx, sk, b.shoulderY - 0.3);
-    outline(ctx, look.cloth, look.trim);
+    outline(ctx, look.cloth, look.skinLine);
     drawSkirt(ctx, look, sk, sway, 2.5, b.floorY - 1.2);
     ctx.fillStyle = look.trim;
     ctx.fillRect(-b.waistW - 0.02, b.waistY - 0.16, b.waistW * 2 + 0.04, 0.22);
@@ -486,7 +513,7 @@ const drawOutfit = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number) => {
   } else if (look.outfit === "uniform") {
     drawLegs(ctx, look, sk, look.cloth, "#2b2b3c");
     torsoPath(ctx, sk, b.shoulderY - 0.42);
-    outline(ctx, vGrad(ctx, b.shoulderY, b.hipY, [[0, look.cloth], [1, look.clothShade]]), "#8a8fae");
+    outline(ctx, look.cloth, line);
     ctx.save();
     torsoPath(ctx, sk, b.shoulderY - 0.42);
     ctx.clip();
@@ -529,7 +556,7 @@ const drawOutfit = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number) => {
   } else if (look.outfit === "coat") {
     drawLegs(ctx, look, sk, look.cloth, "#0a0911");
     torsoPath(ctx, sk, b.shoulderY - 0.42);
-    outline(ctx, vGrad(ctx, b.shoulderY, b.hipY, [[0, look.cloth], [1, look.clothShade]]), "#05040a");
+    outline(ctx, look.cloth, line);
     ctx.save();
     torsoPath(ctx, sk, b.shoulderY - 0.42);
     ctx.clip();
@@ -726,7 +753,7 @@ const shadeBody = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
     shadeFill(ctx);
   }
   // pulls in the cloth at the waist
-  ctx.strokeStyle = look.outfit === "coat" ? "#05040a" : look.skinLine;
+  ctx.strokeStyle = clothLine(look);
   ctx.globalAlpha = 0.45;
   ctx.lineWidth = LINE * 0.9;
   ctx.beginPath();
@@ -763,7 +790,7 @@ export const drawCharacter = (
   ctx.translate(place.x, place.y + sk.drop * place.u);
   if (place.above) {
     // seen from above: the head rolled a little to one side on the pillow
-    ctx.rotate(-0.16);
+    ctx.rotate(-0.3);
   } else if (place.subject.flags.includes("lying")) {
     // on their back, head to screen-left, face to the ceiling
     ctx.rotate(-Math.PI / 2);
@@ -773,11 +800,19 @@ export const drawCharacter = (
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
+  if (state.armsOnly) {
+    ctx.translate(0.05, breathe * 4);
+    for (const arm of arms) {
+      drawArm(ctx, look, arm, sk, false);
+    }
+    ctx.restore();
+    return;
+  }
   if (look.extras.includes("fur")) {
     drawCape(ctx, sk, sway);
   }
   ctx.save();
-  ctx.translate(0, 1.0);
+  ctx.translate(0, 1.0 + NECK);
   ctx.rotate(tilt);
   ctx.scale(HEAD, HEAD);
   ctx.translate(0, -1.0);
@@ -803,7 +838,7 @@ export const drawCharacter = (
   ctx.restore();
 
   ctx.save();
-  ctx.translate(0, 1.0);
+  ctx.translate(0, 1.0 + NECK);
   ctx.rotate(tilt);
   ctx.scale(HEAD, HEAD);
   ctx.translate(0, -1.0);
