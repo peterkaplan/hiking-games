@@ -1,0 +1,89 @@
+/**
+ * Storyboard sheets for review, one frame per shot, with the Reels and Shorts
+ * overlay guides drawn on.
+ *
+ *   npm run storyboard     out/storyboard-wire.png, out/storyboard-final.png
+ *                          and out/onscreen.txt (what a viewer reads, in order)
+ */
+const fs = require("node:fs");
+const path = require("node:path");
+const esbuild = require("esbuild");
+const { chromium } = require("playwright");
+
+const root = path.resolve(__dirname, "..");
+const PAGE = `
+import "./src/anime/fonts.css";
+import { parseScript } from "./src/anime/engine/parse";
+import { EP01 } from "./src/anime/episodes/ep01";
+import { drawFrame, loadFonts } from "./src/anime/render/index";
+const ep = parseScript(EP01);
+const K = 0.3;
+const COLS = 6;
+const cw = Math.round(1080 * K);
+const ch = Math.round(1920 * K);
+window.sheet = async (mode) => {
+  await loadFonts();
+  const sheet = document.createElement("canvas");
+  sheet.width = cw * COLS;
+  sheet.height = ch * Math.ceil(ep.shots.length / COLS);
+  const sctx = sheet.getContext("2d");
+  const c = document.createElement("canvas");
+  c.width = cw;
+  c.height = ch;
+  const ctx = c.getContext("2d");
+  for (const [i, s] of ep.shots.entries()) {
+    drawFrame(ctx, ep, s.start + Math.min(s.duration * 0.75, s.duration - 0.05), { mode, guides: true });
+    sctx.drawImage(c, (i % COLS) * cw, Math.floor(i / COLS) * ch);
+  }
+  return sheet.toDataURL("image/png");
+};
+window.onscreen = () => ep.shots.map((s, i) => {
+  const who = s.subjects.map((x) => ep.cast[x.id]?.name ?? "a crowd").join(" and ") || "nobody";
+  const rows = s.lines.filter((l) => l.kind !== "snd").map((l) => {
+    if (l.kind === "say") return "  " + l.speaker + " says: " + l.text;
+    if (l.kind === "think") return "  " + l.speaker + " thinks: " + l.text;
+    if (l.kind === "tag") return "  Name card: " + l.text;
+    if (l.kind === "narr") return "  Caption: " + l.text;
+    return "  Big letters: " + l.text;
+  });
+  return ["Shot " + (i + 1) + " (" + s.duration.toFixed(1) + "s): " + s.location + ", showing " + who, ...rows].join("\\n");
+}).join("\\n") + "\\nEnd card: " + ep.next + "\\nPinned banner throughout: " + ep.title + " / " + ep.hookline;
+`;
+
+const main = async () => {
+  const built = await esbuild.build({
+    stdin: { contents: PAGE, resolveDir: root, loader: "ts" },
+    bundle: true,
+    write: false,
+    outdir: "out",
+    format: "iife",
+    loader: { ".woff2": "dataurl", ".woff": "dataurl" },
+  });
+  const js = built.outputFiles.find((f) => !f.path.endsWith(".css")).text;
+  const css = built.outputFiles.find((f) => f.path.endsWith(".css"))?.text ?? "";
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  await page.setContent("<html><body></body></html>");
+  if (css) {
+    await page.addStyleTag({ content: css });
+  }
+  await page.addScriptTag({ content: js });
+  fs.mkdirSync(path.join(root, "out"), { recursive: true });
+  for (const mode of ["wire", "final"]) {
+    // one sheet at a time: both share the page's canvases
+    // biome-ignore lint/performance/noAwaitInLoops: sequential by design
+    const url = await page.evaluate((m) => window.sheet(m), mode);
+    const file = path.join(root, "out", `storyboard-${mode}.png`);
+    fs.writeFileSync(file, Buffer.from(url.split(",")[1], "base64"));
+    process.stdout.write(`${file}\n`);
+  }
+  const text = await page.evaluate(() => window.onscreen());
+  fs.writeFileSync(path.join(root, "out", "onscreen.txt"), `${text}\n`);
+  process.stdout.write(`${path.join(root, "out", "onscreen.txt")}\n`);
+  await browser.close();
+};
+
+main().catch((error) => {
+  process.stderr.write(`${error.stack}\n`);
+  process.exit(1);
+});

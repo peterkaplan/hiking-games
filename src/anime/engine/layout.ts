@@ -85,7 +85,7 @@ export const placeSubjects = (shot: Shot): Placement[] => {
     if (!tended) {
       return lying.map((subject) => {
         const u = row.u * (subject.flags.includes("child") ? 0.8 : 1);
-        return { subject, x: W / 2 - row.u * 1.4, y: row.y + row.u * 0.5, u, turn: 0.6 };
+        return { subject, x: W / 2 - row.u * 0.3, y: row.y + row.u * 0.2, u, turn: 0.6 };
       });
     }
     // one person bends over the slab from behind it: a staging of its own, mid-sized

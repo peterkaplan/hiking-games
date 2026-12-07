@@ -325,3 +325,16 @@ try {
   console.log(e);
 }
 ```
+# Anime episodes: the pipeline, every time
+
+Any new or changed episode script under `src/anime/episodes/` goes through these gates in this order. Do not render final video, record voices or show the user a cut until the gates before it have been passed, and say in the final message which gates ran and what they found. The roles are subagents defined in `.claude/agents/`.
+
+1. **Writer** (`manga-writer`): logline, then beats joined by "therefore" or "but", then the script.
+2. **Editor** (`manga-editor`): must return PASS. On REVISE, fix every defect and send it back; at most three rounds, then tell the user what is still open.
+3. **Wireframe**: `npm run storyboard` writes `out/storyboard-wire.png` and `out/storyboard-final.png` with the Reels and Shorts overlay guides on. Run `node scripts/lint-episode.cjs` and clear every warning or state why it stays.
+4. **Director** (`anime-director`): reviews both sheets and the script; must return READY TO RENDER.
+5. **Cold readers** (`cold-reader`, three at once, each given only the storyboard and the on-screen text, never the script file or these notes): every one of them must be able to retell the episode correctly. Any shared confusion is a defect: fix it and run three fresh readers.
+6. **Voices and sound**: `scripts/voice.cjs record`, `sounds`, then `npm run render` and `scripts/voice.cjs mix`.
+7. Tell the user plainly what was checked by eye, what was only measured, and what was not checked.
+
+The house style for commits, secrets and pushes elsewhere in this file still applies.

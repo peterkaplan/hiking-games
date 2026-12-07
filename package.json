@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "render": "node scripts/render.cjs",
+    "storyboard": "node scripts/storyboard.cjs",
     "studio:build": "node scripts/build-studio.cjs"
   },
   "dependencies": {
