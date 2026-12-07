@@ -1185,10 +1185,21 @@ const drawMouth = (
   y: number,
   state: CharState
 ) => {
-  const flap = state.talking ? Math.abs(Math.sin(state.time * 13)) : 0;
+  const synced = state.mouth;
+  const idle = state.talking ? Math.abs(Math.sin(state.time * 13)) : 0;
+  const flap = synced ? synced.open : idle;
   let shape = spec.mouth;
   const closed = shape === "flat" || shape === "smile" || shape === "smirk" || shape === "frown" || shape === "tiny";
-  if (closed && flap > 0.45) {
+  if (synced) {
+    // lip sync: shut between sounds, a rounded mouth on o and u, open in step with the voice
+    if (synced.open < 0.14) {
+      shape = closed ? shape : "flat";
+    } else if (synced.round && synced.open < 0.75) {
+      shape = "o";
+    } else if (shape !== "laugh" && shape !== "grit") {
+      shape = "open";
+    }
+  } else if (closed && flap > 0.45) {
     shape = "open";
   }
   // A mouth is a long, thin, nearly straight line in a softened ink, with a
@@ -1246,8 +1257,9 @@ const drawMouth = (
     // of the bottom sits toward the near cheek. One flat pink inside, the
     // tongue a paler mound, the teeth a clean strip under the top line.
     const laugh = shape === "laugh";
+    const talkTall = state.talking ? 0.4 + flap * 0.6 : 1;
     const wide = laugh ? 0.145 : 0.085;
-    const tall = (laugh ? 0.15 : 0.1) * (state.talking ? 0.4 + flap * 0.6 : 1);
+    const tall = (laugh ? 0.15 : 0.1) * (synced ? 0.3 + flap * 0.9 : talkTall);
     const lift = laugh ? 0.05 : 0.03;
     const topPts: P[] = [[x - wide, y - lift], [x - wide * 0.45, y - 0.006], [x + wide * 0.3, y - 0.004], [x + wide * 0.8, y - lift * 0.9]];
     const top = spline(topPts, false, 8);

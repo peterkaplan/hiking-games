@@ -47,10 +47,149 @@ const spoken = (episode) =>
       .map((line) => ({ shot, line, voice: CASTING[line.kind === "narr" ? "narr" : (line.speakerId ?? "crowd")] ?? CASTING.crowd }))
   );
 
-// capitals mark emphasis on screen; read aloud they would be spelled out
-const sayable = (text) => text.replace(/\b[A-Z]{2,}\b/g, (w) => w.charAt(0) + w.slice(1).toLowerCase());
-const takePath = (voice, text) => path.join(OUT, `${voice}-${crypto.createHash("sha1").update(`${voice}:${text}`).digest("hex").slice(0, 10)}.mp3`);
+// The acting comes from the drawing: the face a character wears in the shot is
+// the direction the voice gets, as audio tags the v3 model performs.
+const MODEL = "eleven_v3";
+const MOOD = {
+  angry: "furious, shouting",
+  glare: "stern, accusing",
+  cold: "icy, proud",
+  shock: "shocked, gasping",
+  panic: "panicked, breathless",
+  sad: "hushed, full of dread",
+  cry: "tearful, trembling",
+  smile: "smiling, poised",
+  smirk: "sly, pleased",
+  happy: "bright, cheerful",
+  tired: "exhausted",
+};
+const MANNER = { kael: "deep, slow, amused", cedric: "haughty young prince", crowd: "scandalised whisper" };
+
+const direction = (shot, line) => {
+  if (line.kind === "narr") {
+    return "[dramatic storyteller, hushed]";
+  }
+  const id = line.speakerId ?? "crowd";
+  const face = shot.subjects.find((sub) => sub.id === id)?.expr;
+  const notes = [MANNER[id], MOOD[face], line.kind === "think" ? "inner voice, urgent whisper" : null].filter(Boolean);
+  return notes.length ? `[${notes.join(", ")}]` : "";
+};
+
+const takeOf = (shot, line, voice) => {
+  const text = `${direction(shot, line)} ${line.text}`.trim();
+  const base = path.join(OUT, `${voice}-${crypto.createHash("sha1").update(`${MODEL}:${voice}:${text}`).digest("hex").slice(0, 10)}`);
+  return { text, raw: `${base}.mp3`, timing: `${base}.json`, audio: `${base}.cut.mp3`, letters: `${base}.cut.json` };
+};
 const seconds = (file) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString().trim());
+
+const TRACK_HZ = 20;
+const ROUND = /[ouw]/i;
+const SHUT = /[mbp]/i;
+
+/** Loudness of a recording, one value per 1/20s, and the level of its loud passages. */
+const loudness = (file) => {
+  const pcm = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { maxBuffer: 64 * 1024 * 1024 });
+  const step = 8000 / TRACK_HZ;
+  const loud = [];
+  for (let f = 0; f < Math.ceil(pcm.length / 2 / step); f += 1) {
+    let sum = 0;
+    let n = 0;
+    for (let i = f * step; i < (f + 1) * step && i * 2 + 1 < pcm.length; i += 1) {
+      const v = pcm.readInt16LE(i * 2) / 32768;
+      sum += v * v;
+      n += 1;
+    }
+    loud.push(Math.sqrt(sum / Math.max(1, n)));
+  }
+  const top = [...loud].sort((x, y) => x - y)[Math.floor(loud.length * 0.92)] || 1;
+  return { loud, top };
+};
+
+/**
+ * The model leaves long dramatic pauses, which a 60 second episode cannot
+ * afford. Cut the dead air: none at the ends, a short breath between phrases.
+ * The letter timings are moved along with the audio.
+ */
+const tighten = (take) => {
+  const { loud, top } = loudness(take.raw);
+  const quiet = loud.map((v) => v < top * 0.07);
+  const keep = [];
+  let f = 0;
+  while (f < loud.length) {
+    if (!quiet[f]) {
+      let end = f;
+      while (end < loud.length && !quiet[end]) {
+        end += 1;
+      }
+      keep.push([f / TRACK_HZ, end / TRACK_HZ]);
+      f = end;
+    } else {
+      f += 1;
+    }
+  }
+  // join passages a short gap apart, then leave a breath of 0.1s on each side
+  const BREATH = 0.1;
+  const joined = [];
+  for (const [from, to] of keep) {
+    const last = joined.at(-1);
+    if (last && from - last[1] <= 0.3) {
+      last[1] = to;
+    } else {
+      joined.push([from, to]);
+    }
+  }
+  const total = loud.length / TRACK_HZ;
+  const parts = joined.map(([from, to]) => [Math.max(0, from - BREATH), Math.min(total, to + BREATH)]);
+  const moved = (t) => {
+    let out = 0;
+    for (const [from, to] of parts) {
+      if (t >= to) {
+        out += to - from;
+      } else if (t > from) {
+        out += t - from;
+      }
+    }
+    return out;
+  };
+  const select = parts.map(([from, to]) => `between(t,${from.toFixed(3)},${to.toFixed(3)})`).join("+");
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-i", take.raw, "-af", `aselect='${select}',asetpts=N/SR/TB`, take.audio]);
+  const { characters, character_start_times_seconds: starts, character_end_times_seconds: ends } = JSON.parse(fs.readFileSync(take.timing, "utf8"));
+  // the direction in [brackets] is not spoken
+  let depth = 0;
+  const letters = [];
+  for (const [i, ch] of characters.entries()) {
+    if (ch === "[") {
+      depth += 1;
+    } else if (ch === "]") {
+      depth -= 1;
+    } else if (depth === 0) {
+      letters.push({ ch, from: moved(starts[i]), to: moved(ends[i]) });
+    }
+  }
+  fs.writeFileSync(take.letters, JSON.stringify(letters));
+};
+
+/**
+ * The mouth track of a take: one character per 1/20s. A digit is how far the
+ * mouth is open (0 shut, 9 wide), read off the loudness of the recording; a
+ * letter a-i is the same opening with rounded lips, for o, u and w. The
+ * letter being spoken comes from the timing ElevenLabs returns with the audio.
+ */
+const mouthTrack = (take) => {
+  const { loud, top } = loudness(take.audio);
+  const letters = JSON.parse(fs.readFileSync(take.letters, "utf8"));
+  return loud
+    .map((level, f) => {
+      const t = (f + 0.5) / TRACK_HZ;
+      const said = letters.find((l) => t >= l.from && t < l.to)?.ch ?? "";
+      let open = Math.min(9, Math.round((Math.min(1, level / top) ** 0.7) * 9));
+      if (level < top * 0.12 || SHUT.test(said)) {
+        open = 0;
+      }
+      return open > 0 && ROUND.test(said) ? String.fromCharCode(96 + open) : String(open);
+    })
+    .join("");
+};
 
 const record = async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -61,35 +200,38 @@ const record = async () => {
   }
   const { voices } = await list.json();
   const lines = spoken(loadEpisode());
-  const jobs = lines.map(({ line, voice }) => async () => {
-    const text = sayable(line.text);
-    const file = takePath(voice, text);
-    if (!fs.existsSync(file)) {
+  const jobs = lines.map(({ shot, line, voice }) => async () => {
+    const take = takeOf(shot, line, voice);
+    if (!(fs.existsSync(take.raw) && fs.existsSync(take.timing))) {
       const found = voices.find((v) => v.name.startsWith(voice));
       if (!found) {
         throw new Error(`No voice named ${voice} on this account`);
       }
-      const res = await fetch(`${API}/text-to-speech/${found.voice_id}?output_format=mp3_44100_128`, {
+      const res = await fetch(`${API}/text-to-speech/${found.voice_id}/with-timestamps?output_format=mp3_44100_128`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+        body: JSON.stringify({ text: take.text, model_id: MODEL }),
       });
       if (!res.ok) {
         throw new Error(`${voice}: ${res.status} ${await res.text()}`);
       }
-      fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+      const body = await res.json();
+      fs.writeFileSync(take.raw, Buffer.from(body.audio_base64, "base64"));
+      fs.writeFileSync(take.timing, JSON.stringify(body.alignment));
+      process.stdout.write(`${take.text}\n`);
     }
-    return { src: line.src, length: seconds(file) };
+    tighten(take);
+    return { src: line.src, length: seconds(take.audio), mouth: mouthTrack(take) };
   });
   // the account allows two requests at once, so the takes are made in turn
   const lengths = [];
   await jobs.reduce((chain, job) => chain.then(job).then((r) => lengths.push(r)), Promise.resolve());
-  // write each take's length onto its line of the script
+  // write each take's length and mouth track onto its line of the script
   const source = fs.readFileSync(SCRIPT, "utf8").split("\n");
   const offset = source.findIndex((l) => l.includes("export const EP01"));
-  for (const { src, length } of lengths) {
+  for (const { src, length, mouth } of lengths) {
     const i = offset + src - 1;
-    source[i] = `${source[i].replace(/\s@\d+(\.\d+)?$/, "")} @${length.toFixed(2)}`;
+    source[i] = `${source[i].replace(/\s@\d+(\.\d+)?(~[0-9a-i]+)?$/, "")} @${length.toFixed(2)}~${mouth}`;
   }
   fs.writeFileSync(SCRIPT, source.join("\n"));
   process.stdout.write(`${lengths.length} lines recorded\n`);
@@ -212,7 +354,7 @@ const mix = () => {
   };
   for (const { shot, line, voice } of spoken(episode)) {
     // inner voice sits a little back, with a touch of room on it
-    lay(takePath(voice, sayable(line.text)), shot.start + line.start, line.kind === "think" ? ",volume=0.85,aecho=0.8:0.5:60:0.25" : "");
+    lay(takeOf(shot, line, voice).audio, shot.start + line.start, line.kind === "think" ? ",volume=0.85,aecho=0.8:0.5:60:0.25" : "");
   }
   for (const cue of cueSheet(episode)) {
     const spec = SOUNDS[cue.name];

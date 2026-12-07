@@ -1,3 +1,4 @@
+import { mouthAt } from "../engine/parse";
 import {
   applyCamera,
   cameraAt,
@@ -201,19 +202,23 @@ const drawCast = (
   const order = [...places].reverse();
   for (const place of order) {
     const silhouette = place.subject.flags.includes("silhouette");
-    const speaking = shot.lines.some(
+    const said = shot.lines.find(
       (l) =>
         l.kind === "say" &&
         l.speakerId === place.subject.id &&
         localT >= l.start &&
         localT < l.end - 0.15
     );
+    const speaking = Boolean(said);
+    // a recorded line moves the mouth with the recording itself
+    const mouth = said?.mouth ? mouthAt(said.mouth, localT - said.start) : null;
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.clearRect(0, 0, layer.width, layer.height);
     lctx.setTransform(base);
     drawCharacter(lctx, place, lookFor(episode, place.subject.id), {
       time: shot.fx.includes("freeze") ? shot.start : time,
       talking: speaking,
+      ...(mouth ? { mouth } : {}),
       spec: EXPRESSIONS[place.subject.expr] ?? (EXPRESSIONS.neutral as never),
       silhouette,
       seed: place.subject.id,

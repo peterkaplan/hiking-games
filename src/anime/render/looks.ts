@@ -178,6 +178,8 @@ export type CharState = {
   time: number;
   /** true while this character has a spoken line on screen */
   talking: boolean;
+  /** the mouth of a recorded line at this instant; without it a talking mouth just flaps */
+  mouth?: { open: number; round: boolean };
   spec: ExprSpec;
   silhouette: boolean;
   seed: string;

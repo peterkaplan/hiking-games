@@ -23,6 +23,8 @@ export type Line = {
   text: string;
   /** length of the recorded voice for this line, if it has one */
   voice?: number;
+  /** mouth track of the recording, one character per 1/20s: 0-9 open, a-i open and rounded */
+  mouth?: string;
   /** seconds, relative to the start of the shot */
   start: number;
   end: number;

@@ -33,7 +33,7 @@ const LIST_SPLIT_RE = /[,\s]+/;
 export const readTime = (text: string) =>
   Math.max(0.75, 0.35 + wordCount(text) * 0.27);
 
-const VOICE_RE = /\s@(\d+(?:\.\d+)?)$/;
+const VOICE_RE = /\s@(\d+(?:\.\d+)?)(?:~([0-9a-i]+))?$/;
 const MIN_SHOT = 1.1;
 const POP_TIME = 0.9;
 
@@ -184,7 +184,7 @@ const resolveSpeaker = (name: string, cast: Record<string, CastMember>) => {
 const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
   const speaker = (m[1] ?? "").trim();
   const paren = m[2] ?? "";
-  // a recorded line carries its spoken length: `KAEL: Leaving so soon? @1.84`
+  // a recorded line carries its spoken length and mouth track: `KAEL: Leaving so soon? @1.84~0358c6…`
   const raw = (m[3] ?? "").trim();
   const voiced = VOICE_RE.exec(raw);
   const text = voiced ? raw.slice(0, voiced.index).trim() : raw;
@@ -199,6 +199,9 @@ const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
   const line: Line = { kind, speaker, speakerId, text, start: 0, end: 0, src };
   if (voiced) {
     line.voice = Number(voiced[1]);
+    if (voiced[2]) {
+      line.mouth = voiced[2];
+    }
   }
   return line;
 };
@@ -367,4 +370,23 @@ export const shotAt = (episode: Episode, t: number): Shot | null => {
     }
   }
   return shots[lo] ?? null;
+};
+
+const MOUTH_HZ = 20;
+
+/** How the mouth of a recorded line stands t seconds into it: opening 0..1, and whether the lips are rounded. */
+export const mouthAt = (track: string, t: number) => {
+  const at = t * MOUTH_HZ - 0.5;
+  const read = (i: number) => {
+    const ch = track.charAt(Math.max(0, Math.min(track.length - 1, i)));
+    const round = ch >= "a";
+    return { open: (round ? ch.charCodeAt(0) - 96 : Number(ch)) / 9, round };
+  };
+  if (at < -1 || at > track.length) {
+    return { open: 0, round: false };
+  }
+  const a = read(Math.floor(at));
+  const b = read(Math.floor(at) + 1);
+  const k = at - Math.floor(at);
+  return { open: a.open + (b.open - a.open) * k, round: k < 0.5 ? a.round : b.round };
 };
