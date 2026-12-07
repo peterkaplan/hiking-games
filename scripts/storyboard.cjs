@@ -35,18 +35,28 @@ window.sheet = async (mode) => {
   c.height = ch;
   const ctx = c.getContext("2d");
   for (const [i, s] of ep.shots.entries()) {
-    drawFrame(ctx, ep, s.start + Math.min(s.duration * 0.75, s.duration - 0.05), { mode, guides: true });
+    // three quarters of the way in, but never on an impact frame or a flash: step past one that lands there
+    let at = Math.min(s.duration * 0.75, s.duration - 0.05);
+    for (const jolt of ["impact", "flash"]) {
+      const hit = s.fxAt?.[jolt];
+      if (hit !== undefined && at >= hit && at < hit + 0.45) {
+        at = Math.min(s.duration - 0.05, hit + 0.5);
+      }
+    }
+    drawFrame(ctx, ep, s.start + at, { mode, guides: true });
     sctx.drawImage(c, (i % COLS) * cw, Math.floor(i / COLS) * ch);
   }
   return sheet.toDataURL("image/png");
 };
 window.onscreen = () => ep.shots.map((s, i) => {
-  const who = s.subjects.map((x) => ep.cast[x.id]?.name ?? "a crowd").join(" and ") || "nobody";
+  // a first-time viewer is told only what the picture shows: a shape against the light has no name
+  const who = s.subjects.map((x) => (x.flags.includes("silhouette") ? "a figure in silhouette" : ep.cast[x.id]?.name ?? "a crowd")).join(" and ") || "nobody";
   const rows = s.lines.filter((l) => l.kind !== "snd").map((l) => {
     if (l.kind === "say") return "  " + l.speaker + " says: " + l.text;
     if (l.kind === "think") return "  " + l.speaker + " thinks: " + l.text;
     if (l.kind === "tag") return "  Name card: " + l.text;
     if (l.kind === "narr") return "  Caption: " + l.text;
+    if (l.kind === "system") return (/from:/i.test(l.text) ? "  Text thread on a phone: " : "  Window: ") + l.text;
     return "  Big letters: " + l.text;
   });
   return ["Shot " + (i + 1) + " (" + s.duration.toFixed(1) + "s): " + s.location + ", showing " + who, ...rows].join("\\n");
