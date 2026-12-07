@@ -5,8 +5,28 @@ import { clamp, easeOutExpo, lerp, noise, smooth } from "./util";
 export const W = 1080;
 export const H = 1920;
 
-/** Instagram Reels UI covers these margins; keep text out of them. */
-export const SAFE = { top: 250, bottom: 400, left: 60, right: 130 };
+/**
+ * What Instagram Reels lays over a 1080 x 1920 video on a phone, measured off a
+ * screenshot of the posted episode. The app also scales the video up to fill a
+ * taller screen, cropping a strip off each side.
+ */
+export const REELS = {
+  /** status bar and the "Reels / Friends" tabs */
+  tabs: 232,
+  /** cropped away on each side of a tall phone */
+  crop: 54,
+  /** like, comment, share: the button column down the right */
+  rail: { x: 916, top: 1270, bottom: 1830 },
+  /** account name, caption and the audio tile */
+  caption: 1630,
+} as const;
+
+/** Text keeps inside these margins, clear of all of it. */
+export const SAFE = { top: 244, bottom: 400, left: 92, right: 172 };
+
+/** The pinned banner sits right under the app's tabs; faces and captions start below it. */
+export const BANNER = { top: SAFE.top, height: 168 };
+export const CONTENT_TOP = BANNER.top + BANNER.height + 10;
 
 export type Placement = {
   subject: Subject;
@@ -22,22 +42,22 @@ export type Placement = {
 type Slot = { u: number; y: number; xs: number[] };
 
 const SLOTS: Record<string, Slot[]> = {
-  ECU: [{ u: 440, y: 800, xs: [540] }],
+  ECU: [{ u: 440, y: 890, xs: [540] }],
   CU: [
-    { u: 232, y: 740, xs: [540] },
-    { u: 186, y: 760, xs: [310, 770] },
-    { u: 150, y: 780, xs: [220, 540, 860] },
+    { u: 232, y: 860, xs: [540] },
+    { u: 186, y: 880, xs: [310, 770] },
+    { u: 150, y: 900, xs: [220, 540, 860] },
   ],
   MS: [
-    { u: 128, y: 590, xs: [540] },
-    { u: 116, y: 610, xs: [330, 750] },
-    { u: 98, y: 640, xs: [220, 540, 860] },
+    { u: 128, y: 710, xs: [540] },
+    { u: 116, y: 730, xs: [330, 750] },
+    { u: 98, y: 760, xs: [220, 540, 860] },
   ],
   WS: [
-    { u: 60, y: 560, xs: [540] },
-    { u: 60, y: 560, xs: [380, 700] },
-    { u: 58, y: 580, xs: [260, 540, 820] },
-    { u: 54, y: 600, xs: [180, 420, 660, 900] },
+    { u: 60, y: 680, xs: [540] },
+    { u: 60, y: 680, xs: [380, 700] },
+    { u: 58, y: 700, xs: [260, 540, 820] },
+    { u: 54, y: 720, xs: [180, 420, 660, 900] },
   ],
 };
 

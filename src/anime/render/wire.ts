@@ -1,9 +1,12 @@
 import {
   applyCamera,
+  BANNER,
+  CONTENT_TOP,
   cameraAt,
   H,
   type Placement,
   placeSubjects,
+  REELS,
   SAFE,
   W,
 } from "../engine/layout";
@@ -168,7 +171,7 @@ const drawMannequin = (
   ctx.font = `900 ${size}px ${SANS}`;
   ctx.textAlign = "center";
   const tw = ctx.measureText(label).width + 28;
-  const ly = place.y - place.u * 1.32;
+  const ly = Math.max(place.y - place.u * 1.32, CONTENT_TOP + 44);
   ctx.fillStyle = INK;
   roundRect(ctx, place.x - tw / 2, ly - size - 6, tw, size + 18, 10);
   ctx.fill();
@@ -263,14 +266,14 @@ const drawLine = (ctx: Ctx2D, line: Line, places: Placement[]) => {
       anchor: "bottom",
     });
   } else if (line.kind === "narr") {
-    boxedText(ctx, line.text, { y: SAFE.top + 120, size: 44 });
+    boxedText(ctx, line.text, { y: CONTENT_TOP + 90, size: 44 });
   } else if (line.kind === "tag") {
     const first = places[0];
     const y = first ? Math.min(first.y + first.u * 1.5, 1180) : 1100;
     boxedText(ctx, `TAG: ${line.text}`, { y, size: 36, color: "#8a6a12" });
   } else if (line.kind === "system") {
     boxedText(ctx, `[SYSTEM] ${line.text}`, {
-      y: SAFE.top + 130,
+      y: CONTENT_TOP + 100,
       size: 38,
       color: "#1c6fb5",
     });
@@ -295,7 +298,7 @@ const drawCameraNotes = (ctx: Ctx2D, shot: Shot) => {
   }
   ctx.font = `800 30px ${SANS}`;
   ctx.textAlign = "right";
-  let y = SAFE.top + 60;
+  let y = CONTENT_TOP + 50;
   for (const fx of shot.fx) {
     const w = ctx.measureText(fx).width + 28;
     ctx.fillStyle = RED;
@@ -307,6 +310,56 @@ const drawCameraNotes = (ctx: Ctx2D, shot: Shot) => {
   }
 };
 
+/** The pinned banner, blocked out where the final render puts it. */
+const drawBannerBlock = (ctx: Ctx2D, episode: Episode) => {
+  ctx.save();
+  ctx.fillStyle = "rgba(38,51,92,0.9)";
+  ctx.fillRect(0, BANNER.top, W, BANNER.height);
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "left";
+  ctx.font = `800 26px ${SANS}`;
+  ctx.fillText(`EP ${episode.episode}  ${episode.title}`.slice(0, 52), SAFE.left, BANNER.top + 48);
+  ctx.font = `800 36px ${SANS}`;
+  for (const [i, row] of wrapWords(ctx, episode.hookline || "(set HOOKLINE:)", W - SAFE.left - SAFE.right).slice(0, 2).entries()) {
+    ctx.fillText(row.words.map((w) => w.text).join(" "), SAFE.left, BANNER.top + 96 + i * 44);
+  }
+  ctx.restore();
+};
+
+const hatch = (ctx: Ctx2D, x: number, y: number, w: number, h: number, label: string) => {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.fillStyle = "rgba(216,67,59,0.16)";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "rgba(216,67,59,0.4)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let d = -h; d < w; d += 26) {
+    ctx.moveTo(x + d, y + h);
+    ctx.lineTo(x + d + h, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = "rgba(216,67,59,0.85)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, y, w, h);
+  if (label) {
+    ctx.font = `700 24px ${FONT_MONO}`;
+    ctx.textAlign = "left";
+    const tw = ctx.measureText(label).width + 20;
+    const lx = Math.min(x + 8, W - tw - 8);
+    ctx.fillStyle = "rgba(216,67,59,0.92)";
+    ctx.fillRect(lx, y + h - 42, tw, 34);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(label, lx + 10, y + h - 17);
+  }
+  ctx.restore();
+};
+
+/** Block out everything the Reels app lays over the video, and the area left for us. */
 export const drawGuides = (
   ctx: Ctx2D,
   episode: Episode,
@@ -314,14 +367,20 @@ export const drawGuides = (
   t: number
 ) => {
   ctx.save();
-  ctx.strokeStyle = "rgba(216,67,59,0.75)";
+  hatch(ctx, 0, 0, W, REELS.tabs, "REELS TABS + STATUS BAR");
+  hatch(ctx, REELS.rail.x, REELS.rail.top, W - REELS.rail.x, REELS.rail.bottom - REELS.rail.top, "BUTTONS");
+  hatch(ctx, 0, REELS.caption, W, H - REELS.caption, "ACCOUNT + CAPTION");
+  hatch(ctx, 0, REELS.tabs, REELS.crop, REELS.caption - REELS.tabs, "");
+  hatch(ctx, W - REELS.crop, REELS.tabs, REELS.crop, REELS.rail.top - REELS.tabs, "");
+  // what is left for lettering
+  ctx.strokeStyle = "rgba(38,51,92,0.8)";
   ctx.lineWidth = 3;
   ctx.setLineDash([16, 12]);
   ctx.strokeRect(
     SAFE.left,
-    SAFE.top,
+    CONTENT_TOP,
     W - SAFE.left - SAFE.right,
-    H - SAFE.top - SAFE.bottom
+    H - CONTENT_TOP - SAFE.bottom
   );
   ctx.setLineDash([]);
   ctx.fillStyle = "rgba(20,24,44,0.86)";
@@ -377,6 +436,9 @@ export const drawWire = (
     ctx.fillText("END CARD", W / 2, 900);
     ctx.font = `800 44px ${SANS}`;
     ctx.fillText(`Next: ${episode.next || "(set NEXT:)"}`, W / 2, 980);
+  }
+  if (!shot.fx.includes("end")) {
+    drawBannerBlock(ctx, episode);
   }
   drawCameraNotes(ctx, shot);
   for (const line of shot.lines) {
