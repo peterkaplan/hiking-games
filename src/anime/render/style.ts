@@ -33,7 +33,7 @@ export const styleNow = () => current;
 export const printing = () => current === "ink" || current === "print";
 
 /** What the set is doing to the scene: an ordinary plate, a night one, or the flash of a blow. */
-export type Mood = "day" | "night" | "hot";
+export type Mood = "day" | "night" | "hot" | "deep";
 
 const PAPER: Rgb = [246, 240, 228];
 const INK: Rgb = [24, 20, 30];
@@ -46,12 +46,15 @@ const PLATES: Record<Mood, [Rgb, Rgb]> = {
   day: [[74, 22, 52], [236, 164, 160]],
   night: [[16, 12, 40], [112, 92, 176]],
   hot: [[120, 8, 34], [255, 132, 120]],
+  // a dark corner of the day set: the same ink, so it reads as the same room
+  deep: [[74, 22, 52], [236, 164, 160]],
 };
 /** the light tone a figure's shadows take from the set around it */
 const BOUNCE: Record<Mood, Rgb> = {
   day: [232, 188, 186],
   night: [186, 172, 224],
   hot: [250, 176, 164],
+  deep: [232, 188, 186],
 };
 const MID: Rgb = [112, 96, 150];
 
@@ -244,7 +247,7 @@ const printPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
         const dry = ((grain[p] ?? 128) - 128) / 255;
         const k = Math.min(1, Math.max(0, (l - 30) / 205 + dry * 0.1));
         // a night set is painted dark already: lift it, or the plate prints as a black page
-        const t = mood === "night" ? Math.min(1, k * 1.5) ** 0.45 : k * k * (3 - 2 * k);
+        const t = mood === "night" || mood === "deep" ? Math.min(1, k * 1.5) ** 0.45 : k * k * (3 - 2 * k);
         d[i] = deep[0] + (bare[0] - deep[0]) * t;
         d[i + 1] = deep[1] + (bare[1] - deep[1]) * t;
         d[i + 2] = deep[2] + (bare[2] - deep[2]) * t;

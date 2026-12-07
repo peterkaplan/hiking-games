@@ -420,8 +420,11 @@ const lookFor = (episode: Episode, id: string): Look => {
 
 /** What the set does to the scene in a printed style: night under `dark`, a flash of red on a blow. */
 const moodOf = (shot: Shot): Mood => {
-  if (shot.fx.includes("dark") || shot.location === "coffin" || shot.location === "black") {
+  if (shot.fx.includes("dark") || shot.location === "black") {
     return "night";
+  }
+  if (shot.location === "coffin") {
+    return "deep";
   }
   return shot.fx.includes("impact") ? "hot" : "day";
 };

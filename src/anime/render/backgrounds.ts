@@ -1401,15 +1401,16 @@ const bystander = (seed: string, mourning: boolean): Look => {
     : { back: pick > 0.5 ? "bob" : "long", bangs: pick > 0.25 ? "hime" : "swept", sides: "locks" };
   const fair = FAIR_HAIR[Math.floor(hash(`${seed}f`) * FAIR_HAIR.length)] ?? FAIR_HAIR[0];
   const elder = hash(`${seed}e`) > 0.72;
-  const womans = elder ? "dowager" : "lady";
+  // the dowager's head is Madam Vale's alone: in the pews it read as her
   return {
     ...base,
     ...style,
     male,
-    design: male ? "counsel" : womans,
+    design: male ? "counsel" : "lady",
+    age: elder ? 0.9 : 0.4,
     // nobody in the pews wears the lawyer's glasses or the widow's black hair: a mourner must not read as a lead
     extras: [],
-    age: male ? 0.8 : 0.4,
+    ...(male ? { age: 0.8 } : {}),
     hair: (male ? hair?.[0] : fair?.[0]) ?? base.hair,
     hairShade: (male ? hair?.[1] : fair?.[1]) ?? base.hairShade,
     hairLight: (male ? hair?.[2] : fair?.[2]) ?? base.hairLight,
