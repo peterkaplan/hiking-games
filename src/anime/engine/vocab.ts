@@ -197,7 +197,8 @@ const arm = (upper: number, lower: number, short = 1): ArmPose => ({
  */
 export const POSES: Record<string, PoseSpec> = {
   idle: { lead: arm(7, 3), rear: arm(7, 3) },
-  point: { lead: arm(82, 88), rear: arm(10, 20), lean: 0.05 },
+  // the elbow stays bent: a locked-straight arm is a plank, not a gesture
+  point: { lead: arm(56, 100), rear: arm(10, 20), lean: 0.05 },
   ohoho: { lead: arm(30, -143, 0.5), rear: arm(8, 14) },
   reach: { lead: arm(48, 72), rear: arm(6, 6), lean: 0.06 },
   strike: { lead: arm(150, 120), rear: arm(10, 20), lean: -0.04 },

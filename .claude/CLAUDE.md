@@ -344,6 +344,8 @@ Every tool takes `EPISODE=name` (names are in `src/anime/episodes/index.ts`; the
 
 The house style for commits, secrets and pushes elsewhere in this file still applies.
 
+The finish is separate from the drawing: a script's `STYLE:` header picks one of `cel`, `print`, `ink` or `wash` (`src/anime/render/style.ts`), which reprints the same shapes with different inks. `print` is the house finish: the set in one ink the colour of the scene's mood, figures in indigo and cream, red only as a spot. A change of finish is a change of look, so it goes back through gate 6.
+
 Bodies and costumes are drawn in `src/anime/render/figure.ts` from pieces made with `src/anime/render/cel.ts` (flat fill, a hard shadow cut from the piece's own shape, a light-aware ink line). A new costume is a new `Costume` there; a new character is usually a recolour of an existing look in `LOOK_TABLE` (`src/anime/render/looks.ts`). The renderer cannot draw props: an object that matters to the story is carried by a `SYSTEM:` window, a `TAG:` card, `BIG:`/`SFX:` or a line.
 
 Choosing between ideas: write each as a short under `src/anime/episodes/`, storyboard them, and show them to five simulated viewers who see only the frames and the on-screen text, in a different order each. Pick by their rankings, not by which idea is cheapest to finish.
