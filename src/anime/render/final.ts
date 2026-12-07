@@ -3,9 +3,12 @@ import { mouthAt } from "../engine/parse";
 import {
   applyCamera,
   cameraAt,
+  focusOf,
   H,
   type Placement,
   placeSubjects,
+  type SetView,
+  setViewOf,
   W,
 } from "../engine/layout";
 import type { Episode, Shot } from "../engine/types";
@@ -13,7 +16,7 @@ import { rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
-import { inkColor, type Mood, paperColor, plateWash, styleLook, styleNow, treatFigure, treatPlate } from "./style";
+import { inkColor, type Mood, paperColor, plateInk, plateWash, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { drawCharacter } from "./character";
 import { LOOK_TABLE, type Look } from "./looks";
 import {
@@ -103,7 +106,7 @@ let setKey = "";
 const MOVING_SETS = new Set(["truck", "doors", "void", "gloom", "sky", "coffin"]);
 
 /** The set, painted to its own layer. Still sets are painted once per shot. */
-const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
+const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetView | null) => {
   const k = ctx.canvas.width / W;
   const w = Math.round((W + BLEED * 2) * k);
   const h = Math.round((H + BLEED * 2) * k);
@@ -111,7 +114,7 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
     setCanvas = document.createElement("canvas");
   }
   const moving = MOVING_SETS.has(shot.location);
-  const key = `${shot.index}:${shot.location}:${w}`;
+  const key = `${shot.index}:${shot.location}:${w}:${view ? `${view.scale}:${view.fromX}:${view.toX}:${view.toY}` : ""}`;
   if (!moving && key === setKey) {
     return setCanvas;
   }
@@ -122,6 +125,12 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
   const sctx = setCanvas.getContext("2d");
   if (sctx) {
     sctx.setTransform(k, 0, 0, k, BLEED * k, BLEED * k);
+    if (view) {
+      // the lens is longer and looks at one piece of the room
+      sctx.translate(view.toX, view.toY);
+      sctx.scale(view.scale, view.scale);
+      sctx.translate(-view.fromX, -view.fromY);
+    }
     drawBackground(sctx, shot, localT, moving ? time : shot.start);
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!moving) {
@@ -419,6 +428,9 @@ const lookFor = (episode: Episode, id: string): Look => {
 };
 
 /** What the set does to the scene in a printed style: night under `dark`, a flash of red on a blow. */
+/** The one light tone a foreground shape carries. */
+const PAST_LIGHT = "rgba(150,132,196,0.8)";
+
 const moodOf = (shot: Shot): Mood => {
   if (shot.fx.includes("dark") || shot.location === "black") {
     return "night";
@@ -458,8 +470,23 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   }
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.clearRect(0, 0, layer.width, layer.height);
-  lctx.setTransform(ctx.getTransform());
-  drawCrowd(lctx, shot, time);
+  const base = ctx.getTransform();
+  // the back of the room is too far off for faces: one flat shape in the set's own ink
+  lctx.setTransform(base);
+  drawCrowd(lctx, shot, time, "back");
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.globalCompositeOperation = "source-atop";
+  lctx.fillStyle = plateInk(moodOf(shot));
+  lctx.fillRect(0, 0, layer.width, layer.height);
+  lctx.globalCompositeOperation = "source-over";
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 0.62;
+  ctx.drawImage(layer, 0, 0);
+  ctx.restore();
+  lctx.clearRect(0, 0, layer.width, layer.height);
+  lctx.setTransform(base);
+  drawCrowd(lctx, shot, time, "front");
   treatFigure(layer, time, moodOf(shot));
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.globalCompositeOperation = "source-atop";
@@ -493,7 +520,11 @@ const drawCast = (
   // draw the far side first so the lead overlaps
   // ...and whoever is lying down goes last, on a draped stone slab that hides the legs of anyone behind it
   const isLying = (pl: Placement) => pl.subject.flags.includes("lying");
-  const order = [...places].reverse().sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)));
+  // ...the nearer figure over the farther one...
+  const order = [...places]
+    .reverse()
+    .sort((p1, p2) => p1.u - p2.u)
+    .sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)));
   const passes = order.map((place) => ({ place, armsOnly: false }));
   // hands pressing on someone lying down go back on top of them
   const tender = order.find((p) => !isLying(p) && p.subject.pose === "pump");
@@ -506,7 +537,9 @@ const drawCast = (
     } else if (isLying(place)) {
       drawAltar(ctx, place);
     }
-    const silhouette = place.subject.flags.includes("silhouette");
+    // a foreground figure is a shape the shot is seen past: no face, no light
+    const past = place.subject.flags.includes("fg");
+    const silhouette = past || place.subject.flags.includes("silhouette");
     if (!(isLying(place) || silhouette || armsOnly)) {
       // a contact shadow pins the figure to the floor
       const feet = place.y + place.u * (lookFor(episode, place.subject.id).male ? 15.4 : 14.4);
@@ -549,8 +582,21 @@ const drawCast = (
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = "source-atop";
     if (silhouette) {
-      lctx.fillStyle = "#0a0614";
+      lctx.fillStyle = past && !cel ? inkColor() : "#0a0614";
       lctx.fillRect(0, 0, layer.width, layer.height);
+      if (past) {
+        // one stroke of light across the crown says "the back of a head", not "a blot"
+        const toCentre = place.x < W / 2 ? 1 : -1;
+        const from = toCentre < 0 ? Math.PI * 1.1 : Math.PI * 1.62;
+        lctx.setTransform(base);
+        lctx.strokeStyle = cel ? "rgba(255,255,255,0.14)" : PAST_LIGHT;
+        lctx.lineWidth = place.u * 0.075;
+        lctx.lineCap = "round";
+        lctx.beginPath();
+        lctx.arc(place.x, place.y + place.u * 0.1, place.u * 0.74, from, from + Math.PI * 0.28);
+        lctx.stroke();
+        lctx.setTransform(1, 0, 0, 1, 0, 0);
+      }
     } else if (cel) {
       if (light.wash) {
         lctx.fillStyle = light.wash;
@@ -580,7 +626,7 @@ const drawCast = (
       const reach = Math.min(place.u * 0.05, 5) * pixel;
       lightEdge(layer, light.rim, side * reach, -reach * 1.3);
     }
-    if (silhouette) {
+    if (silhouette && !past) {
       // two cold points of light where the eyes are
       const look = lookFor(episode, place.subject.id);
       lctx.setTransform(base);
@@ -611,6 +657,20 @@ const drawCast = (
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!(cel || silhouette)) {
       stamp(ctx, layer);
+      ctx.restore();
+      continue;
+    }
+    if (past) {
+      // out of focus in colour; in print a flat ink shape with a thread of light on the side the window is
+      if (cel) {
+        ctx.filter = `blur(${6 * pixel}px)`;
+      } else {
+        ctx.shadowColor = PAST_LIGHT;
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = (place.x < W / 2 ? 3 : -3) * pixel;
+        ctx.shadowOffsetY = -3 * pixel;
+      }
+      ctx.drawImage(layer, 0, 0);
       ctx.restore();
       continue;
     }
@@ -751,7 +811,7 @@ export const drawFinal = (
   if (soft > 0) {
     ctx.filter = `blur(${soft * pixel}px)`;
   }
-  ctx.drawImage(setFor(ctx, shot, localT, time), -BLEED, -BLEED, W + BLEED * 2, H + BLEED * 2);
+  ctx.drawImage(setFor(ctx, shot, localT, time, setViewOf(shot, places)), -BLEED, -BLEED, W + BLEED * 2, H + BLEED * 2);
   ctx.filter = "none";
   ctx.restore();
 
@@ -776,7 +836,7 @@ export const drawFinal = (
 
   // focus lines sit behind the figures, never across a face
   if (shot.fx.includes("speedlines") || shot.fx.includes("snap-zoom")) {
-    const first = places[0];
+    const first = focusOf(places);
     const dark = shot.location === "roses" || shot.location === "sky" || shot.location === "black";
     drawFocusLines(
       ctx,

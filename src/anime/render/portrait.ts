@@ -301,18 +301,18 @@ const COUNSEL: Design = {
   far: [0.56, 0.0],
   farScale: 0.8,
   eye: {
-    a: 0.19,
-    b: 0.105,
+    a: 0.2,
+    b: 0.15,
     tilt: -0.06,
     upper: [[-1, 0.2], [-0.6, -0.44], [-0.05, -0.62], [0.55, -0.54], [1, 0.0]],
     lower: [[0.95, 0.18], [0.5, 0.56], [-0.12, 0.6], [-0.72, 0.42]],
     lash: [0.1, 0.22, 0.28, 0.28, 0.16],
     flick: false,
-    iris: { rx: 0.44, ry: 1.0, cy: 0.0 },
+    iris: { rx: 0.52, ry: 0.94, cy: 0.0 },
     fold: 0.45,
     lowerLine: true,
   },
-  brow: { pts: [[-0.96, -2.3], [-0.2, -2.62], [0.6, -2.56], [1.2, -2.1]], w: [0.02, 0.07, 0.07, 0.045, 0] },
+  brow: { pts: [[-0.96, -1.62], [-0.2, -1.84], [0.6, -1.8], [1.2, -1.48]], w: [0.02, 0.05, 0.05, 0.032, 0] },
   contour: [
     [0.8, -0.74],
     [0.86, -0.36],
@@ -336,7 +336,7 @@ const COUNSEL: Design = {
   chin: 0.57,
   sideShade: [[-0.82, -0.5], [-0.62, -0.14], [-0.55, 0.2], [-0.5, 0.5], [-0.42, 0.78], [-0.2, 1.0], [0.0, 1.16], [0.16, 1.26], [-0.1, 1.36], [-0.6, 1.1], [-0.9, 0.5]],
   ear: [[-0.74, -0.16], [-0.87, -0.28], [-0.99, -0.12], [-1.0, 0.16], [-0.92, 0.42], [-0.8, 0.5], [-0.73, 0.36]],
-  nose: "bridge",
+  nose: "fine",
   nosePt: [0.38, 0.52],
   mouth: [0.2, 0.86],
   neck: [
@@ -394,11 +394,8 @@ const COUNSEL: Design = {
     [[-1.04, -0.66], [-0.92, -0.52], [-0.86, -0.36]],
     [[-1.1, -0.46], [-1.02, -0.32], [-0.99, -0.18]],
   ],
-  creases: [
-    [[0.1, 0.56], [0.0, 0.72], [0.02, 0.9]],
-    [[0.52, 0.6], [0.55, 0.74], [0.5, 0.88]],
-    [[-0.5, 0.56], [-0.44, 0.74], [-0.42, 0.9]],
-  ],
+  // no lines down the cheeks: at this size they read as scratches, not age
+  creases: [],
 };
 
 const DESIGNS: Record<string, Design> = { lady: LADY, dowager: DOWAGER, counsel: COUNSEL };
@@ -726,9 +723,9 @@ const drawNose = (ctx: Ctx2D, look: Look, d: Design) => {
 const drawGlasses = (ctx: Ctx2D, d: Design) => {
   const frame = "#2b2a3a";
   const lens = (cx: number, cy: number, w: number) => {
-    const h = 0.2;
+    const h = 0.225;
     ctx.beginPath();
-    ctx.roundRect(cx - w, cy - h * 0.86, w * 2, h * 1.86, 0.06);
+    ctx.roundRect(cx - w, cy - h * 0.86, w * 2, h * 1.86, 0.1);
   };
   const nearW = d.eye.a * 1.42;
   const farW = d.eye.a * d.farScale * 1.42;
@@ -741,7 +738,7 @@ const drawGlasses = (ctx: Ctx2D, d: Design) => {
     // light sliding across the glass: one hard bar
     ctx.save();
     ctx.clip();
-    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.fillStyle = "rgba(255,255,255,0.3)";
     ctx.beginPath();
     ctx.moveTo(cx - w * 0.2, cy - 0.3);
     ctx.lineTo(cx + w * 0.16, cy - 0.3);
@@ -862,7 +859,16 @@ export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: Char
     // a brow lowered in menace puts the eyes in shadow
     ctx.fillStyle = mixColor(look.skinShade, "#5a4a7a", 0.4);
     ctx.globalAlpha = clamp(spec.shade) * 0.75;
-    ctx.fillRect(-1.2, -1.4, 2.4, 1.4 + d.eye.b * 1.2);
+    // its lower edge sags between the eyes and lifts at the temples, as a shadow thrown by a fringe does
+    const low = d.eye.b * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-1.3, -1.5);
+    ctx.lineTo(1.3, -1.5);
+    ctx.lineTo(1.3, low - 0.16);
+    ctx.bezierCurveTo(0.8, low + 0.02, 0.5, low + 0.05, 0.2, low - 0.06);
+    ctx.bezierCurveTo(-0.1, low + 0.06, -0.5, low + 0.04, -1.3, low - 0.2);
+    ctx.closePath();
+    ctx.fill();
     ctx.globalAlpha = 1;
   }
   // blush is drawn, not sprayed: a pale flat patch and three strokes

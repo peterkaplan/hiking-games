@@ -114,8 +114,12 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
   const who = places.find((pl) => pl.subject.id === line.speakerId);
   // lean the balloon toward whoever is talking, but keep it on the safe area
   const side = who ? clamp((who.x - CX) / 300, -1, 1) : 0;
-  const cx = clamp(CX + side * 90 + (hash(line.text) - 0.5) * 50, SAFE.left + a + 14, W - SAFE.right - a - 14);
-  const cy = CAPTION_BOTTOM - b - 6;
+  // a small figure standing to one side of a wide shot speaks into the open room beside its head,
+  // so what is on the floor of that room stays in view
+  const aside = who !== undefined && who.u <= 64 && Math.abs(who.x - CX) > 200;
+  const lean = aside ? -Math.sign(who.x - CX) * 150 : side * 90 + (hash(line.text) - 0.5) * 50;
+  const cx = clamp(CX + lean, SAFE.left + a + 14, W - SAFE.right - a - 14);
+  const cy = aside ? Math.max(CONTENT_TOP + b + 12, who.y - b) : CAPTION_BOTTOM - b - 6;
   const pop = 0.82 + 0.18 * easeOutBack(clamp(age / 0.16));
   ctx.save();
   ctx.translate(cx, cy);
@@ -161,7 +165,7 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
     }
   }
   ctx.restore();
-  return cy - b - 30;
+  return aside ? CAPTION_BOTTOM : cy - b - 30;
 };
 
 /** Inner voice has no balloon: staggered lines floating on a strip of shade. */

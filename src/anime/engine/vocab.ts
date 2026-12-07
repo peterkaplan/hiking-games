@@ -218,7 +218,26 @@ export const POSES: Record<string, PoseSpec> = {
   guard: { lead: arm(26, -60), rear: arm(8, 6), lean: 0.02 },
 };
 
-export const SUBJECT_FLAGS = ["left", "right", "front", "silhouette", "lying", "child"];
+/**
+ * `left`, `right`, `front`: which way the figure faces. `near`, `far`: its
+ * distance from the lens in a shot of two or more. `fg`: a dark shoulder in
+ * the bottom corner that the shot is seen past. `@l`, `@c`, `@r`: the mark it
+ * stands on across the room.
+ */
+export const SUBJECT_FLAGS = [
+  "left",
+  "right",
+  "front",
+  "silhouette",
+  "lying",
+  "child",
+  "near",
+  "far",
+  "fg",
+  "@l",
+  "@c",
+  "@r",
+];
 
 export const LOCATIONS: Record<string, string> = {
   office: "open-plan office at 3am",

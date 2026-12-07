@@ -110,7 +110,7 @@ const drawMannequin = (
   const member = episode.cast[place.subject.id];
   const build = MASCULINE.has(member?.look ?? "") ? MALE : FEMALE;
   const sk = skeleton(place, build);
-  const silhouette = place.subject.flags.includes("silhouette");
+  const silhouette = place.subject.flags.includes("silhouette") || place.subject.flags.includes("fg");
   ctx.save();
   ctx.translate(place.x, place.y + sk.drop * place.u);
   ctx.rotate(sk.lean);

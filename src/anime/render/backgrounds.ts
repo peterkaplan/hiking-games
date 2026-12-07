@@ -1420,36 +1420,71 @@ const bystander = (seed: string, mourning: boolean): Look => {
   };
 };
 
-export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number) => {
-  const rows = [
-    { y: 780, u: 84, n: 5 },
-    { y: 1000, u: 112, n: 4 },
-  ];
-  const spec = EXPRESSIONS.shock ?? EXPRESSIONS.neutral;
-  if (!spec) {
-    return;
-  }
-  for (const [ri, row] of rows.entries()) {
-    for (let i = 0; i < row.n; i += 1) {
+/** The faces a crowd wears around the one it was asked for: a room of people never all pull the same one. */
+const CROWD_MOODS: Record<string, string[]> = {
+  shock: ["shock", "talk", "cold", "shock", "smirk"],
+  panic: ["panic", "shock", "panic", "cry"],
+};
+
+const CROWD_ROWS = [
+  { y: 780, u: 84, n: 5 },
+  { y: 1000, u: 112, n: 4 },
+];
+
+/**
+ * A crowd in two rows. `part` picks the back row (people too far off to have
+ * faces), the front row, or both. `crowd(panic, reach)` is a crowd running:
+ * everyone turns for the door, some with an arm out ahead of them, and the rows
+ * slide out of frame as the shot goes on.
+ */
+export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "back" | "front" = "all") => {
+  const lead = shot.subjects.find((subject) => subject.id === "crowd");
+  const mood = lead?.expr ?? "shock";
+  const moods = CROWD_MOODS[mood] ?? [mood];
+  const running = lead?.pose === "reach";
+  const since = Math.max(0, time - shot.start);
+  for (const [ri, row] of CROWD_ROWS.entries()) {
+    const back = ri === 0;
+    if ((part === "back" && !back) || (part === "front" && back)) {
+      continue;
+    }
+    for (let i = 0; i < row.n + (running ? 2 : 0); i += 1) {
       const seed = `${shot.index}:${ri}:${i}`;
-      const x = ((i + 0.5) / row.n) * (W + 160) - 80 + (hash(seed) - 0.5) * 60;
-      const bob = Math.sin(time * 9 + hash(seed) * 6) * 5;
+      const expr = back ? mood : (moods[Math.floor(hash(`${seed}x`) * moods.length)] ?? mood);
+      const spec = EXPRESSIONS[expr] ?? EXPRESSIONS.neutral;
+      if (!spec) {
+        continue;
+      }
+      const u = row.u * (back ? 1 : 0.86 + hash(`${seed}u`) * 0.3);
+      // running, the row keeps coming in at one side as it leaves at the other
+      const flee = running ? (220 + hash(`${seed}v`) * 160) * since : 0;
+      const x = ((i + 0.5) / row.n) * (W + 160) - 80 + (hash(seed) - 0.5) * 60 - flee;
+      const bob = Math.sin(time * (running ? 15 : 9) + hash(seed) * 6) * (running ? 12 : 5);
       const y = row.y + hash(`${seed}y`) * 60 + bob;
+      // standing, neighbours turn to each other to whisper; running, everyone faces the door
+      const whisper = (i % 2 === 0 ? 1 : -1) * (0.3 + hash(`${seed}t`) * 0.3);
+      const pose = running && hash(`${seed}p`) > 0.5 ? "reach" : "idle";
       drawCharacter(
         ctx,
         {
-          subject: { id: seed, expr: "shock", pose: "idle", flags: [] },
+          subject: { id: seed, expr, pose, flags: [] },
           x,
           y,
-          u: row.u,
-          turn: x < W / 2 ? 0.4 : -0.4,
+          u,
+          turn: running ? -0.6 : whisper,
         },
         styleLook(bystander(seed, shot.location === "funeral" || shot.location === "coffin")),
-        { time, talking: false, spec, silhouette: false, seed }
+        {
+          time,
+          talking: false,
+          spec: { ...spec, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 + (running ? 0.1 : 0) },
+          silhouette: back && part !== "all",
+          seed,
+        }
       );
     }
     // each row sits in a little more haze than the one in front
-    if (ri === 0 && styleNow() === "cel") {
+    if (back && styleNow() === "cel") {
       ctx.fillStyle = "rgba(255,226,190,0.3)";
       ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
     }

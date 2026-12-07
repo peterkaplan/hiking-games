@@ -364,6 +364,12 @@ export const plateWash = (mood: Mood) => {
   return `rgba(${Math.round((deep[0] + bare[0]) / 2)},${Math.round((deep[1] + bare[1]) / 2)},${Math.round((deep[2] + bare[2]) / 2)},0.42)`;
 };
 
+/** The set's own dark ink: what a shape too far off for detail is printed in. */
+export const plateInk = (mood: Mood) => {
+  const [deep, bare] = PLATES[mood];
+  return `rgb(${Math.round(deep[0] * 0.7 + bare[0] * 0.3)},${Math.round(deep[1] * 0.7 + bare[1] * 0.3)},${Math.round(deep[2] * 0.7 + bare[2] * 0.3)})`;
+};
+
 /** The colour drawn lines and paper cut-outs use in this style. */
 export const paperColor = () => (current === "print" ? `rgb(${CREAM.join(",")})` : `rgb(${PAPER.join(",")})`);
 export const inkColor = () => (current === "print" ? `rgb(${INDIGO.join(",")})` : `rgb(${INK.join(",")})`);

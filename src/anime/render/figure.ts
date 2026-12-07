@@ -373,10 +373,11 @@ const armArt = (arm: Arm, side: number, w: number, s: Sleeve): ArmArt => {
   // widest at the deltoid, narrow at the elbow, a swell below it, then down to the wrist
   // a tailored sleeve hangs from the shoulder seam: no ball of cloth standing above it
   const cap = s.kind === "long" ? 1.06 : 1.28;
-  const upper = tube([sh, upperMid, el], [w * k * cap, w * k * 1.04, w * k * 0.82], true, true);
+  const upper = tube([sh, upperMid, el], [w * k * cap, w * k * 0.98, w * k * 0.78], true, true);
   let foreW = [w * 0.8, w * 0.84, w * 0.5];
   if (s.kind === "long") {
-    foreW = [w * k * 0.82, w * k * 0.88, w * k * 0.6];
+    // a sleeve narrows all the way to the cuff: one width from elbow to wrist is a pipe
+    foreW = [w * k * 0.78, w * k * 0.76, w * k * 0.52];
   } else if (s.kind === "bell") {
     foreW = [w * k * 0.84, w * k * 1.12, w * k * 1.55];
   }

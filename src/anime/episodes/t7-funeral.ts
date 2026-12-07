@@ -2,7 +2,7 @@
  * The Widow Gets Nothing, episode one. A full episode: 75 to 90 seconds.
  *
  * Logline: at her billionaire husband's funeral the waitress he married is
- * slapped, stripped of his ring and his name, and told to sign away everything
+ * slapped, stripped of his ring, and told to sign away everything
  * before the noon cremation; but the dead man texts her that he is not in the
  * coffin, and when she demands it opened something inside knocks, so the
  * family who paid to have him dead send it to the fire at once.
@@ -33,7 +33,7 @@
  *             now.
  * STANDOFF    THEREFORE Rin, who heard, runs at it shouting that someone in
  *             there is alive, BUT Crane blocks her, the mask off ("one more
- *             step and you join them").
+ *             step and you join him").
  * CLIFFHANGER THEREFORE she turns to the one ally she has and texts Julian
  *             that the coffin is knocking, BUT Crane takes the phone as it
  *             sends: her proof and her lifeline are in his hand, the knocking
@@ -49,7 +49,11 @@
  * is drawn: `funeral` has it before the altar, `coffin` is the close view
  * whose lid jumps to `SND: knock`, so every `coffin` shot carries that cue
  * and runs at least 2.3 s. Screen direction is fixed: Madam Vale on the left,
- * Rin on the right. `[...]` directs the voice actor; the offline engine
+ * Rin on the right, Crane at the coffin between them. Staging: singles sit
+ * off-centre against their own side of the nave; Rin claims the coffin from
+ * her mark in a wide shot; Crane's refusals are seen past a shoulder (`fg`);
+ * the confession is staged in depth, the two of them back by the wall and Rin
+ * near the lens, so that she is plainly in earshot. `[...]` directs the voice actor; the offline engine
  * ignores it and breaks a line into phrases at "...".
  */
 export const T7_FUNERAL = `TITLE: The Widow Gets Nothing
@@ -82,7 +86,7 @@ TAG: Rin. The waitress he married.
 RIN [barely a whisper, stunned, close to tears]: I... I LOVED him.
 
 ## HUMILIATION
-> funeral | WS crowd(shock) | pan-left
+> funeral | WS crowd(shock) + rin(cry, fg, @r) | pan-left
 SND: gasp
 CROWD [a hiss of whispers behind gloved hands]: The WAITRESS? She married him for money.
 
@@ -92,15 +96,15 @@ SFX: YANK!
 SND: thump
 
 ## DOWN
-> funeral | MS lawyer(cold, idle>point)
+> funeral | MS lawyer(cold, idle>point, @c)
 TAG: Mr Crane. The Vale family lawyer.
 LAWYER [flat and bored, a man reading out a timetable]: The cremation is at NOON.
 SND: bell
 
-> funeral | CU lawyer(cold>smirk) | snap-zoom
+> funeral | CU lawyer(cold>smirk, @c) | snap-zoom
 LAWYER [soft, reasonable, a knife in a napkin]: Sign first... or you don't say GOODBYE.
 
-> funeral | MS rin(cry>sad, idle>reach, left) | zoom-in | 3.6
+> funeral | MS lawyer(fg) + rin(cry>sad, idle>reach, left) | zoom-in | 3.6
 SND: quiet
 SYSTEM: WAIVER OF INHERITANCE / I give up ALL claim. / Sign here: ______
 RIN (thought) [inner voice, hollow, giving up]: Julian is gone... let them have it ALL.
@@ -122,11 +126,11 @@ SND: heartbeat
 RIN (thought) [inner voice, breathless, daring to hope]: He's ALIVE? Then that coffin... is EMPTY.
 
 ## TURN
-> funeral | MS madam(cold>shock) + rin(sad>cold) | impact
+> funeral | MS madam(cold>shock, far) + rin(sad>cold, near) | impact
 SND: drums
 RIN [quiet and level, steady for the first time]: No... I WON'T sign.
 
-> funeral | MS rin(cold, idle>point, left)
+> funeral | WS rin(cold, idle>point, left, @r) | zoom-in
 RIN [clear, carrying to the back row, a wife claiming her right]: I am his WIFE. Open that coffin... let me SEE him.
 
 ## CRUSH
@@ -134,7 +138,7 @@ RIN [clear, carrying to the back row, a wife claiming her right]: I am his WIFE.
 SND: dread
 MADAM [a wounded mother, playing the room, voice breaking on purpose]: The crash RUINED his face... and she wants to STARE?
 
-> funeral | MS lawyer(cold, idle>point) + rin(cold>cry) | zoom-in
+> funeral | MS lawyer(cold, idle>point) + rin(fg) | zoom-in
 LAWYER [pleasant, showing her the door]: Ask a JUDGE, waitress... AFTER noon.
 
 ## REVEAL
@@ -143,7 +147,7 @@ SND: quiet
 SND: knock
 SFX: KNOCK KNOCK KNOCK
 
-> funeral | WS crowd(shock) | impact, shake
+> funeral | WS crowd(panic, reach) | impact, shake
 SND: gasp
 CROWD [a shriek, the pews emptying]: It came from INSIDE... RUN!
 
@@ -155,7 +159,7 @@ RIN (thought) [inner voice, racing, ice-cold dread]: Julian is NOT in there... s
 SND: drums
 MADAM [shrill, driving the panic toward the doors]: The service is OVER... everybody OUT!
 
-> funeral | MS madam(angry>panic, idle>cling) + lawyer(cold>shock) | zoom-in, rumble
+> funeral | MS madam(angry>panic, idle>cling, far) + lawyer(cold>shock, far) + rin(shock, near, front) | zoom-in, rumble
 SND: dread
 MADAM [a strangled hiss through her teeth, the church empty now, meant for the lawyer alone]: Crane... I PAID you to make SURE he was dead!
 
@@ -167,8 +171,8 @@ LAWYER [calm again, the calm of a man with a plan]: Forget noon... the hearse is
 > funeral | MS rin(shock>grit, idle>reach, left) | impact, speedlines
 RIN [she heard every word; a raw shout, running at him]: You PAID him?... STOP! Someone is ALIVE in there!
 
-> funeral | CU lawyer(cold>evil) | snap-zoom
-LAWYER [almost kind, the mask off, blocking her path]: Not for long, widow... one more STEP and you join them.
+> funeral | CU lawyer(cold>evil, front) | snap-zoom
+LAWYER [almost kind, the mask off, blocking her path]: Not for long, widow... one more STEP and you join him.
 
 ## CLIFFHANGER
 > funeral | ECU rin(grit>focus) | zoom-in | 2.8

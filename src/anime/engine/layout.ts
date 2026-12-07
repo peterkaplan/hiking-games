@@ -73,6 +73,78 @@ const SLOTS: Record<string, Slot[]> = {
   ],
 };
 
+/** How much bigger or smaller a figure is drawn for its distance from the lens. */
+const DEPTH: Record<string, number> = { near: 1.3, far: 0.75 };
+/** Where a mark is across the room, in wide-shot pixels. */
+const MARKS: Record<string, number> = { "@l": 250, "@c": 540, "@r": 830 };
+/** How far off the centre line a lone figure sits, so it looks into the open side of the frame. */
+const LEAD: Record<string, number> = { ECU: 44, CU: 92, MS: 124, WS: 170 };
+/**
+ * The sets are painted from a lens at about waist height: a wide-shot figure
+ * (head radius 60) has its eyes at 692 and the room's horizon is at 930. That
+ * ratio is what ties a figure of any size to the same floor.
+ */
+const HORIZON = 930;
+const WIDE_EYE = 692;
+const WIDE_U = 60;
+const EYE_OVER_HORIZON = (HORIZON - WIDE_EYE) / WIDE_U;
+/** A foreground shoulder is the same shape whatever the framing behind it. */
+const PAST = { u: 250, y: 1240, inset: 40 };
+
+const depthOf = (subject: Subject) => DEPTH[subject.flags.find((f) => f in DEPTH) ?? ""] ?? 1;
+const markOf = (subject: Subject) => MARKS[subject.flags.find((f) => f in MARKS) ?? ""];
+const isForeground = (subject: Subject) => subject.flags.includes("fg");
+
+/** The figure the shot is about: the first one that is not a foreground shoulder. */
+export const focusOf = (places: Placement[]) => places.find((p) => !isForeground(p.subject)) ?? places[0];
+
+/**
+ * One figure alone is never on the centre line unless it faces the lens: it
+ * sits toward the side it has its back to, with the open frame in front of it.
+ */
+const aloneX = (shot: Shot, turn: number) => (turn === 0 ? W / 2 : W / 2 - Math.sign(turn) * (LEAD[shot.framing] ?? 0));
+
+/**
+ * Figures staged in depth stand on one floor under one lens. The lens is low,
+ * so the near figure is bigger and its head higher in the frame; the far one
+ * is smaller, lower, and stands back by the wall. A foreground figure (`fg`)
+ * is a dark shoulder in the bottom corner that the shot is seen past.
+ */
+const stageInDepth = (out: Placement[], slot: Slot) => {
+  const horizon = slot.y + slot.u * (0.2 + EYE_OVER_HORIZON);
+  const past = out.some((p) => isForeground(p.subject));
+  const back = out.filter((p) => depthOf(p.subject) < 1);
+  let middle = 0;
+  for (const p of back) {
+    middle += p.x / back.length;
+  }
+  for (const place of out) {
+    const side = place.x < W / 2 ? -1 : 1;
+    if (isForeground(place.subject)) {
+      // the corner it is asked for, or else the side of the frame it already stands on
+      const corner = Math.sign((markOf(place.subject) ?? place.x) - W / 2) || 1;
+      place.u = PAST.u;
+      place.x = W / 2 + corner * (W / 2 - PAST.inset);
+      place.y = PAST.y;
+      continue;
+    }
+    const k = depthOf(place.subject);
+    place.u *= k;
+    place.y = horizon - place.u * (0.2 + EYE_OVER_HORIZON);
+    if (k > 1) {
+      place.x += side * (place.u - slot.u) * 0.7;
+    } else if (k < 1 && back.length > 1) {
+      // people standing back together close up as they shrink
+      place.x = middle + (place.x - middle) * k;
+    } else if (k < 1) {
+      place.x -= side * (slot.u - place.u) * 0.5;
+    }
+    if (past) {
+      place.x -= side * 110;
+    }
+  }
+};
+
 export const placeSubjects = (shot: Shot): Placement[] => {
   const everyone = shot.subjects.filter((s) => s.id !== "crowd");
   // someone lying down is laid out along the bottom, under whoever stands over them
@@ -132,9 +204,64 @@ export const placeSubjects = (shot: Shot): Placement[] => {
     }
     const stagger = n > 1 && i % 2 === 1 ? slot.u * 0.12 : 0;
     const u = slot.u * (subject.flags.includes("child") ? 0.8 : 1);
-    out.push({ subject, x, y: slot.y + stagger + (slot.u - u) * 2, u, turn });
+    out.push({ subject, x: n === 1 ? aloneX(shot, turn) : x, y: slot.y + stagger + (slot.u - u) * 2, u, turn });
+  }
+  if (out.some((p) => depthOf(p.subject) !== 1 || isForeground(p.subject))) {
+    stageInDepth(out, slot);
+  }
+  if (shot.framing === "WS") {
+    // a wide shot shows the whole room, so a mark is a place on the screen
+    for (const place of out) {
+      place.x = isForeground(place.subject) ? place.x : (markOf(place.subject) ?? place.x);
+    }
   }
   return out;
+};
+
+/** How the set is seen behind the cast: `scale` about the room point `from`, which lands on the screen point `to`. */
+export type SetView = { scale: number; fromX: number; fromY: number; toX: number; toY: number };
+
+/** Sets that are rooms a lens can move about in; the rest are flat backdrops. */
+const ROOMS = new Set(["funeral", "cathedral", "ballroom", "office", "ward"]);
+
+/**
+ * A closer framing is the wide shot seen through a longer lens: the room
+ * behind the figure grows with it, and it is the piece of room where that
+ * figure stands. Someone facing right stands at the left of the room and
+ * looks across it, so each side of a scene keeps its own wall behind it.
+ */
+export const setViewOf = (shot: Shot, places: Placement[]): SetView | null => {
+  const cast = places.filter((p) => !isForeground(p.subject));
+  const focus = cast[0];
+  const base = (SLOTS[shot.framing] ?? [])[0];
+  if (!(focus && base && ROOMS.has(shot.location)) || shot.fx.includes("mirror")) {
+    return null;
+  }
+  if (places.some((p) => p.subject.flags.includes("lying"))) {
+    return null;
+  }
+  const scale = clamp(base.u / WIDE_U, 1, 3.2);
+  if (scale < 1.05) {
+    return null;
+  }
+  // the horizon sits where the figures' own sizes say it is
+  let toY = 0;
+  let toX = 0;
+  for (const p of cast) {
+    toY += (p.y + p.u * 0.2 + ((HORIZON - WIDE_EYE) * Math.min(p.u, WIDE_U * 3.2)) / WIDE_U) / cast.length;
+    toX += p.x / cast.length;
+  }
+  const mark = markOf(focus.subject);
+  let fromX = W / 2;
+  if (mark !== undefined) {
+    fromX = mark;
+  } else if (cast.length === 1 && focus.turn !== 0) {
+    fromX = W / 2 - Math.sign(focus.turn) * 250;
+  }
+  // never look off the edge of the painting
+  fromX = clamp(fromX, toX / scale, W - (W - toX) / scale);
+  const fromY = clamp(HORIZON, toY / scale, H - (H - toY) / scale);
+  return { scale, fromX, fromY, toX, toY };
 };
 
 export type Camera = {
@@ -150,7 +277,7 @@ export type Camera = {
 export const cameraAt = (shot: Shot, localT: number): Camera => {
   const p = clamp(localT / Math.max(shot.duration, 0.001));
   const has = (name: string) => shot.fx.includes(name);
-  const first = placeSubjects(shot)[0];
+  const first = focusOf(placeSubjects(shot));
   const cam: Camera = {
     scale: 1,
     tx: 0,
