@@ -53,8 +53,18 @@ export const lum = (color: string) => {
   return (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255;
 };
 
+let knockout = false;
+
+/** In a printed style black cloth cannot carry a black line: its seams and folds are knocked out in a pale one. */
+export const setKnockout = (on: boolean) => {
+  knockout = on;
+};
+
 /** The ink for a fill: its own colour pulled most of the way to a warm dark brown. Never black. */
 export const inkOf = (fill: string) => {
+  if (knockout && lum(fill) < 0.17) {
+    return "#9c9c9c";
+  }
   const c = toRgb(fill);
   const k = lum(fill) > 0.5 ? 0.6 : 0.72;
   return css([c[0] * (1 - k) + 58 * k * 0.9, c[1] * (1 - k) + 30 * k * 0.9, c[2] * (1 - k) + 44 * k * 0.9]);

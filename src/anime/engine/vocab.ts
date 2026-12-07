@@ -41,6 +41,8 @@ export type ExprSpec = {
   /** gloom lines on the forehead */
   gloom?: boolean;
   sweat?: boolean;
+  /** 0 to 1: a hand has just landed on this cheek */
+  slapped?: number;
   vein?: boolean;
   /** happy closed eyes ^ ^ */
   happyEyes?: boolean;

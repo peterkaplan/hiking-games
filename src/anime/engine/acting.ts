@@ -104,7 +104,7 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
     const hit = easeOutBack(clamp((localT - SWING_AT - 0.03) / 0.14));
     const held = 1 - 0.35 * smooth(clamp((localT - SWING_AT - 0.5) / 0.6));
     return {
-      spec: { ...spec, tilt: (spec.tilt ?? 0) - 0.3 * hit * held },
+      spec: { ...spec, tilt: (spec.tilt ?? 0) - 0.3 * hit * held, slapped: clamp(hit) },
       pose: { ...pose, lean: (pose.lean ?? 0) - 0.09 * hit * held },
       settle,
     };

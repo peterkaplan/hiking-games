@@ -18,16 +18,17 @@
  * REVERSAL    BUT her phone buzzes: Julian. Don't sign. I'm NOT in the coffin.
  *             She takes it that he is alive and the coffin is empty.
  * TURN        THEREFORE she refuses and, as his wife, demands the coffin
- *             opened; the mourners side with her and even the lawyer has to
- *             admit the law does (her partial win).
- * CRUSH       BUT Madam turns the room back (a burned body, a ghoul's request)
- *             and Crane shows her the door: ask a judge, after noon.
+ *             opened.
+ * CRUSH       BUT Madam turns the room on her (his face is ruined, and she
+ *             wants to stare) and Crane shows her the door: ask a judge,
+ *             after noon. (Cold readers lost the thread when the mourners
+ *             sided with her and then against her, so they only turn once.)
  * REVEAL      BUT the coffin knocks from inside. THEREFORE the mourners run
  *             and Rin, who has the text, knows it cannot be Julian.
  * ESCALATION  THEREFORE Madam rides the panic and clears the church, and only
- *             then, alone with Crane, gives herself away (he PROMISED he was
- *             dead). THEREFORE Crane plants himself in front of the coffin:
- *             forget noon, it burns NOW. THEREFORE Rin runs at it shouting
+ *             then, alone with Crane, gives herself away (she PAID him to make
+ *             sure). THEREFORE Crane plants himself in front of the coffin:
+ *             forget noon, light the furnace now. THEREFORE Rin runs at it shouting
  *             that someone in there is alive, BUT Crane does not move
  *             ("Not for long, Mrs Vale").
  * CLIFFHANGER THEREFORE she turns to the one ally she has and texts Julian
@@ -37,10 +38,10 @@
  *             question, asked here for the first time: if it is not Julian,
  *             who are they burning?
  *
- * What each of them knows: Rin has the text and was told to tell no one; the villains
+ * What each of them knows: Rin has the text and was told to trust nobody; the villains
  * believe it is Julian knocking; everybody in the church hears the knock.
  * The renderer cannot draw a phone, a ring or a paper: the phone and the
- * waiver are SYSTEM windows (a clock time in one titles it "Message"), the
+ * waiver are SYSTEM windows ("From:" or a clock time titles one "Message"), the
  * ring is a line and a sound word. The coffin
  * is drawn: `funeral` has it before the altar, `coffin` is the close view
  * whose lid jumps to `SND: knock`, so every `coffin` shot carries that cue
@@ -52,7 +53,7 @@ export const T7_FUNERAL = `TITLE: The Widow Gets Nothing
 EPISODE: 1
 HANDLE: @notinthecoffin
 HOOKLINE: My dead husband texted me. At his own FUNERAL
-NEXT: It burns NOW, not at noon. WHO is in the coffin?
+NEXT: The furnace is LIT. WHO is in the coffin?
 STYLE: print
 
 CAST rin = Rin, widow
@@ -87,9 +88,6 @@ MADAM [low and vicious, already reaching for her hand]: That RING belongs to a V
 SFX: YANK!
 SND: thump
 
-> funeral | CU rin(shock>cry, left) | zoom-in
-RIN (thought) [inner voice, small and hurt]: He put that ring on me... three weeks ago.
-
 > funeral | CU madam(cold>smirk, idle>point) | snap-zoom
 MADAM [slow and icy, performing for every mourner]: You are NO Vale. Go stand with the STAFF.
 
@@ -115,7 +113,7 @@ SFX: BZZT!
 > funeral | ECU rin(shock) | zoom-in, dark | 3.8
 SND: heartbeat
 SND: gasp +1.7
-SYSTEM: From: Julian / Don't sign. Tell NOBODY. / I'm NOT in the coffin.
+SYSTEM: From: Julian / Sign NOTHING. Trust NOBODY. / I'm NOT in the coffin.
 
 > funeral | WS | zoom-in
 RIN (thought) [inner voice, breathless, daring to hope]: He's ALIVE? Then that coffin... is EMPTY.
@@ -128,14 +126,8 @@ RIN [quiet and level, steady for the first time]: No... I WON'T sign.
 > funeral | MS rin(cold, idle>point, left)
 RIN [clear, carrying to the back row, a wife claiming her right]: I am his WIFE. Open that coffin... let me SEE him.
 
-> funeral | WS crowd(shock) | pan-right
-CROWD [murmur turning, one voice then many]: She IS his wife... let her SEE him!
-
-> funeral | CU lawyer(cold>panic) | snap-zoom
-LAWYER [under his breath to Madam, rattled for the first time]: Madam... by law she CAN ask.
-
 ## CRUSH
-> funeral | MS madam(panic>angry, idle>point) | snap-zoom
+> funeral | MS madam(shock>angry, idle>point) | snap-zoom
 SND: dread
 MADAM [a wounded mother, playing the room, voice breaking on purpose]: The crash RUINED his face... and she wants to STARE?
 
@@ -165,17 +157,17 @@ MADAM [shrill, driving the panic toward the doors]: The service is OVER... every
 
 > funeral | MS madam(angry>panic, idle>cling) + lawyer(cold>shock) | snap-zoom, rumble
 SND: dread
-MADAM [a strangled hiss through her teeth, the church empty now, meant for the lawyer alone]: You PROMISED me he was dead!
+MADAM [a strangled hiss through her teeth, the church empty now, meant for the lawyer alone]: Crane... I PAID you to make SURE he was dead!
 
 > coffin | MS lawyer(shock>cold, idle>hips) | 2.7
 SND: knock
-LAWYER [calm again, the calm of a man with a plan]: Forget noon... it burns NOW.
+LAWYER [calm again, the calm of a man with a plan]: Forget noon... light the FURNACE now.
 
 > funeral | MS rin(shock>grit, idle>reach, left) | impact, speedlines
 RIN [a raw shout, running at him]: STOP... someone is ALIVE in there!
 
 > funeral | CU lawyer(cold>evil) | snap-zoom
-LAWYER [almost kind, for her ears only]: Not for long, Mrs Vale.
+LAWYER [almost kind, for her ears only]: Not for long, widow.
 
 ## CLIFFHANGER
 > funeral | ECU rin(grit>focus) | zoom-in | 2.8

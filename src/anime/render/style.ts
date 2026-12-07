@@ -1,4 +1,4 @@
-import { toRgb } from "./cel";
+import { setKnockout, toRgb } from "./cel";
 import type { Look } from "./looks";
 
 /**
@@ -24,6 +24,7 @@ let current: StyleName = "cel";
 
 export const setStyle = (name: string | undefined) => {
   current = STYLES.find((s) => s === name) ?? "cel";
+  setKnockout(current === "ink" || current === "print");
 };
 
 export const styleNow = () => current;
@@ -243,7 +244,7 @@ const printPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
         const dry = ((grain[p] ?? 128) - 128) / 255;
         const k = Math.min(1, Math.max(0, (l - 30) / 205 + dry * 0.1));
         // a night set is painted dark already: lift it, or the plate prints as a black page
-        const t = mood === "night" ? k ** 0.55 : k * k * (3 - 2 * k);
+        const t = mood === "night" ? Math.min(1, k * 1.5) ** 0.45 : k * k * (3 - 2 * k);
         d[i] = deep[0] + (bare[0] - deep[0]) * t;
         d[i + 1] = deep[1] + (bare[1] - deep[1]) * t;
         d[i + 2] = deep[2] + (bare[2] - deep[2]) * t;
@@ -354,6 +355,12 @@ export const treatFigure = (layer: HTMLCanvasElement, time: number, mood: Mood) 
   lctx.restore();
 };
 
+/** A wash that sinks a layer into the set: the crowd wears it, so mourners never print as loud as the leads. */
+export const plateWash = (mood: Mood) => {
+  const [deep, bare] = PLATES[mood];
+  return `rgba(${Math.round((deep[0] + bare[0]) / 2)},${Math.round((deep[1] + bare[1]) / 2)},${Math.round((deep[2] + bare[2]) / 2)},0.42)`;
+};
+
 /** The colour drawn lines and paper cut-outs use in this style. */
 export const paperColor = () => (current === "print" ? `rgb(${CREAM.join(",")})` : `rgb(${PAPER.join(",")})`);
 export const inkColor = () => (current === "print" ? `rgb(${INDIGO.join(",")})` : `rgb(${INK.join(",")})`);
@@ -410,8 +417,9 @@ export const styleLook = (look: Look): Look => {
     eye: grey(Math.min(120, lumaOf(look.eye) * 0.8)),
     eyeDark: "#000000",
     eyeLight: "#ffffff",
-    cloth: cloth < 50 ? "#232323" : grey(92 + cloth * 0.55),
-    clothShade: cloth < 50 ? "#000000" : grey(40 + cloth * 0.4),
+    // three tone slots, so no two leads print alike: black, a mid tone, a pale one
+    cloth: cloth < 50 ? "#232323" : grey(Math.min(200, Math.max(96, cloth * 3.2 - 90))),
+    clothShade: cloth < 50 ? "#000000" : grey(Math.min(150, Math.max(56, cloth * 2.6 - 100))),
     trim: cloth < 50 ? "#ffffff" : look.trim,
   };
   printed.set(look, out);

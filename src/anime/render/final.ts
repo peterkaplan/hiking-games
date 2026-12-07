@@ -13,7 +13,7 @@ import { rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
-import { inkColor, type Mood, paperColor, styleLook, styleNow, treatFigure, treatPlate } from "./style";
+import { inkColor, type Mood, paperColor, plateWash, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { drawCharacter } from "./character";
 import { LOOK_TABLE, type Look } from "./looks";
 import {
@@ -434,10 +434,11 @@ const stamp = (ctx: Ctx2D, layer: HTMLCanvasElement) => {
   if (styleNow() !== "wash") {
     ctx.shadowColor = paperColor();
     ctx.shadowBlur = 0;
-    const band = Math.max(2, 4.5 * (layer.width / W));
-    for (let i = 0; i < 8; i += 1) {
-      ctx.shadowOffsetX = Math.cos((i * Math.PI) / 4) * band;
-      ctx.shadowOffsetY = Math.sin((i * Math.PI) / 4) * band;
+    // the band lies on the side the light comes from and is gone on the other, so a figure is lit, not stickered
+    const band = Math.max(2, 5.5 * (layer.width / W));
+    for (const [dx, dy] of [[-1, 0], [-0.7, -0.7], [0, -1], [0.6, -0.8]] as const) {
+      ctx.shadowOffsetX = dx * band;
+      ctx.shadowOffsetY = dy * band;
       ctx.drawImage(layer, 0, 0);
     }
     ctx.shadowColor = "transparent";
@@ -457,6 +458,11 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   lctx.setTransform(ctx.getTransform());
   drawCrowd(lctx, shot, time);
   treatFigure(layer, time, moodOf(shot));
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.globalCompositeOperation = "source-atop";
+  lctx.fillStyle = plateWash(moodOf(shot));
+  lctx.fillRect(0, 0, layer.width, layer.height);
+  lctx.globalCompositeOperation = "source-over";
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   stamp(ctx, layer);
@@ -711,11 +717,15 @@ const drawOverlays = (
   }
 };
 
-const focusColor = (style: string, dark: boolean) => {
+/** Focus lines: full ink only when the shot asks for speed; a snap-zoom on a talking head gets a whisper of them. */
+const focusColor = (style: string, dark: boolean, loud: boolean) => {
   if (dark) {
     return "rgba(255,255,255,0.85)";
   }
-  return style === "cel" ? "rgba(104,84,170,0.3)" : inkColor();
+  if (style === "cel") {
+    return "rgba(104,84,170,0.3)";
+  }
+  return loud ? inkColor() : "rgba(30,22,62,0.22)";
 };
 
 export const drawFinal = (
@@ -771,7 +781,7 @@ export const drawFinal = (
       first ? first.y : H * 0.45,
       shot.index,
       time,
-      focusColor(style, dark)
+      focusColor(style, dark, shot.fx.includes("speedlines") || shot.fx.includes("impact") || shot.fx.includes("shake"))
     );
   }
 

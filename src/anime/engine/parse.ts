@@ -240,8 +240,9 @@ const timeShot = (shot: Shot) => {
       line.end = line.start;
     } else if (line.kind === "big" || line.kind === "sfx") {
       line.start = Math.max(0, cursor - 0.1);
-      line.end = line.start + POP_TIME;
-      needed = Math.max(needed, line.end);
+      // over an empty set the sound word is the whole event, so it stays for the shot
+      line.end = line.kind === "sfx" && shot.subjects.length === 0 ? Number.POSITIVE_INFINITY : line.start + POP_TIME;
+      needed = Math.max(needed, line.start + POP_TIME);
     } else {
       line.start = line.kind === "tag" ? 0.2 : 0.1;
       line.end = Number.POSITIVE_INFINITY;

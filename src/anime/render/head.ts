@@ -1548,13 +1548,14 @@ export const drawEmotes = (ctx: Ctx2D, spec: ExprSpec, time: number) => {
     const sx = -0.78;
     const sy = -0.2 + ((time * 0.5) % 1) * 0.3;
     ctx.beginPath();
-    ctx.moveTo(sx, sy - 0.22);
-    ctx.bezierCurveTo(sx + 0.16, sy, sx + 0.12, sy + 0.16, sx, sy + 0.16);
-    ctx.bezierCurveTo(sx - 0.12, sy + 0.16, sx - 0.16, sy, sx, sy - 0.22);
+    // one small bead: a drop the size of an eye turns a worried face into a gag
+    ctx.moveTo(sx, sy - 0.11);
+    ctx.bezierCurveTo(sx + 0.08, sy, sx + 0.06, sy + 0.08, sx, sy + 0.08);
+    ctx.bezierCurveTo(sx - 0.06, sy + 0.08, sx - 0.08, sy, sx, sy - 0.11);
     ctx.fillStyle = "rgba(200,236,255,0.95)";
     ctx.fill();
     ctx.strokeStyle = "#5a9fdc";
-    ctx.lineWidth = 0.025;
+    ctx.lineWidth = 0.012;
     ctx.stroke();
   }
   if (spec.vein) {

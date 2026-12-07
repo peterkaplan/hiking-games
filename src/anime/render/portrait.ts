@@ -669,7 +669,7 @@ const drawTear = (ctx: Ctx2D, d: Design, side: -1 | 1, time: number) => {
   const x = cx + side * d.eye.a * 0.3;
   const top = cy + d.eye.b * 0.72;
   const run = smooth([[x, top], [x - 0.03, top + 0.2], [x - 0.01, top + 0.44], [x + 0.03, top + 0.66]], 8);
-  const wet = printing() ? "#000000" : "rgba(112,170,226,0.9)";
+  const wet = printing() ? "#8a8a8a" : "rgba(112,170,226,0.9)";
   brush(ctx, run, { w: [0.03, 0.018, 0.016, 0.03, 0.012], color: wet });
   brush(ctx, run, { w: [0.016, 0.008, 0.007, 0.016, 0.004], color: "#f2fbff" });
   ctx.fillStyle = "#eaf7ff";
@@ -868,19 +868,28 @@ export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: Char
   // blush is drawn, not sprayed: a pale flat patch and three strokes
   const flush = clamp(0.12 + (spec.blush ?? 0) * 0.9);
   const blushAt = (x: number, y: number, w: number) => {
-    ctx.fillStyle = `rgba(238,120,120,${0.16 * flush + 0.03})`;
+    // printed, the flush is one flat patch in the set's own light
+    ctx.fillStyle = printing() ? "#d9d9d9" : `rgba(238,120,120,${0.16 * flush + 0.03})`;
     ctx.beginPath();
     ctx.ellipse(x, y, w, w * 0.42, 0, 0, TAU);
     ctx.fill();
     if (flush > 0.3) {
       for (const k of [-1, 0, 1]) {
-        pen(ctx, [[x + k * w * 0.36 + 0.03, y - 0.04], [x + k * w * 0.36 - 0.03, y + 0.045]], { w: 0.012, color: "#e0707a", in: 0.3, out: 0.3, alpha: 0.7 * flush });
+        pen(ctx, [[x + k * w * 0.36 + 0.03, y - 0.04], [x + k * w * 0.36, y], [x + k * w * 0.36 - 0.03, y + 0.045]], { w: 0.012, color: "#e0707a", in: 0.3, out: 0.3, alpha: 0.7 * flush });
       }
     }
   };
   if (!look.male && !d.creases) {
     blushAt(d.near[0] - 0.08, d.near[1] + 0.36, 0.17);
     blushAt(d.far[0] + 0.04, d.far[1] + 0.36, 0.12);
+  }
+  if (spec.slapped) {
+    // where the hand landed: four red strokes across the cheek
+    const [sx, sy] = [d.near[0] - 0.06, d.near[1] + 0.42];
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) {
+      const x = sx + k * 0.075;
+      pen(ctx, [[x + 0.05, sy - 0.1], [x, sy], [x - 0.05, sy + 0.1]], { w: 0.03, color: "#e02c4a", in: 0.25, out: 0.25, alpha: clamp(spec.slapped) });
+    }
   }
   ctx.restore();
   // the line of the face: lighter down the lit cheek, firm from the chin round the jaw

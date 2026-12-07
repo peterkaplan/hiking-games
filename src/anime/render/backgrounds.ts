@@ -1382,6 +1382,12 @@ const MOURNING: [string, string][] = [
   ["#42323e", "#2b2029"],
 ];
 
+const FAIR_HAIR = [
+  ["#c9a878", "#a07e4e", "#f0dcb0", "#5a4020"],
+  ["#b98a6a", "#8e6244", "#e6c4a4", "#4e3020"],
+  ["#d8d2c4", "#aaa394", "#ffffff", "#5c5648"],
+];
+
 /** A gasping bystander, built from the same rig and the same drawn heads as the cast. */
 const bystander = (seed: string, mourning: boolean): Look => {
   const base = LOOK_TABLE.extra as Look;
@@ -1393,6 +1399,7 @@ const bystander = (seed: string, mourning: boolean): Look => {
   const style: Pick<Look, "back" | "bangs" | "sides"> = male
     ? { back: "short", bangs: pick > 0.5 ? "parted" : "messy", sides: "none" }
     : { back: pick > 0.5 ? "bob" : "long", bangs: pick > 0.25 ? "hime" : "swept", sides: "locks" };
+  const fair = FAIR_HAIR[Math.floor(hash(`${seed}f`) * FAIR_HAIR.length)] ?? FAIR_HAIR[0];
   const elder = hash(`${seed}e`) > 0.72;
   const womans = elder ? "dowager" : "lady";
   return {
@@ -1400,12 +1407,13 @@ const bystander = (seed: string, mourning: boolean): Look => {
     ...style,
     male,
     design: male ? "counsel" : womans,
-    extras: male && hash(`${seed}g`) > 0.6 ? ["glasses"] : [],
+    // nobody in the pews wears the lawyer's glasses or the widow's black hair: a mourner must not read as a lead
+    extras: [],
     age: male ? 0.8 : 0.4,
-    hair: hair?.[0] ?? base.hair,
-    hairShade: hair?.[1] ?? base.hairShade,
-    hairLight: hair?.[2] ?? base.hairLight,
-    hairLine: hair?.[3] ?? base.hairLine,
+    hair: (male ? hair?.[0] : fair?.[0]) ?? base.hair,
+    hairShade: (male ? hair?.[1] : fair?.[1]) ?? base.hairShade,
+    hairLight: (male ? hair?.[2] : fair?.[2]) ?? base.hairLight,
+    hairLine: (male ? hair?.[3] : fair?.[3]) ?? base.hairLine,
     cloth: cloth?.[0] ?? base.cloth,
     clothShade: cloth?.[1] ?? base.clothShade,
   };
