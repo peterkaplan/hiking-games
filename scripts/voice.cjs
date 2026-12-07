@@ -383,6 +383,7 @@ const record = async () => {
     inscribe(recordLocal());
     return;
   }
+  needSignOff("Recording these lines");
   const headers = { "xi-api-key": "proxy-injected", "content-type": "application/json" };
   const list = await fetch(`${API}/voices`, { headers });
   if (!list.ok) {
@@ -454,14 +455,29 @@ const SOUNDS = {
   rip: { local: true, seconds: 0.45, peak: -8 },
 };
 
+/**
+ * ElevenLabs costs credits, and the producer signs off each spend. Nothing is
+ * sent there unless the run says the sign-off was given: ELEVENLABS_SIGNED_OFF=1.
+ * The offline engine (VOICE_ENGINE=local) and sounds already on disk are free.
+ */
+const needSignOff = (what) => {
+  if (process.env.ELEVENLABS_SIGNED_OFF !== "1") {
+    throw new Error(
+      `${what} would spend ElevenLabs credits. Ask the producer first; with their sign-off, run again with ELEVENLABS_SIGNED_OFF=1. VOICE_ENGINE=local records for free.`
+    );
+  }
+};
+
 const soundPath = (name) => path.join(root, "out/sound", `${name}.mp3`);
 
 const sounds = async () => {
   fs.mkdirSync(path.join(root, "out/sound"), { recursive: true });
   const headers = { "xi-api-key": "proxy-injected", "content-type": "application/json" };
-  const jobs = Object.entries(SOUNDS)
-    .filter(([name, spec]) => !(spec.local || fs.existsSync(soundPath(name))))
-    .map(([name, spec]) => async () => {
+  const missing = Object.entries(SOUNDS).filter(([name, spec]) => !(spec.local || fs.existsSync(soundPath(name))));
+  if (missing.length > 0) {
+    needSignOff(`Making ${missing.map(([name]) => name).join(", ")}`);
+  }
+  const jobs = missing.map(([name, spec]) => async () => {
       const res = await fetch(`${API}/sound-generation`, {
         method: "POST",
         headers,
