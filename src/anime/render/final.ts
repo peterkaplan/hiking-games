@@ -1,4 +1,4 @@
-import { actAt, actPlace, turnTime } from "../engine/acting";
+import { actAt, actPlace, SWING_AT, turnTime } from "../engine/acting";
 import { mouthAt } from "../engine/parse";
 import {
   applyCamera,
@@ -431,14 +431,20 @@ const lookFor = (episode: Episode, id: string): Look => {
 /** The one light tone a foreground shape carries. */
 const PAST_LIGHT = "rgba(150,132,196,0.8)";
 
-const moodOf = (shot: Shot): Mood => {
+/** How long an impact frame holds its red before the room's own colour comes back. */
+const IMPACT_HOLD = 0.42;
+
+const moodOf = (shot: Shot, localT: number): Mood => {
   if (shot.fx.includes("dark") || shot.location === "black") {
     return "night";
   }
-  if (shot.location === "coffin") {
-    return "deep";
+  // red is a flash on the cut, not a new room: held for the whole shot it read as another place
+  // ...and when someone is struck in the shot, the flash is on the blow
+  const from = shot.subjects.some((s) => s.pose === "strike" && !s.pose2) ? SWING_AT : 0;
+  if (shot.fx.includes("impact") && localT >= from && localT < from + IMPACT_HOLD) {
+    return "hot";
   }
-  return shot.fx.includes("impact") ? "hot" : "day";
+  return shot.location === "coffin" ? "deep" : "day";
 };
 
 /**
@@ -476,7 +482,7 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   drawCrowd(lctx, shot, time, "back");
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.globalCompositeOperation = "source-atop";
-  lctx.fillStyle = plateInk(moodOf(shot));
+  lctx.fillStyle = plateInk(moodOf(shot, time - shot.start));
   lctx.fillRect(0, 0, layer.width, layer.height);
   lctx.globalCompositeOperation = "source-over";
   ctx.save();
@@ -487,10 +493,10 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   lctx.clearRect(0, 0, layer.width, layer.height);
   lctx.setTransform(base);
   drawCrowd(lctx, shot, time, "front");
-  treatFigure(layer, time, moodOf(shot));
+  treatFigure(layer, time, moodOf(shot, time - shot.start));
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.globalCompositeOperation = "source-atop";
-  lctx.fillStyle = plateWash(moodOf(shot));
+  lctx.fillStyle = plateWash(moodOf(shot, time - shot.start));
   lctx.fillRect(0, 0, layer.width, layer.height);
   lctx.globalCompositeOperation = "source-over";
   ctx.save();
@@ -618,7 +624,7 @@ const drawCast = (
     }
     lctx.globalCompositeOperation = "source-over";
     if (!(cel || silhouette)) {
-      treatFigure(layer, time, moodOf(shot));
+      treatFigure(layer, time, moodOf(shot, localT));
     }
     if (cel && !(silhouette || armsOnly)) {
       const side = place.turn < 0 ? -1 : 1;
@@ -826,7 +832,7 @@ export const drawFinal = (
   if (style === "cel" && (shot.fx.includes("bokeh") || shot.location === "ballroom")) {
     drawBokeh(ctx, shot.index, time, "#fff0c8");
   }
-  treatPlate(ctx, moodOf(shot));
+  treatPlate(ctx, moodOf(shot, localT));
   if (crowded && style !== "cel") {
     ctx.save();
     applyCamera(ctx, cam, 0.85);
