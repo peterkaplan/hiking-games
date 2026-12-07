@@ -351,4 +351,6 @@ export type CharState = {
   kick?: number;
   /** draw only the arms: a second pass that puts hands on top of whoever they are touching */
   armsOnly?: boolean;
+  /** the gesture being made at this instant, when it is not the one the shot opened on: it picks the hands */
+  pose?: string;
 };

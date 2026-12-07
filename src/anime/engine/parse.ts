@@ -1,4 +1,5 @@
 import type {
+  Beat,
   CastMember,
   Diagnostic,
   Episode,
@@ -14,7 +15,10 @@ import {
   FRAMINGS,
   FX,
   LOCATIONS,
+  MOVES,
   POSES,
+  PROP_VERBS,
+  PROPS,
   SPECIAL_SPEAKERS,
   SUBJECT_FLAGS,
 } from "./vocab";
@@ -43,6 +47,69 @@ type Ctx = {
   cast: Record<string, CastMember>;
 };
 
+const TIMED_RE = /^(.+?)@(\d+(?:\.\d+)?)$/;
+
+/** `cold@1.2` is the name and the second it lands on; a bare name has no time. */
+const timed = (word: string): Beat => {
+  const m = TIMED_RE.exec(word);
+  return m ? { name: m[1] ?? "", at: Number(m[2]) } : { name: word };
+};
+
+/** Is this a move, or a prop held, taken, lost or dropped? */
+const isMove = (name: string) => {
+  if (name in MOVES || name in PROPS) {
+    return true;
+  }
+  const [verb = "", thing = ""] = name.split("-");
+  return PROP_VERBS.includes(verb) && thing in PROPS;
+};
+
+/** `shock>cold>cry@2.1`: each face or gesture takes over from the one before. */
+const readChain = (subject: Subject, word: string): boolean => {
+  const beats = word.split(">").map(timed);
+  const [first, second] = beats;
+  if (!(first && second)) {
+    return false;
+  }
+  if (beats.every((b) => b.name in EXPRESSIONS)) {
+    subject.expr = first.name;
+    subject.expr2 = second.name;
+    subject.exprs = beats;
+    return true;
+  }
+  if (beats.every((b) => b.name in POSES)) {
+    subject.pose = first.name;
+    subject.pose2 = second.name;
+    subject.poses = beats;
+    return true;
+  }
+  return false;
+};
+
+const readWord = (subject: Subject, w: string): boolean => {
+  if (SUBJECT_FLAGS.includes(w)) {
+    subject.flags.push(w);
+    return true;
+  }
+  if (w.includes(">")) {
+    return readChain(subject, w);
+  }
+  if (w in EXPRESSIONS) {
+    subject.expr = w;
+    return true;
+  }
+  if (w in POSES) {
+    subject.pose = w;
+    return true;
+  }
+  const move = timed(w);
+  if (isMove(move.name)) {
+    subject.moves = [...(subject.moves ?? []), { verb: move.name, ...(move.at === undefined ? {} : { at: move.at }) }];
+    return true;
+  }
+  return false;
+};
+
 const parseSubject = (raw: string, src: number, ctx: Ctx): Subject | null => {
   const m = SUBJECT_RE.exec(raw.trim());
   if (!m) {
@@ -57,26 +124,11 @@ const parseSubject = (raw: string, src: number, ctx: Ctx): Subject | null => {
   const subject: Subject = { id, expr: "neutral", pose: "idle", flags: [] };
   const words = (m[2] ?? "").split(LIST_SPLIT_RE).filter(Boolean);
   for (const word of words) {
-    const w = word.toLowerCase();
-    // `shock>cold` or `idle>point`: the second takes over partway through the shot
-    const [from = "", to = ""] = w.split(">");
-    if (to && from in EXPRESSIONS && to in EXPRESSIONS) {
-      subject.expr = from;
-      subject.expr2 = to;
-    } else if (to && from in POSES && to in POSES) {
-      subject.pose = from;
-      subject.pose2 = to;
-    } else if (w in EXPRESSIONS) {
-      subject.expr = w;
-    } else if (w in POSES) {
-      subject.pose = w;
-    } else if (SUBJECT_FLAGS.includes(w)) {
-      subject.flags.push(w);
-    } else {
+    if (!readWord(subject, word.toLowerCase())) {
       ctx.diagnostics.push({
         level: "warn",
         line: src,
-        message: `"${word}" is not an expression, pose or flag I know. It will be ignored.`,
+        message: `"${word}" is not an expression, pose, move or flag I know. It will be ignored.`,
       });
     }
   }

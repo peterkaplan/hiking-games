@@ -10,6 +10,12 @@ export type LineKind =
   | "big"
   | "sfx";
 
+/** One stage of a chain of faces or gestures, `shock>cold@1.2>cry`: its name and, if given, the second it lands on. */
+export type Beat = { name: string; at?: number };
+
+/** A move a figure makes in the shot, `lunge@1.2`: the verb and, if given, the second it starts. */
+export type Move = { verb: string; at?: number };
+
 export type Subject = {
   id: string;
   expr: string;
@@ -17,6 +23,11 @@ export type Subject = {
   /** what the face and gesture change to partway through the shot: `sera(shock>cold)` */
   expr2?: string;
   pose2?: string;
+  /** the whole chain when a face or gesture changes more than once, or at a stated second */
+  exprs?: Beat[];
+  poses?: Beat[];
+  /** what the body does: walks in, lunges, recoils, hands something over; see MOVES in vocab.ts */
+  moves?: Move[];
   flags: string[];
 };
 

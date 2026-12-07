@@ -1,3 +1,4 @@
+import { isAnimated } from "./stage";
 import type { Diagnostic, Episode } from "./types";
 import { wordCount } from "./util";
 
@@ -198,7 +199,7 @@ const isTalkOnly = (shot: Episode["shots"][number]) => {
   const speaks = shot.lines.some((l) => l.kind === "say" || l.kind === "think" || l.kind === "narr");
   const pops = shot.lines.some((l) => l.kind === "big" || l.kind === "sfx") || shot.fx.some((f) => JOLTS.includes(f));
   // a held pose is still a held drawing: only a gesture made inside the shot counts as action
-  const acts = shot.subjects.some((sub) => Boolean(sub.pose2) || sub.pose === "pump");
+  const acts = shot.subjects.some((sub) => Boolean(sub.pose2) || sub.pose === "pump" || (sub.moves ?? []).length > 0);
   return speaks && !pops && !acts && shot.subjects.length <= 1;
 };
 
@@ -227,6 +228,24 @@ const checkTalk = (episode: Episode, out: Diagnostic[]) => {
   });
 };
 
+/** A figure that holds one drawing for a whole shot is a still with a camera move on it. Count them. */
+const checkMotion = (episode: Episode, out: Diagnostic[]) => {
+  const drawn = episode.shots.filter((shot) => shot.subjects.some((sub) => sub.id !== "crowd" && !sub.flags.includes("fg")));
+  const held = drawn.filter(
+    (shot) => shot.duration > 1.4 && !shot.subjects.some((sub) => isAnimated(sub) || sub.pose === "pump" || sub.pose === "strike")
+  );
+  const moving = drawn.filter((shot) => shot.subjects.some((sub) => (sub.moves ?? []).some((m) => m.verb !== "away"))).length;
+  const share = held.length / Math.max(1, drawn.length);
+  const list = held.map((shot) => shot.index + 1).join(", ");
+  out.push({
+    level: share > 0.15 ? "warn" : "ok",
+    message:
+      held.length > 0
+        ? `${held.length} of ${drawn.length} shots with a figure hold one drawing (shots ${list}). Give each a change of face, a gesture or a move.`
+        : `Every shot with a figure has something change in it; ${moving} of ${drawn.length} have a body move.`,
+  });
+};
+
 export const lintEpisode = (episode: Episode): Diagnostic[] => {
   const out: Diagnostic[] = [];
   if (episode.shots.length === 0) {
@@ -241,6 +260,7 @@ export const lintEpisode = (episode: Episode): Diagnostic[] => {
   checkBeats(episode, out);
   checkTexture(episode, out);
   checkTalk(episode, out);
+  checkMotion(episode, out);
   const order = { error: 0, warn: 1, ok: 2 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 };

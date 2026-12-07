@@ -49,6 +49,10 @@ export type Placement = {
   pose?: PoseSpec;
   /** lying down and seen from straight above: drawn upright on the bedding */
   above?: boolean;
+  /** 0 to 1: how wide the figure is drawn while it turns round; 1 when it is not turning */
+  squash?: number;
+  /** where the legs are in a walk, in radians, while the figure is walking */
+  stride?: number;
 };
 
 type Slot = { u: number; y: number; xs: number[] };
@@ -87,7 +91,7 @@ const LEAD: Record<string, number> = { ECU: 44, CU: 92, MS: 124, WS: 170 };
 const HORIZON = 930;
 const WIDE_EYE = 692;
 const WIDE_U = 60;
-const EYE_OVER_HORIZON = (HORIZON - WIDE_EYE) / WIDE_U;
+export const EYE_OVER_HORIZON = (HORIZON - WIDE_EYE) / WIDE_U;
 /** A foreground shoulder is the same shape whatever the framing behind it. */
 const PAST = { u: 250, y: 1240, inset: 40 };
 

@@ -1,5 +1,5 @@
 import { H, SAFE, W } from "../engine/layout";
-import { clamp, easeOutBack } from "../engine/util";
+import { clamp, easeOutBack, easeOutCubic } from "../engine/util";
 import { FONT_CAPTION, wrapWords, type WrappedLine } from "./text";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -15,8 +15,9 @@ const CX = (SAFE.left + W - SAFE.right) / 2;
 const PHONE_W = 740;
 const BEZEL = 16;
 const BODY = "#17131f";
-const SCREEN = "#f7f5fb";
-const BUBBLE = "#e4e1ee";
+const SCREEN = "#efe9da";
+const BUBBLE = "#ffffff";
+const KEYS = "#e2dbc9";
 const INK = "#1b1220";
 const ROSE = "#d8324f";
 const GREY = "#8c869c";
@@ -26,7 +27,7 @@ const TEXT_SIZE = 50;
 const LINE_H = 60;
 const PAD_X = 30;
 const PAD_Y = 22;
-const HEADER = 156;
+const HEADER = 124;
 const GAP = 18;
 /** How long the dots show before a bubble, and how far apart the bubbles land. */
 const TYPING = 0.4;
@@ -45,6 +46,9 @@ const bubbleOf = (ctx: Ctx2D, text: string): Bubble => {
   };
 };
 
+/** A window is a thread on a phone when it says who the text is from; a device label or a clock alone is still a card. */
+export const isThread = (rows: string[]) => rows.some((row) => FROM_RE.test(row));
+
 /** An incoming bubble: round, with the small tail low on the sender's side. */
 const bubbleShape = (ctx: Ctx2D, x: number, y: number, w: number, h: number) => {
   ctx.beginPath();
@@ -62,25 +66,54 @@ const drawHeader = (ctx: Ctx2D, x: number, top: number, name: string, when: stri
   // the speaker slot, then who the thread is with
   ctx.fillStyle = BODY;
   ctx.beginPath();
-  ctx.roundRect(CX - 78, top + BEZEL + 12, 156, 24, 12);
+  ctx.roundRect(CX - 70, top + BEZEL + 8, 140, 18, 9);
   ctx.fill();
   ctx.fillStyle = ROSE;
   ctx.beginPath();
-  ctx.arc(x + BEZEL + 76, top + 102, 42, 0, Math.PI * 2);
+  ctx.arc(x + BEZEL + 70, top + 78, 34, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
-  ctx.font = `900 48px ${FONT_CAPTION}`;
-  ctx.fillText(name.slice(0, 1).toUpperCase(), x + BEZEL + 76, top + 119);
+  ctx.font = `900 40px ${FONT_CAPTION}`;
+  ctx.fillText(name.slice(0, 1).toUpperCase(), x + BEZEL + 70, top + 92);
   ctx.textAlign = "left";
   ctx.fillStyle = INK;
   ctx.font = `900 46px ${FONT_CAPTION}`;
-  ctx.fillText(name, x + BEZEL + 136, top + 100);
+  ctx.fillText(name, x + BEZEL + 122, top + 94);
   ctx.fillStyle = GREY;
-  ctx.font = `800 28px ${FONT_CAPTION}`;
-  ctx.fillText(when, x + BEZEL + 136, top + 136);
+  ctx.textAlign = "right";
+  ctx.font = `800 34px ${FONT_CAPTION}`;
+  ctx.fillText(when, x + PHONE_W - BEZEL - 40, top + 92);
+  ctx.textAlign = "left";
   ctx.fillStyle = "rgba(27,18,32,0.14)";
   ctx.fillRect(x + BEZEL, top + HEADER - 3, PHONE_W - BEZEL * 2, 3);
+};
+
+/** Under the thread: the box a reply is typed in and the top of the keyboard, so the screen is a screen all the way down. */
+const drawKeyboard = (ctx: Ctx2D, x: number, y: number) => {
+  const inner = PHONE_W - BEZEL * 2;
+  ctx.strokeStyle = "rgba(27,18,32,0.3)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(x + BEZEL + 34, y, inner - 68, 70, 35);
+  ctx.stroke();
+  ctx.fillStyle = GREY;
+  ctx.font = `800 34px ${FONT_CAPTION}`;
+  ctx.textAlign = "left";
+  ctx.fillText("Message", x + BEZEL + 66, y + 47);
+  ctx.fillStyle = KEYS;
+  ctx.fillRect(x + BEZEL, y + 100, inner, H);
+  ctx.fillStyle = SCREEN;
+  for (let row = 0; row < 4; row += 1) {
+    const keys = row === 0 ? 10 : 9;
+    const w = (inner - 40) / 10;
+    const left = x + BEZEL + 20 + (row === 0 ? 0 : w / 2);
+    for (let i = 0; i < keys; i += 1) {
+      ctx.beginPath();
+      ctx.roundRect(left + i * w + 4, y + 118 + row * 84, w - 8, 70, 10);
+      ctx.fill();
+    }
+  }
 };
 
 const drawDots = (ctx: Ctx2D, x: number, y: number, age: number) => {
@@ -128,7 +161,8 @@ export const drawPhone = (ctx: Ctx2D, rows: string[], age: number, bottom: numbe
   }
   const top = bottom - content - 16;
   const x = CX - PHONE_W / 2;
-  const rise = easeOutBack(clamp(age / 0.32));
+  // no bounce: an overshoot would throw the handset up over the face behind it
+  const rise = easeOutCubic(age / 0.3);
   ctx.save();
   // the handset comes up from under the frame, held a little off square
   ctx.translate(CX, H);
@@ -161,5 +195,6 @@ export const drawPhone = (ctx: Ctx2D, rows: string[], age: number, bottom: numbe
     }
     y += bubble.height + GAP;
   }
+  drawKeyboard(ctx, x, bottom + 34);
   ctx.restore();
 };

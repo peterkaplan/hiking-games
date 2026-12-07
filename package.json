@@ -10,6 +10,7 @@
     "render": "node scripts/render.cjs",
     "storyboard": "node scripts/storyboard.cjs",
     "lookdev": "node scripts/lookdev.cjs",
+    "flip": "node scripts/flip.cjs",
     "studio:build": "node scripts/build-studio.cjs",
     "charsheet": "node scripts/charsheet.cjs"
   },

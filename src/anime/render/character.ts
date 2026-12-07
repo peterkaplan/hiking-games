@@ -184,11 +184,13 @@ export const drawCharacter = (
   const sk = skeleton({ ...place, turn: 1 }, look.male ? MALE : FEMALE);
   // hair and skirts drift, and swing through after every move before settling
   const kick = state.kick ?? 9;
-  const sway = noise(state.time * 0.7, hash(state.seed) * 100) * 0.07 + Math.exp(-kick * 3.2) * Math.sin(kick * 12) * 0.22;
+  // ...and trail behind a body that is walking
+  const step = sk.stride === undefined ? 0 : Math.sin(sk.stride) * 0.16 - 0.1;
+  const sway = noise(state.time * 0.7, hash(state.seed) * 100) * 0.07 + Math.exp(-kick * 3.2) * Math.sin(kick * 12) * 0.22 + step;
   const breathe = Math.sin(state.time * 1.9 + hash(state.seed) * 6) * 0.012;
   const nod = state.talking ? Math.sin(state.time * 6.5) * 0.012 : 0;
   const tilt = (state.spec.tilt ?? 0) + nod;
-  const body = { pose: place.subject.pose, sway, armsOnly: false };
+  const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false };
 
   ctx.save();
   ctx.translate(place.x, place.y + sk.drop * place.u);
@@ -199,8 +201,8 @@ export const drawCharacter = (
     // on their back, head to screen-left, face to the ceiling
     ctx.rotate(-Math.PI / 2);
   }
-  ctx.scale(place.u * facing, place.u);
-  ctx.rotate(Math.abs(sk.lean));
+  ctx.scale(place.u * facing * (place.squash ?? 1), place.u);
+  ctx.rotate(sk.lean);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 

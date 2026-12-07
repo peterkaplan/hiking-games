@@ -1,8 +1,7 @@
-import { actAt, actPlace, SWING_AT, turnTime } from "../engine/acting";
+import { SWING_AT } from "../engine/acting";
 import { mouthAt } from "../engine/parse";
 import {
   applyCamera,
-  cameraAt,
   focusOf,
   H,
   type Placement,
@@ -11,6 +10,8 @@ import {
   setViewOf,
   W,
 } from "../engine/layout";
+import { FEMALE, MALE } from "../engine/rig";
+import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { hash, rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
@@ -19,6 +20,7 @@ import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { drawCharacter } from "./character";
 import { LOOK_TABLE, type Look } from "./looks";
+import { drawProp } from "./props";
 import { drawStandingMan } from "./silhouette";
 import {
   drawBokeh,
@@ -530,13 +532,34 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   }
 };
 
+/** Ink streaks behind a body that is moving fast: where it has just been. */
+const drawSpeed = (ctx: Ctx2D, place: Staged) => {
+  const dir = Math.sign(place.vx);
+  const reach = Math.min(Math.abs(place.vx) / 12, place.u * 2.4);
+  ctx.save();
+  ctx.strokeStyle = "rgba(27,18,32,0.6)";
+  ctx.lineCap = "round";
+  for (let i = 0; i < 7; i += 1) {
+    const k = hash(`sp${place.subject.id}${i}`);
+    const y = place.y + place.u * (-0.7 + i * 1.15 + k * 0.5);
+    const x = place.x - dir * place.u * (1.5 + k * 0.9);
+    ctx.lineWidth = place.u * (0.035 + k * 0.04);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - dir * reach * (0.9 + k * 1.4), y);
+    ctx.stroke();
+  }
+  ctx.restore();
+};
+
 const drawCast = (
   ctx: Ctx2D,
   episode: Episode,
   shot: Shot,
-  places: Placement[],
+  places: Staged[],
   localT: number,
-  time: number
+  time: number,
+  drawnT: number
 ) => {
   const layer = scratchFor(ctx);
   const lctx = layer.getContext("2d");
@@ -552,7 +575,8 @@ const drawCast = (
   // ...and whoever is lying down goes last, on a draped stone slab that hides the legs of anyone behind it
   const isLying = (pl: Placement) => pl.subject.flags.includes("lying");
   // ...the nearer figure over the farther one...
-  const order = [...places]
+  const order = places
+    .filter((place) => !place.hidden)
     .reverse()
     .sort((p1, p2) => p1.u - p2.u)
     .sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)));
@@ -618,21 +642,21 @@ const drawCast = (
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.clearRect(0, 0, layer.width, layer.height);
     lctx.setTransform(base);
-    // the cast is animated on twos, as drawn animation is; the camera stays smooth
-    const drawnT = shot.fx.includes("freeze") ? localT : Math.floor(localT * 12) / 12;
-    const act = actAt(shot, place.subject, drawnT);
-    const turn = turnTime(shot);
-    const changes = Boolean(place.subject.pose2 || place.subject.expr2);
-    const kick = changes && drawnT >= turn ? drawnT - turn : drawnT;
+    const act = place.act;
     // a loud syllable dips the head a little, so speech carries into the body
     const spec = mouth ? { ...act.spec, tilt: (act.spec.tilt ?? 0) + mouth.open * 0.022 } : act.spec;
+    const fast = Math.abs(place.vx) > place.u * 9 && !silhouette;
+    if (fast) {
+      drawSpeed(ctx, place);
+    }
     if (silhouette && !cel && lookFor(episode, place.subject.id).male) {
       // against the light a man is one drawn shape, at a grown man's proportions; the rig's big head reads as a boy
       drawStandingMan(lctx, place.x, place.y + place.u * 15.3, place.u * 17.4);
     } else {
-      drawCharacter(lctx, actPlace(place, act), lookFor(episode, place.subject.id), {
+      drawCharacter(lctx, place, lookFor(episode, place.subject.id), {
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
-        kick,
+        kick: place.kick,
+        pose: act.poseName,
         talking: speaking,
         ...(mouth ? { mouth } : {}),
         spec,
@@ -641,7 +665,7 @@ const drawCast = (
         armsOnly,
       });
     }
-    if (past) {
+    if (past || place.away) {
       // seen from behind: where the face would be there is hair, with the light caught across the crown
       const look = lookFor(episode, place.subject.id);
       const toCentre = place.x < W / 2 ? 1 : -1;
@@ -749,6 +773,15 @@ const drawCast = (
       ctx.clip();
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (fast) {
+      // a smear: two fainter drawings of the figure where it was a moment ago
+      const behind = (-place.vx / 12) * pixel;
+      ctx.globalAlpha = 0.14;
+      ctx.drawImage(layer, behind * 0.9, 0);
+      ctx.globalAlpha = 0.28;
+      ctx.drawImage(layer, behind * 0.45, 0);
+      ctx.globalAlpha = 1;
+    }
     if (!(cel || silhouette)) {
       stamp(ctx, layer);
       ctx.restore();
@@ -769,6 +802,24 @@ const drawCast = (
       ctx.drawImage(layer, 0, 0);
       ctx.drawImage(layer, 0, 0);
     }
+    ctx.restore();
+  }
+  // what the hands hold goes on top of the hands, printed in the same inks
+  const held = propsAt(shot, drawnT, places, (id) => (lookFor(episode, id).male ? MALE : FEMALE));
+  if (held.length > 0) {
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.clearRect(0, 0, layer.width, layer.height);
+    lctx.setTransform(base);
+    for (const prop of held) {
+      drawProp(lctx, prop, time);
+    }
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (!cel) {
+      treatFigure(layer, time, moodOf(shot, localT));
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    stamp(ctx, layer);
     ctx.restore();
   }
 };
@@ -884,8 +935,10 @@ export const drawFinal = (
   time: number
 ) => {
   const places = placeSubjects(shot);
-  const cam = cameraAt(shot, localT);
+  const cam = cameraOf(shot, localT);
   const ending = shot.fx.includes("end");
+  // the cast is animated on twos, as drawn animation is; the camera stays smooth
+  const drawnT = shot.fx.includes("freeze") ? localT : Math.floor(localT * 12) / 12;
 
   const pixel = ctx.canvas.width / W;
   const closeUp = shot.framing === "CU" || shot.framing === "ECU";
@@ -935,7 +988,7 @@ export const drawFinal = (
 
   ctx.save();
   applyCamera(ctx, cam);
-  drawCast(ctx, episode, shot, places, localT, time);
+  drawCast(ctx, episode, shot, stageAt(shot, drawnT), localT, time, drawnT);
   ctx.restore();
 
   drawOverlays(ctx, shot, places, localT, time);
@@ -955,6 +1008,6 @@ export const drawFinal = (
     drawEndCard(ctx, episode, localT);
     return;
   }
-  drawLines(ctx, episode, shot, localT, time, places);
+  drawLines(ctx, episode, shot, localT, time, captionPlaces(shot));
   drawChrome(ctx, episode, time);
 };

@@ -71,6 +71,8 @@ export type Skeleton = {
   drop: number;
   /** +1 if the lead arm is on screen-right */
   leadSide: number;
+  /** where the legs are in a walk, in radians; absent when standing */
+  stride?: number;
 };
 
 export const skeleton = (place: Placement, build: Build): Skeleton => {
@@ -85,5 +87,6 @@ export const skeleton = (place: Placement, build: Build): Skeleton => {
     lean: (pose?.lean ?? 0) * leadSide,
     drop: pose?.drop ?? 0,
     leadSide,
+    ...(place.stride === undefined ? {} : { stride: place.stride }),
   };
 };

@@ -498,20 +498,26 @@ const paintArm = (
 const drawLegs = (ctx: Ctx2D, sk: Skeleton, color: string, boots: string, bootTop: number) => {
   const b = sk.build;
   const knee = (b.hipY + b.floorY) / 2 - 0.2;
-  const ankle = b.floorY - 0.5;
+  const walking = sk.stride !== undefined;
   // the far leg first, so the near one overlaps it
   for (const side of [1, -1]) {
+    // walking, the legs pass each other: one foot swings forward off the floor while the other pushes back along it
+    const phase = (sk.stride ?? 0) + (side > 0 ? Math.PI : 0);
+    const reach = walking ? Math.sin(phase) * 0.8 : 0;
+    const lift = walking ? Math.max(0, Math.cos(phase)) * 0.38 : 0;
+    const floor = b.floorY - lift;
+    const ankle = floor - 0.5;
     const hx = side * b.hipW * 0.5 + (side > 0 ? TURN * 0.5 : 0);
-    const ax = side * b.hipW * 0.46 + (side > 0 ? TURN : 0);
-    const kx = (hx + ax) / 2 + 0.05;
+    const ax = side * b.hipW * 0.46 + (side > 0 ? TURN : 0) + reach;
+    const kx = (hx + ax) / 2 + 0.05 + (walking ? 0.22 + lift * 0.7 : 0);
     const foot: P[] = smooth(
       [
         [ax - 0.3, ankle - 0.2],
         [ax + 0.3, ankle - 0.2],
         [ax + 0.8, ankle + 0.22],
-        [ax + 0.98, b.floorY - 0.06],
-        [ax + 0.8, b.floorY + 0.05],
-        [ax - 0.34, b.floorY + 0.05],
+        [ax + 0.98, floor - 0.06],
+        [ax + 0.8, floor + 0.05],
+        [ax - 0.34, floor + 0.05],
         [ax - 0.36, ankle + 0.1],
       ],
       6

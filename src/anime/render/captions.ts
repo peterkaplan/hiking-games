@@ -2,7 +2,7 @@ import { BANNER, CONTENT_TOP, H, type Placement, SAFE, W } from "../engine/layou
 import type { Episode, Line, Shot } from "../engine/types";
 import { clamp, easeOutBack, easeOutCubic, easeOutExpo, hash, noise } from "../engine/util";
 import { LOOK_TABLE } from "./looks";
-import { drawPhone } from "./phone";
+import { drawPhone, isThread } from "./phone";
 import {
   FONT_COMIC,
   FONT_IMPACT,
@@ -565,7 +565,7 @@ export const drawLines = (
       drawNarration(ctx, line, age, shot);
     } else if (line.kind === "tag") {
       drawTag(ctx, episode, line, age, places, infoBottom);
-    } else if (line.kind === "system" && plaqueFor(line.text.split(" / ")) === "Message") {
+    } else if (line.kind === "system" && isThread(line.text.split(" / "))) {
       // a text arrives on a phone, low in the frame where a hand would hold it
       // with no line spoken under it, the thread runs down to the edge of the caption area and leaves the faces clear
       drawPhone(ctx, line.text.split(" / "), age, infoBottom === INFO_BOTTOM ? CAPTION_BOTTOM : infoBottom + 70);

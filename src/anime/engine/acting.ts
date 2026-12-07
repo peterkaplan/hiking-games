@@ -1,5 +1,5 @@
 import type { Placement } from "./layout";
-import type { Shot, Subject } from "./types";
+import type { Beat, Shot, Subject } from "./types";
 import { clamp, easeOutBack, easeOutCubic, lerp, smooth } from "./util";
 import { type ArmPose, EXPRESSIONS, type ExprSpec, POSES, type PoseSpec } from "./vocab";
 
@@ -60,26 +60,74 @@ export type Act = {
   pose: PoseSpec;
   /** vertical settle after the cut, in head radii (positive is down) */
   settle: number;
+  /** the gesture being made at this instant, by name: it picks the hands */
+  poseName: string;
+};
+
+/**
+ * When each stage of a chain lands. A stage with `@seconds` lands there. The
+ * rest share out the time up to the shot's turn, the last of them on it, so
+ * `a>b` changes on the turn and `a>b>c` changes halfway to it and on it.
+ */
+export const beatTimes = (shot: Shot, beats: Beat[]): number[] => {
+  const turn = turnTime(shot);
+  const last = beats.length - 1;
+  return beats.map((beat, i) => {
+    if (i === 0) {
+      return 0;
+    }
+    return beat.at ?? (turn * i) / Math.max(1, last);
+  });
+};
+
+const chainOf = (first: string, second: string | undefined, chain: Beat[] | undefined): Beat[] => {
+  if (chain) {
+    return chain;
+  }
+  return second ? [{ name: first }, { name: second }] : [{ name: first }];
+};
+
+export const poseChain = (subject: Subject) => chainOf(subject.pose, subject.pose2, subject.poses);
+export const exprChain = (subject: Subject) => chainOf(subject.expr, subject.expr2, subject.exprs);
+
+/** Seconds since this figure last changed its face or gesture; the shot's own start counts as a change. */
+export const sinceChange = (shot: Shot, subject: Subject, localT: number) => {
+  let latest = 0;
+  for (const chain of [poseChain(subject), exprChain(subject)]) {
+    for (const at of beatTimes(shot, chain)) {
+      if (at <= localT && at > latest) {
+        latest = at;
+      }
+    }
+  }
+  return localT - latest;
 };
 
 export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
   const rest: PoseSpec = { lead: REST, rear: REST };
+  const poses = poseChain(subject);
+  const poseAt = beatTimes(shot, poses);
   const first = POSES[subject.pose] ?? rest;
-  const second = subject.pose2 ? (POSES[subject.pose2] ?? first) : null;
   const still = shot.fx.includes("freeze");
-  const turn = turnTime(shot);
   // strike the pose: start a third of the way there, swing through and overshoot
   const strike = still ? 1 : easeOutBack(clamp((localT - 0.06) / 0.42));
   let pose = subject.pose === "idle" ? first : mixPose(rest, first, 0.35 + 0.65 * strike);
-  if (second) {
-    pose = mixPose(pose, second, still ? 0 : easeOutBack(clamp((localT - turn + 0.1) / 0.4)));
-  }
+  let poseName = subject.pose;
   // a slap is a move, not a pose: wind up, then the arm whips across and the body follows
-  let sinceStrike = -1;
-  if (subject.pose2 === "strike") {
-    sinceStrike = localT - turn;
-  } else if (subject.pose === "strike" && !subject.pose2) {
-    sinceStrike = localT;
+  let sinceStrike = subject.pose === "strike" && poses.length === 1 ? localT : -1;
+  for (const [i, beat] of poses.entries()) {
+    const at = poseAt[i] ?? 0;
+    const next = POSES[beat.name];
+    if (i === 0 || !next || still) {
+      continue;
+    }
+    pose = mixPose(pose, next, easeOutBack(clamp((localT - at + 0.1) / 0.4)));
+    if (localT >= at - 0.1) {
+      poseName = beat.name;
+    }
+    if (beat.name === "strike") {
+      sinceStrike = localT - at;
+    }
   }
   if (!still && sinceStrike > SWING_AT) {
     const k = easeOutCubic(clamp((sinceStrike - SWING_AT) / 0.1));
@@ -90,9 +138,15 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
     const flat: ArmPose = { upper: -0.07, lower: -0.1, short: 1 };
     pose = { lead: flat, rear: flat };
   }
-  const a = EXPRESSIONS[subject.expr] ?? (EXPRESSIONS.neutral as ExprSpec);
-  const b = subject.expr2 ? EXPRESSIONS[subject.expr2] : null;
-  const spec = b && !still ? mixExpr(a, b, smooth(clamp((localT - turn + 0.08) / 0.22))) : a;
+  const exprs = exprChain(subject);
+  const exprAt = beatTimes(shot, exprs);
+  let spec = EXPRESSIONS[subject.expr] ?? (EXPRESSIONS.neutral as ExprSpec);
+  for (const [i, beat] of exprs.entries()) {
+    const next = EXPRESSIONS[beat.name];
+    if (i > 0 && next && !still) {
+      spec = mixExpr(spec, next, smooth(clamp((localT - (exprAt[i] ?? 0) + 0.08) / 0.22)));
+    }
+  }
   let settle = still ? 0 : (1 - easeOutCubic(localT / 0.32)) * 0.07;
   if (subject.pose === "pump" && !still) {
     // chest compressions: a hard drive down about twice a second, the whole body behind it
@@ -109,9 +163,10 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
       spec: { ...spec, tilt: (spec.tilt ?? 0) - 0.3 * hit * held, slapped: clamp(hit) },
       pose: { ...pose, lean: (pose.lean ?? 0) - 0.09 * hit * held },
       settle,
+      poseName,
     };
   }
-  return { spec, pose, settle };
+  return { spec, pose, settle, poseName };
 };
 
 /** A placement with its acting applied at this instant. */

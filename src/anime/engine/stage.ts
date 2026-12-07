@@ -1,0 +1,535 @@
+import { type Act, actAt, sinceChange, turnTime } from "./acting";
+import { type Camera, cameraAt, EYE_OVER_HORIZON, focusOf, type Placement, placeSubjects, W } from "./layout";
+import { mouthAt } from "./parse";
+import { type Build, skeleton } from "./rig";
+import type { Shot, Subject } from "./types";
+import { clamp, easeOutBack, easeOutCubic, easeOutExpo, lerp, noise, smooth, TAU } from "./util";
+import { type ArmPose, MOVES_ON_TURN, type PoseSpec, PROPS } from "./vocab";
+
+/**
+ * Staging in time. `placeSubjects` says where everyone stands; this says where
+ * they are at one instant of the shot: walking in, lunging, recoiling, turning
+ * round, talking with a hand, handing something over. Both renderers draw from
+ * `stageAt`, so the wireframe moves the way the final does.
+ */
+
+export type Staged = Placement & {
+  act: Act;
+  /** speed across the screen in px a second, signed: smears and speed lines read it */
+  vx: number;
+  /** seconds since its last change of face or gesture or the start of its last move; cloth swings from it */
+  kick: number;
+  /** out of the frame, or not yet in it */
+  hidden: boolean;
+  /** back to the lens */
+  away: boolean;
+};
+
+type Motion = {
+  /** px */
+  dx: number;
+  dy: number;
+  /** radians, toward facing */
+  lean: number;
+  tilt: number;
+  /** drawn bigger or smaller where it stands */
+  grow: number;
+  /** nearer or further on the floor: size, height in the frame and distance from the centre line together */
+  depth: number;
+  /** 1 as placed, -1 turned round, between while turning */
+  flip: number;
+  stride: number | null;
+  hidden: boolean;
+  away: boolean;
+  /** when its latest move began */
+  began: number;
+};
+
+type Doing = {
+  shot: Shot;
+  place: Placement;
+  /** seconds since the move began; negative before it */
+  s: number;
+  /** episode-local time */
+  t: number;
+  at: number;
+  u: number;
+  dir: number;
+  fast: boolean;
+};
+
+const EDGE = 3.2;
+
+/** A turn of the body is two drawings: the figure narrows, then opens the other way. */
+const turnFlip = (p: number) => {
+  if (p <= 0) {
+    return 1;
+  }
+  if (p >= 1) {
+    return -1;
+  }
+  const v = Math.cos(Math.PI * p);
+  if (Math.abs(v) < 0.3) {
+    return v < 0 ? -0.3 : 0.3;
+  }
+  return v;
+};
+
+/** Steps: the body bobs, leans into the walk, and the legs know where they are in the cycle. */
+const walk = (m: Motion, travelled: number, d: Doing, bob = 1) => {
+  const stride = (travelled / (d.u * (d.fast ? 6.4 : 4.2))) * TAU;
+  m.stride = stride;
+  m.dy -= Math.abs(Math.sin(stride)) * d.u * (d.fast ? 0.2 : 0.09) * bob;
+  m.lean += d.fast ? 0.13 : 0.035;
+};
+
+const enter = (side: number) => (m: Motion, d: Doing) => {
+  if (d.s < 0) {
+    m.hidden = true;
+    return;
+  }
+  const from = side < 0 ? -d.u * EDGE : W + d.u * EDGE;
+  const dist = Math.abs(d.place.x - from);
+  const dur = clamp(dist / (d.u * (d.fast ? 16 : 7)), 0.35, d.fast ? 0.8 : 1.5);
+  const k = d.s >= dur ? 1 : 1 - (1 - d.s / dur) ** 1.7;
+  m.dx += (from - d.place.x) * (1 - k);
+  if (k < 1) {
+    walk(m, dist * k, d);
+  }
+  if (d.dir === side) {
+    // placed facing the edge it came from: it walks in forwards, then turns
+    m.flip *= -turnFlip((d.s - dur) / 0.17);
+  }
+  if (d.s >= dur) {
+    m.began = Math.max(m.began, d.at + dur);
+  }
+};
+
+const exit = (side: number) => (m: Motion, d: Doing) => {
+  if (d.s < 0) {
+    return;
+  }
+  const to = side < 0 ? -d.u * EDGE : W + d.u * EDGE;
+  const dist = Math.abs(to - d.place.x);
+  const dur = clamp(dist / (d.u * (d.fast ? 18 : 8)), 0.35, d.fast ? 0.8 : 1.6);
+  const p = clamp(d.s / dur);
+  const k = p ** 1.6;
+  m.dx += (to - d.place.x) * k;
+  walk(m, dist * k, d);
+  if (d.dir !== side) {
+    m.flip *= turnFlip(d.s / 0.17);
+  }
+  if (p >= 1) {
+    m.hidden = true;
+  }
+};
+
+/** Running into the room or out of it: a figure at constant speed shrinks fast, then slowly. */
+const inDepth = (coming: boolean) => (m: Motion, d: Doing) => {
+  m.away = !coming;
+  const dur = Math.max(0.6, d.shot.duration - d.at);
+  const p = clamp(d.s / dur);
+  const far = coming ? 1 - p : p;
+  m.depth *= 1 / (1 + 1.15 * far);
+  if (d.s >= 0 && p < 1) {
+    const stride = d.s * TAU * (d.fast || !coming ? 2.6 : 1.5);
+    m.stride = stride;
+    m.dy -= Math.abs(Math.sin(stride)) * d.u * 0.14;
+  }
+};
+
+const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
+  "enter-l": enter(-1),
+  "enter-r": enter(1),
+  "exit-l": exit(-1),
+  "exit-r": exit(1),
+  flee: inDepth(false),
+  approach: inDepth(true),
+  away: (m) => {
+    m.away = true;
+  },
+  lunge: (m, d) => {
+    if (d.s < 0) {
+      return;
+    }
+    // anticipation: it draws back before it goes
+    const wind = 0.12;
+    if (d.s < wind) {
+      const k = smooth(d.s / wind);
+      m.dx -= d.dir * d.u * 0.35 * k;
+      m.lean -= 0.05 * k;
+      return;
+    }
+    const k = easeOutBack(clamp((d.s - wind) / 0.16));
+    const hold = 1 - 0.12 * smooth(clamp((d.s - wind - 0.3) / 0.5));
+    m.dx += d.dir * d.u * lerp(-0.35, 1.7, k) * hold;
+    m.lean += lerp(-0.05, 0.17, clamp(k)) * hold;
+  },
+  recoil: (m, d) => {
+    if (d.s < 0) {
+      return;
+    }
+    const k = easeOutExpo(d.s / 0.14);
+    const held = 1 - 0.35 * smooth(clamp((d.s - 0.3) / 0.7));
+    m.dx -= d.dir * d.u * 1.25 * k * held;
+    m.lean -= 0.13 * k * held;
+    m.tilt -= 0.09 * k * held;
+    m.dy -= d.u * 0.12 * Math.sin(Math.PI * clamp(d.s / 0.2));
+  },
+  stagger: (m, d) => {
+    if (d.s < 0) {
+      return;
+    }
+    m.dx -= d.dir * d.u * 0.9 * easeOutCubic(d.s / 0.3);
+    m.lean -= 0.2 * Math.exp(-2.6 * d.s) * Math.cos(9 * d.s);
+    m.tilt += 0.12 * Math.exp(-3 * d.s) * Math.sin(10 * d.s);
+  },
+  advance: (m, d) => {
+    const dist = d.u * (d.fast ? 5.5 : 1) * Math.max(0, d.s - 0.12);
+    if (dist > 0) {
+      m.dx += d.dir * dist;
+      walk(m, dist, d);
+    }
+  },
+  back: (m, d) => {
+    const dist = d.u * (d.fast ? 4 : 0.8) * Math.max(0, d.s - 0.1);
+    if (dist > 0) {
+      m.dx -= d.dir * dist;
+      walk(m, dist, d, 0.6);
+      m.lean -= d.fast ? 0.2 : 0.075;
+    }
+  },
+  loom: (m, d) => {
+    const k = easeOutCubic(d.s / 0.35);
+    m.dx += d.dir * d.u * 0.45 * k;
+    m.lean += 0.09 * k;
+    m.grow *= 1 + 0.07 * k;
+  },
+  cower: (m, d) => {
+    const k = easeOutCubic(d.s / 0.3);
+    m.dx -= d.dir * d.u * 0.4 * k;
+    m.dy += d.u * 0.3 * k;
+    m.lean -= 0.05 * k;
+    m.tilt += 0.06 * k;
+    m.grow *= 1 - 0.04 * k;
+  },
+  hop: (m, d) => {
+    if (d.s < 0) {
+      return;
+    }
+    const up = 0.24;
+    if (d.s < up) {
+      m.dy -= d.u * 0.45 * Math.sin((Math.PI * d.s) / up);
+    } else {
+      m.dy += d.u * 0.07 * Math.exp(-(d.s - up) * 9);
+    }
+    m.tilt -= 0.05 * Math.exp(-3 * d.s);
+  },
+  nod: (m, d) => {
+    if (d.s >= 0 && d.s < 0.9) {
+      m.tilt += 0.11 * Math.abs(Math.sin((Math.PI * d.s) / 0.45));
+    }
+  },
+  turn: (m, d) => {
+    m.flip *= turnFlip(d.s / 0.17);
+  },
+  tremble: (m, d) => {
+    if (d.s >= 0) {
+      m.dx += noise(d.t * 46, 3) * d.u * 0.04;
+      m.dy += noise(d.t * 52, 9) * d.u * 0.025;
+    }
+  },
+  struggle: (m, d) => {
+    if (d.s >= 0) {
+      m.dx += Math.sin(d.s * 11) * d.u * 0.28;
+      m.lean += Math.sin(d.s * 11 + 0.6) * 0.07;
+      m.tilt += Math.sin(d.s * 13) * 0.07;
+    }
+  },
+  pant: (m, d) => {
+    if (d.s >= 0) {
+      const breath = Math.sin(d.s * 6.2);
+      m.dy += breath * d.u * 0.045;
+      m.lean += breath * 0.012;
+    }
+  },
+};
+
+const startOf = (shot: Shot, verb: string, at: number | undefined) => at ?? (MOVES_ON_TURN.has(verb) ? turnTime(shot) : 0);
+
+const motionAt = (shot: Shot, place: Placement, t: number): Motion => {
+  const m: Motion = { dx: 0, dy: 0, lean: 0, tilt: 0, grow: 1, depth: 1, flip: 1, stride: null, hidden: false, away: false, began: 0 };
+  const moves = place.subject.moves ?? [];
+  const fast = moves.some((move) => move.verb === "run");
+  for (const move of moves) {
+    const verb = VERBS[move.verb];
+    if (!verb) {
+      continue;
+    }
+    const at = startOf(shot, move.verb, move.at);
+    if (at <= t) {
+      m.began = Math.max(m.began, at);
+    }
+    verb(m, { shot, place, s: t - at, t, at, u: place.u, dir: place.turn < 0 ? -1 : 1, fast });
+  }
+  return m;
+};
+
+/** The words a figure is saying at this instant carry into the hands: 0 at rest, 1 on a stressed syllable. */
+const gestureAt = (shot: Shot, subject: Subject, t: number) => {
+  const line = shot.lines.find((l) => l.kind === "say" && l.speakerId === subject.id && t >= l.start && t < l.end + 0.3);
+  if (!line) {
+    return 0;
+  }
+  const into = t - line.start;
+  const envelope = smooth(clamp(into / 0.22)) * (1 - smooth(clamp((t - line.end + 0.1) / 0.35)));
+  let beat = 0.5 + 0.5 * Math.sin(into * 7);
+  if (line.mouth) {
+    beat = 0;
+    for (let i = 0; i < 6; i += 1) {
+      // a hand follows the voice: up fast on the syllable, down slowly after it
+      const ago = i * 0.07;
+      beat = Math.max(beat, mouthAt(line.mouth, into - ago).open * Math.exp(-ago * 4));
+    }
+  }
+  return envelope * (0.4 + 0.6 * beat);
+};
+
+const AT_REST = 0.3;
+const STILL_FLAGS = ["fg", "lying", "silhouette"];
+
+const holdsSomething = (subject: Subject) => (subject.moves ?? []).some((move) => (move.verb.split("-").at(-1) ?? "") in PROPS);
+
+const swing = (armPose: ArmPose, upper: number, lower = 0): ArmPose => ({
+  ...armPose,
+  upper: armPose.upper + upper,
+  lower: armPose.lower + lower,
+});
+
+/** Arms that are doing nothing else swing with a walk, and the leading one talks. */
+const liveArms = (shot: Shot, place: Placement, act: Act, m: Motion, t: number): Act => {
+  let { pose, poseName } = act;
+  const idle = (armPose: ArmPose) => armPose.upper < AT_REST && Math.abs(armPose.lower) < AT_REST;
+  if (m.stride !== null && idle(pose.lead) && idle(pose.rear)) {
+    const beat = Math.sin(m.stride) * 0.3;
+    pose = { ...pose, lead: swing(pose.lead, beat, Math.max(0, beat) * 0.6), rear: swing(pose.rear, -beat, Math.max(0, -beat) * 0.6) };
+  }
+  const quiet = STILL_FLAGS.some((flag) => place.subject.flags.includes(flag)) || m.away || shot.framing === "ECU";
+  if (!quiet && idle(pose.lead) && !holdsSomething(place.subject)) {
+    const g = gestureAt(shot, place.subject, t);
+    if (g > 0.02) {
+      pose = { ...pose, lead: swing(pose.lead, 0.16 * g, 1.15 * g), rear: swing(pose.rear, 0, 0.25 * g), lean: (pose.lean ?? 0) + 0.02 * g };
+      poseName = g > 0.3 ? "reach" : poseName;
+    }
+  }
+  return { ...act, pose, poseName };
+};
+
+const stageOne = (shot: Shot, place: Placement, t: number): Staged => {
+  const m = motionAt(shot, place, t);
+  const act = liveArms(shot, place, actAt(shot, place.subject, t), m, t);
+  const size = m.grow * m.depth;
+  const u = place.u * size;
+  // further off, a figure stands higher in the frame and nearer the centre line: one floor, one lens
+  const horizon = place.y + place.u * (0.2 + EYE_OVER_HORIZON);
+  const x = W / 2 + (place.x - W / 2) * m.depth + m.dx * m.depth;
+  const y = horizon - (horizon - place.y) * m.depth + m.dy * m.depth + act.settle * u;
+  const spec = m.tilt === 0 ? act.spec : { ...act.spec, tilt: (act.spec.tilt ?? 0) + m.tilt };
+  const pose: PoseSpec = { ...act.pose, lean: (act.pose.lean ?? 0) + m.lean };
+  return {
+    ...place,
+    x,
+    y,
+    u,
+    turn: m.flip < 0 ? -place.turn : place.turn,
+    squash: Math.abs(m.flip),
+    ...(m.stride === null ? {} : { stride: m.stride }),
+    pose,
+    act: { ...act, spec, pose },
+    vx: 0,
+    kick: Math.min(sinceChange(shot, place.subject, t), t - m.began),
+    hidden: m.hidden,
+    away: m.away,
+  };
+};
+
+const BASE = new WeakMap<Shot, Placement[]>();
+
+const baseOf = (shot: Shot) => {
+  let base = BASE.get(shot);
+  if (!base) {
+    base = placeSubjects(shot);
+    BASE.set(shot, base);
+  }
+  return base;
+};
+
+const STEP = 1 / 12;
+
+/** Everyone in the shot as they are `localT` seconds into it, in the order `placeSubjects` gives. */
+export const stageAt = (shot: Shot, localT: number): Staged[] =>
+  baseOf(shot).map((place) => {
+    const now = stageOne(shot, place, localT);
+    const before = stageOne(shot, place, Math.max(0, localT - STEP));
+    return { ...now, vx: before.hidden || now.hidden ? 0 : (now.x - before.x) / STEP };
+  });
+
+/**
+ * Where a caption should think each figure is: where the figure stands when it
+ * starts to speak, or on the shot's turn if it never does. A balloon does not
+ * chase a figure across the frame.
+ */
+export const captionPlaces = (shot: Shot): Placement[] =>
+  baseOf(shot).map((place) => {
+    const line = shot.lines.find((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === place.subject.id);
+    const when = Math.min(shot.duration - 0.05, (line ? line.start : turnTime(shot)) + 0.4);
+    const there = stageOne(shot, place, when);
+    if (there.hidden) {
+      return place;
+    }
+    return { ...place, x: clamp(there.x, there.u, W - there.u), y: there.y, u: there.u, turn: there.turn };
+  });
+
+/** Does anything about this figure change during the shot: face, gesture, or a move? */
+export const isAnimated = (subject: Subject) =>
+  Boolean(subject.expr2 || subject.pose2 || (subject.moves ?? []).some((move) => move.verb !== "away" && !(move.verb in PROPS)));
+
+// ---------------------------------------------------------------- props
+
+export type PropAt = {
+  kind: string;
+  /** centre, px */
+  x: number;
+  y: number;
+  /** the head radius of whoever holds it: the prop is drawn to that scale */
+  u: number;
+  angle: number;
+  /** 0 to 1: a phone that is ringing */
+  buzz: number;
+  /** 0 to 1 as it comes into the hand */
+  shown: number;
+};
+
+type Point = { x: number; y: number };
+
+/** Where something held in the leading hand is: beyond the fist when the arm hangs, standing out of it otherwise. */
+const handPoint = (p: Staged, build: Build): Point => {
+  const sk = skeleton({ ...p, turn: 1 }, build);
+  const arm = sk.right;
+  const facing = (p.turn < 0 ? -1 : 1) * (p.squash ?? 1);
+  const fore = Math.atan2(arm.hand.y - arm.elbow.y, arm.hand.x - arm.elbow.x);
+  const down = smooth(clamp((Math.sin(fore) - 0.3) / 0.6));
+  const px = arm.hand.x + 0.05 + lerp(0.14, 0, down);
+  const py = arm.hand.y + lerp(-0.42, 0.4, down);
+  const c = Math.cos(sk.lean);
+  const s = Math.sin(sk.lean);
+  return { x: p.x + facing * p.u * (px * c - py * s), y: p.y + sk.drop * p.u + p.u * (px * s + py * c) };
+};
+
+const HAND_OVER = 0.14;
+const GRAVITY = 89;
+
+type Use = { who: Staged; how: string; at: number };
+
+const usesOf = (shot: Shot, staged: Staged[], kind: string): Use[] => {
+  const out: Use[] = [];
+  for (const who of staged) {
+    for (const move of who.subject.moves ?? []) {
+      const [verb = "", thing = ""] = move.verb.split("-");
+      if (move.verb === kind) {
+        out.push({ who, how: "holds", at: 0 });
+      } else if (thing === kind) {
+        out.push({ who, how: verb, at: move.at ?? turnTime(shot) });
+      }
+    }
+  }
+  return out;
+};
+
+const buzzAt = (shot: Shot, t: number) => {
+  let buzz = 0;
+  for (const line of shot.lines) {
+    if (line.kind === "snd" && line.text.toLowerCase().includes("buzz")) {
+      const s = t - line.start;
+      buzz = Math.max(buzz, s >= 0 && s < 0.9 ? 1 - smooth(clamp((s - 0.6) / 0.3)) : 0);
+    }
+  }
+  return buzz;
+};
+
+/** Everything held, handed over or dropped in the shot, where it is at this instant. */
+export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (id: string) => Build): PropAt[] => {
+  const out: PropAt[] = [];
+  const buzz = buzzAt(shot, localT);
+  for (const kind of Object.keys(PROPS)) {
+    const uses = usesOf(shot, staged, kind);
+    const hand = (use: Use) => handPoint(use.who, buildOf(use.who.subject.id));
+    const tilt = (use: Use) => (use.who.turn < 0 ? -0.14 : 0.14);
+    const loser = uses.find((use) => use.how === "loses");
+    const taker = uses.find((use) => use.how === "takes");
+    for (const use of uses) {
+      const base = { kind, u: use.who.u, buzz, shown: 1 };
+      if (use.who.hidden) {
+        continue;
+      }
+      if (use.how === "holds" || (use.how === "loses" && localT < (taker ? taker.at : use.at))) {
+        out.push({ ...base, ...hand(use), angle: tilt(use) });
+      } else if (use.how === "takes" && localT >= use.at) {
+        // it crosses from the hand that had it to the hand that has it
+        const k = easeOutCubic((localT - use.at) / HAND_OVER);
+        const to = hand(use);
+        const from = loser && !loser.who.hidden ? hand(loser) : to;
+        out.push({
+          ...base,
+          x: lerp(from.x, to.x, k),
+          y: lerp(from.y, to.y, k),
+          angle: tilt(use),
+          shown: loser ? 1 : easeOutBack(clamp((localT - use.at) / 0.14)),
+        });
+      } else if (use.how === "drops") {
+        const from = hand(use);
+        const s = Math.max(0, localT - use.at);
+        const floor = use.who.y + use.who.u * 14.6;
+        const y = Math.min(floor, from.y + 0.5 * GRAVITY * use.who.u * s * s);
+        const landed = y >= floor;
+        out.push({ ...base, x: from.x + (use.who.turn < 0 ? -1 : 1) * use.who.u * Math.min(s, 0.45) * 1.6, y, angle: landed ? Math.PI / 2 : tilt(use) + s * 9 });
+      }
+    }
+  }
+  return out;
+};
+
+// ---------------------------------------------------------------- camera
+
+/** The camera for the shot at this instant: `cameraAt`, and the moves that need to know where the cast is. */
+export const cameraOf = (shot: Shot, localT: number): Camera => {
+  const cam = cameraAt(shot, localT);
+  const has = (name: string) => shot.fx.includes(name);
+  const p = clamp(localT / Math.max(shot.duration, 0.001));
+  if (has("handheld")) {
+    cam.tx += noise(localT * 1.3, shot.index + 21) * 16 + noise(localT * 3.1, shot.index + 22) * 6;
+    cam.ty += noise(localT * 1.1, shot.index + 23) * 14 + noise(localT * 2.7, shot.index + 24) * 5;
+    cam.rot += noise(localT * 0.9, shot.index + 25) * 0.008;
+    cam.scale += 0.05;
+  }
+  if (has("punch-in")) {
+    cam.scale += 0.16 * easeOutExpo((localT - turnTime(shot)) / 0.14);
+  }
+  if (has("rise")) {
+    cam.ty += lerp(-110, 40, smooth(clamp(p / 0.6)));
+    cam.scale += 0.14;
+  }
+  if (has("whip")) {
+    cam.tx += (1 - easeOutExpo(localT / 0.24)) * 200;
+    cam.scale += 0.06;
+  }
+  if (has("follow")) {
+    const base = focusOf(baseOf(shot));
+    const now = stageAt(shot, localT).find((s) => s.subject === base?.subject);
+    if (base && now && !now.hidden) {
+      cam.tx -= clamp((now.x - base.x) * 0.75, -220, 220);
+      cam.scale += 0.1;
+    }
+  }
+  return cam;
+};

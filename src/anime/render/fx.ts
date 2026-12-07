@@ -227,6 +227,18 @@ export const drawTransitions = (ctx: Ctx2D, shot: Shot, localT: number) => {
       ctx.fillRect(0, 0, W, H);
     }
   }
+  if (has("whip") && localT < 0.2) {
+    // a whip pan: the frame smeared along the way the camera is travelling
+    const reach = (1 - localT / 0.2) ** 1.5 * 0.16 * ctx.canvas.width;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const [k, alpha] of [[1, 0.2], [0.66, 0.3], [0.33, 0.45]] as const) {
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(ctx.canvas, reach * k, 0);
+      ctx.drawImage(ctx.canvas, -reach * k * 0.5, 0);
+    }
+    ctx.restore();
+  }
   if (has("flash") && localT < 0.45) {
     ctx.fillStyle = `rgba(255,255,255,${(1 - localT / 0.45) ** 1.5})`;
     ctx.fillRect(0, 0, W, H);

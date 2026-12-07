@@ -216,7 +216,69 @@ export const POSES: Record<string, PoseSpec> = {
   bow: { lead: arm(22, -118, 0.7), rear: arm(8, 6), lean: 0.14, drop: 1.1 },
   // one hand on the sword at the hip
   guard: { lead: arm(26, -60), rear: arm(8, 6), lean: 0.02 },
+  // reading a phone held up in front of the chest
+  text: { lead: arm(24, -98, 0.75), rear: arm(8, 8), lean: 0.03 },
+  // a phone at the ear
+  call: { lead: arm(34, -158, 0.5), rear: arm(8, 10) },
+  // holding something up beside the face for the lens to see
+  show: { lead: arm(52, -150, 0.8), rear: arm(8, 10) },
+  // holding something out at arm's length to the other
+  offer: { lead: arm(62, 92), rear: arm(8, 10), lean: 0.04 },
+  // both hands flat against something heavy: a door, a lid
+  push: { lead: arm(74, 96), rear: arm(62, 92), lean: 0.14 },
+  // one hand closed over something at the chest
+  clutch: { lead: arm(26, -112, 0.8), rear: arm(10, 16), lean: -0.02 },
+  // both arms thrown up in front of the face
+  shield: { lead: arm(40, -150, 0.6), rear: arm(34, -140, 0.6), lean: -0.08 },
 };
+
+/**
+ * Things a hand can hold. `rin(phone)` has it all shot; `takes-phone` and
+ * `loses-phone` hand it over (at the shot's turn, or `@seconds`), and when one
+ * figure loses what another takes it is seen to cross between their hands;
+ * `drops-phone` lets it fall to the floor.
+ */
+export const PROPS: Record<string, string> = {
+  phone: "a phone, its screen lit; it shakes when the shot has `SND: buzz`",
+  ring: "a ring, drawn large enough to read, with a glint",
+  paper: "a sheet of paper with a signature line",
+};
+
+/**
+ * What a body does during a shot. Written as a subject flag, optionally with
+ * the second it starts: `crane(lunge@1.2)`. Without a time the moves marked
+ * (turn) start on the shot's turn, its last spoken line, and the rest start
+ * with the shot. `run` makes any of the travelling moves fast.
+ */
+export const MOVES: Record<string, string> = {
+  "enter-l": "walks in from off the left edge to its mark",
+  "enter-r": "walks in from off the right edge to its mark",
+  "exit-l": "(turn) turns and walks off the left edge",
+  "exit-r": "(turn) turns and walks off the right edge",
+  run: "the walk in, the walk off, the advance or the retreat is a run",
+  lunge: "(turn) winds back, then drives forward the way it faces, and holds",
+  recoil: "(turn) snaps back from what it faces, chin up, and half recovers",
+  stagger: "(turn) is knocked back a step and sways before it stands",
+  advance: "walks slowly forward the way it faces for the rest of the shot",
+  back: "backs away from what it faces for the rest of the shot",
+  loom: "(turn) leans in over the other and grows a little in the frame",
+  cower: "(turn) draws back and down, smaller",
+  hop: "(turn) a startled jump",
+  nod: "(turn) two short nods",
+  turn: "(turn) turns round to face the other way",
+  tremble: "shakes where it stands",
+  struggle: "fights a grip: thrown side to side",
+  pant: "shoulders heaving",
+  flee: "runs away from the lens, into the room, back to us and getting smaller",
+  approach: "comes from the back of the room toward the lens, growing",
+  away: "stands with its back to the lens",
+};
+
+/** Moves that wait for the shot's turn unless given a time. */
+export const MOVES_ON_TURN = new Set(["exit-l", "exit-r", "lunge", "recoil", "stagger", "loom", "cower", "hop", "nod", "turn"]);
+
+/** `takes-phone`, `loses-ring`, `drops-paper`: the verb and the thing. */
+export const PROP_VERBS = ["takes", "loses", "drops"];
 
 /**
  * `left`, `right`, `front`: which way the figure faces. `near`, `far`: its
@@ -264,6 +326,12 @@ export const FX: Record<string, string> = {
   "pan-left": "drift left",
   "pan-right": "drift right",
   shake: "impact shake at the start",
+  handheld: "a held camera: it drifts and breathes all shot",
+  "punch-in": "jumps closer on the shot's turn",
+  rise: "starts low and tilts up to the face",
+  follow: "the camera travels with the figure the shot is about",
+  whip: "whips in sideways from the last shot, smeared",
+  ajar: "the doors of the `doors` set stand open a hand's width",
   shut: "the doors of the `doors` set slam shut as the shot opens",
   rumble: "constant tremble",
   tilt: "dutch angle",

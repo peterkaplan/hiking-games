@@ -1,20 +1,19 @@
-import { actAt, actPlace } from "../engine/acting";
 import {
   applyCamera,
   BANNER,
   CONTENT_TOP,
-  cameraAt,
   H,
   type Placement,
   OVERLAYS,
-  placeSubjects,
   SAFE,
   W,
 } from "../engine/layout";
 import { FEMALE, MALE, skeleton } from "../engine/rig";
-import type { Episode, Line, Shot } from "../engine/types";
+import { cameraOf, captionPlaces, type PropAt, propsAt, stageAt } from "../engine/stage";
+import type { Beat, Episode, Line, Shot } from "../engine/types";
 import { formatTime, hash, TAU } from "../engine/util";
 import { EXPRESSIONS, LOCATIONS } from "../engine/vocab";
+import { LOOK_TABLE } from "./looks";
 import { FONT_MONO, roundRect, wrapWords } from "./text";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -25,7 +24,6 @@ const FAINT = "#b9bfd4";
 const RED = "#d8433b";
 const SANS = '"Nunito", system-ui, sans-serif';
 
-const MASCULINE = new Set(["prince", "duke"]);
 
 const drawSet = (ctx: Ctx2D, shot: Shot) => {
   ctx.strokeStyle = FAINT;
@@ -101,14 +99,75 @@ const drawFace = (ctx: Ctx2D, place: Placement) => {
   ctx.stroke();
 };
 
+/** The mannequin has the build the finished figure will have. */
+const buildOf = (episode: Episode, id: string) => (LOOK_TABLE[episode.cast[id]?.look ?? ""]?.male ? MALE : FEMALE);
+
+/** A held thing, blocked in: a red box with its name. */
+const drawPropMark = (ctx: Ctx2D, prop: PropAt) => {
+  const w = prop.u * (prop.kind === "paper" ? 1.6 : 0.8);
+  const h = prop.u * (prop.kind === "paper" ? 2.1 : 1.3);
+  ctx.save();
+  ctx.translate(prop.x, prop.y);
+  ctx.rotate(prop.angle);
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = RED;
+  ctx.lineWidth = 5;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeRect(-w / 2, -h / 2, w, h);
+  ctx.restore();
+  ctx.fillStyle = RED;
+  ctx.font = `800 26px ${SANS}`;
+  ctx.textAlign = "center";
+  ctx.fillText(prop.kind.toUpperCase(), prop.x, prop.y - h / 2 - 10);
+};
+
+/** Where a figure travels during the shot: a red arrow from where it starts to where it ends, as a storyboard draws it. */
+const drawTravel = (ctx: Ctx2D, shot: Shot) => {
+  const from = stageAt(shot, 0);
+  const to = stageAt(shot, Math.max(0, shot.duration - 0.05));
+  for (const [i, end] of to.entries()) {
+    const start = from[i];
+    if (!start) {
+      continue;
+    }
+    // someone who comes in or goes out starts or ends off the edge they use
+    const x0 = start.hidden ? (end.x < W / 2 ? -40 : W + 40) : start.x;
+    const x1 = end.hidden ? ((end.subject.moves ?? []).some((m) => m.verb === "exit-l") ? -40 : W + 40) : end.x;
+    const y0 = start.y + start.u * 5;
+    const y1 = end.y + end.u * 5;
+    if (Math.hypot(x1 - x0, y1 - y0) < end.u * 0.8) {
+      continue;
+    }
+    const a = Math.atan2(y1 - y0, x1 - x0);
+    ctx.save();
+    ctx.strokeStyle = RED;
+    ctx.fillStyle = RED;
+    ctx.lineWidth = 8;
+    ctx.setLineDash([22, 14]);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.translate(x1, y1);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-34, -22);
+    ctx.lineTo(-34, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+};
+
 const drawMannequin = (
   ctx: Ctx2D,
   episode: Episode,
   place: Placement,
   shot: Shot
 ) => {
-  const member = episode.cast[place.subject.id];
-  const build = MASCULINE.has(member?.look ?? "") ? MALE : FEMALE;
+  const build = buildOf(episode, place.subject.id);
   const sk = skeleton(place, build);
   const silhouette = place.subject.flags.includes("silhouette") || place.subject.flags.includes("fg");
   ctx.save();
@@ -166,7 +225,7 @@ const drawMannequin = (
   ctx.restore();
 
   // label
-  const name = (member?.name ?? place.subject.id).toUpperCase();
+  const name = (episode.cast[place.subject.id]?.name ?? place.subject.id).toUpperCase();
   const label = `${name} · ${place.subject.expr}${place.subject.pose === "idle" ? "" : ` · ${place.subject.pose}`}`;
   const size = shot.framing === "WS" ? 26 : 34;
   ctx.font = `900 ${size}px ${SANS}`;
@@ -293,9 +352,32 @@ const drawLine = (ctx: Ctx2D, line: Line, places: Placement[]) => {
   }
 };
 
+/** What each figure does in the shot, as the script has it: a storyboard's action column. */
+const moveNotes = (shot: Shot) => {
+  const notes: string[] = [];
+  for (const subject of shot.subjects) {
+    const chain = (beats: Beat[] | undefined) => (beats && beats.length > 1 ? [beats.map((b) => b.name).join(">")] : []);
+    const moves = (subject.moves ?? []).map((m) => m.verb);
+    const all = [...chain(subject.exprs), ...chain(subject.poses), ...moves];
+    if (moves.length > 0 || (subject.poses?.length ?? 0) > 1) {
+      notes.push(`${subject.id}: ${all.join(", ")}`);
+    }
+  }
+  return notes;
+};
+
 const drawCameraNotes = (ctx: Ctx2D, shot: Shot) => {
-  if (shot.fx.length === 0) {
-    return;
+  ctx.font = `800 26px ${SANS}`;
+  ctx.textAlign = "left";
+  let row = H - SAFE.bottom + 44;
+  for (const note of moveNotes(shot)) {
+    const w = ctx.measureText(note).width + 28;
+    ctx.fillStyle = INK;
+    roundRect(ctx, SAFE.left, row - 30, w, 42, 21);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillText(note, SAFE.left + 14, row);
+    row += 50;
   }
   ctx.font = `800 30px ${SANS}`;
   ctx.textAlign = "right";
@@ -417,8 +499,9 @@ export const drawWire = (
 ) => {
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, W, H);
-  const places = placeSubjects(shot);
-  const cam = cameraAt(shot, localT);
+  const places = captionPlaces(shot);
+  const cam = cameraOf(shot, localT);
+  const staged = stageAt(shot, localT);
 
   ctx.save();
   applyCamera(ctx, cam);
@@ -426,8 +509,14 @@ export const drawWire = (
   if (shot.subjects.some((s) => s.id === "crowd")) {
     drawCrowd(ctx, shot);
   }
-  for (const place of places) {
-    drawMannequin(ctx, episode, actPlace(place, actAt(shot, place.subject, localT)), shot);
+  drawTravel(ctx, shot);
+  for (const place of staged) {
+    if (!place.hidden) {
+      drawMannequin(ctx, episode, place, shot);
+    }
+  }
+  for (const prop of propsAt(shot, localT, staged, (id) => buildOf(episode, id))) {
+    drawPropMark(ctx, prop);
   }
   // the frame edge, so camera moves read on a still
   ctx.strokeStyle = RED;

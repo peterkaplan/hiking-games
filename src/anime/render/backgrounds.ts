@@ -308,6 +308,10 @@ const doorSwing = (shot: Shot, localT: number) => {
   if (shot.fx.includes("shut")) {
     return (1 - clamp(localT / 0.3)) * 0.6;
   }
+  if (shot.fx.includes("ajar")) {
+    // open a hand's width, and it moves: someone is behind it
+    return 0.028 + Math.sin(localT * 2.1) * 0.006;
+  }
   const waiting = shot.subjects.length > 0 && shot.subjects.every((subject) => subject.flags.includes("silhouette"));
   // they creak open over the first 1.4 s, slow to start, so the sound word has gone before whoever waits is seen whole
   return waiting ? clamp(localT / 1.4) ** 1.6 * 0.625 : 1;
