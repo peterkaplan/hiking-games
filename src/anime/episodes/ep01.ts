@@ -14,7 +14,7 @@ CAST kael = Duke Kael, duke
 ## HOOK
 > ballroom | CU cedric(angry, point, right) | snap-zoom, shake | 3.0
 TAG: Prince Cedric. Seraphina's fiance.
-CEDRIC: Seraphina! Our engagement is OVER! @2.69~088990057876400000000e965555980357400672000ei99744532
+CEDRIC: Seraphina! Our engagement is OVER! @2.80~04990000555530000000f975552370225530026640000e997435420
 
 ## ACCUSED
 > ballroom | WS cedric(angry) + sera(shock) | zoom-in | 3.2
