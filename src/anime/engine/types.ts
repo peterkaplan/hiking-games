@@ -73,6 +73,8 @@ export type Episode = {
   handle: string;
   hookline: string;
   next: string;
+  /** the finish the episode is printed in; see render/style.ts */
+  style: string;
   cast: Record<string, CastMember>;
   shots: Shot[];
   duration: number;
@@ -85,4 +87,6 @@ export type RenderOptions = {
   mode: RenderMode;
   /** draw Instagram safe-area guides and the shot slate */
   guides: boolean;
+  /** print in this finish instead of the episode's own */
+  style?: string;
 };

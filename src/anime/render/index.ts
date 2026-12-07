@@ -2,6 +2,7 @@ import { H, W } from "../engine/layout";
 import { shotAt } from "../engine/parse";
 import type { Episode, RenderOptions } from "../engine/types";
 import { drawFinal } from "./final";
+import { setStyle } from "./style";
 import { drawGuides, drawWire } from "./wire";
 
 export const FONT_LOADS = [
@@ -30,6 +31,7 @@ export const drawFrame = (
   options: RenderOptions
 ) => {
   const { width, height } = ctx.canvas;
+  setStyle(options.style ?? episode.style);
   ctx.setTransform(width / W, 0, 0, height / H, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";

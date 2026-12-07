@@ -13,6 +13,7 @@ import { rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
+import { inkColor, type Mood, paperColor, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { drawCharacter } from "./character";
 import { LOOK_TABLE, type Look } from "./looks";
 import {
@@ -414,7 +415,44 @@ const drawGrain = (ctx: Ctx2D, seed: number) => {
 
 const lookFor = (episode: Episode, id: string): Look => {
   const look = episode.cast[id]?.look ?? "extra";
-  return LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look);
+  return styleLook(LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look));
+};
+
+/**
+ * Put a treated figure layer on the picture. Printed figures are cut out of
+ * the tone behind them with a band of bare paper. Expects an identity transform.
+ */
+const stamp = (ctx: Ctx2D, layer: HTMLCanvasElement) => {
+  if (styleNow() !== "wash") {
+    ctx.shadowColor = paperColor();
+    ctx.shadowBlur = 0;
+    const band = Math.max(2, 4.5 * (layer.width / W));
+    for (let i = 0; i < 8; i += 1) {
+      ctx.shadowOffsetX = Math.cos((i * Math.PI) / 4) * band;
+      ctx.shadowOffsetY = Math.sin((i * Math.PI) / 4) * band;
+      ctx.drawImage(layer, 0, 0);
+    }
+    ctx.shadowColor = "transparent";
+  }
+  ctx.drawImage(layer, 0, 0);
+};
+
+/** The crowd in a printed style: drawn on its own layer and inked like the cast, so mourners are people and not wallpaper. */
+const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
+  const layer = scratchFor(ctx);
+  const lctx = layer.getContext("2d");
+  if (!lctx) {
+    return;
+  }
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.clearRect(0, 0, layer.width, layer.height);
+  lctx.setTransform(ctx.getTransform());
+  drawCrowd(lctx, shot, time);
+  treatFigure(layer, time);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  stamp(ctx, layer);
+  ctx.restore();
 };
 
 const drawCast = (
@@ -431,6 +469,8 @@ const drawCast = (
     return;
   }
   const light = LIGHT[shot.location] ?? { rim: "rgba(255,255,255,0.7)" };
+  const style = styleNow();
+  const cel = style === "cel";
   const base = ctx.getTransform();
   const pixel = Math.hypot(base.a, base.b);
   // draw the far side first so the lead overlaps
@@ -453,7 +493,7 @@ const drawCast = (
     if (!(isLying(place) || silhouette || armsOnly)) {
       // a contact shadow pins the figure to the floor
       const feet = place.y + place.u * (lookFor(episode, place.subject.id).male ? 15.4 : 14.4);
-      ctx.fillStyle = "rgba(84,60,130,0.26)";
+      ctx.fillStyle = cel ? "rgba(84,60,130,0.26)" : "rgba(40,30,50,0.2)";
       ctx.beginPath();
       ctx.ellipse(place.x, feet, place.u * 2.5, place.u * 0.5, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -494,7 +534,7 @@ const drawCast = (
     if (silhouette) {
       lctx.fillStyle = "#0a0614";
       lctx.fillRect(0, 0, layer.width, layer.height);
-    } else {
+    } else if (cel) {
       if (light.wash) {
         lctx.fillStyle = light.wash;
         lctx.fillRect(0, 0, layer.width, layer.height);
@@ -514,7 +554,10 @@ const drawCast = (
       lctx.fill();
     }
     lctx.globalCompositeOperation = "source-over";
-    if (!(silhouette || armsOnly)) {
+    if (!(cel || silhouette)) {
+      treatFigure(layer, time);
+    }
+    if (cel && !(silhouette || armsOnly)) {
       const side = place.turn < 0 ? -1 : 1;
       // a thin band whatever the framing: in a close-up it must not grow into a halo
       const reach = Math.min(place.u * 0.05, 5) * pixel;
@@ -549,6 +592,11 @@ const drawCast = (
     }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (!(cel || silhouette)) {
+      stamp(ctx, layer);
+      ctx.restore();
+      continue;
+    }
     // the set's light wraps the figure, then a dark contour cuts it out of the set
     ctx.shadowColor = light.rim;
     ctx.shadowBlur = (silhouette ? 60 : 3.5) * pixel;
@@ -655,6 +703,21 @@ const drawOverlays = (
   }
 };
 
+/** What the set does to the scene in a printed style: night under `dark`, a flash of red on a blow. */
+const moodOf = (shot: Shot): Mood => {
+  if (shot.fx.includes("dark") || shot.location === "coffin" || shot.location === "black") {
+    return "night";
+  }
+  return shot.fx.includes("impact") ? "hot" : "day";
+};
+
+const focusColor = (style: string, dark: boolean) => {
+  if (dark) {
+    return "rgba(255,255,255,0.85)";
+  }
+  return style === "cel" ? "rgba(104,84,170,0.3)" : inkColor();
+};
+
 export const drawFinal = (
   ctx: Ctx2D,
   episode: Episode,
@@ -679,14 +742,23 @@ export const drawFinal = (
   ctx.filter = "none";
   ctx.restore();
 
-  if (shot.subjects.some((s) => s.id === "crowd")) {
+  const style = styleNow();
+  const crowded = shot.subjects.some((s) => s.id === "crowd");
+  if (crowded && style === "cel") {
     ctx.save();
     applyCamera(ctx, cam, 0.85);
     drawCrowd(ctx, shot, time);
     ctx.restore();
   }
-  if (shot.fx.includes("bokeh") || shot.location === "ballroom") {
+  if (style === "cel" && (shot.fx.includes("bokeh") || shot.location === "ballroom")) {
     drawBokeh(ctx, shot.index, time, "#fff0c8");
+  }
+  treatPlate(ctx, moodOf(shot));
+  if (crowded && style !== "cel") {
+    ctx.save();
+    applyCamera(ctx, cam, 0.85);
+    drawCrowdLayer(ctx, shot, time);
+    ctx.restore();
   }
 
   // focus lines sit behind the figures, never across a face
@@ -699,7 +771,7 @@ export const drawFinal = (
       first ? first.y : H * 0.45,
       shot.index,
       time,
-      dark ? "rgba(255,255,255,0.85)" : "rgba(104,84,170,0.3)"
+      focusColor(style, dark)
     );
   }
 
@@ -709,8 +781,13 @@ export const drawFinal = (
   ctx.restore();
 
   drawOverlays(ctx, shot, places, localT, time);
-  drawGlow(ctx, shot);
-  drawVignette(ctx, 0.3);
+  if (style === "cel") {
+    drawGlow(ctx, shot);
+    drawVignette(ctx, 0.3);
+  } else {
+    drawGrain(ctx, shot.index);
+    drawVignette(ctx, 0.16);
+  }
   if (shot.fx.includes("freeze")) {
     drawFreeze(ctx, localT);
   }

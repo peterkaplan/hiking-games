@@ -1,3 +1,4 @@
+import { styleLook, styleNow } from "./style";
 import { EXPRESSIONS } from "../engine/vocab";
 import { drawCharacter } from "./character";
 import { type Look, LOOK_TABLE } from "./looks";
@@ -1434,12 +1435,12 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number) => {
           u: row.u,
           turn: x < W / 2 ? 0.4 : -0.4,
         },
-        bystander(seed, shot.location === "funeral" || shot.location === "coffin"),
+        styleLook(bystander(seed, shot.location === "funeral" || shot.location === "coffin")),
         { time, talking: false, spec, silhouette: false, seed }
       );
     }
     // each row sits in a little more haze than the one in front
-    if (ri === 0) {
+    if (ri === 0 && styleNow() === "cel") {
       ctx.fillStyle = "rgba(255,226,190,0.3)";
       ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
     }

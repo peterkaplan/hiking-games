@@ -19,7 +19,7 @@ import {
   SUBJECT_FLAGS,
 } from "./vocab";
 
-const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT)\s*:\s*(.*)$/i;
+const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT|STYLE)\s*:\s*(.*)$/i;
 const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+)\s*)?$/i;
 const BEAT_RE = /^##\s*(.+)$/;
 const LINE_RE = /^([A-Za-z][\w .'-]*?)\s*(?:\(([^)]*)\))?\s*(?:\[([^\]]*)\])?\s*:\s*(.+)$/;
@@ -289,6 +289,7 @@ export const parseScript = (source: string): Episode => {
     handle: "",
     hookline: "",
     next: "",
+    style: "cel",
     cast: {},
     shots: [],
     duration: 0,
@@ -369,6 +370,8 @@ const applyMeta = (episode: Episode, key: string, value: string) => {
     episode.hookline = value;
   } else if (key === "NEXT") {
     episode.next = value;
+  } else if (key === "STYLE") {
+    episode.style = value.toLowerCase();
   }
 };
 

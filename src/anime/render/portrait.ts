@@ -1,3 +1,4 @@
+import { printing } from "./style";
 import type { ExprSpec } from "../engine/vocab";
 import { clamp, hash, TAU } from "../engine/util";
 import { mixColor } from "./cel";
@@ -422,7 +423,7 @@ const lockPoly = (lock: Lock, sway: number): P[] => {
   return [...smooth(swing(lock.out, true), 8), ...smooth(swing(lock.back, false), 8)];
 };
 
-const hairInk = (look: Look) => mixColor(look.hairShade, "#2a1626", 0.5);
+const hairInk = (look: Look) => (printing() ? look.hairLine : mixColor(look.hairShade, "#2a1626", 0.5));
 
 /** Several shapes painted as one mass: every outline first, then every fill, so no seam shows between them. */
 const mass = (ctx: Ctx2D, shapes: P[][], fill: string, line: string, width: number) => {
@@ -568,7 +569,7 @@ const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, blink: boole
   const lids = lidsFor(eye, spec, blink);
   const upper = smooth(lids.upper.map(at), 10);
   const lower = smooth(lids.lower.map(at), 10);
-  const lashColor = mixColor(look.hairShade, "#2a1622", look.male ? 0.75 : 0.62);
+  const lashColor = printing() ? "#000000" : mixColor(look.hairShade, "#2a1622", look.male ? 0.75 : 0.62);
   const closed = blink || Boolean(spec.happyEyes);
   if (!closed) {
     const opening = [...upper, ...lower];
@@ -670,10 +671,11 @@ const drawTear = (ctx: Ctx2D, d: Design, side: -1 | 1, time: number) => {
   const x = cx + side * d.eye.a * 0.3;
   const top = cy + d.eye.b * 0.72;
   const run = smooth([[x, top], [x - 0.03, top + 0.2], [x - 0.01, top + 0.44], [x + 0.03, top + 0.66]], 8);
-  brush(ctx, run, { w: [0.03, 0.018, 0.016, 0.03, 0.012], color: "rgba(112,170,226,0.9)" });
+  const wet = printing() ? "#000000" : "rgba(112,170,226,0.9)";
+  brush(ctx, run, { w: [0.03, 0.018, 0.016, 0.03, 0.012], color: wet });
   brush(ctx, run, { w: [0.016, 0.008, 0.007, 0.016, 0.004], color: "#f2fbff" });
   ctx.fillStyle = "#eaf7ff";
-  ctx.strokeStyle = "rgba(112,170,226,0.9)";
+  ctx.strokeStyle = wet;
   ctx.lineWidth = 0.011;
   ctx.beginPath();
   ctx.ellipse(x, top, 0.05, 0.03, 0, 0, TAU);
@@ -705,7 +707,7 @@ const drawBrow = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, side: -1 | 
     const lift = (spec.browUp * 0.14) / b;
     return [cx + side * u * a, cy + (v + d.eye.tilt * u + cross + grief - lift) * b];
   });
-  brush(ctx, smooth(pts, 8), { w: d.brow.w, color: mixColor(look.hairShade, look.hairLine, 0.4), alpha });
+  brush(ctx, smooth(pts, 8), { w: d.brow.w, color: printing() ? "#000000" : mixColor(look.hairShade, look.hairLine, 0.4), alpha });
 };
 
 const drawNose = (ctx: Ctx2D, look: Look, d: Design) => {
