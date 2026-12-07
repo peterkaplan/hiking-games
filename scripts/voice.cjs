@@ -14,6 +14,17 @@
  *
  * A take costs one credit per character sent, direction included, and the key
  * cannot read the account's balance: run `cost` before rewording lines.
+ *
+ * `VOICE_ENGINE=local` records with an offline engine instead (Kokoro, run by
+ * scripts/tts_local.py): no network, no credits, no acting directions.
+ *
+ *   VOICE_ENGINE=local node scripts/voice.cjs cost      the lines with no local take yet
+ *   VOICE_ENGINE=local node scripts/voice.cjs record    make them, write each line's length into the script
+ *
+ * Its takes sit in out/voice/ beside the others, named for the Kokoro voice.
+ * `mix` and `report` play the engine named in VOICE_ENGINE; with none named,
+ * each line plays the take the script was timed to. The model is looked for
+ * in out/tts-models/ (or TTS_MODEL), Python in out/tts-venv/ (or TTS_PYTHON).
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -48,12 +59,102 @@ const loadEpisode = () => {
   return mod.exports;
 };
 
-const spoken = (episode) =>
-  episode.shots.flatMap((shot) =>
-    shot.lines
-      .filter((l) => l.kind === "say" || l.kind === "think" || l.kind === "narr")
-      .map((line) => ({ shot, line, voice: CASTING[line.kind === "narr" ? "narr" : (line.speakerId ?? "crowd")] ?? CASTING.crowd }))
+// ---------------------------------------------------------------- the offline engine
+//
+// Kokoro, run on this machine by scripts/tts_local.py. It reads the words and
+// nothing else: it cannot take a direction, so the acting is only what the
+// punctuation gives it.
+
+const LOCAL = process.env.VOICE_ENGINE === "local";
+const TTS_MODELS = ["kokoro-multi-lang-v1_0", "kokoro-en-v0_19"].map((name) => path.join(root, "out/tts-models", name));
+const TTS_MODEL = process.env.TTS_MODEL ? path.resolve(process.env.TTS_MODEL) : (TTS_MODELS.find((dir) => fs.existsSync(path.join(dir, "model.onnx"))) ?? TTS_MODELS[0]);
+const TTS_VENV = path.join(root, "out/tts-venv/bin/python3");
+const TTS_PYTHON = process.env.TTS_PYTHON || (fs.existsSync(TTS_VENV) ? TTS_VENV : "python3");
+/** A touch brisk: these are punchy lines. */
+const LOCAL_SPEED = 1.05;
+
+// Local casting works for any episode: a voice is chosen by what the character
+// looks like, not by who they are. Each pool is in the order it is handed out,
+// so the first woman in the cast list who speaks is af_bella, the second
+// af_sarah, and so on. The English-only model has just the voices in
+// ENGLISH_ONLY (and the narrator's and the crowd's).
+const MEN = ["priest", "knight", "prince", "duke", "manager", "ceo", "butler", "lawyer", "boss", "doctor", "janitor", "surgeon"];
+const ELDERS = ["priest", "butler", "boss", "matriarch"];
+const LOCAL_CASTING = {
+  narr: "bf_isabella",
+  crowd: "af_sky",
+  woman: ["af_bella", "af_sarah", "af_heart", "af_nova", "af_jessica", "af_kore", "af_aoede", "af_alloy", "af_river"],
+  man: ["am_adam", "am_michael", "am_fenrir", "am_puck", "am_eric", "am_liam", "am_echo", "am_onyx"],
+  elderWoman: ["bf_emma", "bf_alice", "bf_lily", "af_nicole"],
+  elderMan: ["bm_george", "bm_lewis", "bm_daniel", "bm_fable"],
+};
+const ENGLISH_ONLY = ["af_bella", "af_sarah", "am_adam", "am_michael", "bf_emma", "af_nicole", "bm_george", "bm_lewis"];
+
+const isSpoken = (line) => line.kind === "say" || line.kind === "think" || line.kind === "narr";
+const speakerOf = (line) => (line.kind === "narr" ? "narr" : (line.speakerId ?? "crowd"));
+
+/** Who speaks with which Kokoro voice in this episode: a different voice each, for as long as the pools last. */
+const localCasting = (episode) => {
+  const multi = !fs.existsSync(TTS_MODEL) || fs.existsSync(path.join(TTS_MODEL, "lexicon-us-en.txt"));
+  const speaking = new Set(episode.shots.flatMap((shot) => shot.lines.filter(isSpoken).map(speakerOf)));
+  const cast = { narr: LOCAL_CASTING.narr, crowd: LOCAL_CASTING.crowd };
+  const taken = [];
+  // in the order of the CAST lines, so rewording or moving a line never recasts anyone
+  for (const member of Object.values(episode.cast).filter((m) => speaking.has(m.id))) {
+    const man = MEN.includes(member.look);
+    const pools = man ? [LOCAL_CASTING.man, LOCAL_CASTING.elderMan] : [LOCAL_CASTING.woman, LOCAL_CASTING.elderWoman];
+    // their own age first, then the rest of their sex
+    const order = (ELDERS.includes(member.look) ? [...pools].reverse() : pools).flat().filter((voice) => multi || ENGLISH_ONLY.includes(voice));
+    cast[member.id] = order.find((voice) => !taken.includes(voice)) ?? order[taken.length % order.length];
+    taken.push(cast[member.id]);
+  }
+  return cast;
+};
+
+// A word in capitals is stress in the script, and a speech engine may spell it
+// out letter by letter. It is lower-cased unless it is a short abbreviation
+// (CPR, ICU): three letters or fewer and not one of these everyday words.
+const SHOUTED = /\b[A-Z][A-Z']*[A-Z]\b/g;
+const SENTENCE_END = /[.!?]["')\s]*\s$/;
+const SHORT_WORDS =
+  "am an as at be by do go he if in is it me my no of oh on or so to up us we who why how you him her his she its the and but for not nor yet now all out off one two six ten yes was are any has had can did get got let may our own say saw see ask try too die lie run win won pay end way day far few new old bad mad sad big man men boy son mom dad sir god hey wow i'm i'd".split(" ");
+
+/** What the offline engine is given to read: the words, with no direction in brackets and no shouting capitals. */
+const speakable = (text) => {
+  const words = text
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(SHOUTED, (word, at, all) => {
+      if (word.length <= 3 && !SHORT_WORDS.includes(word.toLowerCase())) {
+        return word;
+      }
+      // still a capital at the start of a sentence
+      const opens = at === 0 || SENTENCE_END.test(all.slice(0, at));
+      return opens ? word.charAt(0) + word.slice(1).toLowerCase() : word.toLowerCase();
+    })
+    .replace(/\bi\b/g, "I")
+    .replace(/\s+/g, " ")
+    .trim();
+  // a line of nothing but punctuation has nothing to say
+  return /[A-Za-z0-9]/.test(words) ? words : "";
+};
+
+const localTake = (line, voice) => {
+  const text = speakable(line.text);
+  const key = `${path.basename(TTS_MODEL)}:${voice}:${LOCAL_SPEED}:${text}`;
+  const base = path.join(OUT, `${voice}-${crypto.createHash("sha1").update(key).digest("hex").slice(0, 10)}`);
+  return { text, wav: `${base}.wav`, raw: `${base}.mp3`, timing: `${base}.json`, audio: `${base}.cut.mp3`, letters: `${base}.cut.json` };
+};
+
+/** Every spoken line with its shot, its voice and its take, for one engine. */
+const spoken = (episode, local = LOCAL) => {
+  const cast = local ? localCasting(episode) : CASTING;
+  return episode.shots.flatMap((shot) =>
+    shot.lines.filter(isSpoken).map((line) => {
+      const voice = cast[speakerOf(line)] ?? cast.crowd;
+      return { shot, line, voice, take: local ? localTake(line, voice) : takeOf(shot, line, voice) };
+    })
   );
+};
 
 // The acting comes from the drawing: the face a character wears in the shot is
 // the direction the voice gets, as audio tags the v3 model performs.
@@ -204,13 +305,17 @@ const mouthTrack = (take) => {
 };
 
 /** The lines that have no recording yet, and what recording them would cost. */
-const missing = () =>
-  spoken(loadEpisode())
-    .map(({ shot, line, voice }) => ({ voice, take: takeOf(shot, line, voice) }))
-    .filter(({ take }) => !(fs.existsSync(take.raw) && fs.existsSync(take.timing)));
+const missing = () => spoken(loadEpisode()).filter(({ take }) => take.text && !(fs.existsSync(take.raw) && fs.existsSync(take.timing)));
 
 const cost = () => {
   const todo = missing();
+  if (LOCAL) {
+    for (const { voice, take } of todo) {
+      process.stdout.write(`${voice.padEnd(12)} ${take.text}\n`);
+    }
+    process.stdout.write(`${todo.length} line${todo.length === 1 ? "" : "s"} with no local take, no credits needed (offline engine)\n`);
+    return 0;
+  }
   for (const { voice, take } of todo) {
     process.stdout.write(`${String(take.text.length).padStart(5)}  ${voice.padEnd(8)} ${take.text}\n`);
   }
@@ -219,9 +324,65 @@ const cost = () => {
   return total;
 };
 
+/** Write each take's length and mouth track onto its line of the script. */
+const inscribe = (lengths) => {
+  const source = fs.readFileSync(SCRIPT, "utf8").split("\n");
+  const offset = source.findIndex((l) => l.startsWith("export const "));
+  for (const { src, length, mouth } of lengths) {
+    const i = offset + src - 1;
+    source[i] = `${source[i].replace(/\s@\d+(\.\d+)?(~[0-9a-i]+)?$/, "")} @${length.toFixed(2)}~${mouth}`;
+  }
+  fs.writeFileSync(SCRIPT, source.join("\n"));
+  process.stdout.write(`${lengths.length} lines recorded\n`);
+};
+
+/**
+ * The offline engine's takes, in the same files as the others. All the missing
+ * lines go to one run of the helper, because loading the model is the slow
+ * part. Kokoro gives no letter timings, so a take's timing file is an empty
+ * alignment and its mouth track is read off the loudness alone: digits only,
+ * no rounded lips.
+ */
+const recordLocal = () => {
+  const lines = spoken(loadEpisode());
+  for (const { line } of lines.filter(({ take }) => !take.text)) {
+    process.stderr.write(`Nothing to say in "${line.text}": the line stays silent.\n`);
+  }
+  // a line said twice by the same voice is one take
+  const todo = [...new Map(missing().map((item) => [item.take.raw, item])).values()];
+  if (todo.length > 0) {
+    if (!fs.existsSync(path.join(TTS_MODEL, "model.onnx"))) {
+      throw new Error(`No voice model in ${TTS_MODEL}. Extract kokoro-multi-lang-v1_0.tar.bz2 from the sherpa-onnx tts-models release into out/tts-models/, or point TTS_MODEL at one.`);
+    }
+    const jobs = path.join(OUT, `local-${NAME}.jobs.json`);
+    fs.writeFileSync(jobs, JSON.stringify(todo.map(({ voice, take }) => ({ text: take.text, voice, speed: LOCAL_SPEED, out: take.wav }))));
+    const spoke = spawnSync(TTS_PYTHON, ["-I", path.join(__dirname, "tts_local.py"), TTS_MODEL, jobs], { stdio: ["ignore", "ignore", "inherit"] });
+    fs.rmSync(jobs);
+    if (spoke.status !== 0) {
+      throw new Error(`The offline voice engine failed (${spoke.error?.message ?? `exit ${spoke.status}`}). Nothing was written to the script. It needs: ${TTS_PYTHON} -m pip install "sherpa-onnx==1.13.8" soundfile numpy`);
+    }
+    for (const { take } of todo) {
+      execFileSync("ffmpeg", ["-y", "-v", "error", "-i", take.wav, "-ar", "44100", "-b:a", "128k", take.raw]);
+      fs.rmSync(take.wav);
+      fs.writeFileSync(take.timing, JSON.stringify({ characters: [], character_start_times_seconds: [], character_end_times_seconds: [] }));
+      process.stdout.write(`${take.text}\n`);
+    }
+  }
+  return lines
+    .filter(({ take }) => take.text)
+    .map(({ line, take }) => {
+      tighten(take);
+      return { src: line.src, length: seconds(take.audio), mouth: mouthTrack(take) };
+    });
+};
+
 const record = async () => {
   fs.mkdirSync(OUT, { recursive: true });
   cost();
+  if (LOCAL) {
+    inscribe(recordLocal());
+    return;
+  }
   const headers = { "xi-api-key": "proxy-injected", "content-type": "application/json" };
   const list = await fetch(`${API}/voices`, { headers });
   if (!list.ok) {
@@ -229,8 +390,7 @@ const record = async () => {
   }
   const { voices } = await list.json();
   const lines = spoken(loadEpisode());
-  const jobs = lines.map(({ shot, line, voice }) => async () => {
-    const take = takeOf(shot, line, voice);
+  const jobs = lines.map(({ line, voice, take }) => async () => {
     if (!(fs.existsSync(take.raw) && fs.existsSync(take.timing))) {
       const found = voices.find((v) => v.name.startsWith(voice));
       if (!found) {
@@ -259,15 +419,7 @@ const record = async () => {
   // the account allows two requests at once, so the takes are made in turn
   const lengths = [];
   await jobs.reduce((chain, job) => chain.then(job).then((r) => lengths.push(r)), Promise.resolve());
-  // write each take's length and mouth track onto its line of the script
-  const source = fs.readFileSync(SCRIPT, "utf8").split("\n");
-  const offset = source.findIndex((l) => l.startsWith("export const "));
-  for (const { src, length, mouth } of lengths) {
-    const i = offset + src - 1;
-    source[i] = `${source[i].replace(/\s@\d+(\.\d+)?(~[0-9a-i]+)?$/, "")} @${length.toFixed(2)}~${mouth}`;
-  }
-  fs.writeFileSync(SCRIPT, source.join("\n"));
-  process.stdout.write(`${lengths.length} lines recorded\n`);
+  inscribe(lengths);
 };
 
 // Every sound the script can call with `SND: name`, as a prompt for the sound
@@ -359,14 +511,39 @@ const measure = (file, pre = "") => {
   return cache[key];
 };
 
+/**
+ * The takes the mix plays. With an engine named in VOICE_ENGINE, that engine's
+ * and no other. With none named, a line that only the offline engine has
+ * recorded plays that take, and a line both engines have recorded plays the
+ * one the script was timed to: the one as long as the length written on the line.
+ */
+const takesToPlay = (episode) => {
+  const mine = spoken(episode);
+  if (process.env.VOICE_ENGINE) {
+    return mine;
+  }
+  const theirs = spoken(episode, true);
+  return mine.map((own, i) => {
+    const other = theirs[i];
+    if (!(other.take.text && fs.existsSync(other.take.audio))) {
+      return own;
+    }
+    if (!fs.existsSync(own.take.audio)) {
+      return other;
+    }
+    const off = (item) => Math.abs(seconds(item.take.audio) - own.line.voice);
+    return own.line.voice && off(other) < off(own) ? other : own;
+  });
+};
+
 /** Every spoken line with its place in time and its take. */
 const spokenTimes = (episode) =>
-  spoken(episode).map(({ shot, line, voice }) => ({
+  takesToPlay(episode).map(({ shot, line, take }) => ({
     kind: line.kind,
     text: line.text,
     at: shot.start + line.start,
     length: line.voice ?? line.end - line.start,
-    take: takeOf(shot, line, voice),
+    take,
   }));
 
 /** Where each sound falls, read off the script's `SND:` lines: beds with their fades, and hits. */
