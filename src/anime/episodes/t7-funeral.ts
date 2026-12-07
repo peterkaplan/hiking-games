@@ -212,4 +212,5 @@ SFX: CREAK...
 
 > black | end | 2.4
 SND: quiet
+SND: knock +0.2
 `;
