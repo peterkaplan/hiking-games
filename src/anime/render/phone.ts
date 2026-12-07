@@ -149,17 +149,23 @@ const drawBubble = (ctx: Ctx2D, bubble: Bubble, x: number, y: number, age: numbe
   ctx.restore();
 };
 
+/** The handset never comes higher than this: in a close-up the eyes stay clear above it. */
+const TOP_MIN = 1010;
+
 /** The rows of a `SYSTEM:` message window, as a thread on a phone whose last bubble ends at `bottom`. */
 export const drawPhone = (ctx: Ctx2D, rows: string[], age: number, bottom: number) => {
   const from = rows.find((row) => FROM_RE.test(row));
   const when = rows.find((row) => TIME_RE.test(row.trim()));
   const name = from ? from.replace(FROM_RE, "").trim() : "Unknown number";
   const bubbles = rows.filter((row) => row !== from && row !== when).map((row) => bubbleOf(ctx, row));
-  let content = HEADER + 26;
+  let content = 0;
   for (const bubble of bubbles) {
     content += bubble.height + GAP;
   }
-  const top = bottom - content - 16;
+  // a long thread does not grow up over the face: the screen is so tall, and older texts scroll up off it
+  const room = Math.max(LINE_H * 2 + PAD_Y * 2 + GAP, bottom - 16 - TOP_MIN - HEADER - 26);
+  const shown = Math.min(content, room);
+  const top = bottom - shown - HEADER - 26 - 16;
   const x = CX - PHONE_W / 2;
   // no bounce: an overshoot would throw the handset up over the face behind it
   const rise = easeOutCubic(age / 0.3);
@@ -182,19 +188,35 @@ export const drawPhone = (ctx: Ctx2D, rows: string[], age: number, bottom: numbe
   ctx.fill();
   drawHeader(ctx, x, top, name, when ? when.trim() : "now");
   const left = x + BEZEL + 44;
-  let y = top + HEADER + 26;
+  const first = top + HEADER + 26;
+  // how far the thread has scrolled: each text that lands pushes the ones that no longer fit up under the header
+  let scroll = 0;
+  let filled = 0;
+  for (const [i, bubble] of bubbles.entries()) {
+    filled += bubble.height + GAP;
+    const lands = FIRST + i * EVERY;
+    if (age >= lands - TYPING && filled > room) {
+      scroll = Math.max(scroll, (filled - room) * easeOutCubic((age - lands + TYPING) / 0.25));
+    }
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + BEZEL, top + HEADER, PHONE_W - BEZEL * 2, shown + 26 + 10);
+  ctx.clip();
+  let y = first - scroll;
   for (const [i, bubble] of bubbles.entries()) {
     const lands = FIRST + i * EVERY;
     if (age >= lands) {
       drawBubble(ctx, bubble, left, y, age - lands);
-    } else if (age >= lands - TYPING) {
-      drawDots(ctx, left, y, age);
-      break;
     } else {
+      if (age >= lands - TYPING) {
+        drawDots(ctx, left, y, age);
+      }
       break;
     }
     y += bubble.height + GAP;
   }
+  ctx.restore();
   drawKeyboard(ctx, x, bottom + 34);
   ctx.restore();
 };
