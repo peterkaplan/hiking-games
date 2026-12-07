@@ -78,7 +78,6 @@ type Design = {
   bun?: { x: number; y: number; r: number };
   /** lines of age, drawn as structure */
   creases?: P[][];
-  glasses?: boolean;
   earring?: P;
   lip?: string;
 };
@@ -401,7 +400,6 @@ const COUNSEL: Design = {
     [[0.52, 0.6], [0.55, 0.74], [0.5, 0.88]],
     [[-0.5, 0.56], [-0.44, 0.74], [-0.42, 0.9]],
   ],
-  glasses: true,
 };
 
 const DESIGNS: Record<string, Design> = { lady: LADY, dowager: DOWAGER, counsel: COUNSEL };
@@ -908,7 +906,14 @@ export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: Char
     ctx.scale(spec.mouth === "flat" ? 1.9 : 1.35, 1);
     ctx.translate(-mx, -my);
   }
-  const mouthSpec = spec.mouth === "wavy" ? { ...spec, mouth: "frown" as const } : spec;
+  let mouthSpec = spec;
+  if (spec.mouth === "wavy") {
+    // a crying mouth on a drawn face trembles shut; it is not a squiggle
+    mouthSpec = { ...spec, mouth: "frown" };
+  } else if (spec.mouth === "grit") {
+    // and a cry of fury is an open mouth with the corners down, not a box of teeth
+    mouthSpec = { ...spec, mouth: "open", brow: Math.max(spec.brow, 0.6) };
+  }
   drawMouth(ctx, d.lip ? { ...look, skinLine: d.lip } : look, mouthSpec, mx, my, state);
   ctx.restore();
   ctx.restore();
@@ -920,7 +925,7 @@ export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: Char
   // brows read through whatever hair falls over them
   drawBrow(ctx, look, d, spec, 1, 0.4);
   drawBrow(ctx, look, d, spec, -1, 0.4);
-  if (d.glasses) {
+  if (look.extras.includes("glasses")) {
     drawGlasses(ctx, d);
   }
   ctx.restore();

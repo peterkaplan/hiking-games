@@ -1373,20 +1373,33 @@ const CROWD_CLOTH: [string, string][] = [
   ["#8a744a", "#645232"],
 ];
 
-/** A gasping bystander, built from the same rig as the cast. */
-const bystander = (seed: string): Look => {
+/** What mourners wear. */
+const MOURNING: [string, string][] = [
+  ["#2f2c3c", "#1d1b28"],
+  ["#3b3548", "#272230"],
+  ["#2e3546", "#1e2331"],
+  ["#42323e", "#2b2029"],
+];
+
+/** A gasping bystander, built from the same rig and the same drawn heads as the cast. */
+const bystander = (seed: string, mourning: boolean): Look => {
   const base = LOOK_TABLE.extra as Look;
   const hair = CROWD_HAIR[Math.floor(hash(`${seed}h`) * CROWD_HAIR.length)] ?? CROWD_HAIR[0];
-  const cloth = CROWD_CLOTH[Math.floor(hash(`${seed}c`) * CROWD_CLOTH.length)] ?? CROWD_CLOTH[0];
+  const wardrobe = mourning ? MOURNING : CROWD_CLOTH;
+  const cloth = wardrobe[Math.floor(hash(`${seed}c`) * wardrobe.length)] ?? wardrobe[0];
   const male = hash(`${seed}m`) > 0.55;
   const pick = hash(`${seed}s`);
   const style: Pick<Look, "back" | "bangs" | "sides"> = male
     ? { back: "short", bangs: pick > 0.5 ? "parted" : "messy", sides: "none" }
     : { back: pick > 0.5 ? "bob" : "long", bangs: pick > 0.25 ? "hime" : "swept", sides: "locks" };
+  const elder = hash(`${seed}e`) > 0.72;
+  const womans = elder ? "dowager" : "lady";
   return {
     ...base,
     ...style,
     male,
+    design: male ? "counsel" : womans,
+    extras: male && hash(`${seed}g`) > 0.6 ? ["glasses"] : [],
     age: male ? 0.8 : 0.4,
     hair: hair?.[0] ?? base.hair,
     hairShade: hair?.[1] ?? base.hairShade,
@@ -1421,7 +1434,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number) => {
           u: row.u,
           turn: x < W / 2 ? 0.4 : -0.4,
         },
-        bystander(seed),
+        bystander(seed, shot.location === "funeral" || shot.location === "coffin"),
         { time, talking: false, spec, silhouette: false, seed }
       );
     }
