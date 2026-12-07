@@ -418,6 +418,14 @@ const lookFor = (episode: Episode, id: string): Look => {
   return styleLook(LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look));
 };
 
+/** What the set does to the scene in a printed style: night under `dark`, a flash of red on a blow. */
+const moodOf = (shot: Shot): Mood => {
+  if (shot.fx.includes("dark") || shot.location === "coffin" || shot.location === "black") {
+    return "night";
+  }
+  return shot.fx.includes("impact") ? "hot" : "day";
+};
+
 /**
  * Put a treated figure layer on the picture. Printed figures are cut out of
  * the tone behind them with a band of bare paper. Expects an identity transform.
@@ -448,7 +456,7 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   lctx.clearRect(0, 0, layer.width, layer.height);
   lctx.setTransform(ctx.getTransform());
   drawCrowd(lctx, shot, time);
-  treatFigure(layer, time);
+  treatFigure(layer, time, moodOf(shot));
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   stamp(ctx, layer);
@@ -555,7 +563,7 @@ const drawCast = (
     }
     lctx.globalCompositeOperation = "source-over";
     if (!(cel || silhouette)) {
-      treatFigure(layer, time);
+      treatFigure(layer, time, moodOf(shot));
     }
     if (cel && !(silhouette || armsOnly)) {
       const side = place.turn < 0 ? -1 : 1;
@@ -701,14 +709,6 @@ const drawOverlays = (
     ctx.fillRect(0, 0, W, H);
     drawVignette(ctx, 0.75);
   }
-};
-
-/** What the set does to the scene in a printed style: night under `dark`, a flash of red on a blow. */
-const moodOf = (shot: Shot): Mood => {
-  if (shot.fx.includes("dark") || shot.location === "coffin" || shot.location === "black") {
-    return "night";
-  }
-  return shot.fx.includes("impact") ? "hot" : "day";
 };
 
 const focusColor = (style: string, dark: boolean) => {

@@ -14,7 +14,7 @@ const REST: ArmPose = { upper: 0.12, lower: 0.05, short: 1 };
 
 /** When a slap lands, in seconds after the arm starts up, and where the arm ends. */
 export const SWING_AT = 0.36;
-const SWUNG: ArmPose = { upper: (62 * Math.PI) / 180, lower: (104 * Math.PI) / 180, short: 1 };
+const SWUNG: ArmPose = { upper: (98 * Math.PI) / 180, lower: (122 * Math.PI) / 180, short: 1 };
 
 const mixArm = (a: ArmPose, b: ArmPose, k: number): ArmPose => ({
   upper: lerp(a.upper, b.upper, k),

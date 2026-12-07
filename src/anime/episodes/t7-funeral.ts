@@ -53,6 +53,7 @@ EPISODE: 1
 HANDLE: @notinthecoffin
 HOOKLINE: My dead husband texted me. At his own FUNERAL
 NEXT: It burns NOW, not at noon. WHO is in the coffin?
+STYLE: print
 
 CAST rin = Rin, widow
 CAST madam = Madam Vale, matriarch

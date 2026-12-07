@@ -42,10 +42,17 @@ const INDIGO: Rgb = [30, 22, 62];
 const CREAM: Rgb = [250, 240, 226];
 /** each plate runs from its deepest ink to its bare light */
 const PLATES: Record<Mood, [Rgb, Rgb]> = {
-  day: [[118, 53, 70], CREAM],
-  night: [[22, 16, 48], [136, 112, 186]],
-  hot: [[150, 20, 48], [255, 222, 206]],
+  day: [[74, 22, 52], [236, 164, 160]],
+  night: [[16, 12, 40], [112, 92, 176]],
+  hot: [[120, 8, 34], [255, 132, 120]],
 };
+/** the light tone a figure's shadows take from the set around it */
+const BOUNCE: Record<Mood, Rgb> = {
+  day: [232, 188, 186],
+  night: [186, 172, 224],
+  hot: [250, 176, 164],
+};
+const MID: Rgb = [112, 96, 150];
 
 /** Tone for each of the 256 lumas: below 0 is solid ink, above 255 bare paper. */
 const curve = (points: [number, number][]) => {
@@ -212,16 +219,17 @@ const inkPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
 };
 
 /**
- * A two-colour print. The set is one ink, continuous from cream to rose, so
- * it reads as a single plate; figures are indigo through the dot screen with
- * their lights left as cream.
+ * A poster print. The set is one ink, deep to light, in the colour of the
+ * scene's mood; figures are indigo and cream with two flat tones between, the
+ * lighter one borrowed from the set so the people stand in its light.
  */
 const printPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
   const { width, height } = ctx.canvas;
-  const { dots, grain } = screensFor(width, height);
+  const { grain } = screensFor(width, height);
   const img = ctx.getImageData(0, 0, width, height);
   const d = img.data;
   const [deep, bare] = PLATES[mood];
+  const bounce = BOUNCE[mood];
   let p = 0;
   for (let i = 0; i < d.length; i += 4) {
     const a = d[i + 3] ?? 0;
@@ -243,10 +251,25 @@ const printPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
         d[i + 1] = SPOT[1];
         d[i + 2] = SPOT[2];
       } else {
-        const k = coverage(FIGURE[l] ?? 0, dots[p] ?? 128);
-        d[i] = INDIGO[0] + (CREAM[0] - INDIGO[0]) * k;
-        d[i + 1] = INDIGO[1] + (CREAM[1] - INDIGO[1]) * k;
-        d[i + 2] = INDIGO[2] + (CREAM[2] - INDIGO[2]) * k;
+        // three flat inks and the paper: no screen, so nothing turns to mush on a small phone
+        const tone = Math.min(1, Math.max(0, (FIGURE[l] ?? 0) / 255));
+        const dry = tone > 0.08 && tone < 0.92 ? (((grain[p] ?? 128) - 128) / 255) * 0.07 : 0;
+        const k = tone + dry;
+        let from = INDIGO;
+        let to = MID;
+        let t = k / 0.5;
+        if (k >= 0.8) {
+          from = bounce;
+          to = CREAM;
+          t = (k - 0.8) / 0.2;
+        } else if (k >= 0.5) {
+          from = MID;
+          to = bounce;
+          t = (k - 0.5) / 0.3;
+        }
+        d[i] = from[0] + (to[0] - from[0]) * t;
+        d[i + 1] = from[1] + (to[1] - from[1]) * t;
+        d[i + 2] = from[2] + (to[2] - from[2]) * t;
       }
     }
     p += 1;
@@ -313,7 +336,7 @@ export const treatPlate = (ctx: Ctx2D, mood: Mood) => {
 };
 
 /** Treat one figure on its own layer. `time` picks which of the hand's three wobbles this drawing gets. */
-export const treatFigure = (layer: HTMLCanvasElement, time: number) => {
+export const treatFigure = (layer: HTMLCanvasElement, time: number, mood: Mood) => {
   const lctx = layer.getContext("2d");
   if (!lctx) {
     return;
@@ -321,9 +344,9 @@ export const treatFigure = (layer: HTMLCanvasElement, time: number) => {
   lctx.save();
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   if (current === "ink") {
-    inkPass(lctx, "figure", "day");
+    inkPass(lctx, "figure", mood);
   } else if (current === "print") {
-    printPass(lctx, "figure", "day");
+    printPass(lctx, "figure", mood);
   } else if (current === "wash") {
     washPass(lctx, "figure", Math.floor(time * 6));
   }
@@ -374,14 +397,14 @@ export const styleLook = (look: Look): Look => {
   if (darkHair) {
     hairSet = { hair: "#000000", hairShade: "#000000", hairLight: "#ffffff", hairLine: "#000000" };
   } else if (paleHair) {
-    hairSet = { hair: "#ffffff", hairShade: "#cfcfcf", hairLight: "#ffffff", hairLine: "#000000" };
+    hairSet = { hair: "#e2e2e2", hairShade: "#a8a8a8", hairLight: "#ffffff", hairLine: "#000000" };
   }
   const cloth = lumaOf(look.cloth);
   const out: Look = {
     ...look,
     ...hairSet,
     skin: "#ffffff",
-    skinShade: "#d6d6d6",
+    skinShade: "#cdcdcd",
     skinLine: "#000000",
     eye: grey(Math.min(120, lumaOf(look.eye) * 0.8)),
     eyeDark: "#000000",

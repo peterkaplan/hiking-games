@@ -198,8 +198,8 @@ const DOWAGER: Design = {
   far: [0.55, 0.0],
   farScale: 0.8,
   eye: {
-    a: 0.205,
-    b: 0.13,
+    a: 0.225,
+    b: 0.158,
     tilt: -0.3,
     upper: [[-1, 0.26], [-0.6, -0.4], [-0.05, -0.7], [0.55, -0.64], [1, -0.06]],
     lower: [[0.95, 0.1], [0.5, 0.56], [-0.12, 0.64], [-0.72, 0.5]],
@@ -288,10 +288,8 @@ const DOWAGER: Design = {
   creases: [
     // the fold from the nose past the corner of the mouth
     [[0.08, 0.5], [-0.02, 0.66], [0.0, 0.84]],
-    [[0.5, 0.56], [0.54, 0.68], [0.5, 0.8]],
-    // under each eye
-    [[-0.48, 0.2], [-0.32, 0.25], [-0.16, 0.2]],
-    [[0.46, 0.2], [0.58, 0.24], [0.7, 0.18]],
+    // under the near eye: one line ages a face, five make a mask
+    [[-0.5, 0.25], [-0.32, 0.3], [-0.14, 0.25]],
   ],
   earring: [-0.85, 0.57],
   lip: "#8e3a4e",
@@ -916,7 +914,9 @@ export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: Char
     // and a cry of fury is an open mouth with the corners down, not a box of teeth
     mouthSpec = { ...spec, mouth: "open", brow: Math.max(spec.brow, 0.6) };
   }
-  drawMouth(ctx, d.lip ? { ...look, skinLine: d.lip } : look, mouthSpec, mx, my, state);
+  // in print a painted mouth is the one place the red ink goes
+  const lip = printing() ? "#e02c4a" : d.lip;
+  drawMouth(ctx, d.lip && lip ? { ...look, skinLine: lip } : look, mouthSpec, mx, my, state);
   ctx.restore();
   ctx.restore();
   if (spec.tears) {

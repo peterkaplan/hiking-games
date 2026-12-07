@@ -115,57 +115,120 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
 /** Which hand each arm makes: [lead, rear]. */
 export const handsFor = (pose: string): [HandKind, HandKind] => HAND_OF[pose] ?? ["relaxed", "relaxed"];
 
-const drawHandShape = (ctx: Ctx2D, kind: HandKind, fill: string, line: string) => {
-  const piece = (pts: P[], shade = 0.06) => cel(ctx, pts, { fill, line, shade, weight: 1.4 });
-  const palm = (reach: number) =>
-    piece(
-      smooth(
-        [
-          [-0.06, -0.2],
-          [0.28, -0.28],
-          [reach, -0.27],
-          [reach + 0.07, 0],
-          [reach, 0.25],
-          [0.28, 0.29],
-          [-0.06, 0.2],
-        ],
-        6
-      )
-    );
-  if (kind === "open") {
-    // back of an open hand: four separate fingers fanned from the knuckles, thumb out to the side
-    const fingers: [number, number, number][] = [
-      [0.2, 0.22, 0.34],
-      [0.07, 0.07, 0.46],
-      [-0.07, -0.06, 0.5],
-      [-0.2, -0.2, 0.42],
-    ];
-    piece(capsule(0.16, 0.2, 0.95, 0.42, 0.105, 0.07));
-    for (const [y, ang, len] of fingers) {
-      piece(capsule(0.46, y, ang, len, 0.072, 0.052));
-    }
-    palm(0.5);
-    return;
+/** One hand, one outline. x runs from the wrist to the fingertips, the thumb is on +y. */
+const HAND_SHAPES: Record<Exclude<HandKind, "none">, { outline: P[]; folds: P[][] }> = {
+  // hanging loose, seen from the side: the fingers curl under as one soft mass, the thumb rests against them
+  relaxed: {
+    outline: [
+      [-0.06, -0.17],
+      [0.22, -0.22],
+      [0.46, -0.21],
+      [0.66, -0.15],
+      [0.79, -0.04],
+      [0.78, 0.08],
+      [0.66, 0.15],
+      [0.5, 0.13],
+      [0.4, 0.19],
+      [0.3, 0.25],
+      [0.16, 0.23],
+      [-0.06, 0.17],
+    ],
+    folds: [
+      [[0.5, -0.05], [0.64, -0.01], [0.72, 0.06]],
+      [[0.46, 0.04], [0.56, 0.08], [0.62, 0.13]],
+      [[0.2, 0.12], [0.32, 0.12], [0.4, 0.18]],
+    ],
+  },
+  // flat and extended: fingers together with stepped tips, the thumb standing off
+  open: {
+    outline: [
+      [-0.06, -0.19],
+      [0.24, -0.25],
+      [0.52, -0.25],
+      [0.76, -0.24],
+      [0.84, -0.2],
+      [0.87, -0.14],
+      [0.95, -0.11],
+      [0.99, -0.04],
+      [1.01, 0.02],
+      [0.98, 0.08],
+      [0.93, 0.11],
+      [0.88, 0.17],
+      [0.6, 0.19],
+      [0.5, 0.21],
+      [0.53, 0.33],
+      [0.46, 0.42],
+      [0.36, 0.38],
+      [0.29, 0.27],
+      [0.1, 0.24],
+      [-0.06, 0.19],
+    ],
+    folds: [
+      [[0.54, -0.13], [0.84, -0.14]],
+      [[0.54, -0.02], [0.93, -0.03]],
+      [[0.54, 0.09], [0.9, 0.09]],
+    ],
+  },
+  // closed: a block of knuckles with the thumb folded across the front
+  fist: {
+    outline: [
+      [-0.06, -0.19],
+      [0.2, -0.25],
+      [0.44, -0.24],
+      [0.58, -0.14],
+      [0.61, 0.04],
+      [0.56, 0.2],
+      [0.38, 0.27],
+      [0.12, 0.24],
+      [-0.06, 0.19],
+    ],
+    folds: [
+      [[0.46, -0.12], [0.56, -0.09]],
+      [[0.47, 0.0], [0.58, 0.02]],
+      [[0.45, 0.11], [0.55, 0.13]],
+      [[0.2, 0.14], [0.36, 0.1], [0.46, 0.17]],
+    ],
+  },
+  // a fist with the first finger out
+  point: {
+    outline: [
+      [-0.06, -0.19],
+      [0.2, -0.25],
+      [0.46, -0.25],
+      [0.8, -0.24],
+      [1.06, -0.21],
+      [1.1, -0.15],
+      [1.05, -0.1],
+      [0.62, -0.08],
+      [0.61, 0.04],
+      [0.56, 0.2],
+      [0.38, 0.27],
+      [0.12, 0.24],
+      [-0.06, 0.19],
+    ],
+    folds: [
+      [[0.47, 0.0], [0.58, 0.02]],
+      [[0.45, 0.11], [0.55, 0.13]],
+      [[0.2, 0.14], [0.36, 0.1], [0.46, 0.17]],
+    ],
+  },
+};
+
+const drawHandShape = (ctx: Ctx2D, kind: Exclude<HandKind, "none">, fill: string, line: string) => {
+  const shape = HAND_SHAPES[kind];
+  cel(ctx, smooth(shape.outline, 6), { fill, line, shade: 0.06, weight: 1.4 });
+  // the few lines a drawn hand needs: where the fingers part, where the thumb lies
+  ctx.save();
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 0.02;
+  ctx.lineCap = "round";
+  ctx.globalAlpha = 0.75;
+  for (const fold of shape.folds) {
+    ctx.beginPath();
+    trace(ctx, smooth(fold, 5));
+    ctx.stroke();
   }
-  if (kind === "relaxed") {
-    // seen from the side: the fingers hang in a loose stagger, each one its own shape
-    piece(capsule(0.4, 0.15, 0.42, 0.3, 0.075, 0.055));
-    piece(capsule(0.44, 0.06, 0.3, 0.4, 0.08, 0.055));
-    piece(capsule(0.46, -0.04, 0.2, 0.47, 0.082, 0.056));
-    piece(capsule(0.46, -0.15, 0.1, 0.5, 0.085, 0.058));
-    palm(0.5);
-    piece(capsule(0.1, 0.13, 0.6, 0.36, 0.1, 0.068));
-    return;
-  }
-  // a fist: four knuckles along the front, the thumb folded across them
-  if (kind === "point") {
-    piece(capsule(0.5, -0.2, -0.03, 0.66, 0.082, 0.058));
-  }
-  for (const [k, y] of [0.17, 0.05, -0.07, -0.19].entries()) {
-    piece(capsule(0.46, y, 0.02 * (1 - k), kind === "point" && k === 3 ? 0 : 0.22, 0.08, 0.074));
-  }
-  palm(0.5);
-  piece(capsule(0.22, 0.2, -0.06, 0.4, 0.095, 0.08));
+  ctx.restore();
 };
 
 const drawHand = (ctx: Ctx2D, arm: Arm, side: number, kind: HandKind, size: number, fill: string, line: string) => {
@@ -308,7 +371,9 @@ const armArt = (arm: Arm, side: number, w: number, s: Sleeve): ArmArt => {
   const upperMid = mid(sh, el, 0.45);
   const foreMid = mid(el, ha, 0.36);
   // widest at the deltoid, narrow at the elbow, a swell below it, then down to the wrist
-  const upper = tube([sh, upperMid, el], [w * k * 1.28, w * k * 1.1, w * k * 0.82], true, true);
+  // a tailored sleeve hangs from the shoulder seam: no ball of cloth standing above it
+  const cap = s.kind === "long" ? 1.06 : 1.28;
+  const upper = tube([sh, upperMid, el], [w * k * cap, w * k * 1.04, w * k * 0.82], true, true);
   let foreW = [w * 0.8, w * 0.84, w * 0.5];
   if (s.kind === "long") {
     foreW = [w * k * 0.82, w * k * 0.88, w * k * 0.6];
