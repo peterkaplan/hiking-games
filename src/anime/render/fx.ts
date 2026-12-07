@@ -1,6 +1,7 @@
 import { H, W } from "../engine/layout";
 import type { Shot } from "../engine/types";
 import { clamp, hash, rng, TAU } from "../engine/util";
+import { printing } from "./style";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -215,7 +216,9 @@ export const drawTransitions = (ctx: Ctx2D, shot: Shot, localT: number) => {
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = "multiply";
-      ctx.fillStyle = localT < 0.05 ? "#ffd84a" : "#ff6a4a";
+      // a printed page has one hot ink: the negative goes under the spot red, never yellow
+      const flare = localT < 0.05 ? "#ffd84a" : "#ff6a4a";
+      ctx.fillStyle = printing() ? "#ff3c5a" : flare;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
       drawFocusLines(ctx, W / 2, H * 0.46, shot.index, localT * 40, "#0a0612");
