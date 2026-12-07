@@ -28,7 +28,7 @@ SERA: On what grounds? @1.15
 TAG: Lilia. The girl on his arm.
 CEDRIC: You tormented Lilia. She told me everything. @2.59
 
-> ballroom | CU sera(angry, left) | zoom-in | 2.2
+> ballroom | CU sera(angry, left) | snap-zoom | 2.2
 SERA: That is a LIE. @1.20
 
 ## DOWN
@@ -68,7 +68,7 @@ SERA: Then it is over. Goodbye, Your Highness. @2.74
 > ballroom | MS cedric(shock) + lilia(shock) | shake | 2.0
 CEDRIC: ...what? @1.07
 
-> ballroom | WS crowd(shock) | pan-right | 2.2
+> ballroom | WS crowd(shock) | pan-right, shake | 2.2
 CROWD: She is just... LEAVING? @1.67
 
 > doors | MS sera(smirk, right) | zoom-in

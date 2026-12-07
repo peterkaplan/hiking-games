@@ -213,7 +213,8 @@ const timeShot = (shot: Shot) => {
       // a voiced line lasts as long as its recording, plus a breath
       cursor += line.voice ? Math.max(line.voice + 0.3, readTime(line.text) * 0.8) : readTime(line.text);
       line.end = cursor;
-      needed = Math.max(needed, cursor + 0.2);
+      // the cut can come right on the heels of a recorded line
+      needed = Math.max(needed, line.voice ? line.start + line.voice + 0.18 : cursor + 0.2);
     } else if (line.kind === "big" || line.kind === "sfx") {
       line.start = Math.max(0, cursor - 0.1);
       line.end = line.start + POP_TIME;
