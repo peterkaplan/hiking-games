@@ -21,7 +21,7 @@ const OUT = path.join(root, "out/voice");
 const API = "https://api.elevenlabs.io/v1";
 
 // casting: speaker id (or line kind) to an ElevenLabs voice name
-const CASTING = { sera: "Lily", cedric: "Liam", kael: "Brian", lilia: "Jessica", mika: "Jessica", narr: "Alice", crowd: "Laura" };
+const CASTING = { sera: "Lily", cedric: "Charlie", kael: "Brian", lilia: "Jessica", mika: "Jessica", narr: "Alice", crowd: "Laura" };
 
 const loadEpisode = () => {
   const built = esbuild.buildSync({
@@ -63,7 +63,7 @@ const MOOD = {
   happy: "bright, cheerful",
   tired: "exhausted",
 };
-const MANNER = { kael: "deep, slow, amused", cedric: "haughty young prince", crowd: "scandalised whisper" };
+const MANNER = { kael: "deep, slow, amused", crowd: "scandalised whisper" };
 
 const direction = (shot, line) => {
   if (line.kind === "narr") {
@@ -127,19 +127,19 @@ const tighten = (take) => {
       f += 1;
     }
   }
-  // join passages a short gap apart, then leave a breath of 0.1s on each side
-  const BREATH = 0.1;
+  // a natural pause stays as spoken; a longer one is cut down to a breath of 0.35s
+  const BREATH = 0.175;
   const joined = [];
   for (const [from, to] of keep) {
     const last = joined.at(-1);
-    if (last && from - last[1] <= 0.3) {
+    if (last && from - last[1] <= 0.45) {
       last[1] = to;
     } else {
       joined.push([from, to]);
     }
   }
   const total = loud.length / TRACK_HZ;
-  const parts = joined.map(([from, to]) => [Math.max(0, from - BREATH), Math.min(total, to + BREATH)]);
+  const parts = joined.map(([from, to], i) => [Math.max(0, from - (i === 0 ? 0.06 : BREATH)), Math.min(total, to + (i === joined.length - 1 ? 0.12 : BREATH))]);
   const moved = (t) => {
     let out = 0;
     for (const [from, to] of parts) {
