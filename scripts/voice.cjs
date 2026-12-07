@@ -4,7 +4,8 @@
  *
  *   NODE_USE_ENV_PROXY=1 node scripts/voice.cjs record   make the takes, write each line's length into the script
  *   NODE_USE_ENV_PROXY=1 node scripts/voice.cjs sounds   make the sound effects and music cues
- *   node scripts/voice.cjs mix                           after `npm run render`: out/ep01-voiced.mp4
+ *   node scripts/voice.cjs mix                           after `npm run render`: out/ep01-mix.m4a, out/ep01-voiced.mp4
+ *   node scripts/voice.cjs report                        check the mix: speech over music line by line, loudness, peaks, gaps
  *
  * Takes are cached in out/voice/ by voice and text, so a re-run only records
  * what changed. The API key comes from the environment's network secret.
@@ -242,16 +243,17 @@ const record = async () => {
 };
 
 // Every sound the script can call with `SND: name`, as a prompt for the sound
-// generator. A bed plays on until the next bed or `SND: quiet`; anything else
-// is a single hit. Beds are placed by average level and hits by peak, in dB
-// (the voices average about -21).
+// generator. A bed (music or ambience) plays on until the next bed or
+// `SND: quiet`, and ducks under speech; anything else is a single hit.
+// `level` is a bed's loudness in the gaps between lines, in LUFS before the
+// master (speech sits at -18); `peak` is a hit's peak in dBFS.
 const SOUNDS = {
-  choir: { text: "Solemn cathedral choir humming softly over a low organ drone, reverent and slow, wordless", seconds: 20, level: -31, bed: true },
-  heartbeat: { text: "Slow tense heartbeat thumping, close and muffled", seconds: 10, level: -26, bed: true },
-  monitor: { text: "Hospital heart monitor beeping steadily in a quiet ward at night", seconds: 8, level: -29, bed: true },
-  drums: { text: "Urgent fast taiko drums and driving strings, tense anime action music, instrumental", seconds: 14, level: -26, bed: true },
-  miracle: { text: "Soaring angelic choir and warm orchestral strings swelling in triumph, bright emotional anime music", seconds: 16, level: -24, bed: true },
-  dread: { text: "Low ominous sustained string drone, dark cinematic tension, instrumental", seconds: 8, level: -28, bed: true },
+  choir: { text: "Solemn cathedral choir humming softly over a low organ drone, reverent and slow, wordless", seconds: 20, level: -26, bed: true },
+  heartbeat: { text: "Slow tense heartbeat thumping, close and muffled", seconds: 10, level: -23, bed: true },
+  monitor: { text: "Hospital heart monitor beeping steadily in a quiet ward at night", seconds: 8, level: -26, bed: true },
+  drums: { text: "Urgent fast taiko drums and driving strings, tense anime action music, instrumental", seconds: 14, level: -21, bed: true },
+  miracle: { text: "Soaring angelic choir and warm orchestral strings swelling in triumph, bright emotional anime music", seconds: 16, level: -20, bed: true },
+  dread: { text: "Low ominous sustained string drone, dark cinematic tension, instrumental", seconds: 8, level: -24, bed: true },
   bell: { text: "A single deep cathedral bell toll with a long echo", seconds: 4, peak: -7 },
   flatline: { text: "Hospital heart monitor flatline, one long continuous tone", seconds: 3, peak: -10 },
   gasp: { text: "A young woman gasps awake sharply", seconds: 1.5, peak: -6 },
@@ -263,45 +265,6 @@ const SOUNDS = {
 };
 
 const soundPath = (name) => path.join(root, "out/sound", `${name}.mp3`);
-
-/** Where each sound falls, read off the script's `SND:` lines. */
-const cueSheet = (episode) => {
-  const cues = [];
-  let bed = null;
-  const closeBed = (at) => {
-    if (bed) {
-      cues.push({ ...bed, length: at - bed.at + 0.5 });
-      bed = null;
-    }
-  };
-  for (const shot of episode.shots) {
-    for (const line of shot.lines.filter((l) => l.kind === "snd")) {
-      const name = line.text.trim().toLowerCase();
-      const at = shot.start + line.start;
-      if (name === "quiet") {
-        closeBed(at);
-      } else if (!SOUNDS[name]) {
-        process.stderr.write(`No sound called "${name}"\n`);
-      } else if (SOUNDS[name].bed) {
-        closeBed(at);
-        bed = { name, at };
-      } else {
-        cues.push({ name, at });
-      }
-    }
-  }
-  closeBed(episode.duration);
-  return cues;
-};
-
-/** Gain in dB that brings a sound to its place in the mix: beds by average level, hits by peak. */
-const gainFor = (name) => {
-  const spec = SOUNDS[name];
-  const log = spawnSync("ffmpeg", ["-i", soundPath(name), "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr;
-  const read = (key) => Number(new RegExp(`${key}: (-?[0-9.]+)`).exec(log)?.[1] ?? 0);
-  return spec.peak === undefined ? spec.level - read("mean_volume") : spec.peak - read("max_volume");
-};
-
 
 const sounds = async () => {
   fs.mkdirSync(path.join(root, "out/sound"), { recursive: true });
@@ -323,45 +286,404 @@ const sounds = async () => {
   await jobs.reduce((chain, job) => chain.then(job), Promise.resolve());
 };
 
-const mix = () => {
-  const episode = loadEpisode();
-  const inputs = [];
-  const filters = [];
-  const labels = [];
-  const lay = (file, at, chain) => {
-    const i = labels.length;
-    inputs.push("-i", file);
-    filters.push(`[${i}:a]aresample=44100,aformat=channel_layouts=stereo${chain},adelay=${Math.max(0, Math.round(at * 1000))}:all=1[a${i}]`);
-    labels.push(`[a${i}]`);
-  };
-  for (const { shot, line, voice } of spoken(episode)) {
-    // inner voice sits a little back, with a touch of room on it
-    lay(takeOf(shot, line, voice).audio, shot.start + line.start, line.kind === "think" ? ",volume=0.85,aecho=0.8:0.5:60:0.25" : "");
-  }
-  for (const cue of cueSheet(episode)) {
-    const spec = SOUNDS[cue.name];
-    if (!fs.existsSync(soundPath(cue.name))) {
-      continue;
+// ---------------------------------------------------------------- the mix
+//
+// Three stems, each written to out/mix/ so every stage can be measured:
+//   voices   every take levelled to the same loudness, thoughts a touch under
+//   beds     music and ambience, crossfaded, then ducked wherever a voice sounds
+//   hits     single sounds, held under any line they land on
+// The sum is mastered to -14 LUFS with a true peak under -1 dB.
+
+const MIX = path.join(root, "out/mix");
+const RATE = 48000;
+/** Loudness of every spoken take before the master, in LUFS. */
+const SPEECH = -18;
+/** The inner voice sits this far under speech: back a step, never buried. */
+const THOUGHT = -2;
+/** A hit that lands on a line is held this far under it. */
+const HIT_UNDER = 5;
+const MASTER = { lufs: -14, peak: -3 };
+/** The report's gates: speech over the beds, and over the hits, while a line plays. */
+const GATE = { bed: 10, hit: 3, gap: 1.5 };
+
+const ff = (args, options = {}) => execFileSync("ffmpeg", ["-y", "-v", "error", ...args], { stdio: ["ignore", "inherit", "inherit"], ...options });
+const lin = (db) => 10 ** (db / 20);
+
+/** Integrated loudness (LUFS) and true peak (dBFS) of a file after an optional filter chain. Cached. */
+const measure = (file, pre = "") => {
+  const cacheFile = path.join(MIX, "levels.json");
+  const cache = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, "utf8")) : {};
+  const stat = fs.statSync(file);
+  const key = `${path.relative(root, file)}|${stat.size}|${Math.round(stat.mtimeMs)}|${pre}`;
+  if (!cache[key]) {
+    const log = spawnSync("ffmpeg", ["-hide_banner", "-i", file, "-af", `${pre}ebur128=peak=true`, "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const summary = log.slice(log.lastIndexOf("Summary:"));
+    let loud = Number(/I:\s+(-?[0-9.]+) LUFS/.exec(summary)?.[1] ?? -70);
+    const peak = Number(/Peak:\s+(-?[0-9.]+) dBFS/.exec(summary)?.[1] ?? 0);
+    if (!(loud > -60)) {
+      // too short for a gated measurement: fall back on plain average level
+      const plain = spawnSync("ffmpeg", ["-hide_banner", "-i", file, "-af", `${pre}volumedetect`, "-f", "null", "-"], { encoding: "utf8" }).stderr;
+      loud = Number(/mean_volume: (-?[0-9.]+)/.exec(plain)?.[1] ?? -30);
     }
-    // a bed loops for as long as it is wanted and fades at both ends; a hit plays once
-    const length = spec.bed ? cue.length : Math.min(cue.length ?? spec.seconds, spec.seconds);
-    const fade = Math.min(0.6, length / 3);
-    const loop = spec.bed ? ",aloop=loop=-1:size=2000000000" : "";
-    const fadeIn = spec.bed ? `,afade=t=in:st=0:d=${Math.min(0.4, fade).toFixed(2)}` : "";
-    lay(soundPath(cue.name), cue.at, `${loop},atrim=0:${length.toFixed(2)}${fadeIn},afade=t=out:st=${(length - fade).toFixed(2)}:d=${fade.toFixed(2)},volume=${gainFor(cue.name).toFixed(1)}dB`);
+    cache[key] = { loud, peak };
+    fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 1));
   }
-  const video = path.join(root, "out/ep01-final.mp4");
-  const out = path.join(root, "out/ep01-voiced.mp4");
-  const mixed = `${labels.join("")}amix=inputs=${labels.length}:normalize=0,alimiter=limit=0.95,apad[aout]`;
-  execFileSync(
-    "ffmpeg",
-    ["-y", "-loglevel", "error", ...inputs, "-i", video, "-filter_complex", `${filters.join(";")};${mixed}`, "-map", `${labels.length}:v`, "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out],
-    { stdio: "inherit" }
-  );
-  process.stdout.write(`${out}\n`);
+  return cache[key];
 };
 
-const STEPS = { mix: () => Promise.resolve().then(mix), sounds, record };
+/** Every spoken line with its place in time and its take. */
+const spokenTimes = (episode) =>
+  spoken(episode).map(({ shot, line, voice }) => ({
+    kind: line.kind,
+    text: line.text,
+    at: shot.start + line.start,
+    length: line.voice ?? line.end - line.start,
+    take: takeOf(shot, line, voice),
+  }));
+
+/** Where each sound falls, read off the script's `SND:` lines: beds with their fades, and hits. */
+const cueSheet = (episode) => {
+  const marks = [];
+  for (const shot of episode.shots) {
+    for (const line of shot.lines.filter((l) => l.kind === "snd")) {
+      const name = line.text.trim().toLowerCase();
+      if (name !== "quiet" && !SOUNDS[name]) {
+        process.stderr.write(`No sound called "${name}"\n`);
+      } else {
+        marks.push({ name, at: shot.start + line.start });
+      }
+    }
+  }
+  const hits = marks.filter((m) => m.name !== "quiet" && !SOUNDS[m.name].bed);
+  const turns = marks.filter((m) => m.name === "quiet" || SOUNDS[m.name].bed);
+  const beds = [];
+  for (const [i, turn] of turns.entries()) {
+    if (turn.name === "quiet") {
+      continue;
+    }
+    const prev = turns[i - 1];
+    const next = turns[i + 1];
+    const end = next ? next.at : episode.duration;
+    const cross = Math.min(1, Math.max(0.2, (end - turn.at) / 2));
+    // into another bed: a crossfade; into quiet: a 0.6s fade; at the end: out with the picture
+    let fadeOut = 0.6;
+    let tail = 0.6;
+    if (!next) {
+      fadeOut = Math.min(1, end - turn.at);
+      tail = 0;
+    } else if (next.name !== "quiet") {
+      fadeOut = 1;
+      tail = 1;
+    }
+    const fromBed = prev && prev.name !== "quiet" && Math.abs(prev.at - turn.at) > 0.01;
+    beds.push({ name: turn.name, at: turn.at, end, fadeIn: fromBed ? cross : Math.min(0.4, cross), fadeOut, tail });
+  }
+  return { beds: beds.filter((bed) => bed.end - bed.at > 0.05), hits };
+};
+
+/**
+ * A bed as a seamless loop. Generated music fades in and dies away at the end
+ * of its clip, so looping the whole clip drops the music out every few
+ * seconds: only the sounding body is kept, and its tail is crossfaded into
+ * its head so that repeating it has no seam.
+ */
+const loopOf = (name) => {
+  const source = soundPath(name);
+  const loop = path.join(MIX, `bed-${name}.wav`);
+  if (!fs.existsSync(loop) || fs.statSync(loop).mtimeMs < fs.statSync(source).mtimeMs) {
+    const HZ = 4;
+    const levels = powerOf(source, HZ).map(toDb);
+    const usual = [...levels].sort((x, y) => x - y)[Math.floor(levels.length * 0.75)] ?? -30;
+    const sounding = levels.map((level) => level >= usual - 10);
+    const from = Math.max(0, sounding.indexOf(true)) / HZ;
+    const to = Math.min(seconds(source), (sounding.lastIndexOf(true) + 1) / HZ);
+    const x = Math.min(1, (to - from) / 6);
+    const cut = (start, end) => `atrim=${start.toFixed(3)}:${end.toFixed(3)},asetpts=N/SR/TB`;
+    ff([
+      "-i", source, "-filter_complex",
+      `[0:a]aresample=${RATE},aformat=channel_layouts=stereo,asplit=3[a][b][c];[a]${cut(from + x, to - x)}[body];[b]${cut(to - x, to)}[tail];[c]${cut(from, from + x)}[head];[tail][head]acrossfade=d=${x.toFixed(3)}:c1=qsin:c2=qsin[seam];[body][seam]concat=n=2:v=0:a=1[out]`,
+      "-map", "[out]", "-c:a", "pcm_f32le", loop,
+    ]);
+  }
+  return loop;
+};
+
+const stem = (name) => path.join(MIX, `${name}.wav`);
+
+/** Lay a list of { input args, filter chain, start time } down as one stem of the episode's length. */
+const writeStem = (name, parts, duration) => {
+  if (parts.length === 0) {
+    ff(["-f", "lavfi", "-i", `anullsrc=r=${RATE}:cl=stereo`, "-t", duration.toFixed(3), "-c:a", "pcm_f32le", stem(name)]);
+    return;
+  }
+  const inputs = parts.flatMap((part) => part.input);
+  const chains = parts.map(
+    (part, i) => `[${i}:a]aresample=${RATE},aformat=sample_fmts=fltp:channel_layouts=stereo,${part.chain},adelay=${Math.max(0, Math.round(part.at * 1000))}:all=1[p${i}]`
+  );
+  const sum = `${parts.map((_, i) => `[p${i}]`).join("")}amix=inputs=${parts.length}:normalize=0:dropout_transition=0,apad[out]`;
+  const graph = path.join(MIX, `${name}.graph`);
+  fs.writeFileSync(graph, `${chains.join(";\n")};\n${sum}`);
+  ff([...inputs, "-filter_complex_script", graph, "-map", "[out]", "-t", duration.toFixed(3), "-c:a", "pcm_f32le", stem(name)]);
+};
+
+// A take is levelled in two steps: brought to the target, evened out by a
+// gentle compressor (the model swings from whisper to shout inside one line),
+// then trimmed back to the target and stopped short of clipping.
+const EVEN = "highpass=f=70,acompressor=threshold=0.09:ratio=3:attack=6:release=160:knee=4:makeup=1";
+const ROOM = "aecho=1:0.85:55:0.22";
+
+const voiceParts = (lines) =>
+  lines.map((line) => {
+    const inner = line.kind === "think";
+    const target = SPEECH + (inner ? THOUGHT : 0);
+    const first = target - measure(line.take.audio).loud;
+    // the inner voice keeps a touch of room on it
+    const shaped = `volume=${first.toFixed(2)}dB,${EVEN}${inner ? `,${ROOM}` : ""}`;
+    const trim = target - measure(line.take.audio, `${shaped},`).loud;
+    return {
+      input: ["-i", line.take.audio],
+      chain: `${shaped},volume=${trim.toFixed(2)}dB,alimiter=limit=${lin(-3).toFixed(3)}:attack=3:release=60:level=false`,
+      at: line.at,
+    };
+  });
+
+const bedParts = (beds) =>
+  beds
+    .filter((bed) => fs.existsSync(soundPath(bed.name)))
+    .map((bed) => {
+      const loop = loopOf(bed.name);
+      const length = bed.end - bed.at + bed.tail;
+      const gain = SOUNDS[bed.name].level - measure(loop).loud;
+      return {
+        input: ["-stream_loop", "-1", "-i", loop],
+        chain: `atrim=0:${length.toFixed(3)},afade=t=in:st=0:d=${bed.fadeIn.toFixed(2)}:curve=qsin,afade=t=out:st=${(length - bed.fadeOut).toFixed(3)}:d=${bed.fadeOut.toFixed(2)}:curve=qsin,volume=${gain.toFixed(2)}dB`,
+        at: bed.at,
+      };
+    });
+
+const hitParts = (hits, lines) =>
+  hits
+    .filter((hit) => fs.existsSync(soundPath(hit.name)))
+    .map((hit) => {
+      const file = soundPath(hit.name);
+      const level = measure(file);
+      const length = Math.min(seconds(file), SOUNDS[hit.name].seconds);
+      let gain = SOUNDS[hit.name].peak - level.peak;
+      // a hit that lands on a line is held under it, so the words stay on top
+      const under = lines.filter((line) => hit.at < line.at + line.length && line.at < hit.at + length);
+      if (under.length > 0) {
+        const ceiling = Math.min(...under.map((line) => SPEECH + (line.kind === "think" ? THOUGHT : 0))) - HIT_UNDER;
+        gain = Math.min(gain, ceiling - level.loud);
+      }
+      const fade = Math.min(0.3, length / 3);
+      return {
+        input: ["-i", file],
+        chain: `atrim=0:${length.toFixed(3)},afade=t=out:st=${(length - fade).toFixed(3)}:d=${fade.toFixed(2)},volume=${gain.toFixed(2)}dB`,
+        at: hit.at,
+      };
+    });
+
+const FRAME_HZ = 20;
+
+/** Power of a stem, one value per frame (1/20s unless told otherwise). */
+const powerOf = (file, hz = FRAME_HZ) => {
+  const pcm = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { maxBuffer: 512 * 1024 * 1024 });
+  const step = 8000 / hz;
+  const out = [];
+  for (let f = 0; f < Math.floor(pcm.length / 2 / step); f += 1) {
+    let sum = 0;
+    for (let i = f * step; i < (f + 1) * step; i += 1) {
+      const v = pcm.readInt16LE(i * 2) / 32768;
+      sum += v * v;
+    }
+    out.push(sum / step);
+  }
+  return out;
+};
+
+const toDb = (power) => 10 * Math.log10(Math.max(power, 1e-10));
+
+// Ducking. While a voice is sounding the beds are turned down just far enough
+// to sit DUCK.margin dB under it, and no further: a quiet choir is barely
+// touched, loud drums come down a long way. The gain curve is worked out from
+// the stems themselves, so it follows the real speech, pauses included.
+const DUCK = { margin: 14, hz: 50, lead: 0.08, hold: 0.3, attack: 0.05, release: 0.45, most: 26 };
+
+const duck = (lines) => {
+  const voice = powerOf(stem("voices"), DUCK.hz);
+  const bed = powerOf(stem("beds-full"), DUCK.hz);
+  const frames = bed.length;
+  // where a voice is sounding, reaching a little ahead of it and held through short pauses
+  const wanted = new Float32Array(frames);
+  for (let f = 0; f < Math.min(frames, voice.length); f += 1) {
+    if (voice[f] > 1e-5) {
+      const to = Math.min(frames - 1, f + Math.round(DUCK.hold * DUCK.hz));
+      for (let k = Math.max(0, f - Math.round(DUCK.lead * DUCK.hz)); k <= to; k += 1) {
+        wanted[k] = 1;
+      }
+    }
+  }
+  const gain = new Float32Array(frames);
+  const up = 1 - Math.exp(-1 / (DUCK.attack * DUCK.hz));
+  const down = 1 - Math.exp(-1 / (DUCK.release * DUCK.hz));
+  const span = Math.round(0.3 * DUCK.hz);
+  let env = 0;
+  for (let f = 0; f < frames; f += 1) {
+    env += (wanted[f] - env) * (wanted[f] > env ? up : down);
+    // how loud the beds are around this moment
+    let sum = 0;
+    let count = 0;
+    for (let k = Math.max(0, f - span); k <= Math.min(frames - 1, f + span); k += 1) {
+      sum += bed[k];
+      count += 1;
+    }
+    const t = f / DUCK.hz;
+    const line = lines.find((l) => t >= l.at - 0.4 && t <= l.at + l.length + 0.6);
+    // a take's average level reads about 1 dB under its loudness target
+    const ceiling = SPEECH + (line?.kind === "think" ? THOUGHT : 0) - 1 - DUCK.margin;
+    const over = Math.min(DUCK.most, Math.max(0, toDb(sum / count) - ceiling));
+    gain[f] = 1 + (lin(-over) - 1) * env;
+  }
+  const pcm = execFileSync("ffmpeg", ["-v", "error", "-i", stem("beds-full"), "-ac", "2", "-ar", String(RATE), "-f", "f32le", "-"], { maxBuffer: 1024 * 1024 * 1024 });
+  const samples = new Float32Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.length / 4));
+  const perFrame = RATE / DUCK.hz;
+  for (let i = 0; i < samples.length / 2; i += 1) {
+    const at = i / perFrame;
+    const f = Math.min(frames - 1, Math.floor(at));
+    const next = Math.min(frames - 1, f + 1);
+    const g = gain[f] + (gain[next] - gain[f]) * (at - Math.floor(at));
+    samples[i * 2] *= g;
+    samples[i * 2 + 1] *= g;
+  }
+  const done = spawnSync("ffmpeg", ["-y", "-v", "error", "-f", "f32le", "-ar", String(RATE), "-ac", "2", "-i", "-", "-c:a", "pcm_f32le", stem("beds")], {
+    input: Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength),
+    maxBuffer: 1024 * 1024 * 1024,
+  });
+  if (done.status !== 0) {
+    throw new Error(`Writing the ducked beds failed: ${done.stderr}`);
+  }
+};
+
+const MIXED = path.join(root, "out/ep01-mix.m4a");
+
+const mix = () => {
+  fs.mkdirSync(MIX, { recursive: true });
+  const episode = loadEpisode();
+  const duration = episode.duration;
+  const lines = spokenTimes(episode).filter((line) => fs.existsSync(line.take.audio));
+  const { beds, hits } = cueSheet(episode);
+  writeStem("voices", voiceParts(lines), duration);
+  writeStem("beds-full", bedParts(beds), duration);
+  writeStem("hits", hitParts(hits, lines), duration);
+  duck(lines);
+  ff([
+    "-i", stem("voices"), "-i", stem("beds"), "-i", stem("hits"), "-filter_complex",
+    "[0:a][1:a][2:a]amix=inputs=3:normalize=0:dropout_transition=0[out]",
+    "-map", "[out]", "-c:a", "pcm_f32le", stem("sum"),
+  ]);
+  // master: one gain for the whole episode, peaks caught first so that gain can be a straight one
+  const raw = measure(stem("sum"));
+  const lift = MASTER.lufs - raw.loud;
+  const ceiling = Math.min(1, Math.max(0.0625, lin(MASTER.peak - lift)));
+  const limited = `alimiter=limit=${ceiling.toFixed(4)}:attack=4:release=80:level=false`;
+  const caught = measure(stem("sum"), `${limited},`);
+  const gain = MASTER.lufs - caught.loud;
+  ff([
+    "-i", stem("sum"), "-af",
+    `${limited},volume=${gain.toFixed(2)}dB,alimiter=limit=${lin(MASTER.peak).toFixed(4)}:attack=4:release=80:level=false`,
+    "-ar", String(RATE), "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", MIXED,
+  ]);
+  process.stdout.write(`${MIXED}\n`);
+  const video = path.join(root, "out/ep01-final.mp4");
+  const out = path.join(root, "out/ep01-voiced.mp4");
+  if (fs.existsSync(video)) {
+    try {
+      ff(["-i", video, "-i", MIXED, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", out]);
+      process.stdout.write(`${out}\n`);
+    } catch {
+      process.stderr.write("The video could not be read (is it still rendering?). The mix is done: run `mix` again to lay it under the picture.\n");
+    }
+  } else {
+    process.stderr.write("No out/ep01-final.mp4 yet: run `npm run render`, then `mix` again to lay the sound under it.\n");
+  }
+  report();
+};
+
+// ---------------------------------------------------------------- the report
+
+/**
+ * The gate on the mix. For each spoken line, while the voice is actually
+ * sounding: how loud the speech is, and how far under it the beds and the
+ * hits sit. Then the loudness and true peak of the finished file, and any
+ * stretch of silence. The stems are measured before the master, which is one
+ * straight gain, so the margins hold in the finished file.
+ */
+const report = () => {
+  const episode = loadEpisode();
+  for (const name of ["voices", "beds", "hits"]) {
+    if (!fs.existsSync(stem(name))) {
+      throw new Error("No stems in out/mix yet: run `node scripts/voice.cjs mix` first.");
+    }
+  }
+  const voices = powerOf(stem("voices"));
+  const beds = powerOf(stem("beds"));
+  const hits = powerOf(stem("hits"));
+  const say = (text) => process.stdout.write(`${text}\n`);
+  const pad = (value, width) => String(value).padStart(width);
+  let flagged = 0;
+  say("        at  speech    beds  margin    hits  margin");
+  for (const line of spokenTimes(episode)) {
+    const from = Math.floor(line.at * FRAME_HZ);
+    const to = Math.min(voices.length, Math.ceil((line.at + line.length) * FRAME_HZ));
+    const top = Math.max(...voices.slice(from, to), 1e-10);
+    let v = 0;
+    let b = 0;
+    let h = 0;
+    let n = 0;
+    for (let f = from; f < to; f += 1) {
+      // only while the voice is sounding, not in the pauses inside a line
+      if (voices[f] > top * 0.005) {
+        v += voices[f];
+        b += beds[f] ?? 0;
+        h += hits[f] ?? 0;
+        n += 1;
+      }
+    }
+    const speech = toDb(v / Math.max(1, n));
+    const overBeds = speech - toDb(b / Math.max(1, n));
+    const overHits = speech - toDb(h / Math.max(1, n));
+    const flags = [overBeds < GATE.bed ? "BEDS TOO LOUD" : "", overHits < GATE.hit ? "HIT MASKS LINE" : "", n === 0 ? "NO VOICE" : ""].filter(Boolean);
+    flagged += flags.length;
+    const cell = (margin) => (margin > 60 ? "    -       -" : `${pad((speech - margin).toFixed(1), 7)} ${pad(margin.toFixed(1), 7)}`);
+    say(`${pad(line.at.toFixed(1), 10)} ${pad(speech.toFixed(1), 7)} ${cell(overBeds)} ${cell(overHits)}  ${line.kind.padEnd(5)} ${line.text.slice(0, 44)}${flags.length ? `   << ${flags.join(", ")}` : ""}`);
+  }
+  if (fs.existsSync(MIXED)) {
+    const log = spawnSync("ffmpeg", ["-hide_banner", "-i", MIXED, "-af", `ebur128=peak=true,silencedetect=noise=-50dB:d=${GATE.gap}`, "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const summary = log.slice(log.lastIndexOf("Summary:"));
+    const loud = Number(/I:\s+(-?[0-9.]+) LUFS/.exec(summary)?.[1]);
+    const range = Number(/LRA:\s+(-?[0-9.]+) LU/.exec(summary)?.[1]);
+    const peak = Number(/Peak:\s+(-?[0-9.]+) dBFS/.exec(summary)?.[1]);
+    const loudOk = Math.abs(loud - MASTER.lufs) <= 1;
+    const peakOk = peak <= -1;
+    flagged += Number(!loudOk) + Number(!peakOk);
+    say(`\nfinished file  ${loud.toFixed(1)} LUFS integrated${loudOk ? "" : `   << WANTED ${MASTER.lufs}`}, range ${range.toFixed(1)} LU, true peak ${peak.toFixed(1)} dBFS${peakOk ? "" : "   << OVER -1"}`);
+    const gaps = [...log.matchAll(/silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)/g)].map((m) => ({ end: Number(m[1]), length: Number(m[2]) }));
+    for (const gap of gaps) {
+      say(`silent for ${gap.length.toFixed(1)}s from ${(gap.end - gap.length).toFixed(1)}s   << SILENT GAP`);
+    }
+    flagged += gaps.length;
+    if (gaps.length === 0) {
+      say(`no silence longer than ${GATE.gap}s`);
+    }
+  } else {
+    say("\nno out/ep01-mix.m4a to measure");
+    flagged += 1;
+  }
+  say(flagged === 0 ? "\nMIX OK" : `\n${flagged} PROBLEM${flagged === 1 ? "" : "S"} IN THE MIX`);
+  process.exitCode = flagged === 0 ? 0 : 1;
+};
+
+const STEPS = { mix: () => Promise.resolve().then(mix), report: () => Promise.resolve().then(report), sounds, record };
 const run = (STEPS[process.argv[2]] ?? record)();
 run.catch((error) => {
   process.stderr.write(`${error.message}\n`);
