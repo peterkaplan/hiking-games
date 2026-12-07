@@ -71,7 +71,13 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
   const a = EXPRESSIONS[subject.expr] ?? (EXPRESSIONS.neutral as ExprSpec);
   const b = subject.expr2 ? EXPRESSIONS[subject.expr2] : null;
   const spec = b && !still ? mixExpr(a, b, smooth(clamp((localT - turn + 0.08) / 0.22))) : a;
-  const settle = still ? 0 : (1 - easeOutCubic(localT / 0.32)) * 0.07;
+  let settle = still ? 0 : (1 - easeOutCubic(localT / 0.32)) * 0.07;
+  if (subject.pose === "pump" && !still) {
+    // chest compressions: a hard drive down about twice a second, the whole body behind it
+    const beat = Math.max(0, Math.sin(localT * Math.PI * 2 * 1.85)) ** 0.6;
+    pose = { ...pose, lean: (pose.lean ?? 0) + beat * 0.05, drop: (pose.drop ?? 0) + beat * 0.34 };
+    settle = 0;
+  }
   return { spec, pose, settle };
 };
 

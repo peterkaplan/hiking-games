@@ -4,6 +4,7 @@ export type LineKind =
   | "say"
   | "think"
   | "narr"
+  | "snd"
   | "tag"
   | "system"
   | "big"
@@ -25,6 +26,8 @@ export type Line = {
   speakerId: string | null;
   text: string;
   /** length of the recorded voice for this line, if it has one */
+  /** how the line is to be performed, from `NAME [direction]: words` */
+  direction?: string;
   voice?: number;
   /** mouth track of the recording, one character per 1/20s: 0-9 open, a-i open and rounded */
   mouth?: string;

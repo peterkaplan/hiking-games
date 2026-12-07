@@ -725,6 +725,10 @@ export const drawCharacter = (
 
   ctx.save();
   ctx.translate(place.x, place.y + sk.drop * place.u);
+  if (place.subject.flags.includes("lying")) {
+    // on their back, head to screen-left, face to the ceiling
+    ctx.rotate(-Math.PI / 2);
+  }
   ctx.scale(place.u * facing, place.u);
   ctx.rotate(Math.abs(sk.lean));
   ctx.lineJoin = "round";
@@ -743,13 +747,20 @@ export const drawCharacter = (
 
   ctx.save();
   ctx.translate(0.05, breathe * 4);
+  // arms pressing straight down are in front of the body, not behind it
+  const armsFront = place.subject.pose === "pump";
   for (const arm of arms) {
-    if (!arm.raised) {
+    if (!(arm.raised || armsFront)) {
       drawArm(ctx, look, arm, sk, pointing && arm === sk.right);
     }
   }
   drawOutfit(ctx, look, sk, sway);
   shadeBody(ctx, look, sk);
+  if (armsFront) {
+    for (const arm of arms) {
+      drawArm(ctx, look, arm, sk, false);
+    }
+  }
   ctx.restore();
 
   ctx.save();

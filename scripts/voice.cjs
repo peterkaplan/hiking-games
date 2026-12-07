@@ -21,7 +21,7 @@ const OUT = path.join(root, "out/voice");
 const API = "https://api.elevenlabs.io/v1";
 
 // casting: speaker id (or line kind) to an ElevenLabs voice name
-const CASTING = { sera: "Lily", cedric: "Charlie", kael: "Brian", lilia: "Jessica", mika: "Jessica", narr: "Alice", crowd: "Laura" };
+const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura" };
 
 const loadEpisode = () => {
   const built = esbuild.buildSync({
@@ -66,6 +66,10 @@ const MOOD = {
 const MANNER = { kael: "deep, slow, amused", crowd: "scandalised whisper" };
 
 const direction = (shot, line) => {
+  // a line directed in the script (`NAME [how]: words`) is played as written
+  if (line.direction) {
+    return `[${line.direction}]`;
+  }
   if (line.kind === "narr") {
     return "[dramatic storyteller, hushed]";
   }
@@ -237,23 +241,57 @@ const record = async () => {
   process.stdout.write(`${lengths.length} lines recorded\n`);
 };
 
-// every sound the episode can call for, as a prompt for the sound generator;
-// beds are placed by average level and hits by peak, in dB (the voices average about -21)
+// Every sound the script can call with `SND: name`, as a prompt for the sound
+// generator. A bed plays on until the next bed or `SND: quiet`; anything else
+// is a single hit. Beds are placed by average level and hits by peak, in dB
+// (the voices average about -21).
 const SOUNDS = {
-  waltz: { text: "Elegant orchestral ballroom waltz, strings and harpsichord, royal court, instrumental music", seconds: 20, level: -33 },
-  murmur: { text: "Quiet murmur of a large aristocratic crowd in an echoing marble ballroom, no music", seconds: 12, level: -38 },
-  slap: { text: "A single sharp slap across a face in a large echoing hall", seconds: 1.5, peak: -1 },
-  ring: { text: "High pitched ear ringing tone after a blow, with a slow muffled heartbeat", seconds: 3, level: -30 },
-  memory: { text: "Dreamy reverse cymbal swell into a soft shimmering chime, a memory returning", seconds: 3, level: -26 },
-  office: { text: "Quiet empty office at night, fluorescent light hum, faint keyboard typing", seconds: 8, level: -36 },
-  whoosh: { text: "Short bright whoosh transition", seconds: 1, peak: -10 },
-  dread: { text: "Low ominous sustained string drone, dark cinematic tension, instrumental", seconds: 8, level: -30 },
-  thunder: { text: "A sudden crack of thunder", seconds: 2.5, peak: -4 },
-  resolve: { text: "Graceful confident string and harp phrase, a noble lady makes up her mind, instrumental music", seconds: 9, level: -29 },
-  gasp: { text: "A crowd of nobles gasping in shock in a large hall", seconds: 2, peak: -7 },
-  doors: { text: "Huge heavy wooden palace doors burst open with a deep boom that echoes", seconds: 3, peak: -1.5 },
-  menace: { text: "Deep cold cinematic bass drone with slow heavy footsteps on marble", seconds: 6, level: -28 },
-  romance: { text: "Soft romantic solo piano with shimmering strings ending on a suspended unresolved chord, instrumental music", seconds: 12, level: -23 },
+  choir: { text: "Solemn cathedral choir humming softly over a low organ drone, reverent and slow, wordless", seconds: 20, level: -31, bed: true },
+  heartbeat: { text: "Slow tense heartbeat thumping, close and muffled", seconds: 10, level: -26, bed: true },
+  monitor: { text: "Hospital heart monitor beeping steadily in a quiet ward at night", seconds: 8, level: -29, bed: true },
+  drums: { text: "Urgent fast taiko drums and driving strings, tense anime action music, instrumental", seconds: 14, level: -26, bed: true },
+  miracle: { text: "Soaring angelic choir and warm orchestral strings swelling in triumph, bright emotional anime music", seconds: 16, level: -24, bed: true },
+  dread: { text: "Low ominous sustained string drone, dark cinematic tension, instrumental", seconds: 8, level: -28, bed: true },
+  bell: { text: "A single deep cathedral bell toll with a long echo", seconds: 4, peak: -7 },
+  flatline: { text: "Hospital heart monitor flatline, one long continuous tone", seconds: 3, peak: -10 },
+  gasp: { text: "A young woman gasps awake sharply", seconds: 1.5, peak: -6 },
+  thump: { text: "Firm rhythmic thuds of hands pushing hard on a chest, fast steady compressions", seconds: 2.5, peak: -8 },
+  sword: { text: "A sword drawn fast from a metal scabbard, sharp ring", seconds: 1.5, peak: -4 },
+  cough: { text: "A small boy coughs hard and gasps in a big breath of air", seconds: 2, peak: -3 },
+  cheer: { text: "A large crowd in a cathedral gasps, then erupts in joyful cheering", seconds: 4, peak: -6 },
+  sting: { text: "Sudden dark orchestral sting, a low brass hit and one cold piano note, mystery reveal", seconds: 3, peak: -4 },
+};
+
+const soundPath = (name) => path.join(root, "out/sound", `${name}.mp3`);
+
+/** Where each sound falls, read off the script's `SND:` lines. */
+const cueSheet = (episode) => {
+  const cues = [];
+  let bed = null;
+  const closeBed = (at) => {
+    if (bed) {
+      cues.push({ ...bed, length: at - bed.at + 0.5 });
+      bed = null;
+    }
+  };
+  for (const shot of episode.shots) {
+    for (const line of shot.lines.filter((l) => l.kind === "snd")) {
+      const name = line.text.trim().toLowerCase();
+      const at = shot.start + line.start;
+      if (name === "quiet") {
+        closeBed(at);
+      } else if (!SOUNDS[name]) {
+        process.stderr.write(`No sound called "${name}"\n`);
+      } else if (SOUNDS[name].bed) {
+        closeBed(at);
+        bed = { name, at };
+      } else {
+        cues.push({ name, at });
+      }
+    }
+  }
+  closeBed(episode.duration);
+  return cues;
 };
 
 /** Gain in dB that brings a sound to its place in the mix: beds by average level, hits by peak. */
@@ -264,62 +302,6 @@ const gainFor = (name) => {
   return spec.peak === undefined ? spec.level - read("mean_volume") : spec.peak - read("max_volume");
 };
 
-const soundPath = (name) => path.join(root, "out/sound", `${name}.mp3`);
-
-/** Where each sound falls, read off the script: its slams, effects, sets and beats. */
-const cueSheet = (episode) => {
-  const cues = [];
-  const add = (name, at, length) => cues.push({ name, at, length });
-  const beat = (re) => episode.shots.filter((sh) => re.test(sh.beat));
-  let slapAt = null;
-  for (const [i, shot] of episode.shots.entries()) {
-    const prev = episode.shots[i - 1];
-    for (const line of shot.lines) {
-      if (line.kind === "big" && /SLAP/i.test(line.text)) {
-        slapAt = shot.start + line.start;
-        add("slap", slapAt);
-        add("ring", slapAt + 0.5, 3);
-      }
-      if (line.kind === "sfx" && /BOOM/i.test(line.text)) {
-        add("doors", shot.start + line.start);
-        add("menace", shot.start + line.start + 0.8, shot.duration + 2);
-      }
-    }
-    if (shot.fx.includes("thunder")) {
-      add("thunder", shot.start);
-    }
-    if (shot.location === "office") {
-      if (prev && prev.location !== "office") {
-        add("memory", shot.start - 0.4);
-      }
-      add("office", shot.start, shot.duration);
-    } else if (shot.fx.includes("flash") && prev && prev.location === "office") {
-      add("whoosh", shot.start - 0.1);
-    }
-    if (shot.subjects.some((sub) => sub.id === "crowd")) {
-      add("gasp", shot.start);
-    }
-  }
-  // the court plays on until the slap stops it dead
-  if (slapAt !== null) {
-    add("waltz", 0, slapAt);
-    add("murmur", 0, slapAt);
-  }
-  const span = (shots) => (shots.length ? [shots[0].start, shots.at(-1).start + shots.at(-1).duration] : null);
-  const doom = span(beat(/DOOM/));
-  if (doom) {
-    add("dread", doom[0], doom[1] - doom[0] + 0.5);
-  }
-  const turn = span(beat(/REVERS/));
-  if (turn) {
-    add("resolve", turn[0] + 1.2, turn[1] - turn[0]);
-  }
-  const cliff = span(beat(/CLIFF/));
-  if (cliff) {
-    add("romance", cliff[0] + 1.0, cliff[1] - cliff[0]);
-  }
-  return cues;
-};
 
 const sounds = async () => {
   fs.mkdirSync(path.join(root, "out/sound"), { recursive: true });
@@ -361,9 +343,12 @@ const mix = () => {
     if (!fs.existsSync(soundPath(cue.name))) {
       continue;
     }
-    const length = Math.min(cue.length ?? spec.seconds, spec.seconds);
+    // a bed loops for as long as it is wanted and fades at both ends; a hit plays once
+    const length = spec.bed ? cue.length : Math.min(cue.length ?? spec.seconds, spec.seconds);
     const fade = Math.min(0.6, length / 3);
-    lay(soundPath(cue.name), cue.at, `,atrim=0:${length.toFixed(2)},afade=t=out:st=${(length - fade).toFixed(2)}:d=${fade.toFixed(2)},volume=${gainFor(cue.name).toFixed(1)}dB`);
+    const loop = spec.bed ? ",aloop=loop=-1:size=2000000000" : "";
+    const fadeIn = spec.bed ? `,afade=t=in:st=0:d=${Math.min(0.4, fade).toFixed(2)}` : "";
+    lay(soundPath(cue.name), cue.at, `${loop},atrim=0:${length.toFixed(2)}${fadeIn},afade=t=out:st=${(length - fade).toFixed(2)}:d=${fade.toFixed(2)},volume=${gainFor(cue.name).toFixed(1)}dB`);
   }
   const video = path.join(root, "out/ep01-final.mp4");
   const out = path.join(root, "out/ep01-voiced.mp4");

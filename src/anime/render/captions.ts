@@ -472,7 +472,7 @@ export const drawLines = (
   }
   for (const line of live) {
     const age = localT - line.start;
-    if (line.kind === "say" || line.kind === "think") {
+    if (line.kind === "say" || line.kind === "think" || line.kind === "snd") {
       continue;
     }
     if (line.kind === "narr") {

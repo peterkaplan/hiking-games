@@ -449,7 +449,7 @@ export const drawWire = (
   }
   drawCameraNotes(ctx, shot);
   for (const line of shot.lines) {
-    if (localT >= line.start && localT < line.end) {
+    if (line.kind !== "snd" && localT >= line.start && localT < line.end) {
       drawLine(ctx, line, places);
     }
   }

@@ -72,7 +72,32 @@ const SLOTS: Record<string, Slot[]> = {
 };
 
 export const placeSubjects = (shot: Shot): Placement[] => {
-  const people = shot.subjects.filter((s) => s.id !== "crowd");
+  const everyone = shot.subjects.filter((s) => s.id !== "crowd");
+  // someone lying down is laid out along the bottom, under whoever stands over them
+  const people = everyone.filter((s) => !s.flags.includes("lying"));
+  const lying = everyone.filter((s) => s.flags.includes("lying"));
+  if (lying.length > 0) {
+    const row = (SLOTS[shot.framing] ?? [])[0];
+    if (!row) {
+      return [];
+    }
+    const tended = people.length > 0;
+    if (!tended) {
+      return lying.map((subject) => {
+        const u = row.u * (subject.flags.includes("child") ? 0.8 : 1);
+        return { subject, x: W / 2 - row.u * 1.4, y: row.y + row.u * 0.5, u, turn: 0.6 };
+      });
+    }
+    // one person bends over the slab from behind it: a staging of its own, mid-sized
+    const u = 92;
+    const y = 630;
+    const out: Placement[] = people.slice(0, 1).map((subject) => ({ subject, x: W / 2 + 50, y, u, turn: -0.6 }));
+    for (const subject of lying) {
+      const lu = u * (subject.flags.includes("child") ? 0.8 : 1);
+      out.push({ subject, x: W / 2 + 50 - lu * 3.3, y: y + u * 7.2, u: lu, turn: 0.6 });
+    }
+    return out;
+  }
   const table = SLOTS[shot.framing] ?? [];
   const slot = table[Math.min(people.length, table.length) - 1];
   if (!slot) {
@@ -99,7 +124,8 @@ export const placeSubjects = (shot: Shot): Placement[] => {
       turn = 0;
     }
     const stagger = n > 1 && i % 2 === 1 ? slot.u * 0.12 : 0;
-    out.push({ subject, x, y: slot.y + stagger, u: slot.u, turn });
+    const u = slot.u * (subject.flags.includes("child") ? 0.8 : 1);
+    out.push({ subject, x, y: slot.y + stagger + (slot.u - u) * 2, u, turn });
   }
   return out;
 };

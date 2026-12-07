@@ -33,6 +33,8 @@ type Ctx2D = CanvasRenderingContext2D;
 const LIGHT: Record<string, { wash?: string; rim: string }> = {
   ballroom: { rim: "rgba(255,240,205,0.9)" },
   office: { wash: "rgba(50,90,190,0.26)", rim: "rgba(110,210,255,0.8)" },
+  cathedral: { wash: "rgba(70,50,130,0.16)", rim: "rgba(255,232,180,0.95)" },
+  ward: { wash: "rgba(40,90,160,0.26)", rim: "rgba(150,220,255,0.85)" },
   roses: { rim: "rgba(255,255,255,0.95)" },
   gloom: { wash: "rgba(60,30,110,0.3)", rim: "rgba(170,140,255,0.7)" },
   spotlight: { rim: "rgba(255,244,214,0.9)" },
@@ -200,8 +202,19 @@ const drawCast = (
   const base = ctx.getTransform();
   const pixel = Math.hypot(base.a, base.b);
   // draw the far side first so the lead overlaps
-  const order = [...places].reverse();
+  // ...and whoever is lying down goes last, on a draped stone slab that hides the legs of anyone behind it
+  const isLying = (pl: Placement) => pl.subject.flags.includes("lying");
+  const order = [...places].reverse().sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)));
   for (const place of order) {
+    if (isLying(place)) {
+      const { x, y, u } = place;
+      ctx.fillStyle = "#3a3052";
+      ctx.fillRect(x - u * 3.4, y + u * 1.9, u * 26, u * 14);
+      ctx.fillStyle = "#f1ebdd";
+      ctx.fillRect(x - u * 3.8, y + u * 1.25, u * 26.8, u * 0.9);
+      ctx.fillStyle = "#d6ac4a";
+      ctx.fillRect(x - u * 3.8, y + u * 2.05, u * 26.8, u * 0.14);
+    }
     const silhouette = place.subject.flags.includes("silhouette");
     const said = shot.lines.find(
       (l) =>

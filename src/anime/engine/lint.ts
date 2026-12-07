@@ -38,7 +38,7 @@ const checkHook = (episode: Episode, out: Diagnostic[]) => {
   if (!first) {
     return;
   }
-  const firstLine = first.lines.find((l) => l.kind !== "tag");
+  const firstLine = first.lines.find((l) => l.kind !== "tag" && l.kind !== "snd");
   if (!firstLine || firstLine.start > 0.6) {
     out.push({
       level: "error",
@@ -93,7 +93,7 @@ const checkPace = (episode: Episode, out: Diagnostic[]) => {
         message: `Shot ${shot.index + 1} holds for ${shot.duration.toFixed(1)}s. Split it or cut to a reaction.`,
       });
     }
-    const hasWords = shot.lines.length > 0;
+    const hasWords = shot.lines.some((l) => l.kind !== "snd");
     if (!hasWords && shot.duration > 2 && !shot.fx.includes("end")) {
       out.push({
         level: "warn",

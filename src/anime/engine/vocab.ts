@@ -143,6 +143,10 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     mouth: "frown",
     gloom: true,
   },
+  // unconscious: eyes shut, slack
+  out: { tilt: 0.02, brow: -0.25, browUp: 0, open: 0, iris: 1, mouth: "flat" },
+  // jaw set, working
+  focus: { tilt: 0.05, brow: 0.45, browUp: -0.05, open: 0.82, iris: 0.92, mouth: "flat", sweat: true },
   dead: {
     brow: -0.2,
     browUp: 0.3,
@@ -201,12 +205,24 @@ export const POSES: Record<string, PoseSpec> = {
   cling: { lead: arm(55, 95), rear: arm(30, 100), lean: 0.12 },
   kneel: { lead: arm(50, 80), rear: arm(10, 40), lean: 0.08, drop: 4.6 },
   hips: { lead: arm(38, -42), rear: arm(38, -42) },
+  // hands clasped at the chest
+  pray: { lead: arm(24, -128, 0.7), rear: arm(24, -128, 0.7) },
+  // both arms thrown up to heaven
+  raise: { lead: arm(150, 168), rear: arm(150, 168), lean: -0.03 },
+  // kneeling over someone, arms locked straight down onto their chest; acting.ts makes it pump
+  pump: { lead: arm(-17, -17), rear: arm(-17, -17), lean: 0.06, drop: 0.25 },
+  // head bowed, hand to the heart
+  bow: { lead: arm(22, -118, 0.7), rear: arm(8, 6), lean: 0.14, drop: 1.1 },
+  // one hand on the sword at the hip
+  guard: { lead: arm(26, -60), rear: arm(8, 6), lean: 0.02 },
 };
 
-export const SUBJECT_FLAGS = ["left", "right", "front", "silhouette"];
+export const SUBJECT_FLAGS = ["left", "right", "front", "silhouette", "lying", "child"];
 
 export const LOCATIONS: Record<string, string> = {
   office: "open-plan office at 3am",
+  cathedral: "cathedral nave, stained glass over the altar",
+  ward: "hospital ward at night",
   truck: "night street, headlights coming",
   ballroom: "royal ballroom, chandeliers",
   doors: "the great doors of the ballroom",
@@ -242,6 +258,7 @@ export const FX: Record<string, string> = {
   hearts: "floating hearts",
   freeze: "freeze frame, desaturated",
   mirror: "seen in a gilt mirror: how she learns whose face she has",
+  godrays: "sunlight breaks through the glass behind her",
   end: "to-be-continued end card",
 };
 
@@ -253,9 +270,15 @@ export const SPECIAL_SPEAKERS: Record<string, string> = {
   SYS: "system",
   BIG: "big",
   SFX: "sfx",
+  SND: "snd",
+  SOUND: "snd",
 };
 
 export const LOOKS = [
+  "saintess",
+  "nurse",
+  "priest",
+  "knight",
   "villainess",
   "officelady",
   "prince",

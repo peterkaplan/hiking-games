@@ -22,7 +22,8 @@ import {
 const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT)\s*:\s*(.*)$/i;
 const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+)\s*)?$/i;
 const BEAT_RE = /^##\s*(.+)$/;
-const LINE_RE = /^([A-Za-z][\w .'-]*?)\s*(?:\(([^)]*)\))?\s*:\s*(.+)$/;
+const LINE_RE = /^([A-Za-z][\w .'-]*?)\s*(?:\(([^)]*)\))?\s*(?:\[([^\]]*)\])?\s*:\s*(.+)$/;
+const SOUND_AT_RE = /\s([+-]\d+(?:\.\d+)?)$/;
 const DURATION_RE = /^(\d+(?:\.\d+)?)\s*s?$/i;
 const SUBJECT_RE = /^(\w+)\s*(?:\(([^)]*)\))?$/;
 const THOUGHT_RE = /th|inner|v\.?o/i;
@@ -193,7 +194,7 @@ const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
   const speaker = (m[1] ?? "").trim();
   const paren = m[2] ?? "";
   // a recorded line carries its spoken length and mouth track: `KAEL: Leaving so soon? @1.84~0358c6…`
-  const raw = (m[3] ?? "").trim();
+  const raw = (m[4] ?? "").trim();
   const voiced = VOICE_RE.exec(raw);
   const text = voiced ? raw.slice(0, voiced.index).trim() : raw;
   const special = SPECIAL_SPEAKERS[speaker.toUpperCase()] as
@@ -205,6 +206,9 @@ const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
   }
   const speakerId = special ? null : resolveSpeaker(speaker, ctx.cast);
   const line: Line = { kind, speaker, speakerId, text, start: 0, end: 0, src };
+  if (m[3]) {
+    line.direction = m[3].trim();
+  }
   if (voiced) {
     line.voice = Number(voiced[1]);
     if (voiced[2]) {
@@ -226,6 +230,14 @@ const timeShot = (shot: Shot) => {
       line.end = cursor;
       // the cut can come right on the heels of a recorded line
       needed = Math.max(needed, line.voice ? line.start + line.voice + 0.18 : cursor + 0.2);
+    } else if (line.kind === "snd") {
+      // a sound cue falls where it is written, nudged by `SND: bell +0.4`; it takes no screen time
+      const nudge = SOUND_AT_RE.exec(line.text);
+      if (nudge) {
+        line.text = line.text.slice(0, nudge.index).trim();
+      }
+      line.start = Math.max(0, (cursor > 0.12 ? cursor - 0.2 : 0) + Number(nudge?.[1] ?? 0));
+      line.end = line.start;
     } else if (line.kind === "big" || line.kind === "sfx") {
       line.start = Math.max(0, cursor - 0.1);
       line.end = line.start + POP_TIME;

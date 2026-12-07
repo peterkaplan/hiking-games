@@ -511,6 +511,201 @@ const sky = (ctx: Ctx2D, time: number) => {
   }
 };
 
+/**
+ * The cathedral: a dark stone nave, one tall window of coloured glass over the
+ * altar, candles down both sides. `lit` (0..1) is the sun breaking through.
+ */
+const GLASS = ["#c8433a", "#2f5fb8", "#e0a92e", "#3a9c78", "#7a4ab0", "#d9742e"];
+const cathedral = (ctx: Ctx2D, time: number, lit: number) => {
+  fillAll(ctx, vertical(ctx, [[0, "#141022"], [0.55, "#2a2140"], [1, "#1a1428"]]));
+  // the vault ribs
+  ctx.strokeStyle = "rgba(120,104,160,0.5)";
+  ctx.lineWidth = 10;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + side * (200 + i * 170), 1500);
+      ctx.quadraticCurveTo(W / 2 + side * (200 + i * 170), 80 - i * 60, W / 2, -200 - i * 40);
+      ctx.stroke();
+    }
+  }
+  // the great window: a pointed arch of leaded panes
+  const wx = W / 2;
+  const top = 250;
+  const bottom = 1180;
+  const half = 250;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(wx - half, bottom);
+  ctx.lineTo(wx - half, top + 300);
+  ctx.quadraticCurveTo(wx - half, top + 40, wx, top - 60);
+  ctx.quadraticCurveTo(wx + half, top + 40, wx + half, top + 300);
+  ctx.lineTo(wx + half, bottom);
+  ctx.closePath();
+  ctx.clip();
+  const r = rng("glass");
+  const cols = 6;
+  const rows = 13;
+  const pw = (half * 2) / cols;
+  const ph = (bottom - top + 80) / rows;
+  for (let cx = 0; cx < cols; cx += 1) {
+    for (let cy = 0; cy < rows; cy += 1) {
+      ctx.fillStyle = GLASS[Math.floor(r() * GLASS.length)] ?? "#c8433a";
+      ctx.globalAlpha = 0.55 + 0.25 * r() + lit * 0.2;
+      ctx.fillRect(wx - half + cx * pw, top - 80 + cy * ph, pw + 1, ph + 1);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // a pale figure in the glass, arms open
+  ctx.fillStyle = `rgba(255,246,214,${0.5 + lit * 0.4})`;
+  ctx.beginPath();
+  ctx.ellipse(wx, top + 250, 46, 54, 0, 0, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(wx - 190, top + 380);
+  ctx.quadraticCurveTo(wx, top + 300, wx + 190, top + 380);
+  ctx.lineTo(wx + 120, bottom);
+  ctx.lineTo(wx - 120, bottom);
+  ctx.closePath();
+  ctx.fill();
+  // the leading
+  ctx.strokeStyle = "#0e0a18";
+  ctx.lineWidth = 6;
+  for (let cx = 1; cx < cols; cx += 1) {
+    ctx.beginPath();
+    ctx.moveTo(wx - half + cx * pw, top - 80);
+    ctx.lineTo(wx - half + cx * pw, bottom);
+    ctx.stroke();
+  }
+  for (let cy = 1; cy < rows; cy += 1) {
+    ctx.beginPath();
+    ctx.moveTo(wx - half, top - 80 + cy * ph);
+    ctx.lineTo(wx + half, top - 80 + cy * ph);
+    ctx.stroke();
+  }
+  // daylight flooding the glass
+  ctx.fillStyle = `rgba(255,250,225,${lit * 0.55})`;
+  ctx.fillRect(wx - half, top - 80, half * 2, bottom - top + 80);
+  ctx.restore();
+  ctx.strokeStyle = "#0e0a18";
+  ctx.lineWidth = 16;
+  ctx.beginPath();
+  ctx.moveTo(wx - half, bottom);
+  ctx.lineTo(wx - half, top + 300);
+  ctx.quadraticCurveTo(wx - half, top + 40, wx, top - 60);
+  ctx.quadraticCurveTo(wx + half, top + 40, wx + half, top + 300);
+  ctx.lineTo(wx + half, bottom);
+  ctx.stroke();
+  glow(ctx, wx, 700, 900, "rgba(190,170,255,0.35)", 0.6 + lit * 0.4);
+  // columns
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 2; i += 1) {
+      const x = W / 2 + side * (420 + i * 250);
+      const g = ctx.createLinearGradient(x - 60, 0, x + 60, 0);
+      g.addColorStop(0, "#1c162c");
+      g.addColorStop(0.5, "#4a3f66");
+      g.addColorStop(1, "#1c162c");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 55, Y0, 110, 1500 - Y0);
+      ctx.fillStyle = "#5a4e7a";
+      ctx.fillRect(x - 75, 1460, 150, 50);
+    }
+  }
+  // the floor: polished stone carrying the window's colours
+  const floor = ctx.createLinearGradient(0, 1380, 0, H);
+  floor.addColorStop(0, "#2c2440");
+  floor.addColorStop(1, "#120e1c");
+  ctx.fillStyle = floor;
+  ctx.fillRect(X0, 1380, X1 - X0, Y1 - 1380);
+  glow(ctx, wx, 1560, 520, "rgba(214,172,74,0.45)", 0.5 + lit * 0.5);
+  // candles
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i += 1) {
+      const x = W / 2 + side * (330 + i * 120);
+      const y = 1330 - i * 26;
+      ctx.fillStyle = "#e8dcc0";
+      ctx.fillRect(x - 7, y, 14, 70);
+      const flick = 0.75 + 0.25 * Math.sin(time * 9 + i * 1.7 + side);
+      glow(ctx, x, y - 12, 90, "rgba(255,214,130,0.9)", flick);
+      ctx.fillStyle = "#fff2c0";
+      ctx.beginPath();
+      ctx.ellipse(x, y - 12, 6, 14 * flick, 0, 0, TAU);
+      ctx.fill();
+    }
+  }
+  // shafts of light through the glass, once the sun comes
+  if (lit > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let i = 0; i < 7; i += 1) {
+      const x0 = wx - half + (i + 0.5) * ((half * 2) / 7);
+      const spread = (i - 3) * 190 + Math.sin(time * 0.6 + i) * 24;
+      const g = ctx.createLinearGradient(x0, top, x0 + spread, H);
+      g.addColorStop(0, `rgba(255,244,200,${0.5 * lit})`);
+      g.addColorStop(1, "rgba(255,244,200,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x0 - 28, top + 60);
+      ctx.lineTo(x0 + 28, top + 60);
+      ctx.lineTo(x0 + spread + 150, H + 200);
+      ctx.lineTo(x0 + spread - 150, H + 200);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+};
+
+/** A hospital ward at night: a dim corridor, a curtain, a monitor tracing a heartbeat. */
+const ward = (ctx: Ctx2D, time: number) => {
+  fillAll(ctx, vertical(ctx, [[0, "#0e1a2a"], [0.6, "#1c3248"], [1, "#0c1622"]]));
+  // ceiling lights receding
+  for (let i = 0; i < 4; i += 1) {
+    const y = 120 + i * 120;
+    const w = 520 - i * 110;
+    ctx.fillStyle = `rgba(200,236,255,${0.75 - i * 0.12})`;
+    ctx.fillRect(W / 2 - w / 2, y, w, 16 - i * 2);
+    glow(ctx, W / 2, y, w, "rgba(150,210,255,0.35)", 0.8 + 0.2 * Math.sin(time * 17 + i));
+  }
+  // curtain
+  ctx.fillStyle = "#2a4a62";
+  ctx.fillRect(X0, 420, 520, 1100);
+  ctx.strokeStyle = "rgba(10,20,34,0.5)";
+  ctx.lineWidth = 8;
+  for (let x = X0 + 40; x < 250; x += 70) {
+    ctx.beginPath();
+    ctx.moveTo(x, 420);
+    ctx.lineTo(x + 12, 1520);
+    ctx.stroke();
+  }
+  // the monitor
+  const mx = 700;
+  const my = 520;
+  ctx.fillStyle = "#0a1018";
+  ctx.fillRect(mx, my, 330, 230);
+  ctx.strokeStyle = "#3c5870";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(mx, my, 330, 230);
+  ctx.strokeStyle = "#5cf29a";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  for (let i = 0; i <= 300; i += 6) {
+    const k = (i / 300 + time * 0.55) % 1;
+    const beat = k > 0.42 && k < 0.5 ? Math.sin((k - 0.42) * 39.3 * 2) * 62 : 0;
+    const x = mx + 15 + i;
+    const y = my + 120 - beat;
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  }
+  ctx.stroke();
+  glow(ctx, mx + 165, my + 115, 300, "rgba(92,242,154,0.3)", 0.7);
+  ctx.fillStyle = "#101c2a";
+  ctx.fillRect(X0, 1500, X1 - X0, Y1 - 1500);
+};
+
 export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
   const p = clamp(localT / Math.max(shot.duration, 0.001));
   switch (shot.location) {
@@ -519,6 +714,12 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
       break;
     case "office":
       office(ctx, time);
+      break;
+    case "cathedral":
+      cathedral(ctx, time, shot.fx.includes("godrays") ? clamp(localT / 0.9) : 0);
+      break;
+    case "ward":
+      ward(ctx, time);
       break;
     case "truck":
       truck(ctx, p, time);
