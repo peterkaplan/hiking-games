@@ -40,7 +40,8 @@ const OUT = path.join(root, "out/voice");
 const API = "https://api.elevenlabs.io/v1";
 
 // casting: speaker id (or line kind) to an ElevenLabs voice name
-const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura" };
+// rin, madam and lawyer are the voices the producer picked by ear from the auditions (scripts/audition.cjs)
+const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura", rin: "Jessica", madam: "Alice", lawyer: "Eric" };
 
 const loadEpisode = () => {
   const built = esbuild.buildSync({
@@ -158,7 +159,9 @@ const spoken = (episode, local = LOCAL) => {
 
 // The acting comes from the drawing: the face a character wears in the shot is
 // the direction the voice gets, as audio tags the v3 model performs.
-const MODEL = "eleven_v3";
+const MODEL = "eleven_v4";
+/** How far the model may stray from the voice: 0 acts hardest on the tags, 1 barely acts. */
+const STABILITY = 0.5;
 const MOOD = {
   angry: "furious, shouting",
   glare: "stern, accusing",
@@ -174,10 +177,35 @@ const MOOD = {
 };
 const MANNER = { kael: "deep, slow, amused", crowd: "scandalised whisper" };
 
+/**
+ * A direction written for the voice model has up to three parts, apart by `|`:
+ *   NAME [tags | words as sent | stability]: words
+ * Tags apart by `;` are sent as separate tags (`shouting; furious` is
+ * `[shouting] [furious]`): short, lower case, at most two, a quality of voice.
+ * The words as sent may push the punctuation (`JULIAN!!!`) or run up to the
+ * line in the same emotion, since a very short line is read flat; they must
+ * end with the line, and the take is cut down to it. A number is the stability
+ * for this line alone.
+ */
+const directed = (line) => {
+  const [tags = "", ...rest] = (line.direction ?? "").split("|").map((part) => part.trim());
+  const isNumber = (part) => part !== "" && Number.isFinite(Number(part));
+  return {
+    tags: tags
+      .split(";")
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+      .map((tag) => `[${tag}]`)
+      .join(" "),
+    sent: rest.find((part) => part !== "" && !isNumber(part)),
+    stability: Number(rest.find(isNumber) ?? STABILITY),
+  };
+};
+
 const direction = (shot, line) => {
   // a line directed in the script (`NAME [how]: words`) is played as written
   if (line.direction) {
-    return `[${line.direction}]`;
+    return directed(line).tags;
   }
   if (line.kind === "narr") {
     return "[dramatic storyteller, hushed]";
@@ -189,9 +217,41 @@ const direction = (shot, line) => {
 };
 
 const takeOf = (shot, line, voice) => {
-  const text = `${direction(shot, line)} ${line.text}`.trim();
-  const base = path.join(OUT, `${voice}-${crypto.createHash("sha1").update(`${MODEL}:${voice}:${text}`).digest("hex").slice(0, 10)}`);
-  return { text, raw: `${base}.mp3`, timing: `${base}.json`, audio: `${base}.cut.mp3`, letters: `${base}.cut.json` };
+  const { sent, stability } = directed(line);
+  const text = `${direction(shot, line)} ${sent ?? line.text}`.trim();
+  const base = path.join(OUT, `${voice}-${crypto.createHash("sha1").update(`${MODEL}:${voice}:${stability}:${text}`).digest("hex").slice(0, 10)}`);
+  // a take sent with more than the line is kept whole beside the piece that is the line
+  const whole = sent ? { full: `${base}.full.mp3`, fullTiming: `${base}.full.json`, words: line.text } : {};
+  return { text, stability, raw: `${base}.mp3`, timing: `${base}.json`, audio: `${base}.cut.mp3`, letters: `${base}.cut.json`, ...whole };
+};
+
+const LETTER = /[a-z]/i;
+const lettersOf = (text) => [...text].filter((ch) => LETTER.test(ch)).join("").toLowerCase();
+
+/** Cut a take that was sent with a run-up down to the line itself, and its letter timings with it. */
+const cutToLine = (take) => {
+  const { characters, character_start_times_seconds: starts, character_end_times_seconds: ends } = JSON.parse(fs.readFileSync(take.fullTiming, "utf8"));
+  const said = [];
+  let depth = 0;
+  for (const [i, ch] of characters.entries()) {
+    if (ch === "[") {
+      depth += 1;
+    } else if (ch === "]") {
+      depth -= 1;
+    } else if (depth === 0 && LETTER.test(ch)) {
+      said.push(i);
+    }
+  }
+  const at = said.map((i) => characters[i].toLowerCase()).join("").lastIndexOf(lettersOf(take.words));
+  if (at < 0) {
+    throw new Error(`The words as sent do not end with the line "${take.words}": ${take.text}`);
+  }
+  const first = said[at];
+  // a short lead-in so the first consonant is not clipped
+  const from = Math.max(0, starts[first] - 0.04);
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-ss", from.toFixed(3), "-i", take.full, "-c:a", "libmp3lame", "-b:a", "128k", take.raw]);
+  const later = (times) => times.slice(first).map((t) => Math.max(0, t - from));
+  fs.writeFileSync(take.timing, JSON.stringify({ characters: characters.slice(first), character_start_times_seconds: later(starts), character_end_times_seconds: later(ends) }));
 };
 const seconds = (file) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString().trim());
 
@@ -400,7 +460,7 @@ const record = async () => {
       const res = await fetch(`${API}/text-to-speech/${found.voice_id}/with-timestamps?output_format=mp3_44100_128`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ text: take.text, model_id: MODEL }),
+        body: JSON.stringify({ text: take.text, model_id: MODEL, voice_settings: { stability: take.stability } }),
       });
       if (!res.ok) {
         const reply = await res.text();
@@ -410,8 +470,11 @@ const record = async () => {
         throw new Error(`${voice}: ${res.status} ${reply}`);
       }
       const body = await res.json();
-      fs.writeFileSync(take.raw, Buffer.from(body.audio_base64, "base64"));
-      fs.writeFileSync(take.timing, JSON.stringify(body.alignment));
+      fs.writeFileSync(take.full ?? take.raw, Buffer.from(body.audio_base64, "base64"));
+      fs.writeFileSync(take.fullTiming ?? take.timing, JSON.stringify(body.alignment));
+      if (take.full) {
+        cutToLine(take);
+      }
       process.stdout.write(`${take.text}\n`);
     }
     tighten(take);
@@ -914,7 +977,29 @@ const report = () => {
   process.exitCode = flagged === 0 ? 0 : 1;
 };
 
-const STEPS = { mix: () => Promise.resolve().then(mix), report: () => Promise.resolve().then(report), cost: () => Promise.resolve().then(cost), sounds, record };
+/**
+ * `adopt "<some words of the line>" file.mp3`: use a recording the producer
+ * picked by ear (an audition take) as this line's take, instead of recording
+ * it again. No letter timing comes with such a file, so the letters are spread
+ * evenly over it: the mouth still opens with the loudness, and only the
+ * rounding and shutting of the lips is approximate.
+ */
+const adopt = () => {
+  const [match, file] = process.argv.slice(3);
+  const found = spoken(loadEpisode(), false).filter(({ line }) => line.text.includes(match ?? "\n"));
+  if (found.length !== 1 || !(file && fs.existsSync(file))) {
+    throw new Error(`adopt needs words that pick out one line (found ${found.length}) and a recording that exists`);
+  }
+  const [{ line, take }] = found;
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.copyFileSync(file, take.raw);
+  const characters = [...line.text];
+  const step = seconds(take.raw) / characters.length;
+  fs.writeFileSync(take.timing, JSON.stringify({ characters, character_start_times_seconds: characters.map((_, i) => i * step), character_end_times_seconds: characters.map((_, i) => (i + 1) * step) }));
+  process.stdout.write(`${line.text}  <-  ${file}\n`);
+};
+
+const STEPS = { adopt: () => Promise.resolve().then(adopt), mix: () => Promise.resolve().then(mix), report: () => Promise.resolve().then(report), cost: () => Promise.resolve().then(cost), sounds, record };
 const run = (STEPS[process.argv[2]] ?? record)();
 run.catch((error) => {
   process.stderr.write(`${error.message}\n`);
