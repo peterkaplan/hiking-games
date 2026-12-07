@@ -1,5 +1,5 @@
 /**
- * The Widow Gets Nothing, episode one. A full episode: 75 to 90 seconds.
+ * The Widow Gets Nothing, episode one. A full episode: 55 to 90 seconds.
  *
  * Logline: at her billionaire husband's funeral the waitress he married is
  * slapped, stripped of his ring, and told to sign away everything
@@ -13,8 +13,8 @@
  *             in front of the mourners.
  * HUMILIATION THEREFORE the room is against her and Madam strips her in public:
  *             the ring torn off her hand.
- * DOWN        THEREFORE the lawyer names the price of staying: sign the waiver
- *             before the noon cremation or she does not say goodbye. She
+ * DOWN        THEREFORE the lawyer names the price of staying: sign away the
+ *             fortune before the noon cremation or be thrown out. She
  *             reaches to sign.
  * REVERSAL    BUT her phone buzzes: Julian. Sign nothing, trust nobody, I'm NOT
  *             in the coffin.
@@ -37,10 +37,12 @@
  * SNATCH      THEREFORE she turns to the one ally she has and texts Julian
  *             that the coffin is knocking, BUT Crane takes the phone as it
  *             sends.
- * CLIFFHANGER THEREFORE he reads what she read, and the villains learn
- *             what she knows: Julian is alive. Now nobody in the church knows
- *             who is knocking, the fire is still waiting, and the question
- *             belongs to all of them.
+ * CLIFFHANGER THEREFORE he reads what she read and asks the question himself:
+ *             if Julian is alive, who is in the box? It knocks again. Rin is
+ *             left with the consequence, not the question: she was told to
+ *             trust nobody, and now the people who paid to kill Julian know
+ *             he is alive and hold the phone he texts. The card asks who is
+ *             in the coffin, once.
  *
  * What each of them knows: Rin has the text and was told to trust nobody; the villains
  * believe it is Julian knocking until Crane reads her phone in the last
@@ -63,7 +65,7 @@ export const T7_FUNERAL = `TITLE: The Widow Gets Nothing
 EPISODE: 1
 HANDLE: @notinthecoffin
 HOOKLINE: My mother-in-law slapped me at my husband's FUNERAL
-NEXT: The hearse is WAITING. WHO is in the coffin?
+NEXT: The fire is WAITING. WHO is in the coffin?
 STYLE: print
 
 CAST rin = Rin, widow
@@ -82,7 +84,7 @@ MADAM [screaming it across the nave, grief curdled into hate]: You KILLED my son
 
 > funeral | WS | zoom-in | 2.0
 SND: bell
-TAG: Julian Vale. The billionaire in the coffin.
+TAG: Julian Vale. The billionaire. Killed in a car crash.
 
 > funeral | MS rin(shock>cry, idle>pray, left)
 TAG: Rin. The waitress he married.
@@ -105,7 +107,7 @@ LAWYER [flat and bored, a man reading out a timetable]: The cremation is at NOON
 SND: bell
 
 > funeral | CU lawyer(cold>smirk, @c) | snap-zoom
-LAWYER [soft, reasonable, a knife in a napkin]: Sign first... or you WATCH from the street.
+LAWYER [soft, reasonable, a knife in a napkin]: Sign away his fortune... or you are thrown OUT.
 
 > funeral | MS rin(cry>sad, idle>reach, left) | zoom-in | 3.6
 SND: quiet
@@ -160,16 +162,17 @@ SND: drums
 MADAM [ice cold now the witnesses are gone, not a tear left]: Let them RUN... LOCK the doors. SHE stays.
 
 > funeral | MS madam(angry, idle>point, far) + lawyer(cold>shock, far, left) + rin(focus>shock, near, front) | rumble
+SND: slam
 SND: dread
-MADAM [a furious hiss, past caring that the widow can hear]: Crane... I PAID you to KILL him. So FINISH it!
+MADAM [a furious hiss, past caring that the widow can hear]: Crane... I PAID you to KILL my son. So FINISH him!
 
-> coffin | MS lawyer(shock>cold, idle>hips) | 2.7
+> coffin | MS lawyer(shock>cold, idle>reach) | 2.7
 SND: knock
-LAWYER [calm again, the calm of a man with a plan]: Forget noon... the coffin burns NOW.
+LAWYER [calm again, the calm of a man with a plan]: Forget noon... it goes in the FURNACE now.
 
 ## STANDOFF
 > funeral | MS rin(shock>grit, idle>reach, left) | impact, speedlines
-RIN [she heard every word; a raw shout, running at him]: You had him KILLED?... STOP! Someone is ALIVE in there!
+RIN [she heard every word; a raw shout, running at him]: You tried to KILL him?... STOP! Someone is ALIVE in there!
 
 > funeral | CU lawyer(cold>evil, front) | snap-zoom
 LAWYER [almost kind, the mask off, blocking her path]: Not for long, widow... one more STEP and you join him.
@@ -195,7 +198,7 @@ SFX: KNOCK... KNOCK...
 
 > funeral | ECU rin(shock>grit, left) | impact, zoom-in
 SND: sting
-RIN (thought) [inner voice, the floor gone from under her]: They don't know EITHER... so WHO is knocking?
+RIN (thought) [inner voice, the floor gone from under her]: Trust NOBODY... and now his KILLERS know he's alive.
 
 > black | end | 2.4
 SND: quiet

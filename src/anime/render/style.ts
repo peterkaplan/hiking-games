@@ -247,7 +247,13 @@ const printPass = (ctx: Ctx2D, kind: Kind, mood: Mood) => {
         const dry = ((grain[p] ?? 128) - 128) / 255;
         const k = Math.min(1, Math.max(0, (l - 30) / 205 + dry * 0.1));
         // a night set is painted dark already: lift it, or the plate prints as a black page
-        const t = mood === "night" || mood === "deep" ? Math.min(1, k * 1.5) ** 0.45 : k * k * (3 - 2 * k);
+        let t = k * k * (3 - 2 * k);
+        if (mood === "night") {
+          t = Math.min(1, k * 1.5) ** 0.45;
+        } else if (mood === "deep") {
+          // a dark set lifted far enough to keep the room's colour, not so far that wood prints as glass
+          t = Math.min(1, k * 1.35) ** 0.72;
+        }
         d[i] = deep[0] + (bare[0] - deep[0]) * t;
         d[i + 1] = deep[1] + (bare[1] - deep[1]) * t;
         d[i + 2] = deep[2] + (bare[2] - deep[2]) * t;

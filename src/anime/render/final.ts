@@ -428,9 +428,6 @@ const lookFor = (episode: Episode, id: string): Look => {
 };
 
 /** What the set does to the scene in a printed style: night under `dark`, a flash of red on a blow. */
-/** The one light tone a foreground shape carries. */
-const PAST_LIGHT = "rgba(150,132,196,0.8)";
-
 /** How long an impact frame holds its red before the room's own colour comes back. */
 const IMPACT_HOLD = 0.42;
 
@@ -543,10 +540,10 @@ const drawCast = (
     } else if (isLying(place)) {
       drawAltar(ctx, place);
     }
-    // a foreground figure is a shape the shot is seen past: no face, no light
+    // a foreground figure is someone the shot is seen past: their back, in the dress they wear
     const past = place.subject.flags.includes("fg");
-    const silhouette = past || place.subject.flags.includes("silhouette");
-    if (!(isLying(place) || silhouette || armsOnly)) {
+    const silhouette = place.subject.flags.includes("silhouette");
+    if (!(isLying(place) || silhouette || armsOnly || past)) {
       // a contact shadow pins the figure to the floor
       const feet = place.y + place.u * (lookFor(episode, place.subject.id).male ? 15.4 : 14.4);
       ctx.fillStyle = cel ? "rgba(84,60,130,0.26)" : "rgba(40,30,50,0.2)";
@@ -585,24 +582,35 @@ const drawCast = (
       seed: place.subject.id,
       armsOnly,
     });
+    if (past) {
+      // seen from behind: where the face would be there is hair, with the light caught across the crown
+      const look = lookFor(episode, place.subject.id);
+      const toCentre = place.x < W / 2 ? 1 : -1;
+      lctx.globalCompositeOperation = "source-atop";
+      lctx.fillStyle = look.hair;
+      lctx.beginPath();
+      lctx.ellipse(place.x, place.y + place.u * 0.14, place.u * 1.04, place.u * 1.24, 0, 0, Math.PI * 2);
+      lctx.fill();
+      lctx.strokeStyle = look.hairLight;
+      lctx.lineCap = "round";
+      for (const [r, w, span] of [
+        [0.78, 0.06, 0.26],
+        [0.6, 0.045, 0.2],
+        [0.42, 0.035, 0.14],
+      ] as const) {
+        const from = toCentre < 0 ? Math.PI * 1.12 : Math.PI * (1.88 - span);
+        lctx.lineWidth = place.u * w;
+        lctx.beginPath();
+        lctx.arc(place.x, place.y + place.u * 0.2, place.u * r, from, from + Math.PI * span);
+        lctx.stroke();
+      }
+      lctx.globalCompositeOperation = "source-over";
+    }
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = "source-atop";
     if (silhouette) {
-      lctx.fillStyle = past && !cel ? inkColor() : "#0a0614";
+      lctx.fillStyle = "#0a0614";
       lctx.fillRect(0, 0, layer.width, layer.height);
-      if (past) {
-        // one stroke of light across the crown says "the back of a head", not "a blot"
-        const toCentre = place.x < W / 2 ? 1 : -1;
-        const from = toCentre < 0 ? Math.PI * 1.1 : Math.PI * 1.62;
-        lctx.setTransform(base);
-        lctx.strokeStyle = cel ? "rgba(255,255,255,0.14)" : PAST_LIGHT;
-        lctx.lineWidth = place.u * 0.075;
-        lctx.lineCap = "round";
-        lctx.beginPath();
-        lctx.arc(place.x, place.y + place.u * 0.1, place.u * 0.74, from, from + Math.PI * 0.28);
-        lctx.stroke();
-        lctx.setTransform(1, 0, 0, 1, 0, 0);
-      }
     } else if (cel) {
       if (light.wash) {
         lctx.fillStyle = light.wash;
@@ -626,13 +634,20 @@ const drawCast = (
     if (!(cel || silhouette)) {
       treatFigure(layer, time, moodOf(shot, localT));
     }
+    if (past) {
+      // nearest the lens and out of the light: one step down, so the eye goes past it
+      lctx.globalCompositeOperation = "source-atop";
+      lctx.fillStyle = cel ? "rgba(20,12,40,0.45)" : "rgba(30,22,62,0.34)";
+      lctx.fillRect(0, 0, layer.width, layer.height);
+      lctx.globalCompositeOperation = "source-over";
+    }
     if (cel && !(silhouette || armsOnly)) {
       const side = place.turn < 0 ? -1 : 1;
       // a thin band whatever the framing: in a close-up it must not grow into a halo
       const reach = Math.min(place.u * 0.05, 5) * pixel;
       lightEdge(layer, light.rim, side * reach, -reach * 1.3);
     }
-    if (silhouette && !past) {
+    if (silhouette) {
       // two cold points of light where the eyes are
       const look = lookFor(episode, place.subject.id);
       lctx.setTransform(base);
@@ -663,20 +678,6 @@ const drawCast = (
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!(cel || silhouette)) {
       stamp(ctx, layer);
-      ctx.restore();
-      continue;
-    }
-    if (past) {
-      // out of focus in colour; in print a flat ink shape with a thread of light on the side the window is
-      if (cel) {
-        ctx.filter = `blur(${6 * pixel}px)`;
-      } else {
-        ctx.shadowColor = PAST_LIGHT;
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetX = (place.x < W / 2 ? 3 : -3) * pixel;
-        ctx.shadowOffsetY = -3 * pixel;
-      }
-      ctx.drawImage(layer, 0, 0);
       ctx.restore();
       continue;
     }
