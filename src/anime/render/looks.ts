@@ -302,11 +302,11 @@ const CAST: Record<string, Look> = {
   // a plain young wife: cream cardigan, long skirt
   wife: derive("saintess", { ...hair(CHESTNUT), ...eyes(BROWN_EYES), outfit: "plain", cloth: "#f1e6d2", clothShade: "#8a7a9c", trim: "#ffffff", accent: "#ffb26b", extras: [] }),
   // a widow in black
-  widow: derive("saintess", { ...hair(BLACK), ...eyes(GREY_EYES), outfit: "gown", cloth: "#2e2a38", clothShade: "#1c1924", trim: "#9a94aa", accent: "#b9a8ff", extras: ["choker"] }),
+  widow: derive("saintess", { ...hair(BLACK), ...eyes(GREY_EYES), outfit: "dress", cloth: "#2e2a38", clothShade: "#1c1924", trim: "#9a94aa", accent: "#b9a8ff", extras: ["choker"] }),
   // the other woman: loud pink, loud hair
   mistress: derive("villainess", { ...hair(ROSE), ...eyes(GOLD_EYES), cloth: "#d83a7a", clothShade: "#9c2054", trim: "#ffe08a", accent: "#ff5c9d", extras: ["choker"] }),
   // a mother-in-law who runs the family
-  matriarch: derive("villainess", { ...hair(SILVER), ...eyes(GREY_EYES), age: 1, cloth: "#4a2a5e", clothShade: "#2e183c", trim: "#d9bd7a", accent: "#c08aff", extras: ["choker", "aged"] }),
+  matriarch: derive("villainess", { ...hair(SILVER), ...eyes(GREY_EYES), age: 1, outfit: "dress", cloth: "#4a2a5e", clothShade: "#2e183c", trim: "#d9bd7a", accent: "#c08aff", extras: ["choker", "aged"] }),
   // men in suits
   manager: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), outfit: "suit", cloth: "#7a2338", clothShade: "#531526", trim: "#e2b84a", accent: "#ff6b6b" }),
   ceo: derive("duke", { ...hair(BLACK), ...eyes(GREY_EYES), outfit: "suit", cloth: "#27345a", clothShade: "#18203a", trim: "#b83a4a", accent: "#8fd6ff", extras: [] }),
