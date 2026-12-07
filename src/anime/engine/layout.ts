@@ -277,13 +277,16 @@ export type Camera = {
 export const cameraAt = (shot: Shot, localT: number): Camera => {
   const p = clamp(localT / Math.max(shot.duration, 0.001));
   const has = (name: string) => shot.fx.includes(name);
-  const first = focusOf(placeSubjects(shot));
+  const places = placeSubjects(shot);
+  const first = focusOf(places);
+  // a push-in on a shot staged in depth closes on the frame, not on one figure: closing on the far one shoves the near one out
+  const staged = places.some((p) => depthOf(p.subject) !== 1);
   const cam: Camera = {
     scale: 1,
     tx: 0,
     ty: 0,
     rot: 0,
-    ox: first ? first.x : W / 2,
+    ox: first && !staged ? first.x : W / 2,
     oy: first && shot.framing !== "WS" ? first.y + first.u * 0.2 : H * 0.45,
   };
   // Nothing ever sits perfectly still: a slow push is the default.

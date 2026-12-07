@@ -51,8 +51,8 @@
  * and runs at least 2.3 s. Screen direction is fixed: Madam Vale on the left,
  * Rin on the right, Crane at the coffin between them. Staging: singles sit
  * off-centre against their own side of the nave; Rin claims the coffin from
- * her mark in a wide shot; the waiver is seen past Crane's shoulder and his
- * refusal past hers (`fg`);
+ * her mark in a wide shot; Crane's refusal is seen past her shoulder and her
+ * charge past his (`fg`); the two grabs are wide, where the hands meet;
  * the confession is staged in depth, the two of them back by the wall and Rin
  * near the lens, so that she is plainly in earshot. `[...]` directs the voice actor; the offline engine
  * ignores it and breaks a line into phrases at "...".
@@ -91,7 +91,7 @@ RIN [barely a whisper, stunned, close to tears]: I... I LOVED him.
 SND: gasp
 CROWD [a hiss of whispers behind gloved hands]: The WAITRESS? She married him for money.
 
-> funeral | MS madam(cold>angry, idle>reach) + rin(cry>shock)
+> funeral | WS madam(cold>angry, idle>reach) + rin(cry>shock)
 MADAM [low and vicious, already reaching for her hand]: That RING belongs to a Vale.
 SFX: YANK!
 SND: thump
@@ -105,7 +105,7 @@ SND: bell
 > funeral | CU lawyer(cold>smirk, @c) | snap-zoom
 LAWYER [soft, reasonable, a knife in a napkin]: Sign first... or you don't say GOODBYE.
 
-> funeral | MS lawyer(fg) + rin(cry>sad, idle>reach, left) | zoom-in | 3.6
+> funeral | MS rin(cry>sad, idle>reach, left) | zoom-in | 3.6
 SND: quiet
 SYSTEM: WAIVER OF INHERITANCE / I give up ALL claim. / Sign here: ______
 RIN (thought) [inner voice, hollow, giving up]: Julian is gone... let them have it ALL.
@@ -115,7 +115,7 @@ RIN (thought) [inner voice, hollow, giving up]: Julian is gone... let them have 
 SND: buzz
 SFX: BZZT!
 
-> funeral | ECU rin(shock) | zoom-in, dark | 3.8
+> funeral | ECU rin(shock, left) | zoom-in, dark | 3.8
 SND: heartbeat
 SND: gasp +1.7
 SYSTEM: From: Julian / Sign NOTHING. Trust NOBODY. / I'm NOT in the coffin.
@@ -139,7 +139,7 @@ RIN [clear, carrying to the back row, a wife claiming her right]: I am his WIFE.
 SND: dread
 MADAM [a wounded mother, playing the room, voice breaking on purpose]: The crash RUINED his face... and she wants to STARE?
 
-> funeral | MS lawyer(cold, idle>point) + rin(fg) | zoom-in
+> funeral | MS lawyer(cold, idle>point, @c) + rin(fg) | zoom-in
 LAWYER [pleasant, showing her the door]: Ask a JUDGE, waitress... AFTER noon.
 
 ## REVEAL
@@ -156,11 +156,11 @@ CROWD [a shriek, the pews emptying]: It came from INSIDE... RUN!
 RIN (thought) [inner voice, racing, ice-cold dread]: Julian is NOT in there... someone ELSE is!
 
 ## ESCALATION
-> funeral | MS madam(shock>angry, idle>point) | impact
+> funeral | CU madam(shock>angry) | impact
 SND: drums
 MADAM [shrill, driving the panic toward the doors]: The service is OVER... everybody OUT!
 
-> funeral | MS madam(angry>panic, idle>cling, far) + lawyer(cold>shock, far) + rin(shock, near, front) | zoom-in, rumble
+> funeral | MS madam(angry>panic, idle>pray, far) + lawyer(cold>shock, far, left) + rin(focus>shock, near, front) | rumble
 SND: dread
 MADAM [a strangled hiss through her teeth, the church empty now, meant for the lawyer alone]: Crane... I PAID you to make SURE he was dead!
 
@@ -169,17 +169,17 @@ SND: knock
 LAWYER [calm again, the calm of a man with a plan]: Forget noon... the hearse is OUTSIDE. It burns NOW.
 
 ## STANDOFF
-> funeral | MS rin(shock>grit, idle>reach, left) | impact, speedlines
+> funeral | MS lawyer(fg) + rin(shock>grit, idle>reach, left) | impact, speedlines
 RIN [she heard every word; a raw shout, running at him]: You PAID him?... STOP! Someone is ALIVE in there!
 
 > funeral | CU lawyer(cold>evil, front) | snap-zoom
 LAWYER [almost kind, the mask off, blocking her path]: Not for long, widow... one more STEP and you join him.
 
 ## CLIFFHANGER
-> funeral | ECU rin(grit>focus) | zoom-in | 2.8
+> funeral | ECU rin(grit>focus, left) | zoom-in | 2.8
 SYSTEM: REPLY TO: Julian - 10:04 AM / The coffin is KNOCKING! / Sending...
 
-> funeral | MS lawyer(cold>smirk, idle>reach) + rin(focus>shock) | shake
+> funeral | WS lawyer(cold>smirk, idle>reach) + rin(focus>shock) | shake
 LAWYER [amused, already taking it]: Texting a DEAD man? Give me that.
 SFX: SNATCH!
 SND: thump
@@ -188,7 +188,7 @@ SND: thump
 SND: knock
 SFX: KNOCK... KNOCK...
 
-> funeral | ECU rin(shock>grit) | impact, zoom-in
+> funeral | ECU rin(shock>grit, left) | impact, zoom-in
 SND: sting
 RIN (thought) [inner voice, frantic, counting seconds]: It ISN'T Julian... so WHO are they BURNING?
 
