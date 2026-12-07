@@ -5,7 +5,7 @@
  * slapped, stripped of his ring and his name, and told to sign away everything
  * before the noon cremation; but the dead man texts her that he is not in the
  * coffin, and when she demands it opened something inside knocks, so the
- * family who swore he was dead move the burning up to NOW.
+ * family who paid to have him dead order the furnace lit at once.
  *
  * Beats, each joined to the one before:
  * HOOK        Madam Vale slaps Rin at the coffin and calls her Julian's killer
@@ -15,7 +15,8 @@
  * DOWN        THEREFORE the lawyer names the price of staying: sign the waiver
  *             before the noon cremation or she does not say goodbye. She
  *             reaches to sign.
- * REVERSAL    BUT her phone buzzes: Julian. Don't sign. I'm NOT in the coffin.
+ * REVERSAL    BUT her phone buzzes: Julian. Sign nothing, trust nobody, I'm NOT
+ *             in the coffin.
  *             She takes it that he is alive and the coffin is empty.
  * TURN        THEREFORE she refuses and, as his wife, demands the coffin
  *             opened.
@@ -30,7 +31,7 @@
  *             sure). THEREFORE Crane plants himself in front of the coffin:
  *             forget noon, light the furnace now. THEREFORE Rin runs at it shouting
  *             that someone in there is alive, BUT Crane does not move
- *             ("Not for long, Mrs Vale").
+ *             ("Not for long, widow").
  * CLIFFHANGER THEREFORE she turns to the one ally she has and texts Julian
  *             that the coffin is knocking, BUT Crane takes the phone as it
  *             sends: her proof and her lifeline are in his hand, the knocking

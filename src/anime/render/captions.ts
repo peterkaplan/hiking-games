@@ -397,17 +397,20 @@ const drawSystem = (ctx: Ctx2D, line: Line, age: number, time: number, bottom: n
       const cutAt = row.indexOf(": ");
       const ry = y + 96 + i * 66;
       ctx.textAlign = "left";
+      // a long row is set smaller, never run off the edge of the window
+      ctx.font = `italic 800 50px ${FONT_SERIF}`;
+      const fit = Math.min(1, (bw - 112) / Math.max(1, ctx.measureText(row).width));
       if (cutAt > 0) {
         const key = visible.slice(0, cutAt + 1);
-        ctx.font = `italic 800 38px ${FONT_SERIF}`;
+        ctx.font = `italic 800 ${38 * fit}px ${FONT_SERIF}`;
         ctx.fillStyle = gold;
         ctx.fillText(key, x + 56, ry);
         const kw = ctx.measureText(`${row.slice(0, cutAt + 1)} `).width;
-        ctx.font = `italic 800 50px ${FONT_SERIF}`;
+        ctx.font = `italic 800 ${50 * fit}px ${FONT_SERIF}`;
         ctx.fillStyle = i === rows.length - 1 && rows.length > 1 ? ROSE : ink;
         ctx.fillText(visible.slice(cutAt + 2), x + 56 + kw, ry);
       } else {
-        ctx.font = `italic 800 50px ${FONT_SERIF}`;
+        ctx.font = `italic 800 ${50 * fit}px ${FONT_SERIF}`;
         ctx.fillStyle = ink;
         ctx.fillText(visible, x + 56, ry);
       }

@@ -1,3 +1,4 @@
+import { printing } from "./style";
 import { hash, TAU } from "../engine/util";
 import type { ExprSpec } from "../engine/vocab";
 import type { CharState, Look } from "./looks";
@@ -1544,7 +1545,8 @@ export const drawEmotes = (ctx: Ctx2D, spec: ExprSpec, time: number) => {
       ctx.stroke();
     }
   }
-  if (spec.sweat) {
+  // a sweat bead is a gag mark: the printed finish plays it straight and leaves it out
+  if (spec.sweat && !printing()) {
     const sx = -0.78;
     const sy = -0.2 + ((time * 0.5) % 1) * 0.3;
     ctx.beginPath();
