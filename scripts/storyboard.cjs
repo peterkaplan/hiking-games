@@ -11,12 +11,15 @@ const esbuild = require("esbuild");
 const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "..");
+// which script: `EPISODE=ep01-short npm run ...`; anything but ep01 writes into out/<name>/
+const NAME = process.env.EPISODE || "ep01";
+const DIR = NAME === "ep01" ? path.join(root, "out") : path.join(root, "out", NAME);
 const PAGE = `
 import "./src/anime/fonts.css";
 import { parseScript } from "./src/anime/engine/parse";
-import { EP01 } from "./src/anime/episodes/ep01";
+import { EPISODES } from "./src/anime/episodes/index";
 import { drawFrame, loadFonts } from "./src/anime/render/index";
-const ep = parseScript(EP01);
+const ep = parseScript(EPISODES[__EPISODE__]);
 const K = 0.3;
 const COLS = 6;
 const cw = Math.round(1080 * K);
@@ -52,7 +55,7 @@ window.onscreen = () => ep.shots.map((s, i) => {
 
 const main = async () => {
   const built = await esbuild.build({
-    stdin: { contents: PAGE, resolveDir: root, loader: "ts" },
+    stdin: { contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)), resolveDir: root, loader: "ts" },
     bundle: true,
     write: false,
     outdir: "out",
@@ -68,18 +71,18 @@ const main = async () => {
     await page.addStyleTag({ content: css });
   }
   await page.addScriptTag({ content: js });
-  fs.mkdirSync(path.join(root, "out"), { recursive: true });
+  fs.mkdirSync(DIR, { recursive: true });
   for (const mode of ["wire", "final"]) {
     // one sheet at a time: both share the page's canvases
     // biome-ignore lint/performance/noAwaitInLoops: sequential by design
     const url = await page.evaluate((m) => window.sheet(m), mode);
-    const file = path.join(root, "out", `storyboard-${mode}.png`);
+    const file = path.join(DIR, `storyboard-${mode}.png`);
     fs.writeFileSync(file, Buffer.from(url.split(",")[1], "base64"));
     process.stdout.write(`${file}\n`);
   }
   const text = await page.evaluate(() => window.onscreen());
-  fs.writeFileSync(path.join(root, "out", "onscreen.txt"), `${text}\n`);
-  process.stdout.write(`${path.join(root, "out", "onscreen.txt")}\n`);
+  fs.writeFileSync(path.join(DIR, "onscreen.txt"), `${text}\n`);
+  process.stdout.write(`${path.join(DIR, "onscreen.txt")}\n`);
   await browser.close();
 };
 

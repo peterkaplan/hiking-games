@@ -2,6 +2,7 @@
  * Record every spoken line of an episode with ElevenLabs and lay the takes
  * under the rendered video.
  *
+ *   node scripts/voice.cjs cost                          what `record` would spend: the lines with no take yet, in credits
  *   NODE_USE_ENV_PROXY=1 node scripts/voice.cjs record   make the takes, write each line's length into the script
  *   NODE_USE_ENV_PROXY=1 node scripts/voice.cjs sounds   make the sound effects and music cues
  *   node scripts/voice.cjs mix                           after `npm run render`: out/ep01-mix.m4a, out/ep01-voiced.mp4
@@ -9,6 +10,10 @@
  *
  * Takes are cached in out/voice/ by voice and text, so a re-run only records
  * what changed. The API key comes from the environment's network secret.
+ * `EPISODE=name` picks the script (default ep01).
+ *
+ * A take costs one credit per character sent, direction included, and the key
+ * cannot read the account's balance: run `cost` before rewording lines.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -17,7 +22,9 @@ const { execFileSync, spawnSync } = require("node:child_process");
 const esbuild = require("esbuild");
 
 const root = path.resolve(__dirname, "..");
-const SCRIPT = path.join(root, "src/anime/episodes/ep01.ts");
+// which script: `EPISODE=ep01-short node scripts/voice.cjs mix` (names are listed in src/anime/episodes/index.ts)
+const NAME = process.env.EPISODE || "ep01";
+const SCRIPT = path.join(root, `src/anime/episodes/${NAME}.ts`);
 const OUT = path.join(root, "out/voice");
 const API = "https://api.elevenlabs.io/v1";
 
@@ -27,7 +34,7 @@ const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lil
 const loadEpisode = () => {
   const built = esbuild.buildSync({
     stdin: {
-      contents: `import { parseScript } from "./src/anime/engine/parse"; import { EP01 } from "./src/anime/episodes/ep01"; module.exports = parseScript(EP01);`,
+      contents: `import { parseScript } from "./src/anime/engine/parse"; import { EPISODES } from "./src/anime/episodes/index"; module.exports = parseScript(EPISODES[${JSON.stringify(NAME)}]);`,
       resolveDir: root,
       loader: "ts",
     },
@@ -196,8 +203,25 @@ const mouthTrack = (take) => {
     .join("");
 };
 
+/** The lines that have no recording yet, and what recording them would cost. */
+const missing = () =>
+  spoken(loadEpisode())
+    .map(({ shot, line, voice }) => ({ voice, take: takeOf(shot, line, voice) }))
+    .filter(({ take }) => !(fs.existsSync(take.raw) && fs.existsSync(take.timing)));
+
+const cost = () => {
+  const todo = missing();
+  for (const { voice, take } of todo) {
+    process.stdout.write(`${String(take.text.length).padStart(5)}  ${voice.padEnd(8)} ${take.text}\n`);
+  }
+  const total = todo.reduce((sum, { take }) => sum + take.text.length, 0);
+  process.stdout.write(`${todo.length} line${todo.length === 1 ? "" : "s"} to record, ${total} credits\n`);
+  return total;
+};
+
 const record = async () => {
   fs.mkdirSync(OUT, { recursive: true });
+  cost();
   const headers = { "xi-api-key": "proxy-injected", "content-type": "application/json" };
   const list = await fetch(`${API}/voices`, { headers });
   if (!list.ok) {
@@ -218,7 +242,11 @@ const record = async () => {
         body: JSON.stringify({ text: take.text, model_id: MODEL }),
       });
       if (!res.ok) {
-        throw new Error(`${voice}: ${res.status} ${await res.text()}`);
+        const reply = await res.text();
+        if (reply.includes("quota_exceeded")) {
+          throw new Error(`The voice account is out of credits. Nothing was written to the script. Still to record:\n${missing().map(({ take }) => `  ${take.text.length}  ${take.text}`).join("\n")}\n${reply}`);
+        }
+        throw new Error(`${voice}: ${res.status} ${reply}`);
       }
       const body = await res.json();
       fs.writeFileSync(take.raw, Buffer.from(body.audio_base64, "base64"));
@@ -233,7 +261,7 @@ const record = async () => {
   await jobs.reduce((chain, job) => chain.then(job).then((r) => lengths.push(r)), Promise.resolve());
   // write each take's length and mouth track onto its line of the script
   const source = fs.readFileSync(SCRIPT, "utf8").split("\n");
-  const offset = source.findIndex((l) => l.includes("export const EP01"));
+  const offset = source.findIndex((l) => l.startsWith("export const "));
   for (const { src, length, mouth } of lengths) {
     const i = offset + src - 1;
     source[i] = `${source[i].replace(/\s@\d+(\.\d+)?(~[0-9a-i]+)?$/, "")} @${length.toFixed(2)}~${mouth}`;
@@ -294,7 +322,7 @@ const sounds = async () => {
 //   hits     single sounds, held under any line they land on
 // The sum is mastered to -14 LUFS with a true peak under -1 dB.
 
-const MIX = path.join(root, "out/mix");
+const MIX = NAME === "ep01" ? path.join(root, "out/mix") : path.join(root, "out", NAME, "mix");
 const RATE = 48000;
 /** Loudness of every spoken take before the master, in LUFS. */
 const SPEECH = -18;
@@ -564,7 +592,7 @@ const duck = (lines) => {
   }
 };
 
-const MIXED = path.join(root, "out/ep01-mix.m4a");
+const MIXED = path.join(root, `out/${NAME}-mix.m4a`);
 
 const mix = () => {
   fs.mkdirSync(MIX, { recursive: true });
@@ -594,8 +622,8 @@ const mix = () => {
     "-ar", String(RATE), "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", MIXED,
   ]);
   process.stdout.write(`${MIXED}\n`);
-  const video = path.join(root, "out/ep01-final.mp4");
-  const out = path.join(root, "out/ep01-voiced.mp4");
+  const video = path.join(root, `out/${NAME}-final.mp4`);
+  const out = path.join(root, `out/${NAME}-voiced.mp4`);
   if (fs.existsSync(video)) {
     try {
       ff(["-i", video, "-i", MIXED, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", out]);
@@ -683,7 +711,7 @@ const report = () => {
   process.exitCode = flagged === 0 ? 0 : 1;
 };
 
-const STEPS = { mix: () => Promise.resolve().then(mix), report: () => Promise.resolve().then(report), sounds, record };
+const STEPS = { mix: () => Promise.resolve().then(mix), report: () => Promise.resolve().then(report), cost: () => Promise.resolve().then(cost), sounds, record };
 const run = (STEPS[process.argv[2]] ?? record)();
 run.catch((error) => {
   process.stderr.write(`${error.message}\n`);

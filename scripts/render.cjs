@@ -19,6 +19,9 @@ const esbuild = require("esbuild");
 
 const root = path.resolve(__dirname, "..");
 
+// which script: `EPISODE=ep01-short npm run render` (names are listed in src/anime/episodes/index.ts)
+const NAME = process.env.EPISODE || "ep01";
+
 const parseArgs = (argv) => {
   const args = { fps: 30, scale: 1, mode: "final", from: 0, to: null, script: null, out: null, workers: Math.max(1, Math.min(4, os.cpus().length)) };
   for (let i = 0; i < argv.length; i += 1) {
@@ -91,7 +94,7 @@ const main = async () => {
     await page.setContent("<!DOCTYPE html><html><body></body></html>");
     await page.addStyleTag({ content: css });
     await page.addScriptTag({ content: js });
-    const info = await page.evaluate(([s, w, h]) => window.anime.init(s, w, h), [script, width, height]);
+    const info = await page.evaluate(([s, w, h, n]) => window.anime.init(s, w, h, n), [script, width, height, NAME]);
     return { page, info };
   };
 
@@ -103,7 +106,7 @@ const main = async () => {
   if (total <= 0) {
     throw new Error("Nothing to render: check --from and --to");
   }
-  const outFile = path.resolve(args.out ?? path.join(root, "out", `ep${String(info.episode).padStart(2, "0")}-${args.mode}.mp4`));
+  const outFile = path.resolve(args.out ?? path.join(root, "out", `${NAME}-${args.mode}.mp4`));
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "anime-render-"));
   say(`${info.title}  EP ${info.episode}`);

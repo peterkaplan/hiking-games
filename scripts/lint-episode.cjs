@@ -9,7 +9,7 @@ const esbuild = require("esbuild");
 const root = path.resolve(__dirname, "..");
 const built = esbuild.buildSync({
   stdin: {
-    contents: `import { parseScript } from "./src/anime/engine/parse"; import { beatSpans, lintEpisode } from "./src/anime/engine/lint"; import { EP01 } from "./src/anime/episodes/ep01"; const ep = parseScript(EP01); module.exports = { ep, beats: beatSpans(ep), notes: [...ep.diagnostics, ...lintEpisode(ep)] };`,
+    contents: `import { parseScript } from "./src/anime/engine/parse"; import { beatSpans, lintEpisode } from "./src/anime/engine/lint"; import { EPISODES } from "./src/anime/episodes/index"; const ep = parseScript(EPISODES[${JSON.stringify(process.env.EPISODE || "ep01")}]); module.exports = { ep, beats: beatSpans(ep), notes: [...ep.diagnostics, ...lintEpisode(ep)] };`,
     resolveDir: root,
     loader: "ts",
   },

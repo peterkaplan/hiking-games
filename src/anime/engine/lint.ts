@@ -71,10 +71,17 @@ const checkHook = (episode: Episode, out: Diagnostic[]) => {
 
 const checkPace = (episode: Episode, out: Diagnostic[]) => {
   const { shots, duration } = episode;
-  if (duration < 50 || duration > 90) {
+  // two formats: a short (one gag, one twist, loops) and a full episode
+  const short = duration < 45;
+  if (short && duration < 15) {
     out.push({
       level: "warn",
-      message: `Runtime is ${duration.toFixed(1)}s. Aim for 55 to 90s.`,
+      message: `Runtime is ${duration.toFixed(1)}s. A short wants 15 to 40s.`,
+    });
+  } else if (!short && (duration < 55 || duration > 90)) {
+    out.push({
+      level: "warn",
+      message: `Runtime is ${duration.toFixed(1)}s. Aim for 15 to 40s as a short or 55 to 90s as an episode.`,
     });
   } else {
     out.push({ level: "ok", message: `Runtime ${duration.toFixed(1)}s.` });
@@ -184,6 +191,42 @@ const checkTexture = (episode: Episode, out: Diagnostic[]) => {
   });
 };
 
+const JOLTS = ["snap-zoom", "impact", "flash", "shake", "thunder", "speedlines"];
+
+/** A face and a line, and nothing else happening: no action, no jolt, no big letters. */
+const isTalkOnly = (shot: Episode["shots"][number]) => {
+  const speaks = shot.lines.some((l) => l.kind === "say" || l.kind === "think" || l.kind === "narr");
+  const pops = shot.lines.some((l) => l.kind === "big" || l.kind === "sfx") || shot.fx.some((f) => JOLTS.includes(f));
+  // a held pose is still a held drawing: only a gesture made inside the shot counts as action
+  const acts = shot.subjects.some((sub) => Boolean(sub.pose2) || sub.pose === "pump");
+  return speaks && !pops && !acts && shot.subjects.length <= 1;
+};
+
+/** Viewers scroll past people taking turns to speak. Count the shots that are only that. */
+const checkTalk = (episode: Episode, out: Diagnostic[]) => {
+  const { shots } = episode;
+  let run = 0;
+  let worst = 0;
+  let total = 0;
+  for (const shot of shots) {
+    if (isTalkOnly(shot)) {
+      run += 1;
+      total += 1;
+      worst = Math.max(worst, run);
+    } else {
+      run = 0;
+    }
+  }
+  const share = total / Math.max(1, shots.length);
+  const bad = worst >= 3 || share > 0.35;
+  out.push({
+    level: bad ? "warn" : "ok",
+    message: bad
+      ? `${total} of ${shots.length} shots are only a face and a line (${worst} in a row). Give them something to do, cut them, or let a narrator carry it over action.`
+      : `${total} of ${shots.length} shots are only a face and a line (at most ${worst} in a row).`,
+  });
+};
+
 export const lintEpisode = (episode: Episode): Diagnostic[] => {
   const out: Diagnostic[] = [];
   if (episode.shots.length === 0) {
@@ -197,6 +240,7 @@ export const lintEpisode = (episode: Episode): Diagnostic[] => {
   checkPace(episode, out);
   checkBeats(episode, out);
   checkTexture(episode, out);
+  checkTalk(episode, out);
   const order = { error: 0, warn: 1, ok: 2 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 };

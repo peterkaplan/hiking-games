@@ -1,7 +1,7 @@
 import "../fonts.css";
 import { parseScript } from "../engine/parse";
 import type { Episode, RenderMode } from "../engine/types";
-import { EP01 } from "../episodes/ep01";
+import { EPISODES } from "../episodes/index";
 import { drawFrame, loadFonts } from "./index";
 
 /**
@@ -10,7 +10,7 @@ import { drawFrame, loadFonts } from "./index";
  */
 
 type RenderApi = {
-  init: (script: string | null, width: number, height: number) => Promise<{
+  init: (script: string | null, width: number, height: number, name?: string) => Promise<{
     duration: number;
     shots: number;
     title: string;
@@ -23,9 +23,9 @@ let episode: Episode | null = null;
 let canvas: HTMLCanvasElement | null = null;
 
 const api: RenderApi = {
-  init: async (script, width, height) => {
+  init: async (script, width, height, name) => {
     await loadFonts();
-    episode = parseScript(script ?? EP01);
+    episode = parseScript(script ?? EPISODES[name ?? "ep01"] ?? "");
     canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;

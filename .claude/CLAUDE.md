@@ -338,4 +338,8 @@ Any new or changed episode script under `src/anime/episodes/` goes through these
 7. **Voices and sound**: `scripts/voice.cjs record`, `sounds`, then `npm run render` and `scripts/voice.cjs mix`. The mix ends with `voice.cjs report`, which must print MIX OK: every line at least 10 dB over the music, the file at about -14 LUFS with no clipping and no dead air.
 8. Tell the user plainly what was checked by eye, what was only measured, and what was not checked. Nobody in this pipeline can hear: say so every time, and never describe how the mix or a voice sounds.
 
+Two formats, both through the same gates. A **short** is 15 to 40 seconds: it opens on the action, carries one joke or one twist, and ends on a question. An **episode** is 55 to 90 seconds. Cut the short first; make the episode only if the short earns it. The lint knows both and also counts shots that are only a face and a line: a warning there means the cut is people taking turns to speak, which does not hold a scrolling audience.
+
+Every tool takes `EPISODE=name` (names are in `src/anime/episodes/index.ts`; the default is `ep01`), for example `EPISODE=ep01-short npm run storyboard`. Anything but `ep01` writes its sheets into `out/<name>/` and its video to `out/<name>-voiced.mp4`. Before rewording any spoken line run `node scripts/voice.cjs cost`: each take costs credits and the account can run out mid-episode.
+
 The house style for commits, secrets and pushes elsewhere in this file still applies.

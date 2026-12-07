@@ -15,17 +15,20 @@ const esbuild = require("esbuild");
 const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "..");
+// which script: `EPISODE=ep01-short npm run ...`; anything but ep01 writes into out/<name>/
+const NAME = process.env.EPISODE || "ep01";
+const DIR = NAME === "ep01" ? path.join(root, "out") : path.join(root, "out", NAME);
 const REFS = path.join(root, "out", "refs");
-const OUT = path.join(root, "out", "lookdev");
+const OUT = path.join(DIR, "lookdev");
 const MAX = 6;
 const ROW = 960;
 
 const PAGE = `
 import "./src/anime/fonts.css";
 import { parseScript } from "./src/anime/engine/parse";
-import { EP01 } from "./src/anime/episodes/ep01";
+import { EPISODES } from "./src/anime/episodes/index";
 import { drawFrame, loadFonts } from "./src/anime/render/index";
-const ep = parseScript(EP01);
+const ep = parseScript(EPISODES[__EPISODE__]);
 window.pick = (max) => {
   const seen = new Set();
   const out = [];
@@ -86,7 +89,7 @@ const dataUrl = (file) => {
 
 const main = async () => {
   const built = await esbuild.build({
-    stdin: { contents: PAGE, resolveDir: root, loader: "ts" },
+    stdin: { contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)), resolveDir: root, loader: "ts" },
     bundle: true,
     write: false,
     outdir: "out",
@@ -119,7 +122,7 @@ const main = async () => {
     ? fs.readdirSync(REFS).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort().map((f) => dataUrl(path.join(REFS, f)))
     : [];
   const sheet = await page.evaluate(([a, b, row]) => window.sheet(a, b, row), [frames, refs, ROW]);
-  const file = path.join(root, "out", "lookdev.png");
+  const file = path.join(DIR, "lookdev.png");
   fs.writeFileSync(file, Buffer.from(sheet.split(",")[1], "base64"));
   process.stdout.write(`${file}  (${shots.length} frames, ${refs.length} references)\n`);
   await browser.close();
