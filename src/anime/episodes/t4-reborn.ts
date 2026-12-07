@@ -37,7 +37,7 @@ CAST mira = Mirelle, heroine
 CAST alden = Prince Alden, prince
 
 ## HOOK
-> ballroom | WS mira(smile, ohoho) + sera(panic>dead, reach>kneel) | shake, impact | 1.5
+> ballroom | WS mira(smile, ohoho) + sera(panic>dead, reach>kneel) | shake, speedlines | 1.5
 SND: sting
 SND: gasp
 BIG: POISONED!
@@ -58,7 +58,7 @@ SND: bell
 CROWD [low murmur, pleased, no pity]: The WICKED lady, dead? Good riddance.
 
 ## REVEAL
-> ballroom | ECU sera(out>shock) | flash, snap-zoom
+> ballroom | ECU sera(out>shock) | flash, snap-zoom | 2.6
 SND: gasp
 SYSTEM: ONE HOUR EARLIER / THIS TIME, SHE KNOWS
 
@@ -76,7 +76,7 @@ SERA [warm and clear, loud enough for the whole hall]: You poured it. YOU drink 
 CROWD [whispers spreading, suspicious]: Why won't sweet Mirelle DRINK?
 
 ## TWIST
-> ballroom | MS alden(cold, idle>reach) + sera(smirk>shock) | shake
+> ballroom | MS alden(cold, reach) + sera(smirk>shock) | shake
 SND: quiet
 SND: sting
 TAG: Prince Alden. Seraphina's fiance.
@@ -88,7 +88,8 @@ SND: heartbeat
 SERA (thought) [racing, horrified]: From MY hand? If he dies, I hang!
 
 ## CLIFFHANGER
-> ballroom | CU alden(cold>smile, idle>ohoho, right) | zoom-in, dark
+> ballroom | MS alden(cold>smile, idle>ohoho, right) | zoom-in, dark
+TAG: The poisoned cup. At his lips.
 ALDEN [a murmur meant only for her, gentle]: You died once. THIS time, I drink.
 
 > ballroom | ECU sera(panic>shock) | snap-zoom, flash

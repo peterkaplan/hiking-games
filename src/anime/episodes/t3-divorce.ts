@@ -15,7 +15,8 @@
  *   but         REVERSAL: at 9:05 his phone says his company is sold to K Holdings.
  *   therefore   REVEAL: the mistress reads the new chairwoman's name off his
  *               screen. Aiko. His own clause now keeps him out of her money.
- *   therefore   PAYBACK: the mistress drops the arm of a man with no company.
+ *   therefore   PAYBACK: the mistress works out who the rich one is and drops
+ *               his arm; he goes to his knees.
  *   but         CLIFFHANGER: her phone buzzes too. Her FIRST husband just woke
  *               up, and K is his letter, not hers.
  *
@@ -47,7 +48,7 @@ TAG: Rina. His mistress.
 REN [amused, cruel, savouring every word]: You came with nothing. You LEAVE with nothing.
 
 > office | CU aiko(sad>cold, left) | zoom-in
-TAG: Aiko. His wife. A housewife.
+TAG: Aiko. His wife. "Just a housewife."
 AIKO [quiet, level, no tremor at all]: And you take nothing of MINE?
 
 > office | MS rina(happy, cling>ohoho, right) + ren(smirk>happy, right) | shake
@@ -63,33 +64,40 @@ SYSTEM: 9:00 PM / DIVORCE: SIGNED
 > office | CU ren(smirk>shock, right) | snap-zoom, shake
 SND: buzz
 SND: heartbeat
-SYSTEM: 9:05 PM / YOUR COMPANY: SOLD / BUYER: K HOLDINGS
+SFX: BZZT!
+SYSTEM: 9:05 PM / YOUR COMPANY: SOLD / NEW OWNER: K HOLDINGS
 REN [choking on it]: SOLD?! Who is K?!
 
 ## REVEAL
 > office | MS rina(smirk>shock, cling>point, right) + ren(shock, right) | impact
 SND: gasp
-RINA [reading his screen, voice cracking]: New chairwoman... AIKO?!
+RINA [reading it off his screen, voice cracking]: It says... Chairwoman AIKO?!
 
 > office | CU ren(shock>panic, right) | shake
 REN [strangled, the floor gone from under him]: My wife... is my BOSS?!
 
 > office | CU aiko(cold>smirk, left) | snap-zoom, sparkle
-SND: sting
+AIKO [one flat word, correcting him, ice cold]: EX-WIFE.
+SND: drums
 SFX: CLICK
-AIKO [soft, pleasant, final, capping her pen]: EX-wife. Nothing of mine is YOURS.
+AIKO [soft, pleasant, final, capping her pen]: Nothing of mine is YOURS.
 
 ## PAYBACK
 > office | MS rina(shock>cold, cling>idle, left) + ren(panic, idle>kneel, right) | tilt
-RINA [flat, already leaving]: You're BROKE? Let go of me.
+RINA [flat, recalculating, already pulling away]: So SHE'S the rich one? Let go.
 
 ## CLIFFHANGER
-> office | ECU aiko(smirk>shock) | impact, flash, zoom-in
+> office | CU aiko(smirk>neutral, left) | zoom-in | 1.2
 SND: quiet
 SND: buzz
+SFX: BZZT!
+
+> office | ECU aiko(neutral>shock) | impact, flash, zoom-in
+SND: heartbeat
 SYSTEM: MADAM CHAIRWOMAN, / YOUR FIRST HUSBAND / JUST WOKE UP.
 AIKO (thought) [breath caught, the ice gone]: K... is AWAKE?!
 
 > black | end | 2.4
+SND: quiet
 SND: sting
 `;

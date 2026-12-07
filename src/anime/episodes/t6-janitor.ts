@@ -29,8 +29,7 @@ CAST chair = The Chairman, boss
 
 ## HOOK
 > ward | MS voss(angry, reach) + ren(shock) | shake, impact, speedlines | 1.9
-SND: monitor
-SND: thump
+SND: drums
 SFX: SHOVE!
 VOSS [snarling, pure contempt, spitting the last two words]: Hands OFF my patient, mop boy!
 
@@ -50,23 +49,25 @@ TAG: The Chairman. He OWNS this hospital.
 SFX: BEEEEEEP
 
 ## REVERSAL
-> ward | MS voss(shock>panic) + ren(focus, idle>reach) | rumble
+> ward | MS ren(focus, idle>reach) + voss(shock>panic) | rumble
 SND: heartbeat
 VOSS [voice cracking, frozen, hands shaking]: Flatline?! I... I don't know WHY!
 REN [flat, absolute, a surgeon giving an order]: MOVE. It's his lung.
 
-> ward | WS ren(focus, reach) + chair(out, lying) | speedlines, impact, shake | 1.5
+> ward | WS ren(focus, strike>pump) + chair(out, lying) | speedlines, impact, shake
 SND: drums
+SND: thump
+REN [calm, exact, hands already working]: Trapped air. Let it OUT.
 BIG: HSSSSS!
 
 > ward | MS chair(out>tired, lying) | flash | 2.0
 SND: quiet
 SND: monitor
-SYSTEM: TRAPPED AIR: OUT / HEART RATE: 74
+SFX: BEEP. BEEP.
+SYSTEM: PULSE: RESTORED / HEART RATE: 74
 
 ## REVEAL
 > ward | CU voss(shock, idle>point, right) | snap-zoom, impact
-SND: gasp
 VOSS [stunned whisper, working it out aloud]: Only ONE surgeon is that fast...
 
 > ward | CU ren(focus>cold, left) | flash, zoom-in | 2.4
@@ -74,7 +75,7 @@ SND: bell
 TAG: Doctor Ren. Genius surgeon. Vanished 5 years ago.
 
 > ward | MS voss(panic>cry, idle>bow) + ren(cold) | shake
-VOSS [begging, all the pride gone]: Doctor Ren! He needs surgery. Only YOU can!
+VOSS [begging, all the pride gone]: Doctor Ren! Without surgery he DIES. Only you can!
 
 ## CLIFFHANGER
 > ward | CU chair(out, lying) | zoom-in, dark | 1.6

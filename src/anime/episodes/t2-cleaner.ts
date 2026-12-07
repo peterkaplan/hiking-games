@@ -12,12 +12,12 @@
  *               protects her.
  *   but         DOWN: Mei could end it with one sentence and does not: her
  *               father made her promise to tell no one until midnight.
- *   therefore   Kwan takes her silence for weakness and sends her out by the
- *               back door "like the trash" while the guests laugh.
- *   but         REVEAL: midnight strikes, the will opens, and the late
- *               chairman's butler walks in and bows to her: the hotel is hers.
- *   therefore   REVERSAL: the guests gasp, and Kwan drops to his knees and
- *               blurts that he was only following orders.
+ *   therefore   Kwan takes her silence for weakness, shoves her to her knees
+ *               "where cleaners belong", and the guests film it.
+ *   but         REVEAL: midnight strikes, and the late chairman's butler walks
+ *               in, bows and tells her to rise: her father's hotel is hers.
+ *   therefore   REVERSAL: the guests gasp, and now Kwan is the one on his
+ *               knees, blurting that he only followed orders.
  *   therefore   Mei, now the owner, does not fire him: she asks whose orders.
  *   but         CLIFFHANGER: his phone answers for him: "Is the cleaner gone
  *               yet?", sent from the chairman's phone, the one Mei put in his
@@ -38,7 +38,7 @@ CAST mei = Mei Liang, cleaner
 CAST wen = Butler Wen, butler
 
 ## HOOK
-> ballroom | MS kwan(angry, reach>strike) + mei(shock) | shake, impact, speedlines | 2.2
+> ballroom | MS kwan(angry, reach>strike) + mei(shock) | shake, impact, speedlines | 2.0
 SND: drums
 SFX: RIP!
 KWAN [barking, loud enough for the whole lobby]: Name tag OFF. You're FIRED, cleaner!
@@ -52,8 +52,12 @@ KWAN [low, gloating, enjoying every word]: The old chairman is DEAD. Nobody prot
 TAG: Mei. Night cleaner. Lowest rank here.
 MEI (thought) [steady, swallowing it, a promise she is keeping]: Father said: tell NO ONE. Until midnight.
 
-> ballroom | MS kwan(evil, hips>point) + crowd(happy) | pan-right
-KWAN [mocking, playing to the guests]: Back door, girl. Like the TRASH.
+> ballroom | WS kwan(angry, idle>reach) + mei(shock>sad, idle>kneel) | shake, impact
+SFX: SHOVE!
+KWAN [snarling, a shove on the first word]: On your knees, where cleaners BELONG.
+
+> ballroom | MS crowd(shock) | pan-right | 1.4
+CROWD [a guest, gleeful, phone already up]: Film it! She's on her KNEES!
 
 ## REVEAL
 > doors | WS wen(cold, front) | flash, impact | 1.3
@@ -61,26 +65,26 @@ SND: quiet
 SND: bell
 BIG: MIDNIGHT
 
-> ballroom | MS wen(neutral, idle>bow) + mei(cold) | zoom-in
+> ballroom | MS wen(neutral, idle>bow) + mei(sad>cold, kneel>idle) | zoom-in
+SND: miracle
 TAG: Butler Wen. Served the late chairman.
-WEN [formal, clear, carrying across the lobby]: Midnight, Miss Mei. The will is OPEN.
-WEN [bowing low, warm, proud of her]: Your father's hotel is YOURS.
+WEN [formal, clear, carrying across the silent lobby]: Rise, Miss Mei. Your father's hotel is YOURS.
 
 ## REVERSAL
-> ballroom | WS crowd(shock) | shake, flash | 1.4
+> ballroom | MS crowd(shock) | shake, flash | 1.4
 SND: gasp
 CROWD [a shocked ripple through the guests]: The chairman's DAUGHTER?!
 
-> ballroom | MS kwan(shock>panic, idle>kneel) | snap-zoom, shake
+> ballroom | WS kwan(shock>panic, idle>kneel) + mei(cold) | snap-zoom, shake | 1.8
 SFX: THUD
 KWAN [voice cracking, grovelling]: Miss! I only followed ORDERS!
 
-> ballroom | CU mei(cold>glare) | impact
+> ballroom | CU mei(cold) | impact | 2.0
 TAG: Mei Liang. Owner of this hotel.
 MEI [ice-quiet, no anger, one beat]: WHOSE orders?
 
 ## CLIFFHANGER
-> ballroom | MS kwan(panic, kneel) | shake, dark
+> ballroom | MS kwan(panic>dead) | shake, dark | 2.6
 SND: dread
 SFX: BZZT!
 SYSTEM: KWAN'S PHONE / FROM: THE CHAIRMAN / Is the cleaner gone yet?
