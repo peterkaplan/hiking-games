@@ -98,6 +98,17 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
     pose = { ...pose, lean: (pose.lean ?? 0) + beat * 0.05, drop: (pose.drop ?? 0) + beat * 0.34 };
     settle = 0;
   }
+  // whoever is struck takes it: the head snaps away from the hand and the body goes after it
+  const striker = shot.subjects.find((other) => other !== subject && other.pose === "strike" && !other.pose2);
+  if (striker && !still && localT > SWING_AT + 0.03) {
+    const hit = easeOutBack(clamp((localT - SWING_AT - 0.03) / 0.14));
+    const held = 1 - 0.35 * smooth(clamp((localT - SWING_AT - 0.5) / 0.6));
+    return {
+      spec: { ...spec, tilt: (spec.tilt ?? 0) - 0.3 * hit * held },
+      pose: { ...pose, lean: (pose.lean ?? 0) - 0.09 * hit * held },
+      settle,
+    };
+  }
   return { spec, pose, settle };
 };
 
