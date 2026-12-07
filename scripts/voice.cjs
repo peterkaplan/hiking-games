@@ -442,6 +442,16 @@ const SOUNDS = {
   cough: { text: "A small boy coughs hard and gasps in a big breath of air", seconds: 2, peak: -3 },
   cheer: { text: "A large crowd in a cathedral gasps, then erupts in joyful cheering", seconds: 4, peak: -6 },
   sting: { text: "Sudden dark orchestral sting, a low brass hit and one cold piano note, mystery reveal", seconds: 3, peak: -4 },
+  // made on this machine by scripts/sfx_local.cjs, never asked of the sound service
+  slap: { local: true, seconds: 0.35, peak: -5 },
+  buzz: { local: true, seconds: 1.15, peak: -9 },
+  knock: { local: true, seconds: 2.3, peak: -5 },
+  slam: { local: true, seconds: 0.8, peak: -5 },
+  pen: { local: true, seconds: 0.9, peak: -12 },
+  creak: { local: true, seconds: 1.3, peak: -10 },
+  shove: { local: true, seconds: 0.5, peak: -7 },
+  crash: { local: true, seconds: 2, peak: -5 },
+  rip: { local: true, seconds: 0.45, peak: -8 },
 };
 
 const soundPath = (name) => path.join(root, "out/sound", `${name}.mp3`);
@@ -450,7 +460,7 @@ const sounds = async () => {
   fs.mkdirSync(path.join(root, "out/sound"), { recursive: true });
   const headers = { "xi-api-key": "proxy-injected", "content-type": "application/json" };
   const jobs = Object.entries(SOUNDS)
-    .filter(([name]) => !fs.existsSync(soundPath(name)))
+    .filter(([name, spec]) => !(spec.local || fs.existsSync(soundPath(name))))
     .map(([name, spec]) => async () => {
       const res = await fetch(`${API}/sound-generation`, {
         method: "POST",

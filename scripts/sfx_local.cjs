@@ -28,8 +28,8 @@ const RECIPES = {
   slap: [0.35, `${NOISE}*exp(-34*t)+0.5*sin(2*PI*190*t)*exp(-40*t)`, "highpass=f=500,lowpass=f=8000"],
   // a phone on a table: two bursts of a low rattle
   buzz: [1.15, `0.8*sin(2*PI*168*t)*(0.55+0.45*sin(2*PI*31*t))*lt(mod(t\\,0.58)\\,0.36)`, "lowpass=f=1200"],
-  // knuckles on wood, three times
-  knock: [1.1, `(sin(2*PI*118*t)+0.3*${NOISE})*exp(-30*mod(t\\,0.3))*lt(t\\,0.9)`, "lowpass=f=1800"],
+  // knuckles on wood from inside a box: three, a breath, three more
+  knock: [2.3, `(sin(2*PI*104*t)+0.3*${NOISE})*exp(-26*mod(mod(t\\,1.3)\\,0.3))*lt(mod(t\\,1.3)\\,0.9)`, "lowpass=f=1500"],
   // papers or a palm brought down on a desk
   slam: [0.8, `sin(2*PI*72*t)*exp(-10*t)+0.7*${NOISE}*exp(-38*t)`, "lowpass=f=3200"],
   // a nib across paper: three quick scratches

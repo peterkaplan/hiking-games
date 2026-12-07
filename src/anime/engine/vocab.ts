@@ -220,6 +220,8 @@ export const SUBJECT_FLAGS = ["left", "right", "front", "silhouette", "lying", "
 export const LOCATIONS: Record<string, string> = {
   office: "open-plan office at 3am",
   cathedral: "cathedral nave, stained glass over the altar",
+  funeral: "the same nave in mourning, a coffin before the altar",
+  coffin: "the coffin up close; its lid jumps three times as the shot opens",
   ward: "hospital ward at night",
   truck: "night street, headlights coming",
   ballroom: "royal ballroom, chandeliers",

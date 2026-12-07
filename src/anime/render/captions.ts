@@ -479,7 +479,9 @@ const drawBig = (ctx: Ctx2D, line: Line, age: number, shot: Shot) => {
 const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot) => {
   const grow = easeOutBack(clamp(age / 0.25));
   ctx.save();
-  const y = shot.subjects.length > 0 ? 570 : 1010;
+  // over an empty set the letters sit mid-frame; over the coffin they clear its lid
+  const open = shot.location === "coffin" ? 800 : 1010;
+  const y = shot.subjects.length > 0 ? 570 : open;
   ctx.translate(W / 2 + noise(age * 30, 5) * 10, y + noise(age * 30, 9) * 10);
   ctx.rotate(0.09);
   ctx.scale(0.5 + 0.5 * grow, 0.5 + 0.5 * grow);

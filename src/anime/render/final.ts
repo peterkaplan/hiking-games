@@ -34,6 +34,8 @@ const LIGHT: Record<string, { wash?: string; rim: string }> = {
   ballroom: { rim: "rgba(255,240,205,0.9)" },
   office: { wash: "rgba(50,90,190,0.26)", rim: "rgba(110,210,255,0.8)" },
   cathedral: { rim: "rgba(255,246,220,0.85)" },
+  funeral: { wash: "rgba(64,56,120,0.1)", rim: "rgba(240,238,255,0.85)" },
+  coffin: { wash: "rgba(40,30,90,0.3)", rim: "rgba(255,214,150,0.8)" },
   ward: { wash: "rgba(70,110,190,0.1)", rim: "rgba(220,244,255,0.85)" },
   roses: { rim: "rgba(255,255,255,0.95)" },
   gloom: { wash: "rgba(60,30,110,0.3)", rim: "rgba(170,140,255,0.7)" },
@@ -97,7 +99,7 @@ const lightEdge = (layer: HTMLCanvasElement, color: string, dx: number, dy: numb
 const BLEED = 300;
 let setCanvas: HTMLCanvasElement | null = null;
 let setKey = "";
-const MOVING_SETS = new Set(["truck", "doors", "void", "gloom", "sky"]);
+const MOVING_SETS = new Set(["truck", "doors", "void", "gloom", "sky", "coffin"]);
 
 /** The set, painted to its own layer. Still sets are painted once per shot. */
 const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {

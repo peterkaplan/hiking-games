@@ -798,6 +798,386 @@ const cathedral = (ctx: Ctx2D, time: number, lit: number) => {
   }
 };
 
+/** One white lily, seen from above: six pointed petals about a gold heart. */
+const lily = (ctx: Ctx2D, x: number, y: number, r: number, turn: number) => {
+  ctx.lineWidth = Math.max(1, r * 0.07);
+  ctx.strokeStyle = "rgba(128,116,176,0.75)";
+  for (let i = 0; i < 6; i += 1) {
+    const a = turn + (i / 6) * TAU;
+    ctx.fillStyle = i % 2 === 0 ? "#fffdf6" : "#ece6f6";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + Math.cos(a - 0.5) * r * 0.62, y + Math.sin(a - 0.5) * r * 0.62, x + Math.cos(a) * r, y + Math.sin(a) * r);
+    ctx.quadraticCurveTo(x + Math.cos(a + 0.5) * r * 0.62, y + Math.sin(a + 0.5) * r * 0.62, x, y);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#e9b53a";
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.17, 0, TAU);
+  ctx.fill();
+};
+
+const WOOD = { lit: "#93495c", mid: "#6a2c40", deep: "#451828", ink: "#260c18", gold: "#edc463", goldDeep: "#a9782c" };
+
+const quad = (ctx: Ctx2D, pts: (readonly [number, number])[]) => {
+  ctx.beginPath();
+  for (const [i, [x, y]] of pts.entries()) {
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  }
+  ctx.closePath();
+};
+
+/**
+ * A coffin on a draped bier, seen side-on. The origin is the middle of the foot of the
+ * coffin; it is 880 wide before `s`. `lift` (0..1) throws the lid up at the near end,
+ * as if something under it had struck it.
+ */
+const casket = (ctx: Ctx2D, cx: number, baseY: number, s: number, lift: number) => {
+  ctx.save();
+  ctx.translate(cx, baseY);
+  ctx.scale(s, s);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  // the bier: a dark cloth falling in folds to the floor
+  ctx.fillStyle = "rgba(30,18,60,0.4)";
+  ctx.beginPath();
+  ctx.ellipse(0, 250, 520, 34, 0, 0, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-476, -6);
+  ctx.lineTo(476, -6);
+  ctx.lineTo(492, 226);
+  for (let i = 7; i >= 0; i -= 1) {
+    const x0 = -492 + (i + 0.5) * 123;
+    ctx.quadraticCurveTo(x0 + 30, 262, x0 - 61.5, 226);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "#3b2c66";
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // folds: a shaded side to each fall of the cloth
+  for (let i = 0; i < 8; i += 1) {
+    const x0 = -492 + i * 123;
+    ctx.fillStyle = "#2a1e50";
+    quad(ctx, [[x0 + 70, -6], [x0 + 123, -6], [x0 + 123, 270], [x0 + 92, 270]]);
+    ctx.fill();
+    ctx.fillStyle = "rgba(150,132,214,0.32)";
+    quad(ctx, [[x0 + 14, -6], [x0 + 30, -6], [x0 + 22, 270], [x0 + 6, 270]]);
+    ctx.fill();
+  }
+  // the shadow the coffin throws on its own cloth
+  ctx.fillStyle = "rgba(20,10,44,0.5)";
+  ctx.fillRect(-500, -6, 1000, 34);
+  ctx.restore();
+  ctx.strokeStyle = "#1c1238";
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  // a gold band near the hem
+  ctx.strokeStyle = WOOD.gold;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(-486, 176);
+  ctx.lineTo(486, 176);
+  ctx.stroke();
+
+  // the body of the coffin
+  const body: (readonly [number, number])[] = [[-430, -240], [430, -240], [412, -8], [-412, -8]];
+  quad(ctx, body);
+  ctx.fillStyle = WOOD.mid;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = WOOD.deep;
+  ctx.fillRect(-440, -92, 880, 90);
+  ctx.fillStyle = "rgba(255,214,190,0.16)";
+  ctx.fillRect(-440, -240, 880, 16);
+  // three sunk panels, each with a lit lip below and a shadow above
+  for (const px of [-282, 0, 282]) {
+    ctx.fillStyle = WOOD.deep;
+    ctx.beginPath();
+    ctx.roundRect(px - 118, -214, 236, 170, 14);
+    ctx.fill();
+    ctx.fillStyle = "#57202f";
+    ctx.beginPath();
+    ctx.roundRect(px - 118, -200, 236, 156, 14);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,190,170,0.35)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(px - 104, -46);
+    ctx.lineTo(px + 104, -46);
+    ctx.stroke();
+  }
+  ctx.restore();
+  quad(ctx, body);
+  ctx.strokeStyle = WOOD.ink;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  // the foot moulding
+  ctx.fillStyle = WOOD.deep;
+  ctx.beginPath();
+  ctx.roundRect(-444, -30, 888, 30, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = WOOD.gold;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-436, -22);
+  ctx.lineTo(436, -22);
+  ctx.stroke();
+  // the brass rail and its brackets
+  for (const bx of [-330, -110, 110, 330]) {
+    ctx.fillStyle = WOOD.goldDeep;
+    ctx.beginPath();
+    ctx.roundRect(bx - 15, -148, 30, 46, 6);
+    ctx.fill();
+    ctx.fillStyle = WOOD.gold;
+    ctx.beginPath();
+    ctx.arc(bx, -134, 9, 0, TAU);
+    ctx.fill();
+  }
+  ctx.strokeStyle = WOOD.ink;
+  ctx.lineWidth = 20;
+  ctx.beginPath();
+  ctx.moveTo(-362, -108);
+  ctx.lineTo(362, -108);
+  ctx.stroke();
+  ctx.strokeStyle = WOOD.gold;
+  ctx.lineWidth = 12;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,250,220,0.8)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-356, -111);
+  ctx.lineTo(356, -111);
+  ctx.stroke();
+
+  // the dark under the lid: all that shows of the inside
+  ctx.fillStyle = "#07040c";
+  quad(ctx, [[-432, -252 - lift * 70], [432, -252], [432, -236], [-432, -236]]);
+  ctx.fill();
+
+  // the lid, hinged at the far end
+  ctx.save();
+  ctx.translate(446, -240);
+  ctx.rotate(lift * 0.075);
+  ctx.translate(-446, 240);
+  const slope: (readonly [number, number])[] = [[-446, -266], [446, -266], [404, -352], [-404, -352]];
+  const crown: (readonly [number, number])[] = [[-404, -352], [404, -352], [372, -394], [-372, -394]];
+  quad(ctx, slope);
+  ctx.fillStyle = WOOD.mid;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = WOOD.deep;
+  ctx.fillRect(-460, -296, 920, 34);
+  // a long shine along the slope, broken once
+  ctx.fillStyle = "rgba(255,226,214,0.42)";
+  quad(ctx, [[-360, -338], [60, -338], [70, -324], [-368, -324]]);
+  ctx.fill();
+  quad(ctx, [[96, -338], [210, -338], [216, -324], [104, -324]]);
+  ctx.fill();
+  ctx.restore();
+  quad(ctx, slope);
+  ctx.strokeStyle = WOOD.ink;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  quad(ctx, crown);
+  ctx.fillStyle = WOOD.lit;
+  ctx.fill();
+  ctx.stroke();
+  // the lip of the lid, with its gold line
+  ctx.fillStyle = WOOD.deep;
+  ctx.beginPath();
+  ctx.roundRect(-452, -270, 904, 28, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = WOOD.gold;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-442, -256);
+  ctx.lineTo(442, -256);
+  ctx.stroke();
+  // a spray of lilies laid on the lid, tied with a pale ribbon
+  const r = rng("lilies");
+  ctx.strokeStyle = "#2f6b4a";
+  ctx.lineWidth = 7;
+  for (let i = 0; i < 9; i += 1) {
+    const lx = -250 + i * 62;
+    ctx.fillStyle = i % 2 === 0 ? "#3f8a5c" : "#2f6b4a";
+    ctx.beginPath();
+    ctx.ellipse(lx, -382 - (i % 3) * 8, 46, 13, -0.5 + r() * 1, 0, TAU);
+    ctx.fill();
+  }
+  for (const [lx, ly, lr] of [[-216, -404, 40], [-128, -420, 46], [-34, -408, 42], [56, -424, 48], [150, -406, 42], [236, -396, 34], [-80, -384, 30], [104, -384, 30]] as const) {
+    lily(ctx, lx, ly, lr, r() * TAU);
+  }
+  // the ribbon that ties them: a bow and two tails down the slope
+  ctx.fillStyle = "#f4ecff";
+  ctx.strokeStyle = "rgba(128,116,176,0.8)";
+  ctx.lineWidth = 3;
+  for (const side of [-1, 1]) {
+    quad(ctx, [[296, -384], [296 + side * 44, -408], [296 + side * 50, -366]]);
+    ctx.fill();
+    ctx.stroke();
+    quad(ctx, [[290 + side * 4, -380], [302 + side * 4, -380], [310 + side * 30, -306], [292 + side * 30, -318]]);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(296, -384, 10, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+};
+
+/** The same nave dressed for a funeral: mourning cloth on the columns, a dark runner, the coffin before the altar. */
+const funeral = (ctx: Ctx2D, time: number) => {
+  cathedral(ctx, time, 0);
+  const FLOOR = 1380;
+  // mourning cloth over the banners
+  for (const side of [-1, 1]) {
+    const x = W / 2 + side * 356;
+    ctx.fillStyle = "#231a3c";
+    ctx.beginPath();
+    ctx.moveTo(x - 42, 636);
+    ctx.lineTo(x + 42, 636);
+    ctx.lineTo(x + 42, 1094);
+    ctx.lineTo(x, 1156);
+    ctx.lineTo(x - 42, 1094);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#cfc6ea";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.fillStyle = "rgba(150,132,214,0.3)";
+    ctx.fillRect(side < 0 ? x + 10 : x - 34, 642, 24, 450);
+    lily(ctx, x, 850, 30, 0.3);
+  }
+  // the runner goes dark
+  ctx.fillStyle = "#33254f";
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 150, FLOOR);
+  ctx.lineTo(W / 2 + 150, FLOOR);
+  ctx.lineTo(W / 2 + 330, Y1);
+  ctx.lineTo(W / 2 - 330, Y1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#cfc6ea";
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 150, FLOOR);
+  ctx.lineTo(W / 2 - 330, Y1);
+  ctx.moveTo(W / 2 + 150, FLOOR);
+  ctx.lineTo(W / 2 + 330, Y1);
+  ctx.stroke();
+  // the day is grey: the colour comes down a step
+  ctx.fillStyle = "rgba(58,50,104,0.2)";
+  ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+  casket(ctx, W / 2, FLOOR + 20, 0.52, 0);
+  glow(ctx, W / 2, FLOOR - 120, 420, "rgba(255,244,214,0.26)");
+};
+
+let naveBack: HTMLCanvasElement | null = null;
+
+/** Seconds into the shot at which the lid is struck from below. */
+const KNOCKS = [0.06, 0.36, 0.66, 1.36, 1.66, 1.96];
+
+/** How far the lid is thrown at `t`: each knock kicks it and it drops back. */
+export const lidLift = (t: number) => {
+  let lift = 0;
+  for (const at of KNOCKS) {
+    if (t >= at) {
+      lift = Math.max(lift, Math.exp(-(t - at) * 8));
+    }
+  }
+  return lift;
+};
+
+/** The coffin up close, the nave soft and dark behind it. Its lid jumps to each knock. */
+const coffin = (ctx: Ctx2D, localT: number, time: number) => {
+  if (!naveBack) {
+    // the nave is painted once, small, and blown up: it should be out of focus
+    naveBack = document.createElement("canvas");
+    naveBack.width = 270;
+    naveBack.height = 480;
+    const back = naveBack.getContext("2d");
+    if (back) {
+      back.scale(0.25, 0.25);
+      back.translate(W / 2, 1240);
+      back.scale(1.9, 1.9);
+      back.translate(-W / 2, -1240);
+      funeral(back, 0);
+    }
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(naveBack, X0, Y0 + 300, X1 - X0, ((X1 - X0) * 480) / 270);
+  fillAll(ctx, vertical(ctx, [[0, "rgba(26,18,58,0.62)"], [0.5, "rgba(40,28,80,0.5)"], [1, "rgba(22,14,50,0.74)"]]));
+  // the floor under the bier
+  ctx.fillStyle = vertical(ctx, [[0, "rgba(30,20,62,0)"], [0.72, "rgba(30,20,62,0)"], [0.8, "#2a1e52"], [1, "#1a1238"]]);
+  ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+  // candles either side, burning behind it
+  for (const [x, y] of [[96, 850], [984, 850], [214, 910], [866, 910]] as const) {
+    ctx.fillStyle = "#b08a3c";
+    ctx.fillRect(x - 5, y + 96, 10, 700);
+    ctx.fillStyle = "#fbf3e2";
+    ctx.fillRect(x - 13, y, 26, 100);
+    const flick = 0.78 + 0.22 * Math.sin(time * 9 + x);
+    glow(ctx, x, y - 22, 190, "rgba(255,206,120,0.55)", flick);
+    ctx.fillStyle = "#ffb44a";
+    ctx.beginPath();
+    ctx.ellipse(x, y - 24, 11, 26 * flick, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#fff6d0";
+    ctx.beginPath();
+    ctx.ellipse(x, y - 16, 5, 12 * flick, 0, 0, TAU);
+    ctx.fill();
+  }
+  const lift = lidLift(localT);
+  const jolt = Math.sin(localT * 90) * lift * 5;
+  glow(ctx, W / 2, 1130, 760, "rgba(255,236,200,0.2)");
+  casket(ctx, W / 2 + jolt, 1420 - lift * 5, 1.1, lift);
+  // the blow shows where the lid parts: short bright strokes and a breath of dust
+  if (lift > 0.04) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = `rgba(255,252,236,${Math.min(1, lift * 1.3)})`;
+    for (let i = 0; i < 9; i += 1) {
+      const a = -Math.PI * (0.08 + (i / 8) * 0.84);
+      const ox = 150 + (i % 3) * 46;
+      const oy = 1140 - lift * 40;
+      const r0 = 26 + (1 - lift) * 70;
+      const r1 = r0 + 40 + (i % 2) * 34;
+      ctx.lineWidth = 9 - (i % 3) * 2;
+      ctx.beginPath();
+      ctx.moveTo(ox + Math.cos(a) * r0, oy + Math.sin(a) * r0 * 0.8);
+      ctx.lineTo(ox + Math.cos(a) * r1, oy + Math.sin(a) * r1 * 0.8);
+      ctx.stroke();
+    }
+    ctx.fillStyle = `rgba(226,214,255,${lift * 0.26})`;
+    for (let i = 0; i < 5; i += 1) {
+      ctx.beginPath();
+      ctx.arc(60 + i * 84 + (i % 2) * 22, 1150 + (i % 3) * 16 - (1 - lift) * 44, 20 + (i % 3) * 9 + (1 - lift) * 30, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  // the corners fall off into the dark
+  const edge = ctx.createRadialGradient(W / 2, 1130, 420, W / 2, 1130, 1250);
+  edge.addColorStop(0, "rgba(10,6,30,0)");
+  edge.addColorStop(1, "rgba(10,6,30,0.72)");
+  ctx.fillStyle = edge;
+  ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+};
+
 /** A hospital ward at night: a dim corridor, a curtain, a monitor tracing a heartbeat. */
 const ward = (ctx: Ctx2D, time: number) => {
   const FLOOR = 1420;
@@ -927,6 +1307,12 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
       break;
     case "cathedral":
       cathedral(ctx, time, shot.fx.includes("godrays") ? clamp(localT / 0.9) : 0);
+      break;
+    case "funeral":
+      funeral(ctx, time);
+      break;
+    case "coffin":
+      coffin(ctx, localT, time);
       break;
     case "ward":
       ward(ctx, time);
