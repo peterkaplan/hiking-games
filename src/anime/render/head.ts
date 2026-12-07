@@ -1235,14 +1235,18 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   ctx.restore();
   if (spec.shade) {
     // a dark look: one hard-edged shadow from the fringe down over the eyes
-    flat(
-      ctx,
-      [[-1.4, -2], [1.4, -2], ...smooth([[1.4, 0.3], [0.7, 0.46], [0, 0.52], [-0.7, 0.46], [-1.4, 0.3]])],
-      `rgba(52,26,84,${Math.min(0.4, spec.shade * 0.5)})`
-    );
+    // deepest under the fringe, thinning out across the cheeks: a face in its own shadow, not a mask
+    const depth = Math.min(0.46, spec.shade * 0.56);
+    const veil = ctx.createLinearGradient(0, -1.2, 0, 0.78);
+    veil.addColorStop(0, `rgba(52,26,84,${depth})`);
+    veil.addColorStop(0.62, `rgba(52,26,84,${depth * 0.86})`);
+    veil.addColorStop(1, "rgba(52,26,84,0)");
+    flat(ctx, [[-1.4, -2], [1.4, -2], [1.4, 0.8], [-1.4, 0.8]], veil);
   }
   // blush: a soft bloom under each eye
-  const blush = Math.min(1, (look.male ? 0 : 0.3) + (spec.blush ?? 0) * 0.6);
+  // women carry a little colour in the cheek at rest; a face in shadow loses most of it
+  const rest = spec.shade ? 0.1 : 0.3;
+  const blush = Math.min(1, (look.male ? 0 : rest) + (spec.blush ?? 0) * 0.6);
   for (const e of [f.near, f.far]) {
     const by = e.y + e.h + 0.2;
     const r = e.a * 1.5;
