@@ -334,7 +334,7 @@ Any new or changed episode script under `src/anime/episodes/` goes through these
 3. **Wireframe**: `npm run storyboard` writes `out/storyboard-wire.png` and `out/storyboard-final.png` with the Reels and Shorts overlay guides on. Run `node scripts/lint-episode.cjs` and clear every warning or state why it stays.
 4. **Director** (`anime-director`): reviews both sheets and the script; must return READY TO RENDER.
 5. **Cold readers** (`cold-reader`, three at once, each given only the storyboard and the on-screen text, never the script file or these notes): every one of them must be able to retell the episode correctly. Any shared confusion is a defect: fix it and run three fresh readers.
-6. **Look** (`art-director`): `npm run lookdev` writes `out/lookdev.png` (our frames over the reference frames in `out/refs/`) and full-size frames in `out/lookdev/`. Run this gate on every episode and whenever the drawing code, a set, a costume or the grade changes. Fix the defects it ranks first; say which are left.
+6. **Look** (`art-director`): `npm run lookdev` writes `out/lookdev.png` (our frames over the reference frames in `out/refs/`) and full-size frames in `out/lookdev/`; `npm run charsheet -- --looks=a,b` writes model sheets (`out/charsheet.png`, `out/charsheet-bust.png`) for judging a costume or a new look away from the sets. Run this gate on every episode and whenever the drawing code, a set, a costume or the grade changes. Fix the defects it ranks first; say which are left.
 7. **Voices and sound**: `scripts/voice.cjs record`, `sounds`, then `npm run render` and `scripts/voice.cjs mix`. The mix ends with `voice.cjs report`, which must print MIX OK: every line at least 10 dB over the music, the file at about -14 LUFS with no clipping and no dead air.
 8. Tell the user plainly what was checked by eye, what was only measured, and what was not checked. Nobody in this pipeline can hear: say so every time, and never describe how the mix or a voice sounds.
 
@@ -343,3 +343,7 @@ Two formats, both through the same gates. A **short** is 15 to 40 seconds: it op
 Every tool takes `EPISODE=name` (names are in `src/anime/episodes/index.ts`; the default is `ep01`), for example `EPISODE=ep01-short npm run storyboard`. Anything but `ep01` writes its sheets into `out/<name>/` and its video to `out/<name>-voiced.mp4`. Before rewording any spoken line run `node scripts/voice.cjs cost`: each take costs credits and the account can run out mid-episode.
 
 The house style for commits, secrets and pushes elsewhere in this file still applies.
+
+Bodies and costumes are drawn in `src/anime/render/figure.ts` from pieces made with `src/anime/render/cel.ts` (flat fill, a hard shadow cut from the piece's own shape, a light-aware ink line). A new costume is a new `Costume` there; a new character is usually a recolour of an existing look in `LOOK_TABLE` (`src/anime/render/looks.ts`). The renderer cannot draw props: an object that matters to the story is carried by a `SYSTEM:` window, a `TAG:` card, `BIG:`/`SFX:` or a line.
+
+Choosing between ideas: write each as a short under `src/anime/episodes/`, storyboard them, and show them to five simulated viewers who see only the frames and the on-screen text, in a different order each. Pick by their rankings, not by which idea is cheapest to finish.

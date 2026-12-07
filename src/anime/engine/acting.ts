@@ -12,6 +12,10 @@ import { type ArmPose, EXPRESSIONS, type ExprSpec, POSES, type PoseSpec } from "
 
 const REST: ArmPose = { upper: 0.12, lower: 0.05, short: 1 };
 
+/** When a slap lands, in seconds after the arm starts up, and where the arm ends. */
+export const SWING_AT = 0.36;
+const SWUNG: ArmPose = { upper: (62 * Math.PI) / 180, lower: (104 * Math.PI) / 180, short: 1 };
+
 const mixArm = (a: ArmPose, b: ArmPose, k: number): ArmPose => ({
   upper: lerp(a.upper, b.upper, k),
   lower: lerp(a.lower, b.lower, k),
@@ -67,6 +71,17 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
   let pose = subject.pose === "idle" ? first : mixPose(rest, first, 0.35 + 0.65 * strike);
   if (second) {
     pose = mixPose(pose, second, still ? 0 : easeOutBack(clamp((localT - turn + 0.1) / 0.4)));
+  }
+  // a slap is a move, not a pose: wind up, then the arm whips across and the body follows
+  let sinceStrike = -1;
+  if (subject.pose2 === "strike") {
+    sinceStrike = localT - turn;
+  } else if (subject.pose === "strike" && !subject.pose2) {
+    sinceStrike = localT;
+  }
+  if (!still && sinceStrike > SWING_AT) {
+    const k = easeOutCubic(clamp((sinceStrike - SWING_AT) / 0.1));
+    pose = { ...pose, lead: mixArm(pose.lead, SWUNG, k), lean: lerp(pose.lean ?? 0, 0.1, k) };
   }
   if (subject.flags.includes("lying")) {
     // arms rest along the body

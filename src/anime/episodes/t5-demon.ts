@@ -26,7 +26,7 @@ CAST priest = High Priest Malcar, priest
 CAST king = Demon King Vael, duke
 
 ## HOOK
-> cathedral | MS priest(evil, reach>point, right) + wren(panic>cry, cling, right) | shake, speedlines | 1.9
+> cathedral | MS wren(panic>cry, cling, right) + priest(evil, reach, left) | shake, speedlines | 1.9
 SND: drums
 SND: thump
 SFX: DRAGGED!
@@ -45,7 +45,7 @@ WREN [begging the crowd, voice breaking]: Please... somebody HELP me!
 SND: quiet
 SND: bell
 CROWD [a frightened mutter, eyes down]: Better HER than us.
-SFX: DONG
+BIG: MIDNIGHT
 
 ## ENTRANCE
 > doors | WS king(cold, silhouette, front) | flash, shake, thunder | 1.7
@@ -54,21 +54,21 @@ SND: dread
 SFX: BOOM!
 BIG: DEMON KING
 
-> cathedral | MS priest(smirk, idle>bow, right) + king(cold, left) | zoom-in, dark
+> cathedral | MS king(cold, right) + priest(smirk, idle>bow, left) | zoom-in, dark
 TAG: Demon King Vael. He eats the sacrifice.
 PRIEST [oily, bowing low, proud of his offering]: Great King! Your feast is SERVED.
 
 ## REVERSAL
-> cathedral | WS king(cold>smile, idle>kneel, right) + wren(panic>shock, left) | impact, flash, shake | 1.7
+> cathedral | MS king(cold, idle>kneel, right) + wren(panic>shock, left) | impact, flash, shake | 1.8
 SND: quiet
 SND: gasp
-BIG: HE KNELT
+SFX: HE KNELT
 
-> cathedral | CU king(cold>love, kneel>bow) | sparkle, zoom-in
+> cathedral | CU king(cold>smile, kneel>bow) | sparkle, zoom-in
 SND: heartbeat
 KING [low, reverent, three centuries of longing in it]: My QUEEN. Three hundred years I waited.
 
-> cathedral | MS priest(smirk>panic, idle>kneel) | snap-zoom, shake
+> cathedral | CU king(cold>glare, right) + priest(smirk>panic, left) | snap-zoom, shake
 PRIEST [voice cracking, a shriek]: Queen?! She is NOTHING!
 KING [ice cold, not even turning his head]: Then kneel to NOTHING.
 
