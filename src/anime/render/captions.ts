@@ -488,33 +488,90 @@ const drawBig = (ctx: Ctx2D, line: Line, age: number, shot: Shot) => {
   ctx.restore();
 };
 
-type Spot = [number, number];
+type Spot = [number, number, number];
 
 /** Where a sound word may sit when there are people in the shot: above them, or down at chest height. */
 const SFX_SPOTS: Spot[] = [
-  [W / 2, 570],
-  [W / 2, 1090],
-  [W / 2, 1240],
+  [W / 2, 570, 800],
+  [W / 2, 1090, 800],
+  [W / 2, 1240, 800],
 ];
 
-/** The spot furthest from every face, measured in heads. */
-const sfxSpot = (places: Placement[]): Spot => {
-  let best: Spot = [W / 2, 570];
-  let room = -1;
-  for (const spot of SFX_SPOTS) {
-    let clear = Number.POSITIVE_INFINITY;
-    for (const place of places) {
-      if (place.subject.flags.includes("fg")) {
-        continue;
-      }
-      const dx = Math.max(0, Math.abs(spot[0] - place.x) - 330) / place.u;
-      const dy = Math.max(0, Math.abs(spot[1] - place.y) - 70 - place.u * 1.2) / place.u;
-      clear = Math.min(clear, Math.max(dx, dy));
+/** A figure small enough that the room around it is open. */
+const SMALL = 150;
+
+/** Half the width of a standing figure, in heads. */
+const HALF_BODY = 1.15;
+
+/** The narrowest strip of set a sound word is still worth lettering in. */
+const SIDE_MIN = 360;
+const SIDE_MAX = 440;
+const SIDE_Y = 1010;
+const EDGE = 44;
+
+/** In a wide shot the word may also sit small on the set to either side of the figures. */
+const sideSpots = (places: Placement[]): Spot[] => {
+  let left = W;
+  let right = 0;
+  for (const place of places) {
+    if (!place.subject.flags.includes("fg")) {
+      left = Math.min(left, place.x - place.u * HALF_BODY);
+      right = Math.max(right, place.x + place.u * HALF_BODY);
     }
-    // most of a head of air is enough: past that the higher spot wins
-    const capped = Math.min(clear, 0.8);
-    if (capped > room) {
-      room = capped;
+  }
+  const spots: Spot[] = [];
+  const gaps = [
+    [EDGE, left],
+    [right, W - EDGE],
+  ];
+  for (const [from, to] of gaps) {
+    const width = Math.min(SIDE_MAX, to - from - 24);
+    if (width >= SIDE_MIN) {
+      spots.push([(from + to) / 2, SIDE_Y, width]);
+    }
+  }
+  return spots;
+};
+
+/** Whether a word at this spot would lie across a small figure's body. */
+const crossesBody = (spot: Spot, place: Placement) => {
+  if (place.u >= SMALL) {
+    return false;
+  }
+  const reach = spot[2] / 2 + place.u * HALF_BODY;
+  const top = place.y - place.u * 1.4 - 70;
+  // a standing figure is about fifteen head-radii from crown to floor
+  const bottom = place.y + place.u * 15.5;
+  return Math.abs(spot[0] - place.x) < reach && spot[1] > top && spot[1] < bottom;
+};
+
+/** How clear a spot is of every face, in heads, less a head if it lies across a body. */
+const spotRoom = (spot: Spot, places: Placement[]) => {
+  let clear = Number.POSITIVE_INFINITY;
+  let crossed = false;
+  for (const place of places) {
+    if (place.subject.flags.includes("fg")) {
+      continue;
+    }
+    const dx = Math.max(0, Math.abs(spot[0] - place.x) - 330) / place.u;
+    const dy = Math.max(0, Math.abs(spot[1] - place.y) - 70 - place.u * 1.2) / place.u;
+    clear = Math.min(clear, Math.max(dx, dy));
+    crossed = crossed || crossesBody(spot, place);
+  }
+  // most of a head of air is enough: past that the higher spot wins
+  return Math.min(clear, 0.8) - (crossed ? 1 : 0);
+};
+
+/** The spot furthest from every face, and off the bodies of small figures where there is room. */
+const sfxSpot = (places: Placement[]): Spot => {
+  const wide = places.every((place) => place.u < SMALL);
+  const spots = wide ? [...SFX_SPOTS, ...sideSpots(places)] : SFX_SPOTS;
+  let best: Spot = [W / 2, 570, 800];
+  let room = Number.NEGATIVE_INFINITY;
+  for (const spot of spots) {
+    const here = spotRoom(spot, places);
+    if (here > room) {
+      room = here;
       best = spot;
     }
   }
@@ -526,12 +583,12 @@ const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placem
   ctx.save();
   // over an empty set the letters sit mid-frame; over the coffin they clear its lid
   const open = shot.location === "coffin" ? 800 : 1010;
-  const [x, y] = places.length > 0 ? sfxSpot(places) : [W / 2, open];
+  const [x, y, width] = places.length > 0 ? sfxSpot(places) : [W / 2, open, 800];
   ctx.translate(x + noise(age * 30, 5) * 10, y + noise(age * 30, 9) * 10);
   ctx.rotate(0.09);
   ctx.scale(0.5 + 0.5 * grow, 0.5 + 0.5 * grow);
   // ink letters with a paper edge, as sound words sit on a manga page; the word cuts out, it does not fade
-  drawLetters(ctx, line.text, 130, 800, [
+  drawLetters(ctx, line.text, width < 800 ? 100 : 130, width, [
     { dx: 0, dy: 0, stroke: PAPER, width: 30 },
     { dx: 0, dy: 0, fill: INK },
   ]);
