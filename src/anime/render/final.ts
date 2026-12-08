@@ -615,6 +615,11 @@ const drawCast = (
   if (tender && order.some(isLying)) {
     passes.push({ place: tender, armsOnly: true });
   }
+  // a hand that takes hold of someone goes back on top of whoever was painted over it
+  const grabber = order.find((p, i) => p.act.poseName === "grab" && i < order.length - 1 && !isLying(p));
+  if (grabber) {
+    passes.push({ place: grabber, armsOnly: true });
+  }
   for (const { place, armsOnly } of passes) {
     if (isLying(place) && place.above) {
       drawBedding(ctx, place);
