@@ -47,7 +47,7 @@
  *             walks him backwards, smiling, and asks why he took the dare.
  * CLIFFHANGER THEREFORE he tries a lie, the bell chimes, he claps his hands
  *             over his mouth and turns to run. BUT she has him by the blazer,
- *             and the true answer starts to come: because I.
+ *             and the true answer starts to come: because they were going to.
  *
  * Told to be heard. A viewer said the last episode was too much reading, so
  * this one can be followed with eyes shut: Tamsin narrates in her own voice
@@ -76,7 +76,7 @@
  *
  * Staging. Two sets, because she runs: the courtyard, then the classroom she
  * runs to. The courtyard opens on the thrust and its second shot is the
- * belfry alone; the classroom opens empty. Screen direction is
+ * belfry alone; the classroom opens on her running in past the class. Screen direction is
  * fixed for the series: Jasper on the left looking right, Tamsin on the right
  * looking left, the tower over and between them; his friends are the crowd
  * behind him. Her singles carry `left`. Her name card waits for her first

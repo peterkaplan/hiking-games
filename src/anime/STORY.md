@@ -78,7 +78,7 @@ What is true, whatever any character believes:
 - Bound means that neither can tell the other a lie. In practice: a false sentence said by one of them to the other cannot be finished. It breaks off, the bell gives one small chime, and the true thing that sentence was hiding comes out of the speaker's mouth instead, in their own words, before they can stop it.
 - The bell goes by what is true of the speaker, not by what their pride would like to be true. So a slip can be news to the one who says it.
 - Only that one truth comes out: the thing the lie was covering. The bell does not empty anybody's heart.
-- What is not a lie, and comes out as usual: a true thing, however unkind ("It was a dare"); a question; silence; a refusal to answer; a joke that both of them know is a joke.
+- What is not a lie, and comes out as usual: a true thing, however unkind ("It was a dare"); a question; a greeting or an exclamation ("Bye!"); silence; a refusal to answer; a joke that both of them know is a joke. A truth being held back does not make the speaker mute: they can still say any of these while it waits.
 - A hand clapped over the mouth holds the truth back for a breath or two. It cannot be swallowed. Running away before the sentence starts works.
 - It is between the two of them only, and only in speech. Each can lie to anybody else as easily as before, even with the other in the room, and anybody else can lie to them.
 - Only the two of them hear the chime. This is not yet shown: the first episode that relies on it must show a third person not hearing it, and until then no crowd reacts between a chime and the truth that follows it.
