@@ -226,7 +226,7 @@ export const placeSubjects = (shot: Shot): Placement[] => {
 export type SetView = { scale: number; fromX: number; fromY: number; toX: number; toY: number };
 
 /** Sets that are rooms a lens can move about in; the rest are flat backdrops. */
-const ROOMS = new Set(["funeral", "cathedral", "ballroom", "office", "ward"]);
+const ROOMS = new Set(["funeral", "cathedral", "ballroom", "office", "ward", "classroom", "courtyard"]);
 
 /**
  * A closer framing is the wide shot seen through a longer lens: the room

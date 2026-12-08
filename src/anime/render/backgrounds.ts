@@ -1343,6 +1343,359 @@ const ward = (ctx: Ctx2D, time: number) => {
   ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
 };
 
+
+/** Chalk on a blackboard: a few lines of writing, the same every frame. */
+const chalk = (ctx: Ctx2D, x: number, y: number, w: number, rows: number) => {
+  ctx.strokeStyle = "rgba(240,244,236,0.75)";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  for (let row = 0; row < rows; row += 1) {
+    const len = w * (0.45 + hash(`chalk${row}`) * 0.5);
+    ctx.beginPath();
+    for (let i = 0; i <= 12; i += 1) {
+      const px = x + (len * i) / 12;
+      const py = y + row * 62 + Math.sin(i * 2.3 + row) * 7;
+      if (i === 0) {
+        ctx.moveTo(px, py);
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.stroke();
+  }
+};
+
+/** An academy classroom in the afternoon: the blackboard at the left, tall windows at the right, desks along the wall. */
+const classroom = (ctx: Ctx2D, time: number) => {
+  const FLOOR = 1400;
+  const CORNER = 400;
+  fillAll(ctx, vertical(ctx, [[0, "#eadfca"], [0.6, "#f3e9d6"], [1, "#dccbb0"]]));
+  // ceiling and its edge
+  ctx.fillStyle = "#f8f2e6";
+  ctx.fillRect(X0, Y0, X1 - X0, 300 - Y0);
+  ctx.fillStyle = "rgba(120,96,70,0.5)";
+  ctx.fillRect(X0, 296, X1 - X0, 10);
+  // the front wall sits a tone darker than the window wall, and they meet in a corner
+  ctx.fillStyle = "rgba(120,96,70,0.14)";
+  ctx.fillRect(X0, 306, CORNER - X0, FLOOR - 306);
+  ctx.fillStyle = "rgba(90,70,50,0.5)";
+  ctx.fillRect(CORNER - 3, 306, 6, FLOOR - 306);
+  // blackboard, its frame and chalk tray
+  ctx.fillStyle = "#8a6a48";
+  ctx.fillRect(X0, 500, CORNER - 60 - X0, 520);
+  ctx.fillStyle = "#2f4a40";
+  ctx.fillRect(X0, 520, CORNER - 80 - X0, 470);
+  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.fillRect(X0, 520, CORNER - 80 - X0, 120);
+  chalk(ctx, -120, 610, 380, 5);
+  ctx.fillStyle = "#6a4e34";
+  ctx.fillRect(X0, 1020, CORNER - 40 - X0, 22);
+  ctx.fillStyle = "#f4f1e8";
+  ctx.fillRect(210, 1008, 44, 12);
+  ctx.fillStyle = "#e89aa6";
+  ctx.fillRect(270, 1008, 30, 12);
+  // tall windows: sky, slow clouds, the top of a tree
+  for (let i = 0; i < 3; i += 1) {
+    const x = CORNER + 70 + i * 330;
+    const y = 400;
+    const w = 270;
+    const h = 660;
+    ctx.fillStyle = vertical(ctx, [[0.2, "#a9d4f2"], [0.56, "#eef8ff"]]);
+    ctx.fillRect(x, y, w, h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillStyle = "#ffffff";
+    for (let c = 0; c < 2; c += 1) {
+      const cx = x + ((hash(`cloud${i}${c}`) * w + time * 6) % (w + 240)) - 120;
+      const cy = y + 110 + c * 170 + hash(`cy${i}${c}`) * 60;
+      for (const [dx, r] of [[-60, 38], [0, 56], [64, 42]] as const) {
+        ctx.beginPath();
+        ctx.ellipse(cx + dx, cy, r * 1.3, r * 0.7, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = "#86b48a";
+    for (let leaf = 0; leaf < 5; leaf += 1) {
+      ctx.beginPath();
+      ctx.arc(x + leaf * 70 - 10, y + h - 40 - hash(`leaf${i}${leaf}`) * 110, 86, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.strokeStyle = "#7a5c40";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(x, y, w, h);
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y);
+    ctx.lineTo(x + w / 2, y + h);
+    ctx.moveTo(x, y + h * 0.36);
+    ctx.lineTo(x + w, y + h * 0.36);
+    ctx.stroke();
+    ctx.fillStyle = "#8a6a48";
+    ctx.fillRect(x - 18, y + h, w + 36, 22);
+  }
+  // panelling under the windows
+  ctx.fillStyle = "rgba(150,116,80,0.3)";
+  ctx.fillRect(X0, 1130, X1 - X0, FLOOR - 1130);
+  ctx.fillStyle = "rgba(90,70,50,0.45)";
+  ctx.fillRect(X0, 1126, X1 - X0, 8);
+  // the floor: boards running away from us
+  ctx.fillStyle = "#c9a877";
+  ctx.fillRect(X0, FLOOR, X1 - X0, Y1 - FLOOR);
+  ctx.strokeStyle = "rgba(110,80,48,0.45)";
+  ctx.lineWidth = 4;
+  for (let i = -9; i <= 9; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(W / 2 + i * 120, FLOOR);
+    ctx.lineTo(W / 2 + i * 330, Y1);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "rgba(90,66,40,0.55)";
+  ctx.fillRect(X0, FLOOR - 4, X1 - X0, 10);
+  // afternoon sun through the windows, laid across the boards
+  ctx.fillStyle = "rgba(255,248,214,0.42)";
+  for (let i = 0; i < 3; i += 1) {
+    const x = CORNER + 70 + i * 330;
+    ctx.beginPath();
+    ctx.moveTo(x - 40, FLOOR + 16);
+    ctx.lineTo(x + 230, FLOOR + 16);
+    ctx.lineTo(x + 40, FLOOR + 330);
+    ctx.lineTo(x - 330, FLOOR + 330);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // a row of desks and chairs against the wall, seen from the side
+  for (let i = 0; i < 4; i += 1) {
+    const x = CORNER + 40 + i * 250;
+    const top = FLOOR - 196;
+    ctx.fillStyle = "#5c4a40";
+    ctx.fillRect(x + 12, top, 12, 214);
+    ctx.fillRect(x + 150, top, 12, 214);
+    ctx.fillRect(x + 12, FLOOR - 40, 150, 10);
+    ctx.fillStyle = "#b98f5e";
+    ctx.fillRect(x + 10, top + 18, 156, 56);
+    ctx.fillStyle = "#e2c08a";
+    ctx.fillRect(x, top, 176, 20);
+    // the chair behind it
+    ctx.fillStyle = "#5c4a40";
+    ctx.fillRect(x + 196, top - 120, 10, 338);
+    ctx.fillRect(x + 196, FLOOR - 96, 60, 10);
+    ctx.fillRect(x + 250, FLOOR - 96, 10, 114);
+    ctx.fillStyle = "#b98f5e";
+    ctx.fillRect(x + 190, top - 122, 22, 84);
+  }
+};
+
+/**
+ * The academy courtyard under the old clock tower. `toll` is how long ago the
+ * bell was struck, in seconds, or less than zero while it hangs still.
+ */
+const courtyard = (ctx: Ctx2D, time: number, toll: number) => {
+  const GROUND = 1400;
+  const cx = W / 2;
+  fillAll(ctx, vertical(ctx, [[0, "#86bde8"], [0.45, "#cfe6f6"], [0.72, "#fbead4"]]));
+  ctx.fillStyle = "#ffffff";
+  for (let c = 0; c < 4; c += 1) {
+    const x = ((hash(`sky${c}`) * 1500 + time * 9) % 1700) - 300;
+    const y = 240 + c * 150;
+    for (const [dx, r] of [[-90, 50], [0, 78], [96, 56]] as const) {
+      ctx.beginPath();
+      ctx.ellipse(x + dx, y, r * 1.4, r * 0.62, 0, 0, TAU);
+      ctx.fill();
+    }
+  }
+  // the school behind the tower: two long wings with rows of windows
+  ctx.fillStyle = "#eadcc4";
+  ctx.fillRect(X0, 930, X1 - X0, GROUND - 930);
+  ctx.fillStyle = "#8a5560";
+  ctx.fillRect(X0, 890, X1 - X0, 46);
+  ctx.fillStyle = "rgba(96,70,84,0.5)";
+  ctx.fillRect(X0, 934, X1 - X0, 8);
+  for (let row = 0; row < 2; row += 1) {
+    for (let i = -2; i < 9; i += 1) {
+      const x = 20 + i * 150;
+      if (x > cx - 250 && x < cx + 170) {
+        continue;
+      }
+      ctx.fillStyle = "#9cc4de";
+      ctx.fillRect(x, 990 + row * 190, 84, 120);
+      ctx.strokeStyle = "#7a5c50";
+      ctx.lineWidth = 7;
+      ctx.strokeRect(x, 990 + row * 190, 84, 120);
+      ctx.beginPath();
+      ctx.moveTo(x + 42, 990 + row * 190);
+      ctx.lineTo(x + 42, 1110 + row * 190);
+      ctx.stroke();
+    }
+  }
+  // the tower
+  const half = 150;
+  const top = 300;
+  ctx.fillStyle = "#f1e5d0";
+  ctx.fillRect(cx - half, top, half * 2, GROUND - top);
+  ctx.fillStyle = "rgba(120,92,96,0.2)";
+  ctx.fillRect(cx + half - 70, top, 70, GROUND - top);
+  ctx.strokeStyle = "#6a4c54";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(cx - half, top, half * 2, GROUND - top + 20);
+  ctx.fillStyle = "#8a5560";
+  ctx.fillRect(cx - half - 22, 560, half * 2 + 44, 26);
+  ctx.fillRect(cx - half - 22, top - 14, half * 2 + 44, 26);
+  // its roof and finial
+  ctx.beginPath();
+  ctx.moveTo(cx - half - 40, top - 12);
+  ctx.lineTo(cx, top - 300);
+  ctx.lineTo(cx + half + 40, top - 12);
+  ctx.closePath();
+  ctx.fillStyle = "#7a4652";
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#e2b84a";
+  ctx.beginPath();
+  ctx.arc(cx, top - 312, 16, 0, TAU);
+  ctx.fill();
+  // the belfry: an open arch with the bell hanging in it
+  const by = top + 44;
+  ctx.fillStyle = "#3a2c44";
+  ctx.beginPath();
+  ctx.moveTo(cx - 92, by + 200);
+  ctx.lineTo(cx - 92, by + 70);
+  ctx.arc(cx, by + 70, 92, Math.PI, 0);
+  ctx.lineTo(cx + 92, by + 200);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  const rung = toll >= 0;
+  const swing = rung ? Math.sin(toll * 7.5) * Math.exp(-toll * 0.8) * 0.5 : 0;
+  ctx.save();
+  ctx.translate(cx, by + 6);
+  ctx.rotate(swing);
+  ctx.fillStyle = "#e9bd4c";
+  ctx.strokeStyle = "#6a4a14";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(-16, 18);
+  ctx.quadraticCurveTo(-30, 96, -66, 150);
+  ctx.lineTo(66, 150);
+  ctx.quadraticCurveTo(30, 96, 16, 18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#fff3c4";
+  ctx.fillRect(-34, 126, 68, 10);
+  ctx.fillStyle = "#6a4a14";
+  ctx.beginPath();
+  ctx.arc(-swing * 70, 162, 15, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  // the clock: a white face, twelve marks, two hands
+  const ky = 790;
+  ctx.fillStyle = "#fffaf0";
+  ctx.beginPath();
+  ctx.arc(cx, ky, 112, 0, TAU);
+  ctx.fill();
+  ctx.lineWidth = 12;
+  ctx.stroke();
+  ctx.strokeStyle = "#3a2c44";
+  ctx.lineWidth = 6;
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 12) * TAU;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 84, ky + Math.sin(a) * 84);
+    ctx.lineTo(cx + Math.cos(a) * 98, ky + Math.sin(a) * 98);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 10;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(cx, ky);
+  ctx.lineTo(cx, ky - 76);
+  ctx.moveTo(cx, ky);
+  ctx.lineTo(cx + 46, ky + 28);
+  ctx.stroke();
+  // the door at its foot
+  ctx.fillStyle = "#6a4c54";
+  ctx.beginPath();
+  ctx.moveTo(cx - 62, GROUND);
+  ctx.lineTo(cx - 62, GROUND - 150);
+  ctx.arc(cx, GROUND - 150, 62, Math.PI, 0);
+  ctx.lineTo(cx + 62, GROUND);
+  ctx.closePath();
+  ctx.fill();
+  // trees at either side, blossom in them
+  for (const side of [-1, 1]) {
+    const tx = cx + side * 470;
+    ctx.fillStyle = "#6a4c54";
+    ctx.fillRect(tx - 18, 1120, 36, GROUND - 1120);
+    for (const [dx, dy, r] of [[-110, 0, 130], [0, -90, 160], [110, 10, 130], [0, 60, 150]] as const) {
+      ctx.fillStyle = "#f3b8c6";
+      ctx.beginPath();
+      ctx.arc(tx + dx, 1010 + dy, r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(255,255,255,0.4)";
+    ctx.beginPath();
+    ctx.arc(tx - 40, 930, 90, 0, TAU);
+    ctx.fill();
+  }
+  // paving, and the path that runs to the tower door
+  ctx.fillStyle = "#dccfb8";
+  ctx.fillRect(X0, GROUND, X1 - X0, Y1 - GROUND);
+  ctx.fillStyle = "#efe6d4";
+  ctx.beginPath();
+  ctx.moveTo(cx - 70, GROUND);
+  ctx.lineTo(cx + 70, GROUND);
+  ctx.lineTo(cx + 420, Y1);
+  ctx.lineTo(cx - 420, Y1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(120,96,84,0.4)";
+  ctx.lineWidth = 4;
+  for (let i = -8; i <= 8; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(cx + i * 140, GROUND);
+    ctx.lineTo(cx + i * 420, Y1);
+    ctx.stroke();
+  }
+  for (const y of [GROUND + 60, GROUND + 170, GROUND + 340]) {
+    ctx.beginPath();
+    ctx.moveTo(X0, y);
+    ctx.lineTo(X1, y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "rgba(96,70,84,0.5)";
+  ctx.fillRect(X0, GROUND - 4, X1 - X0, 10);
+  // falling petals
+  ctx.fillStyle = "#f7c6d2";
+  for (let p = 0; p < 16; p += 1) {
+    const px = (hash(`px${p}`) * (W + 300) + Math.sin(time * 0.8 + p) * 50 + time * 20) % (W + 300) - 150;
+    const py = (hash(`py${p}`) * 1700 + time * (70 + hash(`pv${p}`) * 60)) % 1700;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 11, 6, time * 2 + p, 0, TAU);
+    ctx.fill();
+  }
+  // the bell is heard: rings of sound spread from the belfry, in ink so every finish prints them
+  if (rung) {
+    for (let k = 0; k < 3; k += 1) {
+      const age = toll - k * 0.38;
+      if (age > 0 && age < 1.7) {
+        const fade = 1 - age / 1.7;
+        ctx.strokeStyle = `rgba(74,30,60,${(0.8 * fade).toFixed(3)})`;
+        ctx.lineWidth = 14 * fade + 4;
+        ctx.setLineDash([120, 46]);
+        ctx.lineDashOffset = k * 60;
+        ctx.beginPath();
+        ctx.arc(cx, by + 110, 120 + age * 520, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    glow(ctx, cx, by + 110, 300, "rgba(255,240,180,0.9)", clamp(1 - toll / 1.2) * 0.8);
+  }
+};
+
 export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
   const p = clamp(localT / Math.max(shot.duration, 0.001));
   switch (shot.location) {
@@ -1351,6 +1704,12 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
       break;
     case "office":
       office(ctx, time);
+      break;
+    case "classroom":
+      classroom(ctx, time);
+      break;
+    case "courtyard":
+      courtyard(ctx, time, shot.fx.includes("toll") ? localT - fxTime(shot, "toll") : -1);
       break;
     case "cathedral":
       cathedral(ctx, time, shot.fx.includes("godrays") ? clamp(localT / 0.9) : 0);

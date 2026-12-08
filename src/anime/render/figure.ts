@@ -1251,6 +1251,84 @@ const blouseCostume = (look: Look, sk: Skeleton): Costume => {
   };
 };
 
+/** An academy uniform: a blazer over a white shirt, a ribbon bow or a tie, a pleated skirt or trousers. */
+const schoolCostume = (look: Look, sk: Skeleton, sway: number): Costume => {
+  const b = sk.build;
+  const sy = b.shoulderY;
+  const torso = torsoPts(sk, look.male, sy - 0.4, 0.5);
+  const dark = mixColor(look.cloth, "#000010", 0.5);
+  const grey = "#5c647e";
+  const open = b.waistY - 0.7;
+  const shirt: P[] = [
+    [TURN - 0.5, sy - 0.42],
+    [TURN + 0.5, sy - 0.42],
+    [TURN + 0.06, open],
+  ];
+  return {
+    lower: (ctx) => {
+      if (look.male) {
+        drawLegs(ctx, sk, grey, "#16141c", 0);
+      } else {
+        drawBareLegs(ctx, look, sk, b.hipY + 2.6, "#3a2a2e");
+        drawSkirt(ctx, look, sk, sway, { width: 1.75, hem: b.hipY + 3.1, folds: 7, fill: grey });
+      }
+    },
+    torso,
+    torsoFill: look.cloth,
+    torsoLine: inkOf(look.cloth),
+    details: (ctx) => {
+      cel(ctx, shirt, { fill: "#ffffff", shade: 0.1, line: null });
+      if (look.male) {
+        // a tie, worn a little loose
+        cel(
+          ctx,
+          [
+            [TURN - 0.1, sy - 0.08],
+            [TURN + 0.14, sy - 0.08],
+            [TURN + 0.2, open - 0.5],
+            [TURN + 0.05, open - 0.12],
+            [TURN - 0.12, open - 0.5],
+          ],
+          { fill: look.trim, shade: 0.08, weight: 0.9 }
+        );
+        cel(ctx, [[TURN - 0.15, sy - 0.24], [TURN + 0.18, sy - 0.24], [TURN + 0.12, sy - 0.02], [TURN - 0.08, sy - 0.02]], { fill: look.trim, shade: 0.04, weight: 0.9 });
+      }
+      // lapels
+      for (const dir of [-1, 1]) {
+        const lapel: P[] = [
+          [TURN + dir * 0.5, sy - 0.44],
+          [TURN + dir * 0.94, sy + 0.5],
+          [TURN + dir * 0.72, sy + 0.62],
+          [TURN + dir * 0.84, sy + 0.86],
+          [TURN + 0.06 + dir * 0.02, open + 0.06],
+        ];
+        cel(ctx, lapel, { fill: mixColor(look.cloth, "#ffffff", 0.08), shade: 0.1, weight: 1 });
+      }
+      // piping down the front edge and two gold buttons
+      seam(ctx, [[TURN + 0.06, open + 0.1], [TURN + 0.14, b.hipY + 0.5]], "#e9ecf6", 0.035, 0.9);
+      button(ctx, TURN + 0.1, open + 0.42, 0.09, "#e2b84a");
+      button(ctx, TURN + 0.12, open + 1.0, 0.09, "#e2b84a");
+      // the academy crest on the breast: a small shield
+      const cx = -b.shoulderW * 0.42;
+      cel(ctx, [[cx - 0.2, sy + 1.02], [cx + 0.2, sy + 1.02], [cx + 0.2, sy + 1.3], [cx, sy + 1.52], [cx - 0.2, sy + 1.3]], { fill: "#e2b84a", shade: 0.06, weight: 0.7 });
+      waistPulls(ctx, sk, dark);
+    },
+    over: (ctx) => {
+      shirtCollar(ctx, sy, "#ffffff", 0.03);
+      if (look.male || fromBehind) {
+        return;
+      }
+      // a ribbon bow at the collar: two loops, two tails, a knot
+      const y = sy - 0.02;
+      for (const dir of [-1, 1]) {
+        cel(ctx, [[TURN, y], [TURN + dir * 0.5, y - 0.26], [TURN + dir * 0.56, y + 0.24]], { fill: look.trim, shade: 0.1, weight: 0.9 });
+        cel(ctx, [[TURN, y + 0.04], [TURN + dir * 0.3, y + 0.62], [TURN + dir * 0.08, y + 0.6]], { fill: look.trim, shade: 0.14, weight: 0.9 });
+      }
+      cel(ctx, [[TURN - 0.1, y - 0.1], [TURN + 0.1, y - 0.1], [TURN + 0.1, y + 0.12], [TURN - 0.1, y + 0.12]], { fill: look.trim, shade: 0.02, weight: 0.9 });
+    },
+  };
+};
+
 const plainCostume = (look: Look, sk: Skeleton, sway: number): Costume => {
   const b = sk.build;
   const sy = b.shoulderY;
@@ -1311,6 +1389,8 @@ export const costumeFor = (look: Look, sk: Skeleton, sway: number, lift: [number
       return scrubsCostume(look, sk);
     case "blouse":
       return blouseCostume(look, sk);
+    case "school":
+      return schoolCostume(look, sk, sway);
     default:
       return plainCostume(look, sk, sway);
   }

@@ -18,7 +18,7 @@ export type Look = {
   back: "long" | "bob" | "short" | "nape" | "bun";
   bangs: "swept" | "hime" | "parted" | "messy" | "fluffy" | "wispy";
   sides: "drills" | "locks" | "none";
-  outfit: "gown" | "blouse" | "uniform" | "dress" | "coat" | "plain" | "suit" | "scrubs";
+  outfit: "gown" | "blouse" | "uniform" | "dress" | "coat" | "plain" | "suit" | "scrubs" | "school";
   cloth: string;
   clothShade: string;
   trim: string;
@@ -323,6 +323,9 @@ const CAST: Record<string, Look> = {
   surgeon: derive("duke", { ...hair(BROWN), ...eyes(GOLD_EYES), outfit: "scrubs", cloth: "#5fae9c", clothShade: "#3f8272", trim: "#e9f6f7", accent: "#9be0c8", extras: [] }),
   // a village girl dressed for sacrifice
   bride: derive("heroine", { ...hair(SILVER), ...eyes(RED_EYES), back: "long", cloth: "#fbf7ee", clothShade: "#ddd3c0", trim: "#c0392b", accent: "#ff7a8a", extras: [] }),
+  // academy students: a navy blazer, a red ribbon or tie, grey pleats or trousers
+  schoolgirl: derive("heroine", { ...hair(CHESTNUT), ...eyes(BROWN_EYES), outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#ff8fa8", extras: [] }),
+  schoolboy: derive("prince", { ...hair(BLACK), ...eyes(GREY_EYES), age: 0.05, back: "short", outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#8fb8ff", extras: [] }),
 };
 
 /**

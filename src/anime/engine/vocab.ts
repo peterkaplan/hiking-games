@@ -315,6 +315,8 @@ export const LOCATIONS: Record<string, string> = {
   truck: "night street, headlights coming",
   ballroom: "royal ballroom, chandeliers",
   doors: "the great doors of the ballroom",
+  classroom: "an academy classroom in the afternoon: the blackboard at the left, tall windows at the right, desks along the wall",
+  courtyard: "the academy courtyard under the old clock tower, the bell in its belfry",
   void: "the space between worlds",
   roses: "shoujo rose backdrop",
   gloom: "dread backdrop, falling lines",
@@ -326,7 +328,7 @@ export const LOCATIONS: Record<string, string> = {
 
 /**
  * An effect that lands at a moment (`impact`, `shake`, `flash`, `snap-zoom`,
- * `punch-in`, `shut`) can be given its second: `impact@1.2`.
+ * `punch-in`, `shut`, `toll`) can be given its second: `impact@1.2`.
  */
 export const FX: Record<string, string> = {
   "zoom-in": "slow push in",
@@ -342,6 +344,7 @@ export const FX: Record<string, string> = {
   whip: "whips in sideways from the last shot, smeared",
   ajar: "the doors of the `doors` set stand open a hand's width",
   closed: "the doors of the `doors` set are shut and stay shut",
+  toll: "the bell of the `courtyard` set rings as the shot opens, or at `toll@seconds`: it swings, and rings of sound spread from the tower",
   shut: "the doors of the `doors` set slam shut as the shot opens, or at `shut@seconds`",
   rumble: "constant tremble",
   tilt: "dutch angle",

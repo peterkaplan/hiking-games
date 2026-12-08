@@ -39,6 +39,8 @@ type Ctx2D = CanvasRenderingContext2D;
 /** How each set lights the cast: a colour wash and a rim glow. */
 const LIGHT: Record<string, { wash?: string; rim: string }> = {
   ballroom: { rim: "rgba(255,240,205,0.9)" },
+  classroom: { rim: "rgba(255,244,214,0.9)" },
+  courtyard: { rim: "rgba(255,250,232,0.9)" },
   office: { wash: "rgba(50,90,190,0.26)", rim: "rgba(110,210,255,0.8)" },
   cathedral: { rim: "rgba(255,246,220,0.85)" },
   funeral: { wash: "rgba(64,56,120,0.1)", rim: "rgba(240,238,255,0.85)" },
@@ -116,7 +118,10 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetV
   if (!setCanvas) {
     setCanvas = document.createElement("canvas");
   }
-  const moving = MOVING_SETS.has(shot.location);
+  // a set that is still is painted once a shot; the courtyard is painted again each frame while its bell rings
+  const alive = MOVING_SETS.has(shot.location);
+  const rung = localT - fxTime(shot, "toll");
+  const moving = alive || (shot.location === "courtyard" && shot.fx.includes("toll") && rung > -0.05 && rung < 6);
   const key = `${shot.index}:${shot.location}:${w}:${view ? `${view.scale}:${view.fromX}:${view.toX}:${view.toY}` : ""}`;
   if (!moving && key === setKey) {
     return setCanvas;
@@ -134,9 +139,9 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetV
       sctx.scale(view.scale, view.scale);
       sctx.translate(-view.fromX, -view.fromY);
     }
-    drawBackground(sctx, shot, localT, moving ? time : shot.start);
+    drawBackground(sctx, shot, localT, alive ? time : shot.start);
     sctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!moving) {
+    if (!alive) {
       paintOver(sctx, w, h, `${shot.location}:${shot.index % 3}`);
     }
     washTexture(sctx, w, h, shot.location);
