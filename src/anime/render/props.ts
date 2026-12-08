@@ -1,5 +1,5 @@
 import type { PropAt } from "../engine/stage";
-import { TAU } from "../engine/util";
+import { clamp, TAU } from "../engine/util";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -171,5 +171,20 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number) => {
   ctx.scale(size, size);
   ctx.lineJoin = "round";
   draw(ctx, prop, time);
+  if (prop.kind === "letter" && prop.grip && prop.shown >= 1) {
+    // a thumb over the edge where the hand is, so the letter is held and not stuck on
+    const dx = (prop.grip.x - prop.x) / size;
+    const dy = (prop.grip.y - prop.y) / size;
+    const lx = clamp(dx * Math.cos(prop.angle) + dy * Math.sin(prop.angle), -0.8, 0.8);
+    const ly = clamp(-dx * Math.sin(prop.angle) + dy * Math.cos(prop.angle), -0.62, 0.62);
+    const ty = ly < 0 ? -0.5 : 0.5;
+    ctx.fillStyle = "#f7e6d6";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.032;
+    ctx.beginPath();
+    ctx.ellipse(lx, ty, 0.13, 0.22, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+  }
   ctx.restore();
 };

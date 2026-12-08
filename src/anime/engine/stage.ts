@@ -415,12 +415,14 @@ export type PropAt = {
   shown: number;
   /** whose hand it is in */
   holder: Staged;
+  /** where that hand is, px: a thumb is drawn over the edge there */
+  grip?: { x: number; y: number };
 };
 
 type Point = { x: number; y: number };
 
 /** Where something held in the leading hand is: beyond the fist when the arm hangs, standing out of it otherwise. */
-const handPoint = (p: Staged, build: Build): Point => {
+const handPoint = (p: Staged, build: Build): Point & { grip: Point } => {
   const sk = skeleton({ ...p, turn: 1 }, build);
   const arm = sk.right;
   const facing = (p.turn < 0 ? -1 : 1) * (p.squash ?? 1);
@@ -433,7 +435,8 @@ const handPoint = (p: Staged, build: Build): Point => {
   const py = arm.hand.y + lerp(-0.42, 0.4, down) + atFace * 0.1;
   const c = Math.cos(sk.lean);
   const s = Math.sin(sk.lean);
-  return { x: p.x + facing * p.u * (px * c - py * s), y: p.y + sk.drop * p.u + p.u * (px * s + py * c) };
+  const at = (hx: number, hy: number): Point => ({ x: p.x + facing * p.u * (hx * c - hy * s), y: p.y + sk.drop * p.u + p.u * (hx * s + hy * c) });
+  return { ...at(px, py), grip: at(arm.hand.x, arm.hand.y) };
 };
 
 const HAND_OVER = 0.14;
@@ -493,6 +496,7 @@ export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (
           ...base,
           x: lerp(from.x, to.x, k),
           y: lerp(from.y, to.y, k),
+          grip: k >= 1 ? to.grip : undefined,
           angle: tilt(use),
           shown: loser ? 1 : easeOutBack(clamp((localT - use.at) / 0.14)),
         });
@@ -502,7 +506,7 @@ export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (
         const floor = use.who.y + use.who.u * 14.6;
         const y = Math.min(floor, from.y + 0.5 * GRAVITY * use.who.u * s * s);
         const landed = y >= floor;
-        out.push({ ...base, x: from.x + (use.who.turn < 0 ? -1 : 1) * use.who.u * Math.min(s, 0.45) * 1.6, y, angle: landed ? Math.PI / 2 : tilt(use) + s * 9 });
+        out.push({ ...base, grip: undefined, x: from.x + (use.who.turn < 0 ? -1 : 1) * use.who.u * Math.min(s, 0.45) * 1.6, y, angle: landed ? Math.PI / 2 : tilt(use) + s * 9 });
       }
     }
   }

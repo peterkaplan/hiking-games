@@ -241,6 +241,8 @@ export const POSES: Record<string, PoseSpec> = {
   shield: { lead: arm(40, -150, 0.6), rear: arm(34, -140, 0.6), lean: -0.08 },
   // both hands clapped over the mouth, to stop what is coming out of it
   muffle: { lead: arm(20, -140, 0.5), rear: arm(20, -140, 0.5), lean: -0.03 },
+  // one hand over the mouth, the other still holding what it held at the chest
+  hush: { lead: arm(26, -112, 0.8), rear: arm(20, -140, 0.5), lean: -0.03 },
 };
 
 /**

@@ -118,7 +118,9 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
   // a small figure standing to one side of a wide shot speaks into the open room beside its head,
   // so what is on the floor of that room stays in view
   const aside = who !== undefined && who.u <= 64 && Math.abs(who.x - CX) > 200 && places.filter((pl) => !pl.subject.flags.includes("fg")).length === 1;
-  const lean = aside ? -Math.sign(who.x - CX) * 150 : side * 90 + (hash(line.text) - 0.5) * 50;
+  // with two or more in the shot the balloon goes well over to the speaker's side, or it reads as the other's
+  const several = places.filter((pl) => !pl.subject.flags.includes("fg")).length > 1;
+  const lean = aside ? -Math.sign(who.x - CX) * 150 : side * (several ? 220 : 90) + (hash(line.text) - 0.5) * 50;
   const cx = clamp(CX + lean, SAFE.left + a + 14, W - SAFE.right - a - 14);
   const cy = aside ? Math.max(CONTENT_TOP + b + 12, who.y - b) : CAPTION_BOTTOM - b - 6;
   const pop = 0.82 + 0.18 * easeOutBack(clamp(age / 0.16));
@@ -496,6 +498,11 @@ const SFX_SPOTS: Spot[] = [
   [W / 2, 1090, 800],
   [W / 2, 1240, 800],
 ];
+/** In a close shot every centred spot is on the face: the upper corners beside the head are the air. */
+const CLOSE_SPOTS: Spot[] = [
+  [W - 250, 450, 400],
+  [250, 450, 400],
+];
 
 /** A figure small enough that the room around it is open. */
 const SMALL = 150;
@@ -565,7 +572,7 @@ const spotRoom = (spot: Spot, places: Placement[]) => {
 /** The spot furthest from every face, and off the bodies of small figures where there is room. */
 const sfxSpot = (places: Placement[]): Spot => {
   const wide = places.every((place) => place.u < SMALL);
-  const spots = wide ? [...SFX_SPOTS, ...sideSpots(places)] : SFX_SPOTS;
+  const spots = wide ? [...SFX_SPOTS, ...sideSpots(places)] : [...SFX_SPOTS, ...CLOSE_SPOTS];
   let best: Spot = [W / 2, 570, 800];
   let room = Number.NEGATIVE_INFINITY;
   for (const spot of spots) {

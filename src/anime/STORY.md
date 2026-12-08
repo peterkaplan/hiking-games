@@ -82,7 +82,7 @@ What is true, whatever any character believes:
 - A hand clapped over the mouth holds the truth back for a breath or two. It cannot be swallowed. Running away before the sentence starts works.
 - It is between the two of them only, and only in speech. Each can lie to anybody else as easily as before, even with the other in the room, and anybody else can lie to them.
 - Only the two of them hear the chime. This is not yet shown: the first episode that relies on it must show a third person not hearing it, and until then no crowd reacts between a chime and the truth that follows it.
-- This is how a confession under the tower "always comes true": the bell does not make anyone fall in love. It takes the lies away from between two people and leaves them to it. Nobody in the story knows this yet.
+- This is how a confession under the tower "always comes true": the bell does not make anyone fall in love. It takes the lies away from between two people and leaves them to it. Nobody in the story knows this yet. In episode one Tamsin says "It's not LOVE": that is relief and pride, not knowledge, and she has not seen that this is how a confession comes true.
 
 ### What is true of the two
 
