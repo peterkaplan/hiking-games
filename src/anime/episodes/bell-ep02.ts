@@ -133,7 +133,7 @@ TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii753
 JASPER [sly; daring]: Your turn. Say you HATE me.
 
 ## BACKFIRE
-> courtyard | MS tamsin(panic>glare@0.3>panic@1.8, raise@0>point@0.4>muffle@2.0, left, loom@0.4, hop@1.8) | shake@1.8
+> courtyard | MS tamsin(panic>glare@0.3>panic@1.8, hips@0>point@0.4>muffle@2.0, left, loom@0.4, hop@1.8) | shake@1.8
 TAMSIN [shouting; furious]: Jasper. I HATE— @1.80~079750000742000000039998532239985000
 SND: quiet
 SND: bell
@@ -171,7 +171,7 @@ JASPER [blurting; fierce | Not even a bit— I'd FIGHT him! I'd LOSE! But I'd FI
 > courtyard | MS felix(smile>blush@0.2, clutch@0>proffer@0.3, letter, lunge@0.3) + tamsin(smirk>shock@0.6, hips, recoil@0.7)
 FELIX [earnest; breathless]: Tamsin. I LIKE y—
 
-> courtyard | MS jasper(grit, idle>push@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer@0>clutch@0.2, right, turn@0.15, drops-letter@0.25, exit-r@0.6, run) | shake@0.25, speedlines | 1.4
+> courtyard | MS jasper(grit, idle>push@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer@0>clutch@0.2, right, drops-letter@0.25, exit-r@0.6, run) | shake@0.25, speedlines | 1.4
 SND: shove +0.2
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 
