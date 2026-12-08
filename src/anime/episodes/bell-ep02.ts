@@ -27,7 +27,8 @@
  *             and his "Not even a little" breaks: he'd fight him, and lose.
  * CLIFFHANGER THEREFORE, when the boy starts "Tamsin. I LIKE y—", Jasper
  *             tackles him mid-word. BUT the bell gives half a ring, "dong...?":
- *             is Felix her boyfriend now?
+ *             did the bell say maybe? (To his half confession: does it
+ *             count, does he mean it? Both stay open.)
  *
  * Six lines are takes from episode one, word for word with the same
  * directions, so they cost nothing: "WHY did you take the dare?", "Because I
@@ -42,12 +43,11 @@
  * A truth carries its lie as the run-up, as in the short.
  *
  * The rule as it is used here (the whole of it is in src/anime/STORY.md):
- * only a lie said by one of the two to the other breaks. His lie to his
- * friends would come out whole; questions ("Jealous?"),
+ * only a lie said by one of the two to the other breaks. Questions ("Jealous?"),
  * dares and "NO COMMENT!" come out as usual. A hand over the mouth holds the
  * truth for a breath, never longer: the hands go on at the DONG and fly off
- * on the truth. Only the two hear a DONG: his friends do not move at the two
- * in their shots (6 and 15), nor Felix at the one in his (23); the friends
+ * on the truth. Only the two hear a DONG: his friends do not move at the DONGs
+ * in the shots they share with the two, nor Felix at the one in his (18); the friends
  * react only to the truth said aloud. The bell does not toll at all in this
  * episode. At the end it gives half a ring for half a confession: a small
  * chime under "dong...?", the rings drawn faint.
@@ -83,7 +83,7 @@ export const BELL_EP02 = `TITLE: The Bell Heard It
 EPISODE: 2
 HANDLE: @thebellheardit
 HOOKLINE: POV: the bell makes you tell the TRUTH
-NEXT: Is FELIX my BOYFRIEND now?!
+NEXT: Did the bell say MAYBE?!
 STYLE: print
 
 CAST tamsin = Tamsin, schoolgirl
@@ -168,17 +168,17 @@ JASPER [blurting; fierce | Not even a bit— I'd FIGHT him! I'd LOSE! But I'd FI
 > courtyard | MS felix(smile>blush@0.2, clutch@0>proffer@0.3, letter, lunge@0.3) + tamsin(smirk>shock@0.6, hips@0>shield@0.7, recoil@0.7)
 FELIX [earnest; breathless]: Tamsin. I LIKE y—
 
-> courtyard | MS jasper(grit, reach@0>collar@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer, right, exit-r@0.3, drops-letter@0.3) | shake@0.25, speedlines | 1.4
+> courtyard | MS jasper(grit, idle>collar@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer@0>clutch@0.2, letter, right, drops-letter@0.3, exit-r@0.5, run) | shake@0.25, speedlines | 1.4
 SND: shove +0.2
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 
-> courtyard | | chime@0.05, punch-in | 1.2
+> courtyard | | chime@0.05 | 1.2
 SND: chime +0.05
 SFX: dong...?
 
 > courtyard | CU tamsin(shock>panic@0.4, shield@0>raise@0.4, left, tremble) | punch-in
 SND: heartbeat
-TAMSIN [panicked; shrill]: Is FELIX my BOYFRIEND now?!
+TAMSIN [panicked; shrill]: Did the bell say MAYBE?!
 
 > black | end | 1.6
 `;
