@@ -26,20 +26,23 @@
  *             hand: nobody called him off. THEREFORE she gets even, "Jealous?",
  *             and his "Not even a little" breaks: he'd fight him, and lose.
  * CLIFFHANGER THEREFORE, when the boy starts "Tamsin. I LIKE y—", Jasper
- *             tackles him mid-word. BUT the bell gives half a ring, "dong...?":
- *             did the bell say maybe? (To his half confession: does it
- *             count, does he mean it? Both stay open.)
+ *             shoves him off mid-word. THEREFORE, panting, he asks her the
+ *             thing he has to know: "Do you like HIM?!" She says "Obviously
+ *             NOT." BUT the bell starts to swing, and it cuts to black before
+ *             we hear whether it rings. The only rule a stranger has seen is
+ *             that a DONG means a lie, so the question is whether it DONGs.
  *
  * Six lines are takes from episode one, word for word with the same
  * directions, so they cost nothing: "WHY did you take the dare?", "Because I
  * had nothing BETTER to—", "—because THEY—", "BYE—", "Oh no you DON'T." and
  * "Jasper. I HATE—". The first three replay the short's last exchange as the
  * cold open: first-time readers who had not seen it were lost on a bare
- * "—because THEY—". The bell's stir is a wide shot, the bell rocking over
- * everyone, because an empty arch read as nothing. First-time readers found the rally too long
- * and a lie told to the friends (which passes) read as the bell breaking its
- * own rule, so "KIDDING! I don't even LIKE her.", "Say it to my FACE.", "Why
- * are you SMILING?" and her cartwheels break are cut.
+ * "—because THEY—". First-time readers found the rally too long, and a lie
+ * told to the friends (which passes) read as the bell breaking its own rule,
+ * so that lie and its lines are cut. Three endings built on the bell
+ * half-ringing at Felix's half confession ("Does HALF a confession COUNT?!",
+ * "Is FELIX my BOYFRIEND now?!", "Did the bell say MAYBE?!") lost every
+ * first-time reader: nothing in the episode says what a confession does.
  * A truth carries its lie as the run-up, as in the short.
  *
  * The rule as it is used here (the whole of it is in src/anime/STORY.md):
@@ -49,20 +52,19 @@
  * on the truth. Only the two hear a DONG: his friends do not move at the DONGs
  * in the shots they share with the two, nor Felix at the one in his (18); the friends
  * react only to the truth said aloud. The bell does not toll at all in this
- * episode. At the end it gives half a ring for half a confession: a small
- * chime under "dong...?", the rings drawn faint.
+ * episode. At the end it starts to swing after her "Obviously NOT.", with a
+ * creak and a heartbeat and no sound word, and the cut comes first.
  *
  * Who knows what, and how. Everyone in the courtyard hears each truth. Tamsin
- * knows from episode one that neither can lie to the other; she watches his
- * lie to his friends pass, so she makes him say it to her face. Jasper works
- * the rule out here: the same lie passes to them and breaks on her, and he
- * hears hers break. Tamsin still believes she hates him, so she takes his
+ * knows from episode one that neither can lie to the other. Jasper works the
+ * rule out here: his lies to her break, and he hears hers break, so he asks
+ * her the one question whose answer the bell will check. Tamsin still believes she hates him, so she takes his
  * dare. The friends knew they had picked Felix and forgot to call him off;
  * Felix knows nothing of any binding and has come to do what he was sent to
- * do. Nobody knows whether half a confession counts.
+ * do. Nobody knows whether the bell will ring on her "Obviously NOT."
  *
  * Things in hands. Felix's letter: he clutches it running in, holds it out to
- * her on "I LIKE y—", and drops it when Jasper hits him. Jasper's letter from
+ * her on "I LIKE y—", and drops it when Jasper shoves him (`drops-letter` alone: `letter` as well drew two). Jasper's letter from
  * episode one is not seen: his hands are over his mouth from the first frame.
  *
  * Staging. One set. Screen direction as in the series: Jasper on the left
@@ -71,9 +73,8 @@
  * Felix runs in from the left, past Jasper, to the middle mark, and faces her
  * (`right`): he takes the place Jasper stood in, with the same thrust of a
  * letter. The tackle is a flat two-shot so the hand lands on his shoulder.
- * The belfry alone half-rings (chime, "dong...?") straight after the tackle,
- * with no wide shot between, just before Tamsin's
- * close-up, which is the last shot before the end card.
+ * After the shove, his close-up and hers, then the belfry alone, punched in
+ * so the swing reads, and the end card.
  *
  * Timing. Seconds written with `@` were set against the unrecorded lines; a
  * shot grows to hold a recorded line, so they want one more look once takes
@@ -83,7 +84,7 @@ export const BELL_EP02 = `TITLE: The Bell Heard It
 EPISODE: 2
 HANDLE: @thebellheardit
 HOOKLINE: POV: the bell makes you tell the TRUTH
-NEXT: Did the bell say MAYBE?!
+NEXT: Do you like HIM?!
 STYLE: print
 
 CAST tamsin = Tamsin, schoolgirl
@@ -118,7 +119,7 @@ SFX: DONG
 JASPER [blurting; voice cracking | I don't even like y— I've liked you since FIRST year!]: —I've liked you since FIRST year!
 
 > courtyard | MS crowd(smirk>shock@0.1>happy@0.5) | shake
-CROWD [shrieking; delighted]: FIRST year?!
+CROWD [shrieking]: FIRST year?!
 
 ## TURN
 > courtyard | MS jasper(panic, muffle@0>reach@1.0, left, lunge@0.4, struggle@1.0) + tamsin(smirk>happy@0.9, hips@0>collar@0.9) | 2.0
@@ -168,17 +169,19 @@ JASPER [blurting; fierce | Not even a bit— I'd FIGHT him! I'd LOSE! But I'd FI
 > courtyard | MS felix(smile>blush@0.2, clutch@0>proffer@0.3, letter, lunge@0.3) + tamsin(smirk>shock@0.6, hips@0>shield@0.7, recoil@0.7)
 FELIX [earnest; breathless]: Tamsin. I LIKE y—
 
-> courtyard | MS jasper(grit, idle>collar@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer@0>clutch@0.2, letter, right, drops-letter@0.3, exit-r@0.5, run) | shake@0.25, speedlines | 1.4
+> courtyard | MS jasper(grit, idle>push@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer@0>clutch@0.2, right, turn@0.15, drops-letter@0.25, exit-r@0.6, run) | shake@0.25, speedlines | 1.4
 SND: shove +0.2
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 
-> courtyard | | chime@0.05 | 1.2
-SND: chime +0.05
-SFX: dong...?
+> courtyard | CU jasper(grit>panic@0.6, push@0>point@0.3, pant) | snap-zoom
+JASPER [panting]: Do you like HIM?!
 
-> courtyard | CU tamsin(shock>panic@0.4, shield@0>raise@0.4, left, tremble) | punch-in
+> courtyard | CU tamsin(cold>shock@1.1, hips@0>shield@1.1, left) | punch-in
+TAMSIN [too quick]: Obviously NOT.
+
+> courtyard | | stir@0.15, punch-in | 1.4
 SND: heartbeat
-TAMSIN [panicked; shrill]: Did the bell say MAYBE?!
+SND: creak +0.15
 
 > black | end | 1.6
 `;
