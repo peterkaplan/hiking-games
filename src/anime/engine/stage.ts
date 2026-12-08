@@ -113,7 +113,8 @@ const exit = (side: number) => (m: Motion, d: Doing) => {
   }
   const to = side < 0 ? -d.u * EDGE : W + d.u * EDGE;
   const dist = Math.abs(to - d.place.x);
-  const dur = clamp(dist / (d.u * (d.fast ? 18 : 8)), 0.35, d.fast ? 0.8 : 1.6);
+  // a run out of frame is quick but still seen: under a second it is only a blur and a gap
+  const dur = clamp(dist / (d.u * (d.fast ? 18 : 8)), d.fast ? 0.9 : 0.35, d.fast ? 1.2 : 1.6);
   const p = clamp(d.s / dur);
   const k = p ** 1.6;
   m.dx += (to - d.place.x) * k;

@@ -500,8 +500,8 @@ const SFX_SPOTS: Spot[] = [
 ];
 /** In a close shot every centred spot is on the face: the upper corners beside the head are the air. */
 const CLOSE_SPOTS: Spot[] = [
-  [W - 250, 450, 400],
-  [250, 450, 400],
+  [W - 220, 560, 360],
+  [220, 560, 360],
 ];
 
 /** A figure small enough that the room around it is open. */

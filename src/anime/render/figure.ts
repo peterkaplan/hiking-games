@@ -392,6 +392,9 @@ export const sleeveOf = (look: Look): Sleeve => {
       return { kind: "short", fill: look.cloth, hand: look.skin, ease: 1.3 };
     case "blouse":
       return { kind: "long", fill: look.cloth, hand: look.skin, cuff: look.cloth, ease: 1.14 };
+    case "school":
+      // a girl's blazer has a cuff in the colour of her bow, so her arm reads as hers across a boy in the same navy
+      return { kind: "long", fill: look.cloth, hand: look.skin, cuff: look.male ? "#f4f1ea" : look.trim, ease: 1.2 };
     default:
       return { kind: "long", fill: look.cloth, hand: look.skin, ease: 1.2 };
   }

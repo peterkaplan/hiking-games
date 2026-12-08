@@ -178,7 +178,7 @@ TAMSIN (thought) [dry; brisk]: So I did the dignified thing. I RAN.
 
 > classroom | WS crowd(shock) + tamsin(panic>smile, clutch>hips, letter, enter-l, run, @r)
 CROWD [worried; gentle]: Tamsin? You're late for CLASS. You OKAY?
-TAMSIN [bright; breezy]: I'm FINE. Never better.
+TAMSIN [bright; breezy]: I'm FINE!
 
 > classroom | WS crowd(shock) + jasper(sad, enter-l, near) + tamsin(smile>shock@0.9, hips@0>clutch@0.9, letter, far, hop@0.9) | shake@0.9
 TAMSIN (thought) [flat; doomed]: Of COURSE he's in my CLASS.
@@ -213,7 +213,7 @@ SND: chime
 SFX: DING
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY—
 
-> classroom | MS jasper(panic, muffle@0>reach@1.0, turn@0.3, lunge@0.4, struggle@1.0) + tamsin(glare>angry, hips@0>collar@0.5) | 2.4
+> classroom | MS jasper(panic, muffle@0>reach@1.0, left, lunge@0.4, struggle@1.0) + tamsin(glare>angry, hips@0>collar@0.5) | 2.4
 JASPER [muffled; panicking]: BYE—
 SND: shove +0.9
 TAMSIN [gleeful; fierce]: Oh no you DON'T.
