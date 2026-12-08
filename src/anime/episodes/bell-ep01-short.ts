@@ -15,7 +15,7 @@
  * HOOK        Jasper thrusts a letter at her: I like you, go out with me.
  * BELL        THEREFORE the bell tolls and his friends gasp that it heard him.
  * DOWN        THEREFORE she starts to turn him down, "I HATE", BUT the bell
- *             chimes and out comes "I like your FACE". His friends shriek.
+ *             chimes and out comes "I like your FACE".
  * TWIST       THEREFORE he gloats: relax, it was a dare. BUT "it didn't
  *             mean" breaks on the chime too: he wrote the letter four times.
  * REVERSAL    THEREFORE she smiles: he cannot lie to her either, and she asks
@@ -31,8 +31,10 @@
  *
  * Screen direction as in the episode: Jasper on the left looking right,
  * Tamsin on the right looking left, her singles `left`. The crowd is his
- * friends. The first chime cuts to the bell for a moment, so the viewer sees
- * what the DING is; the others stay on the faces.
+ * friends; the last shot is seen past him at them. One bell, one sound word:
+ * the toll and every chime say DONG (first-time readers took a DING for a
+ * second bell, and a cut to the tower for the clock striking). The crowd does
+ * not say "It's coming TRUE!": readers took it for a second rule.
  */
 export const BELL_EP01_SHORT = `TITLE: The Bell Heard It
 EPISODE: 1
@@ -60,17 +62,11 @@ CROWD [gasping; awed]: It HEARD him! @1.23~596833469885768960040000
 ## DOWN
 > courtyard | MS tamsin(grit, point, left, loom@0.2) | snap-zoom
 TAMSIN [shouting; furious]: Jasper. I HATE— @1.80~079750000742000000039998532239985000
-
-> courtyard | | chime | 0.7
-SND: quiet
 SND: chime
-SFX: DING
+SFX: DONG
 
 > courtyard | MS jasper(panic>shock, clutch, letter, hop) + tamsin(shock>panic, point@0>muffle@1.2)
 TAMSIN [blurting; horrified | Jasper. I HATE— I LIKE your FACE?!]: —I LIKE your FACE?! @1.54~778554598970259g00008889743000
-
-> courtyard | MS crowd(happy) | impact
-CROWD [shrieking; gleeful]: It's coming TRUE! @2.01~0266665404950057974f300438998hii78730000
 
 ## TWIST
 > courtyard | MS jasper(shock>smirk, clutch>hips, letter, loom) + crowd(smirk)
@@ -79,7 +75,7 @@ JASPER [smug; teasing]: Relax, Prez. It was a DARE. @2.69~2355559999970000007998
 > courtyard | MS jasper(smirk>panic, hips@0>muffle@3.2, letter) + tamsin(panic>shock, muffle@0>idle@0.6) | punch-in, shake@1.85
 JASPER [airy; careless]: It didn't MEAN— @1.59~00223470068676356089998888873000
 SND: chime
-SFX: DING
+SFX: DONG
 JASPER [blurting; voice cracking | It didn't mean— I wrote that letter FOUR times!]: —I wrote that letter FOUR times! @2.09~366c8h509732976400008gh996000488700030000
 
 > courtyard | MS crowd(happy) | shake
@@ -94,10 +90,10 @@ TAMSIN [low; relishing]: WHY did you take the dare? @2.06~02269998882796d6562257
 > courtyard | CU jasper(smirk>panic@1.6, idle>muffle@2.6, tremble@1.6) | snap-zoom@1.65
 JASPER [breezy; too fast]: Because I had nothing BETTER to— @1.41~0628949989869645540665464000
 SND: chime
-SFX: DING
+SFX: DONG
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
 
-> courtyard | MS crowd(happy>panic@0.3) | whip, freeze | 1.2
+> courtyard | MS jasper(panic, muffle, fg) + crowd(happy>panic@0.3) | whip | 1.2
 
 > black | end | 1.6
 `;
