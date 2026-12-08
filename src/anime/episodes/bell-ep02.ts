@@ -67,7 +67,8 @@
  * Felix runs in from the left, past Jasper, to the middle mark, and faces her
  * (`right`): he takes the place Jasper stood in, with the same thrust of a
  * letter. The tackle is a flat two-shot so the hand lands on his shoulder.
- * The last shot before the end card is the belfry alone.
+ * The belfry alone stirs (rocks and creaks, no ring) just before Tamsin's
+ * close-up, which is the last shot before the end card.
  *
  * Timing. Seconds written with `@` were set against the unrecorded lines; a
  * shot grows to hold a recorded line, so they want one more look once takes
@@ -134,19 +135,14 @@ TAMSIN [blurting; mortified | I'm perfectly— my heart's doing CARTWHEELS!]: �
 JASPER [sly; daring]: Your turn. Say you HATE me.
 
 ## BACKFIRE
-> courtyard | MS tamsin(panic>glare@0.3, raise@0>point@0.4, left, loom@0.4)
+> courtyard | MS tamsin(panic>glare@0.3>panic@1.8, raise@0>point@0.4>muffle@2.0, left, loom@0.4, hop@1.8) | shake@1.8
 TAMSIN [shouting; furious]: Jasper. I HATE— @1.80~079750000742000000039998532239985000
-
-> courtyard | MS jasper(smirk>happy@0.1, point@0>hips@0.2, nod@0.15) + tamsin(glare>panic@0.1, point@0>muffle@0.3, hop@0.1) + crowd(smirk) | shake | 1.1
 SND: quiet
 SND: bell
 SFX: DONG
 
 > courtyard | CU tamsin(panic>shock@0.15, muffle@0>raise@0.15, left, tremble) | snap-zoom@0.15, shake@0.15
 TAMSIN [blurting; horrified | Jasper. I HATE— I doodle your FACE! In COLOUR!]: —I doodle your FACE! In COLOUR!
-
-> courtyard | MS crowd(smirk>shock@0.1>happy@0.4) | shake
-CROWD [howling; delighted]: In COLOUR?!
 
 > courtyard | MS jasper(happy>love@0.2, hips@0>pray@0.3, hop@0.3)
 JASPER [giddy; breathless]: You DOODLE me?!
@@ -160,7 +156,7 @@ FELIX [breathless; cheerful]: Sorry I'm LATE!
 
 > courtyard | MS crowd(happy>panic@0.2) | shake
 SND: sting
-CROWD [whispering; horrified]: We forgot to CANCEL him!
+CROWD [whispering; horrified]: We never called him OFF!
 
 > courtyard | MS tamsin(shock>smirk@0.3, hips, left, loom@0.4) | snap-zoom@0.3 | 1.3
 TAMSIN [sly; relishing]: Jealous?
@@ -181,7 +177,7 @@ FELIX [earnest; breathless]: Tamsin. I LIKE y—
 SND: shove +0.2
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 
-> courtyard | | chime@0.15 | 1.6
+> courtyard | | stir@0.15 | 1.6
 SND: creak +0.1
 SFX: CREAK
 

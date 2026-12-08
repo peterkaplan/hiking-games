@@ -1491,7 +1491,8 @@ const classroom = (ctx: Ctx2D, time: number) => {
 /**
  * The academy courtyard under the old clock tower. `toll` is how long ago the
  * bell was struck, in seconds, or less than zero while it hangs still; `force`
- * is 1 for a full toll and less for a small chime.
+ * is 1 for a full toll, less for a small chime, and under 0.3 for a stir that
+ * rocks the bell without ringing it.
  */
 const courtyard = (ctx: Ctx2D, time: number, toll: number, force: number) => {
   const GROUND = 1400;
@@ -1678,8 +1679,8 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number, force: number) => {
     ctx.ellipse(px, py, 11, 6, time * 2 + p, 0, TAU);
     ctx.fill();
   }
-  // the bell is heard: rings of sound spread from the belfry, in ink so every finish prints them
-  if (rung) {
+  // the bell is heard: rings of sound spread from the belfry, in ink so every finish prints them; a stir is not heard
+  if (rung && force >= 0.3) {
     const last = force < 1 ? 0.9 : 1.7;
     for (let k = 0; k < (force < 1 ? 1 : 3); k += 1) {
       const age = toll - k * 0.38;
@@ -1715,7 +1716,8 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
       if (shot.fx.includes("toll")) {
         courtyard(ctx, time, localT - fxTime(shot, "toll"), 1);
       } else {
-        courtyard(ctx, time, shot.fx.includes("chime") ? localT - fxTime(shot, "chime") : -1, 0.4);
+        const bell = shot.fx.includes("chime") ? "chime" : "stir";
+        courtyard(ctx, time, shot.fx.includes(bell) ? localT - fxTime(shot, bell) : -1, bell === "chime" ? 0.4 : 0.25);
       }
       break;
     case "cathedral":

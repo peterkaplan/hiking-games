@@ -355,6 +355,7 @@ export const FX: Record<string, string> = {
   ajar: "the doors of the `doors` set stand open a hand's width",
   closed: "the doors of the `doors` set are shut and stay shut",
   chime: "the bell of the `courtyard` set gives one small note as the shot opens, or at `chime@seconds`: a twitch of the bell and a single ring",
+  stir: "the bell of the `courtyard` set rocks and creaks as the shot opens, or at `stir@seconds`: no ring and no glow, so it has not rung",
   toll: "the bell of the `courtyard` set rings as the shot opens, or at `toll@seconds`: it swings, and rings of sound spread from the tower",
   shut: "the doors of the `doors` set slam shut as the shot opens, or at `shut@seconds`",
   rumble: "constant tremble",
