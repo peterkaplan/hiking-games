@@ -116,6 +116,7 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
   show: ["fist", "relaxed"],
   offer: ["fist", "relaxed"],
   grab: ["fist", "relaxed"],
+  collar: ["fist", "relaxed"],
   clutch: ["fist", "relaxed"],
   push: ["open", "open"],
   bar: ["open", "open"],

@@ -228,6 +228,8 @@ export const POSES: Record<string, PoseSpec> = {
   proffer: { lead: arm(80, -70, 0.9), rear: arm(8, 10), lean: 0.04 },
   // a hand shot out at chest height for what the other is holding there
   grab: { lead: arm(68, 100, 0.92), rear: arm(8, 12), lean: 0.12 },
+  // a fist closed on the nearest shoulder of someone beside her: a bent arm, not one across his chest
+  collar: { lead: arm(40, 130, 0.45), rear: arm(8, 12), lean: 0.1 },
   // both hands flat against something heavy in front: a lid, a person
   push: { lead: arm(46, 96, 0.6), rear: arm(-62, -98), lean: 0.14 },
   // arms spread wide across a doorway: nobody passes. From behind (`away`) it is a man holding two doors shut
