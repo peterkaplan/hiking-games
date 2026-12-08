@@ -30,7 +30,7 @@
  * DOWN        THEREFORE she snatches the letter and starts the sentence: I
  *             hate. BUT the bell chimes, and what comes out is that she likes
  *             his face. THEREFORE the courtyard shrieks that it is coming
- *             true, and she is left behind the letter with both hands over
+ *             true, and she is left behind the letter with a hand over
  *             her mouth.
  * PAYBACK     THEREFORE Jasper, delighted, leans in to enjoy it: relax, it
  *             was a dare. That is true and comes out. BUT "it didn't mean" is
@@ -41,9 +41,9 @@
  *             is in her class, and he walks in.
  * TWIST       THEREFORE, when he asks if she is okay, she starts the same lie
  *             and it breaks on the chime: perfectly mortified. THEREFORE she
- *             knows the shape of it: anyone but him.
- * REVERSAL    THEREFORE she looks at the letter he wrote four times, sees that
- *             it cuts both ways, and smiles. THEREFORE she
+ *             knows the shape of it: neither can lie to the other.
+ * REVERSAL    THEREFORE she looks at the letter he wrote four times, sees what
+ *             she can do with it, and smiles. THEREFORE she
  *             walks him backwards, smiling, and asks why he took the dare.
  * CLIFFHANGER THEREFORE he tries a lie, the bell chimes, he claps his hands
  *             over his mouth and turns to run. BUT she has him by the blazer,
@@ -89,7 +89,7 @@
  * recoils, both jump at the toll, she marches
  * and lunges, he leans in, she runs out of the courtyard, he walks into the
  * classroom, she walks him backwards, he turns to bolt and is hauled back.
- * Hands over the mouth are `muffle`: the series wants a pose of its own for it.
+ * Hands over the mouth are `muffle`, or `hush` when one holds the letter: the series wants a pose of its own for it.
  *
  * Timing. Seconds written with `@` were set against the unrecorded script; a
  * shot grows to hold a recorded line, so they want one more look once takes
