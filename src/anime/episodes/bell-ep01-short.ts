@@ -37,9 +37,9 @@
  * shot seen past the back of his head at his friends (a dark blob). The bell
  * first rings on her lie, in a wide shot where it swings over everyone's
  * heads and they all jump, so the viewer sees the bell and that everyone
- * heard it. One bell, one sound word:
- * the toll and every chime say DONG (first-time readers took a DING for a
- * second bell, and a cut to the tower for the clock striking). The crowd does
+ * heard it. One bell, one sound, one sound word: every lie-break is the toll
+ * (`bell`) under DONG, as STORY.md has it (first-time readers took a DING for
+ * a second bell, and a cut to the tower for the clock striking). The crowd does
  * not say "It's coming TRUE!" or "It HEARD him!": readers took the first for
  * a second rule and asked what the bell had heard. "Prez" is cut from "It was
  * a DARE." because nothing on screen sets it up.
@@ -70,12 +70,12 @@ SFX: DONG!
 TAMSIN [blurting; horrified | Jasper. I HATE— I LIKE your FACE?!]: —I LIKE your FACE?! @1.54~778554598970259g00008889743000
 
 ## TWIST
-> courtyard | MS jasper(shock>smirk, clutch>hips, letter, loom) + crowd(smirk)
+> courtyard | MS jasper(shock>smirk, clutch>show, letter, loom) + crowd(smirk)
 JASPER [smug; teasing]: It was a DARE. @1.18~04569694325967779753000
 
-> courtyard | MS jasper(smirk>panic, hips@0>muffle@3.2, letter) + tamsin(panic>shock, muffle@0>idle@0.6) | punch-in, shake@1.85
+> courtyard | MS jasper(smirk>panic, show@0>muffle@3.2, letter) + tamsin(panic>shock, muffle@0>idle@0.6) | punch-in, shake@1.85
 JASPER [airy; careless]: It didn't MEAN— @1.59~00223470068676356089998888873000
-SND: chime
+SND: bell
 SFX: DONG
 JASPER [blurting; voice cracking | It didn't mean— I wrote that letter FOUR times!]: —I wrote that letter FOUR times! @2.09~366c8h509732976400008gh996000488700030000
 
@@ -90,7 +90,7 @@ TAMSIN [low; relishing]: WHY did you take the dare? @2.06~02269998882796d6562257
 ## CLIFFHANGER
 > courtyard | CU jasper(smirk>panic@1.6, idle>muffle@2.6, tremble@1.6) | snap-zoom@1.65
 JASPER [breezy; too fast]: Because I had nothing BETTER to— @1.41~0628949989869645540665464000
-SND: chime
+SND: bell
 SFX: DONG
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
 

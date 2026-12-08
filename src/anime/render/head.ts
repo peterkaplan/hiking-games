@@ -1,4 +1,3 @@
-import { printing } from "./style";
 import { hash, TAU } from "../engine/util";
 import type { ExprSpec } from "../engine/vocab";
 import type { CharState, Look } from "./looks";
@@ -1396,7 +1395,8 @@ export const drawMouth = (
     // lip sync: shut between sounds, a rounded mouth on o and u, open in step with the voice
     if (synced.open < 0.14) {
       shape = closed || shape === "grit" ? shape : "flat";
-    } else if (synced.round && synced.open < 0.75 && shape !== "grit") {
+    } else if (shape !== "grit" && shape !== "laugh" && (spec.open >= 1.1 || (synced.round && synced.open < 0.75))) {
+      // a wide-eyed face talks in a gasp: the big o, not the everyday mouth
       shape = "o";
     } else if (shape !== "laugh" && shape !== "grit") {
       shape = "open";
@@ -1548,8 +1548,8 @@ export const drawEmotes = (ctx: Ctx2D, spec: ExprSpec, time: number) => {
       ctx.stroke();
     }
   }
-  // a sweat bead is a gag mark: the printed finish plays it straight and leaves it out
-  if (spec.sweat && !printing()) {
+  // a sweat bead is a gag mark, and the printed finish keeps it: without it a caught face reads blank
+  if (spec.sweat) {
     const sx = -0.78;
     const sy = -0.2 + ((time * 0.5) % 1) * 0.3;
     ctx.beginPath();
