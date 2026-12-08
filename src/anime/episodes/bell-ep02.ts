@@ -166,12 +166,14 @@ JASPER [blurting; fierce | Not even a bit— I'd FIGHT him! I'd LOSE! But I'd FI
 > courtyard | MS felix(smile>blush@0.2, clutch@0>proffer@0.3, letter, lunge@0.3) + tamsin(smirk>shock@0.6, hips@0>shield@0.7, recoil@0.7)
 FELIX [earnest; breathless]: Tamsin. I LIKE y—
 
-> courtyard | MS jasper(grit, reach@0>collar@0.2, lunge@0.05, exit-r@0.6) + felix(blush>shock@0.25, proffer, right, exit-r@0.3, drops-letter@0.3) | shake@0.25, speedlines | 1.4
+> courtyard | MS jasper(grit, reach@0>collar@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer, right, exit-r@0.3, drops-letter@0.3) | shake@0.25, speedlines | 1.4
 SND: shove +0.2
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 
-> courtyard | WS crowd(shock) + jasper(grit>shock@0.2, collar@0>idle@0.2, hop@0.15, @l) + tamsin(shock>panic@0.3, shield, hop@0.15, @r) | stir@0.1, shake@0.1 | 1.5
+> courtyard | WS crowd(shock) + jasper(grit>shock@0.2, collar@0>idle@0.2, hop@0.15, @l) + felix(shock, struggle, @c) + tamsin(shock>panic@0.3, shield, hop@0.15, @r) | shake@0.1 | 0.8
 SND: creak +0.1
+
+> courtyard | | stir@0.05, punch-in | 1.2
 SFX: CREAK
 
 > courtyard | CU tamsin(shock>panic@0.4, shield@0>raise@0.4, left, tremble) | punch-in
