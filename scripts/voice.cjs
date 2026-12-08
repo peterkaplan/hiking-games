@@ -444,13 +444,17 @@ const record = async () => {
     inscribe(recordLocal());
     return;
   }
-  needSignOff("Recording these lines");
+  // with every take already made nothing is sent, so no sign-off is needed
+  const sending = missing().length > 0;
+  if (sending) {
+    needSignOff("Recording these lines");
+  }
   const headers = { "xi-api-key": "proxy-injected", "content-type": "application/json" };
-  const list = await fetch(`${API}/voices`, { headers });
-  if (!list.ok) {
+  const list = sending ? await fetch(`${API}/voices`, { headers }) : null;
+  if (list && !list.ok) {
     throw new Error(`Listing voices failed: ${list.status} ${await list.text()}`);
   }
-  const { voices } = await list.json();
+  const { voices } = list ? await list.json() : { voices: [] };
   const lines = spoken(loadEpisode());
   const jobs = lines.map(({ line, voice, take }) => async () => {
     if (!(fs.existsSync(take.raw) && fs.existsSync(take.timing))) {
