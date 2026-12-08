@@ -20,8 +20,9 @@
  *             mean" breaks on the chime too: he wrote the letter four times.
  * REVERSAL    THEREFORE she smiles: he cannot lie to her either, and she asks
  *             why he took the dare.
- * CLIFFHANGER BUT his dodge breaks on the chime, "because THEY", and he
- *             claps a hand over his mouth. Why did he?
+ * CLIFFHANGER BUT his dodge breaks on the chime, "because THEY", he claps a
+ *             hand over his mouth, and the cut whips to his friends, whose
+ *             laugh dies. Why did he?
  *
  * Every spoken line is a take recorded for the full episode. Three are cut
  * down from a longer take of the same direction ("I LIKE you. Go OUT with
@@ -34,7 +35,9 @@
  * friends. Two things first-time readers kept stopping on are cut: the toll
  * after his confession (a true sentence, so why did it ring?) and a last
  * shot seen past the back of his head at his friends (a dark blob). The bell
- * first rings on her lie. One bell, one sound word:
+ * first rings on her lie, in a wide shot where it swings over everyone's
+ * heads and they all jump, so the viewer sees the bell and that everyone
+ * heard it. One bell, one sound word:
  * the toll and every chime say DONG (first-time readers took a DING for a
  * second bell, and a cut to the tower for the clock striking). The crowd does
  * not say "It's coming TRUE!" or "It HEARD him!": readers took the first for
@@ -58,8 +61,10 @@ JASPER [loud; showing off]: I LIKE you. Go OUT with me. @2.04~59644458940044c000
 ## DOWN
 > courtyard | MS tamsin(grit, point, left, loom@0.2) | snap-zoom
 TAMSIN [shouting; furious]: Jasper. I HATE— @1.80~079750000742000000039998532239985000
-SND: chime
-SFX: DONG
+
+> courtyard | WS crowd(smirk>shock@0.1) + jasper(smirk>shock@0.1, proffer>clutch@0.2, letter, hop@0.1, @l) + tamsin(grit>shock@0.1, point, hop@0.1, @r) | toll, shake, flash | 0.9
+SND: bell
+SFX: DONG!
 
 > courtyard | MS jasper(panic>shock, clutch, letter, hop) + tamsin(shock>panic, point@0>muffle@1.2)
 TAMSIN [blurting; horrified | Jasper. I HATE— I LIKE your FACE?!]: —I LIKE your FACE?! @1.54~778554598970259g00008889743000
@@ -88,6 +93,8 @@ JASPER [breezy; too fast]: Because I had nothing BETTER to— @1.41~062894998986
 SND: chime
 SFX: DONG
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
+
+> courtyard | MS crowd(happy>panic@0.25) | whip | 1.0
 
 > black | end | 1.6
 `;

@@ -1433,7 +1433,13 @@ export const drawMouth = (
   } else if (shape === "wavy") {
     line([[x - 0.1, y + 0.008], [x - 0.07, y - 0.022], [x - 0.036, y + 0.02], [x, y - 0.016], [x + 0.032, y + 0.02], [x + 0.06, y - 0.022], [x + 0.086, y + 0.008]], [0, 0.016, 0.016, 0.016, 0]);
   } else if (shape === "o") {
-    const o = spline([[x - 0.045, y - 0.012], [x, y - 0.028], [x + 0.04, y - 0.012], [x + 0.034, y + 0.034], [x, y + 0.05], [x - 0.038, y + 0.034]], true, 8);
+    // a wide-eyed face gasps: its o is big enough to read at phone size
+    const k = spec.open >= 1.1 ? 1.8 : 1;
+    const o = spline(
+      ([[-0.045, -0.012], [0, -0.028], [0.04, -0.012], [0.034, 0.034], [0, 0.05], [-0.038, 0.034]] as P[]).map(([dx, dy]): P => [x + dx * k, y + dy * k]),
+      true,
+      8,
+    );
     flat(ctx, o, inside);
     brush(ctx, [...o, o.at(0) ?? [x, y]], { w: [0.012, 0.016, 0.012, 0.007, 0.006, 0.007, 0.012], color: ink2, alpha: 0.9 });
     lip(0.09);
