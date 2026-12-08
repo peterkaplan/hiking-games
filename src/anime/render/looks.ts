@@ -2,6 +2,8 @@ import type { ExprSpec } from "../engine/vocab";
 import { lum, mixColor } from "./cel";
 
 export type Look = {
+  /** an extra in a crowd: the print finish keeps their hair pale, so no extra reads as one of the leads */
+  extra?: boolean;
   male: boolean;
   /** 0 is a round young face, 1 is a long mature one */
   age: number;

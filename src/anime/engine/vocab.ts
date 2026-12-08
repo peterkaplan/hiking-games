@@ -95,7 +95,7 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     brow: -0.7,
     browUp: 0.4,
     open: 1.2,
-    iris: 0.72,
+    iris: 0.5,
     mouth: "wavy",
     sweat: true,
     gloom: true,
@@ -164,6 +164,7 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     iris: 0.8,
     mouth: "grit",
     sweat: true,
+    vein: true,
   },
 };
 

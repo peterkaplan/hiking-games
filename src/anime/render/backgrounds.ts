@@ -1817,6 +1817,7 @@ const student = (seed: string): Look => {
     ...base,
     ...style,
     male,
+    extra: true,
     extras: [],
     hair: hair?.[0] ?? base.hair,
     hairShade: hair?.[1] ?? base.hairShade,

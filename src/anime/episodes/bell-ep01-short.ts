@@ -14,15 +14,14 @@
  * Beats:
  * HOOK        Jasper thrusts a letter at her, his friends smirking behind him:
  *             I like you, go out with me.
- * BELL        THEREFORE the bell tolls.
  * DOWN        THEREFORE she starts to turn him down, "I HATE", BUT the bell
  *             chimes and out comes "I like your FACE".
  * TWIST       THEREFORE he gloats: relax, it was a dare. BUT "it didn't
  *             mean" breaks on the chime too: he wrote the letter four times.
  * REVERSAL    THEREFORE she smiles: he cannot lie to her either, and she asks
  *             why he took the dare.
- * CLIFFHANGER BUT his dodge breaks on the chime, "because THEY", and the cut
- *             whips to his friends, caught mid-laugh. Why did he?
+ * CLIFFHANGER BUT his dodge breaks on the chime, "because THEY", and he
+ *             claps a hand over his mouth. Why did he?
  *
  * Every spoken line is a take recorded for the full episode. Three are cut
  * down from a longer take of the same direction ("I LIKE you. Go OUT with
@@ -32,7 +31,10 @@
  *
  * Screen direction as in the episode: Jasper on the left looking right,
  * Tamsin on the right looking left, her singles `left`. The crowd is his
- * friends; the last shot is seen past him at them. One bell, one sound word:
+ * friends. Two things first-time readers kept stopping on are cut: the toll
+ * after his confession (a true sentence, so why did it ring?) and a last
+ * shot seen past the back of his head at his friends (a dark blob). The bell
+ * first rings on her lie. One bell, one sound word:
  * the toll and every chime say DONG (first-time readers took a DING for a
  * second bell, and a cut to the tower for the clock striking). The crowd does
  * not say "It's coming TRUE!" or "It HEARD him!": readers took the first for
@@ -52,11 +54,6 @@ CAST jasper = Jasper, schoolboy
 ## HOOK
 > courtyard | MS jasper(smirk, proffer, letter, lunge@0.2) + tamsin(cold>shock@0.9, idle, hop@0.9) + crowd(smirk) | punch-in
 JASPER [loud; showing off]: I LIKE you. Go OUT with me. @2.04~59644458940044c0000000339h8ii73550400000
-
-## BELL
-> courtyard | WS crowd(smirk>shock@0.2) + jasper(smirk>shock@0.2, proffer>clutch@0.3, letter, hop@0.15, @l) + tamsin(shock, idle>shield@0.3, hop@0.15, @r) | toll, shake, flash | 1.2
-SND: bell
-SFX: DONG!
 
 ## DOWN
 > courtyard | MS tamsin(grit, point, left, loom@0.2) | snap-zoom
@@ -91,8 +88,6 @@ JASPER [breezy; too fast]: Because I had nothing BETTER to— @1.41~062894998986
 SND: chime
 SFX: DONG
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
-
-> courtyard | MS jasper(panic, muffle, fg) + crowd(happy>panic@0.3) | whip | 1.2
 
 > black | end | 1.6
 `;

@@ -1189,28 +1189,26 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
   const inner = e.x - side * e.a * 0.95;
   const outer = e.x + side * e.a * 1.12;
   const traced = side < 0 ? f.brows?.near : f.brows?.far;
+  const browStroke = (pts: P[], w: number[]) => {
+    if (alpha >= 1) {
+      brush(ctx, pts, { w: w.map((v) => v + 0.024), color: look.skin, alpha: 0.9 });
+    }
+    brush(ctx, pts, { w, color: browInk(look), alpha });
+  };
   if (traced) {
     // the traced brow, lifted and tilted about the eye by the expression
     // sits clear of the lash, so a frown does not cross the eye in an X
     const pts = traced.map(([x, py]): P => [x, py - 0.08 - spec.browUp * 0.16 - (tilt * 0.7 * (x - e.x) * side) / e.a]);
-    brush(ctx, smooth(pts), { w: [0.014, 0.034, 0.026, 0], color: browInk(look), alpha });
+    browStroke(smooth(pts), [0.014, 0.034, 0.026, 0]);
     return;
   }
   if (look.male) {
     // a man's brow is a straight, low stroke that drops toward the nose
-    brush(ctx, spline([[inner + side * 0.03, y + tilt + 0.045], [e.x, y - 0.012], [outer + side * 0.04, y - tilt - 0.035]], false, 10), {
-      w: [0.014, 0.034, 0.026, 0],
-      color: browInk(look),
-      alpha,
-    });
+    browStroke(spline([[inner + side * 0.03, y + tilt + 0.045], [e.x, y - 0.012], [outer + side * 0.04, y - tilt - 0.035]], false, 10), [0.014, 0.034, 0.026, 0]);
     return;
   }
   const w = 0.032;
-  brush(ctx, spline([[inner, y + tilt], [e.x, y - 0.065 - tilt * 0.2], [outer, y - tilt + 0.03]], false, 10), {
-    w: [w * 0.4, w, w * 0.7, 0],
-    color: browInk(look),
-    alpha,
-  });
+  browStroke(spline([[inner, y + tilt], [e.x, y - 0.065 - tilt * 0.2], [outer, y - tilt + 0.03]], false, 10), [w * 0.4, w, w * 0.7, 0]);
 };
 
 const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: number) => {
@@ -1397,8 +1395,8 @@ export const drawMouth = (
   if (synced) {
     // lip sync: shut between sounds, a rounded mouth on o and u, open in step with the voice
     if (synced.open < 0.14) {
-      shape = closed ? shape : "flat";
-    } else if (synced.round && synced.open < 0.75) {
+      shape = closed || shape === "grit" ? shape : "flat";
+    } else if (synced.round && synced.open < 0.75 && shape !== "grit") {
       shape = "o";
     } else if (shape !== "laugh" && shape !== "grit") {
       shape = "open";
@@ -1640,8 +1638,9 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: CharState, sway: nu
   // brows read through the fringe, as they do in a cel
   ctx.save();
   seat();
-  drawBrow(ctx, look, spec, f.far, 1, 0.55);
-  drawBrow(ctx, look, spec, f.near, -1, 0.55);
+  const browAlpha = spec.brow > 0.5 ? 1 : 0.55;
+  drawBrow(ctx, look, spec, f.far, 1, browAlpha);
+  drawBrow(ctx, look, spec, f.near, -1, browAlpha);
   ctx.restore();
   if (look.sides === "drills") {
     drawDrill(ctx, look, -1.3, 0.75, -1, sway);

@@ -429,9 +429,9 @@ export const styleLook = (look: Look): Look => {
     hairLight: "#ffffff",
     hairLine: "#000000",
   };
-  if (darkHair) {
+  if (darkHair && !look.extra) {
     hairSet = { hair: "#000000", hairShade: "#000000", hairLight: "#ffffff", hairLine: "#000000" };
-  } else if (paleHair) {
+  } else if (paleHair || look.extra) {
     hairSet = { hair: "#e2e2e2", hairShade: "#a8a8a8", hairLight: "#ffffff", hairLine: "#000000" };
   }
   const cloth = lumaOf(look.cloth);
