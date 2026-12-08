@@ -127,7 +127,7 @@ SND: quiet
 SND: bell
 SFX: DONG!
 
-> courtyard | MS crowd(shock) + jasper(shock>panic, clutch, letter, turn)
+> courtyard | MS crowd(shock) | punch-in
 SND: gasp
 CROWD [gasping; awed]: That bell NEVER rings... It HEARD him!
 
@@ -174,18 +174,15 @@ JASPER [blurting; voice cracking | It didn't mean— I wrote that letter FOUR ti
 CROWD [howling; laughing]: FOUR times?!
 
 ## RUN
-> courtyard | WS crowd(happy) + jasper(panic>sad, muffle@0>reach@1.0, tremble) + tamsin(panic, clutch, letter, exit-r@1.0, run)
+> courtyard | WS crowd(happy) + jasper(panic>sad, muffle@0>reach@0.6, tremble, @l) + tamsin(panic, clutch, letter, @c, exit-r, run)
 TAMSIN (thought) [dry; brisk]: So I did the dignified thing. I RAN.
 
-> classroom | WS crowd(shock) + tamsin(panic>cold, clutch>hips, letter, enter-l, run, @r)
-TAMSIN (thought) [brisk; determined]: New plan. Never SPEAK to him again.
-
-> classroom | MS tamsin(panic>smile, clutch>hips, letter, left) + crowd(shock) | punch-in
+> classroom | WS crowd(shock) + tamsin(panic>smile, clutch>hips, letter, enter-l, run, @r)
 CROWD [worried; gentle]: Tamsin? Are you OKAY?
 TAMSIN [bright; breezy]: I'm FINE. Never better.
 
 > classroom | WS crowd(shock) + jasper(sad, enter-l, @c) + tamsin(smile>shock, hips@0>clutch, letter, @r, hop) | shake@1.4
-TAMSIN (thought) [flat; doomed]: Of COURSE his desk is next to mine.
+TAMSIN (thought) [flat; doomed]: Of COURSE he's in my CLASS. Next DESK.
 
 ## TWIST
 > classroom | MS jasper(sad>shock, cower) + tamsin(shock>cold@1.2>panic, clutch@0>hips@1.2>muffle@4.1, letter) | 4.6
@@ -217,7 +214,7 @@ JASPER [breezy; too fast]: Because I had nothing BETTER to—
 SND: chime
 SFX: DING
 
-> classroom | MS jasper(panic, muffle@0>reach@1.0, turn@0.3, struggle@1.0) + tamsin(glare>angry, hips@0>grab@0.5) | impact@1.0 | 2.4
+> classroom | MS jasper(panic, muffle@0>reach@1.0, turn@0.3, struggle@1.0) + tamsin(glare>angry, hips@0>grab@0.5) | 2.4
 JASPER [muffled; panicking]: BYE—
 SND: shove +0.9
 TAMSIN [gleeful; fierce]: Oh no you DON'T.

@@ -1870,15 +1870,19 @@ const CROWD_MOODS: Record<string, string[]> = {
 };
 
 /** A row of desks in front of a row of the class, so the class reads as sitting at them. */
+/** How far a sitting figure's head drops, in head radii, and where its desk top is. */
+const SIT_DROP = 3.8;
+const deskTop = (row: { y: number; u: number }) => row.y + 30 + row.u * 7.7;
+
 const deskRow = (ctx: Ctx2D, row: { y: number; u: number; n: number }) => {
   const pitch = (W + 160) / row.n;
-  const top = row.y + 30 + row.u * 4.7;
+  const top = deskTop(row);
   for (let i = 0; i < row.n; i += 1) {
     const x = (i + 0.5) * pitch - 80;
     const w = pitch * 0.84;
     ctx.fillStyle = "#5c4a40";
-    ctx.fillRect(x - w / 2 + row.u * 0.2, top, row.u * 0.3, row.u * 6.4);
-    ctx.fillRect(x + w / 2 - row.u * 0.5, top, row.u * 0.3, row.u * 6.4);
+    ctx.fillRect(x - w / 2 + row.u * 0.2, top, row.u * 0.3, row.u * 6.3);
+    ctx.fillRect(x + w / 2 - row.u * 0.5, top, row.u * 0.3, row.u * 6.3);
     ctx.fillStyle = "#b98f5e";
     ctx.fillRect(x - w / 2 + row.u * 0.1, top + row.u * 0.3, w - row.u * 0.2, row.u * 2.2);
     ctx.fillStyle = "#e2c08a";
@@ -1917,6 +1921,14 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
     if ((part === "back" && !back) || (part === "front" && back)) {
       continue;
     }
+    // a class sits: each figure drops by a thigh and is cut off at its desk top
+    const seated = shot.location === "classroom" && !running;
+    ctx.save();
+    if (seated) {
+      ctx.beginPath();
+      ctx.rect(X0, Y0, X1 - X0, deskTop(row) + row.u * 0.2 - Y0);
+      ctx.clip();
+    }
     for (let i = 0; i < row.n + (running ? 2 : 0); i += 1) {
       const seed = `${shot.index}:${ri}:${i}`;
       const expr = back ? mood : (moods[Math.floor(hash(`${seed}x`) * moods.length)] ?? mood);
@@ -1929,7 +1941,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
       const flee = running ? (220 + hash(`${seed}v`) * 160) * since : 0;
       const x = ((i + 0.5) / row.n) * (W + 160) - 80 + (hash(seed) - 0.5) * 60 - flee;
       const bob = Math.sin(time * (running ? 15 : 9) + hash(seed) * 6) * (running ? 12 : 5);
-      const y = row.y + hash(`${seed}y`) * 60 + bob;
+      const y = row.y + hash(`${seed}y`) * 60 + bob + (seated ? u * SIT_DROP : 0);
       // standing, neighbours turn to each other to whisper; running, everyone faces the door
       const whisper = (i % 2 === 0 ? 1 : -1) * (0.3 + hash(`${seed}t`) * 0.3);
       const pose = running && (back || hash(`${seed}p`) > 0.3) ? "reach" : "idle";
@@ -1964,7 +1976,8 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
       );
       ctx.restore();
     }
-    if (shot.location === "classroom" && !running) {
+    ctx.restore();
+    if (seated) {
       deskRow(ctx, row);
     }
     // each row sits in a little more haze than the one in front
