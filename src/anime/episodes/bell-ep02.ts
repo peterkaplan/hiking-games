@@ -27,9 +27,10 @@
  *             and his "Not even a little" breaks: he'd fight him, and lose.
  * CLIFFHANGER THEREFORE, when the boy starts "Tamsin. I LIKE y—", Jasper
  *             shoves him off mid-word. THEREFORE, panting, he asks her the
- *             thing he has to know: "Do you like HIM?!" She says "Obviously
- *             NOT." BUT the bell starts to swing, and it cuts to black before
- *             we hear whether it rings. The only rule a stranger has seen is
+ *             thing he has to know: "Do you like HIM?!" She starts "Obviously
+ *             N—" and stops on the dash, where every lie so far has broken.
+ *             BUT the bell starts to swing, and it cuts to black before we
+ *             hear whether it rings. The only rule a stranger has seen is
  *             that a DONG means a lie, so the question is whether it DONGs.
  *
  * Six lines are takes from episode one, word for word with the same
@@ -52,7 +53,7 @@
  * on the truth. Only the two hear a DONG: his friends do not move at the DONGs
  * in the shots they share with the two, nor Felix at the one in his (18); the friends
  * react only to the truth said aloud. The bell does not toll at all in this
- * episode. At the end it starts to swing after her "Obviously NOT.", with a
+ * episode. At the end it starts to swing after her "Obviously N—", with a
  * creak and a heartbeat and no sound word, and the cut comes first.
  *
  * Who knows what, and how. Everyone in the courtyard hears each truth. Tamsin
@@ -61,7 +62,7 @@
  * her the one question whose answer the bell will check. Tamsin still believes she hates him, so she takes his
  * dare. The friends knew they had picked Felix and forgot to call him off;
  * Felix knows nothing of any binding and has come to do what he was sent to
- * do. Nobody knows whether the bell will ring on her "Obviously NOT."
+ * do. Nobody knows whether the bell will ring on her "Obviously N—"
  *
  * Things in hands. Felix's letter: he clutches it running in, holds it out to
  * her on "I LIKE y—", and drops it when Jasper shoves him (`drops-letter` alone: `letter` as well drew two). Jasper's letter from
@@ -166,7 +167,7 @@ SFX: DONG
 JASPER [blurting; fierce | Not even a bit— I'd FIGHT him! I'd LOSE! But I'd FIGHT!]: —I'd FIGHT him! I'd LOSE! But I'd FIGHT!
 
 ## CLIFFHANGER
-> courtyard | MS felix(smile>blush@0.2, clutch@0>proffer@0.3, letter, lunge@0.3) + tamsin(smirk>shock@0.6, hips@0>shield@0.7, recoil@0.7)
+> courtyard | MS felix(smile>blush@0.2, clutch@0>proffer@0.3, letter, lunge@0.3) + tamsin(smirk>shock@0.6, hips, recoil@0.7)
 FELIX [earnest; breathless]: Tamsin. I LIKE y—
 
 > courtyard | MS jasper(grit, idle>push@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer@0>clutch@0.2, right, turn@0.15, drops-letter@0.25, exit-r@0.6, run) | shake@0.25, speedlines | 1.4
@@ -176,8 +177,8 @@ JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 > courtyard | CU jasper(grit>panic@0.6, push@0>point@0.3, pant) | snap-zoom
 JASPER [panting]: Do you like HIM?!
 
-> courtyard | CU tamsin(cold>shock@1.1, hips@0>shield@1.1, left) | punch-in
-TAMSIN [too quick]: Obviously NOT.
+> courtyard | CU tamsin(cold>shock@0.6, hips@0>shield@0.6, left) | punch-in
+TAMSIN [too quick]: Obviously N—
 
 > courtyard | | stir@0.15, punch-in | 1.4
 SND: heartbeat

@@ -114,7 +114,7 @@ Screen direction: Jasper on the left looking right, Tamsin on the right looking 
 
 Not decided yet:
 
-- Whether the bell rings on Tamsin's "Obviously NOT." Episode two ends on Felix's "Tamsin. I LIKE y—" cut off by Jasper's shove, Jasper panting "Do you like HIM?!", Tamsin's "Obviously NOT.", and the bell starting to swing, cut to black before it sounds. Episode three must answer it. Endings built on the bell half-ringing at the half confession ("Does HALF a confession COUNT?!", "Is FELIX my BOYFRIEND now?!", "Did the bell say MAYBE?!") lost every first-time reader. Episode two teaches only that a DONG means a lie, so a cliffhanger has to rest on that.
+- Whether the bell rings on Tamsin's "Obviously N—". Episode two ends on Felix's "Tamsin. I LIKE y—" cut off by Jasper's shove, Jasper panting "Do you like HIM?!", Tamsin's "Obviously N—", and the bell starting to swing, cut to black before it sounds. Episode three must answer it. Endings built on the bell half-ringing at the half confession ("Does HALF a confession COUNT?!", "Is FELIX my BOYFRIEND now?!", "Did the bell say MAYBE?!") lost every first-time reader. Episode two teaches only that a DONG means a lie, so a cliffhanger has to rest on that.
 - Whether half a confession counts: not raised on screen in episode two, still open.
 - Whether Felix means it.
 - How a binding ends. The writer's proposal: when the confession is answered with the truth, under the tower. Tamsin cannot say no, because it would be a lie, and will not say yes.
