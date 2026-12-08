@@ -41,8 +41,8 @@ const API = "https://api.elevenlabs.io/v1";
 
 // casting: speaker id (or line kind) to an ElevenLabs voice name
 // rin, madam and lawyer are the voices the producer picked by ear from the auditions (scripts/audition.cjs);
-// tamsin and jasper were cast by the producer without an audition
-const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura", rin: "Jessica", madam: "Alice", lawyer: "Eric", tamsin: "Jessica", jasper: "Liam" };
+// tamsin and jasper were cast by the producer without an audition; felix (The Bell Heard It, episode two) is a stock voice already in use, not yet heard by the producer
+const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura", rin: "Jessica", madam: "Alice", lawyer: "Eric", tamsin: "Jessica", jasper: "Liam", felix: "Harry" };
 
 const loadEpisode = () => {
   const built = esbuild.buildSync({
@@ -80,7 +80,7 @@ const LOCAL_SPEED = 1.05;
 // so the first woman in the cast list who speaks is af_bella, the second
 // af_sarah, and so on. The English-only model has just the voices in
 // ENGLISH_ONLY (and the narrator's and the crowd's).
-const MEN = ["priest", "knight", "prince", "duke", "manager", "ceo", "butler", "lawyer", "boss", "doctor", "janitor", "surgeon", "schoolboy"];
+const MEN = ["priest", "knight", "prince", "duke", "manager", "ceo", "butler", "lawyer", "boss", "doctor", "janitor", "surgeon", "schoolboy", "heartthrob"];
 const ELDERS = ["priest", "butler", "boss", "matriarch", "lawyer"];
 const LOCAL_CASTING = {
   narr: "bf_isabella",

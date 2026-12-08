@@ -328,6 +328,8 @@ const CAST: Record<string, Look> = {
   // academy students: a navy blazer, a red ribbon or tie, grey pleats or trousers
   schoolgirl: derive("heroine", { ...hair(CHESTNUT), ...eyes(BROWN_EYES), outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#ff8fa8", extras: [] }),
   schoolboy: derive("prince", { ...hair(BLACK), ...eyes(GREY_EYES), age: 0.05, back: "short", outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#8fb8ff", extras: [] }),
+  // the schoolboy recoloured: the boy the whole year looks at, fair-haired so print keeps him apart from Jasper's black
+  heartthrob: derive("prince", { ...hair(BLONDE), ...eyes(GOLD_EYES), age: 0.05, back: "short", outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#ffd27a", extras: [] }),
 };
 
 /**

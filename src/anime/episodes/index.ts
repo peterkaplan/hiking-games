@@ -1,5 +1,6 @@
 import { BELL_EP01 } from "./bell-ep01";
 import { BELL_EP01_SHORT } from "./bell-ep01-short";
+import { BELL_EP02 } from "./bell-ep02";
 import { EP01 } from "./ep01";
 import { EP01_SHORT } from "./ep01-short";
 import { VILLAINESS_EP01 } from "./villainess-ep01";
@@ -31,4 +32,5 @@ export const EPISODES: Record<string, string> = {
   "t8-timer": T8_TIMER,
   "bell-ep01": BELL_EP01,
   "bell-ep01-short": BELL_EP01_SHORT,
+  "bell-ep02": BELL_EP02,
 };

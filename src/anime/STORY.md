@@ -82,14 +82,17 @@ What is true, whatever any character believes:
 - What is not a lie, and comes out as usual: a true thing, however unkind ("It was a dare"); a question; a greeting or an exclamation ("Bye!"); silence; a refusal to answer; a joke that both of them know is a joke. A truth being held back does not make the speaker mute: they can still say any of these while it waits.
 - A hand clapped over the mouth holds the truth back for a breath or two. It cannot be swallowed. Running away before the sentence starts works.
 - It is between the two of them only, and only in speech. Each can lie to anybody else as easily as before, even with the other in the room, and anybody else can lie to them.
-- Only the two of them hear the chime. This is not yet shown: the first episode that relies on it must show a third person not hearing it, and until then no crowd reacts between a chime and the truth that follows it.
+- Only the two of them hear a lie-break. Episode two is the first to show it: Jasper's friends stand still through the DONGs in the shots they share with the two, Felix through the one in his, and the friends react only to the truth said aloud after it.
 - This is how a confession under the tower "always comes true": the bell does not make anyone fall in love. It takes the lies away from between two people and leaves them to it. Nobody in the story knows this yet. In episode one Tamsin says "It's not LOVE": that is relief and pride, not knowledge, and she has not seen that this is how a confession comes true.
 
 ### What is true of the two
 
 - Tamsin: seventeen, class president, first in every exam, proud of never losing her composure. She says she hates Jasper because he has never been serious about anything, her included, and has called her "Prez" since first year. It is true that she likes his face. What else is true of her is for later episodes; she does not know it herself.
 - Jasper: seventeen, the class clown, never caught meaning anything. He has liked Tamsin since first year. He wrote the letter himself, four times over.
-- The dare: his friends wanted a joke on the class president and were going to send somebody else to confess to her under the tower. Jasper took the dare so that nobody else would say those words to her there. This is the answer to the question episode one ends on; he has not said it, and episode two must have him say it. (Decided by the writer so that the cliffhanger has an answer. If the producer wants another, change it here before episode two is written.)
+- The dare: his friends wanted a joke on the class president and were going to send somebody else to confess to her under the tower. Jasper took the dare so that nobody else would say those words to her there. This is the answer to the question episode one ends on; it bursts out of him at the top of episode two.
+- Tamsin doodles Jasper's face in the margins of her notes, in colour (out in episode two). It follows from her liking his face; it is not love, and she still believes she hates him.
+- Jasper would fight any boy who confessed to her there, and knows he would lose (out in episode two).
+- Felix: the boy the friends picked to send, the one the whole year looks at, so that she would believe it. Not one of Jasper's friends. Fair-haired (look `heartthrob`, the schoolboy recoloured), voiced by Harry. When Jasper took the dare, nobody called Felix off: he turns up late in episode two with a letter and starts to say it. Whether he means it is not decided.
 
 Who knows what in episode one:
 
@@ -98,10 +101,20 @@ Who knows what in episode one:
 - Jasper knows his mouth has betrayed him. He has not been seen to work out the rule.
 - His friends know it was a dare. They did not know about the four drafts.
 
-Screen direction: Jasper on the left looking right, Tamsin on the right looking left, in every set. In the courtyard the tower stands over and between them and his friends are the crowd behind him. In the classroom the blackboard is on his side and the windows on hers; their desks are side by side.
+Who knows what in episode two:
+
+- Everyone in the courtyard hears every truth said aloud: another guy, so he went first; since first year; her heart doing cartwheels; the doodles; that he'd fight Felix and lose. Nobody but the two hears a DONG.
+- Jasper works the rule out by doing: "I don't even like her" comes out whole to his friends and breaks when he says it to her face, and he hears her "I'm perfectly—" break.
+- Tamsin finds that a refusal passes ("NO COMMENT!").
+- The friends know they forgot to call Felix off. Felix knows nothing of the bell's binding and has not heard a DONG.
+- Nobody knows whether half a confession counts.
+
+Screen direction: Jasper on the left looking right, Tamsin on the right looking left, in every set. In the courtyard the tower stands over and between them and his friends are the crowd behind him. In the classroom the blackboard is on his side and the windows on hers; their desks are side by side. Felix comes in from Jasper's side and takes the middle mark, facing her.
 
 Not decided yet:
 
+- Whether half a confession counts. Episode two ends on Felix's "Tamsin. I LIKE y—" cut off by Jasper's tackle, the bell stirring (it rocks once and creaks; it does not toll), and Tamsin asking "Does HALF a confession COUNT?!". Episode three must answer it. The writer's proposal: no. The bell hears words, "I like y—" is not "I like you", so it stirs and settles; and Felix, unbothered, takes a breath to start again, which gives a running gag of Jasper stopping him.
+- Whether Felix means it.
 - How a binding ends. The writer's proposal: when the confession is answered with the truth, under the tower. Tamsin cannot say no, because it would be a lie, and will not say yes.
 - Whether anyone at the school has been bound before, and who.
-- Who Jasper's friends are; none has a name or a line of his own yet.
+- Who Jasper's friends are; in episode two they still speak only as one crowd, and none has a name or a line of his own.
