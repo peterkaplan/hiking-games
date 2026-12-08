@@ -97,7 +97,7 @@ JASPER [breezy; too fast]: Because I had nothing BETTER to— @1.41~062894998986
 SND: bell
 SFX: DONG
 
-> courtyard | MS jasper(panic, muffle, struggle) + crowd(panic)
+> courtyard | MS jasper(panic, muffle@0>muffle, struggle) + crowd(panic)
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
 
 > courtyard | CU jasper(panic>shock@0.2>panic@2.9, muffle@0>raise@0.2>muffle@3.0, hop@0.2, recoil@2.9) | snap-zoom@0.2, shake@0.2
