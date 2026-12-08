@@ -1869,6 +1869,26 @@ const CROWD_MOODS: Record<string, string[]> = {
   panic: ["panic", "shock", "panic", "shock"],
 };
 
+/** A row of desks in front of a row of the class, so the class reads as sitting at them. */
+const deskRow = (ctx: Ctx2D, row: { y: number; u: number; n: number }) => {
+  const pitch = (W + 160) / row.n;
+  const top = row.y + 30 + row.u * 4.7;
+  for (let i = 0; i < row.n; i += 1) {
+    const x = (i + 0.5) * pitch - 80;
+    const w = pitch * 0.84;
+    ctx.fillStyle = "#5c4a40";
+    ctx.fillRect(x - w / 2 + row.u * 0.2, top, row.u * 0.3, row.u * 6.4);
+    ctx.fillRect(x + w / 2 - row.u * 0.5, top, row.u * 0.3, row.u * 6.4);
+    ctx.fillStyle = "#b98f5e";
+    ctx.fillRect(x - w / 2 + row.u * 0.1, top + row.u * 0.3, w - row.u * 0.2, row.u * 2.2);
+    ctx.fillStyle = "#e2c08a";
+    ctx.fillRect(x - w / 2, top, w, row.u * 0.5);
+    ctx.strokeStyle = "#4a3830";
+    ctx.lineWidth = Math.max(2, row.u * 0.06);
+    ctx.strokeRect(x - w / 2, top, w, row.u * 0.5);
+  }
+};
+
 const CROWD_ROWS_WIDE = [
   { y: 760, u: 36, n: 9 },
   { y: 716, u: 48, n: 7 },
@@ -1943,6 +1963,9 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
         }
       );
       ctx.restore();
+    }
+    if (shot.location === "classroom" && !running) {
+      deskRow(ctx, row);
     }
     // each row sits in a little more haze than the one in front
     if (back && styleNow() === "cel") {
