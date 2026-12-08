@@ -45,7 +45,7 @@ CAST tamsin = Tamsin, schoolgirl
 CAST jasper = Jasper, schoolboy
 
 ## HOOK
-> courtyard | MS jasper(smirk, proffer, letter, lunge@0.2) + tamsin(cold>shock@0.9, idle, recoil@0.9) | punch-in
+> courtyard | MS jasper(smirk, proffer, letter, lunge@0.2) + tamsin(cold>shock@0.9, idle, hop@0.9) | punch-in
 JASPER [loud; showing off]: I LIKE you. Go OUT with me. @2.04~59644458940044c0000000339h8ii73550400000
 
 ## BELL
@@ -53,12 +53,12 @@ JASPER [loud; showing off]: I LIKE you. Go OUT with me. @2.04~59644458940044c000
 SND: bell
 SFX: DONG!
 
-> courtyard | MS crowd(shock) | punch-in
+> courtyard | MS crowd(panic) | punch-in
 SND: gasp
 CROWD [gasping; awed]: It HEARD him! @1.23~596833469885768960040000
 
 ## DOWN
-> courtyard | MS tamsin(angry, point, left, loom@0.2) | snap-zoom
+> courtyard | MS tamsin(grit, point, left, loom@0.2) | snap-zoom
 TAMSIN [shouting; furious]: Jasper. I HATE— @1.80~079750000742000000039998532239985000
 
 > courtyard | | chime | 0.7
@@ -76,7 +76,7 @@ CROWD [shrieking; gleeful]: It's coming TRUE! @2.01~0266665404950057974f30043899
 > courtyard | MS jasper(shock>smirk, clutch>hips, letter, loom) + crowd(smirk)
 JASPER [smug; teasing]: Relax, Prez. It was a DARE. @2.69~23555599999700000079987420000003366673304645667532000
 
-> courtyard | MS jasper(smirk>panic, hips@0>muffle@1.9, letter) + tamsin(panic>shock, muffle@0>idle@0.6)
+> courtyard | MS jasper(smirk>panic, hips@0>muffle@3.2, letter) + tamsin(panic>shock, muffle@0>idle@0.6) | punch-in, shake@1.85
 JASPER [airy; careless]: It didn't MEAN— @1.59~00223470068676356089998888873000
 SND: chime
 SFX: DING
@@ -86,20 +86,18 @@ JASPER [blurting; voice cracking | It didn't mean— I wrote that letter FOUR ti
 CROWD [laughing; howling]: FOUR times?! @1.10~07ieig8400087780030000
 
 ## REVERSAL
-> courtyard | CU tamsin(shock>smirk@0.3, idle, left) | punch-in | 0.8
+> courtyard | MS tamsin(shock>smirk@0.3, hips, left, loom) | snap-zoom
 SND: heartbeat
-
-> courtyard | MS tamsin(smirk>glare, hips, left, loom) | snap-zoom
 TAMSIN [low; relishing]: WHY did you take the dare? @2.06~02269998882796d65622573045878866655420000
 
 ## CLIFFHANGER
-> courtyard | CU jasper(smirk>panic@1.6, idle>muffle@2.6, tremble@1.6)
+> courtyard | CU jasper(smirk>panic@1.6, idle>muffle@2.6, tremble@1.6) | snap-zoom@1.65
 JASPER [breezy; too fast]: Because I had nothing BETTER to— @1.41~0628949989869645540665464000
 SND: chime
 SFX: DING
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
 
-> courtyard | MS crowd(happy>panic@0.3) | whip | 1.0
+> courtyard | MS crowd(happy>panic@0.3) | whip, freeze | 1.2
 
 > black | end | 1.6
 `;

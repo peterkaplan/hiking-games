@@ -1910,10 +1910,13 @@ const CROWD_ROWS = [
  */
 export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "back" | "front" = "all") => {
   const lead = shot.subjects.find((subject) => subject.id === "crowd");
-  const mood = lead?.expr ?? "shock";
-  const moods = CROWD_MOODS[mood] ?? [mood];
   const running = lead?.pose === "reach";
   const since = Math.max(0, time - shot.start);
+  // a chain of faces, `happy>panic@0.3`, turns the whole crowd at its second (an untimed stage lands on its share of the shot)
+  const chain = lead?.exprs ?? (lead?.expr2 ? [{ name: lead.expr }, { name: lead.expr2 }] : []);
+  const turned = chain.filter((beat, i) => i === 0 || (beat.at ?? (shot.duration * i) / chain.length) <= since).at(-1)?.name;
+  const mood = turned ?? lead?.expr ?? "shock";
+  const moods = CROWD_MOODS[mood] ?? [mood];
   // behind leads in a wide shot the crowd stands on their floor, at their size and smaller
   const wideCast = shot.framing === "WS" && shot.subjects.some((s) => s.id !== "crowd");
   for (const [ri, row] of (wideCast ? CROWD_ROWS_WIDE : CROWD_ROWS).entries()) {
