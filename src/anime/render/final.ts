@@ -120,8 +120,9 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetV
   }
   // a set that is still is painted once a shot; the courtyard is painted again each frame while its bell rings
   const alive = MOVING_SETS.has(shot.location);
-  const rung = localT - fxTime(shot, "toll");
-  const moving = alive || (shot.location === "courtyard" && shot.fx.includes("toll") && rung > -0.05 && rung < 6);
+  const bell = shot.fx.includes("toll") ? "toll" : "chime";
+  const rung = localT - fxTime(shot, bell);
+  const moving = alive || (shot.location === "courtyard" && shot.fx.includes(bell) && rung > -0.05 && rung < 6);
   const key = `${shot.index}:${shot.location}:${w}:${view ? `${view.scale}:${view.fromX}:${view.toX}:${view.toY}` : ""}`;
   if (!moving && key === setKey) {
     return setCanvas;

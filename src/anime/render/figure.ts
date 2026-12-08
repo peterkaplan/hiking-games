@@ -102,6 +102,7 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
   reach: ["open", "relaxed"],
   strike: ["open", "fist"],
   weep: ["open", "open"],
+  muffle: ["open", "open"],
   cling: ["open", "open"],
   kneel: ["open", "relaxed"],
   hips: ["fist", "fist"],

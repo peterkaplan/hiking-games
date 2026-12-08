@@ -1490,9 +1490,10 @@ const classroom = (ctx: Ctx2D, time: number) => {
 
 /**
  * The academy courtyard under the old clock tower. `toll` is how long ago the
- * bell was struck, in seconds, or less than zero while it hangs still.
+ * bell was struck, in seconds, or less than zero while it hangs still; `force`
+ * is 1 for a full toll and less for a small chime.
  */
-const courtyard = (ctx: Ctx2D, time: number, toll: number) => {
+const courtyard = (ctx: Ctx2D, time: number, toll: number, force: number) => {
   const GROUND = 1400;
   const cx = W / 2;
   fillAll(ctx, vertical(ctx, [[0, "#86bde8"], [0.45, "#cfe6f6"], [0.72, "#fbead4"]]));
@@ -1532,7 +1533,8 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number) => {
   }
   // the tower
   const half = 150;
-  const top = 300;
+  // the belfry sits below the banner pinned across the top of the frame
+  const top = 430;
   ctx.fillStyle = "#f1e5d0";
   ctx.fillRect(cx - half, top, half * 2, GROUND - top);
   ctx.fillStyle = "rgba(120,92,96,0.2)";
@@ -1541,7 +1543,7 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number) => {
   ctx.lineWidth = 8;
   ctx.strokeRect(cx - half, top, half * 2, GROUND - top + 20);
   ctx.fillStyle = "#8a5560";
-  ctx.fillRect(cx - half - 22, 560, half * 2 + 44, 26);
+  ctx.fillRect(cx - half - 22, top + 260, half * 2 + 44, 26);
   ctx.fillRect(cx - half - 22, top - 14, half * 2 + 44, 26);
   // its roof and finial
   ctx.beginPath();
@@ -1568,7 +1570,7 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number) => {
   ctx.fill();
   ctx.stroke();
   const rung = toll >= 0;
-  const swing = rung ? Math.sin(toll * 7.5) * Math.exp(-toll * 0.8) * 0.5 : 0;
+  const swing = rung ? Math.sin(toll * 7.5) * Math.exp(-toll * (force < 1 ? 2.2 : 0.8)) * 0.5 * force : 0;
   ctx.save();
   ctx.translate(cx, by + 6);
   ctx.rotate(swing);
@@ -1591,7 +1593,7 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number) => {
   ctx.fill();
   ctx.restore();
   // the clock: a white face, twelve marks, two hands
-  const ky = 790;
+  const ky = top + 490;
   ctx.fillStyle = "#fffaf0";
   ctx.beginPath();
   ctx.arc(cx, ky, 112, 0, TAU);
@@ -1678,21 +1680,22 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number) => {
   }
   // the bell is heard: rings of sound spread from the belfry, in ink so every finish prints them
   if (rung) {
-    for (let k = 0; k < 3; k += 1) {
+    const last = force < 1 ? 0.9 : 1.7;
+    for (let k = 0; k < (force < 1 ? 1 : 3); k += 1) {
       const age = toll - k * 0.38;
-      if (age > 0 && age < 1.7) {
-        const fade = 1 - age / 1.7;
+      if (age > 0 && age < last) {
+        const fade = 1 - age / last;
         ctx.strokeStyle = `rgba(74,30,60,${(0.8 * fade).toFixed(3)})`;
-        ctx.lineWidth = 14 * fade + 4;
+        ctx.lineWidth = (14 * fade + 4) * (force < 1 ? 0.6 : 1);
         ctx.setLineDash([120, 46]);
         ctx.lineDashOffset = k * 60;
         ctx.beginPath();
-        ctx.arc(cx, by + 110, 120 + age * 520, 0, TAU);
+        ctx.arc(cx, by + 110, 120 + age * 520 * (force < 1 ? 0.5 : 1), 0, TAU);
         ctx.stroke();
         ctx.setLineDash([]);
       }
     }
-    glow(ctx, cx, by + 110, 300, "rgba(255,240,180,0.9)", clamp(1 - toll / 1.2) * 0.8);
+    glow(ctx, cx, by + 110, 300 * force, "rgba(255,240,180,0.9)", clamp(1 - toll / 1.2) * 0.8);
   }
 };
 
@@ -1709,7 +1712,11 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
       classroom(ctx, time);
       break;
     case "courtyard":
-      courtyard(ctx, time, shot.fx.includes("toll") ? localT - fxTime(shot, "toll") : -1);
+      if (shot.fx.includes("toll")) {
+        courtyard(ctx, time, localT - fxTime(shot, "toll"), 1);
+      } else {
+        courtyard(ctx, time, shot.fx.includes("chime") ? localT - fxTime(shot, "chime") : -1, 0.4);
+      }
       break;
     case "cathedral":
       cathedral(ctx, time, shot.fx.includes("godrays") ? clamp(localT / 0.9) : 0);
@@ -1794,7 +1801,34 @@ const FAIR_HAIR = [
 ];
 
 /** A gasping bystander, built from the same rig and the same drawn heads as the cast. */
-const bystander = (seed: string, mourning: boolean): Look => {
+/** A student in the crowd: the academy uniform, their own head of hair. */
+const student = (seed: string): Look => {
+  const place = Number(seed.split(":").at(-1) ?? 0);
+  const row = seed.slice(0, seed.lastIndexOf(":"));
+  const male = (place + Math.floor(hash(`${row}m`) * 2)) % 2 === 0;
+  const base = (male ? LOOK_TABLE.schoolboy : LOOK_TABLE.schoolgirl) as Look;
+  const pick = (Math.floor(place / 2) + Math.floor(hash(`${row}s`) * 2)) % 2 === 0;
+  const style: Pick<Look, "back" | "bangs" | "sides"> = male
+    ? { back: "short", bangs: pick ? "parted" : "messy", sides: "none" }
+    : { back: pick ? "bob" : "long", bangs: pick ? "hime" : "swept", sides: "locks" };
+  const list = male ? CROWD_HAIR : FAIR_HAIR;
+  const hair = list[(place + Math.floor(hash(`${row}h`) * list.length)) % list.length] ?? list[0];
+  return {
+    ...base,
+    ...style,
+    male,
+    extras: [],
+    hair: hair?.[0] ?? base.hair,
+    hairShade: hair?.[1] ?? base.hairShade,
+    hairLight: hair?.[2] ?? base.hairLight,
+    hairLine: hair?.[3] ?? base.hairLine,
+  };
+};
+
+const bystander = (seed: string, mourning: boolean, school = false): Look => {
+  if (school) {
+    return student(seed);
+  }
   const base = LOOK_TABLE.extra as Look;
   // neighbours in a row never share a head of hair: step through the list by place in the row
   const place = Number(seed.split(":").at(-1) ?? 0);
@@ -1889,7 +1923,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
           u,
           turn: running ? -0.85 : whisper,
         },
-        styleLook(bystander(seed, shot.location === "funeral" || shot.location === "coffin")),
+        styleLook(bystander(seed, shot.location === "funeral" || shot.location === "coffin", shot.location === "courtyard" || shot.location === "classroom")),
         {
           time,
           talking: false,

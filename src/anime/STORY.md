@@ -55,3 +55,52 @@ Who knows what in episode one:
 - Everyone in the church hears the knock.
 
 Screen direction: Madam on the left, Rin on the right, Crane and the coffin between them, the doors behind the lens.
+
+## The Bell Heard It
+
+A school romance at an old academy: light, funny, the least dark thing we make. The comedy is one rule colliding with two people's pride. Nobody is in danger; the worst that happens is that somebody says what they mean.
+
+### How it is told
+
+- A viewer said of the funeral episode: "Too much reading, I have to look at the screen too much." This series can be followed with eyes shut. Tamsin narrates in her own voice (`TAMSIN (thought)` lines), and her narration and the dialogue carry every turn of the plot.
+- Nothing the story needs is only on the screen. At most two cards (`TAG:`, `SYSTEM:`) in an episode, and whatever a card says is also said aloud. No text threads. A sound word sits on a sound: DONG on the toll, DING on the chime.
+- The narration is Tamsin telling it afterwards, dry about herself. It may say what she has just done or has just been shown, and in this series that includes what she has worked out, because a listener cannot see her face work it out. It never runs ahead of the picture and never knows what she could not know.
+- Every episode opens with the same three lines, word for word and with the same directions, so the takes are recorded once: "At my school, a confession under the clock tower..." / "...always comes TRUE." / "The boy I HATE confessed to me as a DARE."
+- A slip is written as two lines with the chime between them: the lie, broken off with a dash, then the truth. The lie is always seen to be tried; nobody announces that they cannot lie before the viewer has watched it happen.
+
+### The rule of the bell
+
+What is true, whatever any character believes:
+
+- The clock in the tower stopped long ago and the bell does not ring the hours. Nobody now at the school had ever heard it. It rings for one thing.
+- A confession is the words "I like you", or any plain declaration of love, said aloud by one person to another, face to face, while both stand in the courtyard under the tower. The bell hears; it does not read. A letter does not count, nor words said anywhere else, nor words said about someone who is not there. Why they were said does not count either: a dare, a joke and the truth sound the same to a bell.
+- When it hears one the bell tolls once, loud, and the whole school hears it. From that toll the two are bound: the one who said it and the one it was said to.
+- Bound means that neither can tell the other a lie. In practice: a false sentence said by one of them to the other cannot be finished. It breaks off, the bell gives one small chime, and the true thing that sentence was hiding comes out of the speaker's mouth instead, in their own words, before they can stop it.
+- The bell goes by what is true of the speaker, not by what their pride would like to be true. So a slip can be news to the one who says it.
+- Only that one truth comes out: the thing the lie was covering. The bell does not empty anybody's heart.
+- What is not a lie, and comes out as usual: a true thing, however unkind ("It was a dare"); a question; silence; a refusal to answer; a joke that both of them know is a joke.
+- A hand clapped over the mouth holds the truth back for a breath or two. It cannot be swallowed. Running away before the sentence starts works.
+- It is between the two of them only, and only in speech. Each can lie to anybody else as easily as before, even with the other in the room, and anybody else can lie to them.
+- Only the two of them hear the chime.
+- This is how a confession under the tower "always comes true": the bell does not make anyone fall in love. It takes the lies away from between two people and leaves them to it. Nobody in the story knows this yet.
+
+### What is true of the two
+
+- Tamsin: seventeen, class president, first in every exam, proud of never losing her composure. She says she hates Jasper because he has never been serious about anything, her included, and has called her "Prez" since first year. It is true that she likes his face. What else is true of her is for later episodes; she does not know it herself.
+- Jasper: seventeen, the class clown, never caught meaning anything. He has liked Tamsin since first year. He wrote the letter himself, four times over.
+- The dare: his friends wanted a joke on the class president and were going to send somebody else to confess to her under the tower. Jasper took the dare so that nobody else would say those words to her there. This is the answer to the question episode one ends on; he has not said it, and episode two must have him say it. (Decided by the writer so that the cliffhanger has an answer. If the producer wants another, change it here before episode two is written.)
+
+Who knows what in episode one:
+
+- Everyone at the school knows the legend. Everyone in the courtyard hears the toll, hears Tamsin say she likes his face and hears Jasper say he wrote the letter four times.
+- Tamsin works the rule out by doing: her lie breaks twice on Jasper and holds on a classmate, and she heard his break. By the end she knows neither can lie to the other. She does not know why he took the dare.
+- Jasper knows his mouth has betrayed him. He has not been seen to work out the rule.
+- His friends know it was a dare. They did not know about the four drafts.
+
+Screen direction: Jasper on the left looking right, Tamsin on the right looking left, in every set. In the courtyard the tower stands over and between them and his friends are the crowd behind him. In the classroom the blackboard is on his side and the windows on hers; their desks are side by side.
+
+Not decided yet:
+
+- How a binding ends. The writer's proposal: when the confession is answered with the truth, under the tower. Tamsin cannot say no, because it would be a lie, and will not say yes.
+- Whether anyone at the school has been bound before, and who.
+- Who Jasper's friends are; none has a name or a line of his own yet.

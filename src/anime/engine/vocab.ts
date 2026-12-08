@@ -235,6 +235,8 @@ export const POSES: Record<string, PoseSpec> = {
   clutch: { lead: arm(26, -112, 0.8), rear: arm(10, 16), lean: -0.02 },
   // both arms thrown up in front of the face
   shield: { lead: arm(40, -150, 0.6), rear: arm(34, -140, 0.6), lean: -0.08 },
+  // both hands clapped over the mouth, to stop what is coming out of it
+  muffle: { lead: arm(20, -140, 0.5), rear: arm(20, -140, 0.5), lean: -0.03 },
 };
 
 /**
@@ -328,7 +330,7 @@ export const LOCATIONS: Record<string, string> = {
 
 /**
  * An effect that lands at a moment (`impact`, `shake`, `flash`, `snap-zoom`,
- * `punch-in`, `shut`, `toll`) can be given its second: `impact@1.2`.
+ * `punch-in`, `shut`, `toll`, `chime`) can be given its second: `impact@1.2`.
  */
 export const FX: Record<string, string> = {
   "zoom-in": "slow push in",
@@ -344,6 +346,7 @@ export const FX: Record<string, string> = {
   whip: "whips in sideways from the last shot, smeared",
   ajar: "the doors of the `doors` set stand open a hand's width",
   closed: "the doors of the `doors` set are shut and stay shut",
+  chime: "the bell of the `courtyard` set gives one small note as the shot opens, or at `chime@seconds`: a twitch of the bell and a single ring",
   toll: "the bell of the `courtyard` set rings as the shot opens, or at `toll@seconds`: it swings, and rings of sound spread from the tower",
   shut: "the doors of the `doors` set slam shut as the shot opens, or at `shut@seconds`",
   rumble: "constant tremble",

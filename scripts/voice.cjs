@@ -79,7 +79,7 @@ const LOCAL_SPEED = 1.05;
 // so the first woman in the cast list who speaks is af_bella, the second
 // af_sarah, and so on. The English-only model has just the voices in
 // ENGLISH_ONLY (and the narrator's and the crowd's).
-const MEN = ["priest", "knight", "prince", "duke", "manager", "ceo", "butler", "lawyer", "boss", "doctor", "janitor", "surgeon"];
+const MEN = ["priest", "knight", "prince", "duke", "manager", "ceo", "butler", "lawyer", "boss", "doctor", "janitor", "surgeon", "schoolboy"];
 const ELDERS = ["priest", "butler", "boss", "matriarch", "lawyer"];
 const LOCAL_CASTING = {
   narr: "bf_isabella",
