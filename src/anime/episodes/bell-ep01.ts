@@ -196,9 +196,9 @@ TAMSIN (thought) [slow; dawning]: It's not LOVE. We just can't LIE to each other
 
 ## REVERSAL
 > classroom | CU tamsin(focus>smirk@0.3, clutch@0>show@0.4, letter, left) | punch-in | 1.3
+SND: heartbeat
 
 > classroom | WS crowd(shock) + jasper(focus>panic, back) + tamsin(smirk>smile, show@0>hips, letter, advance)
-SND: heartbeat
 TAMSIN [sweet; dangerous]: Jasper. @1.15~00459983000065543320000
 JASPER [nervous; too fast]: Why are you SMILING? @1.36~043e576769g2009599996640000
 
@@ -221,5 +221,4 @@ TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii753
 JASPER [strangled; helpless]: They... THEY were going to— @2.56~0453300000000039940000000000787i7347h89932679g20000
 
 > black | end | 2.4
-SND: quiet
 `;
