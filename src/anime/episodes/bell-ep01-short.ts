@@ -21,7 +21,7 @@
  * REVERSAL    THEREFORE she smiles: he cannot lie to her either, and she asks
  *             why he took the dare.
  * CLIFFHANGER BUT his dodge breaks on the chime, "because THEY", and the cut
- *             whips to his friends, who look guilty. Who are they?
+ *             whips to his friends, caught mid-laugh. Why did he?
  *
  * Every spoken line is a take recorded for the full episode. Four are cut
  * down from a longer take of the same direction ("I LIKE you. Go OUT with
@@ -38,7 +38,7 @@ export const BELL_EP01_SHORT = `TITLE: The Bell Heard It
 EPISODE: 1
 HANDLE: @thebellheardit
 HOOKLINE: POV: the bell makes you tell the TRUTH
-NEXT: WHO are "THEY"?
+NEXT: WHY did you take the dare?
 STYLE: print
 
 CAST tamsin = Tamsin, schoolgirl
@@ -73,10 +73,10 @@ TAMSIN [blurting; horrified | Jasper. I HATE— I LIKE your FACE?!]: —I LIKE y
 CROWD [shrieking; gleeful]: It's coming TRUE! @2.01~0266665404950057974f300438998hii78730000
 
 ## TWIST
-> courtyard | MS jasper(shock>smirk, clutch>hips, letter, loom)
+> courtyard | MS jasper(shock>smirk, clutch>hips, letter, loom) + crowd(smirk)
 JASPER [smug; teasing]: Relax, Prez. It was a DARE. @2.69~23555599999700000079987420000003366673304645667532000
 
-> courtyard | MS jasper(smirk>panic, hips@0>muffle@1.9) + tamsin(panic>shock, muffle@0>idle@0.6)
+> courtyard | MS jasper(smirk>panic, hips@0>muffle@1.9, letter) + tamsin(panic>shock, muffle@0>idle@0.6)
 JASPER [airy; careless]: It didn't MEAN— @1.59~00223470068676356089998888873000
 SND: chime
 SFX: DING
@@ -99,7 +99,7 @@ SND: chime
 SFX: DING
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
 
-> courtyard | MS crowd(panic) | whip | 1.0
+> courtyard | MS crowd(happy>panic@0.3) | whip | 1.0
 
 > black | end | 1.6
 `;
