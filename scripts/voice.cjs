@@ -514,6 +514,8 @@ const SOUNDS = {
   pen: { local: true, seconds: 0.9, peak: -12 },
   creak: { local: true, seconds: 1.3, peak: -10 },
   shove: { local: true, seconds: 0.5, peak: -7 },
+  chime: { local: true, seconds: 1.5, peak: -8 },
+  caper: { text: "Light playful school comedy music, pizzicato strings, marimba and a skipping clarinet, bouncy and mischievous anime slice of life, instrumental", seconds: 16, level: -24, bed: true },
   crash: { local: true, seconds: 2, peak: -5 },
   rip: { local: true, seconds: 0.45, peak: -8 },
 };
