@@ -135,7 +135,7 @@ const paper = (ctx: Ctx2D) => {
 const letter = (ctx: Ctx2D) => {
   ctx.fillStyle = "#fbf8ee";
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 0.05;
+  ctx.lineWidth = 0.032;
   ctx.lineJoin = "round";
   ctx.beginPath();
   ctx.rect(-0.95, -0.62, 1.9, 1.24);

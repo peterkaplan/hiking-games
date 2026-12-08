@@ -102,7 +102,7 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
   reach: ["open", "relaxed"],
   strike: ["open", "fist"],
   weep: ["open", "open"],
-  muffle: ["open", "open"],
+  muffle: ["none", "none"],
   cling: ["open", "open"],
   kneel: ["open", "relaxed"],
   hips: ["fist", "fist"],
@@ -325,6 +325,35 @@ const drawPress = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: s
       ],
       { w: [0.02, 0.045, 0], color: line, alpha: 0.8 }
     );
+  }
+  ctx.restore();
+};
+
+/** Two hands laid across the mouth, one over the other, fingers up and inward. */
+const drawMuffle = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: string) => {
+  const x = (sk.left.hand.x + sk.right.hand.x) / 2;
+  const y = Math.max(sk.left.hand.y, sk.right.hand.y) - 0.72;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 0.1, side * 0.05);
+    ctx.scale(-side, 1);
+    ctx.rotate(-0.5);
+    cel(ctx, ellipse(0, 0, 0.6, 0.27, 0, 16), { fill, line, shade: 0.06, weight: 1.4 });
+    // the fingers part only toward their tips
+    for (const k of [-1, 0, 1]) {
+      brush(
+        ctx,
+        [
+          [0.16, k * 0.1],
+          [0.52 - Math.abs(k) * 0.07, k * 0.11],
+        ],
+        { w: [0, 0.03], color: line, alpha: 0.7 }
+      );
+    }
+    ctx.restore();
   }
   ctx.restore();
 };
@@ -590,7 +619,7 @@ const drawBareLegs = (ctx: Ctx2D, look: Look, sk: Skeleton, top: number, shoes: 
   }
 };
 
-type SkirtOpts = { width: number; hem: number; band?: string; fill?: string; folds?: number };
+type SkirtOpts = { width: number; hem: number; band?: string; fill?: string; folds?: number; hip?: number };
 
 const drawSkirt = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number, o: SkirtOpts) => {
   const b = sk.build;
@@ -602,7 +631,7 @@ const drawSkirt = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number, o: SkirtO
   const left = smooth(
     [
       [-b.waistW, wy],
-      [-b.hipW * 1.22, b.hipY + 0.2],
+      [-b.hipW * (o.hip ?? 1.22), b.hipY + 0.2],
       [-o.width * 0.8 + sway * 0.5, midY + 0.6],
       [-o.width + sway, o.hem],
     ],
@@ -618,7 +647,7 @@ const drawSkirt = (ctx: Ctx2D, look: Look, sk: Skeleton, sway: number, o: SkirtO
     [
       [o.width + sway, o.hem - 0.25],
       [o.width * 0.8 + sway * 0.5, midY + 0.6],
-      [b.hipW * 1.22, b.hipY + 0.2],
+      [b.hipW * (o.hip ?? 1.22), b.hipY + 0.2],
       [b.waistW, wy],
     ],
     8
@@ -1256,7 +1285,8 @@ const blouseCostume = (look: Look, sk: Skeleton): Costume => {
 const schoolCostume = (look: Look, sk: Skeleton, sway: number): Costume => {
   const b = sk.build;
   const sy = b.shoulderY;
-  const torso = torsoPts(sk, look.male, sy - 0.4, 0.5);
+  // a blazer is cut in below the waist: left as the body's own outline its hem flares like a bell
+  const torso = torsoPts(sk, look.male, sy - 0.4, 0.5).map(([x, y]): P => (y > b.waistY + 0.05 ? [TURN + (x - TURN) * 0.86, y] : [x, y]));
   const dark = mixColor(look.cloth, "#000010", 0.5);
   const grey = "#5c647e";
   const open = b.waistY - 0.7;
@@ -1271,7 +1301,7 @@ const schoolCostume = (look: Look, sk: Skeleton, sway: number): Costume => {
         drawLegs(ctx, sk, grey, "#16141c", 0);
       } else {
         drawBareLegs(ctx, look, sk, b.hipY + 2.6, "#3a2a2e");
-        drawSkirt(ctx, look, sk, sway, { width: 1.75, hem: b.hipY + 3.1, folds: 7, fill: grey });
+        drawSkirt(ctx, look, sk, sway, { width: 1.5, hem: b.hipY + 3.1, folds: 7, fill: grey, hip: 0.95 });
       }
     },
     torso,
@@ -1442,6 +1472,9 @@ export const drawBody = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (()
       drawClasp(ctx, sk, handSize * 0.92, s.hand, handLine);
     } else if (o.pose === "pump") {
       drawPress(ctx, sk, handSize * 1.2, s.hand, handLine);
+    } else if (o.pose === "muffle") {
+      // two flat hands laid one over the other across the mouth
+      drawMuffle(ctx, sk, handSize * 1.05, s.hand, handLine);
     }
   };
   const armOver = (arm: Arm, side: number, foreOnly = false) =>

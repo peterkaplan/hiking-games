@@ -997,7 +997,8 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   brush(ctx, U, { w: e.lash.map((w, i) => (i === e.lash.length - 1 ? 0 : w * weight)), color: lash });
   if (look.male || spec.iris < 0.8) {
     // a narrow eye, or one wide with shock, needs its lower edge closed or the white runs out into the cheek
-    brush(ctx, spline(lid(e.lower, 0.55 + 0.45 * open), false, 10), { w: [0.01, 0.012, 0.011, 0.009, 0], color: look.skinLine, alpha: 0.75 });
+    // a woman's wide eye gets only the middle of the lid, tapered: a full ring reads as spectacles
+    brush(ctx, spline(lid(e.lower, 0.55 + 0.45 * open), false, 10), { w: look.male ? [0.01, 0.012, 0.011, 0.009, 0] : [0, 0.003, 0.011, 0.003, 0], color: look.skinLine, alpha: 0.75 });
   }
   brush(ctx, spline(lid(e.lowerLine, 0.55 + 0.45 * open), false, 8), { w: [0, 0.012, 0], color: look.skinLine });
   if (e.flick) {
@@ -1284,13 +1285,9 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   }
   ctx.restore();
   if (spec.shade) {
-    // deepest under the fringe, thinning out across the cheeks: a face in its own shadow, not a mask
+    // one flat shadow with a hard edge at the brow: a gradient prints as a soft band across the face
     const depth = Math.min(0.46, spec.shade * 0.56);
-    const veil = ctx.createLinearGradient(0, -1.2, 0, 0.78);
-    veil.addColorStop(0, `rgba(52,26,84,${depth})`);
-    veil.addColorStop(0.62, `rgba(52,26,84,${depth * 0.86})`);
-    veil.addColorStop(1, "rgba(52,26,84,0)");
-    flat(ctx, [[-1.4, -2], [1.4, -2], [1.4, 0.8], [-1.4, 0.8]], veil);
+    flat(ctx, [[-1.4, -2], [1.4, -2], [1.4, f.browY + 0.04], [-1.4, f.browY + 0.04]], `rgba(52,26,84,${depth})`);
   }
   // blush: a soft bloom under each eye
   // women carry a little colour in the cheek at rest; a face in shadow loses most of it
@@ -1312,7 +1309,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     if (spec.blush) {
       // hatched in red, heavy enough to survive a finish that prints in two inks
       for (const dx of [-0.14, -0.07, 0, 0.07, 0.14]) {
-        pen(ctx, [[e.x + dx + 0.04, by - 0.08], [e.x + dx - 0.04, by + 0.07]], { w: 0.03, color: "#e0566e", in: 0.3, out: 0.3, alpha: Math.min(1, 0.95 * spec.blush) });
+        pen(ctx, [[e.x + dx + 0.04, by - 0.08], [e.x + dx - 0.04, by + 0.07]], { w: 0.04, color: "#e0566e", in: 0.3, out: 0.3, alpha: Math.min(1, 0.95 * spec.blush) });
       }
     }
   }

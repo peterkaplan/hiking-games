@@ -1520,7 +1520,7 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number, force: number) => {
       if (x > cx - 250 && x < cx + 170) {
         continue;
       }
-      ctx.fillStyle = "#9cc4de";
+      ctx.fillStyle = "#5f7f9c";
       ctx.fillRect(x, 990 + row * 190, 84, 120);
       ctx.strokeStyle = "#7a5c50";
       ctx.lineWidth = 7;
@@ -1632,7 +1632,7 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number, force: number) => {
     ctx.fillStyle = "#6a4c54";
     ctx.fillRect(tx - 18, 1120, 36, GROUND - 1120);
     for (const [dx, dy, r] of [[-110, 0, 130], [0, -90, 160], [110, 10, 130], [0, 60, 150]] as const) {
-      ctx.fillStyle = "#f3b8c6";
+      ctx.fillStyle = "#c98a9c";
       ctx.beginPath();
       ctx.arc(tx + dx, 1010 + dy, r, 0, TAU);
       ctx.fill();
