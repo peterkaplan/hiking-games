@@ -106,22 +106,22 @@ SFX: DONG
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
 
 > courtyard | CU jasper(panic>shock@0.2>panic@2.9, muffle@0>raise@0.2>muffle@3.0, hop@0.2, recoil@2.9) | snap-zoom@0.2, shake@0.2
-JASPER [bursting; desperate | Because THEY— were sending another GUY to confess! So I went FIRST!]: —were sending another GUY to confess! So I went FIRST!
+JASPER [bursting; desperate | Because THEY— were sending another GUY to confess! So I went FIRST!]: —were sending another GUY to confess! So I went FIRST! @3.29~40007746455489d74289i84526eb0097870000000093d69746730007999960000
 
 > courtyard | WS crowd(panic>happy@0.2) + jasper(shock>panic@0.3, muffle, @l) + tamsin(shock>blush@0.4, idle>pray@0.4, hop@0.2, @r) | 1.5
-CROWD [cooing; teasing]: AWWWW!
+CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 ## DOWN
 > courtyard | MS jasper(panic>smirk@0.2>shock@1.4, muffle@0>hips@0.3>muffle@1.8, hop@1.4) + tamsin(blush>happy@1.4, pray@0>hips@0.3, nod@1.5) + crowd(smirk) | shake@1.4
-JASPER [cocky; too loud]: I don't even LIKE y—
+JASPER [cocky; too loud]: I don't even LIKE y— @1.46~05898966638444336996300343000
 SND: bell
 SFX: DONG
 
 > courtyard | CU jasper(shock>panic@0.2, muffle@0>raise@0.2, tremble) | snap-zoom@0.2
-JASPER [blurting; voice cracking | I don't even like y— I've liked you since FIRST year!]: —I've liked you since FIRST year!
+JASPER [blurting; voice cracking | I don't even like y— I've liked you since FIRST year!]: —I've liked you since FIRST year! @1.88~4994389600550684000089930046876320000
 
 > courtyard | MS crowd(smirk>shock@0.1>happy@0.5) | shake
-CROWD [shrieking]: FIRST year?!
+CROWD [shrieking]: FIRST year?! @1.15~08996000034666776530000
 
 ## TURN
 > courtyard | MS jasper(panic, muffle@0>reach@1.0, left, lunge@0.4, struggle@1.0) + tamsin(smirk>happy@0.9, hips@0>collar@0.9) | 2.0
@@ -130,7 +130,7 @@ SND: shove
 TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
 
 > courtyard | CU jasper(shock>smirk@0.4, idle>point@0.5, loom@0.5) | punch-in
-JASPER [sly; daring]: Your turn. Say you HATE me.
+JASPER [sly; daring]: Your turn. Say you HATE me. @2.40~046ii9443eb2000000000000289769ecd687750030020000
 
 ## BACKFIRE
 > courtyard | MS tamsin(panic>glare@0.3>panic@1.8, hips@0>point@0.4>muffle@2.0, left, loom@0.4, hop@1.8) | shake@1.8
@@ -140,46 +140,46 @@ SND: bell
 SFX: DONG
 
 > courtyard | CU tamsin(panic>shock@0.15, muffle@0>raise@0.15, left, tremble) | snap-zoom@0.15, shake@0.15
-TAMSIN [blurting; horrified | Jasper. I HATE— I doodle your FACE! In COLOUR!]: —I doodle your FACE! In COLOUR!
+TAMSIN [blurting; horrified | Jasper. I HATE— I doodle your FACE! In COLOUR!]: —I doodle your FACE! In COLOUR! @2.64~6730059i9975ic000098967520000000785034bi96hhhg620000
 
 > courtyard | MS jasper(happy>love@0.2, hips@0>pray@0.3, hop@0.3)
-JASPER [giddy; breathless]: You DOODLE me?!
+JASPER [giddy; breathless]: You DOODLE me?! @1.52~004689he300006hgi4996300075000
 
 > courtyard | MS tamsin(panic>smirk@1.0, muffle@0>hips@0.2, left, recoil@0.2) | 1.5
-TAMSIN [prim; triumphant]: NO COMMENT!
+TAMSIN [prim; triumphant]: NO COMMENT! @1.04~03337hi80349i00000000
 
 ## ENTRANCE
 > courtyard | WS crowd(happy) + jasper(love>shock@0.9, pray@0>idle@0.9, @l) + felix(smile, clutch, letter, enter-l@0.1, run, right, @c) + tamsin(smirk>shock@0.9, hips, @r) | 1.8
-FELIX [breathless; cheerful]: Sorry I'm LATE!
+FELIX [breathless; cheerful]: Sorry I'm LATE! @2.17~003200000000033320000000i798990888894242000
 
 > courtyard | MS crowd(happy>panic@0.2) | shake
 SND: sting
-CROWD [whispering; horrified]: We never called FELIX off!
+CROWD [whispering; horrified]: We never called FELIX off! @2.25~00d4220998476398654400666594623799hhh55322000
 
 > courtyard | MS tamsin(shock>smirk@0.3, hips, left, loom@0.4) | snap-zoom@0.3 | 1.3
-TAMSIN [sly; relishing]: Jealous?
+TAMSIN [sly; relishing]: Jealous? @1.04~00630049987799gfc000
 
 > courtyard | MS jasper(shock>smirk@0.2>panic@1.7, idle>hips@0.2>muffle@2.0, hop@1.7) + felix(smile, clutch, letter, right) | shake@1.7
-JASPER [scoffing; too casual]: Pfft. Not even a BIT—
+JASPER [scoffing; too casual]: Pfft. Not even a BIT— @2.25~3553200043332000003980i997638885400008850000
 SND: bell
 SFX: DONG
 
 > courtyard | CU jasper(panic>grit@0.2, muffle@0>raise@0.2, tremble) | snap-zoom@0.2
-JASPER [blurting; fierce | Not even a bit— I'd FIGHT him! I'd LOSE! But I'd FIGHT!]: —I'd FIGHT him! I'd LOSE! But I'd FIGHT!
+JASPER [blurting; fierce | Not even a bit— I'd FIGHT him! I'd LOSE! But I'd FIGHT!]: —I'd FIGHT him! I'd LOSE! But I'd FIGHT! @3.03~496000003995462000000039703469874e44000000078896000005984000
 
 ## CLIFFHANGER
 > courtyard | MS felix(smile>blush@0.2, clutch@0>proffer@0.3, letter, lunge@0.3) + tamsin(smirk>shock@0.6, hips, recoil@0.7)
-FELIX [earnest; breathless]: Tamsin. I LIKE y—
+FELIX [earnest; breathless]: Tamsin. I LIKE y— @1.72~0578000043220000000488989930032000
 
 > courtyard | MS jasper(grit, idle>push@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer@0>clutch@0.2, right, drops-letter@0.25, exit-r@0.6, run) | shake@0.25, speedlines | 1.4
 SND: shove +0.2
-JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
+JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
 > courtyard | CU jasper(grit>panic@0.6, push@0>point@0.3, pant) | snap-zoom
-JASPER [panting]: Do you like HIM?!
+JASPER [panting]: Do you like HIM?! @1.46~002000e75i7424798233980003000
 
 > courtyard | CU tamsin(cold>shock@0.6, hips@0>shield@0.6, left) | punch-in
-TAMSIN [too quick]: Obviously N—
+TAMSIN [too quick]: Obviously N— @1.04~09059ib2767876302000
 
 > courtyard | | stir@0.9, punch-in | 1.4
 SND: heartbeat
