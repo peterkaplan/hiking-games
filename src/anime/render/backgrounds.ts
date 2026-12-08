@@ -1571,7 +1571,11 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number, force: number) => {
   ctx.fill();
   ctx.stroke();
   const rung = toll >= 0;
-  const swing = rung ? Math.sin(toll * 7.5) * Math.exp(-toll * (force < 1 ? 2.2 : 0.8)) * 0.5 * force : 0;
+  // a stir rocks the bell hard and slowly without a note: it has to read on a phone with the sound off
+  const stir = force < 0.3;
+  const amp = stir ? 0.35 : 0.5 * force;
+  const decay = stir ? 1.1 : force < 1 ? 2.2 : 0.8;
+  const swing = rung ? Math.sin(toll * (stir ? 5 : 7.5)) * Math.exp(-toll * decay) * amp : 0;
   ctx.save();
   ctx.translate(cx, by + 6);
   ctx.rotate(swing);

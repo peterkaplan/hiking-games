@@ -89,10 +89,10 @@ CAST felix = Felix, heartthrob
 > courtyard | MS jasper(panic, muffle, struggle) + crowd(panic)
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
 
-> courtyard | CU jasper(panic>shock@0.2, muffle@0>raise@0.2, hop@0.2) | snap-zoom@0.2, shake@0.2
+> courtyard | CU jasper(panic>shock@0.2>panic@2.9, muffle@0>raise@0.2>muffle@3.0, hop@0.2, recoil@2.9) | snap-zoom@0.2, shake@0.2
 JASPER [bursting; desperate | Because THEY— were sending another GUY to confess! So I went FIRST!]: —were sending another GUY to confess! So I went FIRST!
 
-> courtyard | WS crowd(panic>happy@0.2) + jasper(shock>panic@0.3, raise@0>muffle@0.3, @l) + tamsin(shock>blush@0.4, idle>pray@0.4, hop@0.2, @r) | 1.5
+> courtyard | WS crowd(panic>happy@0.2) + jasper(shock>panic@0.3, muffle, @l) + tamsin(shock>blush@0.4, idle>pray@0.4, hop@0.2, @r) | 1.5
 CROWD [cooing; teasing]: AWWWW!
 
 ## DOWN
@@ -119,10 +119,10 @@ JASPER [muffled; panicking]: BYE— @0.71~04000987974000
 SND: shove
 TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
 
-> courtyard | MS jasper(panic>shock@0.3, reach@0>idle@0.3, struggle) + tamsin(happy>smile@0.2, collar)
+> courtyard | CU jasper(panic>shock@0.3, struggle)
 JASPER [nervous; too fast]: Why are you SMILING? @1.36~043e576769g2009599996640000
 
-> courtyard | MS tamsin(smile>cold@0.2>shock@1.5, collar@0>hips@0.3>muffle@1.7, left, hop@1.5) | shake@1.5
+> courtyard | MS tamsin(smile>cold@0.6>shock@1.5, collar@0>hips@0.3>muffle@1.7, left, hop@1.5) | shake@1.5
 TAMSIN [haughty; clipped]: I'm perfectly— @1.20~098700004970550364330000
 SND: bell
 SFX: DONG
@@ -173,11 +173,11 @@ JASPER [blurting; fierce | Not even a lit— I'd FIGHT him! I'd LOSE! But I'd FI
 > courtyard | MS felix(smile>blush@0.2, clutch@0>proffer@0.3, letter, lunge@0.3) + tamsin(smirk>shock@0.6, hips@0>shield@0.7, recoil@0.7)
 FELIX [earnest; breathless]: Tamsin. I LIKE y—
 
-> courtyard | MS jasper(grit, reach@0>collar@0.2, lunge@0.05) + felix(blush>shock@0.25, proffer, letter, right, stagger@0.25, drops-letter@0.3) | shake@0.25, speedlines | 1.4
+> courtyard | MS jasper(grit, reach@0>collar@0.2, lunge@0.05, exit-r@0.6) + felix(blush>shock@0.25, proffer, right, exit-r@0.3, drops-letter@0.3) | shake@0.25, speedlines | 1.4
 SND: shove +0.2
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 
-> courtyard | | stir@0.15 | 1.6
+> courtyard | | stir@0.1, shake@0.1 | 1.2
 SND: creak +0.1
 SFX: CREAK
 

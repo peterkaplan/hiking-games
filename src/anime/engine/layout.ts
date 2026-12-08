@@ -237,8 +237,8 @@ const ROOMS = new Set(["funeral", "cathedral", "ballroom", "office", "ward", "cl
 export const setViewOf = (shot: Shot, places: Placement[]): SetView | null => {
   const cast = places.filter((p) => !isForeground(p.subject));
   if (shot.location === "courtyard" && places.length === 0) {
-    // nobody in the shot: the lens looks up at the belfry and the sky, not at an empty yard
-    return { scale: 2.1, fromX: W / 2, fromY: 610, toX: W / 2, toY: 900 };
+    // nobody in the shot: the lens looks up into the belfry, the bell filling it and the clock below the frame
+    return { scale: 3, fromX: W / 2, fromY: 600, toX: W / 2, toY: 1050 };
   }
   const focus = cast[0];
   const base = (SLOTS[shot.framing] ?? [])[0];
