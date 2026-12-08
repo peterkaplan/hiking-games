@@ -114,7 +114,7 @@ Screen direction: Jasper on the left looking right, Tamsin on the right looking 
 
 Not decided yet:
 
-- Whether half a confession counts. Episode two ends on Felix's "Tamsin. I LIKE y—" cut off by Jasper's tackle, the bell stirring (it rocks once and creaks; it does not toll), and Tamsin asking "Does HALF a confession COUNT?!". Episode three must answer it. The writer's proposal: no. The bell hears words, "I like y—" is not "I like you", so it stirs and settles; and Felix, unbothered, takes a breath to start again, which gives a running gag of Jasper stopping him.
+- Whether half a confession counts. Episode two ends on Felix's "Tamsin. I LIKE y—" cut off by Jasper's tackle, the bell giving half a ring for half a confession (a small chime under "dong...?", not the full toll), and Tamsin asking "Is FELIX my BOYFRIEND now?!". First-time viewers could not tell what "Does HALF a confession COUNT?!" put at stake, so the stake is said instead: she fears the half confession has bound her to Felix. Episode three must answer it. The writer's proposal: no. The bell hears words, "I like y—" is not "I like you", so it stirs and settles; and Felix, unbothered, takes a breath to start again, which gives a running gag of Jasper stopping him.
 - Whether Felix means it.
 - How a binding ends. The writer's proposal: when the confession is answered with the truth, under the tower. Tamsin cannot say no, because it would be a lie, and will not say yes.
 - Whether anyone at the school has been bound before, and who.

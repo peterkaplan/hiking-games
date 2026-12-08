@@ -26,8 +26,8 @@
  *             hand: nobody called him off. THEREFORE she gets even, "Jealous?",
  *             and his "Not even a little" breaks: he'd fight him, and lose.
  * CLIFFHANGER THEREFORE, when the boy starts "Tamsin. I LIKE y—", Jasper
- *             tackles him mid-word. BUT the bell stirs and creaks: does half
- *             a confession count?
+ *             tackles him mid-word. BUT the bell gives half a ring, "dong...?":
+ *             is Felix her boyfriend now?
  *
  * Six lines are takes from episode one, word for word with the same
  * directions, so they cost nothing: "WHY did you take the dare?", "Because I
@@ -49,7 +49,8 @@
  * on the truth. Only the two hear a DONG: his friends do not move at the two
  * in their shots (6 and 15), nor Felix at the one in his (23); the friends
  * react only to the truth said aloud. The bell does not toll at all in this
- * episode. At the end it stirs, a twitch and a creak, and does not ring.
+ * episode. At the end it gives half a ring for half a confession: a small
+ * chime under "dong...?", the rings drawn faint.
  *
  * Who knows what, and how. Everyone in the courtyard hears each truth. Tamsin
  * knows from episode one that neither can lie to the other; she watches his
@@ -70,7 +71,8 @@
  * Felix runs in from the left, past Jasper, to the middle mark, and faces her
  * (`right`): he takes the place Jasper stood in, with the same thrust of a
  * letter. The tackle is a flat two-shot so the hand lands on his shoulder.
- * The belfry alone stirs (rocks and creaks, no ring) just before Tamsin's
+ * The belfry alone half-rings (chime, "dong...?") straight after the tackle,
+ * with no wide shot between, just before Tamsin's
  * close-up, which is the last shot before the end card.
  *
  * Timing. Seconds written with `@` were set against the unrecorded lines; a
@@ -81,7 +83,7 @@ export const BELL_EP02 = `TITLE: The Bell Heard It
 EPISODE: 2
 HANDLE: @thebellheardit
 HOOKLINE: POV: the bell makes you tell the TRUTH
-NEXT: Does HALF a confession COUNT?!
+NEXT: Is FELIX my BOYFRIEND now?!
 STYLE: print
 
 CAST tamsin = Tamsin, schoolgirl
@@ -149,7 +151,7 @@ FELIX [breathless; cheerful]: Sorry I'm LATE!
 
 > courtyard | MS crowd(happy>panic@0.2) | shake
 SND: sting
-CROWD [whispering; horrified]: We never called him OFF!
+CROWD [whispering; horrified]: We never called FELIX off!
 
 > courtyard | MS tamsin(shock>smirk@0.3, hips, left, loom@0.4) | snap-zoom@0.3 | 1.3
 TAMSIN [sly; relishing]: Jealous?
@@ -170,15 +172,13 @@ FELIX [earnest; breathless]: Tamsin. I LIKE y—
 SND: shove +0.2
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 
-> courtyard | WS crowd(shock) + jasper(grit>shock@0.2, collar@0>idle@0.2, hop@0.15, @l) + felix(shock, struggle, @c) + tamsin(shock>panic@0.3, shield, hop@0.15, @r) | shake@0.1 | 0.8
-SND: creak +0.1
-
-> courtyard | | stir@0.05, punch-in | 1.2
-SFX: CREAK
+> courtyard | | chime@0.05, punch-in | 1.2
+SND: chime +0.05
+SFX: dong...?
 
 > courtyard | CU tamsin(shock>panic@0.4, shield@0>raise@0.4, left, tremble) | punch-in
 SND: heartbeat
-TAMSIN [panicked; shrill]: Does HALF a confession COUNT?!
+TAMSIN [panicked; shrill]: Is FELIX my BOYFRIEND now?!
 
 > black | end | 1.6
 `;
