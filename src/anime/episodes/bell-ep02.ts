@@ -15,14 +15,10 @@
  * Beats:
  * HOOK        His hands cannot hold it: his friends were sending another guy
  *             to confess to her, so he went first.
- * DOWN        THEREFORE his friends coo, and he turns his back on her to tell
- *             them he doesn't even like her; to them it comes out whole. BUT
- *             she knows the rule: say it to my FACE. THEREFORE he tries, and
- *             out comes "since FIRST year".
+ * DOWN        THEREFORE his friends coo, and to save face he tells her he
+ *             doesn't even like her, BUT it breaks: "since FIRST year".
  * TURN        THEREFORE he bolts and she hauls him back by the collar,
- *             gloating, BUT she is smiling, he asks why, and her "I'm
- *             perfectly—" breaks: her heart is doing cartwheels. THEREFORE he
- *             has the rule too, and turns it on her: say you HATE me.
+ *             gloating. THEREFORE he turns the rule on her: say you HATE me.
  * BACKFIRE    THEREFORE, sure that she does, she shouts "Jasper. I HATE—", BUT
  *             it breaks: she doodles his face, in colour. THEREFORE, when he
  *             asks, thrilled, she refuses to answer, and a refusal passes.
@@ -33,14 +29,17 @@
  *             tackles him mid-word. BUT the bell stirs and creaks: does half
  *             a confession count?
  *
- * Six lines are takes from episode one, word for word with the same
+ * Four lines are takes from episode one, word for word with the same
  * directions, so they cost nothing: "—because THEY—", "BYE—", "Oh no you
- * DON'T.", "Why are you SMILING?", "I'm perfectly—" and "Jasper. I HATE—".
+ * DON'T." and "Jasper. I HATE—". First-time readers found the rally too long
+ * and a lie told to the friends (which passes) read as the bell breaking its
+ * own rule, so "KIDDING! I don't even LIKE her.", "Say it to my FACE.", "Why
+ * are you SMILING?" and her cartwheels break are cut.
  * A truth carries its lie as the run-up, as in the short.
  *
  * The rule as it is used here (the whole of it is in src/anime/STORY.md):
  * only a lie said by one of the two to the other breaks. His lie to his
- * friends comes out whole; questions ("Jealous?", "Why are you SMILING?"),
+ * friends would come out whole; questions ("Jealous?"),
  * dares and "NO COMMENT!" come out as usual. A hand over the mouth holds the
  * truth for a breath, never longer: the hands go on at the DONG and fly off
  * on the truth. Only the two hear a DONG: his friends do not move at the two
@@ -96,14 +95,8 @@ JASPER [bursting; desperate | Because THEY— were sending another GUY to confes
 CROWD [cooing; teasing]: AWWWW!
 
 ## DOWN
-> courtyard | MS jasper(blush>smirk@0.3, muffle@0>hips@0.4, turn@0.2) + crowd(happy>smirk@1.4)
-JASPER [breezy; offhand]: KIDDING! I don't even LIKE her.
-
-> courtyard | MS tamsin(blush>smirk@0.2, pray@0>hips@0.3, left, loom@0.4) | snap-zoom@0.3
-TAMSIN [sly; triumphant]: Say it to my FACE.
-
-> courtyard | MS jasper(smirk>shock@1.95, hips@0>muffle@2.3, hop@1.95) + tamsin(smirk>happy@1.95, hips, nod@2.0) + crowd(smirk) | shake@1.95
-JASPER [cocky; too loud]: FINE. I don't even LIKE y—
+> courtyard | MS jasper(panic>smirk@0.2>shock@1.4, muffle@0>hips@0.3>muffle@1.8, hop@1.4) + tamsin(blush>happy@1.4, pray@0>hips@0.3, nod@1.5) + crowd(smirk) | shake@1.4
+JASPER [cocky; too loud]: I don't even LIKE y—
 SND: bell
 SFX: DONG
 
@@ -118,18 +111,6 @@ CROWD [shrieking; delighted]: FIRST year?!
 JASPER [muffled; panicking]: BYE— @0.71~04000987974000
 SND: shove
 TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
-
-> courtyard | CU jasper(panic>shock@0.3, struggle)
-JASPER [nervous; too fast]: Why are you SMILING? @1.36~043e576769g2009599996640000
-
-> courtyard | MS tamsin(smile>cold@0.6>shock@1.5, collar@0>hips@0.3>muffle@1.7, left, hop@1.5) | shake@1.5
-TAMSIN [haughty; clipped]: I'm perfectly— @1.20~098700004970550364330000
-SND: bell
-SFX: DONG
-
-> courtyard | CU tamsin(shock>panic@0.2, muffle@0>raise@0.2, left, tremble) | snap-zoom@0.2
-SND: heartbeat
-TAMSIN [blurting; mortified | I'm perfectly— my heart's doing CARTWHEELS!]: —my heart's doing CARTWHEELS!
 
 > courtyard | CU jasper(shock>smirk@0.4, idle>point@0.5, loom@0.5) | punch-in
 JASPER [sly; daring]: Your turn. Say you HATE me.
@@ -177,7 +158,7 @@ FELIX [earnest; breathless]: Tamsin. I LIKE y—
 SND: shove +0.2
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 
-> courtyard | | stir@0.1, shake@0.1 | 1.2
+> courtyard | | stir@0.1, shake@0.1, punch-in | 1.5
 SND: creak +0.1
 SFX: CREAK
 

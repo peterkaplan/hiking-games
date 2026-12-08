@@ -103,8 +103,8 @@ Who knows what in episode one:
 
 Who knows what in episode two:
 
-- Everyone in the courtyard hears every truth said aloud: another guy, so he went first; since first year; her heart doing cartwheels; the doodles; that he'd fight Felix and lose. Nobody but the two hears a DONG.
-- Jasper works the rule out by doing: "I don't even like her" comes out whole to his friends and breaks when he says it to her face, and he hears her "I'm perfectly—" break.
+- Everyone in the courtyard hears every truth said aloud: another guy, so he went first; since first year; the doodles; that he'd fight Felix and lose. Nobody but the two hears a DONG.
+- Jasper works the rule out by doing: his "I don't even like y—" breaks on her, and he turns it on her with a dare.
 - Tamsin finds that a refusal passes ("NO COMMENT!").
 - The friends know they forgot to call Felix off. Felix knows nothing of the bell's binding and has not heard a DONG.
 - Nobody knows whether half a confession counts.
