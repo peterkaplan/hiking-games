@@ -54,7 +54,8 @@
  * in the shots they share with the two, nor Felix at the one in his (18); the friends
  * react only to the truth said aloud. The bell does not toll at all in this
  * episode. At the end it starts to swing after her "Obviously N—", with a
- * creak and a heartbeat and no sound word, and the cut comes first.
+ * creak and a heartbeat under a small "creak..." (a still bell read as no
+ * answer at all), and the cut comes first.
  *
  * Who knows what, and how. Everyone in the courtyard hears each truth. Tamsin
  * knows from episode one that neither can lie to the other. Jasper works the
@@ -183,6 +184,7 @@ TAMSIN [too quick]: Obviously N—
 > courtyard | | stir@0.15, punch-in | 1.4
 SND: heartbeat
 SND: creak +0.15
+SFX: creak...
 
 > black | end | 1.6
 `;
