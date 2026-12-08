@@ -539,7 +539,9 @@ const soundPath = (name) => path.join(root, "out/sound", `${name}.mp3`);
 const sounds = async () => {
   fs.mkdirSync(path.join(root, "out/sound"), { recursive: true });
   const headers = { "xi-api-key": "proxy-injected", "content-type": "application/json" };
-  const missing = Object.entries(SOUNDS).filter(([name, spec]) => !(spec.local || fs.existsSync(soundPath(name))));
+  // only what this episode calls for: a sound in the list that no script cues is never paid for
+  const cued = new Set(loadEpisode().shots.flatMap((shot) => shot.lines.filter((l) => l.kind === "snd").map((l) => l.text.trim().toLowerCase())));
+  const missing = Object.entries(SOUNDS).filter(([name, spec]) => cued.has(name) && !(spec.local || fs.existsSync(soundPath(name))));
   if (missing.length > 0) {
     needSignOff(`Making ${missing.map(([name]) => name).join(", ")}`);
   }

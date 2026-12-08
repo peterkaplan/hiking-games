@@ -181,9 +181,11 @@ TAMSIN [bright; breezy]: I'm FINE. @1.04~059640099779965650000
 TAMSIN (thought) [flat; doomed]: Of COURSE he's in my CLASS. @2.12~0did30565di9950577279800343565563000220000
 
 ## TWIST
-> classroom | MS jasper(sad>shock, cower) + tamsin(shock>cold@1.2>panic, clutch@0>hips@1.2>hush@4.1, letter) | 4.6
+> classroom | MS jasper(sad>shock, cower) + tamsin(shock>cold@1.6, clutch@0>hips@1.6, letter)
 JASPER [quiet; awkward]: Prez... you okay? @1.54~000799863000000066i87cc69754000
 TAMSIN [haughty; clipped]: I'm perfectly— @1.20~098700004970550364330000
+
+> classroom | CU tamsin(cold>panic@0.4, hips@0>hush@0.8, letter, left) | snap-zoom
 SND: chime
 SFX: DING
 TAMSIN [blurting; mortified | I'm perfectly— MORTIFIED! Thanks to YOU!]: —MORTIFIED! Thanks to YOU! @2.43~40i999950098866420000004550003fc200486fffcc63000
