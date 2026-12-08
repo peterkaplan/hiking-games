@@ -12,8 +12,9 @@
  * turns into the truth, so she asks him the one question he cannot dodge.
  *
  * Beats:
- * HOOK        Jasper thrusts a letter at her: I like you, go out with me.
- * BELL        THEREFORE the bell tolls and his friends gasp that it heard him.
+ * HOOK        Jasper thrusts a letter at her, his friends smirking behind him:
+ *             I like you, go out with me.
+ * BELL        THEREFORE the bell tolls.
  * DOWN        THEREFORE she starts to turn him down, "I HATE", BUT the bell
  *             chimes and out comes "I like your FACE".
  * TWIST       THEREFORE he gloats: relax, it was a dare. BUT "it didn't
@@ -23,9 +24,9 @@
  * CLIFFHANGER BUT his dodge breaks on the chime, "because THEY", and the cut
  *             whips to his friends, caught mid-laugh. Why did he?
  *
- * Every spoken line is a take recorded for the full episode. Four are cut
+ * Every spoken line is a take recorded for the full episode. Three are cut
  * down from a longer take of the same direction ("I LIKE you. Go OUT with
- * me.", "It HEARD him!", "Relax, Prez. It was a DARE.", "FOUR times?!") and
+ * me.", "It was a DARE.", "FOUR times?!") and
  * put in place with `voice.cjs adopt`; the rest are the same lines, word for
  * word, so they cost nothing.
  *
@@ -34,7 +35,9 @@
  * friends; the last shot is seen past him at them. One bell, one sound word:
  * the toll and every chime say DONG (first-time readers took a DING for a
  * second bell, and a cut to the tower for the clock striking). The crowd does
- * not say "It's coming TRUE!": readers took it for a second rule.
+ * not say "It's coming TRUE!" or "It HEARD him!": readers took the first for
+ * a second rule and asked what the bell had heard. "Prez" is cut from "It was
+ * a DARE." because nothing on screen sets it up.
  */
 export const BELL_EP01_SHORT = `TITLE: The Bell Heard It
 EPISODE: 1
@@ -47,17 +50,13 @@ CAST tamsin = Tamsin, schoolgirl
 CAST jasper = Jasper, schoolboy
 
 ## HOOK
-> courtyard | MS jasper(smirk, proffer, letter, lunge@0.2) + tamsin(cold>shock@0.9, idle, hop@0.9) | punch-in
+> courtyard | MS jasper(smirk, proffer, letter, lunge@0.2) + tamsin(cold>shock@0.9, idle, hop@0.9) + crowd(smirk) | punch-in
 JASPER [loud; showing off]: I LIKE you. Go OUT with me. @2.04~59644458940044c0000000339h8ii73550400000
 
 ## BELL
 > courtyard | WS crowd(smirk>shock@0.2) + jasper(smirk>shock@0.2, proffer>clutch@0.3, letter, hop@0.15, @l) + tamsin(shock, idle>shield@0.3, hop@0.15, @r) | toll, shake, flash | 1.2
 SND: bell
 SFX: DONG!
-
-> courtyard | MS crowd(panic) | punch-in
-SND: gasp
-CROWD [gasping; awed]: It HEARD him! @1.23~596833469885768960040000
 
 ## DOWN
 > courtyard | MS tamsin(grit, point, left, loom@0.2) | snap-zoom
@@ -70,7 +69,7 @@ TAMSIN [blurting; horrified | Jasper. I HATE— I LIKE your FACE?!]: —I LIKE y
 
 ## TWIST
 > courtyard | MS jasper(shock>smirk, clutch>hips, letter, loom) + crowd(smirk)
-JASPER [smug; teasing]: Relax, Prez. It was a DARE. @2.69~23555599999700000079987420000003366673304645667532000
+JASPER [smug; teasing]: It was a DARE. @1.18~04569694325967779753000
 
 > courtyard | MS jasper(smirk>panic, hips@0>muffle@3.2, letter) + tamsin(panic>shock, muffle@0>idle@0.6) | punch-in, shake@1.85
 JASPER [airy; careless]: It didn't MEAN— @1.59~00223470068676356089998888873000
