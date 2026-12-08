@@ -116,7 +116,8 @@ const exit = (side: number) => (m: Motion, d: Doing) => {
   // a run out of frame is quick but still seen: under a second it is only a blur and a gap
   const dur = clamp(dist / (d.u * (d.fast ? 18 : 8)), d.fast ? 0.9 : 0.35, d.fast ? 1.2 : 1.6);
   const p = clamp(d.s / dur);
-  const k = p ** 1.6;
+  // a walk gathers speed; a run is at speed almost at once, or it looks like standing then vanishing
+  const k = p ** (d.fast ? 1.1 : 1.6);
   m.dx += (to - d.place.x) * k;
   walk(m, dist * k, d);
   if (d.dir !== side) {

@@ -141,6 +141,9 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
     const reach = Math.min(d - who.u * 0.95, edge + 84);
     if (reach > edge + 24) {
       tail = [(mx / d) * reach, (my / d) * reach];
+    } else if (several) {
+      // in a shot of two a balloon always points, however close it sits to the speaker
+      tail = [(mx / d) * (edge + 46), (my / d) * (edge + 46)];
     }
   }
   fillPoly(ctx, outer, INK);

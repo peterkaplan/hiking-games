@@ -108,17 +108,17 @@ CAST jasper = Jasper, schoolboy
 
 ## HOOK
 > courtyard | WS jasper(smirk, idle@0>offer@0.3, letter, @l) + tamsin(cold>shock@0.6, recoil@0.6, @r) | zoom-in | 3.0
-TAMSIN (thought) [wry; confiding]: At my school, a confession under the clock tower...
+TAMSIN (thought) [wry; confiding]: At my school, a confession under the clock tower... @3.74~0033349757078950327ghi9763000000354496222655e799978472200e532225edd4442000
 
 > courtyard | | zoom-in | 1.7
-TAMSIN (thought) [wry; ominous | At my school, a confession under the clock tower always comes TRUE.]: ...always comes TRUE.
+TAMSIN (thought) [wry; ominous | At my school, a confession under the clock tower always comes TRUE.]: ...always comes TRUE. @1.38~997gi763345890255587f452000
 
 > courtyard | MS jasper(focus>smirk, show, letter) + crowd(smirk) | snap-zoom
 TAG: Jasper
-TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE.
+TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
 
 > courtyard | MS jasper(smirk, proffer, letter, loom@2.4) + tamsin(cold>shock@1.2>glare@2.4, idle>hips@2.4)
-JASPER [loud; showing off]: Tamsin. A LETTER, for you. I LIKE you. Go OUT with me.
+JASPER [loud; showing off]: Tamsin. A LETTER, for you. I LIKE you. Go OUT with me. @4.57~00999043552000000008933996852000007f4486egc0000000549734458950034c0000000339i7iih34e0400000
 
 ## BELL
 > courtyard | WS crowd(smirk>shock@0.2) + jasper(smirk>shock@0.2, offer>clutch@0.4, letter, hop@0.15, @l) + tamsin(glare>shock@0.2, hips@0>shield@0.3, hop@0.15, @r) | toll, shake, flash | 2.2
@@ -128,19 +128,19 @@ SFX: DONG!
 
 > courtyard | MS crowd(shock) | punch-in
 SND: gasp
-CROWD [gasping; awed]: That bell NEVER rings... It HEARD him!
+CROWD [gasping; awed]: That bell NEVER rings... It HEARD him! @4.52~003344300000000333200000000004652000656665456632655344432220000000299964669997949980002000
 
 > courtyard | MS tamsin(shock>glare, idle>hips, left) | snap-zoom
 TAG: Tamsin. Class president.
-TAMSIN [icy; proud]: It's a BELL. Watch me turn him DOWN.
+TAMSIN [icy; proud]: It's a BELL. Watch me turn him DOWN. @3.06~089207953000996455323000000058h763450534f7776802865fddd543000
 
 ## DOWN
 > courtyard | MS jasper(panic, clutch, recoil@1.2, loses-letter) + tamsin(glare>angry, hips@0>grab@0.6>clutch@1.5, takes-letter@1.2) | 2.1
-TAMSIN [clipped; furious]: Give me that. I'll RIP it UP.
+TAMSIN [clipped; furious]: Give me that. I'll RIP it UP. @1.70~0395454240000000485333495088950000
 SND: shove
 
 > courtyard | MS tamsin(angry, show, letter, left, loom@0.2) | 1.6
-TAMSIN [shouting; furious]: Jasper. I HATE—
+TAMSIN [shouting; furious]: Jasper. I HATE— @1.80~079750000742000000039998532239985000
 
 > courtyard | | chime | 1.1
 SND: quiet
@@ -148,75 +148,75 @@ SND: chime
 SFX: DING
 
 > courtyard | MS jasper(panic>shock, hop) + tamsin(shock>panic, clutch@0>hush@1.5, letter) | 2.0
-TAMSIN [blurting; horrified | Jasper. I HATE— I LIKE your FACE?!]: —I LIKE your FACE?!
+TAMSIN [blurting; horrified | Jasper. I HATE— I LIKE your FACE?!]: —I LIKE your FACE?! @1.54~778554598970259g00008889743000
 
 > courtyard | MS crowd(happy) | impact
-CROWD [shrieking; gleeful]: It's coming TRUE!
+CROWD [shrieking; gleeful]: It's coming TRUE! @2.01~0266665404950057974f300438998hii78730000
 
 > courtyard | CU tamsin(panic>blush, hush, letter, left, cower) | zoom-in
-TAMSIN (thought) [deadpan; mortified]: My mouth had ONE job.
+TAMSIN (thought) [deadpan; mortified]: My mouth had ONE job. @2.25~05008990ih5335688432333i9888566776fff00020000
 
 ## PAYBACK
 > courtyard | MS jasper(shock>smirk, idle>hips, loom)
-JASPER [smug; teasing]: My FACE? Relax, Prez. It was a DARE.
+JASPER [smug; teasing]: My FACE? Relax, Prez. It was a DARE. @4.05~020590008300005986595000000033655699999500000079986400000003365763205645666432000
 
 > courtyard | MS jasper(smirk>panic, hips@0>muffle@3.2) + tamsin(blush>shock, hush@0>text@2.4, letter) | 3.9
-JASPER [airy; careless]: It didn't MEAN—
+JASPER [airy; careless]: It didn't MEAN— @1.59~00223470068676356089998888873000
 SND: chime
 SFX: DING
-JASPER [blurting; voice cracking | It didn't mean— I wrote that letter FOUR times!]: —I wrote that letter FOUR times!
+JASPER [blurting; voice cracking | It didn't mean— I wrote that letter FOUR times!]: —I wrote that letter FOUR times! @2.09~366c8h509732976400008gh996000488700030000
 
 > courtyard | MS crowd(happy) | shake
-CROWD [howling; laughing]: FOUR times?!
+CROWD [howling; laughing]: FOUR times?! @3.68~37988543032223334444444643337400059005500034320000009ihi79402099900030000
 
 ## RUN
-> courtyard | WS crowd(happy) + jasper(panic>sad, muffle@0>reach@1.9, tremble, @l) + tamsin(panic, clutch, letter, @c, exit-r@1.5, run)
-TAMSIN (thought) [dry; brisk]: So I did the dignified thing. I RAN.
+> courtyard | WS crowd(happy) + jasper(panic>sad, muffle@0>reach@1.6, tremble, @l) + tamsin(panic, clutch, letter, @c, exit-r@1.2, run)
+TAMSIN (thought) [dry; brisk]: So I did the dignified thing. I RAN. @2.85~09ih76434687493564957835553055445400000004885797634433000
 
 > classroom | WS crowd(shock) + tamsin(panic>smile, clutch>hips, letter, enter-l, run, @r)
-CROWD [worried; gentle]: Tamsin? You're late for CLASS. You OKAY?
-TAMSIN [bright; breezy]: I'm FINE.
+CROWD [worried; gentle]: Tamsin? You're late for CLASS. You OKAY? @3.29~04670605996000000000c775697505i05366689750000000044g8ifc3987740000
+TAMSIN [bright; breezy]: I'm FINE. @1.04~059640099779965650000
 
 > classroom | WS crowd(shock) + jasper(sad, enter-l, near) + tamsin(smile>shock@0.9, hips@0>clutch@0.9, letter, far, hop@0.9) | shake@0.9
-TAMSIN (thought) [flat; doomed]: Of COURSE he's in my CLASS.
+TAMSIN (thought) [flat; doomed]: Of COURSE he's in my CLASS. @2.12~0did30565di9950577279800343565563000220000
 
 ## TWIST
 > classroom | MS jasper(sad>shock, cower) + tamsin(shock>cold@1.2>panic, clutch@0>hips@1.2>hush@4.1, letter) | 4.6
-JASPER [quiet; awkward]: Prez... you okay?
-TAMSIN [haughty; clipped]: I'm perfectly—
+JASPER [quiet; awkward]: Prez... you okay? @1.54~000799863000000066i87cc69754000
+TAMSIN [haughty; clipped]: I'm perfectly— @1.20~098700004970550364330000
 SND: chime
 SFX: DING
-TAMSIN [blurting; mortified | I'm perfectly— MORTIFIED! Thanks to YOU!]: —MORTIFIED! Thanks to YOU!
+TAMSIN [blurting; mortified | I'm perfectly— MORTIFIED! Thanks to YOU!]: —MORTIFIED! Thanks to YOU! @2.43~40i999950098866420000004550003fc200486fffcc63000
 
 > classroom | MS tamsin(panic>focus, hush@0>clutch@1.6, letter, left, tremble)
 SND: quiet
-TAMSIN (thought) [slow; dawning]: It's not LOVE. We just can't LIE to each other.
+TAMSIN (thought) [slow; dawning]: It's not LOVE. We just can't LIE to each other. @4.47~03760004898hi62556787hg9985332320000000000f7359e200000545788537787898959i98345f5665640000
 
 ## REVERSAL
 > classroom | CU tamsin(focus>smirk@0.3, clutch@0>show@0.4, letter, left) | punch-in | 1.3
 
 > classroom | WS crowd(shock) + jasper(focus>panic, back) + tamsin(smirk>smile, show@0>hips, letter, advance)
 SND: heartbeat
-TAMSIN [sweet; dangerous]: Jasper.
-JASPER [nervous; too fast]: Why are you SMILING?
+TAMSIN [sweet; dangerous]: Jasper. @1.15~00459983000065543320000
+JASPER [nervous; too fast]: Why are you SMILING? @1.36~043e576769g2009599996640000
 
 > classroom | MS tamsin(smile>glare, hips@0>show, letter, left, loom) | snap-zoom
-TAMSIN [low; relishing]: WHY did you take the dare?
+TAMSIN [low; relishing]: WHY did you take the dare? @2.06~02269998882796d65622573045878866655420000
 
 ## CLIFFHANGER
 > classroom | CU jasper(smirk>panic@2.0, idle>muffle@3.3, tremble@2.0) | 3.9
-JASPER [breezy; too fast]: Because I had nothing BETTER to—
+JASPER [breezy; too fast]: Because I had nothing BETTER to— @1.41~0628949989869645540665464000
 SND: chime
 SFX: DING
-JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY—
+JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
 
 > classroom | MS jasper(panic, muffle@0>reach@1.0, left, lunge@0.4, struggle@1.0) + tamsin(glare>angry, hips@0>collar@0.5) | 2.4
-JASPER [muffled; panicking]: BYE—
+JASPER [muffled; panicking]: BYE— @0.71~04000987974000
 SND: shove +0.9
-TAMSIN [gleeful; fierce]: Oh no you DON'T.
+TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
 
 > classroom | CU jasper(panic>blush, tremble) | zoom-in | 2.2
-JASPER [strangled; helpless]: They... THEY were going to—
+JASPER [strangled; helpless]: They... THEY were going to— @2.56~0453300000000039940000000000787i7347h89932679g20000
 
 > black | end | 2.4
 SND: quiet
