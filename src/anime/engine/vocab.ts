@@ -224,6 +224,8 @@ export const POSES: Record<string, PoseSpec> = {
   show: { lead: arm(52, -150, 0.8), rear: arm(8, 10) },
   // holding something out at arm's length to the other
   offer: { lead: arm(62, 92), rear: arm(8, 10), lean: 0.04 },
+  // a thing held out on a bent arm, close enough to stay in a medium shot
+  proffer: { lead: arm(80, -70, 0.9), rear: arm(8, 10), lean: 0.04 },
   // a hand shot out at chest height for what the other is holding there
   grab: { lead: arm(68, 100, 0.92), rear: arm(8, 12), lean: 0.12 },
   // both hands flat against something heavy in front: a lid, a person

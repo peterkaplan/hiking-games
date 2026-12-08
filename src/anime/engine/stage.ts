@@ -425,9 +425,12 @@ const handPoint = (p: Staged, build: Build): Point => {
   const arm = sk.right;
   const facing = (p.turn < 0 ? -1 : 1) * (p.squash ?? 1);
   const fore = Math.atan2(arm.hand.y - arm.elbow.y, arm.hand.x - arm.elbow.x);
-  const down = smooth(clamp((Math.sin(fore) - 0.3) / 0.6));
+  const hanging = smooth(clamp((Math.sin(fore) - 0.3) / 0.6));
+  // a hand at the face: what it holds hangs below it, so the hand and the face are both seen
+  const atFace = smooth(clamp((1.6 - arm.hand.y) / 0.4)) * smooth(clamp((1.0 - Math.abs(arm.hand.x)) / 0.3));
+  const down = Math.max(hanging, atFace);
   const px = arm.hand.x + 0.05 + lerp(0.14, 0, down);
-  const py = arm.hand.y + lerp(-0.42, 0.4, down);
+  const py = arm.hand.y + lerp(-0.42, 0.4, down) + atFace * 0.1;
   const c = Math.cos(sk.lean);
   const s = Math.sin(sk.lean);
   return { x: p.x + facing * p.u * (px * c - py * s), y: p.y + sk.drop * p.u + p.u * (px * s + py * c) };

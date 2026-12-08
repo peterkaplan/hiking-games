@@ -107,18 +107,18 @@ CAST tamsin = Tamsin, schoolgirl
 CAST jasper = Jasper, schoolboy
 
 ## HOOK
-> courtyard | WS jasper(smirk, offer, letter, lunge@0.15) + tamsin(cold>shock@0.45, recoil@0.45) | zoom-in | 3.0
+> courtyard | WS jasper(smirk, offer, letter, lunge@0.15, @l) + tamsin(cold>shock@0.45, recoil@0.45) | zoom-in | 3.0
 SND: caper
 TAMSIN (thought) [wry; confiding]: At my school, a confession under the clock tower...
 
 > courtyard | | zoom-in | 1.7
 TAMSIN (thought) [wry; ominous | At my school, a confession under the clock tower always comes TRUE.]: ...always comes TRUE.
 
-> courtyard | MS jasper(focus>smirk, offer, letter) + crowd(smirk) | snap-zoom
+> courtyard | MS jasper(focus>smirk, show, letter) + crowd(smirk) | snap-zoom
 TAG: Jasper
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE.
 
-> courtyard | MS jasper(smirk, offer, letter, loom) + tamsin(cold>glare, idle>hips)
+> courtyard | MS jasper(smirk, proffer, letter, loom) + tamsin(cold>glare, idle>hips)
 JASPER [loud; showing off]: Tamsin. I LIKE you. Go OUT with me.
 
 ## BELL
@@ -137,12 +137,12 @@ TAG: Tamsin. Class president.
 TAMSIN [icy; proud]: It's a BELL. Watch me turn him DOWN.
 
 ## DOWN
-> courtyard | MS jasper(panic, clutch, cower@0.7, recoil@1.2, loses-letter) + tamsin(glare>angry, hips@0>grab@0.6, lunge@1.0, takes-letter@1.2) | impact@1.2 | 2.1
+> courtyard | MS jasper(panic, clutch, recoil@1.2, loses-letter) + tamsin(glare>angry, hips@0>grab@0.6>show@1.5, takes-letter@1.2) | impact@1.2 | 2.1
 TAMSIN [clipped; furious]: Give me that LETTER.
 SND: shove
 SFX: SNATCH!
 
-> courtyard | MS tamsin(angry, point, letter, left, advance) | 1.6
+> courtyard | MS tamsin(angry, show, letter, left, loom@0.2) | 1.6
 TAMSIN [shouting; furious]: Jasper. I HATE—
 
 > courtyard | | chime | 1.1
@@ -150,7 +150,7 @@ SND: quiet
 SND: chime
 SFX: DING
 
-> courtyard | MS jasper(panic>shock, recoil) + tamsin(shock>panic, point@0>muffle@1.5, letter) | 2.0
+> courtyard | MS jasper(panic>shock, hop) + tamsin(shock>panic, clutch@0>muffle@1.5, letter) | 2.0
 TAMSIN [blurting; horrified | Jasper. I HATE— I LIKE your FACE?!]: —I LIKE your FACE?!
 
 > courtyard | MS crowd(happy) | impact
@@ -174,7 +174,7 @@ JASPER [blurting; voice cracking | It didn't mean— I wrote that letter FOUR ti
 CROWD [howling; laughing]: FOUR times?!
 
 ## RUN
-> courtyard | WS crowd(happy) + jasper(panic>sad, muffle@0>reach, tremble) + tamsin(panic, clutch, letter, flee, run)
+> courtyard | WS crowd(happy) + jasper(panic>sad, muffle@0>reach@1.0, tremble) + tamsin(panic, clutch, letter, exit-r@0.4, run)
 TAMSIN (thought) [dry; brisk]: So I did the dignified thing. I RAN.
 
 > classroom | | zoom-in
@@ -184,26 +184,26 @@ TAMSIN (thought) [brisk; determined]: New plan. Never SPEAK to him again.
 CROWD [worried; gentle]: Tamsin? Are you OKAY?
 TAMSIN [bright; breezy]: I'm FINE. Never better.
 
-> classroom | WS crowd(shock) + jasper(sad, enter-l, @l) + tamsin(smile>shock, hips@0>clutch, letter, @r, hop) | shake@1.4
+> classroom | WS crowd(shock) + jasper(sad, enter-l, @c) + tamsin(smile>shock, hips@0>clutch, letter, @r, hop) | shake@1.4
 TAMSIN (thought) [flat; doomed]: Of COURSE his desk is next to mine.
 
 ## TWIST
-> classroom | MS jasper(sad>shock, recoil) + tamsin(shock>cold@1.2>panic, clutch@0>hips@1.2>muffle@4.1, letter) | 4.6
+> classroom | MS jasper(sad>shock, cower) + tamsin(shock>cold@1.2>panic, clutch@0>hips@1.2>muffle@4.1, letter) | 4.6
 JASPER [quiet; awkward]: Prez... you okay?
 TAMSIN [haughty; clipped]: I'm perfectly—
 SND: chime
 SFX: DING
 TAMSIN [blurting; mortified | I'm perfectly— MORTIFIED! Thanks to YOU!]: —MORTIFIED! Thanks to YOU!
 
-> classroom | MS jasper(shock>focus, cower) + tamsin(panic>focus, muffle, letter, tremble)
+> classroom | MS jasper(shock, fg) + tamsin(panic>focus, muffle@0>clutch@1.6, letter, tremble)
 SND: quiet
 TAMSIN (thought) [slow; dawning]: I can lie to ANYONE. Just not to HIM.
 
 ## REVERSAL
-> classroom | CU tamsin(focus>evil, muffle@0>text@0.5, letter, left) | punch-in
+> classroom | CU tamsin(focus>evil, clutch@0>show@0.5, letter, left) | punch-in
 TAMSIN (thought) [slow; delighted]: FOUR times. So HE can't lie to ME.
 
-> classroom | WS crowd(shock) + jasper(focus>panic, back) + tamsin(evil>smile, text@0>hips, letter, advance)
+> classroom | WS crowd(shock) + jasper(focus>panic, back) + tamsin(evil>smile, show@0>hips, letter, advance)
 SND: heartbeat
 TAMSIN [sweet; dangerous]: Jasper.
 JASPER [nervous; too fast]: Why are you SMILING?
@@ -217,7 +217,7 @@ JASPER [breezy; too fast]: Because I had nothing BETTER to—
 SND: chime
 SFX: DING
 
-> classroom | MS jasper(panic, muffle@0>raise@1.0, turn@0.3, struggle@1.0) + tamsin(glare>angry, show@0>grab@0.5, letter, lunge@0.8) | impact@1.0 | 2.4
+> classroom | MS jasper(panic, muffle@0>reach@1.0, turn@0.3, struggle@1.0) + tamsin(glare>angry, hips@0>grab@0.5) | impact@1.0 | 2.4
 SND: shove +0.9
 TAMSIN [gleeful; fierce]: Oh no you DON'T.
 

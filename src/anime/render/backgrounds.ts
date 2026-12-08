@@ -1869,6 +1869,10 @@ const CROWD_MOODS: Record<string, string[]> = {
   panic: ["panic", "shock", "panic", "shock"],
 };
 
+const CROWD_ROWS_WIDE = [
+  { y: 760, u: 36, n: 9 },
+  { y: 716, u: 48, n: 7 },
+];
 const CROWD_ROWS = [
   { y: 780, u: 84, n: 5 },
   { y: 1000, u: 112, n: 4 },
@@ -1886,7 +1890,9 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
   const moods = CROWD_MOODS[mood] ?? [mood];
   const running = lead?.pose === "reach";
   const since = Math.max(0, time - shot.start);
-  for (const [ri, row] of CROWD_ROWS.entries()) {
+  // behind leads in a wide shot the crowd stands on their floor, at their size and smaller
+  const wideCast = shot.framing === "WS" && shot.subjects.some((s) => s.id !== "crowd");
+  for (const [ri, row] of (wideCast ? CROWD_ROWS_WIDE : CROWD_ROWS).entries()) {
     const back = ri === 0;
     if ((part === "back" && !back) || (part === "front" && back)) {
       continue;

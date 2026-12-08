@@ -117,7 +117,7 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
   const side = who ? clamp((who.x - CX) / 300, -1, 1) : 0;
   // a small figure standing to one side of a wide shot speaks into the open room beside its head,
   // so what is on the floor of that room stays in view
-  const aside = who !== undefined && who.u <= 64 && Math.abs(who.x - CX) > 200;
+  const aside = who !== undefined && who.u <= 64 && Math.abs(who.x - CX) > 200 && places.filter((pl) => !pl.subject.flags.includes("fg")).length === 1;
   const lean = aside ? -Math.sign(who.x - CX) * 150 : side * 90 + (hash(line.text) - 0.5) * 50;
   const cx = clamp(CX + lean, SAFE.left + a + 14, W - SAFE.right - a - 14);
   const cy = aside ? Math.max(CONTENT_TOP + b + 12, who.y - b) : CAPTION_BOTTOM - b - 6;
@@ -583,7 +583,9 @@ const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placem
   ctx.save();
   // over an empty set the letters sit mid-frame; over the coffin they clear its lid
   const open = shot.location === "coffin" ? 800 : 1010;
-  const [x, y, width] = places.length > 0 ? sfxSpot(places) : [W / 2, open, 800];
+  // the belfry seen alone: the word sits between the bell and the clock, on neither
+  const empty: Spot = shot.location === "courtyard" ? [W / 2, 1215, 620] : [W / 2, open, 800];
+  const [x, y, width] = places.length > 0 ? sfxSpot(places) : empty;
   ctx.translate(x + noise(age * 30, 5) * 10, y + noise(age * 30, 9) * 10);
   ctx.rotate(0.09);
   ctx.scale(0.5 + 0.5 * grow, 0.5 + 0.5 * grow);

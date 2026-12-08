@@ -1295,7 +1295,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
   // blush: a soft bloom under each eye
   // women carry a little colour in the cheek at rest; a face in shadow loses most of it
   const rest = spec.shade || look.extras.includes("aged") ? 0.08 : 0.3;
-  const blush = Math.min(1, (look.male ? 0 : rest) + (spec.blush ?? 0) * 0.6);
+  const blush = Math.min(1, (look.male ? 0 : rest) + (spec.blush ?? 0) * (look.male ? 0.95 : 0.6));
   for (const e of [f.near, f.far]) {
     const by = e.y + e.h + 0.2;
     const r = e.a * 1.5;
@@ -1310,8 +1310,9 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     ctx.fillRect(e.x - r, by - r, r * 2, r * 2);
     ctx.restore();
     if (spec.blush) {
-      for (const dx of [-0.07, 0, 0.07]) {
-        pen(ctx, [[e.x + dx + 0.03, by - 0.06], [e.x + dx - 0.03, by + 0.05]], { w: 0.018, color: "#e0566e", in: 0.3, out: 0.3, alpha: 0.8 * spec.blush });
+      // hatched in red, heavy enough to survive a finish that prints in two inks
+      for (const dx of [-0.14, -0.07, 0, 0.07, 0.14]) {
+        pen(ctx, [[e.x + dx + 0.04, by - 0.08], [e.x + dx - 0.04, by + 0.07]], { w: 0.03, color: "#e0566e", in: 0.3, out: 0.3, alpha: Math.min(1, 0.95 * spec.blush) });
       }
     }
   }
