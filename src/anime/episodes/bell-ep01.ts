@@ -108,7 +108,6 @@ CAST jasper = Jasper, schoolboy
 
 ## HOOK
 > courtyard | WS jasper(smirk, idle@0>offer@0.3, letter, @l) + tamsin(cold>shock@0.6, recoil@0.6, @r) | zoom-in | 3.0
-SND: caper
 TAMSIN (thought) [wry; confiding]: At my school, a confession under the clock tower...
 
 > courtyard | | zoom-in | 1.7
@@ -132,7 +131,6 @@ SND: gasp
 CROWD [gasping; awed]: That bell NEVER rings... It HEARD him!
 
 > courtyard | MS tamsin(shock>glare, idle>hips, left) | snap-zoom
-SND: caper
 TAG: Tamsin. Class president.
 TAMSIN [icy; proud]: It's a BELL. Watch me turn him DOWN.
 
@@ -160,7 +158,6 @@ TAMSIN (thought) [deadpan; mortified]: My mouth had ONE job.
 
 ## PAYBACK
 > courtyard | MS jasper(shock>smirk, idle>hips, loom)
-SND: caper
 JASPER [smug; teasing]: My FACE? Relax, Prez. It was a DARE.
 
 > courtyard | MS jasper(smirk>panic, hips@0>muffle@3.2) + tamsin(blush>shock, hush@0>text@2.4, letter) | 3.9
@@ -178,7 +175,7 @@ TAMSIN (thought) [dry; brisk]: So I did the dignified thing. I RAN.
 
 > classroom | WS crowd(shock) + tamsin(panic>smile, clutch>hips, letter, enter-l, run, @r)
 CROWD [worried; gentle]: Tamsin? You're late for CLASS. You OKAY?
-TAMSIN [bright; breezy]: I'm FINE!
+TAMSIN [bright; breezy]: I'm FINE.
 
 > classroom | WS crowd(shock) + jasper(sad, enter-l, near) + tamsin(smile>shock@0.9, hips@0>clutch@0.9, letter, far, hop@0.9) | shake@0.9
 TAMSIN (thought) [flat; doomed]: Of COURSE he's in my CLASS.

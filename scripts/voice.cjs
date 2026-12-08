@@ -40,8 +40,9 @@ const OUT = path.join(root, "out/voice");
 const API = "https://api.elevenlabs.io/v1";
 
 // casting: speaker id (or line kind) to an ElevenLabs voice name
-// rin, madam and lawyer are the voices the producer picked by ear from the auditions (scripts/audition.cjs)
-const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura", rin: "Jessica", madam: "Alice", lawyer: "Eric" };
+// rin, madam and lawyer are the voices the producer picked by ear from the auditions (scripts/audition.cjs);
+// tamsin and jasper were cast by the producer without an audition
+const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura", rin: "Jessica", madam: "Alice", lawyer: "Eric", tamsin: "Jessica", jasper: "Liam" };
 
 const loadEpisode = () => {
   const built = esbuild.buildSync({
