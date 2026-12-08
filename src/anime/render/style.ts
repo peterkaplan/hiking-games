@@ -432,8 +432,9 @@ export const styleLook = (look: Look): Look => {
   if (darkHair && !look.extra) {
     hairSet = { hair: "#000000", hairShade: "#000000", hairLight: "#ffffff", hairLine: "#000000" };
   } else if (look.extra) {
-    // extras stay pale, in a tone that follows their own hair, so no two neighbours print alike
-    const tone = 168 + (hair / 255) * 72;
+    // extras print a light grey, in a tone that follows their own hair, so no two neighbours print alike and none
+    // matches a lead: lighter than Tamsin's indigo, darker than Felix's pale gold, never Jasper's black
+    const tone = 160 + (hair / 255) * 35;
     hairSet = { hair: grey(tone), hairShade: grey(tone * 0.72), hairLight: "#ffffff", hairLine: "#000000" };
   } else if (paleHair) {
     hairSet = { hair: "#e2e2e2", hairShade: "#a8a8a8", hairLight: "#ffffff", hairLine: "#000000" };

@@ -29,9 +29,13 @@
  *             tackles him mid-word. BUT the bell stirs and creaks: does half
  *             a confession count?
  *
- * Four lines are takes from episode one, word for word with the same
- * directions, so they cost nothing: "—because THEY—", "BYE—", "Oh no you
- * DON'T." and "Jasper. I HATE—". First-time readers found the rally too long
+ * Six lines are takes from episode one, word for word with the same
+ * directions, so they cost nothing: "WHY did you take the dare?", "Because I
+ * had nothing BETTER to—", "—because THEY—", "BYE—", "Oh no you DON'T." and
+ * "Jasper. I HATE—". The first three replay the short's last exchange as the
+ * cold open: first-time readers who had not seen it were lost on a bare
+ * "—because THEY—". The bell's stir is a wide shot, the bell rocking over
+ * everyone, because an empty arch read as nothing. First-time readers found the rally too long
  * and a lie told to the friends (which passes) read as the bell breaking its
  * own rule, so "KIDDING! I don't even LIKE her.", "Say it to my FACE.", "Why
  * are you SMILING?" and her cartwheels break are cut.
@@ -85,6 +89,14 @@ CAST jasper = Jasper, schoolboy
 CAST felix = Felix, heartthrob
 
 ## HOOK
+> courtyard | MS tamsin(smirk>glare, hips, left, loom) | snap-zoom
+TAMSIN [low; relishing]: WHY did you take the dare? @2.06~02269998882796d65622573045878866655420000
+
+> courtyard | CU jasper(smirk>panic@1.4, idle>muffle@1.8, tremble@1.4) | snap-zoom@1.45
+JASPER [breezy; too fast]: Because I had nothing BETTER to— @1.41~0628949989869645540665464000
+SND: bell
+SFX: DONG
+
 > courtyard | MS jasper(panic, muffle, struggle) + crowd(panic)
 JASPER [blurting; strangled | Because I had nothing better to— because THEY—]: —because THEY— @1.12~0024g94220799977652000
 
@@ -142,13 +154,13 @@ CROWD [whispering; horrified]: We never called him OFF!
 > courtyard | MS tamsin(shock>smirk@0.3, hips, left, loom@0.4) | snap-zoom@0.3 | 1.3
 TAMSIN [sly; relishing]: Jealous?
 
-> courtyard | MS jasper(shock>smirk@0.2>panic@1.7, idle>hips@0.2>muffle@2.0, hop@1.7) + felix(smile, clutch, letter, right, far) | shake@1.7
-JASPER [scoffing; too casual]: Pfft. Not even a LIT—
+> courtyard | MS jasper(shock>smirk@0.2>panic@1.7, idle>hips@0.2>muffle@2.0, hop@1.7) + felix(smile, clutch, letter, right) | shake@1.7
+JASPER [scoffing; too casual]: Pfft. Not even a BIT—
 SND: bell
 SFX: DONG
 
 > courtyard | CU jasper(panic>grit@0.2, muffle@0>raise@0.2, tremble) | snap-zoom@0.2
-JASPER [blurting; fierce | Not even a lit— I'd FIGHT him! I'd LOSE! But I'd FIGHT!]: —I'd FIGHT him! I'd LOSE! But I'd FIGHT!
+JASPER [blurting; fierce | Not even a bit— I'd FIGHT him! I'd LOSE! But I'd FIGHT!]: —I'd FIGHT him! I'd LOSE! But I'd FIGHT!
 
 ## CLIFFHANGER
 > courtyard | MS felix(smile>blush@0.2, clutch@0>proffer@0.3, letter, lunge@0.3) + tamsin(smirk>shock@0.6, hips@0>shield@0.7, recoil@0.7)
@@ -158,7 +170,7 @@ FELIX [earnest; breathless]: Tamsin. I LIKE y—
 SND: shove +0.2
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE!
 
-> courtyard | | stir@0.1, shake@0.1, punch-in | 1.5
+> courtyard | WS crowd(shock) + jasper(grit>shock@0.2, collar@0>idle@0.2, hop@0.15, @l) + tamsin(shock>panic@0.3, shield, hop@0.15, @r) | stir@0.1, shake@0.1 | 1.5
 SND: creak +0.1
 SFX: CREAK
 
