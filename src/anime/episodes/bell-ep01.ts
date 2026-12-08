@@ -180,7 +180,7 @@ TAMSIN (thought) [dry; brisk]: So I did the dignified thing. I RAN.
 CROWD [worried; gentle]: Tamsin? You're late for CLASS. You OKAY?
 TAMSIN [bright; breezy]: I'm FINE. Never better.
 
-> classroom | WS crowd(shock) + jasper(sad, @l, advance) + tamsin(smile>shock@0.9, hips@0>clutch@0.9, letter, @r, hop@0.9) | shake@0.9
+> classroom | WS crowd(shock) + jasper(sad, enter-l, near) + tamsin(smile>shock@0.9, hips@0>clutch@0.9, letter, far, hop@0.9) | shake@0.9
 TAMSIN (thought) [flat; doomed]: Of COURSE he's in my CLASS.
 
 ## TWIST
