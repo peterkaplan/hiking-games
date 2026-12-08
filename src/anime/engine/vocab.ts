@@ -249,6 +249,7 @@ export const PROPS: Record<string, string> = {
   phone: "a phone, its screen lit; it shakes when the shot has `SND: buzz`",
   ring: "a ring, drawn large enough to read, with a glint",
   paper: "a sheet of paper with a signature line",
+  letter: "a love letter: a sealed envelope with a heart on it",
 };
 
 /**

@@ -52,9 +52,9 @@
  * Told to be heard. A viewer said the last episode was too much reading, so
  * this one can be followed with eyes shut: Tamsin narrates in her own voice
  * (the `(thought)` lines) and the narration and the dialogue carry every
- * turn. There are two name cards and no windows; both names and both labels
- * are also said aloud ("Tamsin. I like you.", "Jasper. I hate", "the boy I
- * hate", "Prez"). The sound words each sit on a sound: DONG on `bell`, DING
+ * turn. There are two name cards and no windows; Jasper's card is his name
+ * alone, and both names and her label are also said aloud ("Tamsin. I like
+ * you.", "Jasper. I hate", "Prez"). The sound words each sit on a sound: DONG on `bell`, DING
  * on `chime`, SNATCH on `shove`. The narration says only what she has just
  * been shown, never ahead of the picture.
  *
@@ -75,7 +75,8 @@
  * holds it up beside her face to ask the question.
  *
  * Staging. Two sets, because she runs: the courtyard, then the classroom she
- * runs to, each opened with a shot that has nobody in it. Screen direction is
+ * runs to. The courtyard opens on the thrust and its second shot is the
+ * belfry alone; the classroom opens empty. Screen direction is
  * fixed for the series: Jasper on the left looking right, Tamsin on the right
  * looking left, the tower over and between them; his friends are the crowd
  * behind him. Her singles carry `left`. Her name card waits for her first
@@ -88,7 +89,7 @@
  * recoils, both jump at the toll, he looks round at his friends, she marches
  * and lunges, he leans in, she runs out of the courtyard, he walks into the
  * classroom, she walks him backwards, he turns to bolt and is hauled back.
- * Hands over the mouth are `weep`: the series wants a pose of its own for it.
+ * Hands over the mouth are `muffle`: the series wants a pose of its own for it.
  *
  * Timing. Seconds written with `@` were set against the unrecorded script; a
  * shot grows to hold a recorded line, so they want one more look once takes
@@ -99,34 +100,34 @@ export const BELL_EP01 = `TITLE: The Bell Heard It
 EPISODE: 1
 HANDLE: @thebellheardit
 HOOKLINE: The boy I HATE confessed to me as a DARE
-NEXT: Because he WHAT?
+NEXT: WHY did you take the dare?
 STYLE: print
 
 CAST tamsin = Tamsin, schoolgirl
 CAST jasper = Jasper, schoolboy
 
 ## HOOK
-> courtyard | WS jasper(smirk, offer, paper, lunge@0.15) + tamsin(cold>shock@0.45, recoil@0.45) | zoom-in | 3.0
+> courtyard | WS jasper(smirk, offer, letter, lunge@0.15) + tamsin(cold>shock@0.45, recoil@0.45) | zoom-in | 3.0
 SND: caper
 TAMSIN (thought) [wry; confiding]: At my school, a confession under the clock tower...
 
 > courtyard | | zoom-in | 1.7
 TAMSIN (thought) [wry; ominous | At my school, a confession under the clock tower always comes TRUE.]: ...always comes TRUE.
 
-> courtyard | MS jasper(focus>smirk, offer, paper) + crowd(smirk) | snap-zoom
-TAG: Jasper. The boy I hate.
+> courtyard | MS jasper(focus>smirk, offer, letter) + crowd(smirk) | snap-zoom
+TAG: Jasper
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE.
 
-> courtyard | MS jasper(smirk, offer, paper, loom) + tamsin(cold>glare, idle>hips)
+> courtyard | MS jasper(smirk, offer, letter, loom) + tamsin(cold>glare, idle>hips)
 JASPER [loud; showing off]: Tamsin. I LIKE you. Go OUT with me.
 
 ## BELL
-> courtyard | WS jasper(smirk>shock@0.2, offer>clutch@0.4, paper, hop@0.15) + tamsin(glare>shock@0.2, hips@0>shield@0.3, hop@0.15) | toll, shake, flash | 2.2
+> courtyard | WS crowd(smirk>shock@0.2) + jasper(smirk>shock@0.2, offer>clutch@0.4, letter, hop@0.15) + tamsin(glare>shock@0.2, hips@0>shield@0.3, hop@0.15) | toll, shake, flash | 2.2
 SND: quiet
 SND: bell
 SFX: DONG!
 
-> courtyard | MS crowd(shock) + jasper(shock>panic, clutch, paper, turn)
+> courtyard | MS crowd(shock) + jasper(shock>panic, clutch, letter, turn)
 SND: gasp
 CROWD [gasping; awed]: That bell NEVER rings... It HEARD him!
 
@@ -136,27 +137,26 @@ TAG: Tamsin. Class president.
 TAMSIN [icy; proud]: It's a BELL. Watch me turn him DOWN.
 
 ## DOWN
-> courtyard | MS jasper(panic, clutch, cower@0.7, recoil@1.2, loses-paper) + tamsin(glare>angry, hips@0>grab@0.6, lunge@1.0, takes-paper@1.2) | impact@1.2 | 2.1
-TAMSIN [clipped; furious]: Give me THAT.
+> courtyard | MS jasper(panic, clutch, cower@0.7, recoil@1.2, loses-letter) + tamsin(glare>angry, hips@0>grab@0.6, lunge@1.0, takes-letter@1.2) | impact@1.2 | 2.1
+TAMSIN [clipped; furious]: Give me that LETTER.
 SND: shove
 SFX: SNATCH!
 
-> courtyard | MS tamsin(angry, point, paper, left, advance) | 1.6
+> courtyard | MS tamsin(angry, point, letter, left, advance) | 1.6
 TAMSIN [shouting; furious]: Jasper. I HATE—
 
-> courtyard | | toll | 1.1
+> courtyard | | chime | 1.1
 SND: quiet
 SND: chime
 SFX: DING
 
-> courtyard | MS jasper(panic>shock, recoil) + tamsin(shock>panic, point@0>weep@1.5, paper) | 2.0
-SND: gasp +0.9
+> courtyard | MS jasper(panic>shock, recoil) + tamsin(shock>panic, point@0>muffle@1.5, letter) | 2.0
 TAMSIN [blurting; horrified | Jasper. I HATE— I LIKE your FACE?!]: —I LIKE your FACE?!
 
 > courtyard | MS crowd(happy) | impact
 CROWD [shrieking; gleeful]: It's coming TRUE!
 
-> courtyard | CU tamsin(panic>blush, weep, paper, left, cower) | zoom-in
+> courtyard | CU tamsin(panic>blush, muffle, letter, left, cower) | zoom-in
 TAMSIN (thought) [deadpan; mortified]: My mouth had ONE job.
 
 ## PAYBACK
@@ -164,7 +164,7 @@ TAMSIN (thought) [deadpan; mortified]: My mouth had ONE job.
 SND: caper
 JASPER [smug; teasing]: My FACE? Relax, Prez. It was a DARE.
 
-> courtyard | MS jasper(smirk>panic, hips@0>weep@3.2) + tamsin(blush>shock, weep@0>text@2.4, paper) | 3.9
+> courtyard | MS jasper(smirk>panic, hips@0>muffle@3.2) + tamsin(blush>shock, muffle@0>text@2.4, letter) | 3.9
 JASPER [airy; careless]: It didn't MEAN—
 SND: chime
 SFX: DING
@@ -174,50 +174,50 @@ JASPER [blurting; voice cracking | It didn't mean— I wrote that letter FOUR ti
 CROWD [howling; laughing]: FOUR times?!
 
 ## RUN
-> courtyard | WS jasper(panic>sad, weep@0>reach, tremble) + tamsin(panic, clutch, paper, flee, run)
+> courtyard | WS crowd(happy) + jasper(panic>sad, muffle@0>reach, tremble) + tamsin(panic, clutch, letter, flee, run)
 TAMSIN (thought) [dry; brisk]: So I did the dignified thing. I RAN.
 
 > classroom | | zoom-in
 TAMSIN (thought) [brisk; determined]: New plan. Never SPEAK to him again.
 
-> classroom | MS tamsin(panic>smile, clutch>hips, paper, left) + crowd(shock) | punch-in
+> classroom | MS tamsin(panic>smile, clutch>hips, letter, left) + crowd(shock) | punch-in
 CROWD [worried; gentle]: Tamsin? Are you OKAY?
 TAMSIN [bright; breezy]: I'm FINE. Never better.
 
-> classroom | WS jasper(sad, enter-l, @l) + tamsin(smile>shock, hips@0>clutch, paper, @r, hop) | shake@1.4
+> classroom | WS crowd(shock) + jasper(sad, enter-l, @l) + tamsin(smile>shock, hips@0>clutch, letter, @r, hop) | shake@1.4
 TAMSIN (thought) [flat; doomed]: Of COURSE his desk is next to mine.
 
 ## TWIST
-> classroom | MS jasper(sad>shock, recoil) + tamsin(shock>cold@1.2>panic, clutch@0>hips@1.2>weep@4.1, paper) | 4.6
+> classroom | MS jasper(sad>shock, recoil) + tamsin(shock>cold@1.2>panic, clutch@0>hips@1.2>muffle@4.1, letter) | 4.6
 JASPER [quiet; awkward]: Prez... you okay?
 TAMSIN [haughty; clipped]: I'm perfectly—
 SND: chime
 SFX: DING
 TAMSIN [blurting; mortified | I'm perfectly— MORTIFIED! Thanks to YOU!]: —MORTIFIED! Thanks to YOU!
 
-> classroom | MS jasper(shock>focus, cower) + tamsin(panic>focus, weep, paper, tremble)
+> classroom | MS jasper(shock>focus, cower) + tamsin(panic>focus, muffle, letter, tremble)
 SND: quiet
 TAMSIN (thought) [slow; dawning]: I can lie to ANYONE. Just not to HIM.
 
 ## REVERSAL
-> classroom | CU tamsin(focus>evil, weep@0>text@0.5, paper, left) | punch-in
+> classroom | CU tamsin(focus>evil, muffle@0>text@0.5, letter, left) | punch-in
 TAMSIN (thought) [slow; delighted]: FOUR times. So HE can't lie to ME.
 
-> classroom | WS jasper(focus>panic, back) + tamsin(evil>smile, text@0>hips, paper, advance)
+> classroom | WS crowd(shock) + jasper(focus>panic, back) + tamsin(evil>smile, text@0>hips, letter, advance)
 SND: heartbeat
 TAMSIN [sweet; dangerous]: Jasper.
 JASPER [nervous; too fast]: Why are you SMILING?
 
-> classroom | MS tamsin(smile>glare, hips@0>show, paper, left, loom) | snap-zoom
+> classroom | MS tamsin(smile>glare, hips@0>show, letter, left, loom) | snap-zoom
 TAMSIN [low; relishing]: WHY did you take the dare?
 
 ## CLIFFHANGER
-> classroom | CU jasper(smirk>panic@2.0, idle>weep@2.2, tremble@2.0) | 3.0
+> classroom | CU jasper(smirk>panic@2.0, idle>muffle@2.2, tremble@2.0) | 3.0
 JASPER [breezy; too fast]: Because I had nothing BETTER to—
 SND: chime
 SFX: DING
 
-> classroom | MS jasper(panic, weep@0>raise@1.0, turn@0.3, struggle@1.0) + tamsin(glare>angry, show@0>grab@0.5, paper, lunge@0.8) | impact@1.0 | 2.4
+> classroom | MS jasper(panic, muffle@0>raise@1.0, turn@0.3, struggle@1.0) + tamsin(glare>angry, show@0>grab@0.5, letter, lunge@0.8) | impact@1.0 | 2.4
 SND: shove +0.9
 TAMSIN [gleeful; fierce]: Oh no you DON'T.
 
@@ -226,5 +226,4 @@ JASPER [strangled; helpless]: Because... because I—
 
 > black | end | 2.4
 SND: quiet
-SND: chime +0.2
 `;

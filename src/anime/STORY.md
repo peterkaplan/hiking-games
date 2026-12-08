@@ -19,7 +19,7 @@ Lines we wrote that broke this, and why:
 | "Julian... don't come IN. They want you DEAD." | The stakes, narrated. |
 | "He walks IN. The coffin OPENS. Who climbs OUT?" | The outline of the next episode on the end card. |
 
-What to do instead: let a slip, a look, a move or an object carry it. A villain lets something out and is hushed. A text says what a frightened man would type, not what the plot needs. A thought caption is a feeling, not a deduction. If the only way to get a fact across is for someone to announce it, the scene is staged wrong.
+What to do instead: let a slip, a look, a move or an object carry it. A villain lets something out and is hushed. A text says what a frightened man would type, not what the plot needs. A thought caption is a feeling, not a deduction (except where a series section says otherwise). If the only way to get a fact across is for someone to announce it, the scene is staged wrong.
 
 ### What is seen, is drawn
 
@@ -63,8 +63,8 @@ A school romance at an old academy: light, funny, the least dark thing we make. 
 ### How it is told
 
 - A viewer said of the funeral episode: "Too much reading, I have to look at the screen too much." This series can be followed with eyes shut. Tamsin narrates in her own voice (`TAMSIN (thought)` lines), and her narration and the dialogue carry every turn of the plot.
-- Nothing the story needs is only on the screen. At most two cards (`TAG:`, `SYSTEM:`) in an episode, and whatever a card says is also said aloud. No text threads. A sound word sits on a sound: DONG on the toll, DING on the chime.
-- The narration is Tamsin telling it afterwards, dry about herself. It may say what she has just done or has just been shown, and in this series that includes what she has worked out, because a listener cannot see her face work it out. It never runs ahead of the picture and never knows what she could not know.
+- Nothing the story needs is only on the screen. At most two cards (`TAG:`, `SYSTEM:`) in an episode besides the pinned hookline and the end card, and whatever any of them says is also said aloud: the end card's question is a line from the episode. No text threads. A sound word sits on a sound: DONG on the toll, DING on the chime.
+- The narration is Tamsin, dry about herself: sometimes telling it afterwards, sometimes the thought as she has it. It may say what she has just done or has just been shown. In this series it may also say what she has worked out, because a listener cannot see her face work it out, but only a deduction that follows its evidence, seen and heard in an earlier shot; that is about the bell's rule or her own next move, never about another person's heart; that causes what she does next; and that is said once. It never runs ahead of the picture and never knows what she could not know.
 - Every episode opens with the same three lines, word for word and with the same directions, so the takes are recorded once: "At my school, a confession under the clock tower..." / "...always comes TRUE." / "The boy I HATE confessed to me as a DARE."
 - A slip is written as two lines with the chime between them: the lie, broken off with a dash, then the truth. The lie is always seen to be tried; nobody announces that they cannot lie before the viewer has watched it happen.
 
@@ -74,14 +74,14 @@ What is true, whatever any character believes:
 
 - The clock in the tower stopped long ago and the bell does not ring the hours. Nobody now at the school had ever heard it. It rings for one thing.
 - A confession is the words "I like you", or any plain declaration of love, said aloud by one person to another, face to face, while both stand in the courtyard under the tower. The bell hears; it does not read. A letter does not count, nor words said anywhere else, nor words said about someone who is not there. Why they were said does not count either: a dare, a joke and the truth sound the same to a bell.
-- When it hears one the bell tolls once, loud, and the whole school hears it. From that toll the two are bound: the one who said it and the one it was said to.
+- When it hears one the bell tolls once, loud, and the whole school hears it. From that toll the two are bound: the one who said it and the one it was said to. The bell does not toll again for a pair it has already bound, whatever they say to each other under it ("I like your face" is a slip, not a second confession).
 - Bound means that neither can tell the other a lie. In practice: a false sentence said by one of them to the other cannot be finished. It breaks off, the bell gives one small chime, and the true thing that sentence was hiding comes out of the speaker's mouth instead, in their own words, before they can stop it.
 - The bell goes by what is true of the speaker, not by what their pride would like to be true. So a slip can be news to the one who says it.
 - Only that one truth comes out: the thing the lie was covering. The bell does not empty anybody's heart.
 - What is not a lie, and comes out as usual: a true thing, however unkind ("It was a dare"); a question; silence; a refusal to answer; a joke that both of them know is a joke.
 - A hand clapped over the mouth holds the truth back for a breath or two. It cannot be swallowed. Running away before the sentence starts works.
 - It is between the two of them only, and only in speech. Each can lie to anybody else as easily as before, even with the other in the room, and anybody else can lie to them.
-- Only the two of them hear the chime.
+- Only the two of them hear the chime. This is not yet shown: the first episode that relies on it must show a third person not hearing it, and until then no crowd reacts between a chime and the truth that follows it.
 - This is how a confession under the tower "always comes true": the bell does not make anyone fall in love. It takes the lies away from between two people and leaves them to it. Nobody in the story knows this yet.
 
 ### What is true of the two

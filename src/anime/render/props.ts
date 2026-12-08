@@ -131,7 +131,32 @@ const paper = (ctx: Ctx2D) => {
   ctx.stroke();
 };
 
-const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper };
+/** A love letter: a sealed envelope, the seal a heart. */
+const letter = (ctx: Ctx2D) => {
+  ctx.fillStyle = "#fbf8ee";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.05;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.rect(-0.95, -0.62, 1.9, 1.24);
+  ctx.fill();
+  ctx.stroke();
+  // the flap
+  ctx.beginPath();
+  ctx.moveTo(-0.95, -0.62);
+  ctx.lineTo(0, 0.12);
+  ctx.lineTo(0.95, -0.62);
+  ctx.stroke();
+  // the heart that seals it
+  ctx.fillStyle = ROSE;
+  ctx.beginPath();
+  ctx.moveTo(0, 0.42);
+  ctx.bezierCurveTo(-0.52, 0.06, -0.3, -0.3, 0, -0.04);
+  ctx.bezierCurveTo(0.3, -0.3, 0.52, 0.06, 0, 0.42);
+  ctx.fill();
+};
+
+const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper, letter };
 
 /** One held thing where the stage says it is. In a wide shot it is drawn a little large, or it would be a speck. */
 export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number) => {
