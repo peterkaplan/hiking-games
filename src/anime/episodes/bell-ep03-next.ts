@@ -11,7 +11,7 @@
  * Beats:
  * NEXT  Episode three ends on her "I—" behind her fingers, THEREFORE, in her
  *       own dry voice over her close-up, she says what the page means for her:
- *       "Next episode... one TRUE word ends the curse." BUT he begged her not
+ *       "Next episode... my TRUE answer ends the curse." BUT he begged her not
  *       to: his close-up, horrified, "Don't you DARE."
  *
  * Round 1 had "Next episode... I tell him the TRUTH." / "Somebody STOP me."
@@ -22,9 +22,10 @@
  * Jasper up again after the kneel; close-ups do not show it.
  *
  * It promises without answering: what her truth is stays the question episode
- * three ends on (src/anime/STORY.md, "Not decided yet"). "One TRUE word ends
- * the curse" is her reading of the page read aloud in episode three, not more
- * of the rule. Neither line is a lie told to the other, so nothing rings: hers
+ * three ends on (src/anime/STORY.md, "Not decided yet"). "My TRUE answer ends
+ * the curse" is the page read aloud in episode three, in her words; round 2's
+ * "one TRUE word" was cut by the editor: it told the plain yes-or-no condition
+ * nobody knows yet, and after her false NO it could only mean yes. Neither line is a lie told to the other, so nothing rings: hers
  * is a thought, his a plea. "Next episode", not "next time": the editor found
  * "next time" reads as her thought in the scene, putting the truth off. Her
  * hands start down, as episode three leaves them. No end card (the dark card
@@ -42,9 +43,9 @@ CAST tamsin = Tamsin, schoolgirl
 CAST jasper = Jasper, schoolboy
 
 ## NEXT
-> courtyard | CU tamsin(blush>focus@1.4, idle, left, tremble@1.4) | zoom-in
+> courtyard | CU tamsin(blush>focus@0.9, idle>clutch@0.4, left, tremble@0.9) | zoom-in
 SND: heartbeat
-TAMSIN (thought) [dry; realising]: Next episode... one TRUE word ends the curse.
+TAMSIN (thought) [dry; dreading]: Next episode... my TRUE answer ends the curse.
 
 > courtyard | CU jasper(shock>panic@0.3, pray, tremble@0.3) | punch-in
 JASPER [whispering; desperate]: Don't you DARE.
