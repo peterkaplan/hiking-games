@@ -31,8 +31,12 @@ import { type Mesh as Built, normalsOf, PAINT } from "./mesh";
  *   2. line: ink wherever the figure meets the paper, one piece meets
  *      another, a nearer part crosses a farther one, or the surface folds
  *      sharply (pleats, knuckles); heavier on the side away from the light.
+ *      Edges are found one pixel wide, then grown to the line's width by a
+ *      distance search along rows and then down columns (cheap enough for
+ *      the software GL headless Chromium runs).
  *
- * The result is drawn onto the 2D canvas with `drawImage`.
+ * Only the figure's own rectangle is read back, and drawn onto the 2D canvas
+ * with `drawImage`, filtered down from the finer print.
  */
 
 /** Toward the key light, in figure space: ahead of the figure (screen-right), above it, toward the lens. */
@@ -42,9 +46,9 @@ const DEPTH_SPAN = 8;
 /** Half the house line, in head radii, where the light falls on it. */
 const LINE = 0.016;
 /** Render this many times finer than the canvas and let drawImage filter it down: the antialiasing. */
-const SUPER = 2;
+const SUPER = 1.5;
 /** At most this many pixels printed per figure: past it, print less finely. */
-const BUDGET = 1_200_000;
+const BUDGET = 700_000;
 const MAX_SIDE = 4096;
 
 const CEL_VERT = `
