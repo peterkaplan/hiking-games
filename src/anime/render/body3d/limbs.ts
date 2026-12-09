@@ -82,13 +82,14 @@ export const armMesh = (g: Garments, a: Arm3): Mesh => {
     [elbowAt, r * 0.9],
     [elbowAt + (1 - elbowAt) * 0.55, r * 0.8],
     [0.95, r * 0.76],
-    [1, r * 0.84],
+    // under a cuff band the sleeve runs straight in, so it never shows through the band
+    [1, cuff ? r * 0.74 : r * 0.84],
   ]);
   const radii = ts.map(radius);
   tubeAlong(m, path, radii, g.arm.sleeve[i] as Paint, { sides: 18, capStart: r * 0.9 });
   if (cuff) {
     // a band round the mouth, a hair proud of the sleeve
-    tubeAlong(m, [madd(mouth, fore, -0.27), madd(mouth, fore, -0.12), mouth], [r * 0.81, r * 0.8, r * 0.88], cuff, { sides: 18 });
+    tubeAlong(m, [madd(mouth, fore, -0.27), madd(mouth, fore, -0.12), mouth], [r * 0.86, r * 0.86, r * 0.9], cuff, { sides: 18 });
   }
   const shirtCuff = g.arm.shirtCuff?.[i];
   if (shirtCuff) {

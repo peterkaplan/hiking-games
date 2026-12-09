@@ -16,18 +16,21 @@
  * HOOK        Jasper, panting, demands "Do you like HIM?!" and Tamsin snaps
  *             "Obviously N—", BUT it breaks on the DONG: WHO? She was staring
  *             at his FACE.
- * DOWN        THEREFORE his friends coo, and Jasper, scarlet, jabs a finger
- *             past her: HIM, the guy with the LETTER. THEREFORE Felix, down on the
- *             cobbles behind her, bounces up and waves his letter.
- * TWIST       THEREFORE she has to look and answer, BUT Jasper cannot bear to
- *             hear it: "Not that I CARE what you say—" breaks, and he drops to
- *             his knees in front of everyone: "Say NO! I'm BEGGING!"
- * REVERSAL    THEREFORE she looks at Felix at last: "Oh. Obviously NOT." BUT
+ * DOWN        THEREFORE his friends coo and Jasper throws up his arms at them,
+ *             then dodges her FACE: "Not my FACE! HIM! The guy with the
+ *             LETTER!" THEREFORE Felix, down on the cobbles, bounces up and
+ *             waves his letter.
+ * TWIST       THEREFORE she has to answer, BUT Jasper cannot bear to hear it:
+ *             "Not that I CARE what you say—" breaks, and he drops to his
+ *             knees, hands clasped: "Say NO! I'm BEGGING!"
+ * REVERSAL    THEREFORE she turns round to look at last, and Felix is coming
+ *             at her holding out his letter. She turns back to Jasper: "Oh,
+ *             HIM? Obviously NOT." Felix's face falls, Jasper braces, BUT
  *             nothing rings. The bell hangs still: it is true.
  * CLIFFHANGER THEREFORE Jasper gets up off his knees with a slow grin, since
  *             the face she was staring at was his: "How long have you been
  *             STARING?" BUT she cannot lie to him and will not answer, so she
- *             backs away with both hands over her mouth. How long?
+ *             backs off fast with both hands over her mouth. How long?
  *
  * Writer's notes, for the producer. Episode two's numbers say never open on a
  * callback, and this opens on one, on purpose: the only thing a stranger
@@ -36,15 +39,14 @@
  * the truth at about four seconds, so the strongest gag is first and the first
  * DONG lands inside five seconds. It is Tamsin failing to deny, the gag both
  * flat stretches of the curve were made of, and the crowd's AWWWW echoes it.
- * Felix is explained by nobody: he is on the ground beside his letter and he
- * waves (episode two lost six points to the crowd explaining him), and
+ * Felix is explained by nobody: he is on the ground with his letter in his
+ * hand and he waves (episode two lost six points to the crowd explaining him), and
  * Jasper's "The guy with the LETTER!" is said to make her look, not to brief us.
  * The like spike goes where the likes were: a denial of caring that breaks
  * into caring too much, on Jasper, and on his knees, because "I'd FIGHT him!
- * I'd LOSE!" was the peak. The silence is the series' first lie that does not
- * break: the heartbeat stops and the bell hangs still where two DONGs have
+ * I'd LOSE!" was the peak. The silence is the series' first denial that passes: the heartbeat stops and the bell hangs still where two DONGs have
  * come, with no sound word, because a word would be a noise. It ends on the
- * last picture, her hands over her mouth, and loops into "Do you like HIM?!"
+ * last picture, her hands over her mouth as she backs off, and loops into "Do you like HIM?!"
  * (a quarter of those still watching left on episode two's black card). Cut:
  * a "Hi!" for Felix (the wave says it), a crowd line about the begging (their
  * faces say it), the end card and its NEXT line, her answer to the last
@@ -60,18 +62,17 @@
  * "Obviously N—" breaks because it is a bluff. She answers as if she knew who
  * HIM was, and she did not: since the shove she had been staring at Jasper.
  * The truth it was covering is that she does not know who he means, and why.
- * Asked again once she has looked, "Oh. Obviously NOT." is true, said to him,
+ * Asked again once she has looked, "Oh, HIM? Obviously NOT." is true, said to him,
  * and passes in silence. "How long have you been STARING?" is a question and
- * comes out as usual. Only the two hear a DONG: the crowd stands still through
- * both and reacts only to the truths said aloud. A hand over the mouth holds a
+ * comes out as usual. Only the two hear a DONG: the crowd reacts only to the truths said aloud. A hand over the mouth holds a
  * truth for a breath: hers go on at her DONG and fly off on the truth, and at
  * the end she covers her mouth before any sentence starts and backs away.
  *
  * Who knows what, and how. Everyone in the courtyard hears every line said
- * aloud: that she was staring at his face, that he shoved Felix, that he
+ * aloud: that she was staring at his face, that HIM is the guy with the letter, that he
  * begged on his knees for her to say no, and her "Obviously NOT". Nobody but
- * the two hears a DONG. Tamsin learns who HIM is when Jasper points and she
- * turns to look. Jasper learns from the silence that her no is true, and from
+ * the two hears a DONG. Tamsin learns who HIM is when she turns round to look
+ * while Jasper begs. Jasper learns from the silence that her no is true, and from
  * her truth that she was looking at him. Felix knows nothing of the binding.
  *
  * Things in hands. Felix's letter, which he dropped when he was shoved: he is
@@ -79,22 +80,23 @@
  *
  * Staging. One set. Screen direction as in the series: Jasper on the left
  * looking right, Tamsin on the right looking left, her singles `left`, his
- * friends the crowd behind him. Jasper shoved Felix off the right edge in
- * episode two, so Felix is down on her side, behind her back, facing them
- * (`left`): that is why she never looked at him. Jasper points alone in his
- * frame, off to the right into the open side of it, and the cut goes to Felix
- * there (in a two-shot his finger landed on her, and it read as pointing at
- * her). In the silence she turns round to look and turns back to answer him.
- * He drops to his knees (`kneel`) and stays down, braced, until the silence,
- * then gets up grinning. The silence is the belfry with nobody in it, the
- * bell still, punched in as if for a swing that does not come. No end card:
- * the last shot is the two-shot of him nodding, waiting, and her backing off
- * (he does not come on: an `advance` or a `loom` walked him into her).
+ * friends the crowd behind him. Felix is on her side, behind her back, facing
+ * them (`left`): that is why she never looked at him. Jasper points alone in
+ * his frame, off to the right into the open side of it, and the cut goes to
+ * Felix there. He drops to his knees with his hands clasped (`beg`) and stays
+ * down, braced, until the silence, then gets up grinning. At the end of the
+ * begging wide she turns to look (`turn`), the cut goes to what she sees,
+ * Felix coming at her with his letter held out, and the next wide has her
+ * turned back to Jasper, Felix behind her taking the no. The silence is the
+ * belfry with nobody in it, the bell still, punched in as if for a swing that
+ * does not come. No end card: the last shot is a wide of him nodding,
+ * waiting, and her backing off, so both of her hands over her mouth are in
+ * the frame the clip loops from (a medium two-shot ran her out of it).
  *
- * Timing. Seconds written with `@` on shots 3, 5, 7, 8, 9 and 11 were set
- * against the unrecorded lines; a shot grows to hold a recorded line, so they
- * want one more look once takes exist. The look at Felix in shot 9 should
- * fall on "Oh." and the turn back before "Obviously NOT."
+ * Timing. Seconds written with `@` on shots 4, 6, 8, 9, 11 and 13 were set
+ * against unrecorded lines; a shot grows to hold a recorded line, so they
+ * want one more look once takes exist. In shot 11 Jasper's brace and Felix's
+ * face falling should land after "Obviously NOT.", not on it.
  */
 export const BELL_EP03 = `TITLE: The Bell Heard It
 EPISODE: 3
@@ -121,11 +123,11 @@ SFX: DONG
 TAMSIN [blurting; mortified | Obviously n— WHO? I was staring at your FACE!]: —WHO? I was staring at your FACE!
 
 ## DOWN
-> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, idle, hop@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c)
+> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3>grit@1.6, idle>raise@1.6, hop@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c) | punch-in@1.2
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
-> courtyard | MS jasper(blush>grit@0.2, idle>point@0.25, lunge@0.25) | shake@0.25
-JASPER [flustered; too loud]: Not ME! HIM! The guy with the LETTER!
+> courtyard | MS jasper(grit, raise@0>point@0.25, lunge@0.25) | shake@0.25
+JASPER [flustered; too loud]: Not my FACE! HIM! The guy with the LETTER!
 
 > courtyard | MS felix(out>smile@0.3, kneel>show@0.3, letter, left, hop@0.35) | 0.9
 
@@ -135,13 +137,13 @@ JASPER [breezy; too casual]: Not that I CARE what you say—
 SND: bell
 SFX: DONG
 
-> courtyard | WS crowd(smirk>shock@0.2>happy@1.0) + jasper(panic>cry@0.15, muffle@0>kneel@0.15, @l) + tamsin(smirk>shock@0.25, hips, recoil@0.25, @c) + felix(smile, show, letter, left, @r, far) | shake@0.15
+> courtyard | WS crowd(smirk>shock@0.2>happy@1.0) + jasper(panic>cry@0.15, muffle@0>beg@0.15, @l) + tamsin(smirk>shock@0.25, hips, left, recoil@0.25, turn@1.3, @c) + felix(smile, show, letter, left, @r, far) | shake@0.15
 JASPER [wailing; desperate | Not that I care what you say— Say NO! I'm BEGGING!]: —Say NO! I'm BEGGING!
 
 ## REVERSAL
-> courtyard | MS felix(smile, show, letter, left, hop@0.1) | 0.8
+> courtyard | MS felix(smile>blush@0.2, show@0>proffer@0.25, letter, left, approach) | 0.9
 
-> courtyard | WS jasper(cry>grit@0.1>out@1.4, kneel@0>kneel, tremble, cower@1.4, @l) + tamsin(shock>cold@0.2>out@1.4, hips>shield@1.4, cower@1.4, @r) | 2.0
+> courtyard | WS crowd(smirk) + jasper(cry>grit@0.1>out@1.9, beg@0>beg, tremble, cower@1.9, @l) + tamsin(shock>cold@0.2, hips, left, @c) + felix(blush>shock@1.6, proffer, letter, left, @r, far) | 2.6
 SND: heartbeat
 TAMSIN [flat; unimpressed]: Oh, HIM? Obviously NOT.
 
@@ -149,8 +151,8 @@ TAMSIN [flat; unimpressed]: Oh, HIM? Obviously NOT.
 SND: quiet
 
 ## CLIFFHANGER
-> courtyard | MS jasper(out>shock@0.15>smirk@0.6, kneel@0>hips@0.35, loom@1.3) | punch-in@1.3
+> courtyard | MS jasper(out>shock@0.15>smirk@0.6, beg@0>hips@0.35, loom@1.3) | punch-in@1.3
 JASPER [slow grin]: How long have you been STARING?
 
-> courtyard | MS jasper(smirk, hips, nod@0.5) + tamsin(cold>blush@0.4, hips>muffle@0.2, left, back@0.5, run) | 1.6
+> courtyard | WS jasper(smirk, hips, nod@0.5, @l) + tamsin(cold>blush@0.4, hips>muffle@0.2, left, back@0.5, run, @c) | 1.6
 `;

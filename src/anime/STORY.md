@@ -71,7 +71,7 @@ A school romance at an old academy: light, funny, the least dark thing we make. 
   - No black end card: end on the last image, so the clip loops.
   - Treat a cold reader's "I'd swipe here" as a defect, like a confusion.
 - A cliffhanger rests on what a stranger has been shown: that a DONG means a lie. Endings built on the bell half-ringing at Felix's half confession ("Does HALF a confession COUNT?!", "Is FELIX my BOYFRIEND now?!", "Did the bell say MAYBE?!") lost every first-time reader of episode two.
-- A truth said between the two passes in silence. When a turn rests on one passing (episode three's "Oh. Obviously NOT."), show the silence: the belfry with nobody in it and the bell hanging still, no sound word over it, about a second, after someone braced for a DONG. A sound word there would be a noise.
+- A truth said between the two passes in silence. When a turn rests on one passing (episode three's "Oh, HIM? Obviously NOT."), show the silence: the belfry with nobody in it and the bell hanging still, no sound word over it, about a second, after someone braced for a DONG. A sound word there would be a noise.
 - A viewer said of the funeral episode: "Too much reading, I have to look at the screen too much." This series can be followed with eyes shut. Tamsin narrates in her own voice (`TAMSIN (thought)` lines), and her narration and the dialogue carry every turn of the plot.
 - Nothing the story needs is only on the screen. At most two cards (`TAG:`, `SYSTEM:`) in an episode besides the pinned hookline and the end card, and whatever any of them says is also said aloud: the end card's question is a line from the episode. No text threads. A sound word sits on a sound: DONG on the toll, DING on the chime.
 - The narration is Tamsin, dry about herself: sometimes telling it afterwards, sometimes the thought as she has it. It may say what she has just done or has just been shown. In this series it may also say what she has worked out, because a listener cannot see her face work it out, but only a deduction that follows its evidence, seen and heard in an earlier shot; that is about the bell's rule or her own next move, never about another person's heart; that causes what she does next; and that is said once. It never runs ahead of the picture and never knows what she could not know.
@@ -103,7 +103,7 @@ What is true, whatever any character believes:
 - Tamsin doodles Jasper's face in the margins of her notes, in colour (out in episode two). It follows from her liking his face; it is not love, and she still believes she hates him.
 - Jasper would fight any boy who confessed to her there, and knows he would lose (out in episode two).
 - Tamsin has been staring at Jasper's face. After the shove she never looked at the boy he shoved, so she could not say who "HIM" was (out in episode three). How long she has been staring is the question episode three ends on.
-- Tamsin does not like Felix: her "Oh. Obviously NOT.", said to Jasper, passes in silence (episode three).
+- Tamsin does not like Felix: her "Oh, HIM? Obviously NOT.", said to Jasper, passes in silence (episode three).
 - Jasper begged her on his knees, in front of everyone, to say no: "Not that I CARE what you say—" broke into "Say NO! I'm BEGGING!" (episode three). The whole courtyard saw it and heard it, Felix included.
 - Felix: the boy the friends picked to send, the one the whole year looks at, so that she would believe it. Not one of Jasper's friends. Fair-haired (look `heartthrob`, the schoolboy recoloured), voiced by Harry. When Jasper took the dare, nobody called Felix off: he turns up late in episode two with a letter and starts to say it. Whether he means it is not decided.
 
@@ -124,8 +124,8 @@ Who knows what in episode two:
 
 Who knows what in episode three:
 
-- Everyone in the courtyard hears every line said aloud: that she was staring at his face, that "HIM" is the guy he shoved, his "Not that I CARE" and his begging, her "Oh. Obviously NOT." and his question. Nobody but the two hears a DONG, and nobody else knows that the silence after her answer means it was true.
-- Tamsin learns who "HIM" is when Jasper points and she turns round to look.
+- Everyone in the courtyard hears every line said aloud: that she was staring at his face, that "HIM" is the guy with the letter, his "Not that I CARE" and his begging, her "Oh, HIM? Obviously NOT." (Felix included) and his question. Nobody but the two hears a DONG, and nobody else knows that the silence after her answer means it was true.
+- Tamsin learns who "HIM" is when Jasper begs and she turns round to look: Felix is coming toward her holding out his letter.
 - Jasper learns from the silence that her no is true, and from her truth that she was staring at him; so he asks how long.
 - Felix knows nothing of the binding. He has heard himself turned down.
 
@@ -133,7 +133,7 @@ Screen direction: Jasper on the left looking right, Tamsin on the right looking 
 
 Not decided yet:
 
-- How long Tamsin has been staring at Jasper's face: the question episode three ends on, with her backing away, both hands over her mouth. She has not answered.
+- How long Tamsin has been staring at Jasper's face: the question episode three ends on, with her backing off fast, both hands over her mouth. She has not answered.
 - Whether half a confession counts: not raised on screen in episodes two or three, still open.
 - Whether Felix means it.
 - How a binding ends. The writer's proposal: when the confession is answered with the truth, under the tower. Tamsin cannot say no, because it would be a lie, and will not say yes.
