@@ -20,6 +20,11 @@
  *   CURSED us. Now we can't LIE". She takes the page in a two-shot, the crowd
  *   stays through the middle, he goes down on his knees on screen, and the
  *   last shot has her fight her own hands ("MMPH!", drawn, not voiced).
+ * - Round eleven: the eight seconds of captions before anything happened were
+ *   where every reader would swipe, so the rule line moved to just before her
+ *   boast, over his begging face: she tells herself it is not love, then her
+ *   "no" rings a lie. Her hands slip and she gets out "I—" (a new take): the
+ *   truth is half out when it cuts.
  * - His slip is "—How to break OUR curse! I hid it from YOU!" and
  *   his plea "—DON'T answer! I LIKE being stuck with YOU!": "stuck" was the one
  *   word every round of readers could not decode.
@@ -186,9 +191,6 @@ CAST jasper = Jasper, schoolboy
 TAG: Jasper
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
 
-> courtyard | WS jasper(panic>smirk@1.2, text@0>clutch@0.3, page, back@0.4, @l) + tamsin(glare, idle>hips@1.0, advance@0.6, left, @r) + crowd(talk) | follow
-TAMSIN (thought) [slow; dawning]: It's not LOVE. We just can't LIE to each other. @4.47~03760004898hi62556787hg9985332320000000000f7359e200000545788537787898959i983
-
 ## DOWN
 > courtyard | CU tamsin(glare, hips>point@0.1, left, loom@0.2) | snap-zoom
 TAMSIN [suspicious]: What's THAT?
@@ -204,10 +206,10 @@ SFX: DONG
 JASPER [blurting; panicked]: —How to break OUR curse! I hid it from YOU!
 
 ## TWIST
-> courtyard | MS jasper(panic>smirk@0.15, clutch, page, cower@0.1, back@0.1) + tamsin(angry, point@0>proffer@0.1, loom@0.1) + crowd(shock) | 1.1
+> courtyard | MS jasper(panic, clutch, page, cower@0.1, back@0.1) + tamsin(angry, point@0>proffer@0.1, loom@0.1) + crowd(shock) | 1.1
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
-> courtyard | MS jasper(smirk>panic@1.6, clutch>reach@2.1, loses-page@1.6, stagger@1.9) + tamsin(angry>smirk@2.0, idle>grab@1.4>show@1.9, takes-page@1.6, loom@0.2, hop@1.6) + crowd(shock) | shake@1.6 | 2.9
+> courtyard | MS jasper(smirk>panic@1.6, clutch>reach@2.1, loses-page@1.6, stagger@1.9) + tamsin(angry>smirk@2.0, idle>reach@1.4>show@1.9, takes-page@1.6, loom@0.2, hop@1.6) + crowd(shock) | shake@1.6 | 2.9
 TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
 SND: shove +1.6
 
@@ -234,14 +236,18 @@ SND: thump +0.6
 > courtyard | MS tamsin(shock>blush@0.3>cold@2.2, clutch, page, left, cower@0.3, loom@2.2) + crowd(love>happy@1.2)
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
-## CLIFFHANGER
-> courtyard | WS crowd(happy) + jasper(cry>panic@1.3, beg@0>beg, tremble, near, @l) + tamsin(blush>cold@0.2>smirk@0.7, clutch@0>show@0.9, page, loom@1.1, near, @r)
+## BOAST
+> courtyard | CU jasper(cry>love@2.4>panic@4.2, beg@0>pray@0.3, tremble, hop@4.2)
 SND: heartbeat
+TAMSIN (thought) [slow; dawning]: It's not LOVE. We just can't LIE to each other. @4.47~03760004898hi62556787hg9985332320000000000f7359e200000545788537787898959i983
+
+> courtyard | WS crowd(happy>focus@0.4) + jasper(panic, beg@0>beg, tremble, near, @l) + tamsin(cold>smirk@0.7, hips@0>show@0.6, page, loom@0.8, near, @r)
 TAMSIN [icy; proud]: Watch me turn him DOWN.
 
 > courtyard | CU tamsin(smirk>cold@0.2, show@0>clutch@0.2, page, left, loom@0.3) | 1.8
 TAMSIN [triumphant]: My answer is NO—
 
+## CLIFFHANGER
 > courtyard | | toll, shake | 0.6
 SND: bell
 SFX: DONG
@@ -250,6 +256,9 @@ SFX: DONG
 
 > courtyard | CU jasper(shock>love@0.5, pray@0>pray, tremble) | 1.8
 
-> courtyard | CU tamsin(panic>blush@0.6, muffle@0>muffle, left, struggle) | zoom-in | 2.0
+> courtyard | CU tamsin(panic>blush@0.6>shock@1.5, muffle@0>muffle>idle@1.5, left, struggle) | zoom-in | 2.0
 SFX: MMPH!
+
+> courtyard | CU tamsin(shock>blush@0.4, idle, left, tremble) | punch-in
+TAMSIN [blurting; breathless]: I—
 `;
