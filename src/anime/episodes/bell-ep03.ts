@@ -97,7 +97,7 @@
  *
  * Timing. Seconds written with `@` on shots 4, 6, 8, 9, 11 and 14 were set
  * against unrecorded lines; a shot grows to hold a recorded line, so they
- * want one more look once takes exist. In shot 6 the blush lands on
+ * want one more look once takes exist. In shot 6 the panic lands on
  * "LETTER!". In shot 11 Felix's face falls on "NOT." and Jasper's brace
  * lands after it; shot 12 is Felix's letter dropping, in close.
  * Jasper's anger mark (`grit`) is kept to the opening demand: readers took it
@@ -125,32 +125,32 @@ SND: bell
 SFX: DONG
 
 > courtyard | CU tamsin(panic>shock@0.15>blush@1.7, muffle@0>clutch@0.15, left, tremble) | snap-zoom@0.15, shake@0.15
-TAMSIN [blurting; mortified | Obviously n— I don't know WHO! I was staring at your FACE!]: —I don't know WHO! I was staring at your FACE!
+TAMSIN [blurting; mortified | Obviously n— I don't know WHO! I was staring at your FACE!]: —I don't know WHO! I was staring at your FACE! @3.29~666687499h530ei998gfhi20000000675800000689865734fc000077896430000
 
 ## DOWN
 > courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, idle>hips@1.6, stagger@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c) | punch-in@1.2
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
-> courtyard | MS jasper(blush>panic@2.2, hips@0>point@0.25, lunge@0.25, tremble) | shake@0.25
-JASPER [flustered; too loud]: Not my FACE! HIM! The guy with the LETTER!
+> courtyard | MS jasper(blush>panic@3.0, hips@0>point@0.25, lunge@0.25, tremble) | shake@0.25
+JASPER [flustered; too loud]: Not my FACE! HIM! The guy with the LETTER! @3.40~047if05960000299778740000000008989000000000006639h846077499998740000
 
 > courtyard | MS felix(out>smile@0.3, kneel>show@0.3, letter, left, hop@0.35) | 0.9
 
 ## TWIST
 > courtyard | MS jasper(grit>smirk@0.3>panic@2.16, hips@0>muffle@2.2, hop@2.16) + tamsin(blush>cold@0.3>smirk@2.2, pray@0>hips@0.3, nod@2.25) | shake@2.16
-JASPER [breezy; too casual]: Not that I CARE what you say—
+JASPER [breezy; too casual]: Not that I CARE what you say— @1.78~0455i83097980309786f333b03444442000
 SND: bell
 SFX: DONG
 
 > courtyard | WS crowd(smirk>shock@0.2>happy@1.0) + jasper(panic>cry@0.15, muffle@0>beg@0.15, @l) + tamsin(smirk>shock@0.25, hips, left, recoil@0.25, turn@1.3, @c) + felix(smile, show, letter, left, @r, far) | shake@0.15
-JASPER [wailing; desperate | Not that I care what you say— Say NO! I'm BEGGING!]: —Say NO! I'm BEGGING!
+JASPER [wailing; desperate | Not that I care what you say— Say NO! I'm BEGGING!]: —Say NO! I'm BEGGING! @2.14~08967333699998fge0003843000000940776400000
 
 ## REVERSAL
 > courtyard | MS felix(smile, show@0>proffer@0.25, letter, left, approach) | 0.9
 
-> courtyard | WS crowd(smirk) + jasper(cry>panic@0.1>out@1.9, beg@0>beg, tremble, cower@1.9, @l) + tamsin(shock>cold@0.2, hips, left, @c) + felix(smile>shock@1.6, proffer, letter, left, @r) | 2.6
+> courtyard | WS crowd(smirk) + jasper(cry>panic@0.1>out@2.9, beg@0>beg, tremble, cower@2.9, @l) + tamsin(shock>cold@0.2, hips, left, @c) + felix(smile>shock@2.4, proffer, letter, left, @r) | 3.4
 SND: heartbeat
-TAMSIN [flat; unimpressed]: Oh, HIM? Obviously NOT.
+TAMSIN [flat; unimpressed]: Oh, HIM? Obviously NOT. @2.56~39ii4420023799700020000002de043ff0046765457ecc30000
 
 > courtyard | MS felix(shock, proffer@0>clutch@0.15, drops-letter@0.15, left, tremble) | 0.8
 
@@ -160,7 +160,7 @@ SFX: . . .
 
 ## CLIFFHANGER
 > courtyard | MS jasper(out>shock@0.15>smirk@0.6, beg@0>hips@0.35, loom@1.3) | punch-in@1.3
-JASPER [slow grin]: How long have you been STARING?
+JASPER [slow grin]: How long have you been STARING? @2.53~0322223iii877f76796589f5998860000005455565443340000
 
 > courtyard | CU tamsin(cold>blush@0.3>panic@0.9, hips@0>muffle@0.2, left, tremble) | 1.6
 `;
