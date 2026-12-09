@@ -43,6 +43,10 @@
  *   the truth forces them off on "I—". The kneel happens in about 0.2 s,
  *   between the strips' frames; a tighter frame hid his face behind the
  *   balloon, so it stays wide.
+ * - Round sixteen: her name card moves to her own "What's THAT?" (on her
+ *   opening thought it landed beside him); the wordless wide of the drop is
+ *   cut and she drops the page out of her own close-up; his slip ends "I
+ *   wasn't going to TELL you!", which a page in plain sight does not contradict.
  * - His slip is "—How to break OUR curse! I hid it from YOU!" and
  *   his plea "—DON'T answer! I LIKE being stuck with YOU!": "stuck" was the one
  *   word every round of readers could not decode.
@@ -206,11 +210,11 @@ CAST jasper = Jasper, schoolboy
 
 ## HOOK
 > courtyard | MS jasper(smirk>panic@2.6, clutch, page, enter-l, hop@2.6) + tamsin(cold>glare@2.2, idle, loom@2.2) + crowd(talk) | zoom-in
-TAG: Tamsin
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
 
 ## DOWN
 > courtyard | CU tamsin(glare, hips>point@0.1, left, loom@0.2) | snap-zoom
+TAG: Tamsin
 TAMSIN [suspicious]: What's THAT?
 
 > courtyard | CU jasper(smirk>shock@1.15, clutch, page, tremble@1.15)
@@ -222,7 +226,7 @@ SND: bell
 SFX: DONG
 
 > courtyard | CU jasper(shock>panic@0.15, hush@0>clutch@0.2, page, hop@0.15, cower@2.4, tremble@2.4) | snap-zoom@0.15, shake@0.15
-JASPER [blurting; panicked]: —How to break OUR curse! I hid it from YOU!
+JASPER [blurting; panicked]: —How to break OUR curse! I wasn't going to TELL you!
 
 ## TWIST
 > courtyard | MS jasper(smirk>panic@1.6, clutch>reach@2.1, loses-page@1.6, stagger@1.9) + tamsin(angry>smirk@2.0, idle>collar@1.4>show@1.9, takes-page@1.6, loom@0.2, hop@1.6) + crowd(shock) | shake@1.6 | 2.9
@@ -262,13 +266,11 @@ TAMSIN [triumphant]: My answer is NO—
 SND: bell
 SFX: DONG
 
-> courtyard | WS crowd(shock) + jasper(panic>shock@0.1, beg@0>beg, hop@0.1, near, @l) + tamsin(cold>shock@0.05>panic@0.5, clutch@0>muffle@0.1, drops-page@0.1, hop@0.1, near, @r) | shake | 1.4
-
-> courtyard | CU tamsin(panic>blush@0.6, muffle@0>muffle, left, struggle) | zoom-in | 2.0
+> courtyard | CU tamsin(cold>shock@0.05>panic@0.4>blush@1.0, clutch@0>muffle@0.1, drops-page@0.1, left, hop@0.1, struggle@0.4) | zoom-in | 2.0
 SFX: MMPH!
 
 > courtyard | CU jasper(shock>love@0.5, pray@0>pray, tremble) | 1.2
 
-> courtyard | CU tamsin(shock>blush@0.4, muffle@0>idle@0.1, left, recoil@0.1, tremble@0.3) | punch-in
+> courtyard | CU tamsin(shock>blush@0.4, muffle@0>idle@0.1, left, hop@0.1, tremble@0.3) | punch-in
 TAMSIN [blurting; breathless]: I—
 `;
