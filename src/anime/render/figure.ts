@@ -1520,7 +1520,7 @@ const joinedHands = (ctx: Ctx2D, look: Look, sk: Skeleton, pose: string): (() =>
 };
 
 /**
- * The modelled body (BODY=3d). Its hands are the drawn ones: each is printed
+ * The modelled body (the default; BODY=2d for the drawn one). Its hands are the drawn ones: each is printed
  * on a card at its place in depth, coming out of the sleeve, and hands that
  * meet are drawn as one shape over the modelled arms, as in the drawn body.
  */

@@ -26,7 +26,7 @@ let canvas: HTMLCanvasElement | null = null;
 const api: RenderApi = {
   init: async (script, width, height, name, body) => {
     await loadFonts();
-    setBodyMode(body ?? "2d");
+    setBodyMode(body);
     episode = parseScript(script ?? EPISODES[name ?? "ep01"] ?? "");
     canvas = document.createElement("canvas");
     canvas.width = width;

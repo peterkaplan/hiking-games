@@ -104,7 +104,29 @@ export const poseOf = (sk: Skeleton, o: PoseOpts): Pose3 => {
       late: arm.hand.y < b.shoulderY + 0.2,
     };
   };
+  const kneelOf = (side: number): Leg3 => {
+    // on both knees: the thigh comes down a little forward to a knee on the floor and the
+    // shin lies back along the floor behind it, the shoe pointing back; the figure is
+    // clipped at the floor (character.ts), so the knees rest on it
+    const ground = b.floorY - sk.drop;
+    const shin = b.floorY - 0.46 - ((b.hipY + b.floorY) / 2 - 0.2);
+    const hip = P(side * b.hipW * 0.46, b.hipY - 0.2, -0.02);
+    const knee = P(side * b.hipW * 0.56, ground - 0.42, 0.75);
+    const ankle = P(side * b.hipW * 0.64, ground - 0.46, 0.75 - shin * 0.92);
+    const back = yawed([side * 0.12, 0, -1], yaw);
+    return {
+      side,
+      hip: yawed(hip, yaw),
+      knee: yawed(knee, yaw),
+      ankle: yawed(ankle, yaw),
+      foot: norm([back[0], -0.02, back[2]]),
+      lift: 0,
+    };
+  };
   const legOf = (side: number): Leg3 => {
+    if (sk.drop > 2) {
+      return kneelOf(side);
+    }
     const walking = sk.stride !== undefined;
     const phase = (sk.stride ?? 0) + (side > 0 ? Math.PI : 0);
     const reach = walking ? Math.sin(phase) * 0.8 : 0;

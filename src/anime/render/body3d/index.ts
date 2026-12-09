@@ -9,7 +9,7 @@ import { type Garments, garmentsFor, MODELLED } from "./outfit";
 import { poseOf } from "./pose";
 
 /**
- * The modelled body (`BODY=3d`): a 3D body and clothes posed from the rig and
+ * The modelled body (the default; `BODY=2d` draws the old one): a 3D body and clothes posed from the rig and
  * printed into the 2D picture in the cel look, between the back of the head
  * and the face, exactly where the drawn body would have been.
  *

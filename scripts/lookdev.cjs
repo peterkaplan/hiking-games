@@ -17,8 +17,8 @@ const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "..");
 // which script: `EPISODE=ep01-short npm run ...`; anything but ep01 writes into out/<name>/
 const NAME = process.env.EPISODE || "ep01";
-// which body: `BODY=3d npm run ...` prints the modelled body (src/anime/render/body3d); the drawn one is the default
-const BODY = process.env.BODY || "2d";
+// which body: the modelled one (src/anime/render/body3d) is the default; `BODY=2d npm run ...` prints the old drawn body
+const BODY = process.env.BODY || "3d";
 const DIR = NAME === "ep01" ? path.join(root, "out") : path.join(root, "out", NAME);
 const REFS = path.join(root, "out", "refs");
 const OUT = path.join(DIR, "lookdev");

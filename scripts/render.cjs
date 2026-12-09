@@ -21,8 +21,8 @@ const root = path.resolve(__dirname, "..");
 
 // which script: `EPISODE=ep01-short npm run render` (names are listed in src/anime/episodes/index.ts)
 const NAME = process.env.EPISODE || "ep01";
-// which body: `BODY=3d npm run render` prints the modelled body (src/anime/render/body3d); the drawn one is the default
-const BODY = process.env.BODY || "2d";
+// which body: the modelled one (src/anime/render/body3d) is the default; `BODY=2d npm run ...` prints the old drawn body
+const BODY = process.env.BODY || "3d";
 
 const parseArgs = (argv) => {
   const args = { fps: 30, scale: 1, mode: "final", from: 0, to: null, script: null, out: null, workers: Math.max(1, Math.min(4, os.cpus().length)) };

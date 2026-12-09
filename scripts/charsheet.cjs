@@ -6,7 +6,7 @@
  *   npm run charsheet                              the cast of the default episode looks
  *   npm run charsheet -- --looks=saintess,knight   chosen looks (names in looks.ts)
  *   npm run charsheet -- --poses=idle,point,pray   chosen poses (names in vocab.ts)
- *   BODY=3d npm run charsheet                      the modelled body (src/anime/render/body3d)
+ *   BODY=2d npm run charsheet                      the old drawn body, for comparison (the modelled one is the default)
  *
  * Writes out/charsheet.png (full figures) and out/charsheet-bust.png.
  */
@@ -22,8 +22,8 @@ const arg = (name, fallback) => {
 };
 const LOOKS = arg("looks", "saintess,knight,priest,nurse").split(",");
 const POSES = arg("poses", "idle,point,pray,raise,strike,hips").split(",");
-// which body: `BODY=3d npm run charsheet`; the drawn 2D body is the default
-const BODY = process.env.BODY || "2d";
+// which body: the modelled one (src/anime/render/body3d) is the default; `BODY=2d npm run charsheet` draws the old 2D body
+const BODY = process.env.BODY || "3d";
 
 const PAGE = `
 import { EXPRESSIONS, POSES } from "./src/anime/engine/vocab";
