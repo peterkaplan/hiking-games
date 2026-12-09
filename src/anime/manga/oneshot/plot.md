@@ -69,8 +69,8 @@ One box per scene. The STAFF WANTED – NIGHTS sign is in the shop window in eve
 **8. Tea at the kerb** (pp. 14–15)
 - Place: outside Hello Mart at 04:00 on Wednesday. She stands on the pavement and he leans on the truck in the road, with the kerb between them.
 - Present: Hamada, Kyoko; a text from the Goddess.
-- What happens: she brings two hot teas. "Two nights you've been out here." She asks why it's her; did she ask to go? "Everyone on the list asked. It's on the bottom half." "What does mine say?" "The bottom half isn't the driver's business." She asks what happens if he misses, and he shows her his phone. Head Office: "Miss Friday and the truck comes for YOU at midnight ✨ It always finds its driver! Anyone in the way counts too 💕" "So look at it." "It comes from wherever you aren't looking." "Then look everywhere." "Nobody can." She glances up the empty road and down it. "I do." Then: "If it's so nice over there, why haven't you gone?" He touches his jaw and doesn't answer. "You chew on the left," she says, and he doesn't answer that either. She says she won't tell him his job is wrong: "What people do isn't my business. I just say welcome." She says she isn't going anywhere, that she likes it here, and he asks his first question of the book: "...What's good about it?" She tells him about the 31st floor and the lift, and then counts on her fingers: "Gum Taxi. One Beer. Exam Girl. The cat. Mr Salmon." "Who's Mr Salmon?" Pull: she just looks at him.
-- End state: she knows the wish is on the bottom half, the midnight rule, and his stake. He knows her past, and that he has been seen. The rule that looking saves you has been said aloud, and so has her "not my business".
+- What happens: seven spoken lines and four silent panels. (1, silent) She holds a hot tea out across the kerb, and he takes it. (2) "Did I ask to go?" He taps the folded-under bottom half of her order. "They all said it out loud. Nobody answered." (3, silent) She holds out her hand for his phone, and he gives it to her: the p. 9 text. (4) She glances up the empty road and down it. "I do." (5) "If it's so nice over there, why haven't you gone?" (6, silent) He touches his jaw. (7) She looks away. "What people do isn't my business." (8) His first question of the book: "...What's good about it? Here." (9, silent) Her answer begins as a memory: a younger Kyoko in a suit, sitting on the floor of an open lift, the 31st-floor sign above her, people stepping round her. (10) Back at the kerb she counts on her fingers: "Gum Taxi. One Beer. Exam Girl. The cat." Last panel, at the foot of p. 15: "...Mr Salmon."
+- End state: both of them know the wish is on the bottom half and that it was said aloud and not answered. She knows his stake. He has seen a little of her past, and he knows he has been seen. Her "not my business" has been said aloud.
 
 **9. Tanabe-san** (p. 16)
 - Place: the cab; then Hello Mart, Register 1, at 02:14 on Thursday.
@@ -103,59 +103,87 @@ One box per scene. The STAFF WANTED – NIGHTS sign is in the shop window in eve
 - End state: her wish has been answered, five days late. She knows something is wrong.
 
 **14. The back of his head** (p. 23)
-- Place: the road outside Hello Mart, seen through the shop glass, at 23:58.
+- Place: her crossing, seen through the shop glass, at 23:58 (see the overhead plan below).
 - Present: Kyoko, Hamada.
-- What happens: she watches from behind the counter. He walks into the middle of the road and stands facing the shop, its lit window and her, with his back to the dark street; his truck sits unlit fifty metres behind him. His thought, the only thought caption in the book: "Somewhere it doesn't hurt." He thinks it and does not say it aloud. The clock reads 23:59. His hand goes to his jaw, the pose she held at 02:14 on Monday. Pull: 00:00, and behind him two headlights snap on.
-- End state: he has chosen to go. She is behind the glass, where she always is.
+- What happens: she watches from behind the counter. He walks to the middle of the crossing and stands facing north, towards the shop, its lit window and her. His truck sits unlit fifty metres down the side street directly behind him. He does not turn round; the p. 9 text has told the reader that it would only come round behind him again. His thought, the only thought caption in the book: "Somewhere it doesn't hurt." He thinks it and does not say it aloud. The clock reads 23:59. His hand goes to his jaw, the pose she held at 02:14 on Monday. Pull: 00:00, and behind him two headlights snap on.
+- End state: he has chosen to go and to look at her window until it happens. She is behind the glass, where she always is.
 
 **15. Midnight** (pp. 24–25)
-- Place: the road and the kerb.
+- Place: the shop, then the crossing.
 - Present: Kyoko, Hamada, and the truck with nobody in it.
-- What happens: top of p. 24: the empty cab, the wheel turning by itself, the engine catching. The truck rolls. Its lights throw his long shadow across the road and onto the shop window, over her. She is holding his onigiri. She runs, and the door goes PIN-PON. At the kerb she looks right, into the light, then left, at him, and steps off. She reaches him and takes his face in both hands, which puts her own back to the truck. "Hamada-san." (She read the patch on Monday; this is the first time she has said it.) "Go back, Tanabe-san." "Look at it." He looks at her. Pull: her hands turn his face, and both of them turn into the light.
-- End state: she has stepped in, and for a moment she was the one not looking.
+- What happens: top of p. 24: the empty cab, the wheel turning by itself, the engine catching. The truck rolls up the side street towards his back. Its lights throw his long shadow north across the road and onto the shop window, over her. He shuts his eyes. She is holding his onigiri. She looks at the shadow on her, and at his back, and she runs. The door goes PIN-PON, lettered exactly as on p. 4 but filling the panel: the sound that buried her wish now announces her coming out. P. 25: she comes straight down the crossing and stops face to face with him, facing south, so close she takes hold of his lapels. Over his right shoulder she sees the lights coming up the side street. Then they go dark there, and her own shadow falls across his face. The light has come round behind her, out of the shop's glow, from the one way she isn't looking, and his eyes are shut. If she turns, it will be behind him again. "Hamada-san." (She read the patch on Monday; this is the first time she has said it.) "Go back, Tanabe-san. ...It's not your business." She doesn't let go. "Watch my back." Pull: close on his shut eyes, with her shadow across them.
+- End state: she has walked into his choice and asked him for help, and if he keeps his eyes shut it will take her too. Her "I do" (p. 14) has failed: alone, she can't watch every way.
 
 **16. Both ways** (pp. 26–27, double-page spread)
-- Place: the middle of the road.
+- Place: the middle of the crossing.
 - Present: Kyoko, Hamada.
-- What happens: the light pours through them both. Their eyes are open and her hands are on his face. The shop window glows behind them, and the bag with the onigiri swings from her wrist. No words and no sound effect.
-- End state: neither of them is taken.
+- What happens: they stand face to face, her hands gripping his lapels. She looks south over his right shoulder, down the dark side street where it came from, in case it comes round again. His eyes are open, and he looks north over her left shoulder into the white light pouring at her back out of the shop's glow. Every way in is watched, and the light passes through them both. The bag with the onigiri swings from her wrist. No words and no sound effect.
+- End state: neither of them is taken. Two people have looked both ways for each other, which is what "I do" could not do alone.
 
 **17. After** (p. 28)
 - Place: the road at 00:01.
 - Present: Kyoko, Hamada.
-- What happens: top of p. 28: the empty road. The truck is gone and the two of them are still standing there. A silent panel. Slowly she lets go. "...Sorry for the trouble." He says it looking at her, and means it. "...Mm."
-- End state: he is still here, he has looked, and she has stepped in. Friday is over.
+- What happens: top of p. 28: the empty crossing. The truck is gone and the two of them are still standing there. A silent panel. Slowly she lets go of his lapels. "...Sorry for the trouble." He says it looking at her, and means it. "...Mm."
+- End state: he is still here, he has looked, and she has made his choice her business. Friday is over. Pages 28 and 29 face each other, and the whole spread is quiet.
 
-**18. Retired** (p. 29)
-- Place: the kerb outside Hello Mart.
+**18. The kerb** (p. 29)
+- Place: the kerb outside Hello Mart, at 00:05.
+- Present: Kyoko, Hamada.
+- What happens: they sit side by side on the kerb. She holds out the bag: "You left this." He eats on the left and winces. A silent panel of the two of them and the empty crossing. Pull at the foot of p. 29: BZZT, the phone in his jacket pocket.
+- End state: the quiet after the spread is kept whole. The goddess's comedy waits for the page turn.
+
+**19. Retired** (p. 30)
+- Place: the same kerb.
 - Present: Kyoko, Hamada; a text from the Goddess.
-- What happens: they sit side by side on the kerb that used to be between them. She holds out the bag: "You left this." He eats on the left and winces. His phone buzzes. Head Office: "You LOOKED??" / "A driver who looks is no use to me." / "No wish on file for you, so: retired! Thanks for 20 yrs 🙏 (Pension paid in your next life ✨)". "...I'm unemployed." She watches him eat. Pull: "Dentist's open Saturdays."
+- What happens: top of p. 30, Head Office: "You LOOKED??" / "A driver who looks is no use to me." / "No wish on file for you, so: retired! Thanks for 20 yrs 🙏 (Pension paid in your next life ✨)" "...I'm unemployed." She reads it over his shoulder, then watches him eat on the left. "Dentist's open Saturdays."
 - End state: he is free of the job, with no job, no pension and a bad tooth.
 
-**19. Ten o'clock** (p. 30)
+**20. Ten o'clock** (p. 31)
 - Place: a dentist's surgery at 10:00 on Saturday.
 - Present: Kyoko, Hamada; the receptionist as an extra.
-- What happens: top of p. 30: Kyoko in the chair, mouth open, gripping the armrests. In the waiting room Hamada fills in a new-patient form: "Reason for visit:" He writes "It hurts." The receptionist slides a card across: "Next available: March 3, 10:00." He looks at it for a long time, a date three months off, and puts it in his wallet.
+- What happens: Kyoko in the chair, mouth open, gripping the armrests. In the waiting room Hamada fills in a new-patient form: "Reason for visit:" He writes "It hurts." The receptionist slides a card across: "Next available: March 3, 10:00." He looks at it for a long time, a date three months off, and puts it in his wallet. No dialogue on the page.
 - End state: he has said his own wish to someone who will answer it, and he has a reason to be here in March.
 
-**20. Welcome** (p. 31)
-- Place: Hello Mart at 02:14 on Monday, one week after the wish.
-- Present: Hamada, Kyoko; a customer as an extra.
-- What happens: the window has no sign in it. Behind the till stands Hamada in a Hello Mart vest, his tag reading HAMADA (TRAINEE). A young man staring at his phone puts down a can. Hamada looks straight at him and bows: "Welcome." The young man looks up from his phone, startled. Kyoko, chewing on the right side now, says "Less staring." "...Sorry."
-- End state: the man who sent people who weren't looking now makes them look up.
-
 **21. Green** (p. 32)
-- Place: the crossing at 05:40.
+- Place: her crossing at 05:40 on Monday, one week after the first try.
 - Present: Kyoko, Hamada.
-- What happens: after the shift, both with canned corn soup, they wait for the green. She looks right and left. He looks right, left, right, left. She is already halfway across: "Hamada-san. It's green." The last panel is the p. 1 road at dawn, with two small figures crossing where the truck used to come.
-- End state: the central question has been answered. He didn't send her, he is still here, and they cross together.
+- What happens: after the night shift, both with canned corn soup, they wait for the green. His coat hangs open over a Hello Mart vest with a tag that says HAMADA (TRAINEE). The shop window behind them has no sign in it. Neither is mentioned. She looks right and left. He looks right, left, right, left. She is already halfway across: "Hamada-san. It's green." The last panel is the p. 1 road at dawn, with two small figures crossing where the truck used to come.
+- End state: the central question has been answered. He didn't send her, he is still here, he works where people are greeted and not sent, and they cross together.
+
+## The junction at midnight (overhead plan)
+
+North is up.
+
+```
+            N
+   +---------------------------+
+   |  HELLO MART, glass front  |   Kyoko at the till, facing the glass
+   +----[door]-----------------+
+ ======|||||==================== Sakuragi-dori (east-west)
+       |||||  <- her crossing
+ ======|||||====================
+       |K  |   Kyoko faces S, looking over his shoulder down the side street
+       |H  |   Hamada faces N, looking at the shop (and then over her shoulder)
+       |   |
+       |   |   side street, running S from the crossing
+       |[T]|   truck, 50 m down, facing N, unlit until 00:00
+       |   |
+```
+
+- **The street and the shop.** Sakuragi-dori runs east to west. Hello Mart is on its north side, with its glass front facing south and the door at the west end of the front. Her crossing runs north to south from the door to the mouth of a narrow side street that leads south. This is the crossing of pp. 6–8, 10–11, 13, 22 and 32. On p. 7 the truck comes along Sakuragi-dori from the east.
+- **The truck.** From Tuesday on, Hamada parks it fifty metres down the side street, facing north towards the shop. That is where she waves at it from the kerb on p. 13.
+- **p. 23.** Hamada stands in the middle of the crossing, facing north towards the window. The truck is directly behind him.
+- **00:00 (pp. 23–24).** The headlights come on behind him, from the south. His shadow runs north across the road and onto the glass, over Kyoko. He shuts his eyes.
+- **p. 25.** Kyoko comes out of the door and straight down the crossing, and stops face to face with him, facing south. She sees the lights coming up the side street over his right shoulder. Because it always comes from the one way that isn't being looked at, it goes dark there and comes round behind her, from the north, out of the shop's glow. Her shadow falls on his face. His eyes are shut, so nobody is watching her back.
+- **pp. 26–27.** He opens his eyes and looks north over her left shoulder into the light. She keeps watching south over his right shoulder. Every way in is watched, and the light passes through them both.
+- **On the page.** Shots from the south show his back with the shop beyond. Shots from the north show her back with the side street beyond. The spread is drawn from the east, side on, with the shop at the left edge of the spread and the side street at the right edge, so that both of their sightlines can be read.
 
 ## The three biggest page-turn reveals
 
 1. **p. 10, "Salmon onigiri. Hot green tea. ...No bag?"** The pull is at the foot of p. 9, with her eyes widening on his face as he takes off his cap. She has seen him every night for eight years, and he has never once seen her.
-2. **p. 20, "Hello Mart Sakuragi. Register 1. / Answered by: —"** The pull is at the foot of p. 19, where his smile stops on "Said: Mon 02:14 —". It comes over the p. 4 panel redrawn, her words readable at last and his reply, "No bag." He was the one who didn't answer. The reader was there too and didn't read it either.
-3. **pp. 26–27, the spread.** The pull is at the foot of p. 25, with her hands turning his face toward the light.
+2. **p. 20, "Hello Mart Sakuragi. Register 1. / Answered by: —"** The pull is at the foot of p. 19, where his smile stops on "Said: Mon 02:14 —". It comes over the p. 4 panel redrawn, her words readable at last and his reply, "No bag." Since p. 14 the reader has known that an unanswered wish is what puts a name on the list. So the reveal lands as guilt: he was the one who didn't answer. The reader was there too and didn't read it either.
+3. **pp. 26–27, the spread.** The pull is at the foot of p. 25: "Watch my back," over his shut eyes with her shadow across them. Turn the page, and his eyes are open.
 
 ## The image the one-shot is built toward
 
-In the middle of an empty road at midnight, white light pours through two people. A woman holds a man's face in both hands, and both of them have their eyes open, looking straight into it. Behind them is the lit window of a convenience store, and from her wrist hangs a plastic bag with one salmon onigiri in it. Every isekai starts with a truck nobody sees coming. This one ends with two people who look at it.
+In the middle of an empty crossing at midnight, two people stand face to face, close enough to hold on, each looking past the other's shoulder. She looks down the dark side street where it came from. He looks into the white light pouring at her back out of a convenience store's glow. The light passes through them both. From her wrist hangs a plastic bag with one salmon onigiri in it. Every isekai starts with a truck nobody sees coming. This one ends with two people who look both ways for each other.
