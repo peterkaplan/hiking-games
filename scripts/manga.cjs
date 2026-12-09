@@ -3,6 +3,7 @@
  *
  *   SERIES=autocorrect node scripts/manga.cjs        every chapter of a series
  *   SERIES=truck node scripts/manga.cjs --chapters=2
+ *   STYLE=cel SERIES=truck node scripts/manga.cjs   another finish
  *
  * Series and their chapters are listed in src/anime/manga/index.ts. Each shot
  * is drawn once, without the video's banner or the platform guides, at the
@@ -17,6 +18,8 @@ const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "..");
 const SERIES = process.env.SERIES || "autocorrect";
 const BODY = process.env.BODY || "3d";
+// a finish other than the script's own: `STYLE=cel`
+const STYLE = process.env.STYLE || "";
 const OUT = path.join(root, "out", "manga", SERIES);
 const PANEL_W = 720;
 const PANEL_H = 1280;
@@ -57,7 +60,7 @@ window.panel = async (c, n, w, h) => {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  drawFrame(canvas.getContext("2d"), ep, momentOf(ep.shots[n]), { mode: "final" });
+  drawFrame(canvas.getContext("2d"), ep, momentOf(ep.shots[n]), { mode: "final", style: __STYLE__ || undefined });
   return canvas.toDataURL("image/jpeg", 0.86);
 };
 `;
@@ -65,7 +68,7 @@ window.panel = async (c, n, w, h) => {
 const main = async () => {
   const built = await esbuild.build({
     stdin: {
-      contents: PAGE.replace("__SERIES__", JSON.stringify(SERIES)).replace("__BODY__", JSON.stringify(BODY)),
+      contents: PAGE.replace("__SERIES__", JSON.stringify(SERIES)).replace("__BODY__", JSON.stringify(BODY)).replace("__STYLE__", JSON.stringify(STYLE)),
       resolveDir: root,
       loader: "ts",
     },

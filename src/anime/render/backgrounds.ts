@@ -257,6 +257,15 @@ const truck = (ctx: Ctx2D, p: number, time: number) => {
       [1, "#1c1d2a"],
     ])
   );
+  // the wet road, a shade lighter than the dark round it, running to the horizon
+  ctx.fillStyle = "#262a40";
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 60, 1060);
+  ctx.lineTo(W / 2 + 60, 1060);
+  ctx.lineTo(W + 260, H);
+  ctx.lineTo(-260, H);
+  ctx.closePath();
+  ctx.fill();
   // road markings rushing past
   ctx.strokeStyle = "#e9d27a";
   ctx.lineWidth = 16;
@@ -270,20 +279,57 @@ const truck = (ctx: Ctx2D, p: number, time: number) => {
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
+  // the truck comes on, but stops short of filling the frame, so a still of any moment shows a truck
   const grow = easeOutCubic(p) ** 1.6;
-  const s = 0.25 + grow * 2.3;
-  const cy = 940 + grow * 120;
-  // cab
-  ctx.fillStyle = "#101226";
-  ctx.fillRect(W / 2 - 330 * s, cy - 520 * s, 660 * s, 700 * s);
-  ctx.fillStyle = "#1e2550";
-  ctx.fillRect(W / 2 - 280 * s, cy - 450 * s, 560 * s, 230 * s);
-  ctx.fillStyle = "#2c2f48";
-  ctx.fillRect(W / 2 - 350 * s, cy + 110 * s, 700 * s, 70 * s);
+  const s = 0.55 + grow * 0.75;
+  const cy = 900 + grow * 90;
+  const x0 = W / 2 - 330 * s;
+  const cw = 660 * s;
+  // the beams on the wet road
+  ctx.fillStyle = "rgba(255,244,200,0.16)";
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 260 * s, cy + 60 * s);
+  ctx.lineTo(W / 2 + 260 * s, cy + 60 * s);
+  ctx.lineTo(W / 2 + 620 * s, H);
+  ctx.lineTo(W / 2 - 620 * s, H);
+  ctx.closePath();
+  ctx.fill();
+  // box and cab, a mid tone with a cold rim, so it stands off the night in any finish
+  ctx.fillStyle = "#3b4264";
+  ctx.fillRect(x0 + 40 * s, cy - 640 * s, cw - 80 * s, 200 * s);
+  ctx.fillStyle = "#4a5378";
+  ctx.fillRect(x0, cy - 470 * s, cw, 640 * s);
+  ctx.strokeStyle = "#9aa8d8";
+  ctx.lineWidth = Math.max(3, 7 * s);
+  ctx.strokeRect(x0, cy - 470 * s, cw, 640 * s);
+  // windscreen, lit from the dash, split down the middle
+  ctx.fillStyle = "#8fa0d0";
+  ctx.fillRect(x0 + 50 * s, cy - 430 * s, cw - 100 * s, 230 * s);
+  ctx.fillStyle = "#4a5378";
+  ctx.fillRect(W / 2 - 8 * s, cy - 430 * s, 16 * s, 230 * s);
+  // grille
+  ctx.fillStyle = "#23283e";
+  ctx.fillRect(W / 2 - 150 * s, cy - 150 * s, 300 * s, 170 * s);
+  ctx.strokeStyle = "#7c88b4";
+  ctx.lineWidth = Math.max(2, 6 * s);
+  for (let i = 1; i < 6; i += 1) {
+    const gx = W / 2 - 150 * s + i * 50 * s;
+    ctx.beginPath();
+    ctx.moveTo(gx, cy - 140 * s);
+    ctx.lineTo(gx, cy + 10 * s);
+    ctx.stroke();
+  }
+  // bumper
+  ctx.fillStyle = "#6a7398";
+  ctx.fillRect(x0 - 20 * s, cy + 110 * s, cw + 40 * s, 70 * s);
+  // headlights: two hard discs in a tight glow
   for (const side of [-1, 1]) {
-    const hx = W / 2 + side * 215 * s;
-    glow(ctx, hx, cy, 520 * s, "rgba(255,244,200,1)", 1);
-    glow(ctx, hx, cy, 190 * s, "rgba(255,255,255,1)", 1);
+    const hx = W / 2 + side * 235 * s;
+    glow(ctx, hx, cy - 60 * s, 240 * s, "rgba(255,244,200,1)", 0.85);
+    ctx.fillStyle = "#fffbe8";
+    ctx.beginPath();
+    ctx.arc(hx, cy - 60 * s, 58 * s, 0, Math.PI * 2);
+    ctx.fill();
   }
   // rain
   ctx.strokeStyle = "rgba(200,220,255,0.35)";
