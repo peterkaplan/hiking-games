@@ -1,11 +1,17 @@
 /**
  * The Bell Heard It, episode three: about 45 seconds.
  *
- * REVISED AFTER THREE ROUNDS OF COLD READERS. Where the notes below
+ * REVISED AFTER EIGHT ROUNDS OF COLD READERS. Where the notes below
  * disagree with the script, the script is right; these changes supersede them:
  * - It opens on Tamsin's thought from episode one, "The boy I HATE confessed
  *   to me as a DARE." (a recorded take), over her face, so "HIS confession"
- *   points at something on screen. Jasper is name-tagged on "What's THAT?".
+ *   points at something on screen. Then episode one's own premise lines and
+ *   shots (free takes): the confession under the clock tower "always comes
+ *   TRUE", which answers the readers who asked whether the dare counted and
+ *   where a curse came from. Jasper is name-tagged on that confession.
+ * - Round eight cut the silent wide where she reaches for the page and the
+ *   crowd's stare after the drop: both read as dead air. He is already on his
+ *   knees when the plea cuts in, so the kneel no longer reads as a jump.
  * - His slip is "—How to break OUR curse! I hid it from YOU!" and
  *   his plea "—DON'T answer! I LIKE being stuck with YOU!": "stuck" was the one
  *   word every round of readers could not decode.
@@ -171,8 +177,15 @@ CAST jasper = Jasper, schoolboy
 > courtyard | CU tamsin(cold>glare@2.2, idle>hips@0.4, left, nod@2.2) | zoom-in
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
 
-> courtyard | MS jasper(panic>smirk@0.9, clutch, page, back) + tamsin(glare, idle>point@0.1, loom@0.2) + crowd(smirk) | snap-zoom
+> courtyard | WS jasper(smirk, idle@0>offer@0.3, letter, @l) + tamsin(cold>shock@0.6, recoil@0.6, @r) | zoom-in | 3.0
 TAG: Jasper
+TAMSIN (thought) [wry; confiding]: At my school, a confession under the clock tower... @3.74~0033349757078950327ghi9763000000354496222655e799978472200e532225edd4442000
+
+> courtyard | | zoom-in | 1.7
+TAMSIN (thought) [wry; ominous | At my school, a confession under the clock tower always comes TRUE.]: ...always comes TRUE. @1.38~997gi763345890255587f452000
+
+## DOWN
+> courtyard | MS jasper(panic>smirk@0.9, clutch, page, back) + tamsin(glare, idle>point@0.1, loom@0.2) + crowd(smirk) | snap-zoom
 TAMSIN [suspicious]: What's THAT?
 
 > courtyard | CU jasper(smirk>shock@1.15, clutch, page, tremble@1.15)
@@ -184,10 +197,6 @@ SFX: DONG
 
 > courtyard | CU jasper(shock>panic@0.15, hush@0>clutch@0.2, page, hop@0.15, cower@2.4, tremble@2.4) | snap-zoom@0.15, shake@0.15
 JASPER [blurting; panicked]: —How to break OUR curse! I hid it from YOU!
-
-## DOWN
-> courtyard | WS crowd(shock) + jasper(panic, clutch, page, back@0.5, near, @l) + tamsin(shock>angry@0.6, point@0>proffer@0.6, near, @r) | punch-in@0.6 | 1.6
-SND: gasp +0.1
 
 ## TWIST
 > courtyard | CU jasper(panic>smirk@0.15, clutch, page, left, hop@0.15) | 1.1
@@ -213,7 +222,7 @@ JASPER [breezy; too casual]: Not that I CARE what you say— @1.78~0455i83097980
 SND: bell
 SFX: DONG
 
-> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(panic>cry@0.15, muffle@0>beg@0.15, tremble@0.4, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, page, left, near, @r) | shake@0.05
+> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(panic>cry@0.15, beg@0>beg, tremble@0.4, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, page, left, near, @r) | shake@0.05
 JASPER [wailing; desperate]: —DON'T answer! I LIKE being stuck with YOU!
 SND: thump
 
@@ -233,8 +242,6 @@ SND: bell
 SFX: DONG
 
 > courtyard | WS crowd(shock) + jasper(panic>shock@0.1, beg@0>beg, hop@0.1, near, @l) + tamsin(cold>shock@0.05>panic@0.5, clutch@0>muffle@0.1, drops-page@0.1, hop@0.1, near, @r) | shake | 1.4
-
-> courtyard | MS crowd(panic) | 0.9
 
 > courtyard | CU jasper(shock>love@0.5, pray@0>pray, tremble) | 1.8
 
