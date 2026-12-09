@@ -263,7 +263,8 @@ export const drawCharacter = (
   // a modelled body brings the neck, set where the drawn head would have put it (in the body's own frame);
   // seen from behind, the drawn head's own neck sits under its hair as before
   const drawsNeck = solid && (modelled(look) || sk.body !== undefined);
-  const neck = !(design || state.back) && drawsNeck ? neckFor(look, breathe, view) : null;
+  // a head that turns draws its own neck behind the body (turnhead.ts), so the body brings none
+  const neck = !(design || state.back || view) && drawsNeck ? neckFor(look, breathe, view) : null;
   const shift = bodyShift(breathe);
   const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back), turn: place.turn, neck, shift };
   // the drawn head goes to the top of the posed neck, turned with it (a bow, a slump); standing, this is no move at all

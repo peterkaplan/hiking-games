@@ -721,7 +721,8 @@ const skinPaths = (b: Build, m: Mods, L: Lens, fine: number) => {
   const edge = new Path2D();
   eachQuad(L, g, (q, front, _mid, local) => {
     // behind the jaw and under the skull is neck, which the neck draws
-    if (!front || (L.cy < -0.2 && local[1] > 0.45 && local[2] < b.neck.z - 0.05)) {
+    // seen from behind, the jaw under the ears is left to the neck, which stands behind it
+    if (!front || (L.cy < -0.2 && local[1] > 0.32)) {
       return;
     }
     quadTo(skin, q);
@@ -1583,38 +1584,55 @@ const drawHat = (ctx: Ctx2D, T: Turned, part: "crown" | "brim", fine: number) =>
 
 // ---------------------------------------------------------------- the 2D neck, where no body brings one
 
-const drawNeck2d = (ctx: Ctx2D, look: Look, view: HeadView) => {
-  const spot = turnNeckOf(look, view);
-  const x0 = spot.cx - spot.half;
-  const x1 = spot.cx + spot.half;
-  const left: P[] = [[x0, 0.5], [x0 + 0.03, 1.2], [x0 + 0.01, 1.62], [x0 - 0.1, 1.98], [x0 - 0.42, 2.3], [x0 - 0.9, 2.5]];
-  const right: P[] = [[x1 + 0.9, 2.5], [x1 + 0.44, 2.3], [x1 + 0.13, 2.0], [x1 + 0.02, 1.66], [x1 - 0.01, 1.25], [x1, 0.6]];
-  const neck: P[] = [...spline(left, false, 8), ...spline(right, false, 8)];
-  flat(ctx, neck, look.skin);
-  brush(ctx, spline(left.slice(0, 4), false, 8), { w: [0.022, 0.022, 0.016, 0], color: look.skinLine });
-  brush(ctx, spline(right.slice(2).reverse(), false, 8), { w: [0.022, 0.022, 0.016, 0], color: look.skinLine });
-};
-
 /**
- * The top of the neck, from the skull down to where the body's own neck takes over: it fills the space behind the
- * jaw and under the back of the skull, which a turned head opens up. Its sides line up with the body's neck.
+ * The neck, drawn behind the body and the head, so the collar takes its foot and the jaw, the ear and the hair
+ * its top. It is short and tapered: narrower under the jaw than at its root, its edges inked only until they
+ * reach the collar, and its top in the shadow the jaw casts. Side on it leans: the throat comes down a little
+ * forward of the jaw's underside and the nape sweeps back into the shoulders, so the head sits forward on it.
  */
-const drawUpperNeck = (ctx: Ctx2D, T: Turned, view: HeadView, shadow: boolean) => {
+const drawTurnNeck = (ctx: Ctx2D, T: Turned, view: HeadView) => {
   const { b, L, look } = T;
   const spot = turnNeckOf(look, view);
-  const r = spot.half * 0.95;
-  const y0 = see(L, [0, 0.3, b.neck.z])[1];
-  const y1 = b.neck.y + 0.55;
-  const x0 = spot.cx - r;
-  const x1 = spot.cx + r;
-  flat(ctx, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], look.skin);
-  if (shadow) {
-    // the jaw's shadow on the neck: the head covers all of it but a band under the jaw
-    flat(ctx, [[x0, y0], [x1, y0], [x1, spot.chinY + 0.1], [x0, spot.chinY + 0.1]], look.skinShade);
+  const s = Math.abs(Math.sin(view.yaw));
+  const fwd = Math.sin(view.yaw) >= 0 ? 1 : -1;
+  const top = see(L, [0, 0.15, b.neck.z])[1];
+  const collar = b.neck.y + 0.55;
+  const bottom = b.neck.y + 1.7;
+  const h0 = spot.half * 0.84;
+  const front = (y: number) => {
+    const t = clamp((y - top) / (collar - top));
+    return spot.cx + fwd * (h0 + (0.04 + 0.12 * s) * t + 0.25 * (1 - s) * ss(collar + 0.2, bottom, y));
+  };
+  const back = (y: number) => {
+    const t = clamp((y - top) / (collar - top));
+    return spot.cx - fwd * (h0 + 0.06 * t + (0.25 * (1 - s) + 0.35 * s) * ss(collar + 0.2, bottom, y));
+  };
+  const ys = Array.from({ length: 17 }, (_, i) => top + ((bottom - top) * i) / 16);
+  const outline: P[] = [...ys.map((y): P => [front(y), y]), ...[...ys].reverse().map((y): P => [back(y), y])];
+  const path = new Path2D();
+  for (const [i, [x, y]] of outline.entries()) {
+    if (i === 0) {
+      path.moveTo(x, y);
+    } else {
+      path.lineTo(x, y);
+    }
   }
-  for (const x of [x0, x1]) {
-    brush(ctx, [[x, y0], [x, y1 - 0.15], [x, y1]], { w: [LINE_W, LINE_W, 0.012], color: look.skinLine });
-  }
+  path.closePath();
+  ctx.save();
+  ctx.fillStyle = look.skin;
+  ctx.fill(path);
+  ctx.clip(path);
+  // the shadow the head throws down onto it: the head's own outline, dropped and set a little back
+  // (a shade darker than the face's own shadow, so a print keeps it as a light tone)
+  ctx.translate(-fwd * 0.05 * s, 0.3);
+  ctx.fillStyle = mixColor(look.skinShade, look.skinLine, 0.2);
+  ctx.fill(T.skin);
+  ctx.restore();
+  // its edges, inked from under the head and fading out before the collar
+  const edgeTo = collar + 0.05;
+  const along = (x: (y: number) => number): P[] => ys.filter((y) => y <= edgeTo).map((y): P => [x(y), y]);
+  brush(ctx, along(front), { w: [LINE_W * 0.85, LINE_W * 0.8, LINE_W * 0.55, 0], color: look.skinLine });
+  brush(ctx, along(back), { w: [LINE_W * 0.85, LINE_W * 0.8, LINE_W * 0.55, 0], color: look.skinLine });
 };
 
 // ---------------------------------------------------------------- entry
@@ -1637,7 +1655,7 @@ export const drawTurnBack = (ctx: Ctx2D, look: Look, state: CharState, view: Hea
     drawTail(ctx, T, sway);
   }
   if (neck) {
-    drawNeck2d(ctx, look, view);
+    drawTurnNeck(ctx, T, view);
   }
   ctx.restore();
 };
@@ -1668,9 +1686,6 @@ export const drawTurnFront = (ctx: Ctx2D, look: Look, state: CharState, view: He
   }
   const brimBehind = Math.cos(view.yaw) < -0.2;
   const fromBehind = Math.cos(view.yaw) < -0.1;
-  if (!fromBehind) {
-    drawUpperNeck(ctx, T, view, true);
-  }
   if (brimBehind) {
     drawHat(ctx, T, "brim", fine);
   }
@@ -1681,9 +1696,6 @@ export const drawTurnFront = (ctx: Ctx2D, look: Look, state: CharState, view: He
     ctx.clip(T.skin);
     drawStubble(ctx, T, m, fine);
     ctx.restore();
-  }
-  if (fromBehind) {
-    drawUpperNeck(ctx, T, view, false);
   }
   for (const side of [-1, 1]) {
     // from behind, the backs of the ears stand out from the head
