@@ -163,4 +163,5 @@ SFX: . . .
 JASPER [slow grin]: How long have you been STARING? @2.53~0322223iii877f76796589f5998860000005455565443340000
 
 > courtyard | CU tamsin(cold>blush@0.3>panic@0.9, hips@0>muffle@0.2, left, tremble) | 1.6
+SND: heartbeat
 `;
