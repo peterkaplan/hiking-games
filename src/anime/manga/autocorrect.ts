@@ -294,10 +294,10 @@ TAG: Sir Bram. Her knight.
 BRAM [roaring]: Hands OFF her!
 SFX: BAM!
 
-> doors | WS bram(angry, push, lunge@0.2, @l, right) + morrow(shock, phone, kneel, cower@0.3, @c, left) | shake@0.3, impact@0.3
+> doors | WS bram(angry, push, lunge@0.2, @l, right) + morrow(shock, phone, kneel, cower@0.2, @c, left) | shake@0.2
 SFX: THUD
 
-> doors | MS morrow(shock, kneel, loses-phone@0.5, right) + june(focus>smirk@0.7, grab, takes-phone@0.5, lunge@0.3, left)
+> doors | MS morrow(shock, kneel, loses-phone@0.12, right) + june(focus>smirk@0.25, grab>show@0.22, takes-phone@0.12, lunge@0.05, left)
 SFX: SNATCH!
 
 ## CLIFFHANGER
