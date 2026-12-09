@@ -51,7 +51,9 @@
  * out (ch1) and learns that drivers get dental from his own wail (ch2); she
  * asks for the driver job in the waiting room, CV in hand. Celestine hires her
  * and makes Goro manager to open the seat. Goro learns who his new driver is in
- * the cab (ch3). Celestine learns what Mina did when Goro lands in front of her.
+ * the cab, and whose name is on her order when she holds it up (ch3).
+ * Celestine learns what Mina did when Goro lands in front of her. Why Mina
+ * wanted him gone beyond her number, nobody on the page knows.
  *
  * Screen direction. On the road and in the cab, Goro on the left facing right,
  * Mina on the right facing left. In the waiting room Celestine is on the left
@@ -60,14 +62,15 @@
  * `truck` set is always the target's side of it. A dodge is a walk out of the
  * truck's path timed (`exit-r@t`) to be mid-stride when the panel freezes.
  *
- * Chapter 1, "Dentist" (13 panels)
- * HOOK        Mina stands in the road on hold. THEREFORE Goro leans on the horn
- *             and reads her order: "Nothing personal." BUT she steps out of the
- *             truck's path without looking up ("Sorry. Someone's honking.").
- * PRESSURE    THEREFORE he reverses and gets out to do it the polite way:
+ * Chapter 1, "Dentist" (12 panels)
+ * HOOK        Mina stands in the road on hold. THEREFORE Goro, hands on the
+ *             wheel, leans on the horn and reads her order: "Nothing personal."
+ *             BUT she steps out of the truck's path without looking up ("Sorry.
+ *             Someone's honking.").
+ * PRESSURE    THEREFORE he gets out and walks up to do it the polite way:
  *             "Ma'am. Please stand in front of my truck."
- * TURN        THEREFORE she reads the order, "Reborn as a... HERO?", BUT "I
- *             have a dentist appointment."
+ * TURN        THEREFORE she reads the order, "Reborn as a... HERO?", BUT holds up
+ *             her phone: "I have a dentist appointment."
  * ACTION      THEREFORE he pleads, "It's ANOTHER WORLD!", BUT she turns her
  *             back: "I waited four MONTHS for this slot."
  * PAYOFF      THEREFORE she walks off down the road and the send fails (ERROR,
@@ -84,7 +87,8 @@
  *             THEREFORE Mina walks: "Then no deal." (QUOTA 0/1, due tonight).
  * TURN        BUT Goro wails he will lose his pension and his dental,
  *             THEREFORE she turns back, starry-eyed: "Your job has DENTAL?"
- * ACTION      THEREFORE she stands in the road, "Deal. Send me.", THEREFORE he
+ * ACTION      THEREFORE she stands in the road, a paper held high, "Deal. Send
+ *             me.", THEREFORE he
  *             floors it in tears of joy, THEREFORE DING, and the road is empty.
  * PAYOFF      THEREFORE she pops up in the waiting room, where Celestine
  *             welcomes the Chosen One, BUT Mina holds up her CV: she is there
