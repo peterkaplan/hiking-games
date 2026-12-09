@@ -3052,7 +3052,7 @@ const truckFront = (ctx: Ctx2D, x: number, z: number) => {
   // the headlights' glow first, so the truck stands in it
   for (const s of [-1, 1]) {
     const [lx, ly] = P(x + s * 0.86, 0.83, z - 0.04);
-    flash(ctx, lx, ly, sc * 1.3, 44, `truck-flash${s}`);
+    flash(ctx, lx, ly, sc * 0.9, 34, `truck-flash${s}`);
   }
   // the box body behind the cab, its marker lights along the top
   box3(ctx, [x - 1.25, x + 1.25], [0.95, 3.7], [z + 1.7, z + 9], { front: I.mid, top: I.light, side: I.dark }, 1.6);
