@@ -9,7 +9,10 @@
  * spoken tag below was set aside for the post text: "No, it should say
  * something like the black screen again or it's like next time on blah". So
  * the tag is the black card, "Next time: Her TRUE answer.", with its "To be
- * continued" and "Episode 4", cut on after episode three's last frame. No
+ * continued" and "Episode 4", cut on after episode three's last frame. Then
+ * "Maybe a CTA or something to comment": the card asks "YES or NO? COMMENT
+ * your guess!", a one-word answer being the easiest comment to leave, and
+ * holds 3.4 s to be read. No
  * voice, so no credits. The spoken draft below (four rounds of cold readers,
  * never recorded) is kept in BELL_EP03_NEXT_SPOKEN for the record.
  *
@@ -70,12 +73,12 @@ export const BELL_EP03_NEXT = `TITLE: The Bell Heard It
 EPISODE: 3
 HANDLE: @thebellheardit
 HOOKLINE: POV: his FAKE confession CURSED us. Now we can't LIE
-NEXT: Next time: Her TRUE answer.
+NEXT: Next time: Her TRUE answer. YES or NO? COMMENT your guess!
 STYLE: print
 
 CAST tamsin = Tamsin, schoolgirl
 
 ## NEXT
-> black | end | 2.6
+> black | end | 3.4
 SND: sting
 `;
