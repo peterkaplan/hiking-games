@@ -11,8 +11,8 @@
  * Beats:
  * NEXT  Episode three ends on her "I—" behind her fingers, THEREFORE, in her
  *       own dry voice over her close-up, she says what the page means for her:
- *       "Next episode... my TRUE answer ends the curse." BUT he begged her not
- *       to: his close-up, horrified, "Don't you DARE."
+ *       "Next episode... my TRUE answer ends the curse." BUT he heard her NO
+ *       ring false: his close-up, hushed and hopeful, "Go on. SAY it."
  *
  * Round 1 had "Next episode... I tell him the TRUTH." / "Somebody STOP me."
  * Three cold readers, all three: it promised what the DONG had already told
@@ -32,6 +32,12 @@
  * is against the series notes), so it ends on his face and loops to the page
  * in his hand at the top of episode three. The banner stays up from the first
  * frame, so the join does not blink.
+ *
+ * Round 3 ended on his "Don't you DARE.": all three cold readers took it as
+ * an answer to a thought he cannot hear, and two asked why he would dread her
+ * true answer when her NO has just rung false, which wins him the girl. They
+ * were right. "Go on. SAY it." answers her "I—", heard aloud, and wants what
+ * the DONG promised him; what it costs her is her pride.
  */
 export const BELL_EP03_NEXT = `TITLE: The Bell Heard It
 EPISODE: 3
@@ -47,6 +53,6 @@ CAST jasper = Jasper, schoolboy
 SND: heartbeat
 TAMSIN (thought) [dry; dreading]: Next episode... my TRUE answer ends the curse.
 
-> courtyard | CU jasper(shock>panic@0.3, pray, tremble@0.3) | punch-in
-JASPER [whispering; desperate]: Don't you DARE.
+> courtyard | CU jasper(shock>love@0.3, pray, hop@0.3) | punch-in
+JASPER [hushed; hopeful]: Go on. SAY it.
 `;
