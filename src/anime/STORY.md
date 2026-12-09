@@ -78,7 +78,7 @@ A school romance at an old academy: light, funny, the least dark thing we make. 
   - A cliffhanger is a new situation with something at stake that has just started and not finished (someone about to say the words, a toll that changes things, a secret about to come out), not a question whose answer the viewer can guess ("how long have you been staring?" was: "a long time").
   - The episode moves the series on: after it, something is different between the people that cannot be undone.
 - A cliffhanger rests on what a stranger has been shown: that a DONG means a lie. Endings built on the bell half-ringing at Felix's half confession ("Does HALF a confession COUNT?!", "Is FELIX my BOYFRIEND now?!", "Did the bell say MAYBE?!") lost every first-time reader of episode two.
-- A truth said between the two passes in silence. When a turn rests on one passing (episode three's "Oh, HIM? Obviously NOT."), show the silence: the belfry with nobody in it and the bell hanging still, about a second, after someone braced for a DONG, with spaced dots (". . .") lettered where the DONG would be. Never a sound word: that would be a noise. Without the "…" first-time readers took the still bell for a cutaway.
+- A truth said between the two passes in silence, and no episode turns on that (see the notes on episode three's first cut above). If a silence ever has to be seen, show it as that cut did: the belfry with nobody in it and the bell hanging still, about a second, after someone braced for a DONG, with spaced dots (". . .") lettered where the DONG would be. Never a sound word: that would be a noise. Without the "…" first-time readers took the still bell for a cutaway.
 - A viewer said of the funeral episode: "Too much reading, I have to look at the screen too much." This series can be followed with eyes shut. Tamsin narrates in her own voice (`TAMSIN (thought)` lines), and her narration and the dialogue carry every turn of the plot.
 - Nothing the story needs is only on the screen. At most two cards (`TAG:`, `SYSTEM:`) in an episode besides the pinned hookline and the end card, and whatever any of them says is also said aloud: the end card's question is a line from the episode. No text threads. A sound word sits on a sound: DONG on the toll, DING on the chime.
 - The narration is Tamsin, dry about herself: sometimes telling it afterwards, sometimes the thought as she has it. It may say what she has just done or has just been shown. In this series it may also say what she has worked out, because a listener cannot see her face work it out, but only a deduction that follows its evidence, seen and heard in an earlier shot; that is about the bell's rule or her own next move, never about another person's heart; that causes what she does next; and that is said once. It never runs ahead of the picture and never knows what she could not know.
@@ -94,12 +94,15 @@ What is true, whatever any character believes:
 - When it hears one the bell tolls once, loud, and the whole school hears it. From that toll the two are bound: the one who said it and the one it was said to. The bell does not toll again for a pair it has already bound, whatever they say to each other under it ("I like your face" is a slip, not a second confession).
 - Bound means that neither can tell the other a lie. In practice: a false sentence said by one of them to the other cannot be finished. It breaks off, the bell gives one small chime, and the true thing that sentence was hiding comes out of the speaker's mouth instead, in their own words, before they can stop it.
 - The bell goes by what is true of the speaker, not by what their pride would like to be true. So a slip can be news to the one who says it.
-- A bluff is a lie: an answer given as if the speaker knew, when they did not. Tamsin's "Obviously N—" at the end of episode two breaks for this reason (episode three): she had not looked at the boy Jasper meant, so what comes out is that she does not know who he means, and why ("—WHO? I was staring at your FACE!"). Once she has looked, the same answer is true and passes.
+- A bluff is a lie: an answer given as if the speaker knew, when they did not. No episode turns on this: episode three's first cut did, and every first-time reader had to stop and work it out.
 - Only that one truth comes out: the thing the lie was covering. The bell does not empty anybody's heart.
 - What is not a lie, and comes out as usual: a true thing, however unkind ("It was a dare"); a question; a greeting or an exclamation ("Bye!"); silence; a refusal to answer; a joke that both of them know is a joke. A truth being held back does not make the speaker mute: they can still say any of these while it waits.
 - A hand clapped over the mouth holds the truth back for a breath or two. It cannot be swallowed. Running away before the sentence starts works.
 - It is between the two of them only, and only in speech. Each can lie to anybody else as easily as before, even with the other in the room, and anybody else can lie to them.
 - Only the two of them hear a lie-break. Episode two is the first to show it: Jasper's friends stand still through the DONGs in the shots they share with the two, Felix through the one in his, and the friends react only to the truth said aloud after it.
+- A binding ends when the one confessed to answers the confession with the truth: a plain yes or no, said aloud to the one who confessed, face to face, under the tower. From then on the two are not bound.
+- A truth the bell forces out of a broken lie counts as that answer, if it is a plain yes or no. A lie does not: it breaks like any other, and the binding holds (Tamsin's "My answer is NO—", episode three).
+- A written account of this exists: an old page with a signature line (the `paper` prop), left by a girl who was bound before. What it says, read aloud in episode three, is only "Answer HIS confession. TRUTHFULLY." Nobody names her on screen. The plain yes or no, face to face and under the tower are the rule's, not the page's: nobody in the story knows them yet.
 - This is how a confession under the tower "always comes true": the bell does not make anyone fall in love. It takes the lies away from between two people and leaves them to it. Nobody in the story knows this yet. In episode one Tamsin says "It's not LOVE": that is relief and pride, not knowledge, and she has not seen that this is how a confession comes true.
 
 ### What is true of the two
@@ -109,10 +112,10 @@ What is true, whatever any character believes:
 - The dare: his friends wanted a joke on the class president and were going to send somebody else to confess to her under the tower. Jasper took the dare so that nobody else would say those words to her there. This is the answer to the question episode one ends on; it bursts out of him at the top of episode two.
 - Tamsin doodles Jasper's face in the margins of her notes, in colour (out in episode two). It follows from her liking his face; it is not love, and she still believes she hates him.
 - Jasper would fight any boy who confessed to her there, and knows he would lose (out in episode two).
-- Tamsin has been staring at Jasper's face. After the shove she never looked at the boy he shoved, so she could not say who "HIM" was (out in episode three). How long she has been staring is the question episode three ends on.
-- Tamsin does not like Felix: her "Oh, HIM? Obviously NOT.", said to Jasper, passes in silence (episode three).
-- Jasper begged her on his knees, in front of everyone, to say no: "Not that I CARE what you say—" broke into "Say NO! I'm BEGGING!" (episode three). The whole courtyard saw it and heard it, Felix included.
-- Felix: the boy the friends picked to send, the one the whole year looks at, so that she would believe it. Not one of Jasper's friends. Fair-haired (look `heartthrob`, the schoolboy recoloured), voiced by Harry. When Jasper took the dare, nobody called Felix off: he turns up late in episode two with a letter and starts to say it. Whether he means it is not decided.
+- Tamsin does not like Felix. Nothing on screen has said so yet.
+- Jasper found the page that says how a binding ends, and hid it from Tamsin, because he wants to stay bound to her. Where and when he found it is not decided. When it came out he begged on his knees, in front of everyone, for her not to answer: "Not that I CARE what you say—" broke into "—DON'T answer! Stay stuck with ME!" (episode three).
+- Tamsin wants to be free of the binding, and believed her answer to his confession was no. It is not: "My answer is NO—", said to him under the tower to get free, broke (episode three), and that was news to her. What her true answer is she has not said.
+- Felix: the boy the friends picked to send, the one the whole year looks at, so that she would believe it. Not one of Jasper's friends. Fair-haired (look `heartthrob`, the schoolboy recoloured), voiced by Harry. When Jasper took the dare, nobody called Felix off: he turns up late in episode two with a letter and starts to say it. In episode three he strolls up while Jasper keeps the page from Tamsin, takes it out of Jasper's hand, gives it to her with a bow ("Allow me.") and walks off before it is read. Whether he means it, and why he gave her the page, are not decided.
 
 Who knows what in episode one:
 
@@ -131,18 +134,19 @@ Who knows what in episode two:
 
 Who knows what in episode three:
 
-- Everyone in the courtyard hears every line said aloud: that she was staring at his face, that "HIM" is the guy with the letter, his "Not that I CARE" and his begging, her "Oh, HIM? Obviously NOT." (Felix included) and his question. Nobody but the two hears a DONG, and nobody else knows that the silence after her answer means it was true.
-- Tamsin learns who "HIM" is when Jasper begs and she turns round to look: Felix is coming toward her holding out his letter.
-- Jasper learns from the silence that her no is true, and from her truth that she was staring at him; so he asks how long.
-- Felix knows nothing of the binding. He has heard himself turned down.
+- Episode three does not pick up episode two's ending: it opens on no callback.
+- Everyone in the courtyard hears every line said aloud: that the page is how to get free of the bell and that Jasper hid it; the page read out, "Answer HIS confession. TRUTHFULLY."; his begging; her "It's a BELL. Watch me turn him DOWN." and "My answer is NO—". Nobody but the two hears a DONG, so to everyone else she said no to him and then clapped both hands over her mouth.
+- Tamsin learns what the page is from Jasper's forced truth, and what it says by reading it. She learns from the DONG on her own "My answer is NO—" that her no is a lie.
+- Jasper knew what the page said before the episode began (he hid it). He learns from the same DONG that her answer to him is not no.
+- Felix comes and goes during the keep-away, before the page is read. Nothing on screen shows him hearing anything about the bell.
 
-Screen direction: Jasper on the left looking right, Tamsin on the right looking left, in every set. In the courtyard the tower stands over and between them and his friends are the crowd behind him. In the classroom the blackboard is on his side and the windows on hers; their desks are side by side. Felix comes in from Jasper's side and takes the middle mark, facing her. Jasper's shove sends him off the right edge, so from then on Felix is down on Tamsin's side of the courtyard, behind her back, facing the two of them (`left`).
+Screen direction: Jasper on the left looking right, Tamsin on the right looking left, in every set. In the courtyard the tower stands over and between them and his friends are the crowd behind him. In the classroom the blackboard is on his side and the windows on hers; their desks are side by side. Felix comes in from Jasper's side and takes the middle mark, facing her. In episode two Jasper's shove sends him off the right edge. In episode three he comes in again off the left edge, facing Jasper, takes the page from his hand, gives it to Tamsin from where Jasper stood, and walks back off the left edge.
 
 Not decided yet:
 
-- How long Tamsin has been staring at Jasper's face: the question episode three ends on, with both of her hands clamped over her mouth. She has not answered.
+- What Tamsin's true answer to Jasper's confession is, and whether saying it ends the binding: the question episode three ends on, with both her hands over her mouth and the truth pushing at her fingers. A plain true yes or no would end it. The writer's proposal: a truth that is not a plain answer ("—YES! If you were EVER serious!"), so the binding holds and both of them learn what would end it. Nobody on screen knows the plain-yes-or-no condition, so an episode that turns on it must show it before it is needed, not explain it.
+- Whether Tamsin's "Obviously N—" at the end of episode two rang. Episode three does not pick it up, and nothing on screen has answered it.
 - Whether half a confession counts: not raised on screen in episodes two or three, still open.
-- Whether Felix means it.
-- How a binding ends. The writer's proposal: when the confession is answered with the truth, under the tower. Tamsin cannot say no, because it would be a lie, and will not say yes.
-- Whether anyone at the school has been bound before, and who.
+- Whether Felix means it, and why he gave Tamsin the page.
+- Who wrote the page: a girl who was bound before (its "HIS" is her boy). Who she and he were, whether they got free, and how the page came to Jasper.
 - Who Jasper's friends are; in episode two they still speak only as one crowd, and none has a name or a line of his own.
