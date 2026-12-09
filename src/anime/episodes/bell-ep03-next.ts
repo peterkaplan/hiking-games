@@ -5,9 +5,13 @@
  * joined after episode three's last frame, so episode three is not drawn
  * again.
  *
- * NOT USED. After four rounds the producer chose to put the teaser in the
- * post text instead (src/anime/STORY.md); episode three goes out as rendered,
- * ending on "I—". Kept, unrecorded, as the tested draft of a tag.
+ * WHAT IS USED: the end card, as episode two's. The producer, after the
+ * spoken tag below was set aside for the post text: "No, it should say
+ * something like the black screen again or it's like next time on blah". So
+ * the tag is the black card, "Next time: Her TRUE answer.", with its "To be
+ * continued" and "Episode 4", cut on after episode three's last frame. No
+ * voice, so no credits. The spoken draft below (four rounds of cold readers,
+ * never recorded) is kept in BELL_EP03_NEXT_SPOKEN for the record.
  *
  * Logline: her hands come off her mouth, and the next episode is the truth
  * she was holding.
@@ -43,7 +47,7 @@
  * were right. "Go on. SAY it." answers her "I—", heard aloud, and wants what
  * the DONG promised him; what it costs her is her pride.
  */
-export const BELL_EP03_NEXT = `TITLE: The Bell Heard It
+export const BELL_EP03_NEXT_SPOKEN = `TITLE: The Bell Heard It
 EPISODE: 3
 HANDLE: @thebellheardit
 HOOKLINE: POV: his FAKE confession CURSED us. Now we can't LIE
@@ -59,4 +63,19 @@ TAMSIN (thought) [dry; dreading]: Next episode... my TRUE answer ends the curse.
 
 > courtyard | CU jasper(shock>love@0.3, pray, hop@0.3) | punch-in
 JASPER [hushed; hopeful]: Go on. SAY it.
+`;
+
+/** The tag that is used: episode two's black end card, after "I—". */
+export const BELL_EP03_NEXT = `TITLE: The Bell Heard It
+EPISODE: 3
+HANDLE: @thebellheardit
+HOOKLINE: POV: his FAKE confession CURSED us. Now we can't LIE
+NEXT: Next time: Her TRUE answer.
+STYLE: print
+
+CAST tamsin = Tamsin, schoolgirl
+
+## NEXT
+> black | end | 2.6
+SND: sting
 `;
