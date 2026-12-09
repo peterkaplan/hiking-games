@@ -161,7 +161,7 @@
 export const BELL_EP03 = `TITLE: The Bell Heard It
 EPISODE: 3
 HANDLE: @thebellheardit
-HOOKLINE: POV: the bell makes you tell the TRUTH
+HOOKLINE: POV: the bell CURSED us to tell the TRUTH
 STYLE: print
 
 CAST tamsin = Tamsin, schoolgirl
@@ -169,10 +169,9 @@ CAST jasper = Jasper, schoolboy
 
 ## HOOK
 > courtyard | CU tamsin(cold>glare@2.2, idle>hips@0.4, left, nod@2.2) | zoom-in
-TAG: Tamsin
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
 
-> courtyard | MS jasper(panic>smirk@0.9, clutch, page, back) + tamsin(glare, idle>point@0.1, loom@0.2) | snap-zoom
+> courtyard | MS jasper(panic>smirk@0.9, clutch, page, back) + tamsin(glare, idle>point@0.1, loom@0.2) + crowd(smirk) | snap-zoom
 TAG: Jasper
 TAMSIN [suspicious]: What's THAT?
 
@@ -194,9 +193,9 @@ SND: gasp +0.1
 > courtyard | CU jasper(panic>smirk@0.15, clutch, page, left, hop@0.15) | 1.1
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
-> courtyard | CU tamsin(angry>smirk@2.0, idle>grab@1.5>show@2.0, takes-page@1.75, left, loom@0.2, hop@1.75) | shake@1.75 | 2.5
+> courtyard | MS tamsin(angry>smirk@2.0, idle>grab@1.4>show@1.9, takes-page@1.6, left, loom@0.2, hop@1.6) | shake@1.6 | 2.9
 TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
-SND: shove +1.75
+SND: shove +1.6
 
 ## TURN
 > courtyard | MS jasper(shock>blush@1.3, idle, recoil@1.3) + tamsin(focus>smirk@1.3, text, page) | 2.8
