@@ -186,7 +186,7 @@ SFX: DONG
 JASPER [blurting; panicked]: —How to break the bell's hold on US! I hid it from YOU!
 
 ## DOWN
-> courtyard | WS crowd(shock) + jasper(panic, clutch, page, stagger@0.3, near, @l) + tamsin(shock>angry@0.6, point@0>hips@0.6, near, @r) | punch-in@0.6 | 1.6
+> courtyard | WS crowd(shock) + jasper(panic, clutch, page, back@0.5, near, @l) + tamsin(shock>angry@0.6, point, near, @r) | punch-in@0.6 | 1.6
 SND: gasp +0.1
 
 > courtyard | CU tamsin(angry>glare@0.5, idle>proffer@0.3, left, loom@0.3) | shake@0.3 | 1.8
@@ -196,7 +196,7 @@ TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii753
 > courtyard | CU jasper(panic>smirk@0.15, clutch, page, left, hop@0.15) | 1.1
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
-> courtyard | MS jasper(smirk>shock@0.5, clutch, loses-page@0.45, stagger@0.5) + tamsin(angry>smirk@0.7, idle>grab@0.3>show@0.75, takes-page@0.45) | snap-zoom@0.45 | 1.6
+> courtyard | CU tamsin(angry>smirk@0.6, grab@0>show@0.45, takes-page@0.3, left, hop@0.3) | snap-zoom@0.3 | 1.4
 SND: shove +0.45
 
 ## TURN
@@ -215,9 +215,9 @@ JASPER [breezy; too casual]: Not that I CARE what you say— @1.78~0455i83097980
 SND: bell
 SFX: DONG
 
-> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(panic>cry@0.15, muffle@0>beg@0.2, tremble@0.5, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, page, left, recoil@0.25, near, @r) | shake@0.15
+> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(cry, beg@0>beg, tremble@0.3, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, page, left, recoil@0.25, near, @r) | shake@0.05
 JASPER [wailing; desperate]: —DON'T answer! I LIKE being stuck with YOU!
-SND: thump +0.25
+SND: thump
 
 > courtyard | MS tamsin(shock>blush@0.3, clutch, page, left, cower@0.3) + crowd(love)
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
@@ -234,7 +234,7 @@ TAMSIN [triumphant]: My answer is NO—
 SND: bell
 SFX: DONG
 
-> courtyard | MS jasper(panic>shock@0.1, beg@0>beg, hop@0.1) + tamsin(cold>shock@0.05>panic@0.5, clutch@0>muffle@0.1, drops-page@0.1, hop@0.1) | shake | 1.4
+> courtyard | WS crowd(shock) + jasper(panic>shock@0.1, beg@0>beg, hop@0.1, near, @l) + tamsin(cold>shock@0.05>panic@0.5, clutch@0>muffle@0.1, drops-page@0.1, hop@0.1, near, @r) | shake | 1.4
 
 > courtyard | MS crowd(panic) | 0.9
 
