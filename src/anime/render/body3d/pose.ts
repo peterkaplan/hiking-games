@@ -1,5 +1,5 @@
 import type { Arm, Build, Skeleton } from "../../engine/rig";
-import { add, cross, dot, madd, mix, norm, sub, type V3, yawed } from "./math";
+import { mix, norm, type V3, yawed } from "./math";
 import { bodySections, eased, onSection, sectionAt } from "./shape";
 
 /**
@@ -12,12 +12,6 @@ import { bodySections, eased, onSection, sectionAt } from "./shape";
  * there.
  */
 
-/** "none": the hands meet and are drawn as one shape over the arms (figure.ts), not modelled. */
-export type HandKind = "relaxed" | "fist" | "open" | "point" | "none";
-
-/** Which way the palm is turned. */
-export type Palm = "side" | "face" | "out" | "down";
-
 export type Arm3 = {
   side: number;
   shoulder: V3;
@@ -25,8 +19,6 @@ export type Arm3 = {
   hand: V3;
   /** drawn after the head: up by the face or above it */
   late: boolean;
-  kind: HandKind;
-  palm: Palm;
 };
 
 export type Leg3 = { side: number; hip: V3; knee: V3; ankle: V3; foot: V3; lift: number };
@@ -68,47 +60,13 @@ const frontAt = (stations: ReturnType<typeof bodySections>, yaw: number, x: numb
 
 const FACE_FRONT = 1.35;
 
-/** The hand each pose makes, and which way its palm turns: [lead, rear]. */
-const HANDS: Record<string, [HandKind, HandKind, Palm, Palm]> = {
-  idle: ["relaxed", "relaxed", "side", "side"],
-  point: ["point", "fist", "down", "side"],
-  ohoho: ["open", "relaxed", "face", "side"],
-  reach: ["open", "relaxed", "down", "side"],
-  strike: ["open", "fist", "out", "side"],
-  weep: ["open", "open", "face", "face"],
-  muffle: ["none", "none", "face", "face"],
-  cling: ["open", "open", "face", "face"],
-  kneel: ["open", "relaxed", "down", "side"],
-  beg: ["none", "none", "side", "side"],
-  hips: ["fist", "fist", "side", "side"],
-  pray: ["none", "none", "side", "side"],
-  raise: ["open", "open", "out", "out"],
-  pump: ["none", "none", "down", "down"],
-  bow: ["open", "relaxed", "face", "side"],
-  guard: ["fist", "relaxed", "side", "side"],
-  text: ["fist", "relaxed", "side", "side"],
-  call: ["fist", "relaxed", "face", "side"],
-  show: ["fist", "relaxed", "side", "side"],
-  offer: ["fist", "relaxed", "side", "side"],
-  proffer: ["fist", "relaxed", "side", "side"],
-  grab: ["fist", "relaxed", "side", "side"],
-  collar: ["fist", "relaxed", "side", "side"],
-  clutch: ["fist", "relaxed", "face", "side"],
-  hush: ["fist", "open", "face", "face"],
-  push: ["open", "open", "out", "out"],
-  bar: ["open", "open", "out", "out"],
-  shield: ["open", "open", "out", "out"],
-};
-
 export type PoseOpts = { turn: number; back: boolean; pose: string; male: boolean; sway: number };
 
 export const poseOf = (sk: Skeleton, o: PoseOpts): Pose3 => {
   const b = sk.build;
   const yaw = yawFor(o.turn);
   const stations = bodySections(b, o.male);
-  const [leadKind, rearKind, leadPalm, rearPalm] = HANDS[o.pose] ?? (HANDS.idle as [HandKind, HandKind, Palm, Palm]);
   const lift = (arm: Arm, side: number): Arm3 => {
-    const lead = side === sk.leadSide;
     const s3 = yawed(socketOf(b, side), yaw);
     const s2 = P(arm.shoulder.x, arm.shoulder.y);
     // the turned shoulder is not where the flat rig put it: the elbow goes part of the way with it, the hand none
@@ -144,8 +102,6 @@ export const poseOf = (sk: Skeleton, o: PoseOpts): Pose3 => {
       elbow: [e2[0], e2[1], ze],
       hand: [h2[0], h2[1], zh],
       late: arm.hand.y < b.shoulderY + 0.2,
-      kind: lead ? leadKind : rearKind,
-      palm: lead ? leadPalm : rearPalm,
     };
   };
   const legOf = (side: number): Leg3 => {
@@ -169,32 +125,4 @@ export const poseOf = (sk: Skeleton, o: PoseOpts): Pose3 => {
     legs: [legOf(-1), legOf(1)],
     sway: o.sway,
   };
-};
-
-/** A frame for a hand: the way the fingers run, the way the palm faces, and the thumb's side. */
-export const handFrame = (a: Arm3) => {
-  const along = norm(sub(a.hand, a.elbow));
-  let palmDir: V3;
-  if (a.palm === "face") {
-    palmDir = [0, 0, -1];
-  } else if (a.palm === "out") {
-    palmDir = [a.side, 0, 0.6];
-  } else if (a.palm === "down") {
-    palmDir = [0, -1, 0];
-  } else {
-    // toward the body's middle line and back a little, the back of the hand turned to the lens as hands are drawn
-    palmDir = [-a.side * 0.6, 0, -0.8];
-  }
-  let fingers = along;
-  if (a.palm === "out") {
-    // a hand pressed flat on something: bent back at the wrist, fingers up
-    fingers = norm(add(along, [0, 1.4, 0]));
-  }
-  let palm = sub(palmDir, madd([0, 0, 0], fingers, dot(palmDir, fingers)));
-  if (Math.hypot(...palm) < 0.2) {
-    palm = cross(fingers, [0, 0, 1]);
-  }
-  palm = norm(palm);
-  const thumb = norm(madd([0, 0, 0], cross(palm, fingers), a.side));
-  return { fingers, palm, thumb };
 };

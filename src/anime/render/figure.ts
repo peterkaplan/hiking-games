@@ -1520,12 +1520,27 @@ const joinedHands = (ctx: Ctx2D, look: Look, sk: Skeleton, pose: string): (() =>
 };
 
 /**
- * The modelled body (BODY=3d). Hands that meet are still drawn as one shape,
- * over the modelled arms, so they read the same in both bodies.
+ * The modelled body (BODY=3d). Its hands are the drawn ones: each is printed
+ * on a card at its place in depth, coming out of the sleeve, and hands that
+ * meet are drawn as one shape over the modelled arms, as in the drawn body.
  */
 const drawModelled = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() => void) => {
   const joined = joinedHands(ctx, look, sk, o.pose);
-  const after = drawBody3d(ctx, look, sk, { pose: o.pose, sway: o.sway, armsOnly: o.armsOnly, back: Boolean(o.back), turn: o.turn ?? 1 });
+  const s = sleeveOf(look);
+  const handSize = look.male ? 1.16 : 0.96;
+  const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
+  const [leadHand, rearHand] = handsFor(o.pose);
+  const hands = (
+    [
+      [sk.left, -1],
+      [sk.right, 1],
+    ] as const
+  ).flatMap(([arm, side]) => {
+    const kind = (sk.leadSide === 1 ? sk.right : sk.left) === arm ? leadHand : rearHand;
+    // hands that meet are drawn together, below
+    return kind === "none" ? [] : [{ side, paint: (c: Ctx2D) => drawHand(c, arm, side, kind, handSize, s.hand, handLine) }];
+  });
+  const after = drawBody3d(ctx, look, sk, { pose: o.pose, sway: o.sway, armsOnly: o.armsOnly, back: Boolean(o.back), turn: o.turn ?? 1, hands });
   if (!joined) {
     return after;
   }

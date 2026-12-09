@@ -2,7 +2,7 @@ import { BufferAttribute, type BufferGeometry, Matrix4 } from "three";
 import type { Skeleton } from "../../engine/rig";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
-import { geometryOf, type Part, printParts } from "./gl";
+import { cardGeometry, geometryOf, type Part, printParts } from "./gl";
 import { armMesh, legMesh } from "./limbs";
 import { sub, type V3, yawed } from "./math";
 import { type Garments, garmentsFor, MODELLED } from "./outfit";
@@ -24,7 +24,12 @@ export type Body3dOpts = {
   back: boolean;
   /** the figure's turn: its size is how far the body is turned to three-quarter */
   turn: number;
+  /** the drawn hands, each painted in the rig's units at its own hand point; side -1 is the left arm */
+  hands: { side: number; paint: (ctx: CanvasRenderingContext2D) => void }[];
 };
+
+/** How far round its hand point a drawn hand may reach, in head radii. */
+const HAND_REACH = 1.4;
 
 type Kept = {
   garments: Garments;
@@ -133,6 +138,14 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     { geo: armL, matrix: root, late: arms || left.late },
     { geo: armR, matrix: root, late: arms || right.late },
   ];
+  // each drawn hand on a card at its hand point, just in front of the sleeve's mouth
+  for (const hand of o.hands) {
+    const arm = hand.side < 0 ? left : right;
+    const card = { paint: hand.paint, x: arm.hand[0], y: -arm.hand[1], z: arm.hand[2] + 0.02, reach: HAND_REACH };
+    const geo = cardGeometry(card);
+    fresh.push(geo);
+    parts.push({ geo, matrix: root, late: arms || arm.late, card });
+  }
   const done = () => {
     for (const geo of fresh) {
       geo.dispose();

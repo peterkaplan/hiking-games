@@ -1,12 +1,13 @@
-import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3 } from "./math";
-import { along, ellipsoid, type Mesh, newMesh, type Paint, roundedPath, tubeAlong } from "./mesh";
+import { add, cross, dot, len, madd, mix, mul, norm, smoothstep, sub, type V3 } from "./math";
+import { along, framesAlong, markPaint, type Mesh, newMesh, type Paint, roundedPath, tubeAlong } from "./mesh";
 import type { Garments } from "./outfit";
-import { type Arm3, type HandKind, handFrame, type Leg3 } from "./pose";
+import type { Arm3, Leg3 } from "./pose";
 
 /**
- * What moves: arms in their sleeves, hands, legs in their socks or trousers,
- * and shoes. Built each frame from the posed joints, in figure space; the
- * topology is the same every frame, only the points move.
+ * What moves: arms in their sleeves, legs in their socks or trousers, and
+ * shoes. Built each frame from the posed joints, in figure space; the
+ * topology is the same every frame, only the points move. Hands are not
+ * modelled: the drawn hands are printed on cards at the sleeves' mouths.
  */
 
 /** Radii along a limb: `at` is 0 at the top, 1 at the end; `knee` is where the joint falls between. */
@@ -32,121 +33,131 @@ const bendOf = (a: V3, b: V3, c: V3) => {
   return Math.acos(Math.max(-1, Math.min(1, dot(u, v))));
 };
 
-/** How far each finger joint closes for each hand, and how far the thumb swings in. */
-const CURLS: Record<Exclude<HandKind, "none">, { fingers: [number, number, number]; thumb: number; index?: [number, number, number] }> = {
-  open: { fingers: [0.08, 0.06, 0.04], thumb: 0.1 },
-  relaxed: { fingers: [0.22, 0.32, 0.2], thumb: 0.3 },
-  fist: { fingers: [1.45, 1.55, 1.2], thumb: 1.1 },
-  point: { fingers: [1.45, 1.55, 1.2], thumb: 1.0, index: [0.04, 0.03, 0.02] },
-};
-
-const hand = (m: Mesh, a: Arm3, size: number, paint: Paint) => {
-  if (a.kind === "none") {
+/** A fold drawn on the cloth: a thin stroke on the surface, full in the middle and tapering to nothing at both ends. */
+const stroke = (m: Mesh, pts: V3[], width: number, color: string) => {
+  const n = pts.length;
+  if (n < 2) {
     return;
   }
-  const { fingers: f, palm: w, thumb: t } = handFrame(a);
-  const curl = CURLS[a.kind];
-  // closing a finger turns it from the fingers' line toward the palm
-  const closeAxis = norm(cross(f, w));
-  const k = size;
-  const wrist = a.hand;
-  // the heel of the hand and the palm: a flattened block, thicker at the heel
-  const palmC = madd(wrist, f, 0.21 * k);
-  const across = norm(cross(f, w));
-  ellipsoid(m, palmC, [across, f, norm(cross(across, f))], [0.18 * k, 0.24 * k, 0.085 * k], paint, 7);
-  tubeAlong(m, [madd(wrist, f, -0.16 * k), madd(wrist, f, 0.06 * k)], [0.11 * k, 0.12 * k], paint, { sides: 10 });
-  if (a.kind === "relaxed") {
-    // a hand at rest: the four fingers lie together as one shape, curled a little, as the drawn hands are
-    let dir = f;
-    let p = madd(madd(wrist, f, 0.36 * k), w, 0.01 * k);
-    const pts: V3[] = [p];
-    for (const [j, seg] of [0.17, 0.13, 0.11].entries()) {
-      dir = rotateAbout(dir, closeAxis, curl.fingers[j] ?? 0);
-      p = madd(p, dir, seg * k);
-      pts.push(p);
-    }
-    tubeAlong(m, pts, [0.19 * k, 0.185 * k, 0.17 * k, 0.14 * k], paint, { sides: 12, aspect: 0.36, up: w, capEnd: 0.08 * k });
-  }
-  const lengths = [0.95, 1.06, 1.0, 0.8];
-  const apart = a.kind === "relaxed" ? 0 : 4;
-  for (let i = 0; i < apart; i += 1) {
-    const offset = (0.135 - i * 0.09) * k;
-    const base = madd(madd(madd(wrist, f, 0.4 * k), t, offset), w, 0.01 * k);
-    let dir = rotateAbout(f, w, (i - 1.5) * -0.03 * a.side);
-    const pts: V3[] = [base];
-    const joints = i === 0 && curl.index ? curl.index : curl.fingers;
-    const segs = [0.17, 0.12, 0.1];
-    let p = base;
-    for (const [j, seg] of segs.entries()) {
-      dir = rotateAbout(dir, closeAxis, joints[j] ?? 0);
-      p = madd(p, dir, seg * k * (lengths[i] ?? 1));
-      pts.push(p);
-    }
-    // fingers fat enough to lie against each other: the hand reads as one shape, not a claw
-    tubeAlong(m, pts, [0.064 * k, 0.062 * k, 0.058 * k, 0.052 * k], paint, { sides: 8, capEnd: 0.05 * k, capStart: 0.03 * k });
-  }
-  // the thumb comes off the heel of the hand, out and forward of the palm
-  const tBase = madd(madd(madd(wrist, f, 0.12 * k), t, 0.15 * k), w, 0.03 * k);
-  let tDir = norm(add(add(mul(f, 0.7), mul(t, 0.62)), mul(w, 0.35)));
-  const tPts: V3[] = [tBase];
-  let tp = tBase;
-  for (const seg of [0.17, 0.14]) {
-    tDir = rotateAbout(tDir, norm(cross(tDir, w)), curl.thumb * 0.5);
-    tDir = norm(madd(tDir, t, -curl.thumb * 0.25));
-    tp = madd(tp, tDir, seg * k);
-    tPts.push(tp);
-  }
-  tubeAlong(m, tPts, [0.075 * k, 0.065 * k, 0.055 * k], paint, { sides: 8, capEnd: 0.05 * k });
+  const radii = pts.map((_, j) => width * Math.sin((Math.PI * (j + 0.35)) / (n - 0.3)) ** 0.7);
+  tubeAlong(m, pts, radii, markPaint(color), { sides: 6 });
 };
 
-/** One arm in its sleeve, with its cuff and hand. */
+/** The index of the first path point at or past `t` (0..1 along it). */
+const indexAt = (ts: number[], t: number) => {
+  const j = ts.findIndex((v) => v >= t);
+  return j < 0 ? ts.length - 1 : j;
+};
+
+/** One arm in its sleeve, with its cuff, open at the wrist for the hand. */
 export const armMesh = (g: Garments, a: Arm3): Mesh => {
   const m = newMesh();
   const b = g.build;
   const i = a.side < 0 ? 0 : 1;
-  const w = b.armW / 2;
-  const r = w * g.arm.ease;
-  const s = a.shoulder;
+  const r = (b.armW / 2) * g.arm.ease;
   const e = a.elbow;
   const h = a.hand;
   const fore = norm(sub(h, e));
-  const lu = len(sub(e, s)) + r * 1.1;
-  const lf = len(sub(h, e));
-  const bend = bendOf(s, e, h);
-  // the sleeve is set into the body: it starts inside the shoulder, so an arm brought forward
-  // turns out of the blazer instead of showing the round end of a tube
-  const inward = norm([-s[0], 0, -s[2]]);
-  const root = madd(add(s, [0, -0.08, 0]), inward, r * 1.1);
-  // the elbow is rounded more the further it bends, so the sleeve folds round it instead of through itself
-  const path = roundedPath([root, s, e, madd(h, fore, -0.02)], r * (0.9 + bend * 0.7), 0.12);
-  const ts = along(path);
-  const knee = lu / Math.max(1e-6, lu + lf);
-  const radius = profile([
-    [0, r * 1.02],
-    [knee * 0.45, r * 1.0],
-    [knee, r * 0.9],
-    [knee + (1 - knee) * 0.3, r * 0.88],
-    [1, r * 0.8],
-  ]);
-  const sleeve = g.arm.sleeve[i] as Paint;
-  tubeAlong(
-    m,
-    path,
-    ts.map((t) => radius(t)),
-    sleeve,
-    // with no hand modelled the sleeve is closed: the joined hands are drawn over its end
-    { sides: 16, capStart: r * 0.95, ...(a.kind === "none" ? { capEnd: r * 0.4 } : {}) }
-  );
+  const bend = bendOf(a.shoulder, e, h);
+  // the sleeve is set in below the shoulder's line and starts inside the body, so an arm
+  // brought forward turns out of the blazer instead of showing the round end of a tube
+  const inward = norm([-a.shoulder[0], 0, -a.shoulder[2]]);
+  const s = madd(add(a.shoulder, [0, -0.1, 0]), inward, 0.06);
+  const root = madd(add(s, [0, -0.06, 0]), inward, r * 1.15);
+  // the mouth of the sleeve stands a little past the wrist: the hand comes out of it
+  const mouth = madd(h, fore, 0.05);
+  // under a cuff band the sleeve stops short, so the band alone makes the mouth
   const cuff = g.arm.cuff?.[i];
+  const path = roundedPath([root, s, e, madd(mouth, fore, cuff ? -0.12 : 0)], r * (0.9 + bend * 0.7), 0.1);
+  const ts = along(path);
+  const inside = len(sub(s, root));
+  const total = inside + len(sub(e, s)) + len(sub(path.at(-1) ?? mouth, e));
+  const setIn = inside / total;
+  const elbowAt = (inside + len(sub(e, s))) / total;
+  // full at the armhole, narrowing to the elbow and the wrist, opening a little at the cuff
+  const radius = profile([
+    [0, r * 0.94],
+    [setIn, r * 1.04],
+    [setIn + (elbowAt - setIn) * 0.5, r * 0.98],
+    [elbowAt, r * 0.9],
+    [elbowAt + (1 - elbowAt) * 0.55, r * 0.8],
+    [0.95, r * 0.76],
+    [1, r * 0.84],
+  ]);
+  const radii = ts.map(radius);
+  tubeAlong(m, path, radii, g.arm.sleeve[i] as Paint, { sides: 18, capStart: r * 0.9 });
   if (cuff) {
-    tubeAlong(m, [madd(h, fore, -0.3), madd(h, fore, -0.04)], [r * 0.86, r * 0.84], cuff, { sides: 16 });
+    // a band round the mouth, a hair proud of the sleeve
+    tubeAlong(m, [madd(mouth, fore, -0.27), madd(mouth, fore, -0.12), mouth], [r * 0.81, r * 0.8, r * 0.88], cuff, { sides: 18 });
   }
   const shirtCuff = g.arm.shirtCuff?.[i];
   if (shirtCuff) {
-    tubeAlong(m, [madd(h, fore, -0.12), madd(h, fore, 0.06)], [r * 0.76, r * 0.74], shirtCuff, { sides: 14 });
+    tubeAlong(m, [madd(mouth, fore, -0.1), madd(mouth, fore, 0.05)], [r * 0.72, r * 0.72], shirtCuff, { sides: 16 });
   }
-  hand(m, a, g.male ? 1.36 : 1.16, g.arm.hand[i] as Paint);
+  // the folds a key animator would draw: one across the inside of a bent elbow, one from the armpit
+  const { tangents } = framesAlong(path);
+  const onSleeve = (j: number, want: V3, lift: number): V3 => {
+    const c = path[j] ?? h;
+    const t = tangents[j] ?? fore;
+    const d = norm(sub(want, mul(t, dot(want, t))));
+    return madd(c, d, (radii[j] ?? r) + lift);
+  };
+  const width = 0.019;
+  if (bend > 0.3) {
+    const into = norm(add(norm(sub(s, e)), norm(sub(h, e))));
+    const across = norm(cross(norm(sub(e, s)), fore));
+    const j = indexAt(ts, elbowAt);
+    const arc: V3[] = [];
+    for (let k = -2; k <= 2; k += 1) {
+      const th = k * 0.42;
+      arc.push(onSleeve(j, add(mul(into, Math.cos(th)), mul(across, Math.sin(th))), width * 0.5));
+    }
+    stroke(m, arc, width * Math.min(1, bend), g.arm.crease);
+  }
+  const front: V3 = norm(add(mul(inward, 0.55), [0, 0, 0.85]));
+  const pit: V3[] = [];
+  for (let k = 0; k <= 4; k += 1) {
+    const t = setIn + (elbowAt - setIn) * (0.12 + k * 0.08);
+    pit.push(onSleeve(indexAt(ts, t), norm(mix(front, [0, 0, 1], k / 4)), width * 0.4));
+  }
+  stroke(m, pit, width * 0.8, g.arm.crease);
   return m;
+};
+
+/** Where a leg's path crosses a height (rig y), with its radius there, or null past its ends. */
+const crossing = (path: V3[], radii: number[], yRig: number): [V3, number] | null => {
+  for (let j = 1; j < path.length; j += 1) {
+    const a = path[j - 1] ?? [0, 0, 0];
+    const c = path[j] ?? a;
+    const ya = -a[1];
+    const yc = -c[1];
+    if ((ya - yRig) * (yc - yRig) <= 0 && ya !== yc) {
+      const k = (yRig - ya) / (yc - ya);
+      return [mix(a, c, k), (radii[j - 1] ?? 0) + ((radii[j] ?? 0) - (radii[j - 1] ?? 0)) * k];
+    }
+  }
+  return null;
+};
+
+/** The shadow a hem lays across the top of a leg: a band just below it, a little proud of the leg. */
+const hemShadow = (m: Mesh, g: Garments, path: V3[], radii: number[], sides: number) => {
+  const hem = g.leg.hem;
+  if (!hem) {
+    return;
+  }
+  const pts: V3[] = [];
+  const rs: number[] = [];
+  for (let k = 0; k <= 6; k += 1) {
+    const hit = crossing(path, radii, hem.y - 0.04 + k * 0.07);
+    if (hit) {
+      pts.push(hit[0]);
+      rs.push(hit[1] + 0.022);
+    }
+  }
+  if (pts.length > 1) {
+    // as many sides as the leg, so its facets never poke through
+    tubeAlong(m, pts, rs, markPaint(hem.shadow), { sides });
+  }
 };
 
 const foot = (m: Mesh, leg: Leg3, paint: Paint, k: number) => {
@@ -184,7 +195,9 @@ export const legMesh = (g: Garments, legs: Leg3[]): Mesh => {
         [kneeAt, 0.52 * k],
         [1, 0.46 * k],
       ]);
-      tubeAlong(m, path, ts.map(r), trousers, { sides: 18 });
+      const radii = ts.map(r);
+      tubeAlong(m, path, radii, trousers, { sides: 18 });
+      hemShadow(m, g, path, radii, 18);
     } else {
       const r = profile([
         [0, 0.52 * k],
@@ -193,7 +206,9 @@ export const legMesh = (g: Garments, legs: Leg3[]): Mesh => {
         [kneeAt + (1 - kneeAt) * 0.32, 0.33 * k],
         [1, 0.19 * k],
       ]);
-      tubeAlong(m, path, ts.map(r), g.leg.skin[i] as Paint, { sides: 16 });
+      const radii = ts.map(r);
+      tubeAlong(m, path, radii, g.leg.skin[i] as Paint, { sides: 16 });
+      hemShadow(m, g, path, radii, 16);
       const sock = g.leg.sock?.[i];
       if (sock) {
         // the sock runs from the shoe to below the knee, over the calf

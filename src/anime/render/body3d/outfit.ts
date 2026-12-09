@@ -419,14 +419,16 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   sheet(m, under, shirtShadow, false);
   const blazerShadow = markPaint(shadeOf(look.cloth));
   strip(m, (y) => eased(blazerAt(y), 0.012), yNotch + 0.04, yButton - 0.12, lapelEdge, (y) => lapelEdge(y) + 0.07 * scale, blazerShadow, [-1, 1], 0, 0.06);
-  const hemShadow = markPaint(shadeOf(grey));
-  const hemRows = heights(yHem - 0.02, yHem + 0.26, 0.04).map((y) => {
-    const s = eased(below(y), male ? 0.012 : 0.06);
-    return spread(-Math.PI, Math.PI, 48)
-      .slice(0, 48)
-      .map((phi) => onSection(s, phi));
-  });
-  sheet(m, hemRows, hemShadow, true);
+  if (!male) {
+    // (on trousers the legs carry it: see legMesh)
+    const hemRows = heights(yHem - 0.02, yHem + 0.18, 0.04).map((y) => {
+      const s = eased(below(y), 0.06);
+      return spread(-Math.PI, Math.PI, 48)
+        .slice(0, 48)
+        .map((phi) => onSection(s, phi));
+    });
+    sheet(m, hemRows, markPaint(shadeOf(grey)), true);
+  }
   // a ribbon bow at the throat, or a tie
   const front = (y: number, off: number) => {
     const s = eased(body(y), off);

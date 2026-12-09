@@ -58,7 +58,7 @@ const TERMINATOR = 0.12;
 /** Depth is written as 0..1 over this many head radii either side of the figure's middle. */
 const DEPTH_SPAN = 8;
 /** Line weights, as the drawn body's: the outline, a line inside the figure, a fold. */
-const WEIGHT = { outline: 1.3, inner: 0.95, fold: 0.75 } as const;
+const WEIGHT = { outline: 1.6, inner: 0.95, fold: 0.75 } as const;
 /** The heaviest half line, in head radii: the outline on the shadow side. */
 const HALF = (HOUSE_LINE * WEIGHT.outline * 1.45) / 2;
 /** Print up to this many times finer than the canvas and let drawImage filter it down: the antialiasing. */
@@ -81,6 +81,7 @@ uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
 out vec3 vN;
+out vec3 vW;
 out vec3 vFill;
 out vec3 vShade;
 out vec3 vInk;
@@ -88,6 +89,7 @@ out float vId;
 out float vZ;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz;
   vN = mat3(modelMatrix) * normal;
   vFill = fill;
   vShade = shade;
@@ -109,12 +111,14 @@ vec2 depthBytes(float z) {
 const CEL_FRAG = `
 precision highp float;
 in vec3 vN;
+in vec3 vW;
 in vec3 vFill;
 in vec3 vShade;
 in vec3 vInk;
 in float vId;
 in float vZ;
 uniform vec3 uLight;
+uniform float uMirror;
 uniform float uFlatten;
 uniform float uTerminator;
 uniform float uDepthScale;
@@ -124,11 +128,12 @@ layout(location = 2) out vec4 oInk;
 ${DEPTH_OUT}
 void main() {
   vec3 n = normalize(vN);
-  // the inside of a skirt or a cuff, seen past its edge: in shadow
-  bool inside = n.z < -0.08;
-  if (inside) {
-    n = -n;
-  }
+  // the inside of a skirt or a cuff, seen past its edge, is in shadow: which side of the
+  // surface is seen comes from the surface itself, whatever way its triangles wind
+  vec3 face = cross(dFdx(vW), dFdy(vW));
+  bool inside = face.z * uMirror < 0.0;
+  // the normal as seen: always toward the lens (a rim's normal can tip a little past it)
+  n.z = abs(n.z);
   vec3 seen = normalize(vec3(n.x, n.y * uFlatten, n.z));
   bool lit = !inside && dot(seen, uLight) > uTerminator;
   vec2 z = depthBytes(vZ);
@@ -268,7 +273,8 @@ void main() {
     if (g1 != g0) {
       w = max(w, uWeight.y);
     } else if (id1 != id0) {
-      w = max(w, uWeight.y * smoothstep(uJoin, uJoin * 3.0, gap));
+      // sewn pieces: a line where one stands clear of the other, or where it turns away at its own edge
+      w = max(w, uWeight.y * max(smoothstep(uJoin, uJoin * 3.0, gap), smoothstep(0.4, 0.15, abs(n0.z))));
     } else {
       w = max(w, uWeight.y * smoothstep(uDepth, uDepth * 2.0, gap));
       w = max(w, uWeight.z * smoothstep(uCrease, uCrease - 0.35, dot(n0, normalOf(i1))));
@@ -432,7 +438,13 @@ const setup = (): Gl => {
     glslVersion: GLSL3,
     vertexShader: CEL_VERT,
     fragmentShader: CEL_FRAG,
-    uniforms: { uLight: { value: LIGHT }, uFlatten: { value: FLATTEN }, uTerminator: { value: TERMINATOR }, uDepthScale: depthScale },
+    uniforms: {
+      uLight: { value: LIGHT },
+      uMirror: { value: 1 },
+      uFlatten: { value: FLATTEN },
+      uTerminator: { value: TERMINATOR },
+      uDepthScale: depthScale,
+    },
     side: DoubleSide,
   });
   const depth = new RawShaderMaterial({
@@ -686,6 +698,10 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
     1
   );
   g.camera.projectionMatrixInverse.copy(g.camera.projectionMatrix).invert();
+  // a mirrored drawing turns every surface over
+  if (g.cel.uniforms.uMirror) {
+    g.cel.uniforms.uMirror.value = m.a * m.d - m.b * m.c < 0 ? -1 : 1;
+  }
   // the scene: pooled meshes, one per part
   g.scene.clear();
   let used = 0;
