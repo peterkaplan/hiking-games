@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isekai Manga Reader</title>
+<meta name="claude:search" content="A manga reader for two comedy isekai series, __TITLES__, three chapters each. Pick a series and chapter, then scroll the panels top to bottom like a webtoon on a phone. Dark ink pages with speech balloons, sound words and phone screens.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a late-night comics app: loud covers, then nothing but the panels.
+   IDEA: a webtoon reader: a library shelf of covers, then one column of panels you scroll.
+   PICTURE: the panels themselves; each series' cover is its own loudest panel.
+   COLOUR and TYPE: ink night #0d0b13, paper #f6f1e7, rose spot #ff5c7a; Bangers for titles, Inter for the rest.
+   LAYOUT: library of two cover cards; chapter view a centred 540px column with gutters and big next/previous buttons. */
+:root{color-scheme:dark;--bg:#0d0b13;--ink:#f6f1e7;--dim:#a8a2b8;--card:#17141f;--line:#2a2535;--rose:#ff5c7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,.ch-title{font-family:Bangers,Impact,sans-serif;letter-spacing:.02em;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(36px,6vw,52px)}
+h2{font-size:clamp(30px,4.5vw,40px)}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px)}
+.intro{color:var(--dim);max-width:60ch;margin:10px 0 28px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}
+.card img{width:100%;height:100%;object-fit:cover;aspect-ratio:9/16;display:block;background:#000}
+.card .body{padding:20px;display:flex;flex-direction:column;gap:12px}
+.card p{margin:0;color:var(--dim);font-size:15px}
+.chapters{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.btn{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:10px 14px;border-radius:10px;background:#221d2d;border:1px solid var(--line);text-decoration:none;font-weight:600}
+.btn:hover,.btn:focus-visible{border-color:var(--rose);outline:none}
+.btn small{color:var(--dim);font-weight:400;white-space:nowrap}
+.btn.go{background:var(--rose);border-color:var(--rose);color:#16060b;justify-content:center;font-weight:800}
+@media(max-width:600px){.card{grid-template-columns:1fr}.card img{aspect-ratio:4/5;object-position:top}}
+.bar{display:flex;align-items:center;gap:12px;padding:10px max(4vw,16px);border-bottom:1px solid var(--line);background:rgba(13,11,19,.94)}
+@media(min-width:900px){.bar{position:sticky;top:0;z-index:2}}
+.bar a{text-decoration:none;color:var(--dim);font-weight:600;min-height:44px;display:flex;align-items:center}
+.bar a:hover,.bar a:focus-visible{color:var(--ink)}
+.bar .where{margin-left:auto;color:var(--dim);font-size:14px;text-align:right}
+.reader{max-width:540px;margin:0 auto;padding:24px 12px 40px}
+.head{text-align:center;padding:12px 0 24px}
+.head .series{color:var(--rose);font-weight:800;font-size:13px}
+.ch-title{font-size:clamp(34px,7vw,48px)}
+.panels{display:flex;flex-direction:column;gap:10px}
+.panels img{width:100%;aspect-ratio:9/16;display:block;background:#05040a;border-radius:4px}
+.end{display:grid;gap:10px;margin-top:28px}
+.end .tbc{text-align:center;font-family:Bangers,Impact,sans-serif;font-size:32px;color:var(--rose);margin:8px 0}
+.foot{color:var(--dim);font-size:13px;text-align:center;margin-top:28px}
+@media(prefers-reduced-motion:no-preference){.panels img{animation:in .4s ease both}@keyframes in{from{opacity:0}}}
+</style>
+</head>
+<body>
+<main id="app"><div class="wrap"><h1>Isekai Manga Reader</h1><p class="intro">Loading the shelf…</p></div></main>
+<script>
+{
+const SERIES = __DATA__;
+const app = document.getElementById("app");
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const library = () => {
+  document.title = "Isekai Manga Reader";
+  app.innerHTML = `<div class="wrap">
+    <h1>Two isekai. Three chapters each.</h1>
+    <p class="intro">Pick a series and a chapter, then scroll the panels top to bottom, like a webtoon.</p>
+    <div class="shelf">${SERIES.map((s) => `
+      <article class="card">
+        <img src="${esc(s.cover)}" alt="Cover panel of ${esc(s.title)}">
+        <div class="body">
+          <h2>${esc(s.title)}</h2>
+          <p>${esc(s.blurb)}</p>
+          <div class="chapters">${s.chapters.map((c, i) => `
+            <a class="btn" href="#${esc(s.id)}-${i + 1}">Chapter ${i + 1}: ${esc(c.name)} <small>${c.panels.length} panels</small></a>`).join("")}
+          </div>
+        </div>
+      </article>`).join("")}
+    </div>
+    <p class="foot">Drawn by the episode renderer, one panel per shot.</p>
+  </div>`;
+};
+
+const chapter = (s, i) => {
+  const c = s.chapters[i];
+  const prev = i > 0 ? `<a class="btn" href="#${esc(s.id)}-${i}">← Chapter ${i}: ${esc(s.chapters[i - 1].name)}</a>` : "";
+  const next = i + 1 < s.chapters.length
+    ? `<a class="btn go" href="#${esc(s.id)}-${i + 2}">Next: Chapter ${i + 2}: ${esc(s.chapters[i + 1].name)} →</a>`
+    : `<p class="tbc">To be continued…</p>`;
+  document.title = `${s.title}, Chapter ${i + 1}`;
+  app.innerHTML = `
+    <nav class="bar"><a href="#">← Library</a><span class="where">${esc(s.title)} · Ch. ${i + 1}</span></nav>
+    <div class="reader">
+      <header class="head"><div class="series">${esc(s.title)}</div><div class="ch-title">Chapter ${i + 1}: ${esc(c.name)}</div></header>
+      <div class="panels">${c.panels.map((p, k) => `<img src="${esc(p)}" alt="Panel ${k + 1}" ${k < 2 ? "" : 'loading="lazy"'} decoding="async">`).join("")}</div>
+      <div class="end">${next}${prev}<a class="btn" href="#">Back to the library</a></div>
+    </div>`;
+};
+
+const route = () => {
+  const m = /^#([a-z0-9-]+)-(\d+)$/.exec(location.hash);
+  const s = m && SERIES.find((x) => x.id === m[1]);
+  const i = m ? Number(m[2]) - 1 : -1;
+  if (s && s.chapters[i]) {
+    chapter(s, i);
+  } else {
+    library();
+  }
+  window.scrollTo(0, 0);
+};
+window.addEventListener("hashchange", route);
+route();
+}
+</script>
+</body>
+</html>
