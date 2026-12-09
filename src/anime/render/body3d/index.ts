@@ -128,7 +128,13 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     pose.legs.map((leg) => [leg.hip, leg.knee, 0.56] as [V3, V3, number])
   );
   const [left, right] = pose.arms;
-  const fresh = [geometryOf(legMesh(g, pose.legs)), geometryOf(armMesh(g, left)), geometryOf(armMesh(g, right))];
+  // a sleeve with no drawn hand at its mouth (hands joined, or none) is closed, so it never shows its inside
+  const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
+  const fresh = [
+    geometryOf(legMesh(g, pose.legs)),
+    geometryOf(armMesh(g, left, !holds(-1))),
+    geometryOf(armMesh(g, right, !holds(1))),
+  ];
   const [legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
   const parts: Part[] = [

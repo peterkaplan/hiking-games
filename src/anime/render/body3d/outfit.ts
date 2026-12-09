@@ -412,10 +412,13 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   // shadows laid where something stands over the cloth: under the collar on the shirt,
   // along the lapels' edges on the blazer, under the blazer's hem
   const shirtShadow = markPaint(shadeOf("#ffffff"));
-  const under = heights(sy - 0.2, sy + 0.14, 0.04).map((y) => {
-    const s = eased(body(y), 0.046);
-    return spread(-1.1, 1.1, 14).map((phi) => onSection(s, phi));
-  });
+  // its lower edge dips under the chin, as a drawn neck shadow does, instead of running straight across
+  const under = spread(0, 1, 9).map((t) =>
+    spread(-1.1, 1.1, 14).map((phi) => {
+      const y = sy - 0.2 + t * (0.36 - (0.16 * Math.abs(phi)) / 1.1);
+      return onSection(eased(body(y), 0.046), phi);
+    })
+  );
   sheet(m, under, shirtShadow, false);
   const blazerShadow = markPaint(shadeOf(look.cloth));
   strip(m, (y) => eased(blazerAt(y), 0.012), yNotch + 0.04, yButton - 0.12, lapelEdge, (y) => lapelEdge(y) + 0.07 * scale, blazerShadow, [-1, 1], 0, 0.06);

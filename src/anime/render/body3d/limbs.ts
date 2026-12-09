@@ -49,8 +49,8 @@ const indexAt = (ts: number[], t: number) => {
   return j < 0 ? ts.length - 1 : j;
 };
 
-/** One arm in its sleeve, with its cuff, open at the wrist for the hand. */
-export const armMesh = (g: Garments, a: Arm3): Mesh => {
+/** One arm in its sleeve, with its cuff, open at the wrist for the hand, or closed when no hand is drawn there. */
+export const armMesh = (g: Garments, a: Arm3, closed: boolean): Mesh => {
   const m = newMesh();
   const b = g.build;
   const i = a.side < 0 ? 0 : 1;
@@ -86,14 +86,17 @@ export const armMesh = (g: Garments, a: Arm3): Mesh => {
     [1, cuff ? r * 0.74 : r * 0.84],
   ]);
   const radii = ts.map(radius);
-  tubeAlong(m, path, radii, g.arm.sleeve[i] as Paint, { sides: 18, capStart: r * 0.9 });
+  const shirtCuff = g.arm.shirtCuff?.[i];
+  // the outermost tube at the mouth takes the lid when the sleeve is closed
+  const lid = (last: boolean) => (closed && last ? { capEnd: r * 0.08 } : {});
+  tubeAlong(m, path, radii, g.arm.sleeve[i] as Paint, { sides: 18, capStart: r * 0.9, ...lid(!(cuff || shirtCuff)) });
   if (cuff) {
     // a band round the mouth, a hair proud of the sleeve
-    tubeAlong(m, [madd(mouth, fore, -0.27), madd(mouth, fore, -0.12), mouth], [r * 0.86, r * 0.86, r * 0.9], cuff, { sides: 18 });
+    const band: V3[] = [madd(mouth, fore, -0.27), madd(mouth, fore, -0.12), mouth];
+    tubeAlong(m, band, [r * 0.86, r * 0.86, r * 0.9], cuff, { sides: 18, ...lid(!shirtCuff) });
   }
-  const shirtCuff = g.arm.shirtCuff?.[i];
   if (shirtCuff) {
-    tubeAlong(m, [madd(mouth, fore, -0.1), madd(mouth, fore, 0.05)], [r * 0.72, r * 0.72], shirtCuff, { sides: 16 });
+    tubeAlong(m, [madd(mouth, fore, -0.1), madd(mouth, fore, 0.05)], [r * 0.72, r * 0.72], shirtCuff, { sides: 16, ...lid(true) });
   }
   // the folds a key animator would draw: one across the inside of a bent elbow, one from the armpit
   const { tangents } = framesAlong(path);
