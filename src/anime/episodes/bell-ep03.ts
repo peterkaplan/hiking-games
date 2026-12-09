@@ -6,7 +6,7 @@
  * - It opens on Tamsin's thought from episode one, "The boy I HATE confessed
  *   to me as a DARE." (a recorded take), over her face, so "HIS confession"
  *   points at something on screen. Jasper is name-tagged on "What's THAT?".
- * - His slip is "—How WE can lie again! I hid it from YOU!" and
+ * - His slip is "—How to break OUR curse! I hid it from YOU!" and
  *   his plea "—DON'T answer! I LIKE being stuck with YOU!": "stuck" was the one
  *   word every round of readers could not decode.
  * - Felix is cut: every reader asked who he was. She demands the page with an
@@ -184,22 +184,19 @@ SND: bell
 SFX: DONG
 
 > courtyard | CU jasper(shock>panic@0.15, hush@0>clutch@0.2, page, hop@0.15, cower@2.4, tremble@2.4) | snap-zoom@0.15, shake@0.15
-JASPER [blurting; panicked]: —How WE can lie again! I hid it from YOU!
+JASPER [blurting; panicked]: —How to break OUR curse! I hid it from YOU!
 
 ## DOWN
-> courtyard | WS crowd(shock) + jasper(panic, clutch, page, back@0.5, near, @l) + tamsin(shock>angry@0.6, point, near, @r) | punch-in@0.6 | 1.6
+> courtyard | WS crowd(shock) + jasper(panic, clutch, page, back@0.5, near, @l) + tamsin(shock>angry@0.6, point@0>proffer@0.6, near, @r) | punch-in@0.6 | 1.6
 SND: gasp +0.1
-
-> courtyard | CU tamsin(angry>glare@0.5, idle>proffer@0.3, left, loom@0.3) | shake@0.3 | 1.8
-TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
 
 ## TWIST
 > courtyard | CU jasper(panic>smirk@0.15, clutch, page, left, hop@0.15) | 1.1
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
-> courtyard | CU tamsin(angry>smirk@0.9, grab@0>show@0.8, takes-page@0.5, left, hop@0.5) | snap-zoom@0.5 | 1.8
-SND: shove +0.5
-SND: shove +0.45
+> courtyard | CU tamsin(angry>smirk@2.0, idle>grab@1.5>show@2.0, takes-page@1.75, left, loom@0.2, hop@1.75) | shake@1.75 | 2.5
+TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
+SND: shove +1.75
 
 ## TURN
 > courtyard | MS jasper(shock>blush@1.3, idle, recoil@1.3) + tamsin(focus>smirk@1.3, text, page) | 2.8
@@ -217,7 +214,7 @@ JASPER [breezy; too casual]: Not that I CARE what you say— @1.78~0455i83097980
 SND: bell
 SFX: DONG
 
-> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(cry, beg@0>beg, tremble@0.3, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, page, left, recoil@0.25, near, @r) | shake@0.05
+> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(panic>cry@0.15, muffle@0>beg@0.15, tremble@0.4, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, page, left, near, @r) | shake@0.05
 JASPER [wailing; desperate]: —DON'T answer! I LIKE being stuck with YOU!
 SND: thump
 
