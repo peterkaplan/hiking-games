@@ -658,6 +658,10 @@ export const drawLines = (
 
 /** The pinned premise: one ink strip, like the banner over a chapter page. */
 export const drawChrome = (ctx: Ctx2D, episode: Episode, time: number) => {
+  // nothing to pin: a manga panel, drawn without the video's banner
+  if (!(episode.title || episode.hookline)) {
+    return;
+  }
   // an episode with no end card loops, so its banner is already up on the first frame
   const inAt = episode.next ? easeOutCubic(time / 0.3) : 1;
   ctx.save();
