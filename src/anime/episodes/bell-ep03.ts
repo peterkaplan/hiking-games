@@ -17,7 +17,7 @@
  *             "Obviously N—", BUT it breaks on the DONG: WHO? She was staring
  *             at his FACE.
  * DOWN        THEREFORE his friends coo, and Jasper, scarlet, jabs a finger
- *             past her: HIM, the guy he SHOVED. THEREFORE Felix, down on the
+ *             past her: HIM, the guy with the LETTER. THEREFORE Felix, down on the
  *             cobbles behind her, bounces up and waves his letter.
  * TWIST       THEREFORE she has to look and answer, BUT Jasper cannot bear to
  *             hear it: "Not that I CARE what you say—" breaks, and he drops to
@@ -38,7 +38,7 @@
  * flat stretches of the curve were made of, and the crowd's AWWWW echoes it.
  * Felix is explained by nobody: he is on the ground beside his letter and he
  * waves (episode two lost six points to the crowd explaining him), and
- * Jasper's "The guy I SHOVED!" is said to make her look, not to brief us.
+ * Jasper's "The guy with the LETTER!" is said to make her look, not to brief us.
  * The like spike goes where the likes were: a denial of caring that breaks
  * into caring too much, on Jasper, and on his knees, because "I'd FIGHT him!
  * I'd LOSE!" was the peak. The silence is the series' first lie that does not
@@ -121,34 +121,36 @@ SFX: DONG
 TAMSIN [blurting; mortified | Obviously n— WHO? I was staring at your FACE!]: —WHO? I was staring at your FACE!
 
 ## DOWN
-> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, idle, hop@0.3, @l) + tamsin(blush>panic@0.2, raise@0>muffle@0.2, cower@0.3, @r) + felix(out, kneel, letter, left, @c, far)
+> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, idle, hop@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c) + felix(out, kneel, left, @r, far)
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 > courtyard | MS jasper(blush>grit@0.2, idle>point@0.25, lunge@0.25) | shake@0.25
-JASPER [flustered; too loud]: HIM! The guy I SHOVED!
+JASPER [flustered; too loud]: HIM! The guy with the LETTER!
 
-> courtyard | MS felix(out>smile@0.45, kneel>show@0.45, letter, left, hop@0.5) | 1.4
+> courtyard | MS felix(out>smile@0.3, kneel>show@0.3, letter, left, hop@0.35) | 0.9
 
 ## TWIST
-> courtyard | MS jasper(grit>smirk@0.3>panic@2.16, hips@0>muffle@2.2, hop@2.16) + tamsin(blush>cold@0.3>smirk@2.2, pray@0>hips@0.3, turn@0.3, turn@0.6, nod@2.25) | shake@2.16
+> courtyard | MS jasper(grit>smirk@0.3>panic@2.16, hips@0>muffle@2.2, hop@2.16) + tamsin(blush>cold@0.3>smirk@2.2, pray@0>hips@0.3, nod@2.25) | shake@2.16
 JASPER [breezy; too casual]: Not that I CARE what you say—
 SND: bell
 SFX: DONG
 
-> courtyard | MS jasper(panic>cry@0.15, muffle@0>kneel@0.15) + tamsin(smirk>shock@0.25, hips, recoil@0.25) + crowd(smirk>shock@0.2>happy@1.0) | shake@0.15
+> courtyard | WS crowd(smirk>shock@0.2>happy@1.0) + jasper(panic>cry@0.15, muffle@0>kneel@0.15, @l) + tamsin(smirk>shock@0.25, hips, recoil@0.25, @c) + felix(smile, show, letter, left, @r, far) | shake@0.15
 JASPER [wailing; desperate | Not that I care what you say— Say NO! I'm BEGGING!]: —Say NO! I'm BEGGING!
 
 ## REVERSAL
-> courtyard | MS jasper(cry>grit@0.1, kneel@0>kneel, tremble, cower@1.7) + tamsin(shock>cold@0.2, hips>muffle@1.7, turn@0.1, turn@0.95) | 2.0
+> courtyard | MS felix(smile, show, letter, left, hop@0.1) + tamsin(hips, fg) | 0.8
+
+> courtyard | WS jasper(cry>grit@0.1>out@1.4, kneel@0>kneel, tremble, cower@1.4, @l) + tamsin(shock>cold@0.2>out@1.4, hips, cower@1.4, @c) | 2.0
 SND: heartbeat
 TAMSIN [flat; unimpressed]: Oh. Obviously NOT.
 
-> courtyard | | punch-in@0.35 | 1.0
+> courtyard | | punch-in@0.35 | 1.3
 SND: quiet
 
 ## CLIFFHANGER
-> courtyard | MS jasper(grit>shock@0.15>smirk@0.6, kneel@0>hips@0.35, loom@1.3) | punch-in@1.3
+> courtyard | MS jasper(out>shock@0.15>smirk@0.6, kneel@0>hips@0.35, loom@1.3) | punch-in@1.3
 JASPER [slow grin]: How long have you been STARING?
 
-> courtyard | MS jasper(smirk, hips, nod@0.5) + tamsin(cold>blush@0.4, hips>muffle@0.2, left, back) | 1.6
+> courtyard | MS jasper(smirk, hips, nod@0.5) + tamsin(cold>blush@0.4, hips>muffle@0.2, left, back@0.8) | 1.6
 `;

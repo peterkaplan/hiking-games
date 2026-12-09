@@ -650,7 +650,8 @@ export const drawLines = (
 
 /** The pinned premise: one ink strip, like the banner over a chapter page. */
 export const drawChrome = (ctx: Ctx2D, episode: Episode, time: number) => {
-  const inAt = easeOutCubic(time / 0.3);
+  // an episode with no end card loops, so its banner is already up on the first frame
+  const inAt = episode.next ? easeOutCubic(time / 0.3) : 1;
   ctx.save();
   ctx.globalAlpha = inAt;
   // right under the app's own tabs, above every face
