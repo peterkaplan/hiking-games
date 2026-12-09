@@ -176,7 +176,7 @@ flat cap, side parting and umbrella, long hair in light.
 | look | who | drawn as |
 |---|---|---|
 | `driver` | Hamada Tetsuo, 42, night truck driver | short black hair under a grey-blue work cap, stubble, tired eyes; navy zip work jacket with a white HAMADA patch, lighter work trousers, white cotton gloves |
-| `clerk` | Tanabe Kyoko, 34, night clerk | black hair tied back in a low tail, a short fringe swept clear of the brows; white shirt under the green Hello Mart vest with its orange stripe, a TANABE badge and the shop's name |
+| `clerk` | Tanabe Kyoko, 34, night clerk | black hair combed back into a tail tied at the back of the crown (square on it shows beside her neck), a short fringe swept off the forehead to one temple; white shirt under the green Hello Mart vest with its orange stripe, a TANABE badge and the shop's name |
 | `oldman` | "One Beer" | silver hair thinning under a flat cap, an old man's face; buttoned cardigan over a shirt, grey trousers |
 | `salaryman` | a salaryman | chestnut hair with a side parting; grey suit, white shirt, red tie; give him `phone` and `umbrella` |
 | `goddess` | the goddess | long pale hair parted in the middle, a white robe to the floor with a gold sash, and a radiance behind her: the paper left white round her and fine rays |

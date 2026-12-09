@@ -409,7 +409,8 @@ const LINE_W = 0.024;
 /** A lock laid on the hair: from (u0, y0) near the crown to a point at (u1, y1), `w` wide; `lift` stands it off the head. */
 type Lock = { u0: number; y0: number; u1: number; y1: number; w: number; lift?: number };
 
-type Tail = { y: number; len: number; w: number };
+/** A tail tied at height `y` on the back of the head; `drift` is how far it lies over to one side as it hangs (so square on it shows by the neck). */
+type Tail = { y: number; len: number; w: number; drift?: number };
 
 type Cut = {
   thick: number;
@@ -516,19 +517,18 @@ const CUTS: Record<string, Cut> = {
     fringe: fan({ n: 6, from: -0.7, to: 1.0, tip: (k) => -0.62 + k * 0.14, w: 0.42, sweep: 0.3, part: -0.5, root: -1.34 }),
     sides: [],
   },
-  // tied back in a low tail for work, a side-swept fringe and two loose strands by the face
+  // tied back for work in a tail from the back of the crown, the fringe swept off the forehead to one temple
+  // (loose strands by the face were tried: side on and from behind they broke into dashes across the temple)
   pony: {
-    thick: 0.09,
-    edge: PULLED_EDGE,
+    thick: 0.07,
+    // combed back: the hairline stands higher on the forehead and the temples than the hair left loose, in an arch
+    edge: [[0, -0.93, 0], [0.5, -0.91, 0], [0.85, -0.83, 0], [1.12, -0.62, 0], [1.3, -0.22, 0], [1.42, 0.04, 0], ...PULLED_EDGE.slice(5)],
     teeth: 0,
-    fringe: [
-      // a grown woman's working fringe: short, swept to one side, clear of the brows
-      ...fan({ n: 4, from: -0.85, to: 0.6, tip: (k) => -0.66 + k * 0.14, w: 0.44, sweep: 0.34, part: -0.4, root: -1.3 }),
-      { u0: -0.95, y0: -0.95, u1: -1.18, y1: 0.5, w: 0.13, lift: 0.03 },
-      { u0: 0.95, y0: -0.95, u1: 1.16, y1: 0.42, w: 0.12, lift: 0.03 },
-    ],
+    // a grown woman's working fringe: it rises off the forehead and lies back to the temple, so side on the
+    // brow, the eye and the line of the forehead are clear
+    fringe: fan({ n: 4, from: -0.7, to: 0.5, tip: (k) => -0.95 + k * 0.07, w: 0.4, sweep: 0.42, part: -0.45, root: -1.36 }),
     sides: [],
-    tail: { y: 0.28, len: 1.45, w: 0.2 },
+    tail: { y: -0.6, len: 2.0, w: 0.21, drift: 0.62 },
     pulled: true,
   },
   // thin grey hair round the sides of a bald crown, under a flat cap
@@ -701,10 +701,51 @@ type Turned = {
   facing: number;
 };
 
-const modsOf = (spec: ExprSpec, state: CharState): Mods => {
+/** How far the head is side on, for what is only drawn in profile: 0 at three-quarter, 1 square to the side. */
+const sideOnOf = (yaw: number) => ss(0.8, 0.985, Math.abs(Math.sin(yaw)) * (Math.cos(yaw) > -0.05 ? 1 : 0));
+
+/**
+ * The mouth as a profile has to show it. Side on a mouth is only its outline, so each expression needs its
+ * own: a dropped jaw for shock, the teeth clenched and bared for anger, a down-turned, half-open mouth for crying.
+ */
+type ProfileMouth = "line" | "smile" | "frown" | "open" | "gape" | "bared" | "sob" | "laugh";
+
+const profileMouthOf = (spec: ExprSpec, flap: number): ProfileMouth => {
+  if (spec.mouth === "grit" || (spec.mouth === "open" && spec.brow >= 0.6)) {
+    return "bared";
+  }
+  if (spec.tears && spec.mouth !== "laugh" && spec.mouth !== "smile") {
+    return "sob";
+  }
+  if (spec.mouth === "o" || (spec.mouth === "open" && spec.browUp >= 0.35)) {
+    return "gape";
+  }
+  if (spec.mouth === "laugh") {
+    return "laugh";
+  }
+  if (spec.mouth === "open" || spec.mouth === "wavy" || flap > 0.45) {
+    return "open";
+  }
+  if (spec.mouth === "frown") {
+    return "frown";
+  }
+  return spec.mouth === "smile" || spec.mouth === "smirk" ? "smile" : "line";
+};
+
+const flapOf = (state: CharState) => (state.mouth ? state.mouth.open : state.talking ? Math.abs(Math.sin(state.time * 13)) : 0);
+
+const modsOf = (spec: ExprSpec, state: CharState, yaw: number): Mods => {
   const talk = state.mouth ? state.mouth.open : 0;
   const open: Record<string, number> = { open: 0.1, o: 0.12, laugh: 0.14, wavy: 0.03, grit: 0.02 };
-  return { jaw: Math.max(open[spec.mouth] ?? 0, talk * 0.1) * (spec.open >= 1.1 ? 1.3 : 1), swollen: spec.swollen ?? 0 };
+  let jaw = (open[spec.mouth] ?? 0) * (spec.open >= 1.1 ? 1.3 : 1);
+  // side on the jaw is the expression: it hangs for shock, closes on the teeth in anger, parts a little in tears
+  const s = sideOnOf(yaw);
+  const side: Partial<Record<ProfileMouth, number>> = { gape: 0.22, bared: 0.035, sob: 0.055 };
+  const want = side[profileMouthOf(spec, 0)];
+  if (want !== undefined) {
+    jaw = lerp(jaw, want, s);
+  }
+  return { jaw: Math.max(jaw, talk * 0.1), swollen: spec.swollen ?? 0 };
 };
 
 /** Skin: the cells of the head that face the lens, and the subset whose edge is inked (not where the neck goes in). */
@@ -737,7 +778,7 @@ const skinPaths = (b: Build, m: Mods, L: Lens, fine: number) => {
 const turnedOf = (look: Look, view: HeadView, state: CharState, opts: TurnOpts, fine: number): Turned => {
   const b = buildOf(look);
   const L = lensOf(view, b);
-  const m = modsOf(state.spec, state);
+  const m = modsOf(state.spec, state, view.yaw);
   const { skin, edge } = skinPaths(b, m, L, fine);
   const hat = opts.hat ? hatOf(look) : undefined;
   return { b, L, cut: cutOf(look), ...(hat ? { hat } : {}), look, skin, skinEdge: edge, facing: Math.cos(view.yaw) };
@@ -787,10 +828,13 @@ const hairLayers = (T: Turned, sway: number, fine: number): HairLayers => {
   const { b, L, cut } = T;
   const out: HairLayers = { back: new Path2D(), under: new Path2D(), over: new Path2D(), overEdge: new Path2D(), underEdge: new Path2D(), backEdge: new Path2D() };
   const neckZ = see(L, [0, b.neck.y, b.neck.z])[2];
+  const sy = Math.sin(L.yaw);
   const sink: QuadSink = (q, front, mid, local, _c, _r, facing) => {
     const low = local[1] > 0.95;
     // hair seen nearly edge on, below the crown, is the far side of the head seen past the face: it goes behind the face
-    if (front && !(facing < 0.12 && local[1] > -1.0)) {
+    // (only on the side the face is turned toward: on the near side a fold of hair over the ear would open a hole)
+    const far = Math.abs(sy) < 0.2 || (mid[0] - L.pv[0]) * sy > 0;
+    if (front && !(far && facing < 0.12 && local[1] > -1.0)) {
       if (low && mid[2] < neckZ) {
         quadTo(out.back, q);
         quadTo(out.backEdge, q);
@@ -833,7 +877,8 @@ const hairLight = (ctx: Ctx2D, T: Turned, sway: number) => {
   const dark = lum(look.hair) < 0.2;
   const strand = dark ? look.hairLight : mixColor(look.hairLine, look.hairShade, 0.35);
   if (dark && !T.hat) {
-    const yb = -1.0;
+    // the shine sits on the crown; on hair combed back it is higher, so it does not read as the edge of a fringe
+    const yb = cut.pulled ? -1.2 : -1.0;
     for (let i = 0; i < 64; i += 1) {
       const u = -Math.PI + (i + 0.5) * (TAU / 64);
       const len = 0.1 + hash(`hl${i}`) * 0.16;
@@ -898,10 +943,15 @@ const tailPath = (T: Turned, sway: number): { left: P[]; right: P[]; mid: P[]; t
   }
   const { b, L, cut } = T;
   const tie = hairAt(b, Math.PI, tail.y, cut.thick + 0.06);
+  const drift = tail.drift ?? 0;
+  // tied high, it springs out from the head before it falls; it hangs clear of the nape and comes in to the back
+  const spring = tail.y < 0 ? 0.32 : 0.2;
   const pts: V3[] = [];
   for (let i = 0; i <= 12; i += 1) {
     const t = i / 12;
-    pts.push([tie[0] + sway * t * t * 0.35, tie[1] + t * tail.len, tie[2] - 0.2 * Math.sin(Math.min(1, t * 2.2) * Math.PI * 0.5) + 0.12 * t * t]);
+    const x = tie[0] + sway * t * t * 0.35 + drift * ss(0.05, 0.75, t);
+    const z = tie[2] - spring * Math.sin(Math.min(1, t * 2.2) * Math.PI * 0.5) + (tail.y < 0 ? 0.4 : 0.12) * t * t;
+    pts.push([x, tie[1] + t * tail.len, z]);
   }
   const seen = pts.map((p) => at2(L, p));
   const left: P[] = [];
@@ -1114,7 +1164,9 @@ const drawEye = (ctx: Ctx2D, T: Turned, f: Frame, spec: ExprSpec, s: number, shi
   const d = male ? mixDesign(EYE_MAN, EYE_MAN_SIDE, s) : mixDesign(EYE_FRONT, EYE_SIDE, s);
   const o = spec.open;
   const shut = male ? 0.3 : 0.34;
-  const upper = d.upper.map(([x, y]): P => [x, o <= 1 ? lerp(shut, y, o) : y * (1 + (o - 1) * 0.55)]);
+  // side on, a glare brings the lid down at the inner corner, and a start opens the eye further
+  const glare = Math.max(0, spec.brow - 0.5) * s;
+  const upper = d.upper.map(([x, y]): P => [x, (o <= 1 ? lerp(shut, y, o) : y * (1 + (o - 1) * (0.55 + 0.6 * s))) + glare * 0.5 * ss(-0.5, 1, x)]);
   const lower = d.lower.map(([x, y]): P => [x, o <= 1 ? y : y * (1 + (o - 1) * 0.25)]);
   const up = spline(upper, false, 8);
   const lo = spline(lower, false, 8);
@@ -1206,11 +1258,14 @@ const drawEye = (ctx: Ctx2D, T: Turned, f: Frame, spec: ExprSpec, s: number, shi
 /** Tears: a bead on the lower lid and a trail down the turned cheek. */
 const drawTears = (ctx: Ctx2D, T: Turned, m: Mods, side: number) => {
   const { b, L } = T;
-  const x0 = side * (b.eye.x + 0.05);
+  const x0 = b.eye.x + 0.05;
+  const y0 = b.eye.y + b.eye.h * 0.9;
+  // down the cheek to the level of the mouth, and kept on the cheek: past the jaw's edge it would turn under the chin
+  const y1 = Math.min(y0 + 0.72, b.mouth + 0.08);
   const trail: P[] = [];
   for (let i = 0; i <= 6; i += 1) {
-    const y = b.eye.y + b.eye.h * 0.9 + i * 0.12;
-    const x = x0 + side * 0.03 * i;
+    const y = y0 + ((y1 - y0) * i) / 6;
+    const x = side * Math.min(x0 + 0.03 * i, sectionAt(b.st, y)[0] * 0.78);
     trail.push(at2(L, add(skinAt(b, m, uAt(b, x, y), y), [0, 0, 0.02])));
   }
   // inked at its edges and left white inside, so a print keeps it: a pale blue stroke alone screens to nothing
@@ -1223,6 +1278,10 @@ const drawTears = (ctx: Ctx2D, T: Turned, m: Mods, side: number) => {
 const drawBrows = (ctx: Ctx2D, T: Turned, m: Mods, spec: ExprSpec, alpha: number) => {
   const { b, L, look } = T;
   const ink = mixColor(look.hairShade, look.hairLine, 0.55);
+  // side on a brow is a short stroke and its lift and tilt are most of what the face has left to say: push them
+  const s = sideOnOf(L.yaw);
+  const lift = spec.browUp * 0.12 * (1 + 1.1 * s);
+  const tilt = spec.brow * (1 + 0.5 * s);
   for (const side of [-1, 1]) {
     const pts: P[] = [];
     let shown = 0;
@@ -1230,7 +1289,7 @@ const drawBrows = (ctx: Ctx2D, T: Turned, m: Mods, spec: ExprSpec, alpha: number
       const t = i / 6;
       const x = side * (0.14 + t * (b.male ? 0.56 : 0.52));
       // arched; an angry brow drops its inner end, a worried one lifts it
-      const y = b.brow - Math.sin(t * Math.PI * 0.8) * (b.male ? 0.05 : 0.08) - spec.browUp * 0.12 + spec.brow * (1 - t) * 0.16 - spec.brow * t * 0.04;
+      const y = b.brow - Math.sin(t * Math.PI * 0.8) * (b.male ? 0.05 : 0.08) - lift + tilt * (1 - t) * 0.16 - tilt * t * 0.04;
       const u = uAt(b, x, y);
       const p = add(skinAt(b, m, u, y), [0, 0, 0.025]);
       pts.push(at2(L, p));
@@ -1240,7 +1299,9 @@ const drawBrows = (ctx: Ctx2D, T: Turned, m: Mods, spec: ExprSpec, alpha: number
       continue;
     }
     const w = b.male ? [0.05, 0.06, 0.055, 0.04, 0.02] : [0.035, 0.03, 0.022, 0.012, 0];
-    brush(ctx, smooth(pts, 4), { w: w.map((v) => v * b.browW * 0.75), color: ink, alpha });
+    // a scowl knots the brow thicker at its inner end
+    const knot = 1 + Math.max(0, spec.brow - 0.4) * 0.6 * (1 + s);
+    brush(ctx, smooth(pts, 4), { w: w.map((v, i) => v * b.browW * 0.75 * (i < 2 ? knot : 1)), color: ink, alpha });
   }
 };
 
@@ -1260,7 +1321,7 @@ const drawNose = (ctx: Ctx2D, T: Turned, m: Mods) => {
   const line = look.skinLine;
   const turn = sgn(Math.sin(L.yaw));
   const tip = at2(L, skinAt(b, m, 0, n.tip));
-  if (Math.cos(L.yaw) < 0.1) {
+  if (Math.cos(L.yaw) < -0.05) {
     return;
   }
   if (ay < 0.28) {
@@ -1292,37 +1353,108 @@ const drawNose = (ctx: Ctx2D, T: Turned, m: Mods) => {
   brush(ctx, spline([[wing[0] - turn * 0.02, wing[1] - 0.035], [wing[0] + turn * 0.02, wing[1] - 0.01], [wing[0] + turn * 0.045, wing[1] + 0.015]], false, 5), { w: [0, 0.014, 0.01], color: line, alpha: 0.85 });
 };
 
+/** A point of the closed face carried round by the jaw, all the way (the skin itself eases into the drop). */
+const jawTurned = (b: Build, m: Mods, p: V3): V3 => {
+  const hy = b.ear.top + 0.2;
+  const hz = b.ear.z;
+  const dy = p[1] - hy;
+  const dz = p[2] - hz;
+  return [p[0], hy + dy * Math.cos(m.jaw) + dz * Math.sin(m.jaw), hz - dy * Math.sin(m.jaw) + dz * Math.cos(m.jaw)];
+};
+
+const MOUTH_DARK = "#3a161c";
+
 const drawProfileMouth = (ctx: Ctx2D, T: Turned, m: Mods, spec: ExprSpec, state: CharState) => {
   const { b, L, look } = T;
   const turn = sgn(Math.sin(L.yaw));
-  const front = at2(L, skinAt(b, m, 0, b.mouth));
   const ink = look.skinLine;
+  const shape = profileMouthOf(spec, flapOf(state));
+  const shut: Mods = { jaw: 0, swollen: m.swollen };
+  // the edge of the upper lip, where the jaw has not moved it, and of the lower lip, carried down with the jaw
+  const up = at2(L, skinAt(b, shut, 0, b.mouth - 0.005));
+  const low = at2(L, jawTurned(b, m, skinAt(b, shut, 0, b.mouth + 0.015)));
   const back = 0.15 * (b.male ? 1.2 : 1);
-  const flap = state.mouth ? state.mouth.open : state.talking ? Math.abs(Math.sin(state.time * 13)) : 0;
-  const shape = flap > 0.45 && (spec.mouth === "flat" || spec.mouth === "smile" || spec.mouth === "frown") ? "open" : spec.mouth;
-  const corner: P = [front[0] - turn * back, front[1] + (shape === "smile" || shape === "laugh" ? -0.03 : shape === "frown" ? 0.035 : 0.005)];
-  if (shape === "open" || shape === "o" || shape === "laugh" || shape === "wavy" || shape === "grit") {
-    const lowLip = at2(L, skinAt(b, m, 0, b.mouth + 0.06));
-    const gap = shape === "grit" ? 0.03 : Math.max(0.05, lowLip[1] - front[1]);
-    const wedge: P[] = [
-      [front[0] - turn * 0.01, front[1] - 0.012],
-      corner,
-      [front[0] - turn * 0.015, front[1] + gap],
-    ];
-    flat(ctx, wedge, look.male ? "#8a3a3c" : "#e79aa4");
-    if (shape === "grit" || shape === "laugh") {
-      flat(ctx, [wedge[0] as P, corner, [wedge[0][0], wedge[0][1] + 0.025]], "#ffffff");
+  // the opening's front edge sits just outside the face's line, so the profile reads as cut into
+  const uo: P = [up[0] + turn * 0.012, up[1]];
+  const lo: P = [low[0] + turn * 0.012, low[1]];
+  const gap = Math.max(0.02, low[1] - up[1]);
+  const at = (from: P, k: number, dy: number): P => [from[0] - turn * back * k, from[1] + dy];
+  if (shape === "line" || shape === "smile" || shape === "frown") {
+    const front = at2(L, skinAt(b, m, 0, b.mouth));
+    const drop = { line: 0.005, smile: -0.035, frown: 0.06 }[shape];
+    const corner = at(front, 1, drop);
+    brush(ctx, spline([[front[0] - turn * 0.012, front[1]], at(front, 0.5, shape === "frown" ? 0.012 : 0.006), corner], false, 5), { w: [0.018, 0.016, 0.006], color: ink, alpha: 0.9 });
+    if (shape !== "line") {
+      // the crease that turns the corner up into the cheek, or down toward the chin
+      const dir = shape === "smile" ? -1 : 1;
+      brush(ctx, [[corner[0] - turn * 0.01, corner[1] - dir * 0.01], [corner[0] - turn * 0.035, corner[1] + dir * 0.06]], { w: [0.012, 0], color: ink, alpha: 0.7 });
     }
-    brush(ctx, [wedge[0] as P, corner], { w: [0.02, 0.012], color: ink });
-    brush(ctx, [corner, wedge[2] as P], { w: [0.012, 0.016], color: ink, alpha: 0.85 });
     return;
   }
-  brush(ctx, spline([[front[0] - turn * 0.012, front[1]], [front[0] - turn * back * 0.5, front[1] + 0.006], corner], false, 5), { w: [0.018, 0.016, 0.004], color: ink, alpha: 0.9 });
+  if (shape === "gape") {
+    // shock: the jaw hangs, the opening is tall and rounded at the back, the tongue low in it
+    const c = at(up, 1.2, gap * 0.48);
+    const hole = spline([uo, at(up, 0.62, 0.004), c, at(low, 0.6, -0.012), lo], true, 6);
+    flat(ctx, hole, MOUTH_DARK);
+    ctx.save();
+    ctx.beginPath();
+    trace(ctx, hole);
+    ctx.closePath();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.ellipse(low[0] - turn * back * 0.45, low[1] + 0.005, back * 0.55, gap * 0.22, 0, 0, TAU);
+    ctx.fillStyle = "#b46470";
+    ctx.fill();
+    ctx.restore();
+    brush(ctx, spline([uo, at(up, 0.62, 0.004), c], false, 5), { w: [0.022, 0.018, 0.01], color: ink });
+    brush(ctx, spline([c, at(low, 0.6, -0.012), lo], false, 5), { w: [0.01, 0.014, 0.018], color: ink, alpha: 0.9 });
+    return;
+  }
+  if (shape === "bared") {
+    // anger: the jaw shut, the lips curled back off the clenched teeth, the corner pulled down and back,
+    // and the fold from the nose cut deep beside it
+    const ut: P = [uo[0] - turn * 0.008, uo[1] - 0.045];
+    const lt: P = [lo[0] - turn * 0.008, lo[1] + 0.04];
+    const c = at(up, 1.45, (lt[1] - ut[1]) * 0.5 + 0.03);
+    flat(ctx, [ut, c, lt], MOUTH_DARK);
+    // the teeth: a white block from the lips back to near the corner, split along the bite
+    const tt = mixP(ut, c, 0.62);
+    const tb = mixP(lt, c, 0.62);
+    const bite = mixP(ut, lt, 0.5);
+    flat(ctx, [[ut[0] - turn * 0.004, ut[1] + 0.012], tt, tb, [lt[0] - turn * 0.004, lt[1] - 0.01]], "#ffffff");
+    brush(ctx, [[bite[0] + turn * 0.004, bite[1]], mixP(tt, tb, 0.5)], { w: [0.012, 0.009], color: ink });
+    for (const k of [0.35, 0.7]) {
+      brush(ctx, [mixP(ut, tt, k), mixP(lt, tb, k)], { w: [0.008, 0.008], color: ink, alpha: 0.8 });
+    }
+    brush(ctx, spline([[ut[0] + turn * 0.008, ut[1] + 0.03], [ut[0], ut[1]], mixP(ut, c, 0.5), c], false, 5), { w: [0.024, 0.03, 0.026, 0.018], color: ink });
+    brush(ctx, [c, lt, [lt[0] + turn * 0.006, lt[1] - 0.025]], { w: [0.018, 0.028, 0.014], color: ink });
+    brush(ctx, spline([[c[0] + turn * 0.04, c[1] - 0.2], [c[0] - turn * 0.008, c[1] - 0.1], [c[0] - turn * 0.02, c[1] + 0.01]], false, 5), { w: [0, 0.016, 0], color: ink, alpha: 0.85 });
+    return;
+  }
+  if (shape === "sob") {
+    // crying: half open, the corner dragged down below the lower lip, and the crease running on toward the chin
+    const c = at(up, 1, gap + 0.045);
+    const hole = spline([uo, at(up, 0.5, 0.018), c, lo], true, 5);
+    flat(ctx, hole, MOUTH_DARK);
+    brush(ctx, spline([uo, at(up, 0.5, 0.018), c], false, 5), { w: [0.02, 0.018, 0.012], color: ink });
+    brush(ctx, [c, lo], { w: [0.012, 0.016], color: ink, alpha: 0.9 });
+    brush(ctx, [[c[0] - turn * 0.005, c[1]], [c[0] - turn * 0.03, c[1] + 0.07]], { w: [0.012, 0], color: ink, alpha: 0.75 });
+    return;
+  }
+  // open, talking, laughing: a wedge cut back to the corner
+  const c = at(up, 1, shape === "laugh" ? gap * 0.25 : gap * 0.45);
+  const wedge: P[] = [uo, c, lo];
+  flat(ctx, wedge, MOUTH_DARK);
+  if (shape === "laugh") {
+    flat(ctx, [uo, mixP(uo, c, 0.8), [uo[0] - turn * 0.01, uo[1] + 0.03]], "#ffffff");
+  }
+  brush(ctx, [uo, c], { w: [0.02, 0.012], color: ink });
+  brush(ctx, [c, lo], { w: [0.012, 0.016], color: ink, alpha: 0.85 });
 };
 
 const drawMouthTurned = (ctx: Ctx2D, T: Turned, m: Mods, spec: ExprSpec, state: CharState) => {
   const { b, L, look } = T;
-  if (Math.cos(L.yaw) < 0.1) {
+  if (Math.cos(L.yaw) < -0.05) {
     return;
   }
   if (Math.abs(Math.sin(L.yaw)) > 0.9) {
@@ -1587,8 +1719,9 @@ const drawHat = (ctx: Ctx2D, T: Turned, part: "crown" | "brim", fine: number) =>
 /**
  * The neck, drawn behind the body and the head, so the collar takes its foot and the jaw, the ear and the hair
  * its top. It is short and tapered: narrower under the jaw than at its root, its edges inked only until they
- * reach the collar, and its top in the shadow the jaw casts. Side on it leans: the throat comes down a little
- * forward of the jaw's underside and the nape sweeps back into the shoulders, so the head sits forward on it.
+ * reach the collar, and its top in the shadow the jaw casts. Side on it leans forward as it goes down, the nape
+ * tucked under the back of the skull and the throat coming out from behind the jaw; square on and from behind it
+ * flares into the shoulders.
  */
 const drawTurnNeck = (ctx: Ctx2D, T: Turned, view: HeadView) => {
   const { b, L, look } = T;
@@ -1598,14 +1731,19 @@ const drawTurnNeck = (ctx: Ctx2D, T: Turned, view: HeadView) => {
   const top = see(L, [0, 0.15, b.neck.z])[1];
   const collar = b.neck.y + 0.55;
   const bottom = b.neck.y + 1.7;
-  const h0 = spot.half * 0.84;
+  const h0 = spot.half * (0.84 + 0.14 * (1 - s));
+  // side on the whole neck leans forward as it goes down, so the nape is tucked under the back of the skull
+  // and the throat comes out from behind the jaw; below the collar it is hidden and only has to stay inside the body
+  const lean = (y: number) => fwd * s * 0.26 * clamp((y - top) / (bottom - top));
+  // from the front or behind it flares toward the shoulders all the way down, so it never reads as a column
+  const flare = (y: number) => (1 - s) * (0.16 * clamp((y - top) / (collar - top)) ** 2 + 0.25 * ss(collar + 0.2, bottom, y));
   const front = (y: number) => {
     const t = clamp((y - top) / (collar - top));
-    return spot.cx + fwd * (h0 + (0.04 + 0.12 * s) * t + 0.25 * (1 - s) * ss(collar + 0.2, bottom, y));
+    return spot.cx + lean(y) + fwd * (h0 + 0.04 * t + flare(y));
   };
   const back = (y: number) => {
     const t = clamp((y - top) / (collar - top));
-    return spot.cx - fwd * (h0 + 0.06 * t + (0.25 * (1 - s) + 0.35 * s) * ss(collar + 0.2, bottom, y));
+    return spot.cx + lean(y) - fwd * (h0 * (1 - 0.12 * s * t) + 0.04 * (1 - s) * t + flare(y));
   };
   const ys = Array.from({ length: 17 }, (_, i) => top + ((bottom - top) * i) / 16);
   const outline: P[] = [...ys.map((y): P => [front(y), y]), ...[...ys].reverse().map((y): P => [back(y), y])];
@@ -1668,7 +1806,7 @@ export const drawTurnFront = (ctx: Ctx2D, look: Look, state: CharState, view: He
   const fine = fineness(ctx);
   const T = turnedOf(look, view, state, opts, fine);
   const { b, L } = T;
-  const m = modsOf(spec, state);
+  const m = modsOf(spec, state, view.yaw);
   const hair = hairLayers(T, sway, fine);
   const headZ = see(L, [0, -0.3, -0.2])[2];
   const bun = bunAt(T);

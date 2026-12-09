@@ -228,7 +228,10 @@ const skinner = (body: Body, b: Build, drape = false) => {
     // what is in front goes with the thighs; the seat behind stays with the pelvis and is pressed flat on the seat
     // sat, or bent far forward at the hips (a bow): below the hips the cloth goes with the thighs, not the pelvis
     const legsLead = body.sat > 0 ? 1 : smoothstep(0.35, 0.7, body.pelvis);
-    const behind = drape ? 1 : smoothstep(rest.hips[2] - 0.8, rest.hips[2] - 0.1, p[2]);
+    // standing bent over, nothing sits on the seat: its lower half (and the hem over it) rounds into the
+    // backs of the thighs too, instead of standing out behind them in a step
+    const bowed = body.sat > 0 ? 0 : legsLead * 0.75;
+    const behind = drape ? 1 : Math.max(smoothstep(rest.hips[2] - 0.8, rest.hips[2] - 0.1, p[2]), bowed);
     const t = legsLead > 0 ? smoothstep(low + 0.1, low - 1.0, p[1]) * behind * legsLead : 0;
     if (t > 0) {
       const [l, r] = thighs.map((th) => (drape ? fall(p, th) : add(th.hip, th.turn(sub(p, th.hip0)))));
