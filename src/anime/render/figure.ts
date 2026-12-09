@@ -1454,9 +1454,48 @@ const crossesBody = (arm: Arm, sk: Skeleton) => Math.abs(arm.hand.x) < sk.build.
  * The body below the neck. Returns a function that draws whatever has to go
  * over the head afterwards: arms thrown up, hands at the face.
  */
+/** Hands brought together and drawn as one: a clasp, a press, a muffle. Null where the hands are apart. */
+const joinedHands = (ctx: Ctx2D, look: Look, sk: Skeleton, pose: string): (() => void) | null => {
+  const s = sleeveOf(look);
+  const handSize = look.male ? 1.16 : 0.96;
+  const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
+  if (pose === "pray") {
+    return () => drawClasp(ctx, sk, handSize * 0.92, s.hand, handLine);
+  }
+  if (pose === "pump") {
+    return () => drawPress(ctx, sk, handSize * 1.2, s.hand, handLine);
+  }
+  if (pose === "muffle") {
+    // two flat hands laid one over the other across the mouth
+    return () => drawMuffle(ctx, sk, handSize * 1.05, s.hand, handLine);
+  }
+  return null;
+};
+
+/**
+ * The modelled body (BODY=3d). Hands that meet are still drawn as one shape,
+ * over the modelled arms, so they read the same in both bodies.
+ */
+const drawModelled = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() => void) => {
+  const joined = joinedHands(ctx, look, sk, o.pose);
+  const after = drawBody3d(ctx, look, sk, { pose: o.pose, sway: o.sway, armsOnly: o.armsOnly, back: Boolean(o.back), turn: o.turn ?? 1 });
+  if (!joined) {
+    return after;
+  }
+  const raised = (arm: Arm) => arm.hand.y < sk.build.shoulderY + 0.2;
+  if (o.armsOnly || !(raised(sk.left) || raised(sk.right))) {
+    joined();
+    return after;
+  }
+  return () => {
+    after();
+    joined();
+  };
+};
+
 export const drawBody = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() => void) => {
   if (bodyMode() === "3d" && modelled(look)) {
-    return drawBody3d(ctx, look, sk, { pose: o.pose, sway: o.sway, armsOnly: o.armsOnly, back: Boolean(o.back), turn: o.turn ?? 1 });
+    return drawModelled(ctx, look, sk, o);
   }
   // how far each arm is thrown up, 0..1: near side, far side
   const up = (arm: Arm) => Math.min(1, Math.max(0, (sk.build.shoulderY + 0.6 - arm.elbow.y) / 1.6));
@@ -1477,18 +1516,8 @@ export const drawBody = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (()
       ...(costume.torsoShade ? { shadeColor: costume.torsoShade } : {}),
     });
   };
-  const handSize = look.male ? 1.16 : 0.96;
-  const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
-  const together = () => {
-    if (o.pose === "pray") {
-      drawClasp(ctx, sk, handSize * 0.92, s.hand, handLine);
-    } else if (o.pose === "pump") {
-      drawPress(ctx, sk, handSize * 1.2, s.hand, handLine);
-    } else if (o.pose === "muffle") {
-      // two flat hands laid one over the other across the mouth
-      drawMuffle(ctx, sk, handSize * 1.05, s.hand, handLine);
-    }
-  };
+  const joined = joinedHands(ctx, look, sk, o.pose);
+  const together = () => joined?.();
   const armOver = (arm: Arm, side: number, foreOnly = false) =>
     paintArm(ctx, look, arm, side, sk, s, handOf(arm), () => paintTorso(ctx, false), foreOnly);
   if (o.armsOnly) {

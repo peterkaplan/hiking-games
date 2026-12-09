@@ -1,5 +1,5 @@
 import type { Arm, Build, Skeleton } from "../../engine/rig";
-import { add, clamp01, cross, dot, madd, mix, norm, sub, type V3, yawed } from "./math";
+import { add, cross, dot, madd, mix, norm, sub, type V3, yawed } from "./math";
 import { bodySections, eased, onSection, sectionAt } from "./shape";
 
 /**
@@ -12,7 +12,8 @@ import { bodySections, eased, onSection, sectionAt } from "./shape";
  * there.
  */
 
-export type HandKind = "relaxed" | "fist" | "open" | "point";
+/** "none": the hands meet and are drawn as one shape over the arms (figure.ts), not modelled. */
+export type HandKind = "relaxed" | "fist" | "open" | "point" | "none";
 
 /** Which way the palm is turned. */
 export type Palm = "side" | "face" | "out" | "down";
@@ -75,13 +76,13 @@ const HANDS: Record<string, [HandKind, HandKind, Palm, Palm]> = {
   reach: ["open", "relaxed", "down", "side"],
   strike: ["open", "fist", "out", "side"],
   weep: ["open", "open", "face", "face"],
-  muffle: ["open", "open", "face", "face"],
+  muffle: ["none", "none", "face", "face"],
   cling: ["open", "open", "face", "face"],
   kneel: ["open", "relaxed", "down", "side"],
   hips: ["fist", "fist", "side", "side"],
-  pray: ["open", "open", "side", "side"],
+  pray: ["none", "none", "side", "side"],
   raise: ["open", "open", "out", "out"],
-  pump: ["open", "open", "down", "down"],
+  pump: ["none", "none", "down", "down"],
   bow: ["open", "relaxed", "face", "side"],
   guard: ["fist", "relaxed", "side", "side"],
   text: ["fist", "relaxed", "side", "side"],
@@ -194,5 +195,5 @@ export const handFrame = (a: Arm3) => {
   }
   palm = norm(palm);
   const thumb = norm(madd([0, 0, 0], cross(palm, fingers), a.side));
-  return { fingers, palm, thumb, curl: clamp01(1) };
+  return { fingers, palm, thumb };
 };

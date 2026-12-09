@@ -51,6 +51,7 @@ export const ID = {
   trouserL: 30,
   trouserR: 31,
   waistband: 32,
+  skirtFold: 33,
 } as const;
 
 export const clothPaint = (fill: string, id: number): Paint => ({ fill, shade: shadeOf(fill), ink: inkOf(fill), id });
@@ -172,6 +173,7 @@ const skirtSection = (st: Section[], b: Build, cut: SkirtCut) => {
 
 const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint): Skirt => {
   const m = newMesh();
+  const under: Paint = { ...paint, fill: paint.shade, shade: shadeOf(paint.shade), id: ID.skirtFold };
   const sec = skirtSection(st, b, cut);
   const ys = heights(cut.top, cut.hem, 0.16);
   const amp = (y: number) => cut.depth * smoothstep(b.hipY - 0.2, cut.hem, y) ** 0.7;
@@ -201,7 +203,8 @@ const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint): Skirt
         return [outward(onSection(s, fold), s.cz, amp(y)), outward(onSection(s, b2), s.cz, 0)];
       });
       sheet(m, face, paint, false);
-      sheet(m, back, paint, false);
+      // the fold turned back under the next pleat: always in its own shade, a line either side
+      sheet(m, back, under, false);
     }
   }
   const swing = new Float32Array(m.pos.length / 3);
@@ -247,7 +250,7 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   const yNotch = sy + 0.6;
   const yHem = hy + (male ? 0.55 : 0.5);
   // the skirt first: the blazer's hem has to hang clear of it
-  const cut: SkirtCut = { top: wy - 0.1, hem: hy + 3.1, hemRx: 1.66, hemZf: 1.2, hemZb: 1.3, pleats: 22, depth: 0.085, soft: false };
+  const cut: SkirtCut = { top: wy - 0.1, hem: hy + 3.1, hemRx: 1.66, hemZf: 1.2, hemZb: 1.3, pleats: 16, depth: 0.12, soft: false };
   const skirt = male ? null : buildSkirt(st, b, cut, clothPaint(grey, ID.skirt));
   const below = male ? (y: number) => eased(body(y), 0.12) : skirtSection(st, b, cut);
   const blazerAt = (y: number): Section => {
@@ -290,11 +293,14 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   });
   sheet(m, shirtRows, shirt, true);
   const collarPaint = clothPaint("#ffffff", ID.shirtCollar);
-  const stand = heights(sy - 0.58, sy - 0.22, 0.06).map((y) => {
-    const s = eased(body(y), 0.1);
-    return spread(0.16, Math.PI * 2 - 0.16, 30).map((phi) => onSection(s, phi));
+  // the stand: a closed band round the neck, narrowing to its top so its inside never shows
+  const stand = heights(sy - 0.52, sy - 0.18, 0.06).map((y) => {
+    const s = eased(body(y), 0.06 + 0.06 * smoothstep(sy - 0.52, sy - 0.18, y));
+    return spread(-Math.PI, Math.PI, 36)
+      .slice(0, 36)
+      .map((phi) => onSection(s, phi));
   });
-  sheet(m, stand, collarPaint, false);
+  sheet(m, stand, collarPaint, true);
   // the blazer: two halves, seamed down the back, meeting down the front below the button
   const halves: [number, number][] = [
     [ID.blazerR, 1],
@@ -311,7 +317,7 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   }
   // the collar round the back of the neck, then down each side to the notch; the lapels below it
   const collarFill = clothPaint(lapelFill, ID.collar);
-  const band = heights(yTop - 0.04, sy + 0.02, 0.06).map((y) => {
+  const band = heights(yTop - 0.04, sy - 0.12, 0.03).map((y) => {
     const s = eased(blazerAt(y), 0.05 + 0.04 * smoothstep(yTop, sy, y));
     const a = phiAt(s, xOpen(y) + 0.02);
     return spread(a, Math.PI * 2 - a, 30).map((phi) => onSection(s, phi));
@@ -331,20 +337,19 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   strip(m, lapelOn, sy - 0.1, yNotch, xOpen, collarEdge, collarFill, [-1, 1], 0.03);
   strip(m, lapelOn, yNotch, yButton, xOpen, lapelEdge, clothPaint(lapelFill, ID.lapel), [-1, 1], 0.03);
   // the shirt's collar points, turned down over the lapels
-  const pointOn = (y: number) => eased(blazerAt(y), 0.11);
+  const pointOn = (y: number) => eased(body(y), 0.12 + 0.05 * smoothstep(sy - 0.3, sy + 0.2, y));
   strip(
     m,
     pointOn,
-    sy - 0.4,
-    sy + 0.32,
+    sy - 0.3,
+    sy + 0.2,
     through([
-      [sy - 0.4, 0.3],
-      [sy + 0.32, 0.03],
+      [sy - 0.3, 0.05],
+      [sy + 0.2, 0.2 * scale],
     ]),
     through([
-      [sy - 0.4, 0.32],
-      [sy - 0.22, 0.55],
-      [sy + 0.32, 0.46],
+      [sy - 0.3, 0.36 * scale],
+      [sy + 0.2, 0.22 * scale],
     ]),
     collarPaint,
     [-1, 1],
@@ -355,16 +360,18 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   const buttonPaint = clothPaint(gold, ID.button);
   stud(m, blazerAt, 0.03, 0.09, yButton + 0.42, 0.09, buttonPaint);
   stud(m, blazerAt, 0.03, 0.1, yButton + 1.0, 0.09, buttonPaint);
-  const cx = -b.shoulderW * 0.42;
+  // the crest on the near breast, out past the lapel
+  const cx = -b.shoulderW * 0.64;
+  const cy = sy + 1.25;
   badge(
     m,
     blazerAt,
     0.03,
-    sy + 1.0,
-    sy + 1.5,
+    cy,
+    cy + 0.42,
     (y) => {
-      const k = smoothstep(sy + 1.24, sy + 1.5, y);
-      return [cx - 0.19 * (1 - k), cx + 0.19 * (1 - k)];
+      const k = smoothstep(cy + 0.2, cy + 0.42, y);
+      return [cx - 0.16 * (1 - k), cx + 0.16 * (1 - k)];
     },
     clothPaint(gold, ID.crest)
   );
@@ -402,8 +409,14 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
       0,
       0.08
     );
-    const k = front(sy - 0.18, 0.16);
-    ellipsoid(m, k, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.13, 0.12, 0.08], clothPaint(look.trim, ID.knot), 6);
+    // the knot: a wedge, wide at the top and narrowing into the blade
+    tubeAlong(m, [front(sy - 0.3, 0.17), front(sy - 0.08, 0.15)], [0.14, 0.085], clothPaint(look.trim, ID.knot), {
+      sides: 10,
+      aspect: 0.45,
+      up: [0, 0, 1],
+      capStart: 0.02,
+      capEnd: 0.02,
+    });
   } else {
     const ribbon = clothPaint(look.trim, ID.ribbon);
     const y = sy - 0.05;
@@ -412,16 +425,16 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
       const a = dir * 0.32;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      ellipsoid(m, [c[0] + dir * 0.27, c[1] + 0.05, c[2] - 0.04], [[ca, sa, 0], [-sa, ca, 0], [0, 0, 1]], [0.27, 0.15, 0.07], ribbon, 7);
+      ellipsoid(m, [c[0] + dir * 0.33, c[1] + 0.06, c[2] - 0.04], [[ca, sa, 0], [-sa, ca, 0], [0, 0, 1]], [0.34, 0.19, 0.08], ribbon, 7);
       tubeAlong(
         m,
-        [c, [c[0] + dir * 0.14, c[1] - 0.3, c[2] + 0.01], [c[0] + dir * 0.24, c[1] - 0.6, c[2] - 0.02]],
-        [0.08, 0.1, 0.11],
+        [c, [c[0] + dir * 0.17, c[1] - 0.36, c[2] + 0.01], [c[0] + dir * 0.3, c[1] - 0.72, c[2] - 0.02]],
+        [0.1, 0.12, 0.14],
         ribbon,
         { sides: 8, aspect: 0.4, up: [0, 0, 1], capEnd: 0.02 }
       );
     }
-    ellipsoid(m, [c[0], c[1], c[2] + 0.03], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.1, 0.11, 0.08], clothPaint(look.trim, ID.knot), 6);
+    ellipsoid(m, [c[0], c[1], c[2] + 0.03], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.12, 0.13, 0.09], clothPaint(look.trim, ID.knot), 6);
   }
   if (male) {
     // the seat of the trousers, under the blazer

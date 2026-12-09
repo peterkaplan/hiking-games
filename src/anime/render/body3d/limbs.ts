@@ -33,14 +33,17 @@ const bendOf = (a: V3, b: V3, c: V3) => {
 };
 
 /** How far each finger joint closes for each hand, and how far the thumb swings in. */
-const CURLS: Record<HandKind, { fingers: [number, number, number]; thumb: number; index?: [number, number, number] }> = {
+const CURLS: Record<Exclude<HandKind, "none">, { fingers: [number, number, number]; thumb: number; index?: [number, number, number] }> = {
   open: { fingers: [0.08, 0.06, 0.04], thumb: 0.1 },
-  relaxed: { fingers: [0.4, 0.55, 0.35], thumb: 0.45 },
+  relaxed: { fingers: [0.22, 0.32, 0.2], thumb: 0.3 },
   fist: { fingers: [1.45, 1.55, 1.2], thumb: 1.1 },
   point: { fingers: [1.45, 1.55, 1.2], thumb: 1.0, index: [0.04, 0.03, 0.02] },
 };
 
 const hand = (m: Mesh, a: Arm3, size: number, paint: Paint) => {
+  if (a.kind === "none") {
+    return;
+  }
   const { fingers: f, palm: w, thumb: t } = handFrame(a);
   const curl = CURLS[a.kind];
   // closing a finger turns it from the fingers' line toward the palm
@@ -101,8 +104,8 @@ export const armMesh = (g: Garments, a: Arm3): Mesh => {
   const ts = along(path);
   const knee = lu / Math.max(1e-6, lu + lf);
   const radius = profile([
-    [0, r * 1.12],
-    [knee * 0.45, r * 1.02],
+    [0, r * 1.02],
+    [knee * 0.45, r * 1.0],
     [knee, r * 0.9],
     [knee + (1 - knee) * 0.3, r * 0.88],
     [1, r * 0.8],
@@ -113,7 +116,8 @@ export const armMesh = (g: Garments, a: Arm3): Mesh => {
     path,
     ts.map((t) => radius(t)),
     sleeve,
-    { sides: 16, capStart: r * 1.05 }
+    // with no hand modelled the sleeve is closed: the joined hands are drawn over its end
+    { sides: 16, capStart: r * 0.95, ...(a.kind === "none" ? { capEnd: r * 0.4 } : {}) }
   );
   const cuff = g.arm.cuff?.[i];
   if (cuff) {
@@ -123,7 +127,7 @@ export const armMesh = (g: Garments, a: Arm3): Mesh => {
   if (shirtCuff) {
     tubeAlong(m, [madd(h, fore, -0.12), madd(h, fore, 0.06)], [r * 0.76, r * 0.74], shirtCuff, { sides: 14 });
   }
-  hand(m, a, g.male ? 1.12 : 0.94, g.arm.hand[i] as Paint);
+  hand(m, a, g.male ? 1.36 : 1.16, g.arm.hand[i] as Paint);
   return m;
 };
 
