@@ -3,7 +3,7 @@ import type { Skeleton } from "../../engine/rig";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
 import { cardGeometry, geometryOf, type Part, printParts } from "./gl";
-import { armMesh, legMesh } from "./limbs";
+import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
 import { sub, type V3, yawed } from "./math";
 import { type Garments, garmentsFor, MODELLED } from "./outfit";
 import { poseOf } from "./pose";
@@ -26,6 +26,8 @@ export type Body3dOpts = {
   turn: number;
   /** the drawn hands, each painted in the rig's units at its own hand point; side -1 is the left arm */
   hands: { side: number; paint: (ctx: CanvasRenderingContext2D) => void }[];
+  /** where the drawn head wants its neck; null when the head draws its own */
+  neck: NeckRig | null;
 };
 
 /** How far round its hand point a drawn hand may reach, in head radii. */
@@ -137,13 +139,20 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   ];
   const [legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
-  const parts: Part[] = [
+  const parts: Part[] = [];
+  if (o.neck) {
+    // the neck stands under the head, unturned (see neckMesh)
+    const neck = geometryOf(neckMesh(g, o.neck));
+    fresh.push(neck);
+    parts.push({ geo: neck, matrix: root, late: false });
+  }
+  parts.push(
     { geo: k.torso, matrix: body, late: false },
     ...(k.skirt ? [{ geo: k.skirt, matrix: body, late: false }] : []),
     { geo: legs, matrix: root, late: false },
     { geo: armL, matrix: root, late: arms || left.late },
-    { geo: armR, matrix: root, late: arms || right.late },
-  ];
+    { geo: armR, matrix: root, late: arms || right.late }
+  );
   // each drawn hand on a card at its hand point, just in front of the sleeve's mouth
   for (const hand of o.hands) {
     const arm = hand.side < 0 ? left : right;

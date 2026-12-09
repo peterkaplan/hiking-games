@@ -52,6 +52,7 @@ export const ID = {
   trouserR: 31,
   waistband: 32,
   skirtFold: 33,
+  neck: 34,
 } as const;
 
 /**
@@ -72,6 +73,11 @@ export const GROUPS: Record<number, number> = {
 
 export const clothPaint = (fill: string, id: number): Paint => ({ fill, shade: shadeOf(fill), ink: inkOf(fill), id });
 export const skinPaint = (look: Look, id: number): Paint => ({ fill: look.skin, shade: look.skinShade, ink: look.skinLine, id });
+/** The neck is flat colour, unlit: its only shadow is the chin's, a shape in its own tone on the same piece. */
+const neckOf = (look: Look) => ({
+  skin: { fill: look.skin, shade: look.skin, ink: look.skinLine, id: ID.neck },
+  shadow: { fill: look.skinShade, shade: look.skinShade, ink: look.skinLine, id: ID.neck },
+});
 
 type Pair = [Paint, Paint];
 
@@ -91,6 +97,8 @@ export type Garments = {
   /** everything on the torso that does not move by itself */
   torso: Mesh;
   skirt: Skirt | null;
+  /** the neck under the drawn head, and the chin's shadow on it */
+  neck: { skin: Paint; shadow: Paint };
   arm: {
     sleeve: Pair;
     /** sleeve width over the arm's */
@@ -306,24 +314,20 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
     }
     return 0.0 + 0.32 * smoothstep(yHem - 0.85, yHem, y);
   };
+  // from behind the neck at the top of the collar down to the opening at the shoulders: where the front edge may come
+  const collarCut = (open: number, y: number) => open + (Math.max(open, 2.2) - open) * (1 - smoothstep(yTop - 0.04, sy - 0.12, y));
   // the shirt, and its collar standing round the neck
   const shirt = clothPaint("#ffffff", ID.shirt);
-  const shirtRows = heights(sy - 0.5, wy + 0.25, 0.1).map((y) => {
+  // its top stops at the collar points: above them is the neck, and the collar's back behind it
+  const shirtRows = heights(sy - 0.32, wy + 0.25, 0.1).map((y) => {
     const s = eased(body(y), 0.04);
     return spread(-Math.PI, Math.PI, 40)
       .slice(0, 40)
       .map((phi) => onSection(s, phi));
   });
   sheet(m, shirtRows, shirt, true);
+  // (no stand of its own: a band standing round the neck read as a second neck, and stacked its line on the collar's)
   const collarPaint = clothPaint("#ffffff", ID.shirtCollar);
-  // the stand: a closed band round the neck, narrowing to its top so its inside never shows
-  const stand = heights(sy - 0.52, sy - 0.18, 0.06).map((y) => {
-    const s = eased(body(y), 0.06 + 0.06 * smoothstep(sy - 0.52, sy - 0.18, y));
-    return spread(-Math.PI, Math.PI, 36)
-      .slice(0, 36)
-      .map((phi) => onSection(s, phi));
-  });
-  sheet(m, stand, collarPaint, true);
   // the blazer: two halves, seamed down the back, meeting down the front below the button
   const halves: [number, number][] = [
     [ID.blazerR, 1],
@@ -332,7 +336,9 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   for (const [id, side] of halves) {
     const rows = heights(yTop, yHem, 0.1).map((y) => {
       const s = blazerAt(y);
-      const a = phiAt(s, xOpen(y));
+      // as the collar does, it stands up only behind the neck and slopes down to the front, so no
+      // edge of it stands up in front of the neck
+      const a = collarCut(phiAt(s, xOpen(y)), y);
       const phis = side > 0 ? spread(a, Math.PI, 26) : spread(-Math.PI, -a, 26);
       return phis.map((phi) => onSection(s, phi));
     });
@@ -340,9 +346,11 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   }
   // the collar round the back of the neck, then down each side to the notch; the lapels below it
   const collarFill = clothPaint(lapelFill, ID.collar);
+  // it stands up only behind the neck and slopes down to the front, so its ends come down
+  // beside the neck to the lapels instead of standing up in front of it
   const band = heights(yTop - 0.04, sy - 0.12, 0.03).map((y) => {
     const s = eased(blazerAt(y), 0.05 + 0.04 * smoothstep(yTop, sy, y));
-    const a = phiAt(s, xOpen(y) + 0.02);
+    const a = collarCut(phiAt(s, xOpen(y) + 0.02), y);
     return spread(a, Math.PI * 2 - a, 30).map((phi) => onSection(s, phi));
   });
   sheet(m, band, collarFill, false);
@@ -499,6 +507,7 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
     stations: st,
     torso: m,
     skirt,
+    neck: neckOf(look),
     arm: {
       sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
       ease: 1.2,
@@ -584,6 +593,7 @@ const plain = (look: Look, b: Build, st: Section[]): Garments => {
     stations: st,
     torso: m,
     skirt,
+    neck: neckOf(look),
     arm: {
       sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
       ease: 1.14,

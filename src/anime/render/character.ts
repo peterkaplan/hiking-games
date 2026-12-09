@@ -1,10 +1,11 @@
 import type { Placement } from "../engine/layout";
 import { FEMALE, MALE, type Skeleton, skeleton } from "../engine/rig";
 import { hash, noise, TAU } from "../engine/util";
-import { drawEmotes, drawHeadBack, drawHeadFront } from "./head";
+import { drawEmotes, drawHeadBack, drawHeadFront, EYE_LINE, FACE_SCALE, neckOf } from "./head";
 import { designOf, drawPortraitBack, drawPortraitFront } from "./portrait";
 import type { CharState, Look } from "./looks";
-import { drawBody } from "./figure";
+import type { NeckRig } from "./body3d/limbs";
+import { bodyDrawsNeck, drawBody } from "./figure";
 import { ink, vGrad } from "./pen";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -168,6 +169,18 @@ const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
   }
 };
 
+/** Where the body is drawn against the head: a little to the side, and rising and falling with the breath. */
+const bodyShift = (breathe: number): [number, number] => [0.05, breathe * 4];
+
+/** The drawn head's neck in the rig's units, in the frame the body is drawn in (an untilted head). */
+const neckFor = (look: Look, breathe: number): NeckRig => {
+  const spot = neckOf(look);
+  const [bx, by] = bodyShift(breathe);
+  const x = (fx: number) => HEAD * FACE_SCALE * fx - bx;
+  const y = (fy: number) => 1.0 + NECK + HEAD * (EYE_LINE - 1.0 + FACE_SCALE * fy) - by;
+  return { cx: x(spot.cx), half: HEAD * FACE_SCALE * spot.half, chinX: x(spot.chinX), chinY: y(spot.chinY) };
+};
+
 // ---------------------------------------------------------------- entry
 
 /**
@@ -190,7 +203,11 @@ export const drawCharacter = (
   const breathe = Math.sin(state.time * 1.9 + hash(state.seed) * 6) * 0.012;
   const nod = state.talking ? Math.sin(state.time * 6.5) * 0.012 : 0;
   const tilt = (state.spec.tilt ?? 0) + nod;
-  const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back), turn: place.turn };
+  // a modelled body brings the neck, set where the drawn head would have put it (in the body's own frame);
+  // seen from behind, the drawn head's own neck sits under its hair as before
+  const design = designOf(look);
+  const neck = !(design || state.back) && bodyDrawsNeck(look) ? neckFor(look, breathe) : null;
+  const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back), turn: place.turn, neck };
 
   ctx.save();
   ctx.translate(place.x, place.y + sk.drop * place.u);
@@ -213,7 +230,7 @@ export const drawCharacter = (
   ctx.lineCap = "round";
 
   if (state.armsOnly) {
-    ctx.translate(0.05, breathe * 4);
+    ctx.translate(...bodyShift(breathe));
     drawBody(ctx, look, sk, { ...body, armsOnly: true });
     ctx.restore();
     return;
@@ -226,16 +243,15 @@ export const drawCharacter = (
   ctx.rotate(tilt);
   ctx.scale(HEAD, HEAD);
   ctx.translate(0, -1.0);
-  const design = designOf(look);
   if (design) {
     drawPortraitBack(ctx, look, design, sway);
   } else {
-    drawHeadBack(ctx, look, sway);
+    drawHeadBack(ctx, look, sway, !neck);
   }
   ctx.restore();
 
   ctx.save();
-  ctx.translate(0.05, breathe * 4);
+  ctx.translate(...bodyShift(breathe));
   const after = drawBody(ctx, look, sk, body);
   ctx.restore();
 
@@ -255,7 +271,7 @@ export const drawCharacter = (
   }
   ctx.restore();
   ctx.save();
-  ctx.translate(0.05, breathe * 4);
+  ctx.translate(...bodyShift(breathe));
   after();
   ctx.restore();
   ctx.restore();

@@ -1,14 +1,56 @@
 import { add, cross, dot, len, madd, mix, mul, norm, smoothstep, sub, type V3 } from "./math";
-import { along, framesAlong, markPaint, type Mesh, newMesh, type Paint, roundedPath, tubeAlong } from "./mesh";
+import { along, framesAlong, markPaint, type Mesh, newMesh, type Paint, roundedPath, sheet, tubeAlong } from "./mesh";
 import type { Garments } from "./outfit";
 import type { Arm3, Leg3 } from "./pose";
+import { heights, spread } from "./shape";
 
 /**
  * What moves: arms in their sleeves, legs in their socks or trousers, and
- * shoes. Built each frame from the posed joints, in figure space; the
- * topology is the same every frame, only the points move. Hands are not
- * modelled: the drawn hands are printed on cards at the sleeves' mouths.
+ * shoes, and the neck under the drawn head. Built each frame from the posed
+ * joints, in figure space; the topology is the same every frame, only the
+ * points move. Hands are not modelled: the drawn hands are printed on cards
+ * at the sleeves' mouths.
  */
+
+/** The neck under a drawn head, in the rig's units in the body's frame: its middle and half width, and the chin's point. */
+export type NeckRig = { cx: number; half: number; chinX: number; chinY: number };
+
+/** How deep the neck is, front to back, for its width. */
+const NECK_DEPTH = 0.72;
+/** How far the neck's middle sits behind the torso's: far enough that the shirt's front passes cleanly in front of it. */
+const NECK_Z = -0.12;
+
+/**
+ * The neck: one flat tone, so its sides are the only lines on it, running from
+ * under the jaw down into the collar and widening a little as they go; across
+ * its top, the chin's shadow, deepest under the chin and rising to the jaw.
+ * It stands in screen space under the head, not turned with the torso, so it
+ * meets the drawn jaw whatever the turn; the collar's back stands behind it and
+ * the shirt's front in front of it.
+ */
+export const neckMesh = (g: Garments, n: NeckRig): Mesh => {
+  const m = newMesh();
+  const top = n.chinY - 0.55;
+  const bottom = g.build.shoulderY + 0.3;
+  const halfAt = (y: number) => n.half * (0.95 + 0.1 * smoothstep(n.chinY, bottom, y));
+  const at = (y: number, phi: number): V3 => {
+    const h = halfAt(y);
+    return [n.cx + h * Math.sin(phi), -y, NECK_Z + h * NECK_DEPTH * Math.cos(phi)];
+  };
+  // where the chin's shadow ends, round the neck: deepest under the chin and rising toward the ear,
+  // gone round the back. The shadow and the skin are one piece in two colours, so no line parts them.
+  const lowAt = (phi: number) => {
+    const u = (n.cx + n.half * Math.sin(phi) - n.chinX) / (2 * n.half);
+    const front = n.chinY + 0.22 - 0.6 * u * u;
+    return top + (front - top) * (1 - smoothstep(1.7, 2.3, Math.abs(phi)));
+  };
+  const phis = spread(-Math.PI, Math.PI, 36).slice(0, 36);
+  const band = (from: (phi: number) => number, to: (phi: number) => number, steps: number) =>
+    spread(0, 1, steps).map((t) => phis.map((phi) => at(from(phi) + t * (to(phi) - from(phi)), phi)));
+  sheet(m, band(() => top, lowAt, 6), g.neck.shadow, true);
+  sheet(m, band(lowAt, () => bottom, 10), g.neck.skin, true);
+  return m;
+};
 
 /** Radii along a limb: `at` is 0 at the top, 1 at the end; `knee` is where the joint falls between. */
 const profile = (stops: [number, number][]) => (t: number) => {
@@ -193,11 +235,13 @@ export const legMesh = (g: Garments, legs: Leg3[]): Mesh => {
     const kneeAt = (len(sub(leg.hip, top)) + len(sub(leg.knee, leg.hip))) / total;
     const trousers = g.leg.trousers?.[i];
     if (trousers) {
+      // full at the seat, taken in to the knee, a little ease over the calf, narrowing to the ankle
       const r = profile([
-        [0, 0.76 * k],
-        [kneeAt * 0.5, 0.66 * k],
-        [kneeAt, 0.52 * k],
-        [1, 0.46 * k],
+        [0, 0.74 * k],
+        [kneeAt * 0.5, 0.6 * k],
+        [kneeAt * 0.94, 0.45 * k],
+        [kneeAt + (1 - kneeAt) * 0.3, 0.46 * k],
+        [1, 0.38 * k],
       ]);
       const radii = ts.map(r);
       tubeAlong(m, path, radii, trousers, { sides: 18 });

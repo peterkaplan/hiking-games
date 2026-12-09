@@ -23,7 +23,7 @@ import {
 } from "three";
 import { LINE as HOUSE_LINE } from "../pen";
 import { type Mesh as Built, CARD, normalsOf, PAINT } from "./mesh";
-import { GROUPS } from "./outfit";
+import { GROUPS, ID } from "./outfit";
 
 /**
  * Printing a modelled figure back into the drawing, as a cel and not as a
@@ -135,7 +135,11 @@ void main() {
   // the normal as seen: always toward the lens (a rim's normal can tip a little past it)
   n.z = abs(n.z);
   vec3 seen = normalize(vec3(n.x, n.y * uFlatten, n.z));
-  bool lit = !inside && dot(seen, uLight) > uTerminator;
+  // a drawn trouser leg's shadow is not a straight band down its side: its edge breaks
+  // into slanting tongues, the folds of the cloth
+  float trousers = step(abs(vId - ${ID.trouserL}.0), 0.5) + step(abs(vId - ${ID.trouserR}.0), 0.5);
+  float tongue = smoothstep(0.6, 1.0, fract(vW.y * 0.4 + vW.x * 0.3));
+  bool lit = !inside && dot(seen, uLight) > uTerminator + trousers * tongue * 0.42;
   vec2 z = depthBytes(vZ);
   oCol = vec4(lit ? vFill : vShade, 1.0);
   oInfo = vec4(vId / 255.0, n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, z.x);

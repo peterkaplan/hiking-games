@@ -454,22 +454,12 @@ const moodOf = (shot: Shot, localT: number): Mood => {
 };
 
 /**
- * Put a treated figure layer on the picture. Printed figures are cut out of
- * the tone behind them with a band of bare paper. Expects an identity transform.
+ * Put a treated figure layer on the picture. Expects an identity transform.
+ * (Figures used to be cut out of the tone behind them with a band of bare
+ * paper; against the inked figures it read as a sticker's edge, so the ink
+ * line alone parts a figure from the set.)
  */
 const stamp = (ctx: Ctx2D, layer: HTMLCanvasElement) => {
-  if (styleNow() !== "wash") {
-    ctx.shadowColor = paperColor();
-    ctx.shadowBlur = 0;
-    // the band lies on the side the light comes from and is gone on the other, so a figure is lit, not stickered
-    const band = Math.max(1, 2 * (layer.width / W));
-    for (const [dx, dy] of [[-1, 0], [-0.7, -0.7], [0, -1], [0.6, -0.8]] as const) {
-      ctx.shadowOffsetX = dx * band;
-      ctx.shadowOffsetY = dy * band;
-      ctx.drawImage(layer, 0, 0);
-    }
-    ctx.shadowColor = "transparent";
-  }
   ctx.drawImage(layer, 0, 0);
 };
 
@@ -491,9 +481,9 @@ const drawCrowdLayer = (ctx: Ctx2D, shot: Shot, time: number) => {
   lctx.fillStyle = plateInk(moodOf(shot, time - shot.start));
   lctx.fillRect(0, 0, layer.width, layer.height);
   lctx.globalCompositeOperation = "source-over";
+  // drawn at full strength: faded, the back row read as ghosts through which the set showed
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 0.62;
   ctx.drawImage(layer, 0, 0);
   ctx.restore();
   lctx.clearRect(0, 0, layer.width, layer.height);
@@ -866,7 +856,9 @@ const drawCast = (
     behind = behind || dark;
     // a drawn silhouette has no rig hand: the thing is held at the chest, on the centre line
     const at = prop.holder.x + peekOf(shot, prop.holder) + prop.u * 0.1;
-    drawProp(lctx, dark ? { ...prop, x: at, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : prop, time);
+    const look = lookFor(episode, prop.holder.subject.id);
+    const hand = { skin: look.skin, shade: look.skinShade, line: look.skinLine };
+    drawProp(lctx, dark ? { ...prop, x: at, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : prop, time, hand);
   }
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!cel) {

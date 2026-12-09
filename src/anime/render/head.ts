@@ -148,6 +148,33 @@ const faceOf = (look: Look) => {
   return look.sheet === "prince" ? PRINCE : MAN;
 };
 
+/** Where the neck goes, in face units: its middle and half width, and the point of the chin above it. */
+export type NeckSpot = { cx: number; half: number; chinX: number; chinY: number };
+
+/** The neck's share of the face's width: a girl's slender, a boy's a little fuller, both well inside the jaw. */
+const NECK_WIDTH = { girl: 0.45, boy: 0.55 };
+
+export const neckOf = (look: Look): NeckSpot => {
+  const f = faceOf(look);
+  // a man's face is seated inside the hair, so its width and chin are the seated ones
+  const seat = (p: P): P => (look.male ? [SEAT_X + p[0] * SEAT, p[1] * SEAT] : p);
+  const face = f.contour.map(seat);
+  const xs = face.map((p) => p[0]);
+  const chin = face.reduce((a, p) => (p[1] > a[1] ? p : a));
+  const width = Math.max(...xs) - Math.min(...xs);
+  // the neck sits back under the turned jaw, a little toward the chin from where the traced one did,
+  // so it stands inside the collar; at the width a key animator draws
+  const x0 = f.neck[0] + (look.male ? 0.1 : 0);
+  const x1 = f.neck[1] - (look.male ? 0.1 : 0);
+  const traced = (x0 + x1) / 2;
+  return {
+    cx: traced + (chin[0] - traced) * 0.3,
+    half: (width * (look.male ? NECK_WIDTH.boy : NECK_WIDTH.girl)) / 2,
+    chinX: chin[0],
+    chinY: chin[1],
+  };
+};
+
 type NoseStyle = "bridge" | "hook" | "tick" | "sharp" | "wedge";
 const NOSES: Record<string, NoseStyle> = { duke: "bridge", prince: "hook", heroine: "tick", villainess: "sharp" };
 
@@ -579,10 +606,10 @@ const drawBackHair = (ctx: Ctx2D, look: Look, sway: number) => {
 };
 
 const drawNeck = (ctx: Ctx2D, look: Look) => {
-  const f = faceOf(look);
-  const x0 = f.neck[0] + (look.male ? 0.1 : 0);
-  const x1 = f.neck[1] - (look.male ? 0.1 : 0);
-  const chinY = Math.max(...f.contour.map((p) => p[1])) * (look.male ? SEAT : 1);
+  const spot = neckOf(look);
+  const x0 = spot.cx - spot.half;
+  const x1 = spot.cx + spot.half;
+  const chinY = spot.chinY;
   // the neck narrows under the jaw, then flares into the slope of the shoulders
   const left: P[] = [[x0, 0.6], [x0 + 0.03, 1.2], [x0 + 0.01, 1.62], [x0 - 0.1, 1.98], [x0 - 0.42, 2.3], [x0 - 0.9, 2.5]];
   const right: P[] = [[x1 + 0.9, 2.5], [x1 + 0.44, 2.3], [x1 + 0.13, 2.0], [x1 + 0.02, 1.66], [x1 - 0.01, 1.25], [x1, 0.9]];
@@ -600,8 +627,9 @@ const drawNeck = (ctx: Ctx2D, look: Look) => {
     look.skinShade
   );
   ctx.restore();
-  brush(ctx, spline(left.slice(1, 5), false, 8), { w: [0, 0.016, 0.014, 0], color: look.skinLine });
-  brush(ctx, spline(right.slice(1, 5).reverse(), false, 8), { w: [0, 0.016, 0.014, 0], color: look.skinLine });
+  // the sides: two lines from under the jaw (the face covers their tops), tapering out into the collar
+  brush(ctx, spline(left.slice(0, 4), false, 8), { w: [0.022, 0.022, 0.016, 0], color: look.skinLine });
+  brush(ctx, spline(right.slice(2).reverse(), false, 8), { w: [0.022, 0.022, 0.016, 0], color: look.skinLine });
 };
 
 const drawFrontHair = (ctx: Ctx2D, look: Look, sway: number) => {
@@ -1589,12 +1617,14 @@ const toFace = (ctx: Ctx2D) => {
   ctx.scale(FACE_SCALE, FACE_SCALE);
 };
 
-/** Back hair and neck: everything that sits behind the shoulders. */
-export const drawHeadBack = (ctx: Ctx2D, look: Look, sway: number) => {
+/** Back hair and neck: everything that sits behind the shoulders. A modelled body brings its own neck, so `neck` is false for it. */
+export const drawHeadBack = (ctx: Ctx2D, look: Look, sway: number, neck = true) => {
   ctx.save();
   toFace(ctx);
   drawBackHair(ctx, look, sway);
-  drawNeck(ctx, look);
+  if (neck) {
+    drawNeck(ctx, look);
+  }
   ctx.restore();
 };
 

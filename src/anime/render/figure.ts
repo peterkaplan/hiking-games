@@ -1,6 +1,7 @@
 import type { Arm, Skeleton } from "../engine/rig";
 import { bodyMode } from "./body-mode";
 import { drawBody3d, modelled } from "./body3d/index";
+import type { NeckRig } from "./body3d/limbs";
 import { capsule, cel, circle, ellipse, inkOf, inkRing, lum, mixColor, pathOf, shadeOf, type Tube, tube } from "./cel";
 import type { Look } from "./looks";
 import { brush, type P, smooth, trace } from "./pen";
@@ -1492,7 +1493,12 @@ export type BodyOpts = {
   back?: boolean;
   /** the figure's turn, -1 to 1: the modelled body turns to three-quarter by its size */
   turn?: number;
+  /** where the head wants its neck, when the modelled body draws it (bodyDrawsNeck) */
+  neck?: NeckRig | null;
 };
+
+/** Whether the body brings the neck: the modelled body does, so the collar can close round it. */
+export const bodyDrawsNeck = (look: Look) => bodyMode() === "3d" && modelled(look);
 
 /** Is this arm's hand in front of the body, so the arm must overlap the torso? */
 const crossesBody = (arm: Arm, sk: Skeleton) => Math.abs(arm.hand.x) < sk.build.shoulderW * 0.95 && arm.hand.y < sk.build.hipY;
@@ -1540,7 +1546,15 @@ const drawModelled = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() =>
     // hands that meet are drawn together, below
     return kind === "none" ? [] : [{ side, paint: (c: Ctx2D) => drawHand(c, arm, side, kind, handSize, s.hand, handLine) }];
   });
-  const after = drawBody3d(ctx, look, sk, { pose: o.pose, sway: o.sway, armsOnly: o.armsOnly, back: Boolean(o.back), turn: o.turn ?? 1, hands });
+  const after = drawBody3d(ctx, look, sk, {
+    pose: o.pose,
+    sway: o.sway,
+    armsOnly: o.armsOnly,
+    back: Boolean(o.back),
+    turn: o.turn ?? 1,
+    hands,
+    neck: o.neck ?? null,
+  });
   if (!joined) {
     return after;
   }

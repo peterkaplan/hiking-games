@@ -158,8 +158,59 @@ const letter = (ctx: Ctx2D) => {
 
 const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper, letter };
 
+/** The skin of the hand holding a thing: a thumb laid over it is drawn in it. */
+export type HandSkin = { skin: string; shade: string; line: string };
+
+const PALE_HAND: HandSkin = { skin: "#f7e6d6", shade: "#e8c9b8", line: INK };
+
+/**
+ * A thumb over the letter's top or bottom edge where the hand holds it: it comes in
+ * from outside the edge, leaning toward the middle, a nail at its tip and its far side
+ * in shadow, so it reads as a thumb and not as a pale egg stuck on the paper.
+ */
+const thumb = (ctx: Ctx2D, lx: number, below: boolean, hand: HandSkin) => {
+  ctx.save();
+  ctx.translate(lx, below ? 0.62 : -0.62);
+  // pointing into the letter, leaning toward its middle
+  ctx.rotate((below ? 0 : Math.PI) + (lx > 0 ? -0.28 : 0.28) * (below ? 1 : -1));
+  const w = 0.12;
+  const reach = 0.34;
+  // its root is the edge of the paper: the rest of the hand is behind the letter
+  const root = 0.035;
+  const outline = () => {
+    ctx.beginPath();
+    ctx.moveTo(-w, root);
+    ctx.lineTo(-w, -reach + w);
+    ctx.arc(0, -reach + w, w, Math.PI, 0);
+    ctx.lineTo(w * 1.1, root);
+  };
+  outline();
+  ctx.closePath();
+  ctx.fillStyle = hand.skin;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // the side away from the light, in the skin's shadow tone
+  ctx.fillStyle = hand.shade;
+  ctx.fillRect(w * 0.25, -reach - 0.05, w, reach + 0.25);
+  ctx.restore();
+  // inked down its sides and round its tip, open at the root
+  outline();
+  ctx.strokeStyle = hand.line;
+  ctx.lineWidth = 0.032;
+  ctx.stroke();
+  // the nail
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.55, -reach + w * 1.5);
+  ctx.quadraticCurveTo(-w * 0.55, -reach + w * 0.35, 0, -reach + w * 0.3);
+  ctx.quadraticCurveTo(w * 0.55, -reach + w * 0.35, w * 0.55, -reach + w * 1.5);
+  ctx.lineWidth = 0.022;
+  ctx.stroke();
+  ctx.restore();
+};
+
 /** One held thing where the stage says it is. In a wide shot it is drawn a little large, or it would be a speck. */
-export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number) => {
+export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin = PALE_HAND) => {
   const draw = DRAW[prop.kind];
   if (!draw || prop.shown <= 0) {
     return;
@@ -175,16 +226,9 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number) => {
     // a thumb over the edge where the hand is, so the letter is held and not stuck on
     const dx = (prop.grip.x - prop.x) / size;
     const dy = (prop.grip.y - prop.y) / size;
-    const lx = clamp(dx * Math.cos(prop.angle) + dy * Math.sin(prop.angle), -0.8, 0.8);
-    const ly = clamp(-dx * Math.sin(prop.angle) + dy * Math.cos(prop.angle), -0.62, 0.62);
-    const ty = ly < 0 ? -0.5 : 0.5;
-    ctx.fillStyle = "#f7e6d6";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 0.032;
-    ctx.beginPath();
-    ctx.ellipse(lx, ty, 0.13, 0.22, 0, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
+    const lx = clamp(dx * Math.cos(prop.angle) + dy * Math.sin(prop.angle), -0.7, 0.7);
+    const ly = -dx * Math.sin(prop.angle) + dy * Math.cos(prop.angle);
+    thumb(ctx, lx, ly >= 0, hand);
   }
   ctx.restore();
 };

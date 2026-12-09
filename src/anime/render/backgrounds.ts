@@ -1,5 +1,5 @@
 import { styleLook, styleNow } from "./style";
-import { EXPRESSIONS } from "../engine/vocab";
+import { EXPRESSIONS, type ExprSpec } from "../engine/vocab";
 import { drawCharacter } from "./character";
 import { type Look, LOOK_TABLE } from "./looks";
 import { H, W } from "../engine/layout";
@@ -1807,16 +1807,35 @@ const FAIR_HAIR = [
 ];
 
 /** A gasping bystander, built from the same rig and the same drawn heads as the cast. */
+type Cut = Pick<Look, "back" | "bangs" | "sides">;
+
+/** Haircuts for the girls of a school crowd. */
+const GIRL_CUTS: Cut[] = [
+  { back: "bob", bangs: "hime", sides: "locks" },
+  { back: "long", bangs: "swept", sides: "locks" },
+  { back: "bun", bangs: "wispy", sides: "none" },
+  { back: "nape", bangs: "fluffy", sides: "locks" },
+  { back: "long", bangs: "hime", sides: "none" },
+];
+/** ...and for the boys, all short at the back: Felix's fair hair is the only boy's grown to the nape */
+const BOY_CUTS: Cut[] = [
+  { back: "short", bangs: "parted", sides: "none" },
+  { back: "short", bangs: "messy", sides: "none" },
+  { back: "short", bangs: "fluffy", sides: "none" },
+  { back: "short", bangs: "wispy", sides: "none" },
+];
+
 /** A student in the crowd: the academy uniform, their own head of hair. */
 const student = (seed: string): Look => {
   const place = Number(seed.split(":").at(-1) ?? 0);
   const row = seed.slice(0, seed.lastIndexOf(":"));
-  const male = (place + Math.floor(hash(`${row}m`) * 2)) % 2 === 0;
+  // boys and girls go in pairs along a row (boy, girl, girl, boy, boy...), so that neighbours turned
+  // to each other in twos are a boy and a girl, and each sex faces both ways down the row
+  const male = (Math.floor((place + 1) / 2) + Math.floor(hash(`${row}m`) * 2)) % 2 === 0;
   const base = (male ? LOOK_TABLE.schoolboy : LOOK_TABLE.schoolgirl) as Look;
-  const pick = (Math.floor(place / 2) + Math.floor(hash(`${row}s`) * 2)) % 2 === 0;
-  const style: Pick<Look, "back" | "bangs" | "sides"> = male
-    ? { back: "short", bangs: pick ? "parted" : "messy", sides: "none" }
-    : { back: pick ? "bob" : "long", bangs: pick ? "hime" : "swept", sides: "locks" };
+  // neighbours never share a cut or a colour: both step through their list by place in the row
+  const cuts = male ? BOY_CUTS : GIRL_CUTS;
+  const style = cuts[(place + Math.floor(hash(`${row}s`) * cuts.length)) % cuts.length] ?? cuts[0];
   const list = male ? CROWD_HAIR : FAIR_HAIR;
   const hair = list[(place + Math.floor(hash(`${row}h`) * list.length)) % list.length] ?? list[0];
   return {
@@ -1875,6 +1894,20 @@ const CROWD_MOODS: Record<string, string[]> = {
   shock: ["shock", "talk", "cold", "shock", "cold"],
   panic: ["panic", "shock", "panic", "shock"],
 };
+/** ...and a schoolyard's, for the faces it pulls at its classmates */
+const SCHOOL_MOODS: Record<string, string[]> = {
+  smirk: ["smirk", "smile", "smirk", "happy", "smile"],
+  happy: ["happy", "smile", "happy", "blush", "smile"],
+};
+
+/** One face of a crowd, never quite its neighbour's: brows, lids and irises each a little their own. */
+const ownFace = (spec: ExprSpec, seed: string): ExprSpec => ({
+  ...spec,
+  brow: spec.brow + (hash(`${seed}b`) - 0.5) * 0.3,
+  browUp: spec.browUp + (hash(`${seed}r`) - 0.5) * 0.2,
+  open: spec.open * (0.88 + hash(`${seed}o`) * 0.24),
+  iris: spec.iris * (0.9 + hash(`${seed}i`) * 0.2),
+});
 
 /** A row of desks in front of a row of the class, so the class reads as sitting at them. */
 /** How far a sitting figure's head drops, in head radii, and where its desk top is. */
@@ -1923,7 +1956,8 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
   const chain = lead?.exprs ?? (lead?.expr2 ? [{ name: lead.expr }, { name: lead.expr2 }] : []);
   const turned = chain.filter((beat, i) => i === 0 || (beat.at ?? (shot.duration * i) / chain.length) <= since).at(-1)?.name;
   const mood = turned ?? lead?.expr ?? "shock";
-  const moods = CROWD_MOODS[mood] ?? [mood];
+  const school = shot.location === "courtyard" || shot.location === "classroom";
+  const moods = (school ? SCHOOL_MOODS[mood] : undefined) ?? CROWD_MOODS[mood] ?? [mood];
   // behind leads in a wide shot the crowd stands on their floor, at their size and smaller
   const wideCast = shot.framing === "WS" && shot.subjects.some((s) => s.id !== "crowd");
   for (const [ri, row] of (wideCast ? CROWD_ROWS_WIDE : CROWD_ROWS).entries()) {
@@ -1951,7 +1985,9 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
       const flee = running ? (220 + hash(`${seed}v`) * 160) * since : 0;
       const x = ((i + 0.5) / row.n) * (W + 160) - 80 + (hash(seed) - 0.5) * 60 - flee;
       const bob = Math.sin(time * (running ? 15 : 9) + hash(seed) * 6) * (running ? 12 : 5);
-      const y = row.y + hash(`${seed}y`) * 60 + bob + (seated ? u * SIT_DROP : 0);
+      // students stand with their feet on one line, so a bigger one is a taller one and not a nearer one
+      const tall = school && !back ? (u - row.u) * 7 : 0;
+      const y = row.y + hash(`${seed}y`) * 60 + bob + (seated ? u * SIT_DROP : 0) - tall;
       // standing, neighbours turn to each other to whisper; running, everyone faces the door
       const whisper = (i % 2 === 0 ? 1 : -1) * (0.3 + hash(`${seed}t`) * 0.3);
       const pose = running && (back || hash(`${seed}p`) > 0.3) ? "reach" : "idle";
@@ -1971,7 +2007,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
           u,
           turn: running ? -0.85 : whisper,
         },
-        styleLook(bystander(seed, shot.location === "funeral" || shot.location === "coffin", shot.location === "courtyard" || shot.location === "classroom")),
+        styleLook(bystander(seed, shot.location === "funeral" || shot.location === "coffin", school)),
         {
           time,
           talking: false,
@@ -1979,7 +2015,7 @@ export const drawCrowd = (ctx: Ctx2D, shot: Shot, time: number, part: "all" | "b
           spec: running
             ? // a runner's face is all fright: brows up and in, eyes wide, mouth open
               { ...spec, brow: -0.9, browUp: 0.6, open: 1.3, mouth: "grit", sweat: true, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 + 0.1 }
-            : { ...spec, tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 },
+            : { ...(school ? ownFace(spec, seed) : spec), tilt: (spec.tilt ?? 0) + (hash(`${seed}k`) - 0.5) * 0.16 },
           silhouette: back && part !== "all",
           seed,
         }
