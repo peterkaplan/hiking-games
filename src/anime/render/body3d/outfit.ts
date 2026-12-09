@@ -1,8 +1,8 @@
 import type { Build } from "../../engine/rig";
-import { inkOf, mixColor, shadeOf } from "../cel";
+import { inkOf, lum, mixColor, shadeOf } from "../cel";
 import type { Look } from "../looks";
 import { lerp, norm, smoothstep, type V3 } from "./math";
-import { ellipsoid, type Mesh, newMesh, type Paint, sheet, tubeAlong } from "./mesh";
+import { CARD, ellipsoid, MARK, markPaint, type Mesh, newMesh, type Paint, sheet, tubeAlong } from "./mesh";
 import { bodySections, eased, heights, onSection, phiAt, type Section, sectionAt, spread } from "./shape";
 
 /**
@@ -54,10 +54,29 @@ export const ID = {
   skirtFold: 33,
 } as const;
 
+/**
+ * Pieces of one cloth sewn together, inked only where one stands clear of the
+ * other: a sleeve and its side of the blazer (no line where the sleeve is set
+ * in), the trouser legs and the seat, the skirt and its folds. Marks and
+ * cards (255) are never inked. Every other piece is its own group.
+ */
+export const GROUPS: Record<number, number> = {
+  [ID.sleeveL]: ID.blazerL,
+  [ID.sleeveR]: ID.blazerR,
+  [ID.trouserL]: ID.trousers,
+  [ID.trouserR]: ID.trousers,
+  [ID.skirtFold]: ID.skirt,
+  [MARK]: 255,
+  [CARD]: 255,
+};
+
 export const clothPaint = (fill: string, id: number): Paint => ({ fill, shade: shadeOf(fill), ink: inkOf(fill), id });
 export const skinPaint = (look: Look, id: number): Paint => ({ fill: look.skin, shade: look.skinShade, ink: look.skinLine, id });
 
 type Pair = [Paint, Paint];
+
+/** The drawn body's fold colour for a cloth: deeper on dark cloth, the ink on pale. */
+const creaseOf = (fill: string) => (lum(fill) < 0.36 ? mixColor(fill, "#000010", 0.45) : inkOf(fill));
 
 export type Skirt = {
   mesh: Mesh;
@@ -80,7 +99,8 @@ export type Garments = {
     cuff: Pair | null;
     /** a shirt cuff showing past the sleeve */
     shirtCuff: Pair | null;
-    hand: Pair;
+    /** the colour of the folds drawn at the elbow and the armpit */
+    crease: string;
   };
   leg: {
     skin: Pair;
@@ -89,6 +109,8 @@ export type Garments = {
     sockTop: number;
     trousers: Pair | null;
     shoe: Pair;
+    /** the hem above the legs (rig y) and the shadow it lays on them */
+    hem: { y: number; shadow: string } | null;
   };
 };
 
@@ -260,7 +282,8 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
     }
     // below the chest the cloth hangs: a boy's blazer straight down, a girl's taken in at the waist
     const chest = eased(body(chestY), 0.12);
-    const fit = male ? 0.3 : 0.6;
+    // a boy's blazer hangs nearly straight from the chest; a girl's is taken in to her waist
+    const fit = male ? 0.3 : 0.94;
     const out: Section = {
       ...own,
       rx: Math.max(own.rx, chest.rx * (1 - fit) + own.rx * fit),
@@ -386,6 +409,24 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
       clothPaint(look.cloth, ID.pocket)
     );
   }
+  // shadows laid where something stands over the cloth: under the collar on the shirt,
+  // along the lapels' edges on the blazer, under the blazer's hem
+  const shirtShadow = markPaint(shadeOf("#ffffff"));
+  const under = heights(sy - 0.2, sy + 0.14, 0.04).map((y) => {
+    const s = eased(body(y), 0.046);
+    return spread(-1.1, 1.1, 14).map((phi) => onSection(s, phi));
+  });
+  sheet(m, under, shirtShadow, false);
+  const blazerShadow = markPaint(shadeOf(look.cloth));
+  strip(m, (y) => eased(blazerAt(y), 0.012), yNotch + 0.04, yButton - 0.12, lapelEdge, (y) => lapelEdge(y) + 0.07 * scale, blazerShadow, [-1, 1], 0, 0.06);
+  const hemShadow = markPaint(shadeOf(grey));
+  const hemRows = heights(yHem - 0.02, yHem + 0.26, 0.04).map((y) => {
+    const s = eased(below(y), male ? 0.012 : 0.06);
+    return spread(-Math.PI, Math.PI, 48)
+      .slice(0, 48)
+      .map((phi) => onSection(s, phi));
+  });
+  sheet(m, hemRows, hemShadow, true);
   // a ribbon bow at the throat, or a tie
   const front = (y: number, off: number) => {
     const s = eased(body(y), off);
@@ -458,14 +499,15 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
       ease: 1.2,
       cuff: male ? null : [clothPaint(look.trim, ID.cuffL), clothPaint(look.trim, ID.cuffR)],
       shirtCuff: male ? [clothPaint("#f4f1ea", ID.shirtCuffL), clothPaint("#f4f1ea", ID.shirtCuffR)] : null,
-      hand: [skinPaint(look, ID.handL), skinPaint(look, ID.handR)],
+      crease: creaseOf(look.cloth),
     },
     leg: {
       skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
       sock: male ? null : [clothPaint("#2a2f48", ID.sockL), clothPaint("#2a2f48", ID.sockR)],
       sockTop: 0.82,
-      trousers: male ? [clothPaint(grey, ID.trousers), clothPaint(grey, ID.trousers)] : null,
+      trousers: male ? [clothPaint(grey, ID.trouserL), clothPaint(grey, ID.trouserR)] : null,
       shoe: [clothPaint(male ? "#16141c" : "#3a2a2e", ID.shoeL), clothPaint(male ? "#16141c" : "#3a2a2e", ID.shoeR)],
+      hem: male ? { y: yHem, shadow: shadeOf(grey) } : { y: cut.hem, shadow: look.skinShade },
     },
   };
 };
@@ -542,20 +584,21 @@ const plain = (look: Look, b: Build, st: Section[]): Garments => {
       ease: 1.14,
       cuff: null,
       shirtCuff: null,
-      hand: [skinPaint(look, ID.handL), skinPaint(look, ID.handR)],
+      crease: creaseOf(look.cloth),
     },
     leg: {
       skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
       sock: null,
       sockTop: 0,
-      trousers: male ? [clothPaint(look.clothShade, ID.trousers), clothPaint(look.clothShade, ID.trousers)] : null,
+      trousers: male ? [clothPaint(look.clothShade, ID.trouserL), clothPaint(look.clothShade, ID.trouserR)] : null,
       shoe: [clothPaint(male ? "#2b2b3c" : "#3a2f36", ID.shoeL), clothPaint(male ? "#2b2b3c" : "#3a2f36", ID.shoeR)],
+      hem: male ? { y: hem, shadow: shadeOf(look.clothShade) } : { y: cut.hem, shadow: look.skinShade },
     },
   };
 };
 
 /** The outfits that have been modelled. Any other is still drawn flat. */
-export const MODELLED = new Set<Look["outfit"]>(["school", "plain"]);
+export const MODELLED = new Set<Look["outfit"]>(["school"]);
 
 export const garmentsFor = (look: Look, b: Build): Garments => {
   const st = bodySections(b, look.male);

@@ -79,6 +79,7 @@ const HANDS: Record<string, [HandKind, HandKind, Palm, Palm]> = {
   muffle: ["none", "none", "face", "face"],
   cling: ["open", "open", "face", "face"],
   kneel: ["open", "relaxed", "down", "side"],
+  beg: ["none", "none", "side", "side"],
   hips: ["fist", "fist", "side", "side"],
   pray: ["none", "none", "side", "side"],
   raise: ["open", "open", "out", "out"],

@@ -206,6 +206,8 @@ export const POSES: Record<string, PoseSpec> = {
   weep: { lead: arm(10, -152, 0.55), rear: arm(10, -152, 0.55) },
   cling: { lead: arm(55, 95), rear: arm(30, 100), lean: 0.12 },
   kneel: { lead: arm(50, 80), rear: arm(10, 40), lean: 0.08, drop: 4.6 },
+  // on both knees, hands clasped at the chest: begging
+  beg: { lead: arm(28, -112, 0.8), rear: arm(28, -112, 0.8), lean: 0.1, drop: 4.6 },
   hips: { lead: arm(38, -42), rear: arm(38, -42) },
   // hands clasped at the chest
   pray: { lead: arm(28, -112, 0.8), rear: arm(28, -112, 0.8) },

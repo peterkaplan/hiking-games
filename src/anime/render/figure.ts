@@ -107,6 +107,7 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
   muffle: ["none", "none"],
   cling: ["open", "open"],
   kneel: ["open", "relaxed"],
+  beg: ["none", "none"],
   hips: ["fist", "fist"],
   pray: ["none", "none"],
   raise: ["open", "open"],
@@ -1505,7 +1506,7 @@ const joinedHands = (ctx: Ctx2D, look: Look, sk: Skeleton, pose: string): (() =>
   const s = sleeveOf(look);
   const handSize = look.male ? 1.16 : 0.96;
   const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
-  if (pose === "pray") {
+  if (pose === "pray" || pose === "beg") {
     return () => drawClasp(ctx, sk, handSize * 0.92, s.hand, handLine);
   }
   if (pose === "pump") {
