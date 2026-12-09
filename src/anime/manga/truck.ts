@@ -8,6 +8,14 @@
  * gone; ch2's send reads as an empty road in the glare; ch3 opens in the
  * goddess's realm and puts Mina in the cab.
  *
+ * Round 3, after two fresh cold readers: both asked who put Goro on Mina's
+ * order. Now the order is in her hand on the page, "Requested by: MINA ODA",
+ * and the goddess's last line lands it: "I didn't ORDER you." Each ch3 line
+ * has a panel where only its speaker is drawn; Mina's name card has a panel of
+ * its own. Ch1 loses the reversing panel, ch3 loses "You were my TARGET!", and
+ * the first cab panel is a medium shot with both hands on the wheel. In ch2
+ * Mina holds her CV over her head on "Deal. Send me.", before she shows it.
+ *
  * Logline: Goro, the night driver whose truck sends people to other worlds,
  * has to make his weekly number for the goddess who runs the rebirths or be
  * sent himself, but his target, an overworked office lady with a dentist
@@ -23,7 +31,8 @@
  * - The number. One send a week, due Friday. It shows as the series' status
  *   windows (`SYSTEM: QUOTA: 0/1 — DUE FRIDAY`); a failed send is a red ERROR
  *   window. A driver who misses it is sent himself. The number counts sends,
- *   not names: anyone the truck reaches goes.
+ *   not names: anyone the truck reaches goes. An order can be filled in by
+ *   hand; one Celestine did not write says so ("Requested by:").
  * - Heroes get infinite mana and no benefits. Drivers get a pension and full
  *   dental. Managers get a desk.
  * - Goro, 42 (`janitor`): twenty years at the wheel and never missed; tired,
@@ -32,11 +41,11 @@
  *   he was given, word for word.
  * - Celestine (`saintess`): the goddess of rebirth, Goro's boss. Radiant in
  *   person, curt by text. She knows who arrives in her waiting room. She did
- *   not order Goro sent.
+ *   not order Goro sent, and says so.
  * - Mina Oda, 29 (`officelady`): nine years of overtime, zero sick days, no
  *   dental plan; she waited four months for a dentist slot and carries her CV.
- *   Goro's target in ch1 and ch2; the new driver from ch3, and Goro is her
- *   first send.
+ *   Goro's target in ch1 and ch2; the new driver from ch3. She writes her own
+ *   first order, for Goro, the night he threatens her with her number.
  *
  * Who knows what, and how. Mina knows what Goro wants from the order he holds
  * out (ch1) and learns that drivers get dental from his own wail (ch2); she
