@@ -19,7 +19,7 @@ const SERIES = [
     id: "autocorrect",
     title: "Autocorrect Magic",
     blurb: "Summoned to a kingdom where spells are typed, an office temp has her phone, 1% of her nerve, and autocorrect she can't turn off.",
-    chapters: ["Sheep", "Begonia", "Low Battery"],
+    chapters: ["Sheep", "Smile", "Low Battery"],
     cover: "ch1/p03.jpg",
   },
   {

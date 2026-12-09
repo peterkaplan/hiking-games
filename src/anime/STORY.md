@@ -151,3 +151,11 @@ Not decided yet:
 - Whether Felix means it.
 - Who wrote the page: a girl who was bound before (its "HIS" is her boy). Who she and he were, whether they got free, and how the page came to Jasper.
 - Who Jasper's friends are; in episode two they still speak only as one crowd, and none has a name or a line of his own.
+
+## Manga: two isekai shorts (December 2026)
+
+Two three-chapter vertical manga, one panel per shot, drawn by `scripts/manga.cjs` from scripts in `src/anime/manga/` and read in the page `scripts/manga-reader.cjs` builds. Each went through a writer, then two rounds of two cold readers and one last single reader, all from the reading sheets alone.
+
+- **Autocorrect Magic** (`autocorrect.ts`). June, an office temp, is summoned; spells are typed on her phone and autocorrect swaps each one (Fireball→Furball, Sleep→Sheep, Lightning→Lighting, Smite→Smile, Hex→YES, Agonize→Apologize, Execute→Exercise). Autocorrect is "Managed by your organization" and cannot be turned off. She wants HOME (her cat); "Home → not delivered" is planted in ch1 and pays off at 1% battery. Duke Morrow wants her dead and the phone; Sir Bram, spared as a sheep, is sworn to her. Readers' standing note: by ch3 it reads as one joke repeated, so ch4 must change the shape of the gag, not add another swap.
+- **Truck-kun's Shift** (`truck.ts`). Goro, 42, drives the isekai truck for Celestine on a quota (a driver who misses Friday is sent himself). Mina Oda, 29, won't be hit: she has a dentist appointment. She takes the deal once she learns drivers get full dental, becomes the next driver when Goro is promoted, and sends him on an order she wrote herself ("Requested by: MINA ODA"), which Celestine did not order. The open question for ch4 is how a first-night driver could file her own order.
+- What readers needed every time: the cause of a turn drawn on the page (an order in a hand, a SYSTEM window), and each line in a panel where only its speaker can be talking.
