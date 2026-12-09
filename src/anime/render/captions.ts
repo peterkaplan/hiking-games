@@ -588,6 +588,9 @@ const sfxSpot = (places: Placement[]): Spot => {
   return best;
 };
 
+/** A silence lettered as dots: at a sound word's size they are specks. */
+const DOTS = /^[.…]+$/;
+
 const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placement[]) => {
   const grow = easeOutBack(clamp(age / 0.25));
   ctx.save();
@@ -600,7 +603,8 @@ const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placem
   ctx.rotate(0.09);
   ctx.scale(0.5 + 0.5 * grow, 0.5 + 0.5 * grow);
   // ink letters with a paper edge, as sound words sit on a manga page; the word cuts out, it does not fade
-  drawLetters(ctx, line.text, width < 800 ? 100 : 130, width, [
+  const size = width < 800 ? 100 : 130;
+  drawLetters(ctx, line.text, DOTS.test(line.text) ? size * 3 : size, width, [
     { dx: 0, dy: 0, stroke: PAPER, width: 30 },
     { dx: 0, dy: 0, fill: INK },
   ]);
