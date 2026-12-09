@@ -202,7 +202,7 @@
  */
 export const BELL_EP03 = `TITLE: The Bell Heard It
 EPISODE: 3
-HANDLE: @thebellheardit
+HANDLE: @gachascope
 HOOKLINE: POV: his FAKE confession CURSED us. Now we can't LIE
 STYLE: print
 

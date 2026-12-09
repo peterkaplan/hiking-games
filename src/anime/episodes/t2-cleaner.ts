@@ -29,7 +29,7 @@
  */
 export const T2_CLEANER = `TITLE: Fired From the Hotel I Own
 EPISODE: 1
-HANDLE: @midnightheiress
+HANDLE: @gachascope
 HOOKLINE: He fired the cleaner. She's the dead chairman's DAUGHTER
 NEXT: That phone is in a COFFIN. Who is texting?
 

@@ -11,7 +11,7 @@
  */
 export const T1_MAIDEN = `TITLE: The Holy Maiden Has No Magic
 EPISODE: 1
-HANDLE: @nomiracles
+HANDLE: @gachascope
 HOOKLINE: They begged her for a miracle. She only knows MEDICINE
 NEXT: The poison is still in him. WHO did it?
 

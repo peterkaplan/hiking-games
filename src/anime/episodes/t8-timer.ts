@@ -25,7 +25,7 @@
  */
 export const T8_TIMER = `TITLE: My Boss Has Nine Seconds to Live
 EPISODE: 1
-HANDLE: @nineseconds
+HANDLE: @gachascope
 HOOKLINE: She can SEE how long everyone has left to live
 NEXT: 59 seconds. Did saving him cost her EVERYTHING?
 

@@ -1,7 +1,7 @@
 /** Episode 1. Edit freely: the studio re-parses on every keystroke. */
 export const VILLAINESS_EP01 = `TITLE: I Died at My Desk and Woke Up as the Villainess
 EP: 1
-HANDLE: @villainess.exe
+HANDLE: @gachascope
 HOOKLINE: Dumped at the royal ball. Then she changed the SCRIPT
 NEXT: What does her executioner WANT?
 

@@ -84,7 +84,7 @@
  */
 export const BELL_EP02 = `TITLE: The Bell Heard It
 EPISODE: 2
-HANDLE: @thebellheardit
+HANDLE: @gachascope
 HOOKLINE: POV: the bell makes you tell the TRUTH
 NEXT: Do you like HIM?!
 STYLE: print

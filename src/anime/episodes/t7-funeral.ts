@@ -85,7 +85,7 @@
  */
 export const T7_FUNERAL = `TITLE: The Widow Gets Nothing
 EPISODE: 1
-HANDLE: @notinthecoffin
+HANDLE: @gachascope
 HOOKLINE: My mother-in-law slapped me at my husband's FUNERAL
 NEXT: WHO is knocking inside the coffin?
 STYLE: print

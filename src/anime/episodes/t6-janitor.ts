@@ -19,7 +19,7 @@
  */
 export const T6_JANITOR = `TITLE: The Surgeon Who Mops the Floor
 EPISODE: 1
-HANDLE: @mopboysurgeon
+HANDLE: @gachascope
 HOOKLINE: They call him mop boy. He was the best SURGEON alive
 NEXT: Save his wife's killer... or let him DIE?
 

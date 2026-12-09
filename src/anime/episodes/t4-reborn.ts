@@ -28,7 +28,7 @@
  */
 export const T4_REBORN = `TITLE: One Hour Before My Sister Poisons Me
 EPISODE: 1
-HANDLE: @onehourearlier
+HANDLE: @gachascope
 HOOKLINE: Poisoned by her sister. She woke one hour EARLIER
 NEXT: He remembers her death. So why DRINK it?
 

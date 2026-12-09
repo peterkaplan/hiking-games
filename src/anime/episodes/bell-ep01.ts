@@ -98,7 +98,7 @@
  */
 export const BELL_EP01 = `TITLE: The Bell Heard It
 EPISODE: 1
-HANDLE: @thebellheardit
+HANDLE: @gachascope
 HOOKLINE: The boy I HATE confessed to me as a DARE
 NEXT: WHY did you take the dare?
 STYLE: print

@@ -52,7 +52,7 @@
  */
 export const BELL_EP03_NEXT_SPOKEN = `TITLE: The Bell Heard It
 EPISODE: 3
-HANDLE: @thebellheardit
+HANDLE: @gachascope
 HOOKLINE: POV: his FAKE confession CURSED us. Now we can't LIE
 STYLE: print
 
@@ -71,7 +71,7 @@ JASPER [hushed; hopeful]: Go on. SAY it.
 /** The tag that is used: episode two's black end card, after "I—". */
 export const BELL_EP03_NEXT = `TITLE: The Bell Heard It
 EPISODE: 3
-HANDLE: @thebellheardit
+HANDLE: @gachascope
 HOOKLINE: POV: his FAKE confession CURSED us. Now we can't LIE
 NEXT: Next time: Her TRUE answer. YES or NO? COMMENT your guess!
 STYLE: print

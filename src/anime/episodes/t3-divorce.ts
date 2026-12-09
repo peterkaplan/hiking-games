@@ -26,7 +26,7 @@
  */
 export const T3_DIVORCE = `TITLE: Divorced at 9:00, His Boss by 9:05
 EPISODE: 1
-HANDLE: @madamchairwoman
+HANDLE: @gachascope
 HOOKLINE: He dumped his "penniless" wife. She OWNS his company
 NEXT: K is awake. Whose EMPIRE is it now?
 

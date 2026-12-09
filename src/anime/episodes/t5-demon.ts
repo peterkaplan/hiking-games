@@ -22,7 +22,7 @@
  */
 export const T5_DEMON = `TITLE: The Sacrifice He Knelt To
 EPISODE: 1
-HANDLE: @demonkingsbride
+HANDLE: @gachascope
 HOOKLINE: They SACRIFICED her to the Demon King. He knelt.
 NEXT: She KILLED him. So why does he call her queen?
 

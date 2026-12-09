@@ -46,7 +46,7 @@
  */
 export const BELL_EP01_SHORT = `TITLE: The Bell Heard It
 EPISODE: 1
-HANDLE: @thebellheardit
+HANDLE: @gachascope
 HOOKLINE: POV: the bell makes you tell the TRUTH
 NEXT: WHY did you take the dare?
 STYLE: print
