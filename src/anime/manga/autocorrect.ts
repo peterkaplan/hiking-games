@@ -89,9 +89,10 @@
  * ACTION      THEREFORE the HUP! HUP! carries through the doors, THEREFORE Bram
  *             bursts in and knocks the phone out of the Duke's hand, THEREFORE
  *             June grabs it back, BUT it is at 1%.
- * CLIFFHANGER THEREFORE, as the Duke throws Bram off and lunges, she aims it
- *             and sends her last spell, Fireball, BUT the screen goes black.
- *             Did it send? And what did autocorrect make of it?
+ * CLIFFHANGER BUT the Duke beats Bram down to one knee and lunges at her,
+ *             THEREFORE she aims the phone and sends her last spell, Fireball,
+ *             BUT the screen goes black. Did it send? And what did autocorrect
+ *             make of it?
  *
  * What changes for good: chapter 1, the crowd believes she is a saint and Bram
  * is hers; chapter 2, she is engaged to the Duke in front of the court;
@@ -250,7 +251,7 @@ MORROW [vicious]: ...for THIS.
 > doors | CU morrow(evil, text, phone, right) | closed
 MORROW [savoring each letter]: E... X... E... C... U... T... E.
 
-> doors | MS june(shock, idle, left) | closed | 3.4
+> doors | MS june(shock, idle, back, left) | closed | 3.4
 SYSTEM: From: June / Paralyze → Apologize / Execute → EXERCISE
 
 > doors | WS morrow(evil>shock@0.3, text, phone, @l, right) + june(dead, raise, pant, @r, left) | closed
