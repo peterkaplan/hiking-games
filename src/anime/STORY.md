@@ -135,7 +135,7 @@ Who knows what in episode two:
 Who knows what in episode three:
 
 - Episode three does not pick up episode two's ending: it opens on no callback.
-- Everyone in the courtyard hears every line said aloud: that the page is how to get free of the bell and that Jasper hid it; the page read out, "Answer HIS confession. TRUTHFULLY."; his begging; her "It's a BELL. Watch me turn him DOWN." and "My answer is NO—". Nobody but the two hears a DONG, so to everyone else she said no to him and then clapped both hands over her mouth.
+- Everyone in the courtyard hears every line said aloud: that the page is how to make the bell stop and that Jasper hid it from her; the page read out, "Answer HIS confession. TRUTHFULLY."; his begging; her "Watch me turn him DOWN." and "My answer is NO—". Nobody but the two hears a DONG, so to everyone else she said no to him and then clapped both hands over her mouth.
 - Tamsin learns what the page is from Jasper's forced truth, and what it says by reading it. She learns from the DONG on her own "My answer is NO—" that her no is a lie.
 - Jasper knew what the page said before the episode began (he hid it). He learns from the same DONG that her answer to him is not no.
 - Felix comes and goes during the keep-away, before the page is read. Nothing on screen shows him hearing anything about the bell.
