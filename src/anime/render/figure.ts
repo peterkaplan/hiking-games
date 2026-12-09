@@ -2,6 +2,7 @@ import type { Arm, Skeleton } from "../engine/rig";
 import { bodyMode } from "./body-mode";
 import { drawBody3d, modelled } from "./body3d/index";
 import type { NeckRig } from "./body3d/limbs";
+import { handSizeOf, MUFFLE_SCALE, muffleCentre, muffleHand } from "./body3d/pose";
 import { capsule, cel, circle, ellipse, inkOf, inkRing, lum, mixColor, pathOf, shadeOf, type Tube, tube } from "./cel";
 import type { Look } from "./looks";
 import { brush, type P, smooth, trace } from "./pen";
@@ -337,17 +338,18 @@ const drawPress = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: s
 
 /** Two hands laid across the mouth, one over the other, fingers up and inward. */
 const drawMuffle = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: string) => {
-  const x = (sk.left.hand.x + sk.right.hand.x) / 2;
-  const y = Math.max(sk.left.hand.y, sk.right.hand.y) - 0.72;
+  // where the hands go is shared with the modelled arms, which reach up to them (body3d/pose.ts)
+  const centre = muffleCentre(sk);
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(centre.x, centre.y);
   ctx.scale(size, size);
   for (const side of [-1, 1]) {
+    const hand = muffleHand(side);
     ctx.save();
-    ctx.translate(side * 0.1, side * 0.05);
+    ctx.translate(hand.dx, hand.dy);
     ctx.scale(-side, 1);
-    ctx.rotate(-0.5);
-    cel(ctx, ellipse(0, 0, 0.6, 0.27, 0, 16), { fill, line, shade: 0.06, weight: 1.4 });
+    ctx.rotate(hand.tilt);
+    cel(ctx, ellipse(0, 0, hand.half, 0.27, 0, 16), { fill, line, shade: 0.06, weight: 1.4 });
     // the fingers part only toward their tips
     for (const k of [-1, 0, 1]) {
       brush(
@@ -460,7 +462,7 @@ const paintArm = (
   const foreFill = s.lower ?? upperFill;
   const upperLine = skinned ? look.skinLine : inkOf(s.fill);
   const foreLine = s.lower ? inkOf(s.lower) : upperLine;
-  const handSize = look.male ? 1.16 : 0.96;
+  const handSize = handSizeOf(look.male);
   const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
   // the hand goes under a cuff
   drawHand(ctx, arm, side, hand, handSize, s.hand, handLine);
@@ -1510,7 +1512,7 @@ const crossesBody = (arm: Arm, sk: Skeleton) => Math.abs(arm.hand.x) < sk.build.
 /** Hands brought together and drawn as one: a clasp, a press, a muffle. Null where the hands are apart. */
 const joinedHands = (ctx: Ctx2D, look: Look, sk: Skeleton, pose: string): (() => void) | null => {
   const s = sleeveOf(look);
-  const handSize = look.male ? 1.16 : 0.96;
+  const handSize = handSizeOf(look.male);
   const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
   if (pose === "pray" || pose === "beg") {
     return () => drawClasp(ctx, sk, handSize * 0.92, s.hand, handLine);
@@ -1520,7 +1522,7 @@ const joinedHands = (ctx: Ctx2D, look: Look, sk: Skeleton, pose: string): (() =>
   }
   if (pose === "muffle") {
     // two flat hands laid one over the other across the mouth
-    return () => drawMuffle(ctx, sk, handSize * 1.05, s.hand, handLine);
+    return () => drawMuffle(ctx, sk, handSize * MUFFLE_SCALE, s.hand, handLine);
   }
   return null;
 };
@@ -1533,7 +1535,7 @@ const joinedHands = (ctx: Ctx2D, look: Look, sk: Skeleton, pose: string): (() =>
 const drawModelled = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() => void) => {
   const joined = joinedHands(ctx, look, sk, o.pose);
   const s = sleeveOf(look);
-  const handSize = look.male ? 1.16 : 0.96;
+  const handSize = handSizeOf(look.male);
   const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
   const [leadHand, rearHand] = handsFor(o.pose);
   const hands = (

@@ -152,7 +152,7 @@ const faceOf = (look: Look) => {
 export type NeckSpot = { cx: number; half: number; chinX: number; chinY: number };
 
 /** The neck's share of the face's width: a girl's slender, a boy's a little fuller, both well inside the jaw. */
-const NECK_WIDTH = { girl: 0.45, boy: 0.55 };
+const NECK_WIDTH = { girl: 0.45, boy: 0.48 };
 
 export const neckOf = (look: Look): NeckSpot => {
   const f = faceOf(look);

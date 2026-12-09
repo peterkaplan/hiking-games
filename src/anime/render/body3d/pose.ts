@@ -60,12 +60,56 @@ const frontAt = (stations: ReturnType<typeof bodySections>, yaw: number, x: numb
 
 const FACE_FRONT = 1.35;
 
+/** How big the drawn hands are, in head radii. */
+export const handSizeOf = (male: boolean) => (male ? 1.16 : 0.96);
+
+/** `muffle` draws its two hands this much bigger than a hand at rest. */
+export const MUFFLE_SCALE = 1.05;
+
+/**
+ * `muffle` is two flat hands laid one over the other across the mouth, drawn
+ * as one shape in figure.ts above the rig's hand points. Here is where: the
+ * middle of the mouth, and each hand's place about it (side -1 is the left
+ * arm's), as an offset, a tilt and the half-length of the oval. Its fingers
+ * point in across the face and its heel out toward the jaw.
+ */
+export const muffleCentre = (sk: Skeleton) => ({
+  x: (sk.left.hand.x + sk.right.hand.x) / 2,
+  y: Math.max(sk.left.hand.y, sk.right.hand.y) - 0.72,
+});
+export const muffleHand = (side: number) => ({ dx: side * 0.1, dy: side * 0.05, tilt: -0.5, half: 0.6 });
+
+/** The heel of a drawn `muffle` hand, tucked a little in from its end: the wrist its sleeve has to reach. */
+const muffleHeel = (sk: Skeleton, side: number, size: number) => {
+  const c = muffleCentre(sk);
+  const h = muffleHand(side);
+  const back = h.half * 0.7;
+  return {
+    x: c.x + size * (h.dx + side * Math.cos(h.tilt) * back),
+    y: c.y + size * (h.dy - Math.sin(h.tilt) * back),
+  };
+};
+
+/**
+ * The rig ends a `muffle` arm under the chin, short of its drawn hand. The
+ * modelled arm goes on to the hand: the elbow comes down by the chest, under
+ * the shoulder, and the forearm runs up and in to the heel of the hand.
+ */
+const muffleArm = (sk: Skeleton, arm: Arm, side: number, male: boolean): Arm => {
+  const b = sk.build;
+  const hand = muffleHeel(sk, side, handSizeOf(male) * MUFFLE_SCALE);
+  const fore = b.foreArm * 0.98;
+  const out = Math.min(fore * 0.6, Math.max(0, b.shoulderW * 0.95 - Math.abs(hand.x)));
+  return { ...arm, elbow: { x: hand.x + side * out, y: hand.y + Math.sqrt(fore ** 2 - out ** 2) }, hand };
+};
+
 export type PoseOpts = { turn: number; back: boolean; pose: string; male: boolean; sway: number };
 
 export const poseOf = (sk: Skeleton, o: PoseOpts): Pose3 => {
   const b = sk.build;
   const yaw = yawFor(o.turn);
   const stations = bodySections(b, o.male);
+  const reach = (arm: Arm, side: number) => (o.pose === "muffle" && !o.back ? muffleArm(sk, arm, side, o.male) : arm);
   const lift = (arm: Arm, side: number): Arm3 => {
     const s3 = yawed(socketOf(b, side), yaw);
     const s2 = P(arm.shoulder.x, arm.shoulder.y);
@@ -143,7 +187,7 @@ export const poseOf = (sk: Skeleton, o: PoseOpts): Pose3 => {
   return {
     yaw,
     back: o.back,
-    arms: [lift(sk.left, -1), lift(sk.right, 1)],
+    arms: [lift(reach(sk.left, -1), -1), lift(reach(sk.right, 1), 1)],
     legs: [legOf(-1), legOf(1)],
     sway: o.sway,
   };
