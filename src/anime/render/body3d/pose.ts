@@ -75,7 +75,7 @@ export const MUFFLE_SCALE = 1.05;
  */
 export const muffleCentre = (sk: Skeleton) => ({
   x: (sk.left.hand.x + sk.right.hand.x) / 2,
-  y: Math.max(sk.left.hand.y, sk.right.hand.y) - 0.72,
+  y: Math.max(sk.left.hand.y, sk.right.hand.y) - 0.5,
 });
 export const muffleHand = (side: number) => ({ dx: side * 0.1, dy: side * 0.05, tilt: -0.5, half: 0.6 });
 

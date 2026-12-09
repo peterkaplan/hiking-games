@@ -174,18 +174,15 @@ CAST tamsin = Tamsin, schoolgirl
 CAST jasper = Jasper, schoolboy
 
 ## HOOK
-> courtyard | CU tamsin(cold>glare@2.2, idle>hips@0.4, left, nod@2.2) | zoom-in
+> courtyard | MS jasper(smirk>panic@2.4, clutch, page, back@2.4) + tamsin(cold>glare@2.2, idle>hips@0.4, nod@2.2) + crowd(talk) | zoom-in
+TAG: Jasper
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
 
-> courtyard | WS jasper(smirk, idle@0>offer@0.3, letter, @l) + tamsin(cold>shock@0.6, recoil@0.6, @r) | zoom-in | 3.0
-TAG: Jasper
-TAMSIN (thought) [wry; confiding]: At my school, a confession under the clock tower... @3.74~0033349757078950327ghi9763000000354496222655e799978472200e532225edd4442000
-
-> courtyard | | zoom-in | 1.7
-TAMSIN (thought) [wry; ominous | At my school, a confession under the clock tower always comes TRUE.]: ...always comes TRUE. @1.38~997gi763345890255587f452000
+> courtyard | CU tamsin(glare>focus@2.6, hips>point@3.8, left, loom@3.8) | zoom-in
+TAMSIN (thought) [slow; dawning]: It's not LOVE. We just can't LIE to each other. @4.47~03760004898hi62556787hg9985332320000000000f7359e200000545788537787898959i983
 
 ## DOWN
-> courtyard | MS jasper(panic>smirk@0.9, clutch, page, back) + tamsin(glare, idle>point@0.1, loom@0.2) + crowd(smirk) | snap-zoom
+> courtyard | MS jasper(panic>smirk@0.9, clutch, page, back) + tamsin(glare, point, loom@0.2) + crowd(smirk) | snap-zoom
 TAMSIN [suspicious]: What's THAT?
 
 > courtyard | CU jasper(smirk>shock@1.15, clutch, page, tremble@1.15)
@@ -199,21 +196,21 @@ SFX: DONG
 JASPER [blurting; panicked]: —How to break OUR curse! I hid it from YOU!
 
 ## TWIST
-> courtyard | CU jasper(panic>smirk@0.15, clutch, page, left, hop@0.15) | 1.1
+> courtyard | MS jasper(panic>smirk@0.15, clutch, page, hop@0.15, back@0.2) + tamsin(angry, point@0>proffer@0.1, loom@0.1) + crowd(shock) | 1.1
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
-> courtyard | MS tamsin(angry>smirk@2.0, idle>grab@1.4>show@1.9, takes-page@1.6, left, loom@0.2, hop@1.6) | shake@1.6 | 2.9
+> courtyard | MS jasper(smirk>panic@1.6, clutch>reach@2.1, loses-page@1.6, stagger@1.9) + tamsin(angry>smirk@2.0, idle>grab@1.4>show@1.9, takes-page@1.6, loom@0.2, hop@1.6) + crowd(shock) | shake@1.6 | 2.9
 TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
 SND: shove +1.6
 
 ## TURN
-> courtyard | MS jasper(shock>blush@1.3, idle, recoil@1.3) + tamsin(focus>smirk@1.3, text, page) | 2.8
+> courtyard | MS jasper(shock>blush@1.3, idle, recoil@1.3) + tamsin(focus>smirk@1.3, text, page) + crowd(shock) | 2.8
 TAMSIN [dawning]: "Answer HIS confession. TRUTHFULLY."
 
 > courtyard | CU tamsin(smirk>smile@0.3, proffer@0>show@0.2, page, left, loom@0.3) | 1.5
 TAMSIN [sweet; dangerous]: Jasper. @1.15~00459983000065543320000
 
-> courtyard | MS jasper(blush>panic@0.1, clutch@0>pray@0.3, cower@0.3, tremble) + tamsin(smile, show, page, nod@0.9)
+> courtyard | MS jasper(blush>panic@0.1, clutch@0>pray@0.3, cower@0.3, tremble) + tamsin(smile, show, page, nod@0.9) + crowd(smirk)
 JASPER [nervous; too fast]: Why are you SMILING? @1.36~043e576769g2009599996640000
 
 ## REVERSAL
@@ -222,11 +219,11 @@ JASPER [breezy; too casual]: Not that I CARE what you say— @1.78~0455i83097980
 SND: bell
 SFX: DONG
 
-> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(panic>cry@0.15, beg@0>beg, tremble@0.4, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, page, left, near, @r) | shake@0.05
+> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(panic>cry@0.15, muffle@0>beg@0.5, tremble@0.9, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, page, left, near, @r) | shake@0.05
 JASPER [wailing; desperate]: —DON'T answer! I LIKE being stuck with YOU!
-SND: thump
+SND: thump +0.6
 
-> courtyard | MS tamsin(shock>blush@0.3, clutch, page, left, cower@0.3) + crowd(love)
+> courtyard | MS tamsin(shock>blush@0.3>cold@2.2, clutch, page, left, cower@0.3, loom@2.2) + crowd(love>happy@1.2)
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 ## CLIFFHANGER
@@ -245,5 +242,6 @@ SFX: DONG
 
 > courtyard | CU jasper(shock>love@0.5, pray@0>pray, tremble) | 1.8
 
-> courtyard | CU tamsin(panic>blush@0.6, muffle@0>muffle, left, tremble) | zoom-in | 2.0
+> courtyard | CU tamsin(panic>blush@0.6, muffle@0>muffle, left, struggle) | zoom-in | 2.0
+SFX: MMPH!
 `;
