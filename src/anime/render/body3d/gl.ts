@@ -21,6 +21,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
+import { lineFloor } from "../cel";
 import { LINE as HOUSE_LINE } from "../pen";
 import { type Mesh as Built, CARD, normalsOf, PAINT } from "./mesh";
 import { GROUPS, ID } from "./outfit";
@@ -744,7 +745,8 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
   renderer.clear(true, true, false);
   renderer.render(g.scene, g.camera);
   // the line: edges, then the furthest-reaching line along rows, then down columns
-  const halfPx = HALF * scale * ss;
+  // a manga page sets a floor under the line (see cel.ts): the outline is at least that, and a half again
+  const halfPx = Math.max(HALF * scale, lineFloor() * 0.8) * ss;
   const u = g.line.uniforms;
   (u.uSize?.value as Vector2).set(w, h);
   if (u.uHalf && u.uReach) {

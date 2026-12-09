@@ -4,15 +4,35 @@ import { drawCharacter } from "./character";
 import { type Look, LOOK_TABLE } from "./looks";
 import { H, W } from "../engine/layout";
 import type { Shot } from "../engine/types";
-import { clamp, easeOutCubic, fxTime, hash, rng, TAU } from "../engine/util";
+import { clamp, easeOutCubic, fxTime, hash, noise, rng, TAU } from "../engine/util";
 
 type Ctx2D = CanvasRenderingContext2D;
 
 /** Backgrounds overdraw the frame so camera moves never show an edge. */
-const X0 = -260;
-const X1 = W + 260;
-const Y0 = -300;
-const Y1 = H + 300;
+const SPAN = { x0: -260, x1: W + 260, y0: -300, y1: H + 300 };
+let X0 = SPAN.x0;
+let X1 = SPAN.x1;
+let Y0 = SPAN.y0;
+let Y1 = SPAN.y1;
+
+/**
+ * Paint the sets over a wider stretch of the world than the frame and its
+ * margin: a landscape manga panel looks at more of the street than a phone
+ * screen does. The span only ever grows; `resetSetSpan` puts it back.
+ */
+export const setSetSpan = (x0: number, x1: number, y0: number, y1: number) => {
+  X0 = Math.min(SPAN.x0, x0);
+  X1 = Math.max(SPAN.x1, x1);
+  Y0 = Math.min(SPAN.y0, y0);
+  Y1 = Math.max(SPAN.y1, y1);
+};
+
+export const resetSetSpan = () => {
+  X0 = SPAN.x0;
+  X1 = SPAN.x1;
+  Y0 = SPAN.y0;
+  Y1 = SPAN.y1;
+};
 
 const fillAll = (ctx: Ctx2D, style: string | CanvasGradient) => {
   ctx.fillStyle = style;
@@ -373,6 +393,171 @@ const cab = (ctx: Ctx2D, time: number) => {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
+};
+
+/**
+ * A country road at night, seen from its verge: a moonlit sky over a line of
+ * hills, the road running off to the hills, a guard rail down its near side,
+ * poles and their wires down the far side, and one street lamp. Everything
+ * runs on sideways past the frame, so a landscape panel can look along it.
+ */
+const ROAD_VP = { x: W / 2 + 140, y: 930 };
+
+const road = (ctx: Ctx2D, time: number) => {
+  const { x: vx, y: vy } = ROAD_VP;
+  fillAll(ctx, vertical(ctx, [[0, "#0e1434"], [0.36, "#2a3364"], [0.484, "#6a74a2"], [0.485, "#2a3150"], [1, "#363d5c"]]));
+  // stars, thinning toward the horizon
+  const r = rng("road-stars");
+  ctx.fillStyle = "#ffffff";
+  const span = X1 - X0;
+  for (let i = 0; i < Math.round(span / 9); i += 1) {
+    const x = X0 + r() * span;
+    const y = Y0 + r() ** 1.6 * (vy - 160 - Y0);
+    const size = 2 + r() * 4;
+    ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(time * 1.3 + i));
+    ctx.fillRect(x, y, size, size);
+  }
+  ctx.globalAlpha = 1;
+  // the moon
+  glow(ctx, W * 0.8, 330, 260, "rgba(220,228,255,0.9)", 0.55);
+  ctx.fillStyle = "#f4f2e6";
+  ctx.beginPath();
+  ctx.arc(W * 0.8, 330, 64, 0, TAU);
+  ctx.fill();
+  // hills along the horizon, in two ranges
+  for (const [lift, color, seed] of [[120, "#1e2548", "far"], [60, "#151a36", "near"]] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(X0, vy + 4);
+    for (let x = X0; x <= X1 + 40; x += 40) {
+      const h = lift * (0.45 + 0.55 * (noise(x / 420, hash(seed) * 50) * 0.5 + 0.5));
+      ctx.lineTo(x, vy - h);
+    }
+    ctx.lineTo(X1 + 40, vy + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // the road: asphalt to the vanishing point, its edges lined in white
+  const bottom = Y1;
+  const spread = (y: number) => (y - vy) / (bottom - vy);
+  const edge = (side: number, y: number) => vx + side * (8 + spread(y) * 1500);
+  ctx.fillStyle = "#59607e";
+  ctx.beginPath();
+  ctx.moveTo(edge(-1, vy), vy);
+  ctx.lineTo(edge(1, vy), vy);
+  ctx.lineTo(edge(1, bottom), bottom);
+  ctx.lineTo(edge(-1, bottom), bottom);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#e8eaf2";
+  for (const side of [-1, 1]) {
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(edge(side, vy) - side * 2, vy);
+    ctx.lineTo(edge(side, bottom) - side * 60, bottom);
+    ctx.stroke();
+  }
+  // the centre line in dashes that grow as they come near
+  ctx.fillStyle = "#f2e6a8";
+  for (let i = 0; i < 14; i += 1) {
+    const k0 = (i + 0.15) / 14;
+    const k1 = (i + 0.55) / 14;
+    const y0 = vy + k0 ** 2.2 * (bottom - vy);
+    const y1 = vy + k1 ** 2.2 * (bottom - vy);
+    const w0 = 1 + spread(y0) * 26;
+    const w1 = 1 + spread(y1) * 26;
+    ctx.beginPath();
+    ctx.moveTo(vx - w0, y0);
+    ctx.lineTo(vx + w0, y0);
+    ctx.lineTo(vx + w1, y1);
+    ctx.lineTo(vx - w1, y1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // the guard rail down the near side: posts and a pale band
+  const railAt = (k: number) => {
+    const y = vy + k * (bottom - vy);
+    return { x: edge(-1, y) - spread(y) * 240, y, s: spread(y) };
+  };
+  ctx.fillStyle = "#1a1f38";
+  for (let i = 1; i < 26; i += 1) {
+    const k = (i / 26) ** 2;
+    const p = railAt(k);
+    const h = 8 + p.s * 230;
+    ctx.fillRect(p.x - (1 + p.s * 12), p.y - h, 2 + p.s * 24, h);
+  }
+  ctx.fillStyle = "#b8bed6";
+  ctx.beginPath();
+  const top0 = railAt(0);
+  const top1 = railAt(1);
+  ctx.moveTo(top0.x, top0.y - 8);
+  ctx.lineTo(top1.x, top1.y - 230);
+  ctx.lineTo(top1.x, top1.y - 140);
+  ctx.lineTo(top0.x, top0.y - 4);
+  ctx.closePath();
+  ctx.fill();
+  // poles and their sagging wires down the far side
+  const poles: { x: number; top: number; y: number; s: number }[] = [];
+  for (let i = 0; i < 9; i += 1) {
+    const k = ((i + 0.6) / 9) ** 2.1;
+    const y = vy + k * (bottom - vy) * 0.62;
+    const s = spread(y);
+    const x = edge(1, y) + 40 + s * 700;
+    poles.push({ x, top: y - (60 + s * 1500), y, s });
+  }
+  ctx.strokeStyle = "#0f1328";
+  for (const pole of poles) {
+    ctx.lineWidth = 3 + pole.s * 30;
+    ctx.beginPath();
+    ctx.moveTo(pole.x, pole.y);
+    ctx.lineTo(pole.x, pole.top);
+    ctx.stroke();
+    ctx.lineWidth = 2 + pole.s * 12;
+    ctx.beginPath();
+    ctx.moveTo(pole.x - (8 + pole.s * 110), pole.top + 6 + pole.s * 40);
+    ctx.lineTo(pole.x + (8 + pole.s * 110), pole.top + 6 + pole.s * 40);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 2;
+  for (const wire of [-1, 1]) {
+    ctx.beginPath();
+    for (const [i, pole] of poles.entries()) {
+      const wx = pole.x + wire * (8 + pole.s * 100);
+      const wy = pole.top + 6 + pole.s * 40;
+      if (i === 0) {
+        ctx.moveTo(wx, wy);
+      } else {
+        const prev = poles[i - 1] ?? pole;
+        const px = prev.x + wire * (8 + prev.s * 100);
+        const py = prev.top + 6 + prev.s * 40;
+        ctx.quadraticCurveTo((px + wx) / 2, Math.max(py, wy) + 10 + pole.s * 60, wx, wy);
+      }
+    }
+    ctx.stroke();
+  }
+  // one street lamp on the near verge, throwing a pool of light across the road
+  const lx = vx - 900;
+  ctx.fillStyle = "rgba(255,246,214,0.32)";
+  ctx.beginPath();
+  ctx.moveTo(lx + 150, 520);
+  ctx.lineTo(lx + 210, 520);
+  ctx.lineTo(lx + 760, 1560);
+  ctx.lineTo(lx - 380, 1560);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#0f1328";
+  ctx.lineWidth = 22;
+  ctx.beginPath();
+  ctx.moveTo(lx, 1500);
+  ctx.lineTo(lx, 560);
+  ctx.quadraticCurveTo(lx, 500, lx + 90, 505);
+  ctx.lineTo(lx + 170, 510);
+  ctx.stroke();
+  glow(ctx, lx + 180, 524, 120, "rgba(255,248,220,1)", 0.9);
+  ctx.fillStyle = "#fffbea";
+  ctx.beginPath();
+  ctx.ellipse(lx + 180, 520, 40, 14, 0, 0, TAU);
+  ctx.fill();
 };
 
 const truck = (ctx: Ctx2D, p: number, time: number) => {
@@ -1909,6 +2094,9 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
       break;
     case "ward":
       ward(ctx, time);
+      break;
+    case "road":
+      road(ctx, time);
       break;
     case "truck":
       truck(ctx, p, time);

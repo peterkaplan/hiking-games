@@ -1,4 +1,4 @@
-import { setKnockout, toRgb } from "./cel";
+import { setKnockout, setSolidInk, toRgb } from "./cel";
 import type { Look } from "./looks";
 
 /**
@@ -9,6 +9,8 @@ import type { Look } from "./looks";
  *   ink    a manga page: black ink, screentone dots, paper, one red
  *   print  a two-colour print: the set in one ink, the figures in another
  *   wash   pencil and watercolour on rough paper, the line never quite still
+ *   manga  a black-and-white manga page: paper, black ink, and screentone
+ *          sheets at three densities, with a gradient tone for skies and nights
  *
  * Every pass works on finished pixels, so it treats heads, bodies, crowds and
  * sets alike and nothing has to be drawn twice.
@@ -17,20 +19,21 @@ import type { Look } from "./looks";
 type Ctx2D = CanvasRenderingContext2D;
 type Rgb = [number, number, number];
 
-export const STYLES = ["cel", "ink", "print", "wash"] as const;
+export const STYLES = ["cel", "ink", "print", "wash", "manga"] as const;
 export type StyleName = (typeof STYLES)[number];
 
 let current: StyleName = "cel";
 
 export const setStyle = (name: string | undefined) => {
   current = STYLES.find((s) => s === name) ?? "cel";
-  setKnockout(current === "ink" || current === "print");
+  setKnockout(current === "ink" || current === "print" || current === "manga");
+  setSolidInk(current === "manga");
 };
 
 export const styleNow = () => current;
 
 /** True when the picture goes through a screen: lines must be solid ink or they come out as rows of dots. */
-export const printing = () => current === "ink" || current === "print";
+export const printing = () => current === "ink" || current === "print" || current === "manga";
 
 /** What the set is doing to the scene: an ordinary plate, a night one, or the flash of a blow. */
 export type Mood = "day" | "night" | "hot" | "deep";
@@ -347,6 +350,258 @@ const washPass = (ctx: Ctx2D, kind: Kind, phase: number) => {
   ctx.putImageData(img, 0, 0);
 };
 
+// ---------------------------------------------------------------- manga
+
+/**
+ * The manga finish is set at the scale of the printed page, not of the
+ * canvas: whoever owns the page says how far apart, in canvas pixels, the
+ * dots of a screentone sheet are, and how wide the white gap is that parts a
+ * figure from a dark set. Zero means "work it out from the canvas width".
+ */
+const mangaScreen = { pitch: 0, halo: 0 };
+
+export const setMangaScreen = (pitch: number, halo: number) => {
+  mangaScreen.pitch = pitch;
+  mangaScreen.halo = halo;
+};
+
+const pitchFor = (width: number) => (mangaScreen.pitch > 0 ? mangaScreen.pitch : Math.max(4, width / 150));
+const haloFor = (width: number) => (mangaScreen.halo > 0 ? mangaScreen.halo : Math.max(2, width / 400));
+
+/** The three sheets of screentone a figure is printed with, as the share of the paper each covers. */
+export const TONE_SHEETS = { light: 0.17, mid: 0.33, dark: 0.55 } as const;
+
+/** Fill lumas at or above each step take that sheet; below the last is solid ink. */
+const SHEET_STEPS: [number, number][] = [
+  [194, 0],
+  [146, TONE_SHEETS.light],
+  [98, TONE_SHEETS.mid],
+  [50, TONE_SHEETS.dark],
+];
+
+const sheetOf = (l: number) => {
+  for (const [from, cover] of SHEET_STEPS) {
+    if (l >= from) {
+      return cover;
+    }
+  }
+  return 1;
+};
+
+/** A 45 degree round-dot screen: 0 at a dot's heart, 1 halfway between dots. */
+const dotScreen = (x: number, y: number, k: number) => 0.5 + 0.25 * (Math.cos((x + y) * k) + Math.cos((y - x) * k));
+
+/** How much ink one pixel of a sheet carries, with a pixel-wide soft edge so the dots stay round. */
+const dotInk = (cover: number, dot: number, sharp: number) => {
+  if (cover <= 0) {
+    return 0;
+  }
+  if (cover >= 1) {
+    return 1;
+  }
+  const v = 0.5 + (cover - dot) * sharp;
+  if (v <= 0) {
+    return 0;
+  }
+  return v >= 1 ? 1 : v;
+};
+
+/** The darkest and lightest luma within `r` pixels of each pixel: where a line runs, and what it runs over. */
+const minMax = (lum: Uint8Array, width: number, height: number, r: number) => {
+  const lo = new Uint8Array(lum.length);
+  const hi = new Uint8Array(lum.length);
+  const rowLo = new Uint8Array(lum.length);
+  const rowHi = new Uint8Array(lum.length);
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      let a = 255;
+      let b = 0;
+      const from = Math.max(0, x - r);
+      const to = Math.min(width - 1, x + r);
+      for (let i = from; i <= to; i += 1) {
+        const v = lum[row + i] ?? 0;
+        a = v < a ? v : a;
+        b = v > b ? v : b;
+      }
+      rowLo[row + x] = a;
+      rowHi[row + x] = b;
+    }
+  }
+  for (let y = 0; y < height; y += 1) {
+    const from = Math.max(0, y - r);
+    const to = Math.min(height - 1, y + r);
+    for (let x = 0; x < width; x += 1) {
+      let a = 255;
+      let b = 0;
+      for (let j = from; j <= to; j += 1) {
+        const at = j * width + x;
+        const va = rowLo[at] ?? 255;
+        const vb = rowHi[at] ?? 0;
+        a = va < a ? va : a;
+        b = vb > b ? vb : b;
+      }
+      lo[y * width + x] = a;
+      hi[y * width + x] = b;
+    }
+  }
+  return { lo, hi };
+};
+
+/**
+ * A figure printed as a manga artist would: the line and the blacks are solid
+ * ink, skin and the lit side of light cloth are bare paper, and every mid
+ * tone is cut from one of three flat sheets of dots. A pixel on the soft edge
+ * of a line is part line and part whatever the line runs over, so lines stay
+ * crisp instead of breaking into dots.
+ */
+const mangaFigurePass = (ctx: Ctx2D) => {
+  const { width, height } = ctx.canvas;
+  const img = ctx.getImageData(0, 0, width, height);
+  const d = img.data;
+  const n = width * height;
+  const lum = new Uint8Array(n);
+  for (let p = 0; p < n; p += 1) {
+    const i = p * 4;
+    lum[p] = (d[i] ?? 0) * 0.299 + (d[i + 1] ?? 0) * 0.587 + (d[i + 2] ?? 0) * 0.114;
+  }
+  const pitch = pitchFor(width);
+  const k = (Math.PI * 2) / (pitch * Math.SQRT2);
+  const sharp = pitch / 1.6;
+  const reach = Math.max(1, Math.round(pitch / 4));
+  const { lo, hi } = minMax(lum, width, height, reach);
+  for (let p = 0; p < n; p += 1) {
+    const i = p * 4;
+    if ((d[i + 3] ?? 0) === 0) {
+      continue;
+    }
+    const l = lum[p] ?? 0;
+    const x = p % width;
+    const y = (p - x) / width;
+    const dot = dotScreen(x, y, k);
+    let ink: number;
+    const under = hi[p] ?? 255;
+    const line = lo[p] ?? 0;
+    if (line < 80 && l >= 50 && under - line > 90 && l < under - 12) {
+      // on the shoulder of a line: as much ink as the pixel is dark, over the sheet the line runs across
+      const part = (under - l) / (under - line);
+      const sheet = dotInk(sheetOf(under), dot, sharp);
+      ink = part + (1 - part) * sheet;
+    } else {
+      ink = dotInk(sheetOf(l), dot, sharp);
+    }
+    const v = 255 * (1 - ink);
+    d[i] = v;
+    d[i + 1] = v;
+    d[i + 2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+};
+
+/**
+ * A set printed as a manga background: pure black where it is dark, bare
+ * paper where it is lit, and a dot screen whose dots grow with the dark in
+ * between, so a sky or a night shades smoothly from one to the other the way
+ * a gradient sheet does. Nights are lifted out of the solid black, or every
+ * night set prints as a black page.
+ */
+const mangaPlatePass = (ctx: Ctx2D, mood: Mood) => {
+  const { width, height } = ctx.canvas;
+  const img = ctx.getImageData(0, 0, width, height);
+  const d = img.data;
+  const pitch = pitchFor(width);
+  const k = (Math.PI * 2) / (pitch * Math.SQRT2);
+  const sharp = pitch / 1.6;
+  const night = mood === "night" || mood === "deep";
+  let p = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if ((d[i + 3] ?? 0) > 0) {
+      let l = (d[i] ?? 0) * 0.299 + (d[i + 1] ?? 0) * 0.587 + (d[i + 2] ?? 0) * 0.114;
+      if (night) {
+        l = 30 + l * 0.9;
+      }
+      const t = Math.min(1, Math.max(0, (236 - l) / 206));
+      let cover = t ** 1.2;
+      if (cover > 0.86) {
+        cover = 1;
+      } else if (cover < 0.05) {
+        cover = 0;
+      }
+      const x = p % width;
+      const y = (p - x) / width;
+      const v = 255 * (1 - dotInk(cover, dotScreen(x, y, k), sharp));
+      d[i] = v;
+      d[i + 1] = v;
+      d[i + 2] = v;
+    }
+    p += 1;
+  }
+  ctx.putImageData(img, 0, 0);
+};
+
+/** A flat sheet of tone for anything drawn by hand on a manga page: a pattern of dots at one of the sheets' densities. */
+export const toneSheet = (ctx: Ctx2D, cover: number, pitch: number) => {
+  const size = Math.max(4, Math.round(pitch * Math.SQRT2 * 4));
+  const tile = document.createElement("canvas");
+  tile.width = size;
+  tile.height = size;
+  const tctx = tile.getContext("2d");
+  if (!tctx) {
+    return null;
+  }
+  // the tile repeats seamlessly: its side is a whole number of dot periods along both diagonals
+  const k = (Math.PI * 2) / (size / 4);
+  const img = tctx.createImageData(size, size);
+  const sharp = pitch / 1.6;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const ink = dotInk(cover, 0.5 + 0.25 * (Math.cos((x + y) * k) + Math.cos((y - x) * k)), sharp);
+      const at = (y * size + x) * 4;
+      img.data[at] = 0;
+      img.data[at + 1] = 0;
+      img.data[at + 2] = 0;
+      img.data[at + 3] = Math.round(255 * ink);
+    }
+  }
+  tctx.putImageData(img, 0, 0);
+  return ctx.createPattern(tile, "repeat");
+};
+
+let haloCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * The white gap a manga artist leaves round a figure so it reads against a
+ * dark or toned set: the figure's own shape, grown a little, in bare paper.
+ * Expects an identity transform; draws under where the layer will go.
+ */
+export const stampHalo = (ctx: Ctx2D, layer: HTMLCanvasElement) => {
+  if (current !== "manga") {
+    return;
+  }
+  if (!haloCanvas) {
+    haloCanvas = document.createElement("canvas");
+  }
+  if (haloCanvas.width !== layer.width || haloCanvas.height !== layer.height) {
+    haloCanvas.width = layer.width;
+    haloCanvas.height = layer.height;
+  }
+  const hctx = haloCanvas.getContext("2d");
+  if (!hctx) {
+    return;
+  }
+  hctx.globalCompositeOperation = "copy";
+  hctx.drawImage(layer, 0, 0);
+  hctx.globalCompositeOperation = "source-in";
+  hctx.fillStyle = "#ffffff";
+  hctx.fillRect(0, 0, layer.width, layer.height);
+  hctx.globalCompositeOperation = "source-over";
+  const r = haloFor(layer.width);
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.drawImage(haloCanvas, Math.cos(a) * r, Math.sin(a) * r);
+  }
+};
+
 /** Treat what has been painted so far as the set. Call once the set and crowd are down. */
 export const treatPlate = (ctx: Ctx2D, mood: Mood) => {
   if (current === "ink") {
@@ -355,6 +610,8 @@ export const treatPlate = (ctx: Ctx2D, mood: Mood) => {
     printPass(ctx, "plate", mood);
   } else if (current === "wash") {
     washPass(ctx, "plate", 0);
+  } else if (current === "manga") {
+    mangaPlatePass(ctx, mood);
   }
 };
 
@@ -372,6 +629,8 @@ export const treatFigure = (layer: HTMLCanvasElement, time: number, mood: Mood) 
     printPass(lctx, "figure", mood);
   } else if (current === "wash") {
     washPass(lctx, "figure", Math.floor(time * 6));
+  } else if (current === "manga") {
+    mangaFigurePass(lctx);
   }
   lctx.restore();
 };
@@ -405,6 +664,29 @@ const lumaOf = (color: string) => {
 };
 
 const printed = new WeakMap<Look, Look>();
+const printedManga = new WeakMap<Look, Look>();
+
+/**
+ * Cloth on a manga page takes one of the sheets: white cloth stays paper with
+ * a light tone in its shadow, light cloth the light sheet, mid cloth the mid
+ * sheet, dark cloth the dark sheet, black cloth solid. Its shadow is one sheet
+ * darker. The greys are the middles of the figure pass's steps.
+ */
+const MANGA_CLOTH: [number, string, string][] = [
+  [222, "#ffffff", "#aaaaaa"],
+  [128, "#aaaaaa", "#7a7a7a"],
+  [80, "#7a7a7a", "#4a4a4a"],
+  [50, "#4a4a4a", "#141414"],
+];
+
+const mangaCloth = (cloth: number): Pick<Look, "cloth" | "clothShade"> => {
+  for (const [from, fill, shade] of MANGA_CLOTH) {
+    if (cloth >= from) {
+      return { cloth: fill, clothShade: shade };
+    }
+  }
+  return { cloth: "#232323", clothShade: "#000000" };
+};
 
 /**
  * A look as it goes to the printer. Luma alone would turn a brown face line
@@ -416,7 +698,8 @@ export const styleLook = (look: Look): Look => {
   if (!printing()) {
     return look;
   }
-  const done = printed.get(look);
+  const cache = current === "manga" ? printedManga : printed;
+  const done = cache.get(look);
   if (done) {
     return done;
   }
@@ -453,7 +736,8 @@ export const styleLook = (look: Look): Look => {
     cloth: cloth < 50 ? "#232323" : grey(Math.min(200, Math.max(96, cloth * 3.2 - 90))),
     clothShade: cloth < 50 ? "#000000" : grey(Math.min(150, Math.max(56, cloth * 2.6 - 100))),
     trim: cloth < 50 ? "#ffffff" : look.trim,
+    ...(current === "manga" ? mangaCloth(cloth) : {}),
   };
-  printed.set(look, out);
+  cache.set(look, out);
   return out;
 };

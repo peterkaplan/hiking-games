@@ -17,7 +17,7 @@ import { clamp, fxTime, hash, rng } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
-import { inkColor, type Mood, paperColor, plateInk, plateWash, styleLook, styleNow, treatFigure, treatPlate } from "./style";
+import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { drawCharacter } from "./character";
 import { LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
@@ -460,6 +460,8 @@ const moodOf = (shot: Shot, localT: number): Mood => {
  * line alone parts a figure from the set.)
  */
 const stamp = (ctx: Ctx2D, layer: HTMLCanvasElement) => {
+  // (a manga page parts a figure from a dark set with a gap of bare paper, as an inker does)
+  stampHalo(ctx, layer);
   ctx.drawImage(layer, 0, 0);
 };
 
@@ -568,7 +570,7 @@ const drawSpeed = (ctx: Ctx2D, place: Staged) => {
   ctx.restore();
 };
 
-const drawCast = (
+export const drawCast = (
   ctx: Ctx2D,
   episode: Episode,
   shot: Shot,
@@ -585,6 +587,8 @@ const drawCast = (
   const light = LIGHT[shot.location] ?? { rim: "rgba(255,255,255,0.7)" };
   const style = styleNow();
   const cel = style === "cel";
+  // a manga page prints a figure once everything that tints it is on, so it comes out in ink and sheets, never grey
+  const late = style === "manga";
   const base = ctx.getTransform();
   const pixel = Math.hypot(base.a, base.b);
   // draw the far side first so the lead overlaps
@@ -645,7 +649,7 @@ const drawCast = (
       ctx.fill();
       ctx.restore();
     }
-    if (!(isLying(place) || silhouette || armsOnly || past)) {
+    if (!(isLying(place) || silhouette || armsOnly || past || late)) {
       // a contact shadow pins the figure to the floor
       const feet = place.y + place.u * (lookFor(episode, place.subject.id).male ? 15.4 : 14.4);
       ctx.fillStyle = cel ? "rgba(84,60,130,0.26)" : "rgba(40,30,50,0.2)";
@@ -738,7 +742,7 @@ const drawCast = (
       lctx.fill();
     }
     lctx.globalCompositeOperation = "source-over";
-    if (!(cel || silhouette)) {
+    if (!(cel || silhouette || late)) {
       treatFigure(layer, time, moodOf(shot, localT));
     }
     // (a cut-out against the light stays black however far off it is)
@@ -765,6 +769,9 @@ const drawCast = (
       lctx.fillStyle = cel ? "rgba(20,12,40,0.45)" : "rgba(30,22,62,0.34)";
       lctx.fillRect(0, 0, layer.width, layer.height);
       lctx.globalCompositeOperation = "source-over";
+    }
+    if (late && !silhouette) {
+      treatFigure(layer, time, moodOf(shot, localT));
     }
     if (cel && !(silhouette || armsOnly)) {
       const side = place.turn < 0 ? -1 : 1;
@@ -806,7 +813,7 @@ const drawCast = (
       ctx.clip();
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (fast) {
+    if (fast && !late) {
       // a smear: two fainter drawings of the figure where it was a moment ago
       const behind = (-place.vx / 12) * pixel;
       ctx.globalAlpha = 0.14;

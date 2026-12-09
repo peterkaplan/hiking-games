@@ -1,0 +1,1139 @@
+import { hash, rng, TAU } from "../engine/util";
+import { FONT_COMIC, FONT_IMPACT } from "../render/text";
+import { type Box, exitPoint, inside, PAGE_H, PAGE_W, type Pt } from "./geometry";
+import type { LetterKind, LetterSpec, PanelSpec, Side } from "./types";
+
+/**
+ * Lettering: balloons, boxes and sound words, placed on the page over the
+ * finished panels. Everything here is in page pixels.
+ *
+ * Placement is a search: for each letter in reading order, every spot in its
+ * panel is scored for how near it is to whoever is speaking, how high it
+ * sits, how much of a figure it covers and how long its tail would be, and
+ * spots that cover a face, another letter, or break reading order are not
+ * taken at all. A writer can name the spot instead (`@tr`, `@0.3,0.1`).
+ */
+
+type Ctx2D = CanvasRenderingContext2D;
+
+export type Face = { x: number; y: number; r: number };
+export type Speaker = { id: string; face: Face; mouth: Pt; facing: number };
+
+/** One panel as the letterer sees it. */
+export type PanelLetters = {
+  index: number;
+  poly: Pt[];
+  box: Box;
+  /** where lettering may go at all: the panel, kept clear of the trim where it bleeds */
+  safe: Box;
+  speakers: Speaker[];
+  bodies: { x0: number; y0: number; x1: number; y1: number }[];
+  letters: LetterSpec[];
+  /** where the action is: a sound word goes near it */
+  action: Pt;
+  /** for speech from outside the panel: which side each absent speaker was last seen on */
+  lastSeen: Record<string, Side>;
+  /** a small panel set into a bigger one: no letter of another panel may cover it */
+  inset: boolean;
+};
+
+type Ellipse = { kind: "ellipse"; cx: number; cy: number; a: number; b: number };
+type Rect = { kind: "rect"; x: number; y: number; w: number; h: number };
+type Shape = Ellipse | Rect;
+
+type TextLine = { text: string; w: number; x: number; y: number };
+
+export type Placed = {
+  kind: LetterKind;
+  panel: number;
+  shape: Shape;
+  /** the outline actually drawn, bigger than `shape` for clouds and bursts */
+  outline: Shape;
+  lines: TextLine[];
+  font: string;
+  size: number;
+  /** a tail's tip, or for a thought the head its bubbles lead to */
+  tip?: Pt;
+  /** the tail runs to the panel edge: drawn clipped to the panel */
+  offPanel?: Pt[];
+  /** a sound word: one entry per letter */
+  glyphs?: { ch: string; x: number; y: number; rot: number; scale: number }[];
+  /** a phone thread rather than a window */
+  phone?: boolean;
+  seed: string;
+};
+
+const SIZE: Record<LetterKind, number> = {
+  speech: 35,
+  thought: 33,
+  shout: 39,
+  whisper: 31,
+  narr: 30,
+  tag: 26,
+  system: 27,
+  sfx: 0,
+  big: 0,
+};
+
+/**
+ * Roughly how much of a panel, in square page pixels, its lettering will
+ * cover: an oval wants about 1.2 times the square of its type size per
+ * letter, a box about 0.75. Sound words go over the art and are not counted.
+ */
+export const textArea = (spec: PanelSpec) => {
+  let area = 0;
+  let largest = 0;
+  for (const letter of spec.letters) {
+    const size = SIZE[letter.kind] * letter.scale;
+    const chars = letter.line.text.length;
+    const box = letter.kind === "narr" || letter.kind === "tag" || letter.kind === "system";
+    // a burst's points and a cloud's bumps stand out past the oval
+    const grow = letter.kind === "shout" ? 1.6 : letter.kind === "thought" ? 1.25 : 1;
+    const one = chars * size * size * (box ? 0.75 : 1.2 * grow);
+    area += one;
+    largest = Math.max(largest, one);
+  }
+  return { area, largest };
+};
+
+const fontFor = (kind: LetterKind, size: number) => {
+  if (kind === "narr" || kind === "whisper") {
+    return `italic 700 ${size}px ${FONT_COMIC}`;
+  }
+  if (kind === "sfx" || kind === "big") {
+    return `400 ${size}px ${FONT_IMPACT}`;
+  }
+  return `700 ${size}px ${FONT_COMIC}`;
+};
+
+const WORDS_RE = /\s+/;
+const ROWS_RE = /\s*\/\s*/;
+const FROM_RE = /^from:\s*/i;
+
+const upper = (text: string) => text.toUpperCase().replace(/\s+/g, " ").trim();
+
+// ---------------------------------------------------------------- shapes
+
+const samples = (shape: Shape, n = 20): Pt[] => {
+  const out: Pt[] = [];
+  if (shape.kind === "ellipse") {
+    for (let i = 0; i < n; i += 1) {
+      const t = (i / n) * TAU;
+      out.push({ x: shape.cx + Math.cos(t) * shape.a, y: shape.cy + Math.sin(t) * shape.b });
+    }
+    out.push({ x: shape.cx, y: shape.cy });
+    return out;
+  }
+  const { x, y, w, h } = shape;
+  const per = Math.max(2, Math.round(n / 4));
+  for (let i = 0; i <= per; i += 1) {
+    const k = i / per;
+    out.push({ x: x + w * k, y }, { x: x + w * k, y: y + h }, { x, y: y + h * k }, { x: x + w, y: y + h * k });
+  }
+  out.push({ x: x + w / 2, y: y + h / 2 });
+  return out;
+};
+
+const contains = (shape: Shape, p: Pt, grow = 0) => {
+  if (shape.kind === "ellipse") {
+    const dx = (p.x - shape.cx) / (shape.a + grow);
+    const dy = (p.y - shape.cy) / (shape.b + grow);
+    return dx * dx + dy * dy < 1;
+  }
+  return p.x > shape.x - grow && p.x < shape.x + shape.w + grow && p.y > shape.y - grow && p.y < shape.y + shape.h + grow;
+};
+
+const overlaps = (a: Shape, b: Shape, gap: number) => samples(a).some((p) => contains(b, p, gap)) || samples(b).some((p) => contains(a, p, gap));
+
+const boundsOf = (shape: Shape): Box =>
+  shape.kind === "ellipse" ? { x: shape.cx - shape.a, y: shape.cy - shape.b, w: shape.a * 2, h: shape.b * 2 } : { x: shape.x, y: shape.y, w: shape.w, h: shape.h };
+
+const centreOf = (shape: Shape): Pt => (shape.kind === "ellipse" ? { x: shape.cx, y: shape.cy } : { x: shape.x + shape.w / 2, y: shape.y + shape.h / 2 });
+
+/** Does the segment pass within `r` of the point? */
+const passesNear = (a: Pt, b: Pt, c: Pt, r: number) => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / len2));
+  return Math.hypot(a.x + dx * t - c.x, a.y + dy * t - c.y) < r;
+};
+
+// ---------------------------------------------------------------- text
+
+type Shaped = { a: number; b: number; lines: { text: string; w: number }[]; lh: number };
+
+/** Fill lines of the given widths with words, greedily. Null if the words do not fit. */
+const fill = (words: string[], widths: number[], wordW: number[], space: number) => {
+  const lines: { text: string; w: number }[] = [];
+  let i = 0;
+  for (const avail of widths) {
+    let text = "";
+    let w = 0;
+    while (i < words.length) {
+      const ww = wordW[i] ?? 0;
+      const next = text ? w + space + ww : ww;
+      if (next > avail && text) {
+        break;
+      }
+      if (next > avail && !text) {
+        return null;
+      }
+      text = text ? `${text} ${words[i]}` : (words[i] ?? "");
+      w = next;
+      i += 1;
+    }
+    lines.push({ text, w });
+  }
+  return i >= words.length && lines.every((l) => l.text) ? lines : null;
+};
+
+/**
+ * Set the words in an oval as a letterer does: short lines at the top and
+ * bottom, long ones through the middle, in the smallest oval of a pleasing
+ * shape that holds them.
+ */
+const shapeOval = (ctx: Ctx2D, text: string, size: number, font: string, maxA: number, maxB: number): Shaped | null => {
+  ctx.font = font;
+  const words = upper(text).split(WORDS_RE).filter(Boolean);
+  const wordW = words.map((w) => ctx.measureText(w).width);
+  const space = ctx.measureText(" ").width;
+  const lh = size * 1.06;
+  const padX = size * 0.62;
+  const padY = size * 0.5;
+  const glyph = size * 0.38;
+  let best: (Shaped & { score: number }) | null = null;
+  for (const q of [1.05, 1.25, 1.45, 1.7, 2, 2.4, 2.9]) {
+    let found: Shaped | null = null;
+    for (let b = size * 0.9; b <= maxB && !found; b += 3) {
+      const a = q * b;
+      if (a > maxA) {
+        break;
+      }
+      const ia = a - padX;
+      const ib = b - padY;
+      const most = Math.max(1, Math.floor((2 * ib) / lh));
+      for (let n = 1; n <= most && !found; n += 1) {
+        const widths: number[] = [];
+        for (let i = 0; i < n; i += 1) {
+          const mid = -((n - 1) * lh) / 2 + i * lh;
+          const reach = Math.abs(mid) + glyph;
+          widths.push(reach >= ib ? 0 : 2 * ia * Math.sqrt(1 - (reach / ib) ** 2));
+        }
+        const lines = fill(words, widths, wordW, space);
+        if (lines) {
+          found = { a, b, lines, lh };
+        }
+      }
+    }
+    if (found) {
+      // the smallest oval wins, but a nearly round or very long one has to be clearly smaller to
+      const score = found.a * found.b * (1 + 0.12 * Math.abs(Math.log(q / 1.5)));
+      if (!best || score < best.score) {
+        best = { ...found, score };
+      }
+    }
+  }
+  return best;
+};
+
+/** Words set flush left in a box no wider than `maxW`. */
+const shapeBox = (ctx: Ctx2D, text: string, size: number, font: string, maxW: number) => {
+  ctx.font = font;
+  const words = upper(text).split(WORDS_RE).filter(Boolean);
+  const space = ctx.measureText(" ").width;
+  const lines: { text: string; w: number }[] = [];
+  let cur = "";
+  let w = 0;
+  for (const word of words) {
+    const ww = ctx.measureText(word).width;
+    const next = cur ? w + space + ww : ww;
+    if (next > maxW && cur) {
+      lines.push({ text: cur, w });
+      cur = word;
+      w = ww;
+    } else {
+      cur = cur ? `${cur} ${word}` : word;
+      w = next;
+    }
+  }
+  if (cur) {
+    lines.push({ text: cur, w });
+  }
+  return { lines, lh: size * 1.12, width: Math.max(0, ...lines.map((l) => l.w)) };
+};
+
+// ---------------------------------------------------------------- placement
+
+type Obstacles = { faces: Face[]; placed: Placed[]; panels: PanelLetters[] };
+
+/** How much of a shape lies over other panels, and whether one of them is an inset (which nothing may cover). */
+const intrusion = (shape: Shape, panel: PanelLetters, panels: PanelLetters[]) => {
+  const pts = samples(shape, 24);
+  let n = 0;
+  let inset = false;
+  for (const q of pts) {
+    for (const o of panels) {
+      if (o.index !== panel.index && inside(o.poly, q, 0)) {
+        n += 1;
+        inset ||= o.inset;
+        break;
+      }
+    }
+  }
+  return { share: n / pts.length, inset };
+};
+
+const SAFE_TRIM = 30;
+
+/** The panel's lettering area: inside the frame, and clear of the paper's edge where the panel bleeds. */
+export const safeBoxOf = (box: Box): Box => {
+  const x0 = Math.max(box.x, SAFE_TRIM);
+  const y0 = Math.max(box.y, SAFE_TRIM);
+  const x1 = Math.min(box.x + box.w, PAGE_W - SAFE_TRIM);
+  const y1 = Math.min(box.y + box.h, PAGE_H - SAFE_TRIM);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+};
+
+const inBox = (b: Box, p: Pt, margin: number) => p.x > b.x + margin && p.x < b.x + b.w - margin && p.y > b.y + margin && p.y < b.y + b.h - margin;
+
+/** How much of a shape is outside the panel: 0 when inside, up to 1. */
+const outside = (panel: PanelLetters, shape: Shape, margin: number) => {
+  const pts = samples(shape, 24);
+  let out = 0;
+  for (const p of pts) {
+    if (!(inside(panel.poly, p, margin) && inBox(panel.safe, p, margin * 0.5))) {
+      out += 1;
+    }
+  }
+  return out / pts.length;
+};
+
+const onPage = (shape: Shape) => {
+  const b = boundsOf(shape);
+  return b.x > SAFE_TRIM && b.y > SAFE_TRIM && b.x + b.w < PAGE_W - SAFE_TRIM && b.y + b.h < PAGE_H - SAFE_TRIM;
+};
+
+/** Does `shape` come after `prev` in reading order: to its right at about the same height, or below it? */
+const readsAfter = (shape: Shape, prev: Shape) => {
+  const a = boundsOf(shape);
+  const p = boundsOf(prev);
+  const right = a.x + a.w / 2 > p.x + p.w / 2 + Math.min(p.w, a.w) * 0.25 && a.y > p.y - Math.max(24, p.h * 0.3);
+  const below = a.y > p.y + p.h * 0.5;
+  return right || below;
+};
+
+/** The tail of a balloon: from its edge toward the mouth, stopping clear of the face. */
+const tailTip = (shape: Ellipse, speaker: Speaker) => {
+  const c = { x: shape.cx, y: shape.cy };
+  const dx = speaker.mouth.x - c.x;
+  const dy = speaker.mouth.y - c.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const dir = { x: dx / len, y: dy / len };
+  const t = Math.atan2(dir.y / shape.b, dir.x / shape.a);
+  const edge = { x: c.x + Math.cos(t) * shape.a, y: c.y + Math.sin(t) * shape.b };
+  // where the line toward the mouth meets the face, a little short of it
+  const f = speaker.face;
+  const fr = f.r + 8;
+  const ox = edge.x - f.x;
+  const oy = edge.y - f.y;
+  const bq = ox * dir.x + oy * dir.y;
+  const cq = ox * ox + oy * oy - fr * fr;
+  const disc = bq * bq - cq;
+  let reach = Math.hypot(speaker.mouth.x - edge.x, speaker.mouth.y - edge.y);
+  if (disc > 0) {
+    const hit = -bq - Math.sqrt(disc);
+    if (hit > 0) {
+      reach = hit;
+    } else if (cq < 0) {
+      reach = 0;
+    }
+  }
+  const max = Math.max(80, shape.b * 1.3);
+  const length = Math.max(22, Math.min(reach, max));
+  return { edge, tip: { x: edge.x + dir.x * length, y: edge.y + dir.y * length }, length, wanted: reach };
+};
+
+type Plan = { shape: Shape; outline: Shape; lines: TextLine[]; font: string; size: number };
+
+const ovalPlan = (ctx: Ctx2D, kind: LetterKind, text: string, size: number, room: Box): Plan | null => {
+  const font = fontFor(kind, size);
+  const shaped = shapeOval(ctx, text, size, font, room.w * 0.46, room.h * 0.46);
+  if (!shaped) {
+    return null;
+  }
+  const lines = shaped.lines.map((l, i) => ({ ...l, x: -l.w / 2, y: -((shaped.lines.length - 1) * shaped.lh) / 2 + i * shaped.lh }));
+  const shape: Ellipse = { kind: "ellipse", cx: 0, cy: 0, a: shaped.a, b: shaped.b };
+  // a cloud's bumps and a burst's points stand out past the oval that holds the words
+  const grow = kind === "shout" ? 1.3 : kind === "thought" ? 1.12 : 1;
+  const outline: Ellipse = { ...shape, a: shaped.a * grow, b: shaped.b * grow };
+  return { shape, outline, lines, font, size };
+};
+
+const at = (shape: Shape, x: number, y: number): Shape =>
+  shape.kind === "ellipse" ? { ...shape, cx: x, cy: y } : { ...shape, x: x - shape.w / 2, y: y - shape.h / 2 };
+
+const speakerOf = (panel: PanelLetters, spec: LetterSpec) => panel.speakers.find((s) => s.id === spec.line.speakerId);
+
+/** Which side of the panel an absent speaker is talking from. */
+const offSide = (panel: PanelLetters, spec: LetterSpec): Side => {
+  if (spec.off && spec.off !== "auto") {
+    return spec.off;
+  }
+  return panel.lastSeen[spec.line.speakerId ?? ""] ?? "r";
+};
+
+/** Candidate centres over the panel, with some across its top and side edges so a balloon can sit over a gutter. */
+const candidates = (panel: PanelLetters, w: number, h: number): { p: Pt; straddle: boolean }[] => {
+  const out: { p: Pt; straddle: boolean }[] = [];
+  const { safe } = panel;
+  const step = Math.max(10, Math.min(safe.w, safe.h) / 22);
+  for (let y = safe.y + h / 2; y <= safe.y + safe.h - h / 2; y += step) {
+    for (let x = safe.x + w / 2; x <= safe.x + safe.w - w / 2; x += step) {
+      out.push({ p: { x, y }, straddle: false });
+    }
+  }
+  // across the top edge and the outer sides: up to a third of the balloon past the frame
+  for (let x = safe.x + w / 2; x <= safe.x + safe.w - w / 2; x += step) {
+    out.push({ p: { x, y: safe.y + h * 0.2 }, straddle: true });
+  }
+  for (let y = safe.y + h / 2; y <= safe.y + safe.h * 0.6; y += step) {
+    out.push({ p: { x: safe.x + w * 0.22, y }, straddle: true }, { p: { x: safe.x + safe.w - w * 0.22, y }, straddle: true });
+  }
+  return out;
+};
+
+type Scored = { shape: Shape; outline: Shape; cost: number; tip?: Pt; offPanel?: Pt[] };
+
+/** Find the best spot for a balloon (speech, thought, shout, whisper, off-panel speech, or a window without a tail). */
+const placeOval = (panel: PanelLetters, spec: LetterSpec, plan: Plan, obstacles: Obstacles, prev: Shape | null, first: boolean, relax: number): Scored | null => {
+  const speaker = speakerOf(panel, spec);
+  const off = spec.off !== undefined || (!speaker && spec.line.speakerId !== null && (spec.kind === "speech" || spec.kind === "shout" || spec.kind === "whisper"));
+  const side = off ? offSide(panel, spec) : null;
+  const ob = boundsOf(plan.outline);
+  const diag = Math.hypot(panel.box.w, panel.box.h);
+  const tailed = spec.kind !== "system";
+  let best: Scored | null = null;
+  const tries = spec.at
+    ? [{ p: { x: panel.box.x + panel.box.w * spec.at.x, y: panel.box.y + panel.box.h * spec.at.y }, straddle: true }]
+    : candidates(panel, ob.w, ob.h);
+  for (const { p, straddle } of tries) {
+    const shape = at(plan.shape, p.x, p.y);
+    const outline = at(plan.outline, p.x, p.y);
+    if (!onPage(outline)) {
+      continue;
+    }
+    const out = outside(panel, outline, 8);
+    if (!spec.at && out > (straddle ? 0.36 + relax * 0.1 : relax * 0.05)) {
+      continue;
+    }
+    // never over a face, of this panel or the next
+    if (!spec.at && obstacles.faces.some((f) => contains(outline, f, f.r + 4 - relax * 6))) {
+      continue;
+    }
+    if (obstacles.placed.some((o) => overlaps(outline, o.outline, 7))) {
+      continue;
+    }
+    if (prev && !spec.at && !readsAfter(outline, prev)) {
+      continue;
+    }
+    const over = spec.at ? { share: 0, inset: false } : intrusion(outline, panel, obstacles.panels);
+    if (over.inset || over.share > (straddle ? 0.22 : 0)) {
+      continue;
+    }
+    let cost = over.share * 4;
+    const b = boundsOf(outline);
+    let tip: Pt | undefined;
+    let offPanel: Pt[] | undefined;
+    if (speaker && tailed && shape.kind === "ellipse") {
+      const tail = tailTip(shape, speaker);
+      tip = tail.tip;
+      // the tail reaches most of the way to the face
+      cost += (Math.max(0, tail.wanted - tail.length) / diag) * 9;
+      cost += (tail.length / diag) * 1.5;
+      // a tail aimed across someone else's face says the wrong person is talking
+      const crosses = panel.speakers.some((o) => o.id !== speaker.id && passesNear(tail.edge, speaker.mouth, o.face, o.face.r * 1.15));
+      if (crosses && relax < 2) {
+        continue;
+      }
+      if (crosses) {
+        cost += 8;
+      }
+      // up and to the side the speaker faces, where the open frame is
+      const lean = speaker.facing || (speaker.face.x < panel.box.x + panel.box.w / 2 ? 1 : -1);
+      const ideal = { x: speaker.face.x + lean * speaker.face.r * 0.9, y: speaker.face.y - speaker.face.r * 1.4 - b.h * 0.45 };
+      cost += (Math.hypot(p.x - ideal.x, p.y - ideal.y) / diag) * 2.4;
+    } else if (side) {
+      // against the edge the voice comes from
+      const edgeGap = { l: b.x - panel.safe.x, r: panel.safe.x + panel.safe.w - (b.x + b.w), t: b.y - panel.safe.y, b: panel.safe.y + panel.safe.h - (b.y + b.h) }[side];
+      cost += (Math.max(0, edgeGap) / diag) * 6;
+      const dir = { l: { x: -1, y: 0 }, r: { x: 1, y: 0 }, t: { x: 0, y: -1 }, b: { x: 0, y: 1 } }[side];
+      const from = { x: p.x + dir.x * (shape.kind === "ellipse" ? shape.a : 0), y: p.y + dir.y * (shape.kind === "ellipse" ? shape.b : 0) };
+      const end = exitPoint(panel.poly, { x: p.x, y: p.y }, dir);
+      if (Math.hypot(end.x - from.x, end.y - from.y) < 10 || !inside(panel.poly, from, -2)) {
+        continue;
+      }
+      tip = end;
+      offPanel = panel.poly;
+    }
+    // high in the panel, and the first one toward its left
+    cost += ((b.y - panel.box.y) / panel.box.h) * 1.1;
+    if (first) {
+      cost += ((b.x - panel.box.x) / panel.box.w) * 0.5;
+    }
+    // over a body is allowed, but a clear patch of set is better
+    let covered = 0;
+    const pts = samples(outline, 16);
+    for (const q of pts) {
+      if (panel.bodies.some((bd) => q.x > bd.x0 && q.x < bd.x1 && q.y > bd.y0 && q.y < bd.y1)) {
+        covered += 1;
+      }
+    }
+    cost += (covered / pts.length) * 1.3;
+    if (straddle) {
+      cost += 0.5 + out * 2;
+    }
+    if (tip) {
+      for (const o of obstacles.placed) {
+        if (o.outline.kind === "ellipse" && passesNear(centreOf(shape), tip, { x: o.outline.cx, y: o.outline.cy }, Math.min(o.outline.a, o.outline.b))) {
+          cost += 3;
+        }
+      }
+    }
+    if (!best || cost < best.cost) {
+      best = { shape, outline, cost, ...(tip ? { tip } : {}), ...(offPanel ? { offPanel } : {}) };
+    }
+  }
+  return best;
+};
+
+/** A box flush in a corner of the panel: narration goes top left first, later boxes bottom right. */
+const placeCorner = (panel: PanelLetters, rect: Rect, order: string[], obstacles: Obstacles, spec: LetterSpec): Rect | null => {
+  const { safe } = panel;
+  if (spec.at) {
+    return { ...rect, x: panel.box.x + panel.box.w * spec.at.x - rect.w / 2, y: panel.box.y + panel.box.h * spec.at.y - rect.h / 2 };
+  }
+  let best: Rect | null = null;
+  let bestCost = Number.POSITIVE_INFINITY;
+  for (const [rank, corner] of order.entries()) {
+    for (let step = 0; step < 40; step += 1) {
+      // slide in from the corner until the box is inside a slanted frame
+      const inset = step * 3;
+      const x = corner.endsWith("l") ? safe.x + inset : safe.x + safe.w - rect.w - inset;
+      const y = corner.startsWith("t") ? safe.y + inset * 0.5 : safe.y + safe.h - rect.h - inset * 0.5;
+      const r: Rect = { ...rect, x, y };
+      const corners = [
+        { x, y },
+        { x: x + r.w, y },
+        { x: x + r.w, y: y + r.h },
+        { x, y: y + r.h },
+      ];
+      if (!corners.every((c) => inside(panel.poly, c, -1.5))) {
+        continue;
+      }
+      if (obstacles.faces.some((f) => contains(r, f, f.r * 0.9))) {
+        break;
+      }
+      if (obstacles.placed.some((o) => overlaps(r, o.outline, 6)) || intrusion(r, panel, obstacles.panels).share > 0) {
+        break;
+      }
+      // the corners are tried in the writer's order, but a box that would cover a figure gives way to one that covers less
+      const cost = rank * 0.12 + coverOf(r, panel.bodies) + step * 0.004;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = r;
+      }
+      break;
+    }
+  }
+  return best;
+};
+
+/** How much of a box lies over the figures, as a share of the box. */
+const coverOf = (r: Rect, bodies: PanelLetters["bodies"]) => {
+  let area = 0;
+  for (const b of bodies) {
+    const w = Math.min(r.x + r.w, b.x1) - Math.max(r.x, b.x0);
+    const h = Math.min(r.y + r.h, b.y1) - Math.max(r.y, b.y0);
+    if (w > 0 && h > 0) {
+      area += w * h;
+    }
+  }
+  return Math.min(1, area / (r.w * r.h));
+};
+
+/** A box anywhere open, nearest a point: a name card goes by whoever it names. */
+const placeNear = (panel: PanelLetters, rect: Rect, want: Pt, obstacles: Obstacles): Rect | null => {
+  let best: Rect | null = null;
+  let bestD = Number.POSITIVE_INFINITY;
+  const { safe } = panel;
+  const step = 8;
+  for (let y = safe.y + 6; y <= safe.y + safe.h - rect.h - 6; y += step) {
+    for (let x = safe.x + 6; x <= safe.x + safe.w - rect.w - 6; x += step) {
+      const r: Rect = { ...rect, x, y };
+      if (outside(panel, r, 4) > 0) {
+        continue;
+      }
+      if (obstacles.faces.some((f) => contains(r, f, f.r + 4))) {
+        continue;
+      }
+      if (obstacles.placed.some((o) => overlaps(r, o.outline, 6)) || intrusion(r, panel, obstacles.panels).share > 0) {
+        continue;
+      }
+      // nearest the wanted spot, but a box over a figure is worth a long way round
+      const d = Math.hypot(x + rect.w / 2 - want.x, y + rect.h / 2 - want.y) + coverOf(r, panel.bodies) * Math.hypot(safe.w, safe.h) * 0.45;
+      if (d < bestD) {
+        bestD = d;
+        best = r;
+      }
+    }
+  }
+  return best;
+};
+
+/** A sound word: big hand-set letters, each turned and sized a little differently, near the action and free to break the frame. */
+const placeSfx = (ctx: Ctx2D, panel: PanelLetters, spec: LetterSpec, obstacles: Obstacles, warn: (m: string) => void): Placed | null => {
+  const text = upper(spec.line.text);
+  const room = Math.sqrt(panel.box.w * panel.box.h);
+  // `small` is a quiet sound, well under the panel's size; `big` and `huge` fill it
+  const scale = spec.scale < 1 ? spec.scale ** 1.6 : spec.scale;
+  let size = Math.max(56, Math.min(165, room * (spec.kind === "big" ? 0.24 : 0.18))) * scale;
+  const r = rng(`sfx:${spec.src}`);
+  ctx.font = fontFor("sfx", 100);
+  const unit = ctx.measureText(text).width / 100;
+  // a long word is set smaller so it still spans about the panel
+  size = Math.min(size, (panel.box.w * 1.05) / Math.max(1, unit * 1.08));
+  const tilt = spec.kind === "big" ? 0 : (r() - 0.5) * 0.5;
+  const glyphs: NonNullable<Placed["glyphs"]> = [];
+  ctx.font = fontFor("sfx", size);
+  let x = 0;
+  const chars = [...text];
+  for (const [i, ch] of chars.entries()) {
+    const grow = spec.kind === "big" ? 1 : 0.92 + (i / Math.max(1, chars.length - 1)) * 0.22 + (r() - 0.5) * 0.1;
+    const w = ctx.measureText(ch).width * grow * 0.94;
+    glyphs.push({ ch, x: x + w / 2, y: spec.kind === "big" ? 0 : (r() - 0.5) * size * 0.16, rot: spec.kind === "big" ? 0 : (r() - 0.5) * 0.26, scale: grow });
+    x += w;
+  }
+  const width = x;
+  const height = size * 1.05;
+  for (const g of glyphs) {
+    g.x -= width / 2;
+  }
+  // the footprint, turned with the word
+  const fw = Math.abs(Math.cos(tilt)) * width + Math.abs(Math.sin(tilt)) * height;
+  const fh = Math.abs(Math.sin(tilt)) * width + Math.abs(Math.cos(tilt)) * height;
+  const foot: Rect = { kind: "rect", x: 0, y: 0, w: fw, h: fh };
+  let best: { p: Pt; cost: number } | null = null;
+  const tries: Pt[] = [];
+  if (spec.at) {
+    tries.push({ x: panel.box.x + panel.box.w * spec.at.x, y: panel.box.y + panel.box.h * spec.at.y });
+  } else {
+    const { safe } = panel;
+    const step = Math.max(10, Math.min(safe.w, safe.h) / 18);
+    // the word may run a fifth of itself past the frame
+    for (let y = safe.y + fh * 0.3; y <= safe.y + safe.h - fh * 0.3; y += step) {
+      for (let xx = safe.x + fw * 0.3; xx <= safe.x + safe.w - fw * 0.3; xx += step) {
+        tries.push({ x: xx, y });
+      }
+    }
+  }
+  for (const p of tries) {
+    const rect: Rect = { ...foot, x: p.x - fw / 2, y: p.y - fh / 2 };
+    if (!spec.at) {
+      if (!onPage(rect)) {
+        continue;
+      }
+      if (outside(panel, rect, 0) > 0.3) {
+        continue;
+      }
+      if (obstacles.faces.some((f) => contains(rect, f, f.r * 0.92))) {
+        continue;
+      }
+      if (obstacles.placed.some((o) => overlaps(rect, o.outline, 4)) || intrusion(rect, panel, obstacles.panels).inset) {
+        continue;
+      }
+    }
+    let cost = Math.hypot(p.x - panel.action.x, p.y - panel.action.y) / Math.hypot(panel.box.w, panel.box.h);
+    cost += outside(panel, rect, 0) * 0.6;
+    let covered = 0;
+    for (const q of samples(rect, 16)) {
+      if (panel.bodies.some((bd) => q.x > bd.x0 && q.x < bd.x1 && q.y > bd.y0 && q.y < bd.y1)) {
+        covered += 1;
+      }
+    }
+    cost += (covered / 17) * 1.1;
+    if (!best || cost < best.cost) {
+      best = { p, cost };
+    }
+  }
+  if (!best) {
+    warn(`Panel ${panel.index + 1}: no room for "${text}" clear of faces and balloons; it was set smaller.`);
+    if (spec.scale > 0.4) {
+      return placeSfx(ctx, panel, { ...spec, scale: spec.scale * 0.8 }, obstacles, warn);
+    }
+    return null;
+  }
+  const shape: Rect = { ...foot, x: best.p.x - fw / 2, y: best.p.y - fh / 2 };
+  const placed: Placed = {
+    kind: spec.kind,
+    panel: panel.index,
+    shape,
+    outline: shape,
+    lines: [],
+    font: fontFor("sfx", size),
+    size,
+    glyphs: glyphs.map((g) => {
+      const c = Math.cos(tilt);
+      const s = Math.sin(tilt);
+      return { ...g, x: best.p.x + g.x * c - g.y * s, y: best.p.y + g.x * s + g.y * c, rot: g.rot + tilt };
+    }),
+    seed: String(spec.src),
+  };
+  return placed;
+};
+
+/** Narration, a name card or a system window: a box of set text. */
+const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters) => {
+  const size = SIZE[spec.kind];
+  if (spec.kind === "tag") {
+    const [name = "", ...rest] = spec.line.text.split(/\.\s+/);
+    const nameFont = fontFor("tag", size);
+    const noteFont = `italic 700 ${Math.round(size * 0.82)}px ${FONT_COMIC}`;
+    ctx.font = nameFont;
+    const nw = ctx.measureText(upper(name)).width;
+    ctx.font = noteFont;
+    const note = upper(rest.join(". "));
+    const tw = ctx.measureText(note).width;
+    const pad = 11;
+    const lines: TextLine[] = [{ text: upper(name), w: nw, x: pad, y: pad + size * 0.5 }];
+    if (note) {
+      lines.push({ text: note, w: tw, x: pad, y: pad + size * 1.42 });
+    }
+    return { w: Math.max(nw, tw) + pad * 2, h: (note ? size * 1.95 : size * 1.05) + pad * 2 - 4, lines, font: nameFont, size, noteFont };
+  }
+  if (spec.kind === "system") {
+    const rows = spec.line.text.split(ROWS_RE).filter(Boolean);
+    const phone = rows.some((r) => FROM_RE.test(r));
+    const font = fontFor("system", size);
+    ctx.font = font;
+    const maxW = Math.min(panel.box.w * 0.7, 440);
+    const lines: TextLine[] = [];
+    let y = 0;
+    const pad = 16;
+    const lh = size * 1.16;
+    let width = 0;
+    for (const [i, row] of rows.entries()) {
+      const shaped = shapeBox(ctx, row.replace(FROM_RE, ""), size, font, maxW);
+      for (const l of shaped.lines) {
+        lines.push({ text: l.text, w: l.w, x: 0, y: y + lh / 2 });
+        width = Math.max(width, l.w);
+        y += lh;
+      }
+      y += phone && i === 0 ? 14 : 6;
+    }
+    const w = width + pad * 2 + (phone ? 20 : 0);
+    const h = y + pad * 2 - 6 + (phone ? 22 : 0);
+    for (const l of lines) {
+      l.x = (w - l.w) / 2;
+      l.y += pad + (phone ? 14 : 0);
+    }
+    return { w, h, lines, font, size, phone };
+  }
+  const font = fontFor("narr", size);
+  const maxW = Math.min(panel.box.w * 0.6, 430);
+  const shaped = shapeBox(ctx, spec.line.text, size, font, maxW);
+  const pad = 13;
+  const lines = shaped.lines.map((l, i) => ({ ...l, x: pad, y: pad + shaped.lh * (i + 0.5) }));
+  return { w: shaped.width + pad * 2 + 4, h: shaped.lines.length * shaped.lh + pad * 2 - 4, lines, font, size };
+};
+
+/**
+ * Letter one page: every panel's lines in reading order, each in the first
+ * place that keeps it off the faces and the letters already down.
+ */
+export const placeLetters = (ctx: Ctx2D, panels: PanelLetters[], warn: (m: string) => void): Placed[] => {
+  const placed: Placed[] = [];
+  const faces = panels.flatMap((p) => p.speakers.map((s) => s.face));
+  const obstacles: Obstacles = { faces, placed, panels };
+  // words first, in reading order; sound words after, in what room is left
+  for (const panel of panels) {
+    let prev: Shape | null = null;
+    let corners = 0;
+    for (const [i, spec] of panel.letters.entries()) {
+      if (spec.kind === "sfx" || spec.kind === "big") {
+        continue;
+      }
+      if (spec.kind === "narr" || spec.kind === "tag" || spec.kind === "system") {
+        const plan = boxPlan(ctx, spec, panel);
+        const rect: Rect = { kind: "rect", x: 0, y: 0, w: plan.w, h: plan.h };
+        let spot: Rect | null = null;
+        if (spec.kind === "system") {
+          // a window or a phone is held up in the open middle of the panel, high
+          spot = spec.at ? placeCorner(panel, rect, [], obstacles, spec) : placeNear(panel, rect, { x: panel.box.x + panel.box.w / 2, y: panel.box.y + panel.box.h * 0.3 }, obstacles);
+        } else if (spec.kind === "tag") {
+          const who = panel.speakers.find((s) => spec.line.text.toLowerCase().startsWith((s.id ?? "").toLowerCase())) ?? panel.speakers[0];
+          const want = who ? { x: who.face.x + (who.face.x > panel.box.x + panel.box.w / 2 ? -1 : 1) * who.face.r * 1.6, y: who.face.y + who.face.r * 1.9 } : { x: panel.box.x, y: panel.box.y + panel.box.h };
+          spot = placeNear(panel, rect, want, obstacles);
+        } else {
+          const order = corners === 0 && i === 0 ? ["tl", "tr", "bl", "br"] : ["br", "bl", "tr", "tl"];
+          spot = placeCorner(panel, rect, order, obstacles, spec) ?? placeNear(panel, rect, { x: panel.box.x, y: panel.box.y }, obstacles);
+          corners += 1;
+        }
+        if (!spot) {
+          warn(`Panel ${panel.index + 1}: no room for the box "${spec.line.text}".`);
+          continue;
+        }
+        const item: Placed = { kind: spec.kind, panel: panel.index, shape: spot, outline: spot, lines: plan.lines.map((l) => ({ ...l, x: spot.x + l.x, y: spot.y + l.y })), font: plan.font, size: plan.size, seed: String(spec.src), ...("phone" in plan && plan.phone ? { phone: true } : {}) };
+        if ("noteFont" in plan && plan.noteFont) {
+          item.font = `${plan.font}|${plan.noteFont}`;
+        }
+        placed.push(item);
+        prev = spot;
+        continue;
+      }
+      let done: Placed | null = null;
+      for (let relax = 0; relax < 4 && !done; relax += 1) {
+        const size = SIZE[spec.kind] * spec.scale * (1 - relax * 0.06);
+        const plan = ovalPlan(ctx, spec.kind, spec.line.text, size, panel.box);
+        if (!plan) {
+          continue;
+        }
+        const spot = placeOval(panel, spec, plan, obstacles, relax >= 3 ? null : prev, prev === null, relax);
+        if (spot) {
+          const c = centreOf(spot.shape);
+          done = {
+            kind: spec.kind,
+            panel: panel.index,
+            shape: spot.shape,
+            outline: spot.outline,
+            lines: plan.lines.map((l) => ({ ...l, x: c.x + l.x, y: c.y + l.y })),
+            font: plan.font,
+            size: plan.size,
+            ...(spot.tip ? { tip: spot.tip } : {}),
+            ...(spot.offPanel ? { offPanel: spot.offPanel } : {}),
+            seed: String(spec.src),
+          };
+          if (spot.cost > 50) {
+            warn(`Panel ${panel.index + 1}: "${spec.line.text}" could only go somewhere poor.`);
+          }
+        }
+      }
+      if (!done) {
+        warn(`Panel ${panel.index + 1}: no room for "${spec.line.text}" clear of every face; it was left out.`);
+        continue;
+      }
+      placed.push(done);
+      prev = done.outline;
+    }
+  }
+  for (const panel of panels) {
+    for (const spec of panel.letters) {
+      if (spec.kind !== "sfx" && spec.kind !== "big") {
+        continue;
+      }
+      const sfx = placeSfx(ctx, panel, spec, obstacles, warn);
+      if (sfx) {
+        placed.push(sfx);
+      }
+    }
+  }
+  return placed;
+};
+
+// ---------------------------------------------------------------- drawing
+
+const INK = "#000000";
+const PAPER = "#ffffff";
+
+type Style = { line: number; ink: string; mode: "final" | "name" };
+
+const ellipsePath = (e: Ellipse) => {
+  const p = new Path2D();
+  p.ellipse(e.cx, e.cy, e.a, e.b, 0, 0, TAU);
+  return p;
+};
+
+/** A tail: a curved wedge from the balloon's edge to its tip. */
+const tailPath = (e: Ellipse, tip: Pt, sharp: boolean, seed: string) => {
+  const t = Math.atan2((tip.y - e.cy) / e.b, (tip.x - e.cx) / e.a);
+  const len = Math.hypot(tip.x - e.cx, tip.y - e.cy);
+  const half = Math.min(0.32, (sharp ? 16 : 20) / Math.max(40, Math.min(e.a, e.b)));
+  const p1 = { x: e.cx + Math.cos(t - half) * e.a * 0.9, y: e.cy + Math.sin(t - half) * e.b * 0.9 };
+  const p2 = { x: e.cx + Math.cos(t + half) * e.a * 0.9, y: e.cy + Math.sin(t + half) * e.b * 0.9 };
+  const path = new Path2D();
+  if (sharp) {
+    path.moveTo(p1.x, p1.y);
+    path.lineTo(tip.x, tip.y);
+    path.lineTo(p2.x, p2.y);
+    path.closePath();
+    return path;
+  }
+  // a little bend, as a pen draws it
+  const bend = (hash(seed) > 0.5 ? 1 : -1) * Math.min(18, len * 0.08);
+  const nx = -(tip.y - e.cy) / (len || 1);
+  const ny = (tip.x - e.cx) / (len || 1);
+  const mid1 = { x: (p1.x + tip.x) / 2 + nx * bend, y: (p1.y + tip.y) / 2 + ny * bend };
+  const mid2 = { x: (p2.x + tip.x) / 2 + nx * bend, y: (p2.y + tip.y) / 2 + ny * bend };
+  path.moveTo(p1.x, p1.y);
+  path.quadraticCurveTo(mid1.x, mid1.y, tip.x, tip.y);
+  path.quadraticCurveTo(mid2.x, mid2.y, p2.x, p2.y);
+  path.closePath();
+  return path;
+};
+
+/** The spiky outline of a shout: points that stand out past the oval by uneven amounts. */
+const burstPath = (e: Ellipse, seed: string) => {
+  const r = rng(`burst:${seed}`);
+  const per = Math.PI * (3 * (e.a + e.b) - Math.sqrt((3 * e.a + e.b) * (e.a + 3 * e.b)));
+  const n = Math.max(14, Math.round(per / 38));
+  const p = new Path2D();
+  for (let i = 0; i < n; i += 1) {
+    const t0 = ((i + 0.5) / n) * TAU;
+    const t1 = ((i + 1) / n) * TAU;
+    const out = 1.2 + r() * 0.22;
+    const inn = 1.02;
+    const ox = e.cx + Math.cos(t0) * e.a * out;
+    const oy = e.cy + Math.sin(t0) * e.b * out;
+    const ix = e.cx + Math.cos(t1) * e.a * inn;
+    const iy = e.cy + Math.sin(t1) * e.b * inn;
+    if (i === 0) {
+      p.moveTo(e.cx + e.a * inn, e.cy);
+    }
+    p.lineTo(ox, oy);
+    p.lineTo(ix, iy);
+  }
+  p.closePath();
+  return p;
+};
+
+/** The bumps of a thought cloud: circles strung round the oval. */
+const cloudBumps = (e: Ellipse, seed: string) => {
+  const r = rng(`cloud:${seed}`);
+  const per = Math.PI * (3 * (e.a + e.b) - Math.sqrt((3 * e.a + e.b) * (e.a + 3 * e.b)));
+  const n = Math.max(8, Math.round(per / 62));
+  const out: { x: number; y: number; r: number }[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const t = ((i + r() * 0.3) / n) * TAU;
+    out.push({ x: e.cx + Math.cos(t) * e.a * 1.0, y: e.cy + Math.sin(t) * e.b * 1.0, r: (per / n) * (0.6 + r() * 0.12) });
+  }
+  return out;
+};
+
+const drawText = (ctx: Ctx2D, item: Placed) => {
+  const [main, note] = item.font.split("|");
+  ctx.fillStyle = INK;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  for (const [i, line] of item.lines.entries()) {
+    ctx.font = (i > 0 && note ? note : main) ?? item.font;
+    ctx.fillText(line.text, line.x, line.y + item.size * 0.04);
+  }
+};
+
+const polyPath = (pts: Pt[]) => {
+  const p = new Path2D();
+  for (const [i, pt] of pts.entries()) {
+    if (i === 0) {
+      p.moveTo(pt.x, pt.y);
+    } else {
+      p.lineTo(pt.x, pt.y);
+    }
+  }
+  p.closePath();
+  return p;
+};
+
+const drawBalloon = (ctx: Ctx2D, item: Placed, style: Style) => {
+  const e = item.shape as Ellipse;
+  const lw = style.line;
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = style.ink;
+  ctx.fillStyle = PAPER;
+  const dashed = item.kind === "whisper";
+  if (dashed) {
+    ctx.setLineDash([11, 7]);
+  }
+  const body = item.kind === "shout" ? burstPath(e, item.seed) : ellipsePath(e);
+  let tail: Path2D | null = null;
+  if (item.tip && item.kind !== "thought") {
+    tail = tailPath(e, item.tip, item.kind === "shout", item.seed);
+  }
+  if (dashed) {
+    // dashes over a dark picture need a white bed under them to read
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = PAPER;
+    ctx.lineWidth = lw * 2 + 7;
+    ctx.stroke(body);
+    if (tail) {
+      if (item.offPanel) {
+        ctx.clip(polyPath(item.offPanel));
+      }
+      ctx.stroke(tail);
+    }
+    ctx.restore();
+  }
+  // the outline of balloon and tail together: each stroked fat, then both filled, so the line runs round the union
+  ctx.lineWidth = lw * 2;
+  if (item.offPanel) {
+    // a voice from outside the panel: the tail is cut off by the panel's edge
+    ctx.save();
+    const clip = new Path2D();
+    for (const [i, p] of item.offPanel.entries()) {
+      if (i === 0) {
+        clip.moveTo(p.x, p.y);
+      } else {
+        clip.lineTo(p.x, p.y);
+      }
+    }
+    clip.closePath();
+    ctx.clip(clip);
+    if (tail) {
+      ctx.stroke(tail);
+    }
+    ctx.restore();
+  } else if (tail) {
+    ctx.stroke(tail);
+  }
+  if (item.kind === "thought") {
+    const bumps = cloudBumps(e, item.seed);
+    for (const b of bumps) {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.stroke(body);
+    for (const b of bumps) {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fill(body);
+    if (item.tip) {
+      // a trail of bubbles to the thinker's head
+      const dx = item.tip.x - e.cx;
+      const dy = item.tip.y - e.cy;
+      const t = Math.atan2(dy / e.b, dx / e.a);
+      const edge = { x: e.cx + Math.cos(t) * e.a * 1.18, y: e.cy + Math.sin(t) * e.b * 1.18 };
+      const len = Math.hypot(item.tip.x - edge.x, item.tip.y - edge.y);
+      const ux = (item.tip.x - edge.x) / (len || 1);
+      const uy = (item.tip.y - edge.y) / (len || 1);
+      const steps = [0.16, 0.5, 0.82];
+      for (const [i, k] of steps.entries()) {
+        const rr = [13, 9, 5.5][i] ?? 5;
+        const d = Math.max(rr + 6, len * k);
+        ctx.beginPath();
+        ctx.ellipse(edge.x + ux * d, edge.y + uy * d, rr * 1.25, rr, 0, 0, TAU);
+        ctx.lineWidth = lw;
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  } else {
+    ctx.stroke(body);
+    if (tail) {
+      ctx.save();
+      if (item.offPanel) {
+        const clip = new Path2D();
+        for (const [i, p] of item.offPanel.entries()) {
+          if (i === 0) {
+            clip.moveTo(p.x, p.y);
+          } else {
+            clip.lineTo(p.x, p.y);
+          }
+        }
+        clip.closePath();
+        ctx.clip(clip);
+      }
+      ctx.fill(tail);
+      ctx.restore();
+    }
+    ctx.fill(body);
+  }
+  ctx.restore();
+  drawText(ctx, item);
+};
+
+const drawBox = (ctx: Ctx2D, item: Placed, style: Style) => {
+  const r = item.shape as Rect;
+  ctx.save();
+  ctx.lineJoin = "miter";
+  if (item.kind === "system" && item.phone) {
+    // a phone held up to the reader: black body, white screen, the sender at the top
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.roundRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8, 22);
+    ctx.fill();
+    ctx.fillStyle = PAPER;
+    ctx.beginPath();
+    ctx.roundRect(r.x + 8, r.y + 10, r.w - 16, r.h - 20, 12);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.fillRect(r.x + 8, r.y + 10 + (item.lines[0] ? item.lines[0].y - r.y - 10 + item.size * 0.7 : 0), r.w - 16, 2);
+  } else if (item.kind === "system") {
+    ctx.fillStyle = PAPER;
+    ctx.strokeStyle = style.ink;
+    ctx.lineWidth = style.line;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.lineWidth = style.line * 0.6;
+    ctx.strokeRect(r.x + 5, r.y + 5, r.w - 10, r.h - 10);
+  } else {
+    ctx.fillStyle = PAPER;
+    ctx.strokeStyle = style.ink;
+    ctx.lineWidth = style.line;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+  }
+  ctx.restore();
+  drawText(ctx, item);
+};
+
+/** A sound word: each letter in black, inside a band of white, inside a thin black line, so it reads on any picture. */
+const drawSfx = (ctx: Ctx2D, item: Placed, style: Style) => {
+  const glyphs = item.glyphs ?? [];
+  ctx.save();
+  ctx.font = item.font;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  for (const pass of [0, 1, 2]) {
+    for (const g of glyphs) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(g.rot);
+      ctx.scale(g.scale, g.scale);
+      // a slight lean, as a brush letters it
+      ctx.transform(1, 0, -0.12, 1, 0, 0);
+      if (pass === 0) {
+        ctx.strokeStyle = style.ink;
+        ctx.lineWidth = item.size * 0.3;
+        ctx.strokeText(g.ch, 0, 0);
+      } else if (pass === 1) {
+        ctx.strokeStyle = PAPER;
+        ctx.lineWidth = item.size * 0.2;
+        ctx.strokeText(g.ch, 0, 0);
+      } else {
+        ctx.fillStyle = style.ink;
+        ctx.fillText(g.ch, 0, 0);
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+};
+
+/** Draw the page's lettering: sound words under the boxes, the boxes under the balloons. */
+export const drawLetters = (ctx: Ctx2D, placed: Placed[], mode: "final" | "name") => {
+  const style: Style = { line: mode === "name" ? 2 : 2.6, ink: INK, mode };
+  for (const item of placed.filter((p) => p.kind === "sfx" || p.kind === "big")) {
+    drawSfx(ctx, item, style);
+  }
+  for (const item of placed.filter((p) => p.kind === "narr" || p.kind === "tag" || (p.kind === "system" && p.shape.kind === "rect"))) {
+    drawBox(ctx, item, style);
+  }
+  for (const item of placed.filter((p) => p.shape.kind === "ellipse")) {
+    drawBalloon(ctx, item, style);
+  }
+};

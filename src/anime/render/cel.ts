@@ -60,8 +60,30 @@ export const setKnockout = (on: boolean) => {
   knockout = on;
 };
 
-/** The ink for a fill: its own colour pulled most of the way to a warm dark brown. Never black. */
+let solid = false;
+let floor = 0;
+
+/**
+ * The thinnest a house-weight line may print, in canvas pixels. A manga page
+ * prints small figures in solid ink, and a line finer than about a pixel and a
+ * half breaks into dots there; the video leaves it at 0.
+ */
+export const setLineFloor = (px: number) => {
+  floor = px;
+};
+
+export const lineFloor = () => floor;
+
+/** On a manga page every line is solid ink: black, or knocked out in white on black cloth. */
+export const setSolidInk = (on: boolean) => {
+  solid = on;
+};
+
+/** The ink for a fill: its own colour pulled most of the way to a warm dark brown. Never black, except on a manga page. */
 export const inkOf = (fill: string) => {
+  if (solid) {
+    return lum(fill) < 0.17 ? "#ffffff" : "#000000";
+  }
   if (knockout && lum(fill) < 0.17) {
     return "#9c9c9c";
   }
@@ -101,6 +123,12 @@ export const inkRing = (ctx: Ctx2D, pts: P[], color: string, weight = 1) => {
     return;
   }
   const s = signedArea(pts) > 0 ? 1 : -1;
+  let least = 0;
+  if (floor > 0) {
+    const m = ctx.getTransform();
+    const px = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
+    least = (floor * Math.min(1, weight)) / px;
+  }
   const outer: P[] = [];
   const inner: P[] = [];
   for (let i = 0; i < n; i += 1) {
@@ -113,7 +141,7 @@ export const inkRing = (ctx: Ctx2D, pts: P[], color: string, weight = 1) => {
     const nx = (s * dy) / len;
     const ny = (-s * dx) / len;
     const away = Math.min(1, Math.max(0, 0.25 - (nx * KEY[0] + ny * KEY[1])));
-    const w = LINE * weight * (0.5 + 0.95 * away);
+    const w = Math.max(least, LINE * weight * (0.5 + 0.95 * away));
     outer.push([here[0] + nx * w * 0.6, here[1] + ny * w * 0.6]);
     inner.push([here[0] - nx * w * 0.4, here[1] - ny * w * 0.4]);
   }

@@ -1,0 +1,383 @@
+import { H, W } from "../engine/layout";
+import { type Staged, stageAt } from "../engine/stage";
+import type { Framing, Shot, Subject } from "../engine/types";
+import { clamp } from "../engine/util";
+import type { PanelSpec } from "./types";
+
+/** The part of the 1080-wide world a panel shows, in world pixels. */
+export type View = { x: number; y: number; w: number; h: number };
+
+/** A figure as the page sees it: where its face, mouth and body are, in world pixels. */
+export type Figure = {
+  id: string;
+  staged: Staged;
+  face: { x: number; y: number; r: number };
+  mouth: { x: number; y: number };
+  body: { x0: number; y0: number; x1: number; y1: number };
+  /** -1 faces screen-left, 1 screen-right, 0 the lens */
+  facing: number;
+  /** a dark shoulder in the corner, not someone the panel is about */
+  fg: boolean;
+};
+
+export type Plan = {
+  shot: Shot;
+  /** the second of the shot the still is taken at */
+  t: number;
+  staged: Staged[];
+  figures: Figure[];
+  view: View;
+};
+
+/**
+ * A panel is a still: every chain of faces and gestures is at its last stage,
+ * so `goro(tired>shock, idle>reach)` is drawn shocked and reaching. A copy of
+ * the shot, so the engine's caches of the moving shot are left alone.
+ */
+export const stillOf = (shot: Shot): Shot => ({
+  ...shot,
+  subjects: shot.subjects.map((s): Subject => {
+    const expr = s.exprs?.at(-1)?.name ?? s.expr2 ?? s.expr;
+    const pose = s.poses?.at(-1)?.name ?? s.pose2 ?? s.pose;
+    return { id: s.id, expr, pose, flags: [...s.flags], ...(s.moves ? { moves: s.moves.map((m) => ({ ...m })) } : {}) };
+  }),
+});
+
+const SPOKEN = new Set(["say", "think", "narr", "system"]);
+
+/** The moment a still is taken: most of the way through the shot's last line, as the video holds it. */
+const momentOf = (shot: Shot) => {
+  const spoken = shot.lines.filter((l) => SPOKEN.has(l.kind));
+  const pops = shot.lines.filter((l) => l.kind === "sfx" || l.kind === "big");
+  let t = shot.duration * 0.7;
+  const last = spoken.at(-1);
+  if (last) {
+    const end = Number.isFinite(last.end) ? last.end : shot.duration;
+    t = last.start + 0.8 * Math.max(0, end - last.start);
+  } else if (pops.length > 0) {
+    t = (pops[0]?.start ?? 0) + 0.35;
+  }
+  return clamp(t, 0, Math.max(0, shot.duration - 0.05));
+};
+
+/** How much of a figure each framing shows, in head radii from the head's centre. */
+const REACH: Record<Framing, { top: number; bottom: number; side: number }> = {
+  ECU: { top: 0.75, bottom: 1.05, side: 1.35 },
+  CU: { top: 1.75, bottom: 3.4, side: 2.5 },
+  MS: { top: 1.85, bottom: 7.4, side: 3.1 },
+  WS: { top: 2.6, bottom: 16.8, side: 3.2 },
+};
+
+/** The least of each figure a framing may lose off the bottom to make room for words: chin, chest, waist, feet. */
+const KEEP: Record<Framing, number> = { ECU: 0.9, CU: 2.0, MS: 4.2, WS: 15.6 };
+
+/**
+ * What the panel is on the page, so the picture can leave room for its words:
+ * its size in page pixels, how much of its top is lost to the trim, and the
+ * area its balloons and boxes will want.
+ */
+export type Room = { w: number; h: number; top: number; text: number; widest: number };
+
+/** The drawn head sits a little above the rig's head point and is 1.27 times its radius. */
+const FACE_DY = -0.05;
+const FACE_R = 1.32;
+
+const figureOf = (staged: Staged): Figure => {
+  const { x, u } = staged;
+  const drop = (staged.act.pose.drop ?? 0) * u;
+  const y = staged.y + drop;
+  const facing = staged.turn === 0 ? 0 : Math.sign(staged.turn);
+  const lean = Math.abs(staged.turn) < 0.25 ? 0 : facing;
+  return {
+    id: staged.subject.id,
+    staged,
+    face: { x: x + lean * u * 0.08, y: y + FACE_DY * u, r: FACE_R * u },
+    mouth: { x: x + lean * u * 0.32, y: y + 0.66 * u },
+    body: { x0: x - 2.6 * u, y0: y + 1.2 * u, x1: x + 2.6 * u, y1: y + 15.2 * u },
+    facing: staged.away ? -facing : facing,
+    fg: staged.subject.flags.includes("fg"),
+  };
+};
+
+/** The still's moment, stepped back if someone has already walked out of the frame by then. */
+const settleTime = (shot: Shot, wanted: number) => {
+  let t = wanted;
+  for (let i = 0; i < 12; i += 1) {
+    if (!stageAt(shot, t).some((s) => s.hidden)) {
+      return t;
+    }
+    t = Math.max(0, t - shot.duration / 12);
+  }
+  return wanted;
+};
+
+/**
+ * In a wide panel two people a phone's width apart would sit in a crowd of
+ * empty set: they are moved apart along the same floor so the pair fills the
+ * panel; in a tall narrow one they close up a little.
+ */
+const spreadFor = (figures: Figure[], aspect: number, framing: Framing) => {
+  const cast = figures.filter((f) => !f.fg);
+  if (cast.length < 2) {
+    return 1;
+  }
+  const xs = cast.map((f) => f.staged.x);
+  const span = Math.max(...xs) - Math.min(...xs);
+  if (span < 1) {
+    return 1;
+  }
+  const reach = REACH[framing];
+  const u = Math.max(...cast.map((f) => f.staged.u));
+  const tall = (reach.top + reach.bottom) * u;
+  const wanted = 0.66 * aspect * tall - 2 * reach.side * u;
+  return clamp(wanted / span, aspect < 0.8 ? 0.8 : 1, 2.1);
+};
+
+const spread = (staged: Staged[], k: number): Staged[] => {
+  if (k === 1) {
+    return staged;
+  }
+  const cast = staged.filter((s) => !s.subject.flags.includes("fg"));
+  const mid = cast.reduce((sum, s) => sum + s.x, 0) / Math.max(1, cast.length);
+  return staged.map((s) => (s.subject.flags.includes("fg") ? s : { ...s, x: mid + (s.x - mid) * k }));
+};
+
+/** The smallest view of the panel's shape that holds the box, with the room left over put where it reads best. */
+const fitBox = (box: { x0: number; y0: number; x1: number; y1: number }, aspect: number, lead: number, headroom: number): View => {
+  const bw = box.x1 - box.x0;
+  const bh = box.y1 - box.y0;
+  let w = bw;
+  let h = bw / aspect;
+  if (h < bh) {
+    h = bh;
+    w = bh * aspect;
+  }
+  w *= 1.04;
+  h *= 1.04;
+  const extraX = w - bw;
+  const extraY = h - bh;
+  // a lone figure looks into the open side of the frame
+  const x = box.x0 - extraX * (0.5 - 0.16 * lead);
+  // a little air over the head; the rest of the room goes to the body below
+  const y = box.y0 - Math.min(extraY * 0.4, headroom);
+  return { x, y, w, h };
+};
+
+/** Bands a frame edge must not cut a face along: brows to chin from above, crown to mouth from below. */
+const guardHeads = (view: View, figures: Figure[], framing: Framing): View => {
+  const v = { ...view };
+  for (const f of figures) {
+    if (f.fg) {
+      continue;
+    }
+    const { x, y, r } = f.face;
+    const u = r / FACE_R;
+    const across = x > v.x + r * 0.3 && x < v.x + v.w - r * 0.3;
+    if (!across) {
+      continue;
+    }
+    const top = v.y;
+    // an edge across the eyes or mouth: lift it clear of the crown, or (in an extreme close-up) to the forehead
+    if (top > y - 0.35 * u && top < y + 1.15 * u) {
+      v.y = framing === "ECU" ? y - 0.55 * u : y - FACE_R * u - 0.25 * u;
+    }
+    const bottom = v.y + v.h;
+    if (bottom > y - 0.9 * u && bottom < y + 1.2 * u) {
+      v.y = y + 1.45 * u - v.h;
+    }
+  }
+  for (const f of figures) {
+    if (f.fg) {
+      continue;
+    }
+    const { x, r } = f.face;
+    // a side edge through a face: take in the whole face, or leave it out if that is nearer
+    const leftCut = x - r < v.x && x + r > v.x;
+    const rightCut = x - r < v.x + v.w && x + r > v.x + v.w;
+    if (leftCut && !rightCut) {
+      const takeIn = v.x - (x - r * 1.05);
+      v.x -= Math.min(takeIn, v.w * 0.25);
+    } else if (rightCut && !leftCut) {
+      const takeIn = x + r * 1.05 - (v.x + v.w);
+      v.x += Math.min(takeIn, v.w * 0.25);
+    }
+  }
+  return v;
+};
+
+/** Where the world has a set painted: a view is kept inside it top to bottom. */
+const WORLD_TOP = -260;
+const WORLD_BOTTOM = H + 260;
+
+const keepInWorld = (v: View): View => {
+  const out = { ...v };
+  if (out.h >= WORLD_BOTTOM - WORLD_TOP) {
+    out.y = (WORLD_TOP + WORLD_BOTTOM - out.h) / 2;
+  } else {
+    out.y = clamp(out.y, WORLD_TOP, WORLD_BOTTOM - out.h);
+  }
+  return out;
+};
+
+/**
+ * Plan a panel's picture: the still, where everyone stands in it, and the
+ * view of the world the panel shows. By default the view is the smallest one
+ * of the panel's shape that shows what the shot's framing promises of every
+ * figure (an eye line for an ECU, head and shoulders for a CU, waist up for a
+ * MS, head to foot for a WS), with a little headroom and the lone figure's
+ * open side in front of it, and no frame edge across a face. The writer can
+ * push it closer (`zoom=1.4`), pull it wider (`zoom=0.8`), or centre it on
+ * someone (`focus=mina`) or a point (`focus=0.3,0.4`).
+ */
+export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: Room): Plan => {
+  const shot = stillOf(source);
+  const t = settleTime(shot, spec.at ?? momentOf(shot));
+  const base = stageAt(shot, t).filter((s) => !s.hidden);
+  const k = spreadFor(base.map(figureOf), aspect, shot.framing);
+  const staged = spread(base, k);
+  const figures = staged.map(figureOf);
+  const reach = REACH[shot.framing];
+  const cast = figures.filter((f) => !f.fg);
+  let view: View;
+  if (cast.length === 0) {
+    // nobody in it: a view of the set around its horizon, as much of it as a phone frame shows
+    const area = W * W * 1.25;
+    const w = Math.min(Math.sqrt(area * aspect), W * 2.4);
+    const h = Math.min(w / aspect, H + 400);
+    view = { x: W / 2 - (h * aspect) / 2, y: 930 - h * 0.55, w: h * aspect, h };
+  } else {
+    const box = { x0: Number.POSITIVE_INFINITY, y0: Number.POSITIVE_INFINITY, x1: Number.NEGATIVE_INFINITY, y1: Number.NEGATIVE_INFINITY };
+    for (const f of cast) {
+      const u = f.staged.u;
+      const { x } = f.staged;
+      const y = f.face.y;
+      box.x0 = Math.min(box.x0, x - reach.side * u);
+      box.x1 = Math.max(box.x1, x + reach.side * u);
+      box.y0 = Math.min(box.y0, y - reach.top * u);
+      box.y1 = Math.max(box.y1, y + reach.bottom * u);
+    }
+    const lone = cast.length === 1 ? (cast[0]?.facing ?? 0) : 0;
+    const u = Math.max(...cast.map((f) => f.staged.u));
+    view = fitBox(box, aspect, lone, 1.1 * u);
+  }
+  if (room && cast.length > 0 && spec.zoom === undefined && spec.focus === undefined) {
+    if (room.top > 0) {
+      view = clearTrim(view, cast, shot.framing, room);
+    }
+    if (room.text > 0) {
+      view = roomForWords(view, cast, shot.framing, room);
+    }
+  }
+  view = override(view, spec, figures);
+  view = guardHeads(view, figures, shot.framing);
+  view = keepInWorld(view);
+  return { shot, t, staged, figures, view };
+};
+
+/**
+ * A panel that bleeds off the top of the page loses its top to the trim: the
+ * heads are brought down below it, sliding the picture or pulling back.
+ */
+const clearTrim = (view: View, cast: Figure[], framing: Framing, room: Room): View => {
+  let v = { ...view };
+  const crown = Math.min(...cast.map((f) => f.face.y - f.face.r * 1.4));
+  const keep = Math.max(...cast.map((f) => f.face.y + KEEP[framing] * (f.face.r / FACE_R)));
+  for (let i = 0; i < 6; i += 1) {
+    const s = room.w / v.w;
+    const short = (room.top + 16) / s - (crown - v.y);
+    if (short <= 1) {
+      break;
+    }
+    const slide = Math.min(short, Math.max(0, v.y + v.h - keep));
+    if (slide > 1) {
+      v = { ...v, y: v.y - slide };
+      continue;
+    }
+    const grow = Math.min(1.2, 1 + short / v.h);
+    const cx = v.x + v.w / 2;
+    const bottom = v.y + v.h;
+    v = { x: cx - (v.w * grow) / 2, y: bottom - v.h * grow, w: v.w * grow, h: v.h * grow };
+  }
+  return v;
+};
+
+/**
+ * An artist who knows a panel will carry words leaves them a patch of sky:
+ * if the open space over the heads (or beside them, in a wide panel) is too
+ * small for the panel's balloons, the picture first slides down, losing body
+ * off the bottom but never more than the framing has to keep, then pulls back.
+ */
+const roomForWords = (view: View, cast: Figure[], framing: Framing, room: Room): View => {
+  let v = { ...view };
+  const headTop = Math.min(...cast.map((f) => f.face.y - f.face.r * 1.35));
+  const keep = Math.max(...cast.map((f) => f.face.y + KEEP[framing] * (f.face.r / FACE_R)));
+  const left = Math.min(...cast.map((f) => f.face.x - f.face.r * 1.2));
+  const right = Math.max(...cast.map((f) => f.face.x + f.face.r * 1.2));
+  const need = room.text * 1.5;
+  const tall = room.widest * 0.8;
+  const free = (w: View) => {
+    const s = room.w / w.w;
+    const band = Math.max(0, (headTop - w.y) * s - room.top);
+    // a band over the heads only counts if the biggest balloon is not taller than it
+    const top = band >= tall ? band * room.w * 0.9 : 0;
+    // a strip beside the heads only counts if the widest balloon fits in it
+    const gap = Math.max(left - w.x, w.x + w.w - right) * s;
+    const side = gap >= room.widest * 1.15 ? gap * room.h * 0.75 : 0;
+    return Math.max(top, side);
+  };
+  for (let i = 0; i < 8 && free(v) < need; i += 1) {
+    const s = room.w / v.w;
+    const band = Math.max(need / (room.w * 0.9), tall) + room.top;
+    const short = band / s - (headTop - v.y);
+    const slide = Math.min(Math.max(0, short), Math.max(0, v.y + v.h - keep));
+    if (slide > 1) {
+      v = { ...v, y: v.y - slide };
+      continue;
+    }
+    // nothing left to lose at the bottom: pull back, holding the bottom edge
+    const grow = Math.min(1.25, 1 + short / v.h);
+    if (grow <= 1.001) {
+      break;
+    }
+    const cx = v.x + v.w / 2;
+    const bottom = v.y + v.h;
+    v = { x: cx - (v.w * grow) / 2, y: bottom - v.h * grow, w: v.w * grow, h: v.h * grow };
+    if (v.w > view.w * 1.7) {
+      break;
+    }
+  }
+  return v;
+};
+
+const override = (view: View, spec: PanelSpec, figures: Figure[]): View => {
+  const zoom = spec.zoom ?? 1;
+  let cx = view.x + view.w / 2;
+  let cy = view.y + view.h / 2;
+  const focus = spec.focus;
+  if (typeof focus === "string") {
+    const who = figures.find((f) => f.id === focus);
+    if (who) {
+      cx = who.face.x;
+      cy = who.face.y + who.face.r * 0.6;
+    }
+  } else if (focus) {
+    cx = view.x + view.w * focus.x;
+    cy = view.y + view.h * focus.y;
+  }
+  if (zoom === 1 && !focus) {
+    return view;
+  }
+  const w = view.w / zoom;
+  const h = view.h / zoom;
+  if (!focus) {
+    // closer with no point named: hold the top of the frame where it was, so heads stay in
+    return { x: cx - w / 2, y: view.y + (view.h - h) * 0.2, w, h };
+  }
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+};
+
+/** Where a world point lands on the page, for a panel whose picture fills `box`. */
+export const toPage = (view: View, box: { x: number; y: number; w: number; h: number }) => {
+  const s = box.w / view.w;
+  return (x: number, y: number) => ({ x: box.x + (x - view.x) * s, y: box.y + (y - view.y) * s });
+};

@@ -1,0 +1,6 @@
+import { TRUCK_PAGES } from "./truck-pages";
+
+/** Page scripts by name, for `node scripts/manga-pages.cjs <name>`. The format is in PAGES.md. */
+export const BOOKS: Record<string, string> = {
+  "truck-test": TRUCK_PAGES,
+};
