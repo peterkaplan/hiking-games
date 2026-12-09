@@ -22,7 +22,7 @@ On the kerb she hands him his onigiri. He chews on the left and winces, and they
 
 ## Hakogaki
 
-One box per scene. The STAFF WANTED – NIGHTS sign is in the shop window in every shot of the shop from p. 4 to p. 29, and nobody mentions it.
+One box per scene. The STAFF WANTED – NIGHTS sign is in the shop window in every shot of the shop from p. 4 to p. 30, and nobody mentions it. On p. 32 it is gone, and nobody mentions that either.
 
 **1. Every isekai starts with a truck** (p. 1, title splash)
 - Place: a night road in Sakuragi.
@@ -45,14 +45,14 @@ One box per scene. The STAFF WANTED – NIGHTS sign is in the shop window in eve
 **4. The order** (pp. 6–7)
 - Place: the cab; then the crossing outside Hello Mart at 05:40, at dawn.
 - Present: Hamada, Kyoko.
-- What happens: top of p. 6: the order, TANABE KYOKO, 34, with her photo. Reborn as: HERO. Usually found: Sakuragi crossing, 05:40. Due: FRI 24:00. The reader knows the face; Hamada gives the photo one glance and folds the bottom half under along a well-worn crease. At dawn Kyoko leaves the shop in her coat, looks right, looks left, and steps off on the green. The truck waits at the end of the street with its lights off. Hamada watches the signal, not her, flicks the headlights on and rolls. Pull: at the sound of the engine she turns her head, straight into the lights.
+- What happens: top of p. 6: the order, TANABE KYOKO, 34, with her photo. Reborn as: HERO. Usually found: Sakuragi crossing, 05:40. Due: FRI 24:00. The reader knows the face; Hamada gives the photo one glance and folds the bottom half under along a well-worn crease. At dawn Kyoko leaves the shop in her coat, looks right, looks left, and steps off on the green. The truck waits fifty metres east along Sakuragi-dori with its lights off. Hamada watches the signal, not her, flicks the headlights on and rolls. Pull: at the sound of the engine she turns her head, straight into the lights.
 - End state: the central question has been asked: will he send her by Friday?
 
 **5. Seen through** (pp. 8–9)
 - Place: the crossing.
 - Present: Hamada, Kyoko.
-- What happens: top of p. 8: white light pours through her as it would through glass. Her hair and coat blow and her shopping bag swings, and she is still standing in the road. The truck stops beyond her. In the cab Hamada stares at his white gloves, in silence: it is his first miss in twenty years. He climbs down, walks back and takes his cap off, his apology ready. Pull: her eyes widen on his face.
-- End state: the rule has been shown: whoever sees the truck coming can't be taken. She saw it.
+- What happens: top of p. 8: white light pours through her as it would through glass. Her hair and coat blow and her shopping bag swings, and she is still standing in the road. The truck stops beyond her. In the cab Hamada stares at his white gloves, in silence: it is his first miss in twenty years. Top of p. 9: his phone buzzes in its dash cradle. Head Office: "MISSED?? 😱" / "Miss Friday and at midnight the truck comes for YOU ✨ From wherever you're not looking!" / "Nobody ever sees it coming 💕 (Anyone in its way goes too!)" He reads it twice. He climbs down, walks back and takes his cap off, his apology ready. Pull: her eyes widen on his face.
+- End state: the rule has been shown: whoever sees the truck coming can't be taken. She saw it. From here on, every attempt on her is for his own life.
 
 **6. Salmon, no bag** (pp. 10–11)
 - Place: the crossing, at sunrise.
@@ -61,10 +61,10 @@ One box per scene. The STAFF WANTED – NIGHTS sign is in the shop window in eve
 - End state: she knows what he is and has said no. He knows she has seen him every night. He has until Friday midnight.
 
 **7. Trying** (pp. 12–13)
-- Place: Sakuragi from Tuesday to Wednesday: the crossing, the shop, the laundromat lane, the road outside the shop, the footbridge.
+- Place: Sakuragi, from the small hours of Tuesday to Tuesday dawn: the shop, the crossing, the yard behind the shop, the footbridge.
 - Present: Hamada, Kyoko; One Beer and the cat as extras.
-- What happens: a page of attempts, each one foiled by her looking, and each one showing him a piece of her life. Tuesday 05:40: at the crossing she spots the dark truck at the end of the street and waves. Tuesday 02:14: he still comes in for his onigiri. A silent panel at the register. "No bag?" "...No bag." Tuesday afternoon: she crosses the laundromat lane looking both ways twice, and stops to feed the one-eared cat. Wednesday 03:00: she walks One Beer across the road in front of the idling truck, both of them looking straight into the cab, and Hamada waits as he would at any crossing. Wednesday 05:45: on the footbridge, where no truck can go, she drinks canned corn soup on the left side of her mouth and watches the expressway traffic. Parked below, he eats his onigiri on the left.
-- End state: he can't catch her. Without meaning to, he has learned her day. She has stopped being afraid of the truck.
+- What happens: two pages of attempts, each one foiled by her looking, and each one showing him a piece of her life. 02:14: he still comes in for his onigiri, and there is a silent panel at the register. "No bag?" "...No bag." 03:00: old One Beer, named for what he buys, puts a second can on the counter. Kyoko looks at it, opens her mouth, and says only "...Welcome." Then she walks him across the road in front of the idling truck, holding his elbow, both of them looking straight into the cab, and Hamada waits as he would at any crossing. 05:30: behind the shop she feeds the one-eared cat, looking up at every engine. 05:40: from the kerb she spots the dark truck parked down the side street opposite, and waves. 05:45: on the footbridge, where no truck can go, she drinks canned corn soup on the left side of her mouth and watches the expressway traffic. Parked below, he eats his onigiri on the left.
+- End state: he can't catch her. Without meaning to, he has learned her day. She has stopped being afraid of the truck. The reader has seen the one thing she won't do, which is say a word about what someone is choosing.
 
 **8. Tea at the kerb** (pp. 14–15)
 - Place: outside Hello Mart at 04:00 on Wednesday. She stands on the pavement and he leans on the truck in the road, with the kerb between them.
