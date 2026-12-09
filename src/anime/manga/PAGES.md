@@ -14,7 +14,8 @@ node scripts/manga-pages.cjs my-oneshot.txt --pages=5-8
 node scripts/manga-reader.cjs                          # out/manga/site/: phone page by page, spreads on a wide screen
 ```
 
-Named scripts live in `src/anime/manga/books.ts`; a path to a text file works
+Named scripts live in `src/anime/manga/books.ts` (`truck-test`, and
+`figure-sheet`, the model sheet of every body pose); a path to a text file works
 too. Pages go to `out/manga/<id>/pages/pNN.jpg` (names to `name/`). Problems
 are printed as `warn:` lines: a line that found no room, a word not understood.
 
@@ -50,6 +51,52 @@ trim. A panel is a still: a chain (`shock>cry`) shows its last stage.
 Effects that only the page knows: `focus` or `speedlines` (focus lines),
 `speed` (speed lines), `beta` or `flash` (beta flash), `gloomlines`,
 `sparkle`. They take the place of the set, except sparkle.
+
+## Bodies: poses, holds and views
+
+A subject is `name(expression, gesture, prop, flags, moves)` in any order
+after the name, as in the shot scripts. These are drawn in depth (a posed,
+modelled body), so they read in a still. `node scripts/manga-pages.cjs
+figure-sheet` prints every one of them for two of the cast.
+
+| to show | write | notes |
+|---|---|---|
+| sat on a kerb, forearms on the knees | `rest` (or any gesture + `kerb`) | a kerbstone is drawn under the seat |
+| sat on the floor, hugging the knees | `hug` (or any gesture + `floor`) | back upright, as against a wall (the wall is the set's) |
+| sat on a seat | `seat` | a plain bench is drawn under it |
+| driving, both hands on the wheel | `wheel` | sits; the wheel and a car seat are drawn |
+| kneeling up | `kneeling` (the old `kneel` gesture also kneels) | |
+| kneeling, sat back on the heels | `seiza` | |
+| a deep bow from the waist | `deep-bow`, with `cap` for the cap in hand | seen side on |
+| a run: lean, stride, arms pumping | move `run` | a still holds the drive: front knee high, back leg pushing off |
+| a walk | move `walk` | a still holds the contact: heel ahead, toe behind |
+| a hand pressed to a swollen cheek | expression `ache` + `cheek` | the swelling and its throb marks are drawn |
+| eating a rice ball | `eat` + `onigiri` | |
+| a cup in both hands | `cup` + `tea` | |
+| one face held in another's hands | `cradle` on the holder, `a(…, cradle) + b(…)` | the holder steps to arm's length; their hands meet round the other's jaw |
+| looking back over the shoulder | `look-back` | the body from behind, the face turned to us |
+| eyes screwed shut, shading them | expression `squint` + `shade` | |
+| head bowed, eyes closed | expression `bowed` | |
+| pointing | `point` | the framing keeps the hand in |
+| counting on the fingers | `count` | |
+| a folded paper held up to be read | `hold` + `folded` | |
+| hands in the pockets | `pockets` | |
+| carrying a shopping bag | `bag` (with any gesture or none; `walk` to carry it walking) | |
+
+Views: `front` (square on), `left`/`right` (turned a little, the default),
+`three-quarter` (turned well round), `profile` (side on), move `away` (from
+behind), `look-back` (the near shoulder cuts across the jaw), and a lens
+`low` (looking up: feet large, head small) or `high` (looking down). A pose
+that only reads side on (a bow, a run, the wheel) turns the figure toward
+profile by itself; `front` keeps it as placed. The head is always the
+drawn three-quarter face, so in `profile` and `look-back` the body turns
+further than the face does.
+
+Words are kept off hands and off what they hold, as off faces.
+
+Every outfit with modelled clothes (`school`, `blouse`, `plain`) is drawn
+modelled on a page. A posed figure in any other outfit is drawn in plain
+everyday clothes until its costume is modelled (`src/anime/render/body3d/outfit.ts`).
 
 ## Lettering
 

@@ -463,18 +463,22 @@ const mangaFigurePass = (ctx: Ctx2D) => {
   const d = img.data;
   const n = width * height;
   const lum = new Uint8Array(n);
+  const solid = new Uint8Array(n);
   for (let p = 0; p < n; p += 1) {
     const i = p * 4;
     // round the figure is paper, so its outline reads as a line on white
     lum[p] = (d[i + 3] ?? 0) === 0 ? 255 : (d[i] ?? 0) * 0.299 + (d[i + 1] ?? 0) * 0.587 + (d[i + 2] ?? 0) * 0.114;
+    solid[p] = (d[i + 3] ?? 0) === 0 ? 0 : 255;
   }
   const pitch = pitchFor(width);
   const k = (Math.PI * 2) / (pitch * Math.SQRT2);
   const sharp = pitch / 1.6;
   const reach = Math.max(1, Math.round(pitch / 3));
   // closing: the lightest within reach, then the darkest of those, is the picture with its thin dark lines taken out
-  const { hi } = minMax(lum, width, height, reach);
+  const { hi, lo: core } = minMax(lum, width, height, reach);
   const { lo: under } = minMax(hi, width, height, reach);
+  // the figure's own edge: whatever is dark there is its outline, however pale the light has made it
+  const { lo: open } = minMax(solid, width, height, reach + 1);
   for (let p = 0; p < n; p += 1) {
     const i = p * 4;
     if ((d[i + 3] ?? 0) === 0) {
@@ -487,11 +491,17 @@ const mangaFigurePass = (ctx: Ctx2D) => {
     const base = under[p] ?? 255;
     const dark = base - l;
     let ink: number;
-    if (dark > 60 && base > 40) {
+    // a line has ink at its heart: a narrow sliver of pale shadow (the fold of a white blouse, the
+    // shadow under a collar) is as dark against the paper as a line's soft edge, but has no ink in it
+    const inked = (core[p] ?? 0) < 150 || (open[p] ?? 255) === 0;
+    if (dark > 60 && base > 40 && inked) {
       // on a line: as much ink as the line is dark against its ground, over the ground's sheet; a faint
       // sliver of shadow is not a line, and goes to its own sheet below
       const part = Math.min(1, (1.7 * (dark - 24)) / base);
       ink = part + (1 - part) * dotInk(sheetOf(base), dot, sharp);
+    } else if (dark > 30 && !inked) {
+      // too thin to be a shadow and too pale to be a line: printed as the ground it lies on
+      ink = dotInk(sheetOf(base), dot, sharp);
     } else {
       ink = dotInk(sheetOf(l), dot, sharp);
     }

@@ -52,6 +52,10 @@ export type ExprSpec = {
   blank?: boolean;
   /** head tilt in radians; negative lifts the chin */
   tilt?: number;
+  /** eyes screwed shut, > <, against a glare or a pain */
+  squint?: boolean;
+  /** 0 to 1: the near cheek swollen (a toothache), with the throb drawn beside it */
+  swollen?: number;
 };
 
 export const EXPRESSIONS: Record<string, ExprSpec> = {
@@ -166,6 +170,12 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     sweat: true,
     vein: true,
   },
+  // eyes screwed shut against a glare: > <, the brows pulled down
+  squint: { tilt: -0.04, brow: 0.5, browUp: -0.2, open: 0, iris: 1, mouth: "grit", squint: true },
+  // head bowed, eyes closed: grief held in, or a prayer
+  bowed: { tilt: 0.26, brow: -0.35, browUp: 0, open: 0, iris: 1, mouth: "flat" },
+  // a swollen cheek and a wince: toothache
+  ache: { tilt: 0.06, brow: -0.6, browUp: 0.1, open: 0.5, iris: 0.95, mouth: "wavy", swollen: 1, sweat: true },
 };
 
 export type ArmPose = {
@@ -246,6 +256,32 @@ export const POSES: Record<string, PoseSpec> = {
   muffle: { lead: arm(20, -140, 0.5), rear: arm(20, -140, 0.5), lean: -0.03 },
   // one hand over the mouth, the other still holding what it held at the chest
   hush: { lead: arm(26, -112, 0.8), rear: arm(20, -140, 0.5), lean: -0.03 },
+  // The gestures below are placed in depth (engine/body.ts REACH): the angles here are only
+  // how a flat drawing (the wireframe) roughs them in.
+  // the near hand pressed to the cheek: toothache
+  cheek: { lead: arm(7, 3), rear: arm(24, -150, 0.55) },
+  // the lead hand at the mouth, something in it
+  eat: { lead: arm(26, -150, 0.55), rear: arm(8, 6) },
+  // a cup held in both hands at the chest
+  cup: { lead: arm(18, -100, 0.75), rear: arm(18, -100, 0.75) },
+  // the lead hand up, fingers raised; the other's finger counts them off
+  count: { lead: arm(30, -122, 0.75), rear: arm(24, -100, 0.75) },
+  // a paper held up at the side of the chest for someone to read
+  hold: { lead: arm(28, -128, 0.75), rear: arm(7, 3) },
+  // both hands in the coat's pockets
+  pockets: { lead: arm(12, -26), rear: arm(12, -26) },
+  // a flat hand over the brow against a glare
+  shade: { lead: arm(56, -150, 0.55), rear: arm(7, 3) },
+  // both hands holding someone's face
+  cradle: { lead: arm(60, 78, 0.8), rear: arm(54, 84, 0.8), lean: 0.04 },
+  // driving: both hands on the wheel
+  wheel: { lead: arm(36, 62, 0.7), rear: arm(36, 62, 0.7) },
+  // sat on the floor, arms round the knees
+  hug: { lead: arm(22, 40), rear: arm(22, 40) },
+  // sat on a kerb, forearms over the knees
+  rest: { lead: arm(22, 64), rear: arm(22, 64) },
+  // a deep bow from the waist, hands down the thighs
+  "deep-bow": { lead: arm(4, 4), rear: arm(4, 4), lean: 0.6 },
 };
 
 /**
@@ -260,6 +296,11 @@ export const PROPS: Record<string, string> = {
   paper: "a sheet of paper with a signature line",
   page: "an old page of instructions with a bell drawn at its head",
   letter: "a love letter: a sealed envelope with a heart on it",
+  folded: "a sheet folded in three, held up with its writing to the reader",
+  cap: "a work cap, held by its peak when it is not on the head",
+  bag: "a shopping bag hanging from the hand by its handles",
+  onigiri: "a rice ball in its strip of seaweed",
+  tea: "a cup of tea, steam rising off it",
 };
 
 /**
@@ -273,7 +314,7 @@ export const MOVES: Record<string, string> = {
   "enter-r": "walks in from off the right edge to its mark",
   "exit-l": "(turn) turns and walks off the left edge",
   "exit-r": "(turn) turns and walks off the right edge",
-  run: "the walk in, the walk off, the advance or the retreat is a run",
+  run: "the walk in, the walk off, the advance or the retreat is a run; on its own, a run on the spot (leaning, striding, arms pumping)",
   lunge: "(turn) winds back, then drives forward the way it faces, and holds",
   recoil: "(turn) snaps back from what it faces, chin up, and half recovers",
   stagger: "(turn) is knocked back a step and sways before it stands",
@@ -290,6 +331,7 @@ export const MOVES: Record<string, string> = {
   flee: "runs away from the lens, into the room, back to us and getting smaller",
   approach: "comes from the back of the room toward the lens, growing",
   away: "stands with its back to the lens",
+  walk: "walks on the spot the way it faces, legs and arms going: a tracking shot, or a panel of someone walking",
 };
 
 /** Moves that wait for the shot's turn unless given a time. */
@@ -317,6 +359,19 @@ export const SUBJECT_FLAGS = [
   "@l",
   "@c",
   "@r",
+  // postures (engine/body.ts): sat on a kerb, sat on the floor against a wall, sat on a seat, up on the knees, sat back on the heels
+  "kerb",
+  "floor",
+  "seat",
+  "kneeling",
+  "seiza",
+  // views: turned well round; side on; a lens down low looking up, or up high looking down
+  "three-quarter",
+  "profile",
+  "low",
+  "high",
+  // the body seen from behind, the face turned back over the shoulder to the lens
+  "look-back",
 ];
 
 export const LOCATIONS: Record<string, string> = {

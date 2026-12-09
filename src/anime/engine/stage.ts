@@ -1,7 +1,8 @@
 import { type Act, actAt, sinceChange, turnTime } from "./acting";
 import { type Camera, cameraAt, EYE_OVER_HORIZON, focusOf, type Placement, placeSubjects, W } from "./layout";
 import { mouthAt } from "./parse";
-import { type Build, skeleton } from "./rig";
+import { REACH } from "./body";
+import { type Build, type Skeleton, skeleton } from "./rig";
 import type { Shot, Subject } from "./types";
 import { clamp, easeOutBack, easeOutCubic, easeOutExpo, fxTime, lerp, noise, smooth, TAU } from "./util";
 import { type ArmPose, MOVES_ON_TURN, type PoseSpec, PROPS } from "./vocab";
@@ -39,6 +40,8 @@ type Motion = {
   /** 1 as placed, -1 turned round, between while turning */
   flip: number;
   stride: number | null;
+  /** a walk or a run, while the legs are going */
+  gait: "walk" | "run" | null;
   hidden: boolean;
   away: boolean;
   /** has turned round since the shot began */
@@ -81,6 +84,7 @@ const turnFlip = (p: number) => {
 const walk = (m: Motion, travelled: number, d: Doing, bob = 1) => {
   const stride = (travelled / (d.u * (d.fast ? 6.4 : 4.2))) * TAU;
   m.stride = stride;
+  m.gait = d.fast ? "run" : "walk";
   m.dy -= Math.abs(Math.sin(stride)) * d.u * (d.fast ? 0.2 : 0.09) * bob;
   m.lean += d.fast ? 0.13 : 0.035;
 };
@@ -138,11 +142,26 @@ const inDepth = (coming: boolean) => (m: Motion, d: Doing) => {
   if (d.s >= 0 && p < 1) {
     const stride = d.s * TAU * (d.fast || !coming ? 2.6 : 1.5);
     m.stride = stride;
+    m.gait = d.fast || !coming ? "run" : "walk";
     m.dy -= Math.abs(Math.sin(stride)) * d.u * 0.14;
   }
 };
 
+const TRAVELS = new Set(["enter-l", "enter-r", "exit-l", "exit-r", "advance", "back", "flee", "approach"]);
+
+/** A walk or a run on the spot: the legs and arms go, the figure stays on its mark (the camera is moving with it). */
+const onTheSpot = (kind: "walk" | "run") => (m: Motion, d: Doing) => {
+  if ((d.place.subject.moves ?? []).some((move) => TRAVELS.has(move.verb)) || (kind === "walk" && d.fast)) {
+    return;
+  }
+  // a stride a second walking, nearly two running; held still for a panel it is a key pose (rig.ts stillStride)
+  m.stride = Math.max(0, d.t) * TAU * (kind === "run" ? 1.7 : 1.0) + 0.6;
+  m.gait = kind;
+};
+
 const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
+  walk: onTheSpot("walk"),
+  run: onTheSpot("run"),
   "enter-l": enter(-1),
   "enter-r": enter(1),
   "exit-l": exit(-1),
@@ -264,7 +283,10 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
 const startOf = (shot: Shot, verb: string, at: number | undefined) => at ?? (MOVES_ON_TURN.has(verb) ? turnTime(shot) : 0);
 
 const motionAt = (shot: Shot, place: Placement, t: number): Motion => {
-  const m: Motion = { dx: 0, dy: 0, lean: 0, tilt: 0, grow: 1, depth: 1, flip: 1, stride: null, hidden: false, away: false, turned: false, began: 0 };
+  const m: Motion = { dx: 0, dy: 0, lean: 0, tilt: 0, grow: 1, depth: 1, flip: 1, stride: null, gait: null, hidden: false, away: false, turned: false, began: 0 };
+  if (place.subject.flags.includes("look-back")) {
+    m.away = true;
+  }
   const moves = place.subject.moves ?? [];
   const fast = moves.some((move) => move.verb === "run");
   for (const move of moves) {
@@ -315,6 +337,10 @@ const swing = (armPose: ArmPose, upper: number, lower = 0): ArmPose => ({
 /** Arms that are doing nothing else swing with a walk, and the leading one talks. */
 const liveArms = (shot: Shot, place: Placement, act: Act, m: Motion, t: number): Act => {
   let { pose, poseName } = act;
+  if (poseName in REACH) {
+    // a hand placed on something (a cheek, a wheel, a face) stays there through the line
+    return act;
+  }
   const idle = (armPose: ArmPose) => armPose.upper < AT_REST && Math.abs(armPose.lower) < AT_REST;
   if (m.stride !== null && idle(pose.lead) && idle(pose.rear)) {
     const beat = Math.sin(m.stride) * 0.3;
@@ -350,6 +376,8 @@ const stageOne = (shot: Shot, place: Placement, t: number): Staged => {
     turn: m.flip < 0 ? -place.turn : place.turn,
     squash: Math.abs(m.flip),
     ...(m.stride === null ? {} : { stride: m.stride }),
+    ...(m.gait === null ? {} : { gait: m.gait }),
+    gesture: act.poseName,
     pose,
     act: { ...act, spec, pose },
     vx: 0,
@@ -372,13 +400,37 @@ const baseOf = (shot: Shot) => {
 
 const STEP = 1 / 12;
 
-/** Everyone in the shot as they are `localT` seconds into it, in the order `placeSubjects` gives. */
-export const stageAt = (shot: Shot, localT: number): Staged[] =>
-  baseOf(shot).map((place) => {
-    const now = stageOne(shot, place, localT);
-    const before = stageOne(shot, place, Math.max(0, localT - STEP));
-    return { ...now, vx: before.hidden || now.hidden ? 0 : (now.x - before.x) / STEP };
+/** How far apart two faces are when one holds the other's: a forearm and a hand, in head radii. */
+const CRADLE_GAP = 3.1;
+
+/**
+ * Hands that hold another's face (`cradle`) need that face: the holder is told
+ * where it is, and the two are brought to arm's length, the holder stepping in.
+ */
+const reachOthers = (staged: Staged[]): Staged[] =>
+  staged.map((s) => {
+    if (s.hidden || s.gesture !== "cradle") {
+      return s;
+    }
+    const others = staged.filter((o) => o !== s && !o.hidden && !o.subject.flags.includes("fg"));
+    const other = others.sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0];
+    if (!other) {
+      return s;
+    }
+    const dir = other.x >= s.x ? 1 : -1;
+    const x = other.x - dir * CRADLE_GAP * s.u;
+    const turn = dir * Math.max(0.6, Math.abs(s.turn));
+    return { ...s, x, turn, other: { x: (other.x - x) * dir / s.u, y: (other.y - s.y) / s.u } };
   });
+
+/** Everyone in the shot as they are `localT` seconds into it, in the order `placeSubjects` gives. */
+export const stageAt = (shot: Shot, localT: number): Staged[] => {
+  const before = reachOthers(baseOf(shot).map((place) => stageOne(shot, place, Math.max(0, localT - STEP))));
+  return reachOthers(baseOf(shot).map((place) => stageOne(shot, place, localT))).map((now, i) => {
+    const then = before[i] ?? now;
+    return { ...now, vx: then.hidden || now.hidden ? 0 : (now.x - then.x) / STEP };
+  });
+};
 
 /**
  * Where a caption should think each figure is: where the figure has got to by
@@ -419,26 +471,53 @@ export type PropAt = {
   holder: Staged;
   /** where that hand is, px: a thumb is drawn over the edge there */
   grip?: { x: number; y: number };
+  /** both hands, when two hold it (a cup): fingers are drawn round it there */
+  grips?: { x: number; y: number }[];
 };
 
 type Point = { x: number; y: number };
 
 /** Where something held in the leading hand is: beyond the fist when the arm hangs, standing out of it otherwise. */
-const handPoint = (p: Staged, build: Build): Point & { grip: Point } => {
-  const sk = skeleton({ ...p, turn: 1 }, build);
+const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Point & { grip: Point; angle?: number; grips?: Point[] } => {
+  const sk: Skeleton = skeleton({ ...p, turn: 1 }, build, { turn: p.turn, back: p.away, modelled });
   const arm = sk.right;
   const facing = (p.turn < 0 ? -1 : 1) * (p.squash ?? 1);
+  const c = Math.cos(sk.lean);
+  const s = Math.sin(sk.lean);
+  const at = (hx: number, hy: number): Point => ({ x: p.x + facing * p.u * (hx * c - hy * s), y: p.y + sk.drop * p.u + p.u * (hx * s + hy * c) });
   const fore = Math.atan2(arm.hand.y - arm.elbow.y, arm.hand.x - arm.elbow.x);
+  // the middle of the palm, along the forearm past the wrist
+  const palm = (a: typeof arm, k: number): Point => {
+    const f = Math.atan2(a.hand.y - a.elbow.y, a.hand.x - a.elbow.x);
+    return { x: a.hand.x + Math.cos(f) * k, y: a.hand.y + Math.sin(f) * k };
+  };
+  const grip = at(arm.hand.x, arm.hand.y);
+  if (kind === "bag" || kind === "cap") {
+    // it hangs from the fist by its handles, or by the peak
+    const h = palm(arm, 0.5);
+    return { ...at(h.x, h.y), grip, angle: 0 };
+  }
+  if (kind === "onigiri") {
+    const h = palm(arm, 0.5);
+    return { ...at(h.x, h.y), grip, angle: fore - Math.PI / 2 };
+  }
+  if (kind === "tea" && sk.body) {
+    // between the two hands, which are round it
+    const a = palm(sk.right, 0.42);
+    const b = palm(sk.left, 0.42);
+    return { ...at((a.x + b.x) / 2, (a.y + b.y) / 2 - 0.12), grip, angle: 0, grips: [at(a.x, a.y), at(b.x, b.y)] };
+  }
   const hanging = smooth(clamp((Math.sin(fore) - 0.3) / 0.6));
   // a hand at the face: what it holds hangs below it, so the hand and the face are both seen
   const atFace = smooth(clamp((1.6 - arm.hand.y) / 0.4)) * smooth(clamp((1.0 - Math.abs(arm.hand.x)) / 0.3));
   const down = Math.max(hanging, atFace);
   const px = arm.hand.x + 0.05 + lerp(0.14, 0, down);
   const py = arm.hand.y + lerp(-0.42, 0.4, down) + atFace * 0.1;
-  const c = Math.cos(sk.lean);
-  const s = Math.sin(sk.lean);
-  const at = (hx: number, hy: number): Point => ({ x: p.x + facing * p.u * (hx * c - hy * s), y: p.y + sk.drop * p.u + p.u * (hx * s + hy * c) });
-  return { ...at(px, py), grip: at(arm.hand.x, arm.hand.y) };
+  if (kind === "folded") {
+    // held up by its lower edge, the writing turned out
+    return { ...at(arm.hand.x + 0.3, arm.hand.y - 0.7), grip: at(arm.hand.x + 0.18, arm.hand.y - 0.05), angle: 0.06 };
+  }
+  return { ...at(px, py), grip };
 };
 
 const HAND_OVER = 0.14;
@@ -473,13 +552,17 @@ const buzzAt = (shot: Shot, t: number) => {
 };
 
 /** Everything held, handed over or dropped in the shot, where it is at this instant. */
-export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (id: string) => Build): PropAt[] => {
+export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (id: string) => Build, modelledOf: (id: string) => boolean = () => false): PropAt[] => {
   const out: PropAt[] = [];
   const buzz = buzzAt(shot, localT);
   for (const kind of Object.keys(PROPS)) {
     const uses = usesOf(shot, staged, kind);
-    const hand = (use: Use) => handPoint(use.who, buildOf(use.who.subject.id));
-    const tilt = (use: Use) => (use.who.turn < 0 ? -0.14 : 0.14);
+    const hand = (use: Use) => handPoint(use.who, buildOf(use.who.subject.id), kind, modelledOf(use.who.subject.id));
+    const facingOf = (use: Use) => (use.who.turn < 0 ? -1 : 1);
+    const tilt = (use: Use) => {
+      const h = hand(use);
+      return h.angle === undefined ? facingOf(use) * 0.14 : facingOf(use) * h.angle;
+    };
     const loser = uses.find((use) => use.how === "loses");
     const taker = uses.find((use) => use.how === "takes");
     for (const use of uses) {
@@ -488,7 +571,8 @@ export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (
         continue;
       }
       if (use.how === "holds" || (use.how === "loses" && localT < (taker ? taker.at : use.at))) {
-        out.push({ ...base, ...hand(use), angle: tilt(use) });
+        const h = hand(use);
+        out.push({ ...base, x: h.x, y: h.y, grip: h.grip, ...(h.grips ? { grips: h.grips } : {}), angle: tilt(use) });
       } else if (use.how === "takes" && localT >= use.at) {
         // it crosses from the hand that had it to the hand that has it
         const k = easeOutCubic((localT - use.at) / HAND_OVER);

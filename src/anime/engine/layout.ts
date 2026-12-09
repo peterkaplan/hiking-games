@@ -53,6 +53,12 @@ export type Placement = {
   squash?: number;
   /** where the legs are in a walk, in radians, while the figure is walking */
   stride?: number;
+  /** while the legs are going: a walk or a run */
+  gait?: "walk" | "run";
+  /** the gesture being made at this instant, by name, when it is not the subject's own (it picks where the hands go) */
+  gesture?: string;
+  /** another figure's face, for hands that hold it (`cradle`): in this figure's head radii from its head, x the way it faces, y down */
+  other?: { x: number; y: number };
 };
 
 type Slot = { u: number; y: number; xs: number[] };

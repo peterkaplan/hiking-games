@@ -1238,6 +1238,51 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
   browStroke(spline([[inner, y + tilt], [e.x, y - 0.065 - tilt * 0.2], [outer, y - tilt + 0.03]], false, 10), [w * 0.4, w, w * 0.7, 0]);
 };
 
+/**
+ * A swollen cheek (toothache): the near jaw pushed out in a round lump at
+ * the height of the mouth, outlined, and three short throb strokes off it.
+ */
+const drawSwelling = (ctx: Ctx2D, look: Look, nearJaw: P[], mouth: P, amount: number) => {
+  const [, my] = mouth;
+  const nearestTo = (y: number) => {
+    let best = 0;
+    for (const [i, p] of nearJaw.entries()) {
+      if (Math.abs(p[1] - y) < Math.abs((nearJaw.at(best) ?? p)[1] - y)) {
+        best = i;
+      }
+    }
+    return best;
+  };
+  const i0 = nearestTo(my - 0.5);
+  const i1 = nearestTo(my + 0.18);
+  const [a, b] = i0 < i1 ? [i0, i1] : [i1, i0];
+  const top = nearJaw.at(a) ?? [-0.8, my - 0.5];
+  const bot = nearJaw.at(b) ?? [-0.7, my + 0.2];
+  const out = top[0] < 0 ? -1 : 1;
+  const mid: P = [(top[0] + bot[0]) / 2 + out * 0.2 * amount, (top[1] + bot[1]) / 2 + 0.02];
+  const lump = spline([top, [mid[0] - out * 0.02, mid[1] - 0.16], mid, [mid[0] - out * 0.03, mid[1] + 0.14], bot], false, 8);
+  flat(ctx, [...lump, ...nearJaw.slice(a, b + 1).reverse()], look.skin);
+  brush(ctx, lump, { w: [0.008, 0.02, 0.022, 0.02, 0.008], color: look.skinLine });
+};
+
+/** The throb of a swollen cheek: three strokes standing off the near side of the face, clear of the hair and of a hand held to it. */
+const drawThrob = (ctx: Ctx2D, look: Look, amount: number) => {
+  const [, my] = faceOf(look).mouth;
+  // out past the side hair, each stroke edged in white so it reads on the hair as on the paper
+  const x0 = -1.45 - 0.08 * amount;
+  for (const [dy, reach] of [
+    [-0.28, 0.22],
+    [0, 0.3],
+    [0.28, 0.22],
+  ] as const) {
+    // a tapered pen stroke needs points along it, or both its ends close to nothing
+    const stroke = Array.from({ length: 6 }, (_, i): P => [x0 - (reach * i) / 5, my - 0.12 + dy + (dy * 0.6 * i) / 5]);
+    pen(ctx, stroke, { w: 0.11, color: "#ffffff", in: 0.1, out: 0.2 });
+    // in the line's darkest ink, so the print takes it as a line and not as a tone
+    pen(ctx, stroke, { w: 0.06, color: "#1c1418", in: 0.1, out: 0.35 });
+  }
+};
+
 const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: number) => {
   const f = faceOf(look);
   // near ear, mostly behind the side hair
@@ -1350,13 +1395,41 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, blink: boolean, sway: 
     brush(ctx, nearJaw.slice(0, Math.ceil(nearJaw.length * 0.76)), { w: [0.02, 0.018, 0.016, 0.012, 0], color: look.skinLine });
   }
 
+  if (spec.swollen) {
+    drawSwelling(ctx, look, nearJaw, f.mouth, spec.swollen);
+  }
   if (look.extras.includes("eyebags")) {
     for (const e of [f.near, f.far]) {
       pen(ctx, spline([[e.x - e.a * 0.7, e.y + e.h + 0.07], [e.x, e.y + e.h + 0.12], [e.x + e.a * 0.7, e.y + e.h + 0.07]]), { w: 0.02, color: "#7a5a96", alpha: 0.6 });
     }
   }
   const open = Math.min(1.14, spec.open) * (blink ? 0 : 1);
-  if (sheet && (spec.happyEyes || open < 0.2)) {
+  if (spec.squint) {
+    // screwed shut: each eye a hard chevron pointing at the nose
+    const lash = look.male ? look.hairLine : LASH;
+    const marks: [number, number, number, number, number][] = sheet
+      ? [sheet.far, sheet.near].map((e) => {
+          const inner = e.upper.at(0) ?? [e.cx, 0];
+          const outer = e.upper.at(-1) ?? [e.cx, 0];
+          const ys = [...e.upper, ...e.lower].map((q) => q[1]);
+          return [e.cx, (Math.min(...ys) + Math.max(...ys)) / 2 + 0.03, Math.max(0.13, e.rx * 1.25), Math.max(0.085, e.ry * 0.75), Math.sign(inner[0] - outer[0]) || 1];
+        })
+      : [
+          [f.far.x, f.far.y + f.far.h * 0.3, f.far.a, f.far.h * 0.55, -1],
+          [f.near.x, f.near.y + f.near.h * 0.3, f.near.a, f.near.h * 0.55, 1],
+        ];
+    for (const [cx, cy, w, h, inward] of marks) {
+      const chevron: P[] = [
+        [cx - inward * w, cy - h],
+        [cx + inward * w * 0.8, cy + h * 0.05],
+        [cx - inward * w, cy + h * 0.95],
+      ];
+      brush(ctx, chevron, { w: [0.022, 0.05, 0.02], color: lash });
+      // the skin creased at the outer corner
+      pen(ctx, [[cx - inward * (w + 0.06), cy - h * 0.2], [cx - inward * (w + 0.16), cy - h * 0.45]], { w: 0.016, color: look.skinLine, in: 0.2, out: 0.5 });
+      pen(ctx, [[cx - inward * (w + 0.06), cy + h * 0.5], [cx - inward * (w + 0.15), cy + h * 0.8]], { w: 0.016, color: look.skinLine, in: 0.2, out: 0.5 });
+    }
+  } else if (sheet && (spec.happyEyes || open < 0.2)) {
     drawSheetLid(ctx, look, sheet.far, Boolean(spec.happyEyes));
     drawSheetLid(ctx, look, sheet.near, Boolean(spec.happyEyes));
   } else if (sheet) {
@@ -1680,6 +1753,9 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: CharState, sway: nu
   ctx.restore();
   if (look.sides === "drills") {
     drawDrill(ctx, look, -1.3, 0.75, -1, sway);
+  }
+  if (spec.swollen) {
+    drawThrob(ctx, look, spec.swollen);
   }
   if (spec.shade && spec.shade > 0.7) {
     // a cold glint in the eye of someone scheming

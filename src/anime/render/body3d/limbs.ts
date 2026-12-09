@@ -103,7 +103,7 @@ export const armMesh = (g: Garments, a: Arm3, closed: boolean): Mesh => {
   const bend = bendOf(a.shoulder, e, h);
   // the sleeve is set in below the shoulder's line and starts inside the body, so an arm
   // brought forward turns out of the blazer instead of showing the round end of a tube
-  const inward = norm([-a.shoulder[0], 0, -a.shoulder[2]]);
+  const inward = a.inward ?? norm([-a.shoulder[0], 0, -a.shoulder[2]]);
   const s = madd(add(a.shoulder, [0, -0.1, 0]), inward, 0.06);
   const root = madd(add(s, [0, -0.06, 0]), inward, r * 1.15);
   // the mouth of the sleeve stands a little past the wrist: the hand comes out of it
@@ -207,16 +207,16 @@ const hemShadow = (m: Mesh, g: Garments, path: V3[], radii: number[], sides: num
 };
 
 const foot = (m: Mesh, leg: Leg3, paint: Paint, k: number) => {
-  const floor = leg.ankle[1] - 0.46;
-  const fwd: V3 = [leg.foot[0], 0, leg.foot[2]];
-  const at = (d: number, y: number): V3 => {
-    const p = madd(leg.ankle, fwd, d * k);
-    return [p[0], floor + y * k, p[2]];
-  };
+  // the sole lies along the foot's own direction: flat on the floor, up on the toes in a run, laid back along the floor in a kneel
+  const level = Math.abs(leg.foot[1]) < 0.03;
+  const fwd: V3 = level ? norm([leg.foot[0], 0, leg.foot[2]]) : norm(leg.foot);
+  const across = norm(cross(fwd, [0, 1, 0]));
+  const up: V3 = level ? [0, 1, 0] : norm(cross(across, fwd));
+  const at = (d: number, y: number): V3 => madd(madd(leg.ankle, fwd, d * k), up, y * k - 0.46);
   tubeAlong(m, [at(-0.26, 0.17), at(0.05, 0.25), at(0.42, 0.17), at(0.7, 0.12)], [0.2 * k, 0.235 * k, 0.22 * k, 0.13 * k], paint, {
     sides: 14,
     aspect: 0.72,
-    up: [0, 1, 0],
+    up,
     capStart: 0.12 * k,
     capEnd: 0.11 * k,
   });
@@ -226,6 +226,11 @@ const foot = (m: Mesh, leg: Leg3, paint: Paint, k: number) => {
 export const legMesh = (g: Garments, legs: Leg3[]): Mesh => {
   const m = newMesh();
   const k = g.male ? 1.12 : 1;
+  // the hem's shadow is laid at the height the hem hangs standing: a stride or a knee drawn up moves the hem, not the shadow
+  const hanging = legs.every((leg) => {
+    const t = sub(leg.knee, leg.hip);
+    return -t[1] / Math.max(1e-6, len(t)) > Math.cos(0.3);
+  });
   for (const leg of legs) {
     const i = leg.side < 0 ? 0 : 1;
     const top = add(leg.hip, [0, 0.35, 0]);
@@ -256,7 +261,9 @@ export const legMesh = (g: Garments, legs: Leg3[]): Mesh => {
       ]);
       const radii = ts.map(r);
       tubeAlong(m, path, radii, g.leg.skin[i] as Paint, { sides: 16 });
-      hemShadow(m, g, path, radii, 16);
+      if (hanging) {
+        hemShadow(m, g, path, radii, 16);
+      }
       const sock = g.leg.sock?.[i];
       if (sock) {
         // the sock runs from the shoe to below the knee, over the calf

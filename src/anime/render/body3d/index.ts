@@ -1,12 +1,14 @@
 import { BufferAttribute, type BufferGeometry, Matrix4 } from "three";
-import type { Skeleton } from "../../engine/rig";
+import { type Body, PITCH_PIVOT, pitched, perspAt, restOf, type Seat, toView, type View } from "../../engine/body";
+import type { Build, Skeleton } from "../../engine/rig";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
-import { cardGeometry, geometryOf, type Part, printParts } from "./gl";
+import { type Card, cardGeometry, geometryOf, type Part, printParts } from "./gl";
 import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
-import { sub, type V3, yawed } from "./math";
-import { type Garments, garmentsFor, MODELLED } from "./outfit";
-import { poseOf } from "./pose";
+import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3, yawed } from "./math";
+import { clothPaint, type Garments, garmentsFor, ID, MODELLED } from "./outfit";
+import { type Mesh, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
+import { type Pose3, poseOf } from "./pose";
 
 /**
  * The modelled body (the default; `BODY=2d` draws the old one): a 3D body and clothes posed from the rig and
@@ -28,6 +30,8 @@ export type Body3dOpts = {
   hands: { side: number; paint: (ctx: CanvasRenderingContext2D) => void }[];
   /** where the drawn head wants its neck; null when the head draws its own */
   neck: NeckRig | null;
+  /** where the body is drawn against the head (character.ts's bodyShift), in the rig's units */
+  shift?: [number, number];
 };
 
 /** How far round its hand point a drawn hand may reach, in head radii. */
@@ -46,7 +50,14 @@ const KEEP = 48;
 const keyOf = (look: Look) =>
   [styleNow(), look.outfit, look.male, look.cloth, look.clothShade, look.trim, look.skin, look.skinShade, look.skinLine].join("|");
 
-export const modelled = (look: Look) => MODELLED.has(look.outfit);
+/** Outfits modelled beyond MODELLED in this render (the page renderer adds every garmented outfit). */
+const alsoModelled = new Set<Look["outfit"]>();
+export const modelAlso = (outfits: readonly Look["outfit"][]) => {
+  for (const o of outfits) {
+    alsoModelled.add(o);
+  }
+};
+export const modelled = (look: Look) => MODELLED.has(look.outfit) || alsoModelled.has(look.outfit);
 
 const keptFor = (look: Look, sk: Skeleton): Kept => {
   const key = keyOf(look);
@@ -113,6 +124,307 @@ const swingSkirt = (k: Kept, sway: number, yaw: number, thighs: [V3, V3, number]
   geo.computeBoundingBox();
 };
 
+// ---------------------------------------------------------------- a posed body
+
+/** Body space as the lens sees it: turned, put back to front, tipped about the hips. */
+const viewMatrix = (v: View) => {
+  const m = new Matrix4();
+  if (v.pitch !== 0) {
+    m.multiply(new Matrix4().makeTranslation(0, -PITCH_PIVOT, 0));
+    m.multiply(new Matrix4().makeRotationX(v.pitch));
+    m.multiply(new Matrix4().makeTranslation(0, PITCH_PIVOT, 0));
+  }
+  if (v.back) {
+    m.multiply(new Matrix4().makeScale(1, 1, -1));
+  }
+  return m.multiply(new Matrix4().makeRotationY(v.yaw));
+};
+
+/** The turn that takes a thigh hanging straight down to where the posed one points. */
+const thighTurn = (from: V3, to: V3) => {
+  const a = norm(from);
+  const b = norm(to);
+  const axis = cross(a, b);
+  const s = len(axis);
+  const angle = Math.atan2(s, dot(a, b));
+  return (v: V3): V3 => (s < 1e-6 ? v : rotateAbout(v, mul(axis, 1 / s), angle));
+};
+
+/**
+ * Carry a point of the standing body to the posed one: the chest turns about
+ * the waist, the pelvis about the hips, and below the hips the cloth goes
+ * with the thigh on its side (a skirt over a lap, the seat of the trousers).
+ */
+const skinner = (body: Body, b: Build, drape = false) => {
+  const rest = restOf(b);
+  const waist = add(body.hips, pitched(sub(rest.waist, rest.hips), body.pelvis));
+  const floor = -b.floorY + 0.06;
+  const thighs = body.legs.map((leg) => {
+    const hip0 = rest.hip(leg.side);
+    const knee0: V3 = [hip0[0], -((b.hipY + b.floorY) / 2 - 0.2), 0];
+    const thigh = sub(leg.mid, leg.root);
+    return { hip0, hip: leg.root, knee: leg.mid, axis: norm(thigh), long: len(thigh), turn: thighTurn(sub(knee0, hip0), thigh) };
+  });
+  const low = rest.hips[1];
+  /**
+   * Cloth below the hips on a seated body: carried down the thigh to the
+   * knee, taken in close to it, and past the knee let fall straight to the
+   * floor, the way a skirt lies over a lap and hangs from the knees.
+   */
+  const fall = (p: V3, th: (typeof thighs)[number]): V3 => {
+    const rel = sub(p, th.hip0);
+    const along = Math.max(0, -rel[1]);
+    const round = mul(th.turn([rel[0], 0, rel[2]]), 0.78);
+    if (along <= th.long) {
+      return add(add(th.hip, mul(th.axis, along)), round);
+    }
+    const hang = add(add(th.knee, round), [0, -(along - th.long), 0]);
+    return [hang[0], Math.max(floor, hang[1]), hang[2]];
+  };
+  // the cloth of the seat is pressed flat on what it sits on
+  const sitOn = body.seat ? body.seat.y + 0.04 : Number.NEGATIVE_INFINITY;
+  return (p: V3): V3 => {
+    const pel = add(body.hips, pitched(sub(p, rest.hips), body.pelvis));
+    const ch = add(waist, pitched(sub(p, rest.waist), body.chest));
+    let q = mix(pel, ch, smoothstep(-b.waistY - 0.9, -b.waistY + 0.9, p[1]));
+    // what is in front goes with the thighs; the seat behind stays with the pelvis and is pressed flat on the seat
+    // sat, or bent far forward at the hips (a bow): below the hips the cloth goes with the thighs, not the pelvis
+    const legsLead = body.sat > 0 ? 1 : smoothstep(0.35, 0.7, body.pelvis);
+    const behind = drape ? 1 : smoothstep(rest.hips[2] - 0.8, rest.hips[2] - 0.1, p[2]);
+    const t = legsLead > 0 ? smoothstep(low + 0.1, low - 1.0, p[1]) * behind * legsLead : 0;
+    if (t > 0) {
+      const [l, r] = thighs.map((th) => (drape ? fall(p, th) : add(th.hip, th.turn(sub(p, th.hip0)))));
+      q = mix(q, mix(l as V3, r as V3, smoothstep(-0.35, 0.35, p[0])), t);
+    }
+    if (body.sat > 0 && q[1] < sitOn && q[2] < (body.seat?.front ?? 0)) {
+      q = [q[0], sitOn, q[2]];
+    }
+    return body.sat > 0 && q[1] < floor ? [q[0], floor, q[2]] : q;
+  };
+};
+
+const skinned = (mesh: Mesh, skin: (p: V3) => V3): Mesh => {
+  const pos = new Array<number>(mesh.pos.length);
+  for (let v = 0; v < mesh.pos.length; v += 3) {
+    const q = skin([mesh.pos[v] ?? 0, mesh.pos[v + 1] ?? 0, mesh.pos[v + 2] ?? 0]);
+    pos[v] = q[0];
+    pos[v + 1] = q[1];
+    pos[v + 2] = q[2];
+  }
+  return { ...mesh, pos };
+};
+
+/** The skirt on a posed body: swung, carried with the pelvis and the thighs, and pushed off the legs. */
+const poseSkirt = (k: Kept, sway: number, skin: (p: V3) => V3, legs: Pose3["legs"], sat: boolean) => {
+  const geo = k.skirt;
+  const rest = k.rest;
+  const swing = k.garments.skirt?.swing;
+  if (!(geo && rest && swing)) {
+    return;
+  }
+  const attr = geo.getAttribute("position") as BufferAttribute;
+  const out = attr.array as Float32Array;
+  const thighs = legs.map((leg) => [leg.hip, leg.knee, 0.6] as const);
+  const inside = (p: V3) =>
+    thighs.some(([a, b2, r]) => {
+      const ab = sub(b2, a);
+      const t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / Math.max(1e-6, dot(ab, ab))));
+      return len(sub(p, madd(a, ab, t))) < r;
+    });
+  const mid = mix(legs[0].hip, legs[1].hip, 0.5);
+  // a knee drawn up (a run's drive): letting the cloth out sideways never clears a thigh that runs forward
+  const raised = thighs.filter(([a, b2]) => {
+    const t = sub(b2, a);
+    return -t[1] / Math.max(1e-6, len(t)) < Math.cos(0.75);
+  });
+  for (let v = 0; v < swing.length; v += 1) {
+    const s = swing[v] ?? 0;
+    let p = skin([(rest[v * 3] ?? 0) + sway * s ** 1.6, rest[v * 3 + 1] ?? 0, rest[v * 3 + 2] ?? 0]);
+    if (!sat) {
+      if (s > 0.15) {
+        // a striding skirt stays one tube: let out straight from the middle until it clears both legs
+        const out = norm([p[0] - mid[0], 0, p[2] - mid[2]]);
+        for (let i = 0; i < 40 && inside(p); i += 1) {
+          p = madd(p, out, 0.05);
+        }
+      }
+      // ...and what a drawn-up thigh still runs through rides up over the top of it
+      for (const [a, b2, r] of raised) {
+        const ab = sub(b2, a);
+        const t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / Math.max(1e-6, dot(ab, ab))));
+        const c = madd(a, ab, t);
+        const off = sub(p, c);
+        if (len(off) < r) {
+          p = madd(c, norm(add(off, [0, r, 0])), r * 1.04);
+        }
+      }
+    } else if (s > 0.15) {
+      for (const [a, b2, r] of thighs) {
+        const ab = sub(b2, a);
+        const t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / Math.max(1e-6, dot(ab, ab))));
+        const c = madd(a, ab, t);
+        const d = len(sub(p, c));
+        if (d < r && d > 1e-6) {
+          p = madd(c, sub(p, c), r / d);
+        }
+      }
+    }
+    out[v * 3] = p[0];
+    out[v * 3 + 1] = p[1];
+    out[v * 3 + 2] = p[2];
+  }
+  attr.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeVertexNormals();
+};
+
+/** A box from eight corners (bit 0 x, bit 1 y, bit 2 z), each face wound to face out. */
+const block = (m: Mesh, c: V3[], paint: Paint) => {
+  const centre = mul(c.reduce((acc, p) => add(acc, p), [0, 0, 0] as V3), 1 / c.length);
+  const faces = [
+    [0, 1, 3, 2],
+    [4, 5, 7, 6],
+    [0, 1, 5, 4],
+    [2, 3, 7, 6],
+    [0, 2, 6, 4],
+    [1, 3, 7, 5],
+  ];
+  for (const f of faces) {
+    const pts = f.map((i) => c[i] as V3);
+    const [a, b2, d] = pts as [V3, V3, V3];
+    const n = cross(sub(b2, a), sub(d, a));
+    const mean = mul(pts.reduce((acc, p) => add(acc, p), [0, 0, 0] as V3), 0.25);
+    polygon(m, pts, paint, dot(n, sub(mean, centre)) < 0);
+  }
+};
+
+const boxCorners = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, lean = 0): V3[] =>
+  [0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => {
+    const y = i % 4 >= 2 ? y1 : y0;
+    return [i % 2 === 1 ? x1 : x0, y, (i >= 4 ? z1 : z0) - lean * (y - y0)];
+  });
+
+/** What a sat figure sits on: a kerbstone running out either side, or a car seat with its back. */
+const seatMesh = (seat: Seat, b: Build): Mesh => {
+  const m = newMesh();
+  const floor = -b.floorY;
+  if (seat.kind === "kerb") {
+    const stone = clothPaint("#c8c8c8", ID.seat);
+    block(m, boxCorners(-4.2, 4.2, floor, seat.y, seat.back, seat.front), stone);
+    return m;
+  }
+  const cloth = clothPaint("#5a5a66", ID.seat);
+  block(m, boxCorners(-1.9, 1.9, seat.y - 1.1, seat.y, seat.back, seat.front), cloth);
+  // the back, leant back a little behind the shoulders
+  block(m, boxCorners(-1.8, 1.8, seat.y - 0.2, seat.y + 6.2, seat.back - 0.9, seat.back, 0.16), cloth);
+  return m;
+};
+
+/** A steering wheel: the rim, two spokes, the boss, and the column going away into the dash. */
+const wheelMesh = (w: NonNullable<Body["wheel"]>): Mesh => {
+  const m = newMesh();
+  const rim = clothPaint("#3a3a44", ID.wheel);
+  const boss = clothPaint("#4a4a56", ID.hub);
+  const across = norm(cross(w.up, w.normal));
+  const ring: V3[] = [];
+  for (let i = 0; i <= 40; i += 1) {
+    const a = (i / 40) * Math.PI * 2;
+    ring.push(madd(madd(w.centre, across, Math.cos(a) * w.r), w.up, Math.sin(a) * w.r));
+  }
+  tubeAlong(m, ring, ring.map(() => 0.13), rim, { sides: 10 });
+  for (const a of [Math.PI * 1.15, Math.PI * 1.85, Math.PI * 1.5]) {
+    const end = madd(madd(w.centre, across, Math.cos(a) * w.r * 0.94), w.up, Math.sin(a) * w.r * 0.94);
+    tubeAlong(m, [w.centre, end], [0.1, 0.08], boss, { sides: 8, aspect: 0.5, up: w.normal });
+  }
+  tubeAlong(m, [madd(w.centre, w.normal, 0.05), madd(w.centre, w.normal, -0.22)], [0.42, 0.38], boss, { sides: 16, capStart: 0.08 });
+  const column = madd(madd(w.centre, w.normal, -2.4), w.up, -0.6);
+  tubeAlong(m, [madd(w.centre, w.normal, -0.2), column], [0.22, 0.26], boss, { sides: 12 });
+  return m;
+};
+
+/**
+ * Draw a body posed in depth (engine/body.ts): seated, kneeling, bowed,
+ * striding, a hand at the cheek. The torso is carried to the pose point by
+ * point; the limbs are built where they are; the drawn head has been moved to
+ * the top of the posed neck, so the neck is carried there with it.
+ */
+const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: Body3dOpts, pose: Pose3, body: Body, view: View): (() => void) => {
+  const k = keptFor(look, sk);
+  const g = k.garments;
+  const toLens = viewMatrix(view);
+  const skin = skinner(body, sk.build);
+  poseSkirt(k, o.sway, skinner(body, sk.build, true), pose.legs, body.sat > 0);
+  const [left, right] = pose.arms;
+  const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
+  const torso = geometryOf(skinned(g.torso, skin));
+  const fresh = [torso, geometryOf(legMesh(g, pose.legs)), geometryOf(armMesh(g, left, !holds(-1))), geometryOf(armMesh(g, right, !holds(1)))];
+  const [, legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry, BufferGeometry];
+  const arms = o.armsOnly;
+  const parts: Part[] = [];
+  const [bx, by] = o.shift ?? [0, 0];
+  if (o.neck && !view.back) {
+    // the neck goes where the drawn head went: to the top of the posed neck, turned with it
+    const n = toView(body.neck, [0, 0, 0], view);
+    const head = sk.head;
+    const neck = geometryOf(neckMesh(g, o.neck));
+    fresh.push(neck);
+    const matrix = new Matrix4()
+      .makeTranslation(head.x - bx, -(head.y - by), n[2])
+      .multiply(new Matrix4().makeRotationZ(-head.roll))
+      .multiply(new Matrix4().makeScale(head.k, head.k, head.k))
+      .multiply(new Matrix4().makeTranslation(bx, 1.2 - by, 0));
+    parts.push({ geo: neck, matrix, late: false });
+  }
+  parts.push(
+    { geo: torso, matrix: toLens, late: false },
+    ...(k.skirt ? [{ geo: k.skirt, matrix: toLens, late: false }] : []),
+    { geo: legs, matrix: toLens, late: false },
+    { geo: armL, matrix: toLens, late: arms || left.late },
+    { geo: armR, matrix: toLens, late: arms || right.late }
+  );
+  if (body.seat && (body.seat.kind === "kerb" || body.seat.kind === "car")) {
+    const seat = geometryOf(seatMesh(body.seat, sk.build));
+    fresh.push(seat);
+    parts.push({ geo: seat, matrix: toLens, late: false });
+  }
+  if (body.wheel) {
+    const wheel = geometryOf(wheelMesh(body.wheel));
+    fresh.push(wheel);
+    parts.push({ geo: wheel, matrix: toLens, late: false });
+  }
+  const persp = view.persp;
+  for (const hand of o.hands) {
+    const arm = hand.side < 0 ? left : right;
+    const at = toView(arm.hand, [0, 0, 0], view);
+    // the drawn hand is painted at the rig's hand point, which the lens has already drawn bigger or smaller
+    const kk = perspAt(at[2], view);
+    const w = 1 / kk;
+    const card: Card = { paint: hand.paint, x: at[0] * kk, y: -at[1] * kk, z: at[2] + 0.02, reach: HAND_REACH, at: [at[0] * kk * w, at[1] * kk * w], scale: w };
+    const geo = cardGeometry(card);
+    fresh.push(geo);
+    parts.push({ geo, matrix: new Matrix4(), late: arms || arm.late, card });
+  }
+  const done = () => {
+    for (const geo of fresh) {
+      geo.dispose();
+    }
+  };
+  if (arms) {
+    printParts(ctx, parts, "late", persp);
+    done();
+    return () => undefined;
+  }
+  printParts(ctx, parts, "body", persp);
+  if (!(left.late || right.late)) {
+    done();
+    return () => undefined;
+  }
+  return () => {
+    printParts(ctx, parts, "late", persp);
+    done();
+  };
+};
+
 /**
  * Draw the body below the neck. Returns what has to be drawn after the head:
  * arms up by the face or thrown above it.
@@ -121,6 +433,9 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   const k = keptFor(look, sk);
   const g = k.garments;
   const pose = poseOf(sk, { turn: o.turn, back: o.back, pose: o.pose, male: look.male, sway: o.sway });
+  if (pose.posed) {
+    return drawPosed(ctx, look, sk, o, pose, pose.posed.body, pose.posed.view);
+  }
   const root = o.back ? new Matrix4().makeScale(1, 1, -1) : new Matrix4();
   const body = root.clone().multiply(new Matrix4().makeRotationY(pose.yaw));
   swingSkirt(

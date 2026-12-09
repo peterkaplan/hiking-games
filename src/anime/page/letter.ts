@@ -35,6 +35,8 @@ export type PanelLetters = {
   lastSeen: Record<string, Side>;
   /** a small panel set into a bigger one: no letter of another panel may cover it */
   inset: boolean;
+  /** hands and the things they hold: kept clear of words as faces are */
+  keep?: Face[];
 };
 
 type Ellipse = { kind: "ellipse"; cx: number; cy: number; a: number; b: number };
@@ -756,7 +758,7 @@ const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters) => {
  */
 export const placeLetters = (ctx: Ctx2D, panels: PanelLetters[], warn: (m: string) => void): Placed[] => {
   const placed: Placed[] = [];
-  const faces = panels.flatMap((p) => p.speakers.map((s) => s.face));
+  const faces = panels.flatMap((p) => [...p.speakers.map((s) => s.face), ...(p.keep ?? [])]);
   const obstacles: Obstacles = { faces, placed, panels };
   // words first, in reading order; sound words after, in what room is left
   for (const panel of panels) {

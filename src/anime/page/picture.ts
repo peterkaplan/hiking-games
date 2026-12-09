@@ -5,6 +5,8 @@ import type { Episode, Shot } from "../engine/types";
 import { hash, TAU } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { drawBackground, drawCrowd, resetSetSpan, setSetSpan } from "../render/backgrounds";
+import { bodyMode } from "../render/body-mode";
+import { modelled } from "../render/body3d/index";
 import { drawCast } from "../render/final";
 import { LOOK_TABLE } from "../render/looks";
 import { type Mood, treatPlate } from "../render/style";
@@ -96,6 +98,19 @@ const facesOf = (plan: Plan, s: number) =>
  * in ink and sheets with a white gap round each figure, then sparkles. No
  * captions, no banner: the lettering is the page's job.
  */
+/** A still never catches anyone mid-blink (head.ts): the moment is nudged, by a fraction of a second, until every eye is open. */
+const openEyed = (time: number, staged: Staged[]) => {
+  for (let d = 0; d < 0.4; d += 0.02) {
+    const at = time + d;
+    // the cast is drawn on the video's frames, twelve a second (final.ts)
+    const frame = Math.floor(at * 12) / 12;
+    if (staged.every((s) => (frame + hash(s.subject.id) * 3) % 3.4 <= 3.26)) {
+      return at;
+    }
+  }
+  return time;
+};
+
 const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: number, fade: boolean) => {
   const ctx = canvas.getContext("2d");
   if (!ctx) {
@@ -103,7 +118,7 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
   }
   const { shot, view, t, staged } = plan;
   const s = canvas.width / view.w;
-  const time = shot.start + t;
+  const time = openEyed(shot.start + t, staged);
   const world = () => ctx.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -167,6 +182,10 @@ const RED = "#d8433b";
 const SANS = '"Nunito", system-ui, sans-serif';
 
 const buildOf = (episode: Episode, id: string) => (LOOK_TABLE[episode.cast[id]?.look ?? ""]?.male ? MALE : FEMALE);
+const modelledOf = (episode: Episode, id: string) => {
+  const look = LOOK_TABLE[episode.cast[id]?.look ?? ""];
+  return bodyMode() === "3d" && look !== undefined && modelled(look);
+};
 
 /** A face blocked in: the egg, the eye line, the brows and mouth of the expression. */
 const roughFace = (ctx: Ctx2D, staged: Staged, unit: number) => {
@@ -364,7 +383,7 @@ const drawRough = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
   for (const place of order) {
     roughFigure(ctx, episode, place, px);
   }
-  const held = propsAt(shot, plan.t, staged, (id) => buildOf(episode, id));
+  const held = propsAt(shot, plan.t, staged, (id) => buildOf(episode, id), (id) => modelledOf(episode, id));
   for (const prop of held) {
     roughProp(ctx, prop, px);
   }

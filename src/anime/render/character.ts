@@ -5,7 +5,9 @@ import { drawEmotes, drawHeadBack, drawHeadFront, EYE_LINE, FACE_SCALE, neckOf }
 import { designOf, drawPortraitBack, drawPortraitFront } from "./portrait";
 import type { CharState, Look } from "./looks";
 import type { NeckRig } from "./body3d/limbs";
-import { bodyDrawsNeck, drawBody } from "./figure";
+import { bodyMode } from "./body-mode";
+import { modelled } from "./body3d/index";
+import { drawBody } from "./figure";
 import { ink, vGrad } from "./pen";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -194,7 +196,10 @@ export const drawCharacter = (
   state: CharState
 ) => {
   const facing = place.turn < 0 ? -1 : 1;
-  const sk = skeleton({ ...place, turn: 1 }, look.male ? MALE : FEMALE);
+  const solid = bodyMode() === "3d";
+  const sk = skeleton({ ...place, turn: 1 }, look.male ? MALE : FEMALE, { turn: place.turn, back: Boolean(state.back), modelled: solid && modelled(look) });
+  // looking back over the shoulder: the body is seen from behind, the face turned back to the lens
+  const lookBack = Boolean(state.back) && place.subject.flags.includes("look-back");
   // hair and skirts drift, and swing through after every move before settling
   const kick = state.kick ?? 9;
   // ...and trail behind a body that is walking
@@ -206,8 +211,21 @@ export const drawCharacter = (
   // a modelled body brings the neck, set where the drawn head would have put it (in the body's own frame);
   // seen from behind, the drawn head's own neck sits under its hair as before
   const design = designOf(look);
-  const neck = !(design || state.back) && bodyDrawsNeck(look) ? neckFor(look, breathe) : null;
-  const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back), turn: place.turn, neck };
+  const drawsNeck = solid && (modelled(look) || sk.body !== undefined);
+  const neck = !(design || state.back) && drawsNeck ? neckFor(look, breathe) : null;
+  const shift = bodyShift(breathe);
+  const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back), turn: place.turn, neck, shift };
+  // the drawn head goes to the top of the posed neck, turned with it (a bow, a slump); standing, this is no move at all
+  const head = lookBack ? { ...sk.head, x: sk.head.x + 0.5, y: sk.head.y + 0.3, roll: sk.head.roll - 0.14 } : sk.head;
+  const toHead = (c: Ctx2D) => {
+    c.translate(head.x, head.y);
+    c.rotate(head.roll);
+    c.scale(head.k, head.k);
+    c.translate(0, -1.2);
+    if (lookBack) {
+      c.scale(-1, 1);
+    }
+  };
 
   ctx.save();
   ctx.translate(place.x, place.y + sk.drop * place.u);
@@ -239,6 +257,7 @@ export const drawCharacter = (
     drawCape(ctx, sk, sway);
   }
   ctx.save();
+  toHead(ctx);
   ctx.translate(0, 1.0 + NECK);
   ctx.rotate(tilt);
   ctx.scale(HEAD, HEAD);
@@ -250,28 +269,38 @@ export const drawCharacter = (
   }
   ctx.restore();
 
+  const drawFront = () => {
+    ctx.save();
+    toHead(ctx);
+    ctx.translate(0, 1.0 + NECK);
+    ctx.rotate(tilt);
+    ctx.scale(HEAD, HEAD);
+    ctx.translate(0, -1.0);
+    const faceState = lookBack ? { ...state, back: false } : state;
+    if (design) {
+      drawPortraitFront(ctx, look, design, faceState, sway);
+    } else {
+      drawHeadFront(ctx, look, faceState, sway);
+    }
+    if (!faceState.back) {
+      drawAccessories(ctx, look, sk);
+      drawEmotes(ctx, state.spec, state.time);
+    }
+    ctx.restore();
+  };
+  // a face turned back over the shoulder goes behind it: the near shoulder cuts across the jaw
+  if (lookBack) {
+    drawFront();
+  }
   ctx.save();
-  ctx.translate(...bodyShift(breathe));
+  ctx.translate(...shift);
   const after = drawBody(ctx, look, sk, body);
   ctx.restore();
-
-  ctx.save();
-  ctx.translate(0, 1.0 + NECK);
-  ctx.rotate(tilt);
-  ctx.scale(HEAD, HEAD);
-  ctx.translate(0, -1.0);
-  if (design) {
-    drawPortraitFront(ctx, look, design, state, sway);
-  } else {
-    drawHeadFront(ctx, look, state, sway);
+  if (!lookBack) {
+    drawFront();
   }
-  if (!state.back) {
-    drawAccessories(ctx, look, sk);
-    drawEmotes(ctx, state.spec, state.time);
-  }
-  ctx.restore();
   ctx.save();
-  ctx.translate(...bodyShift(breathe));
+  ctx.translate(...shift);
   after();
   ctx.restore();
   ctx.restore();

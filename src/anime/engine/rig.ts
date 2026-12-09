@@ -1,5 +1,25 @@
+import {
+  type Body,
+  GESTURE_POSTURE,
+  type Gait,
+  type Grip,
+  LEAST_YAW,
+  keyPhase,
+  needsBody,
+  POSTURE_FLAGS,
+  type Posture,
+  perspAt,
+  REACH,
+  rollOf,
+  solveBody,
+  toRig,
+  toView,
+  type V3,
+  type View,
+  viewOf,
+} from "./body";
 import type { Placement } from "./layout";
-import { type ArmPose, POSES } from "./vocab";
+import { type ArmPose, POSES, PROPS } from "./vocab";
 
 /**
  * Joint positions for a figure, in head-radius units with the head centre at
@@ -46,7 +66,15 @@ export const MALE: Build = {
 };
 
 export type Pt = { x: number; y: number };
-export type Arm = { shoulder: Pt; elbow: Pt; hand: Pt; raised: boolean };
+export type Arm = {
+  shoulder: Pt;
+  elbow: Pt;
+  hand: Pt;
+  raised: boolean;
+  /** a posed hand: what it is doing (it picks the drawn hand) and which way it points, when not along the forearm */
+  grip?: Grip;
+  aim?: number;
+};
 
 const armJoints = (build: Build, side: number, pose: ArmPose): Arm => {
   const shoulder = { x: side * build.shoulderW, y: build.shoulderY + 0.12 };
@@ -62,6 +90,13 @@ const armJoints = (build: Build, side: number, pose: ArmPose): Arm => {
   return { shoulder, elbow, hand, raised: hand.y < elbow.y - 0.3 };
 };
 
+/** The posed body flattened onto the picture, for whatever draws it flat (the wireframe, a name's rough). */
+export type Flat = {
+  hips: Pt;
+  neck: Pt;
+  legs: { hip: Pt; knee: Pt; ankle: Pt; toe: Pt }[];
+};
+
 export type Skeleton = {
   build: Build;
   /** screen-left and screen-right arms */
@@ -73,14 +108,71 @@ export type Skeleton = {
   leadSide: number;
   /** where the legs are in a walk, in radians; absent when standing */
   stride?: number;
+  /**
+   * Where the drawn head goes: the top of its neck (the rig point that is
+   * (0, 1.2) on a figure standing straight), how far it is turned in the
+   * picture, and how much bigger it is drawn (a lens low or high).
+   */
+  head: { x: number; y: number; roll: number; k: number };
+  /** the whole body posed in depth, when it does more than stand (sits, kneels, bows, walks, holds a cheek) */
+  body?: Body;
+  view?: View;
+  flat?: Flat;
+  /** the thing in the lead hand, if any (a PROPS name): it closes the hand round itself */
+  holds?: string;
 };
 
-export const skeleton = (place: Placement, build: Build): Skeleton => {
+/** What a skeleton is asked for beyond the placement. */
+export type SkeletonOpts = {
+  /** the figure's real turn, when the placement has been made to face right */
+  turn?: number;
+  /** seen from behind */
+  back?: boolean;
+  /** the figure's clothes are modelled, so even an old gesture (a kneel, a walk) is posed in depth */
+  modelled?: boolean;
+};
+
+const TRAVEL = new Set(["enter-l", "enter-r", "exit-l", "exit-r", "advance", "back", "flee", "approach"]);
+
+/** Moves that only the posed body can show: a walk or a run on the spot. */
+const posedMoves = (place: Placement) => {
+  const verbs = (place.subject.moves ?? []).map((m) => m.verb);
+  return verbs.includes("walk") || (verbs.includes("run") && !verbs.some((v) => TRAVEL.has(v)));
+};
+
+/** The posture a figure takes: a flag says so, or the gesture brings one with it. */
+export const postureOf = (flags: readonly string[], gesture: string): Posture => {
+  for (const flag of flags) {
+    const p = POSTURE_FLAGS[flag];
+    if (p) {
+      return p;
+    }
+  }
+  return GESTURE_POSTURE[gesture] ?? "stand";
+};
+
+const STILL_GESTURE = { upper: 0.3, lower: 0.3 };
+const idleArm = (a: ArmPose) => a.upper < STILL_GESTURE.upper && Math.abs(a.lower) < STILL_GESTURE.lower;
+
+/** A gait for the placement, or null when its legs are still. */
+const gaitOf = (place: Placement): Gait | null => {
+  if (place.stride === undefined) {
+    return null;
+  }
+  const kind = place.gait ?? "walk";
+  return { kind, phase: place.stride };
+};
+
+const NO_HEAD = { x: 0, y: 1.2, roll: 0, k: 1 };
+
+export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}): Skeleton => {
   const pose = place.pose ?? POSES[place.subject.pose] ?? POSES.idle;
   const leadSide = place.turn >= 0 ? 1 : -1;
   const lead = pose?.lead ?? { upper: 0.1, lower: 0.05, short: 1 };
   const rear = pose?.rear ?? lead;
-  return {
+  const held = (place.subject.moves ?? []).map((m) => m.verb.split("-").at(-1) ?? "").find((v) => v in PROPS);
+  const flat: Skeleton = {
+    ...(held ? { holds: held } : {}),
     build,
     left: armJoints(build, -1, leadSide === -1 ? lead : rear),
     right: armJoints(build, 1, leadSide === 1 ? lead : rear),
@@ -88,5 +180,112 @@ export const skeleton = (place: Placement, build: Build): Skeleton => {
     drop: pose?.drop ?? 0,
     leadSide,
     ...(place.stride === undefined ? {} : { stride: place.stride }),
+    head: NO_HEAD,
+  };
+  const flags = place.subject.flags;
+  const gesture = place.gesture ?? place.subject.pose;
+  const back = opts.back ?? false;
+  const posture = postureOf(flags, gesture);
+  const gait = gaitOf(place);
+  const least = LEAST_YAW[gait?.kind ?? ""] ?? LEAST_YAW[posture] ?? LEAST_YAW[gesture] ?? (flags.includes("look-back") ? LEAST_YAW["look-back"] : 0) ?? 0;
+  const view = viewOf(opts.turn ?? place.turn, flags, back, least);
+  // the new vocabulary always poses the body; an old gesture or a walk only on a modelled figure,
+  // so the flat-drawn costumes of earlier episodes kneel and walk as they always did
+  const fresh =
+    flags.some((f) => f in POSTURE_FLAGS || f === "profile" || f === "three-quarter" || f === "low" || f === "high" || f === "look-back") ||
+    gesture in REACH ||
+    posture === "bow" ||
+    posture === "floor" ||
+    posture === "kerb" ||
+    posture === "seat" ||
+    posedMoves(place);
+  const wanted = fresh || (opts.modelled === true && needsBody(posture, gesture, gait, view));
+  if (!wanted) {
+    return flat;
+  }
+  const named = POSES[gesture] ?? pose;
+  const free: [boolean, boolean] = [idleArm(named?.rear ?? rear), idleArm(named?.lead ?? lead)];
+  // a standing gesture that drops (an old kneel on a flat costume aside) bends the knees instead
+  const crouch = posture === "stand" ? Math.min(1.2, pose?.drop ?? 0) : 0;
+  const other = place.other ? { x: place.other.x, y: -place.other.y } : null;
+  const body = solveBody({
+    build,
+    view,
+    posture,
+    gesture,
+    gait: gait ? { kind: gait.kind, phase: gait.phase } : null,
+    crouch,
+    other,
+    free,
+  });
+  const O: V3 = [0, 0, 0];
+  const proj = (p: V3): { x: number; y: number } => {
+    const r = toRig(p, O, view);
+    return { x: r.x * leadSide, y: r.y };
+  };
+  const armFor = (rigSide: number, old: Arm): Arm => {
+    const bodySide = rigSide * leadSide;
+    const i = bodySide < 0 ? 0 : 1;
+    const hand = body.arms[i];
+    if (hand) {
+      const shoulder = proj(hand.root);
+      const elbow = proj(hand.mid);
+      const end = proj(hand.end);
+      // the aim is in the facing-right picture: mirrored with it
+      const aim = hand.aim === undefined ? undefined : leadSide > 0 ? hand.aim : Math.PI - hand.aim;
+      return { shoulder, elbow, hand: end, raised: end.y < elbow.y - 0.3, grip: hand.grip, ...(aim === undefined ? {} : { aim }) };
+    }
+    // the rig's own arm, carried to where the posed shoulder is
+    const s0 = proj(body.restShoulders[i] as V3);
+    const s1 = proj(body.shoulders[i] as V3);
+    const dx = s1.x - s0.x;
+    const dy = s1.y - s0.y;
+    const move = (p: Pt): Pt => ({ x: p.x + dx, y: p.y + dy });
+    return { shoulder: move(old.shoulder), elbow: move(old.elbow), hand: move(old.hand), raised: old.raised };
+  };
+  const neck = proj(body.neck);
+  const headZ = toView(body.head, O, view)[2];
+  const standing = posture === "stand" && !gait;
+  const toe = (leg: Body["legs"][number]): V3 => [leg.end[0] + leg.foot[0] * 0.8, leg.end[1] + leg.foot[1] * 0.8 - 0.3, leg.end[2] + leg.foot[2] * 0.8];
+  return {
+    ...flat,
+    left: armFor(-1, flat.left),
+    right: armFor(1, flat.right),
+    lean: standing ? flat.lean : 0,
+    drop: 0,
+    head: { x: neck.x, y: neck.y, roll: rollOf(body.chest + body.nod, view) * leadSide, k: perspAt(headZ, view) },
+    body,
+    view,
+    flat: {
+      hips: proj(body.hips),
+      neck: proj(body.neck),
+      legs: body.legs.map((leg) => ({ hip: proj(leg.root), knee: proj(leg.mid), ankle: proj(leg.end), toe: proj(toe(leg)) })),
+    },
+  };
+};
+
+/** A walk or a run held still for a panel: the stride moved to the pose a key animator would draw. */
+export const stillStride = (place: Placement): Placement => {
+  if (place.stride === undefined) {
+    return place;
+  }
+  return { ...place, stride: keyPhase(place.gait ?? "walk", place.stride) };
+};
+
+/** Where a placed figure's drawn head is, in px, and how big: for framing a panel and keeping words off faces. */
+export const headOf = (place: Placement, build: Build, opts: SkeletonOpts = {}) => {
+  const sk = skeleton({ ...place, turn: 1 }, build, { ...opts, turn: place.turn });
+  const facing = place.turn < 0 ? -1 : 1;
+  const c = Math.cos(sk.lean);
+  const s = Math.sin(sk.lean);
+  // the head's centre sits 1.2 above the top of its neck, turned with it
+  const hx = sk.head.x + Math.sin(sk.head.roll) * 1.2 * sk.head.k;
+  const hy = sk.head.y - Math.cos(sk.head.roll) * 1.2 * sk.head.k;
+  return {
+    x: place.x + facing * place.u * (hx * c - hy * s),
+    y: place.y + sk.drop * place.u + place.u * (hx * s + hy * c),
+    k: sk.head.k,
+    roll: sk.head.roll * facing,
+    sk,
   };
 };

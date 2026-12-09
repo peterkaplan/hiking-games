@@ -1,5 +1,6 @@
+import { type Body, toView, type View } from "../../engine/body";
 import type { Arm, Build, Skeleton } from "../../engine/rig";
-import { mix, norm, type V3, yawed } from "./math";
+import { mix, norm, sub, type V3, yawed } from "./math";
 import { bodySections, eased, onSection, sectionAt } from "./shape";
 
 /**
@@ -19,6 +20,8 @@ export type Arm3 = {
   hand: V3;
   /** drawn after the head: up by the face or above it */
   late: boolean;
+  /** which way is into the body from the shoulder, when the chest is not upright */
+  inward?: V3;
 };
 
 export type Leg3 = { side: number; hip: V3; knee: V3; ankle: V3; foot: V3; lift: number };
@@ -30,6 +33,8 @@ export type Pose3 = {
   legs: [Leg3, Leg3];
   /** the hem of a skirt trails a walk or a turn: sideways, in head radii at the hem */
   sway: number;
+  /** a body posed in depth (engine/body.ts): its limbs are in body space, seen through `view` */
+  posed?: { body: Body; view: View };
 };
 
 const P = (x: number, yRig: number, z = 0): V3 => [x, -yRig, z];
@@ -104,6 +109,38 @@ const muffleArm = (sk: Skeleton, arm: Arm, side: number, male: boolean): Arm => 
 };
 
 export type PoseOpts = { turn: number; back: boolean; pose: string; male: boolean; sway: number };
+
+/** Gestures whose hands are up at the face: their arms go over the drawn head. */
+const AT_FACE = new Set(["cheek", "eat", "shade", "cradle"]);
+
+/**
+ * A body posed in depth. Its own arms (a gesture that lands somewhere, or an
+ * arm swinging with a walk) are used as they are; an arm it leaves to the rig
+ * is lifted into depth from the rig's flat arm as a standing body's is, and
+ * carried back into body space.
+ */
+const posedPose = (sk: Skeleton, o: PoseOpts, body: Body, view: View, lifted: [Arm3, Arm3]): Pose3 => {
+  const yaw = view.yaw;
+  const O: V3 = [0, 0, 0];
+  const up = (p: V3) => toView(p, O, view)[1];
+  const arms = [0, 1].map((i): Arm3 => {
+    const side = i === 0 ? -1 : 1;
+    const hand = body.arms[i];
+    const shoulder = body.shoulders[i] as V3;
+    // into the chest from the shoulder: toward the middle of the chest at that height
+    const centre: V3 = [0, shoulder[1] - 0.2, shoulder[2] - 0.2 * Math.sin(body.chest)];
+    const inward = norm(sub(centre, shoulder));
+    if (hand) {
+      const late = AT_FACE.has(o.pose) || up(hand.end) > up(shoulder) - 0.2;
+      return { side, shoulder, elbow: hand.mid, hand: hand.end, late, inward };
+    }
+    const a = lifted[i] as Arm3;
+    const back = (p: V3) => yawed(p, -yaw);
+    return { side, shoulder, elbow: back(a.elbow), hand: back(a.hand), late: a.late, inward };
+  }) as [Arm3, Arm3];
+  const legs = body.legs.map((leg): Leg3 => ({ side: leg.side, hip: leg.root, knee: leg.mid, ankle: leg.end, foot: leg.foot, lift: leg.lift })) as [Leg3, Leg3];
+  return { yaw, back: view.back, arms, legs, sway: o.sway, posed: { body, view } };
+};
 
 export const poseOf = (sk: Skeleton, o: PoseOpts): Pose3 => {
   const b = sk.build;
@@ -184,10 +221,14 @@ export const poseOf = (sk: Skeleton, o: PoseOpts): Pose3 => {
     const toe = yaw + 0.42 + side * 0.12;
     return { side, hip, knee, ankle, foot: norm([Math.sin(toe), -0.02, Math.cos(toe)]), lift: up };
   };
+  const arms: [Arm3, Arm3] = [lift(reach(sk.left, -1), -1), lift(reach(sk.right, 1), 1)];
+  if (sk.body && sk.view) {
+    return posedPose(sk, o, sk.body, sk.view, arms);
+  }
   return {
     yaw,
     back: o.back,
-    arms: [lift(reach(sk.left, -1), -1), lift(reach(sk.right, 1), 1)],
+    arms,
     legs: [legOf(-1), legOf(1)],
     sway: o.sway,
   };

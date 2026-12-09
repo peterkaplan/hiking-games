@@ -1,5 +1,6 @@
 import { H, W } from "../engine/layout";
-import { type Staged, stageAt } from "../engine/stage";
+import { type Build, FEMALE, headOf, stillStride } from "../engine/rig";
+import { type PropAt, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Framing, Shot, Subject } from "../engine/types";
 import { clamp } from "../engine/util";
 import type { PanelSpec } from "./types";
@@ -14,6 +15,10 @@ export type Figure = {
   face: { x: number; y: number; r: number };
   mouth: { x: number; y: number };
   body: { x0: number; y0: number; x1: number; y1: number };
+  /** where the hands are, in world pixels: words are kept off them as off faces */
+  hands: { x: number; y: number; r: number }[];
+  /** where the feet are on the floor */
+  feet: number;
   /** -1 faces screen-left, 1 screen-right, 0 the lens */
   facing: number;
   /** a dark shoulder in the corner, not someone the panel is about */
@@ -27,6 +32,27 @@ export type Plan = {
   staged: Staged[];
   figures: Figure[];
   view: View;
+  /** what the hands hold, where it is */
+  props: PropAt[];
+};
+
+/** What the page knows of each of the cast: its build, and whether its body is the modelled one. */
+export type CastOf = (id: string) => { build: Build; modelled: boolean };
+
+const ANYONE: CastOf = () => ({ build: FEMALE, modelled: false });
+
+/** How much of the picture a held thing takes, in its holder's head radii: its reach about its centre, and where that centre is below the hand point. */
+export const PROP_EXTENT: Record<string, { r: number; dy: number }> = {
+  phone: { r: 0.8, dy: 0 },
+  ring: { r: 0.55, dy: 0 },
+  paper: { r: 1.35, dy: 0 },
+  page: { r: 1.35, dy: 0 },
+  letter: { r: 1.15, dy: 0 },
+  folded: { r: 1.1, dy: 0 },
+  cap: { r: 0.9, dy: 0.7 },
+  bag: { r: 1.35, dy: 1.25 },
+  onigiri: { r: 0.6, dy: 0 },
+  tea: { r: 0.7, dy: -0.1 },
 };
 
 /**
@@ -42,6 +68,9 @@ export const stillOf = (shot: Shot): Shot => ({
     return { id: s.id, expr, pose, flags: [...s.flags], ...(s.moves ? { moves: s.moves.map((m) => ({ ...m })) } : {}) };
   }),
 });
+
+/** A walk or a run in a still is drawn on its key pose: the contact of a walk, the drive of a run. */
+const keyed = (staged: Staged[]): Staged[] => staged.map((s) => ({ ...s, ...stillStride(s) }));
 
 const SPOKEN = new Set(["say", "think", "narr", "system"]);
 
@@ -82,19 +111,43 @@ export type Room = { w: number; h: number; top: number; text: number; widest: nu
 const FACE_DY = -0.05;
 const FACE_R = 1.32;
 
-const figureOf = (staged: Staged): Figure => {
-  const { x, u } = staged;
-  const drop = (staged.act.pose.drop ?? 0) * u;
-  const y = staged.y + drop;
+/** The middle of a drawn hand: past the wrist along the forearm. */
+const PALM = 0.5;
+
+const figureOf = (staged: Staged, cast: CastOf = ANYONE): Figure => {
+  const { u } = staged;
+  const who = cast(staged.subject.id);
+  const head = headOf(staged, who.build, { back: staged.away, modelled: who.modelled });
+  const sk = head.sk;
+  const x = head.x;
+  const y = head.y;
   const facing = staged.turn === 0 ? 0 : Math.sign(staged.turn);
   const lean = Math.abs(staged.turn) < 0.25 ? 0 : facing;
+  const flip = staged.turn < 0 ? -1 : 1;
+  const c = Math.cos(sk.lean);
+  const sn = Math.sin(sk.lean);
+  const world = (hx: number, hy: number) => ({ x: staged.x + flip * u * (hx * c - hy * sn), y: staged.y + sk.drop * u + u * (hx * sn + hy * c) });
+  const hands = [sk.left, sk.right].map((arm) => {
+    const f = Math.atan2(arm.hand.y - arm.elbow.y, arm.hand.x - arm.elbow.x);
+    const p = world(arm.hand.x + Math.cos(f) * PALM, arm.hand.y + Math.sin(f) * PALM);
+    return { ...p, r: 0.75 * u };
+  });
+  const feet = staged.y + (who.build.floorY + sk.drop) * u;
+  const xs = [x - 2.6 * u, x + 2.6 * u, ...hands.map((h) => h.x)];
+  if (sk.flat) {
+    for (const leg of sk.flat.legs) {
+      xs.push(world(leg.knee.x, leg.knee.y).x, world(leg.toe.x, leg.toe.y).x);
+    }
+  }
   return {
     id: staged.subject.id,
     staged,
-    face: { x: x + lean * u * 0.08, y: y + FACE_DY * u, r: FACE_R * u },
-    mouth: { x: x + lean * u * 0.32, y: y + 0.66 * u },
-    body: { x0: x - 2.6 * u, y0: y + 1.2 * u, x1: x + 2.6 * u, y1: y + 15.2 * u },
-    facing: staged.away ? -facing : facing,
+    face: { x: x + lean * u * 0.08 * head.k, y: y + FACE_DY * u * head.k, r: FACE_R * u * head.k },
+    mouth: { x: x + lean * u * 0.32 * head.k, y: y + 0.66 * u * head.k },
+    body: { x0: Math.min(...xs), y0: y + 1.2 * u, x1: Math.max(...xs), y1: Math.max(y + 2 * u, feet + 0.8 * u) },
+    hands,
+    feet,
+    facing: staged.away && !staged.subject.flags.includes("look-back") ? -facing : facing,
     fg: staged.subject.flags.includes("fg"),
   };
 };
@@ -229,13 +282,16 @@ const keepInWorld = (v: View): View => {
  * push it closer (`zoom=1.4`), pull it wider (`zoom=0.8`), or centre it on
  * someone (`focus=mina`) or a point (`focus=0.3,0.4`).
  */
-export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: Room): Plan => {
+export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: Room, castOf: CastOf = ANYONE): Plan => {
   const shot = stillOf(source);
   const t = settleTime(shot, spec.at ?? momentOf(shot));
-  const base = stageAt(shot, t).filter((s) => !s.hidden);
-  const k = spreadFor(base.map(figureOf), aspect, shot.framing);
+  const base = keyed(stageAt(shot, t).filter((s) => !s.hidden));
+  // two people whose hands meet (one holds the other's face) stay at arm's length
+  const touching = base.some((s) => s.gesture === "cradle");
+  const k = touching ? 1 : spreadFor(base.map((s) => figureOf(s, castOf)), aspect, shot.framing);
   const staged = spread(base, k);
-  const figures = staged.map(figureOf);
+  const figures = staged.map((s) => figureOf(s, castOf));
+  const props = propsAt(shot, t, staged, (id) => castOf(id).build, (id) => castOf(id).modelled);
   const reach = REACH[shot.framing];
   const cast = figures.filter((f) => !f.fg);
   let view: View;
@@ -254,7 +310,21 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
       box.x0 = Math.min(box.x0, x - reach.side * u);
       box.x1 = Math.max(box.x1, x + reach.side * u);
       box.y0 = Math.min(box.y0, y - reach.top * u);
-      box.y1 = Math.max(box.y1, y + reach.bottom * u);
+      // a wide shot shows the feet, wherever they are: a figure sat on the floor has its feet nearer its head
+      box.y1 = Math.max(box.y1, shot.framing === "WS" ? Math.min(y + reach.bottom * u, f.feet + 0.9 * u) : y + reach.bottom * u);
+      if (shot.framing === "WS") {
+        box.x0 = Math.min(box.x0, f.body.x0 - 0.4 * u);
+        box.x1 = Math.max(box.x1, f.body.x1 + 0.4 * u);
+      }
+    }
+    // a hand out to the side at the height the framing shows (pointing, held out) is kept in the picture
+    for (const f of cast) {
+      for (const h of f.hands) {
+        if (shot.framing !== "WS" && shot.framing !== "ECU" && h.y > box.y0 && h.y < box.y1) {
+          box.x0 = Math.min(box.x0, h.x - h.r * 1.6);
+          box.x1 = Math.max(box.x1, h.x + h.r * 1.6);
+        }
+      }
     }
     const lone = cast.length === 1 ? (cast[0]?.facing ?? 0) : 0;
     const u = Math.max(...cast.map((f) => f.staged.u));
@@ -271,7 +341,7 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
   view = override(view, spec, figures);
   view = guardHeads(view, figures, shot.framing);
   view = keepInWorld(view);
-  return { shot, t, staged, figures, view };
+  return { shot, t, staged, figures, view, props };
 };
 
 /**

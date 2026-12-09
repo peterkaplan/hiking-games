@@ -564,14 +564,26 @@ export const geometryOf = (m: Built): BufferGeometry => {
  * rig's own units (y down) around (x, y), within `reach`; the card stands at
  * depth z (figure space).
  */
-export type Card = { paint: (ctx: CanvasRenderingContext2D) => void; x: number; y: number; z: number; reach: number };
+export type Card = {
+  paint: (ctx: CanvasRenderingContext2D) => void;
+  x: number;
+  y: number;
+  z: number;
+  reach: number;
+  /** where the card stands, in figure space (y up), when that is not (x, -y): under a lens that draws nearer things bigger */
+  at?: [number, number];
+  /** the card's own size against its reach, likewise */
+  scale?: number;
+};
 
 /** The card's square, in figure space (y up), with the texture laid on it the right way up. */
 export const cardGeometry = (c: Card): BufferGeometry => {
-  const x0 = c.x - c.reach;
-  const x1 = c.x + c.reach;
-  const y0 = -c.y - c.reach;
-  const y1 = -c.y + c.reach;
+  const [cx, cy] = c.at ?? [c.x, -c.y];
+  const r = c.reach * (c.scale ?? 1);
+  const x0 = cx - r;
+  const x1 = cx + r;
+  const y0 = cy - r;
+  const y1 = cy + r;
   const geo = new BufferGeometry();
   geo.setAttribute("position", new BufferAttribute(new Float32Array([x0, y0, c.z, x1, y0, c.z, x1, y1, c.z, x0, y1, c.z]), 3));
   geo.setAttribute("uv", new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
@@ -591,7 +603,7 @@ export type Part = {
 const corner = new Vector3();
 
 /** The figure space (y up) the printed parts cover: exactly, from their own bounds. */
-const extentOf = (parts: Part[], which: "body" | "late") => {
+const extentOf = (parts: Part[], which: "body" | "late", persp: number) => {
   let x0 = Number.POSITIVE_INFINITY;
   let y0 = Number.POSITIVE_INFINITY;
   let x1 = Number.NEGATIVE_INFINITY;
@@ -610,10 +622,12 @@ const extentOf = (parts: Part[], which: "body" | "late") => {
     }
     for (let i = 0; i < 8; i += 1) {
       corner.set(i % 2 ? b.max.x : b.min.x, i % 4 > 1 ? b.max.y : b.min.y, i > 3 ? b.max.z : b.min.z).applyMatrix4(part.matrix);
-      x0 = Math.min(x0, corner.x);
-      x1 = Math.max(x1, corner.x);
-      y0 = Math.min(y0, corner.y);
-      y1 = Math.max(y1, corner.y);
+      // a lens that draws nearer things bigger: the same divide the projection makes
+      const w = Math.max(0.4, 1 - corner.z * persp);
+      x0 = Math.min(x0, corner.x / w);
+      x1 = Math.max(x1, corner.x / w);
+      y0 = Math.min(y0, corner.y / w);
+      y1 = Math.max(y1, corner.y / w);
     }
   }
   return x0 < x1 && y0 < y1 ? { x0, y0, x1, y1 } : null;
@@ -650,8 +664,8 @@ const paintCard = (g: Gl, i: number, card: Card, perUnit: number) => {
  * Print parts into the 2D context. `which` picks the pass: everything but the
  * late parts, or only the late parts (hidden where the rest is in front).
  */
-export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late") => {
-  const box = extentOf(parts, which);
+export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", persp = 0) => {
+  const box = extentOf(parts, which, persp);
   if (!box) {
     return;
   }
@@ -684,22 +698,25 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
   // the lens: figure space (y up) through the canvas transform into this rectangle, as clip space
   const ax = 2 / rw;
   const ay = 2 / rh;
+  // with `persp`, w = 1 - z * persp divides the figure's own x and y (about its head) but not the rectangle's offset
+  const tx = ax * (m.e - dx0) - 1;
+  const ty = 1 - ay * (m.f - dy0);
   g.camera.projectionMatrix.set(
     ax * m.a,
     -ax * m.c,
-    0,
-    ax * (m.e - dx0) - 1,
+    -persp * tx,
+    tx,
     -ay * m.b,
     ay * m.d,
-    0,
-    1 - ay * (m.f - dy0),
+    -persp * ty,
+    ty,
     0,
     0,
     -1 / (DEPTH_SPAN * 2),
     0,
     0,
     0,
-    0,
+    -persp,
     1
   );
   g.camera.projectionMatrixInverse.copy(g.camera.projectionMatrix).invert();
@@ -773,6 +790,8 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
   const image = g.paperCtx.createImageData(w, h);
   renderer.readRenderTargetPixels(g.out, 0, 0, w, h, new Uint8Array(image.data.buffer));
   renderer.setRenderTarget(null);
+  // the paper is reused: clear a band past this picture too, or the filter draws in the edge of an older one
+  g.paperCtx.clearRect(0, 0, Math.min(paper.width, w + 4), Math.min(paper.height, h + 4));
   g.paperCtx.putImageData(image, 0, 0);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);

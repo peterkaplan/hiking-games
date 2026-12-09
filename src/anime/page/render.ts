@@ -1,11 +1,16 @@
 import { placeSubjects, W } from "../engine/layout";
-import type { Diagnostic } from "../engine/types";
+import { FEMALE, MALE } from "../engine/rig";
+import type { Diagnostic, Episode } from "../engine/types";
+import { bodyMode } from "../render/body-mode";
+import { modelAlso, modelled } from "../render/body3d/index";
+import { GARMENTED } from "../render/body3d/outfit";
 import { setLineFloor } from "../render/cel";
+import { LOOK_TABLE } from "../render/looks";
 import { setMangaScreen, setStyle } from "../render/style";
 import { FONT_COMIC } from "../render/text";
-import { type Plan, planPanel, toPage } from "./frame";
+import { type Plan, PROP_EXTENT, planPanel, toPage } from "./frame";
 import { GUTTER, layoutPage, MARGIN, PAGE_H, PAGE_W, type PanelBox, type Pt } from "./geometry";
-import { drawLetters, type PanelLetters, placeLetters, safeBoxOf, type Speaker, textArea } from "./letter";
+import { drawLetters, type Face, type PanelLetters, placeLetters, safeBoxOf, type Speaker, textArea } from "./letter";
 import { backdropOf, drawPicture, noteOf } from "./picture";
 import type { Book, PanelSpec, Side } from "./types";
 
@@ -54,11 +59,41 @@ const sidesBefore = (book: Book) => {
 };
 
 /** What the letterer needs to know of a panel: where its faces, mouths and bodies landed on the page. */
+/** The page's view of the cast: each one's build, and whether its body is the modelled one. */
+const castOf = (episode: Episode) => (id: string) => {
+  const look = LOOK_TABLE[episode.cast[id]?.look ?? ""];
+  return { build: look?.male ? MALE : FEMALE, modelled: bodyMode() === "3d" && look !== undefined && modelled(look) };
+};
+
 const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>): PanelLetters => {
   const map = toPage(plan.view, box.box);
   const s = box.box.w / plan.view.w;
   const speakers: Speaker[] = [];
   const bodies: PanelLetters["bodies"] = [];
+  // hands and what they hold are kept clear of words, as faces are
+  const keep: Face[] = [];
+  const inPicture = (c: Pt, r: number) => !(c.x + r < box.box.x || c.x - r > box.box.x + box.box.w || c.y + r < box.box.y || c.y - r > box.box.y + box.box.h);
+  for (const f of plan.figures) {
+    if (f.fg || f.staged.subject.flags.includes("silhouette")) {
+      continue;
+    }
+    for (const hand of f.hands) {
+      const c = map(hand.x, hand.y);
+      const r = hand.r * s;
+      if (inPicture(c, r)) {
+        keep.push({ x: c.x, y: c.y, r });
+      }
+    }
+  }
+  for (const prop of plan.props) {
+    const e = PROP_EXTENT[prop.kind] ?? { r: 1, dy: 0 };
+    const size = prop.u * (prop.u < 80 ? 1.35 : 1);
+    const c = map(prop.x, prop.y + e.dy * size);
+    const r = e.r * size * s;
+    if (inPicture(c, r)) {
+      keep.push({ x: c.x, y: c.y, r });
+    }
+  }
   for (const f of plan.figures) {
     const c = map(f.face.x, f.face.y);
     const r = f.face.r * s;
@@ -92,6 +127,7 @@ const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>): P
     action,
     lastSeen,
     inset: box.host !== undefined,
+    keep,
   };
 };
 
@@ -210,6 +246,8 @@ let picture: HTMLCanvasElement | null = null;
  * roughed in pencil, for an editor.
  */
 export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, mode: PageMode, k: number, style = "manga"): Diagnostic[] => {
+  // a printed page draws every outfit that has garments modelled, so no panel mixes drawn and modelled bodies
+  modelAlso(GARMENTED);
   const diagnostics: Diagnostic[] = [];
   const page = book.pages[index];
   canvas.width = Math.round(PAGE_W * k);
@@ -235,7 +273,7 @@ export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, m
     const safe = safeBoxOf(box.box);
     const words = textArea(box.spec);
     const room = { w, h, top: Math.max(0, safe.y - y), text: words.area, widest: Math.sqrt(words.largest) };
-    const plan = planPanel(box.spec.shot, box.spec, w / h, room);
+    const plan = planPanel(box.spec.shot, box.spec, w / h, room, castOf(book.episode));
     picture.width = Math.max(4, Math.ceil(w * k));
     picture.height = Math.max(4, Math.ceil(h * k));
     drawPicture(picture, book.episode, plan, mode, k, box.spec.borderless);

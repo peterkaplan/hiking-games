@@ -199,7 +199,271 @@ const letter = (ctx: Ctx2D) => {
   ctx.fill();
 };
 
-const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper, page, letter };
+/** A sheet folded in three, opened enough to read: the creases catch the light differently, so the panels read as folds. */
+const folded = (ctx: Ctx2D) => {
+  const w = 0.62;
+  const top = -0.88;
+  const third = 0.59;
+  ctx.lineJoin = "round";
+  const panels: [number, number, string][] = [
+    [-0.04, 0.0, "#fbf8ee"],
+    [0.05, 0.04, "#e9e4d6"],
+    [-0.03, 0.0, "#fbf8ee"],
+  ];
+  for (const [i, [skew, inset, fill]] of panels.entries()) {
+    const y0 = top + i * third;
+    const y1 = y0 + third;
+    ctx.beginPath();
+    ctx.moveTo(-w + inset + skew, y0);
+    ctx.lineTo(w - inset + skew, y0);
+    ctx.lineTo(w - inset - skew, y1);
+    ctx.lineTo(-w + inset - skew, y1);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.035;
+    ctx.stroke();
+  }
+  // the writing: a heading, then lines, one block to a panel
+  ctx.lineCap = "round";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.08;
+  ctx.beginPath();
+  ctx.moveTo(-0.38, top + 0.17);
+  ctx.lineTo(0.32, top + 0.17);
+  ctx.stroke();
+  ctx.lineWidth = 0.04;
+  ctx.strokeStyle = "#6c667c";
+  for (const [i, wide] of [0.9, 0.78, 0.86, 0.6, 0.9, 0.82, 0.7].entries()) {
+    const y = top + 0.34 + i * 0.2 + (i >= 1 ? 0.06 : 0) + (i >= 4 ? 0.06 : 0);
+    ctx.beginPath();
+    ctx.moveTo(-0.44, y);
+    ctx.lineTo(-0.44 + wide, y);
+    ctx.stroke();
+  }
+};
+
+/** A work cap hung by its peak: the peak up into the fist, the crown hanging under it, the opening to the back. */
+const cap = (ctx: Ctx2D, prop: PropAt, _time: number, k = 1, grip: [number, number] = [0, -0.5]) => {
+  const [gx, gy] = grip;
+  const tip: [number, number] = [gx, gy + 0.3 * k];
+  const root: [number, number] = [gx + 0.06, tip[1] + 0.5];
+  const out = prop.holder.turn < 0 ? -1 : 1;
+  const cloth = "#2f3550";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.035;
+  // the crown: a dome from the front of the band (up, at the peak) to the back of it
+  ctx.beginPath();
+  ctx.moveTo(root[0], root[1]);
+  ctx.bezierCurveTo(root[0] + out * 0.72, root[1] + 0.05, root[0] + out * 0.74, root[1] + 1.05, root[0] - out * 0.02, root[1] + 1.12);
+  ctx.closePath();
+  ctx.fillStyle = cloth;
+  ctx.fill();
+  ctx.stroke();
+  // a seam down the crown, and the button at its top
+  ctx.strokeStyle = "#8a90a8";
+  ctx.lineWidth = 0.025;
+  ctx.beginPath();
+  ctx.moveTo(root[0] + out * 0.08, root[1] + 0.12);
+  ctx.quadraticCurveTo(root[0] + out * 0.5, root[1] + 0.5, root[0] + out * 0.1, root[1] + 1.0);
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(root[0] + out * 0.55, root[1] + 0.55, 0.06, 0, TAU);
+  ctx.fill();
+  // the band's edge: the opening is turned away
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.05;
+  ctx.beginPath();
+  ctx.moveTo(root[0], root[1]);
+  ctx.lineTo(root[0] - out * 0.02, root[1] + 1.12);
+  ctx.stroke();
+  // the peak, stiff and a little curved, up into the hand
+  ctx.beginPath();
+  ctx.moveTo(root[0] - out * 0.04, root[1] + 0.02);
+  ctx.quadraticCurveTo(tip[0] - out * 0.12, (tip[1] + root[1]) / 2, tip[0] - out * 0.05, tip[1]);
+  ctx.lineTo(tip[0] + out * 0.1, tip[1]);
+  ctx.quadraticCurveTo(tip[0] + out * 0.06, (tip[1] + root[1]) / 2, root[0] + out * 0.12, root[1] + 0.06);
+  ctx.closePath();
+  ctx.fillStyle = "#454c68";
+  ctx.fill();
+  ctx.lineWidth = 0.035;
+  ctx.stroke();
+};
+
+/** A shopping bag on its handles: a soft-sided carrier, a leek standing out of the top. */
+const bag = (ctx: Ctx2D, prop: PropAt, _time: number, k = 1, grip: [number, number] = [0, -0.5]) => {
+  const [gx, gy] = grip;
+  const fist = gy + 0.36 * k;
+  const top = fist + 0.62;
+  const half = 0.62;
+  const deep = 2.1;
+  const out = prop.holder.turn < 0 ? -1 : 1;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  // the leek, behind the near side of the bag
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.035;
+  ctx.fillStyle = "#f4f4ec";
+  ctx.beginPath();
+  ctx.moveTo(gx + out * 0.15, top + 0.5);
+  ctx.lineTo(gx + out * 0.42, top - 0.55);
+  ctx.lineTo(gx + out * 0.58, top - 0.5);
+  ctx.lineTo(gx + out * 0.36, top + 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#55704a";
+  for (const lean of [-0.25, 0.1, 0.3]) {
+    ctx.beginPath();
+    ctx.moveTo(gx + out * 0.44, top - 0.5);
+    ctx.quadraticCurveTo(gx + out * (0.5 + lean), top - 0.95, gx + out * (0.62 + lean * 1.6), top - 1.12);
+    ctx.quadraticCurveTo(gx + out * (0.56 + lean), top - 0.9, gx + out * 0.56, top - 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // the handles, up into the fist
+  ctx.lineWidth = 0.06;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(gx + side * half * 0.62, top + 0.06);
+    ctx.quadraticCurveTo(gx + side * half * 0.55, fist + 0.12, gx + side * 0.05, fist);
+    ctx.stroke();
+  }
+  // the bag: wider at the bottom where the shopping sits, its sides soft
+  ctx.lineWidth = 0.04;
+  ctx.fillStyle = "#fbfbf6";
+  ctx.beginPath();
+  ctx.moveTo(gx - half * 0.8, top);
+  ctx.quadraticCurveTo(gx, top + 0.1, gx + half * 0.8, top);
+  ctx.quadraticCurveTo(gx + half * 1.18, top + deep * 0.55, gx + half, top + deep);
+  ctx.quadraticCurveTo(gx, top + deep + 0.08, gx - half, top + deep);
+  ctx.quadraticCurveTo(gx - half * 1.18, top + deep * 0.55, gx - half * 0.8, top);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // the creases of thin plastic pulled by the weight
+  ctx.strokeStyle = "#8c869c";
+  ctx.lineWidth = 0.025;
+  for (const [x0, x1] of [
+    [-0.3, -0.12],
+    [0.28, 0.1],
+    [0.02, -0.04],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(gx + x0, top + 0.15);
+    ctx.quadraticCurveTo(gx + (x0 + x1) / 2 + 0.06, top + deep * 0.4, gx + x1, top + deep * 0.62);
+    ctx.stroke();
+  }
+};
+
+/** A rice ball: a rounded triangle of rice, its point away from the hand, a strip of seaweed round its base, a bite out of it. */
+const onigiri = (ctx: Ctx2D) => {
+  ctx.lineJoin = "round";
+  const tri = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, 0.58);
+    ctx.quadraticCurveTo(0.1, 0.62, 0.2, 0.46);
+    ctx.lineTo(0.5, -0.18);
+    ctx.quadraticCurveTo(0.6, -0.42, 0.34, -0.44);
+    ctx.lineTo(-0.34, -0.44);
+    ctx.quadraticCurveTo(-0.6, -0.42, -0.5, -0.18);
+    ctx.lineTo(-0.2, 0.46);
+    ctx.quadraticCurveTo(-0.1, 0.62, 0, 0.58);
+    ctx.closePath();
+  };
+  tri();
+  ctx.fillStyle = "#fdfdf8";
+  ctx.fill();
+  ctx.save();
+  tri();
+  ctx.clip();
+  ctx.fillStyle = "#15151c";
+  ctx.fillRect(-0.24, -0.5, 0.48, 0.5);
+  // the bite: a scalloped gap at the point
+  ctx.fillStyle = "#ffffff";
+  ctx.globalCompositeOperation = "destination-out";
+  for (const [x, y] of [
+    [-0.1, 0.6],
+    [0.08, 0.62],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(x, y, 0.13, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+  tri();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.035;
+  ctx.stroke();
+  // a few grains at the edge of the bite
+  ctx.fillStyle = INK;
+  for (const [x, y] of [
+    [-0.02, 0.43],
+    [0.14, 0.45],
+    [-0.17, 0.44],
+  ]) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, 0.035, 0.022, 0.4, 0, TAU);
+    ctx.fill();
+  }
+};
+
+/** A cup of tea with no handle, held in both hands: the tea's surface at the rim, a band round it, steam off the top. */
+const tea = (ctx: Ctx2D, _prop: PropAt, time: number) => {
+  const rimY = -0.38;
+  const rx = 0.44;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.035;
+  ctx.fillStyle = "#f2efe6";
+  ctx.beginPath();
+  ctx.moveTo(-rx, rimY);
+  ctx.lineTo(-rx * 0.8, 0.46);
+  ctx.quadraticCurveTo(0, 0.54, rx * 0.8, 0.46);
+  ctx.lineTo(rx, rimY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // a glazed band
+  ctx.fillStyle = "#4a5a78";
+  ctx.beginPath();
+  ctx.moveTo(-rx * 0.95, -0.08);
+  ctx.quadraticCurveTo(0, 0.0, rx * 0.95, -0.08);
+  ctx.lineTo(rx * 0.92, 0.08);
+  ctx.quadraticCurveTo(0, 0.16, -rx * 0.92, 0.08);
+  ctx.closePath();
+  ctx.fill();
+  // the rim and the tea in it
+  ctx.fillStyle = "#f2efe6";
+  ctx.beginPath();
+  ctx.ellipse(0, rimY, rx, 0.11, 0, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#8a7a52";
+  ctx.beginPath();
+  ctx.ellipse(0, rimY + 0.015, rx * 0.84, 0.075, 0, 0, TAU);
+  ctx.fill();
+  // steam: two soft rising strokes
+  ctx.strokeStyle = "#8c869c";
+  ctx.lineWidth = 0.035;
+  ctx.lineCap = "round";
+  for (const [x, phase] of [
+    [-0.12, 0],
+    [0.14, 1.7],
+  ]) {
+    const sway = Math.sin(time * 2 + phase) * 0.05;
+    ctx.beginPath();
+    ctx.moveTo(x, rimY - 0.14);
+    ctx.bezierCurveTo(x + 0.14 + sway, rimY - 0.36, x - 0.14 - sway, rimY - 0.58, x + 0.05, rimY - 0.82);
+    ctx.stroke();
+  }
+};
+
+const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper, page, letter, folded, cap, bag, onigiri, tea };
 
 /** The skin of the hand holding a thing: a thumb laid over it is drawn in it. */
 export type HandSkin = { skin: string; shade: string; line: string };
@@ -211,9 +475,9 @@ const PALE_HAND: HandSkin = { skin: "#f7e6d6", shade: "#e8c9b8", line: INK };
  * from outside the edge, leaning toward the middle, a nail at its tip and its far side
  * in shadow, so it reads as a thumb and not as a pale egg stuck on the paper.
  */
-const thumb = (ctx: Ctx2D, lx: number, below: boolean, hand: HandSkin) => {
+const thumb = (ctx: Ctx2D, lx: number, below: boolean, hand: HandSkin, edge = 0.62) => {
   ctx.save();
-  ctx.translate(lx, below ? 0.62 : -0.62);
+  ctx.translate(lx, below ? edge : -edge);
   // pointing into the letter, leaning toward its middle
   ctx.rotate((below ? 0 : Math.PI) + (lx > 0 ? -0.28 : 0.28) * (below ? 1 : -1));
   const w = 0.12;
@@ -264,14 +528,67 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
   ctx.rotate(prop.angle);
   ctx.scale(size, size);
   ctx.lineJoin = "round";
-  draw(ctx, prop, time);
-  if (prop.kind === "letter" && prop.grip && prop.shown >= 1) {
+  // a point in px, in the prop's own units
+  const local = (g: { x: number; y: number }): [number, number] => {
+    const dx = (g.x - prop.x) / size;
+    const dy = (g.y - prop.y) / size;
+    return [dx * Math.cos(prop.angle) + dy * Math.sin(prop.angle), -dx * Math.sin(prop.angle) + dy * Math.cos(prop.angle)];
+  };
+  // a head radius, in the prop's units
+  const k = prop.u / size;
+  if ((prop.kind === "bag" || prop.kind === "cap") && prop.grip) {
+    // hung from the fist: drawn from where the fist is, so the handles go up into it
+    (prop.kind === "bag" ? bag : cap)(ctx, prop, time, k, local(prop.grip));
+  } else {
+    draw(ctx, prop, time);
+  }
+  if ((prop.kind === "letter" || prop.kind === "folded") && prop.grip && prop.shown >= 1) {
     // a thumb over the edge where the hand is, so the letter is held and not stuck on
-    const dx = (prop.grip.x - prop.x) / size;
-    const dy = (prop.grip.y - prop.y) / size;
-    const lx = clamp(dx * Math.cos(prop.angle) + dy * Math.sin(prop.angle), -0.7, 0.7);
-    const ly = -dx * Math.sin(prop.angle) + dy * Math.cos(prop.angle);
-    thumb(ctx, lx, ly >= 0, hand);
+    const [gx, gy] = local(prop.grip);
+    const edge = prop.kind === "folded" ? 0.89 : 0.62;
+    thumb(ctx, clamp(gx, -0.7, 0.7), gy >= 0, hand, edge);
+  }
+  if (prop.kind === "onigiri" && prop.grip && prop.shown >= 1) {
+    // finger and thumb either side of its base
+    for (const side of [-1, 1]) {
+      fingertip(ctx, side * 0.46, -0.3, side * 0.2, hand);
+    }
+  }
+  if (prop.kind === "tea" && prop.grips && prop.shown >= 1) {
+    // the fingers of each hand round its side
+    for (const g of prop.grips) {
+      const [gx] = local(g);
+      const side = gx < 0 ? -1 : 1;
+      for (const [i, y] of [-0.1, 0.06, 0.22].entries()) {
+        fingertip(ctx, side * (0.47 - i * 0.02), y, side * (0.24 - i * 0.02), hand);
+      }
+    }
   }
   ctx.restore();
+};
+
+/** A fingertip laid over the edge of a held thing, from `x` reaching in to `tipX`: rounded, a nail at its end, its lower side in shadow. */
+const fingertip = (ctx: Ctx2D, x: number, y: number, tipX: number, hand: HandSkin) => {
+  const h = 0.075;
+  const dir = Math.sign(tipX - x) || 1;
+  const shape = () => {
+    ctx.beginPath();
+    ctx.moveTo(x, y - h);
+    ctx.lineTo(tipX - dir * h, y - h);
+    ctx.arc(tipX - dir * h, y, h, -Math.PI / 2, Math.PI / 2, dir < 0);
+    ctx.lineTo(x, y + h);
+  };
+  shape();
+  ctx.closePath();
+  ctx.fillStyle = hand.skin;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = hand.shade;
+  ctx.fillRect(Math.min(x, tipX) - 0.1, y + h * 0.25, Math.abs(tipX - x) + 0.2, h);
+  ctx.restore();
+  shape();
+  ctx.strokeStyle = hand.line;
+  ctx.lineWidth = 0.026;
+  ctx.stroke();
 };

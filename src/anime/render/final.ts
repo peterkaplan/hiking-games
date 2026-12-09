@@ -10,7 +10,7 @@ import {
   setViewOf,
   W,
 } from "../engine/layout";
-import { FEMALE, MALE } from "../engine/rig";
+import { FEMALE, headOf, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, fxTime, hash, rng } from "../engine/util";
@@ -18,6 +18,8 @@ import { EXPRESSIONS } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
+import { bodyMode } from "./body-mode";
+import { modelled } from "./body3d/index";
 import { drawCharacter } from "./character";
 import { LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
@@ -610,7 +612,7 @@ export const drawCast = (
     passes.push({ place: tender, armsOnly: true });
   }
   // a hand that takes hold of someone goes back on top of whoever was painted over it
-  const grabber = order.find((p, i) => (p.act.poseName === "grab" || p.act.poseName === "collar") && i < order.length - 1 && !isLying(p));
+  const grabber = order.find((p, i) => (p.act.poseName === "grab" || p.act.poseName === "collar" || p.act.poseName === "cradle") && i < order.length - 1 && !isLying(p));
   if (grabber) {
     passes.push({ place: grabber, armsOnly: true });
   }
@@ -696,14 +698,18 @@ export const drawCast = (
         armsOnly,
       });
     }
-    if (past || place.away) {
+    if ((past || place.away) && !place.subject.flags.includes("look-back")) {
       // seen from behind: where the face would be there is hair, with the light caught across the crown
       const look = lookFor(episode, place.subject.id);
       const toCentre = place.x < W / 2 ? 1 : -1;
+      // ...wherever the head has gone: a kneeling or bowing figure's is not where a standing one's is
+      const head = headOf(place, look.male ? MALE : FEMALE, { back: true, modelled: bodyMode() === "3d" && modelled(look) });
+      const hx = head.x;
+      const hy = head.y + place.u * 0.14;
       lctx.globalCompositeOperation = "source-atop";
       lctx.fillStyle = look.hair;
       lctx.beginPath();
-      lctx.ellipse(place.x, place.y + place.u * 0.14, place.u * 1.04, place.u * 1.24, 0, 0, Math.PI * 2);
+      lctx.ellipse(hx, hy, place.u * 1.04 * head.k, place.u * 1.24 * head.k, head.roll, 0, Math.PI * 2);
       lctx.fill();
       lctx.strokeStyle = look.hairLight;
       lctx.lineCap = "round";
@@ -712,7 +718,7 @@ export const drawCast = (
         const from = toCentre < 0 ? Math.PI * 1.12 : Math.PI * (1.88 - span);
         lctx.lineWidth = place.u * w;
         lctx.beginPath();
-        lctx.arc(place.x, place.y + place.u * 0.2, place.u * r, from, from + Math.PI * span);
+        lctx.arc(hx, hy + place.u * 0.06, place.u * r * head.k, from + head.roll, from + head.roll + Math.PI * span);
         lctx.stroke();
       }
       lctx.globalCompositeOperation = "source-over";
@@ -848,7 +854,13 @@ export const drawCast = (
     }
   }
   // what the hands hold goes on top of the hands, printed in the same inks
-  const held = propsAt(shot, drawnT, places, (id) => (lookFor(episode, id).male ? MALE : FEMALE));
+  const held = propsAt(
+    shot,
+    drawnT,
+    places,
+    (id) => (lookFor(episode, id).male ? MALE : FEMALE),
+    (id) => bodyMode() === "3d" && modelled(lookFor(episode, id))
+  );
   if (held.length === 0) {
     return;
   }

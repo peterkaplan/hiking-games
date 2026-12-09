@@ -53,6 +53,9 @@ export const ID = {
   waistband: 32,
   skirtFold: 33,
   neck: 34,
+  wheel: 35,
+  hub: 36,
+  seat: 37,
 } as const;
 
 /**
@@ -612,10 +615,174 @@ const plain = (look: Look, b: Build, st: Section[]): Garments => {
   };
 };
 
-/** The outfits that have been modelled. Any other is still drawn flat. */
+// ---------------------------------------------------------------- an office blouse
+
+/**
+ * A white blouse tucked into a dark pencil skirt (a man's into dark trousers):
+ * a turned-down collar, a button placket down the front, a waistband, and a
+ * lanyard with a pass on it. In print the blouse is paper white: only its
+ * edges and the shadows laid where something stands over it are drawn.
+ */
+const blouse = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const hy = b.hipY;
+  const chestY = sy + 1.3;
+  const body = (y: number) => sectionAt(st, y);
+  const dark = "#3a4160";
+  const cut: SkirtCut = { top: wy - 0.05, hem: hy + 3.3, hemRx: 1.28, hemZf: 0.98, hemZb: 1.1, pleats: 5, depth: 0.05, soft: true };
+  const skirt = male ? null : buildSkirt(st, b, cut, clothPaint(dark, ID.skirt));
+  const tuck = wy + 0.22;
+  const topAt = (y: number): Section => {
+    const own = eased(body(y), 0.06);
+    if (y <= chestY) {
+      return own;
+    }
+    // the blouse blouses a little over the tuck
+    const chest = eased(body(chestY), 0.07);
+    const fit = 0.62;
+    return {
+      ...own,
+      rx: Math.max(own.rx, chest.rx * (1 - fit) + own.rx * fit) + 0.04 * smoothstep(wy - 0.8, wy, y),
+      zf: Math.max(own.zf, chest.zf * (1 - fit) + own.zf * fit),
+      zb: Math.max(own.zb, chest.zb * (1 - fit) + own.zb * fit),
+      bust: chest.bust * (1 - smoothstep(chestY, chestY + 1.0, y)),
+    };
+  };
+  const white = "#ffffff";
+  const rows = heights(sy - 0.36, tuck, 0.1).map((y) => {
+    const s = topAt(y);
+    return spread(-Math.PI, Math.PI, 44)
+      .slice(0, 44)
+      .map((phi) => onSection(s, phi));
+  });
+  sheet(m, rows, clothPaint(white, ID.top), true);
+  // the waistband, and below it a man's trouser seat
+  const band = heights(wy - 0.02, tuck + 0.12, 0.05).map((y) => {
+    const s = eased(body(y), 0.1);
+    return spread(-Math.PI, Math.PI, 40)
+      .slice(0, 40)
+      .map((phi) => onSection(s, phi));
+  });
+  sheet(m, band, clothPaint(dark, ID.waistband), true);
+  if (male) {
+    const seat = heights(tuck, hy + 0.55, 0.12).map((y) => {
+      const s = eased(body(y), 0.1);
+      return spread(-Math.PI, Math.PI, 36)
+        .slice(0, 36)
+        .map((phi) => onSection(s, phi));
+    });
+    sheet(m, seat, clothPaint(dark, ID.trousers), true);
+  }
+  // a collar band round the neck, and its points turned down over the front
+  const scale = male ? 1.14 : 1;
+  const collar = clothPaint(white, ID.shirtCollar);
+  const stand = heights(sy - 0.5, sy - 0.3, 0.05).map((y) => {
+    const s = eased(body(y), 0.11);
+    return spread(-Math.PI + 0.5, Math.PI - 0.5, 30).map((phi) => onSection(s, phi));
+  });
+  sheet(m, stand, collar, false);
+  strip(
+    m,
+    (y) => eased(topAt(y), 0.05 + 0.05 * smoothstep(sy - 0.3, sy + 0.25, y)),
+    sy - 0.34,
+    sy + 0.28,
+    through([
+      [sy - 0.34, 0.04],
+      [sy + 0.28, 0.16 * scale],
+    ]),
+    through([
+      [sy - 0.34, 0.42 * scale],
+      [sy + 0.28, 0.2 * scale],
+    ]),
+    collar,
+    [-1, 1],
+    0,
+    0.04
+  );
+  // the placket: a narrow band down the front with its buttons
+  const placket = clothPaint(white, ID.pocket);
+  strip(m, (y) => eased(topAt(y), 0.025), sy + 0.1, tuck - 0.02, () => -0.07, () => 0.07, placket, [1], 0, 0.1);
+  const buttonPaint = clothPaint("#e8ecf6", ID.button);
+  for (let i = 0; i < 4; i += 1) {
+    stud(m, topAt, 0.04, 0.0, sy + 0.5 + i * 0.72, 0.055, buttonPaint);
+  }
+  // the shadow the collar lays on the blouse under it
+  const under = spread(0, 1, 6).map((t) =>
+    spread(-1.0, 1.0, 12).map((phi) => {
+      const y = sy - 0.28 + t * (0.3 - (0.14 * Math.abs(phi)) / 1.0);
+      return onSection(eased(body(y), 0.062), phi);
+    })
+  );
+  sheet(m, under, markPaint(shadeOf(white)), false);
+  if (!male) {
+    // the lanyard round the neck, down to a pass hung on the chest
+    const strap = clothPaint(look.trim, ID.ribbon);
+    for (const side of [-1, 1]) {
+      strip(
+        m,
+        (y) => eased(topAt(y), 0.045),
+        sy - 0.2,
+        wy - 1.0,
+        through([
+          [sy - 0.2, side > 0 ? 0.42 : -0.5],
+          [wy - 1.0, side > 0 ? 0.03 : -0.09],
+        ]),
+        through([
+          [sy - 0.2, side > 0 ? 0.5 : -0.42],
+          [wy - 1.0, side > 0 ? 0.09 : -0.03],
+        ]),
+        strap,
+        [1],
+        0,
+        0.08
+      );
+    }
+    badge(m, topAt, 0.07, wy - 1.0, wy - 0.25, () => [-0.3, 0.3], clothPaint(white, ID.crest));
+    badge(m, topAt, 0.08, wy - 0.88, wy - 0.78, () => [-0.18, 0.2], clothPaint(look.accent, ID.knot));
+  }
+  const sleeve = clothPaint(white, ID.sleeveL);
+  return {
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
+      ease: 1.12,
+      cuff: null,
+      shirtCuff: [clothPaint(white, ID.shirtCuffL), clothPaint(white, ID.shirtCuffR)],
+      crease: creaseOf(white),
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: null,
+      sockTop: 0,
+      trousers: male ? [clothPaint(dark, ID.trouserL), clothPaint(dark, ID.trouserR)] : null,
+      shoe: [clothPaint("#2b2b3c", ID.shoeL), clothPaint("#2b2b3c", ID.shoeR)],
+      hem: male ? { y: hy + 0.5, shadow: shadeOf(dark) } : { y: cut.hem, shadow: look.skinShade },
+    },
+  };
+};
+
+/**
+ * The outfits the video draws modelled. Any other is still drawn flat there,
+ * unless it is posed (sat, bowed, running): then it is modelled, in its own
+ * garments where it has them (below) and in everyday clothes where not.
+ */
 export const MODELLED = new Set<Look["outfit"]>(["school"]);
+
+/** The outfits that have garments of their own; a printed page models all of them, so a book never mixes drawn and modelled bodies. */
+export const GARMENTED: Look["outfit"][] = ["school", "blouse", "plain"];
 
 export const garmentsFor = (look: Look, b: Build): Garments => {
   const st = bodySections(b, look.male);
-  return look.outfit === "school" ? school(look, b, st) : plain(look, b, st);
+  if (look.outfit === "school") {
+    return school(look, b, st);
+  }
+  return look.outfit === "blouse" ? blouse(look, b, st) : plain(look, b, st);
 };
