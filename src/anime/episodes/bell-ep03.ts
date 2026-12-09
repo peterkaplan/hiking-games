@@ -6,7 +6,7 @@
  * - It opens on Tamsin's thought from episode one, "The boy I HATE confessed
  *   to me as a DARE." (a recorded take), over her face, so "HIS confession"
  *   points at something on screen. Jasper is name-tagged on "What's THAT?".
- * - His slip is "—How to break the bell's hold on US! I hid it from YOU!" and
+ * - His slip is "—How WE can lie again! I hid it from YOU!" and
  *   his plea "—DON'T answer! I LIKE being stuck with YOU!": "stuck" was the one
  *   word every round of readers could not decode.
  * - Felix is cut: every reader asked who he was. She demands the page with an
@@ -169,6 +169,7 @@ CAST jasper = Jasper, schoolboy
 
 ## HOOK
 > courtyard | CU tamsin(cold>glare@2.2, idle>hips@0.4, left, nod@2.2) | zoom-in
+TAG: Tamsin
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
 
 > courtyard | MS jasper(panic>smirk@0.9, clutch, page, back) + tamsin(glare, idle>point@0.1, loom@0.2) | snap-zoom
@@ -183,7 +184,7 @@ SND: bell
 SFX: DONG
 
 > courtyard | CU jasper(shock>panic@0.15, hush@0>clutch@0.2, page, hop@0.15, cower@2.4, tremble@2.4) | snap-zoom@0.15, shake@0.15
-JASPER [blurting; panicked]: —How to break the bell's hold on US! I hid it from YOU!
+JASPER [blurting; panicked]: —How WE can lie again! I hid it from YOU!
 
 ## DOWN
 > courtyard | WS crowd(shock) + jasper(panic, clutch, page, back@0.5, near, @l) + tamsin(shock>angry@0.6, point, near, @r) | punch-in@0.6 | 1.6
@@ -196,7 +197,8 @@ TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii753
 > courtyard | CU jasper(panic>smirk@0.15, clutch, page, left, hop@0.15) | 1.1
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
-> courtyard | CU tamsin(angry>smirk@0.6, grab@0>show@0.45, takes-page@0.3, left, hop@0.3) | snap-zoom@0.3 | 1.4
+> courtyard | CU tamsin(angry>smirk@0.9, grab@0>show@0.8, takes-page@0.5, left, hop@0.5) | snap-zoom@0.5 | 1.8
+SND: shove +0.5
 SND: shove +0.45
 
 ## TURN
