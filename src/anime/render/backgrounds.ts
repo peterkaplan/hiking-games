@@ -247,6 +247,134 @@ const office = (ctx: Ctx2D, time: number) => {
   ctx.fillText(Math.floor(time * 2) % 2 ? "3:07" : "3 07", 885, 450);
 };
 
+/** The truck's cab at night, from inside: the windscreen onto a wet road in the headlights, the dash, the wheel's rim, the air freshener. */
+const cab = (ctx: Ctx2D, time: number) => {
+  fillAll(ctx, vertical(ctx, [[0, "#0b0c18"], [1, "#161828"]]));
+  const top = 150;
+  const bottom = 1080;
+  const vx = W / 2;
+  const vy = 640;
+  // the windscreen and what it sees
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(70, top);
+  ctx.lineTo(W - 70, top);
+  ctx.lineTo(W + 30, bottom);
+  ctx.lineTo(-30, bottom);
+  ctx.closePath();
+  ctx.clip();
+  fillAll(ctx, vertical(ctx, [[0, "#0d1024"], [0.3, "#232a50"], [0.34, "#2e3560"], [0.6, "#3a4064"]]));
+  // the road, lit by the beams, running to the vanishing point
+  ctx.fillStyle = "#4b5276";
+  ctx.beginPath();
+  ctx.moveTo(vx - 30, vy);
+  ctx.lineTo(vx + 30, vy);
+  ctx.lineTo(W + 120, bottom);
+  ctx.lineTo(-120, bottom);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,244,200,0.22)";
+  ctx.beginPath();
+  ctx.moveTo(vx - 18, vy + 8);
+  ctx.lineTo(vx + 18, vy + 8);
+  ctx.lineTo(vx + 420, bottom);
+  ctx.lineTo(vx - 420, bottom);
+  ctx.closePath();
+  ctx.fill();
+  // the centre line coming at us
+  ctx.strokeStyle = "#e9d27a";
+  for (let i = 0; i < 7; i += 1) {
+    const k = (i / 7 + time * 0.9) % 1;
+    const y = vy + k * k * (bottom - vy);
+    ctx.lineWidth = 3 + k * 18;
+    ctx.beginPath();
+    ctx.moveTo(vx, y);
+    ctx.lineTo(vx, y + 8 + k * 70);
+    ctx.stroke();
+  }
+  // street lamps going by on both sides
+  for (let i = 0; i < 5; i += 1) {
+    const k = (i / 5 + time * 0.5) % 1;
+    for (const side of [-1, 1]) {
+      const lx = vx + side * (40 + k * k * 700);
+      const ly = vy - 40 - k * k * 420;
+      glow(ctx, lx, ly, 30 + k * 90, "rgba(255,226,160,1)", 0.9);
+    }
+  }
+  // rain on the glass
+  ctx.strokeStyle = "rgba(210,225,255,0.45)";
+  ctx.lineWidth = 3;
+  const r = rng("cab-rain");
+  for (let i = 0; i < 60; i += 1) {
+    const x = r() * W;
+    const y = top + ((r() + time * (0.4 + r() * 0.5)) % 1) * (bottom - top);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 6, y + 26 + r() * 20);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // the frame of the windscreen: roof rail and pillars
+  ctx.fillStyle = "#1a1c2c";
+  ctx.fillRect(0, 0, W, top);
+  // each pillar runs from the frame's edge to the glass's edge
+  for (const [edge, glassTop, glassBottom] of [
+    [0, 70, -30],
+    [W, W - 70, W + 30],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(edge, top);
+    ctx.lineTo(glassTop, top);
+    ctx.lineTo(glassBottom, bottom);
+    ctx.lineTo(edge, bottom);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // the dash, glowing
+  ctx.fillStyle = "#24273c";
+  ctx.fillRect(0, bottom, W, H - bottom);
+  ctx.fillStyle = "#30344e";
+  ctx.fillRect(0, bottom, W, 26);
+  for (const gx of [W * 0.2, W * 0.32]) {
+    glow(ctx, gx, bottom + 150, 90, "rgba(255,190,90,1)", 0.7);
+    ctx.strokeStyle = "#ffcf8a";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(gx, bottom + 150, 46, Math.PI * 0.8, Math.PI * 2.2);
+    ctx.stroke();
+  }
+  // the wheel's rim rising out of the bottom of the frame
+  ctx.strokeStyle = "#3a3e58";
+  ctx.lineWidth = 54;
+  ctx.beginPath();
+  ctx.arc(W * 0.26, H + 260, 560, Math.PI * 1.12, Math.PI * 1.88);
+  ctx.stroke();
+  // the little tree air freshener on its string, swinging
+  const ax = W * 0.74;
+  const swing = Math.sin(time * 2.2) * 0.12;
+  ctx.save();
+  ctx.translate(ax, top - 6);
+  ctx.rotate(swing);
+  ctx.strokeStyle = "#c9cde0";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 120);
+  ctx.stroke();
+  ctx.fillStyle = "#4fbf7a";
+  ctx.beginPath();
+  ctx.moveTo(0, 110);
+  ctx.lineTo(38, 190);
+  ctx.lineTo(18, 190);
+  ctx.lineTo(44, 250);
+  ctx.lineTo(-44, 250);
+  ctx.lineTo(-18, 190);
+  ctx.lineTo(-38, 190);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+};
+
 const truck = (ctx: Ctx2D, p: number, time: number) => {
   fillAll(
     ctx,
@@ -1784,6 +1912,9 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
       break;
     case "truck":
       truck(ctx, p, time);
+      break;
+    case "cab":
+      cab(ctx, time);
       break;
     case "doors":
       doors(ctx, doorSwing(shot, localT), time);

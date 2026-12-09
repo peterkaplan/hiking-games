@@ -326,6 +326,7 @@ export const LOCATIONS: Record<string, string> = {
   coffin: "the coffin up close; its lid jumps three times as the shot opens",
   ward: "hospital ward at night",
   truck: "night street, headlights coming",
+  cab: "the truck's cab at night: windscreen onto a wet road in the headlights, dash glow, the wheel's rim, a tree air freshener",
   ballroom: "royal ballroom, chandeliers",
   doors: "the great doors of the ballroom",
   classroom: "an academy classroom in the afternoon: the blackboard at the left, tall windows at the right, desks along the wall",

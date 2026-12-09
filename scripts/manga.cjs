@@ -37,6 +37,14 @@ const chapters = MANGA[__SERIES__].map((text) => {
   ep.title = "";
   ep.hookline = "";
   ep.next = "";
+  // a sound word pops and goes in the video; on a page it stays in its panel
+  for (const shot of ep.shots) {
+    for (const line of shot.lines) {
+      if (line.kind === "sfx" || line.kind === "big") {
+        line.end = Number.POSITIVE_INFINITY;
+      }
+    }
+  }
   return ep;
 });
 const SPOKEN = new Set(["say", "think", "narr", "system"]);

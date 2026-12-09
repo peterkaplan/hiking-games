@@ -112,11 +112,11 @@ CAST mina = Mina Oda, officelady
 TAG: Mina Oda, 29. Tonight's target.
 MINA [flat; bored]: Yes. I'll hold.
 
-> black | CU goro(tired>focus@0.1, idle>reach@0.1, front) | rumble, speedlines, snap-zoom
+> cab | CU goro(tired>focus@0.1, idle>reach@0.1, front) | rumble, speedlines, snap-zoom
 TAG: Goro, 42. Night driver.
 SFX: HONK HONK!!
 
-> black | MS goro(focus>grit, show, paper, front) | rumble, zoom-in
+> cab | MS goro(focus>grit, show, paper, front) | rumble, zoom-in
 SYSTEM: REBIRTH ORDER / Mina Oda / Reborn as: HERO / Sign here: ____
 GORO (thought) [flat; weary]: Sorry, lady. Nothing personal.
 
@@ -125,7 +125,7 @@ SFX: WHOOSH!
 MINA [flat; into the phone]: Sorry. Someone's honking.
 
 ## PRESSURE
-> black | CU goro(shock>grit, reach, front) | rumble, shake
+> cab | CU goro(shock>grit, reach, front) | rumble, shake
 SFX: BEEP BEEP BEEP
 GORO (thought) [grim; tired]: ...Again.
 
@@ -197,7 +197,7 @@ MINA [hushed; awed]: ...Your job has DENTAL?
 > truck | WS mina(love>smirk, idle>raise, front, @c) | zoom-in
 MINA [brisk; decided]: Deal. Send me.
 
-> black | CU goro(cry>happy, reach, front) | rumble, speedlines, zoom-in
+> cab | CU goro(cry>happy, reach, front) | rumble, speedlines, zoom-in
 SFX: VRRROOOM!
 GORO (thought) [tearful; grateful]: Thank you, lady.
 
@@ -215,7 +215,7 @@ MINA [flat; firm]: Pass. I'm here about the DRIVER job.
 > void | MS celestine(shock>love, idle>pray) + mina(cold, idle>bow)
 MINA [formal; crisp]: Nine years of overtime. Zero sick days.
 
-> black | MS goro(cry>happy, idle>raise, front) | rumble, sparkle
+> cab | MS goro(cry>happy, idle>raise, front) | rumble, sparkle
 SYSTEM: QUOTA: 1/1 — MET
 GORO (thought) [giddy; tearful]: Pension. SAVED.
 
