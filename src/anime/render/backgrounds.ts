@@ -5,6 +5,7 @@ import { type Look, LOOK_TABLE } from "./looks";
 import { H, W } from "../engine/layout";
 import type { Shot } from "../engine/types";
 import { clamp, easeOutCubic, fxTime, hash, noise, rng, TAU } from "../engine/util";
+import { drawTownFront, drawTownSet, hasSetFront, isTownSet } from "./town";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -2158,6 +2159,11 @@ const courtyard = (ctx: Ctx2D, time: number, toll: number, force: number) => {
 
 export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: number) => {
   const p = clamp(localT / Math.max(shot.duration, 0.001));
+  if (isTownSet(shot.location)) {
+    // the one-shot's sets: inked line and flat tone, in town.ts
+    drawTownSet(ctx, shot.location, { x0: X0, x1: X1, y0: Y0, y1: Y1 }, shot.fx, p);
+    return;
+  }
   switch (shot.location) {
     case "ballroom":
       ballroom(ctx, time);
@@ -2232,6 +2238,14 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
       );
     }
   }
+};
+
+/** Does the set have a counter that someone standing back (`far`) is behind? */
+export const setHasFront = (shot: Shot) => hasSetFront(shot.location);
+
+/** The counter of such a set, to be painted again over whoever stands behind it, under the same lens as the set. */
+export const drawSetFront = (ctx: Ctx2D, shot: Shot) => {
+  drawTownFront(ctx, shot.location);
 };
 
 /** A gasping crowd of nobles for reaction shots. */

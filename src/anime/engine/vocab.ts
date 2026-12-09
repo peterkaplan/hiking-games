@@ -394,6 +394,18 @@ export const LOCATIONS: Record<string, string> = {
   sky: "dreamy pastel sky",
   white: "white",
   black: "black",
+  // the one-shot "Look Both Ways" (src/anime/manga/oneshot/plot.md); a clerk behind a counter is `far`
+  konbini:
+    "Hello Mart inside at night, looking south through the glass front: Register 1 on the counter with its pothos, the wall clock at 02:14, the automatic door and its chime, the magazine rack under the STAFF WANTED sign, shelves, strip lights; the crossing outside. A figure that is `far` stands behind the counter",
+  "konbini-out": "Hello Mart from the street at night: the HELLO MART fascia, the lit window with the STAFF WANTED sign, the door at the west end, the kerb and the wet road",
+  crossing:
+    "the Sakuragi crossing at night seen from the west, north to the left: Hello Mart's lit window on the near (north) side, the zebra crossing and its signals, the side street opening to the south, lamps on a wet road",
+  "crossing-dawn": "the Sakuragi crossing at dawn from the west: the sun low ahead down the road, long shadows coming back toward the lens, a pale sky",
+  footbridge: "on the pedestrian footbridge at dawn: the deck and its railings running ahead, the road and the town below, a low sun",
+  flat: "Hamada's one-room flat at dawn: a low table, tatami, a folded futon, the calendar still on 2019, grey light through the window",
+  lift: "the lift on the 31st floor, seen from the lobby through its open doors: brushed steel, a handrail, the floor display at 31",
+  dentist: "a dentist's reception by day: the counter (a `far` figure stands behind it), a row of chairs, a tooth poster, the clock at 10:00",
+  "waiting-room": "the goddess's waiting room: endless white, rows of waiting chairs, a NOW SERVING board, a soft radiance",
 };
 
 /**
@@ -439,6 +451,7 @@ export const FX: Record<string, string> = {
   freeze: "freeze frame, desaturated",
   mirror: "seen in a gilt mirror: how she learns whose face she has",
   godrays: "sunlight breaks through the glass behind her",
+  nosign: "Hello Mart's STAFF WANTED sign is gone from the window, in every set that shows it",
   end: "to-be-continued end card",
 };
 

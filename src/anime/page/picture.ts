@@ -4,7 +4,7 @@ import { type PropAt, propsAt, type Staged } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { hash, TAU } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
-import { drawBackground, drawCrowd, resetSetSpan, setSetSpan } from "../render/backgrounds";
+import { drawBackground, drawCrowd, drawSetFront, resetSetSpan, setHasFront, setSetSpan } from "../render/backgrounds";
 import { bodyMode } from "../render/body-mode";
 import { modelled } from "../render/body3d/index";
 import { drawCast } from "../render/final";
@@ -111,6 +111,45 @@ const openEyed = (time: number, staged: Staged[]) => {
   return time;
 };
 
+/** A room seen through a longer lens: the piece of it where the figure stands. */
+const roomLens = (ctx: Ctx2D, shot: Shot) => {
+  const room = setViewOf(shot, placeSubjects(shot));
+  if (room) {
+    ctx.translate(room.toX, room.toY);
+    ctx.scale(room.scale, room.scale);
+    ctx.translate(-room.fromX, -room.fromY);
+  }
+};
+
+let frontCanvas: HTMLCanvasElement | null = null;
+
+/** The set's counter, on a layer of its own under the set's lens, printed as the set is and laid over the panel. */
+const paintFront = (ctx: Ctx2D, shot: Shot, lens: () => void) => {
+  if (!frontCanvas) {
+    frontCanvas = document.createElement("canvas");
+  }
+  frontCanvas.width = ctx.canvas.width;
+  frontCanvas.height = ctx.canvas.height;
+  const fctx = frontCanvas.getContext("2d");
+  if (!fctx) {
+    return;
+  }
+  const base = ctx.getTransform();
+  fctx.setTransform(base);
+  // the lens is the panel's: the caller sets it on the panel, and the layer takes the same
+  ctx.save();
+  lens();
+  fctx.setTransform(ctx.getTransform());
+  ctx.restore();
+  drawSetFront(fctx, shot);
+  fctx.setTransform(1, 0, 0, 1, 0, 0);
+  treatPlate(fctx, moodOf(shot));
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(frontCanvas, 0, 0);
+  ctx.restore();
+};
+
 const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: number, fade: boolean) => {
   const ctx = canvas.getContext("2d");
   if (!ctx) {
@@ -139,13 +178,7 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
     gloomLines(ctx, canvas.width, canvas.height, seed, k);
   } else {
     world();
-    const room = setViewOf(shot, placeSubjects(shot));
-    if (room) {
-      // a room seen through a longer lens: the piece of it where the figure stands
-      ctx.translate(room.toX, room.toY);
-      ctx.scale(room.scale, room.scale);
-      ctx.translate(-room.fromX, -room.fromY);
-    }
+    roomLens(ctx, shot);
     const pad = Math.max(view.w, view.h) * 0.3;
     setSetSpan(view.x - pad, view.x + view.w + pad, view.y - pad, view.y + view.h + pad);
     drawBackground(ctx, shot, t, time);
@@ -167,7 +200,27 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
     gloomLines(ctx, canvas.width, canvas.height, seed, k);
   }
   world();
-  drawCast(ctx, episode, shot, staged, t, time, t);
+  // whoever stands back behind a counter is drawn first, and the counter over them
+  const behind = backdrop === null && setHasFront(shot) ? staged.filter((x) => x.subject.flags.includes("far")) : [];
+  if (behind.length > 0) {
+    drawCast(ctx, episode, shot, behind, t, time, t);
+    paintFront(ctx, shot, () => {
+      world();
+      roomLens(ctx, shot);
+    });
+    world();
+    drawCast(
+      ctx,
+      episode,
+      shot,
+      staged.filter((x) => !behind.includes(x)),
+      t,
+      time,
+      t
+    );
+  } else {
+    drawCast(ctx, episode, shot, staged, t, time, t);
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (shot.fx.includes("sparkle")) {
     sparkles(ctx, canvas.width, canvas.height, facesOf(plan, s), seed, k);
