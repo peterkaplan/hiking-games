@@ -163,7 +163,7 @@ SFX: DONG
 JASPER [blurting; panicked]: —How to get FREE of the bell! I HID it!
 
 ## DOWN
-> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, clutch, paper, stagger@0.3, turn@2.4, near, @l) + felix(smile, idle, far, @c, enter-l@1.2) + tamsin(shock>glare@1.2, point@0>hips@0.4, near, @r) | punch-in@1.2
+> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, clutch, paper, stagger@0.3, near, @l) + felix(smile, idle, far, @c, enter-l@1.2) + tamsin(shock>glare@1.2, point@0>hips@0.4, near, @r) | punch-in@1.2
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 > courtyard | MS jasper(panic, clutch, paper, left, lunge@0.2, struggle@1.05) + tamsin(glare>happy@1.0, idle>collar@1.0) | shake@1.0 | 2.0
@@ -203,7 +203,7 @@ JASPER [wailing; desperate]: —DON'T answer! Stay stuck with ME!
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 ## CLIFFHANGER
-> courtyard | MS jasper(cry>panic@2.6, pray@0>reach@2.0, fg) + tamsin(blush>cold@0.4>smirk@1.4, clutch@0>show@1.9, paper, loom@2.2)
+> courtyard | WS crowd(happy) + jasper(cry>panic@2.6, beg@0>beg, tremble, near, @l) + tamsin(blush>cold@0.4>smirk@1.4, clutch@0>show@1.9, paper, loom@2.2, near, @r)
 SND: heartbeat
 TAMSIN [icy; proud]: It's a BELL. Watch me turn him DOWN. @3.06~089207953000996455323000000058h763450534f7776802865fddd543000
 
@@ -216,7 +216,7 @@ SFX: DONG
 
 > courtyard | MS jasper(panic>shock@0.1, beg@0>beg, hop@0.1) + tamsin(cold>shock@0.05>panic@0.5, clutch@0>muffle@0.1, drops-paper@0.1, hop@0.1) | shake | 1.4
 
-> courtyard | MS crowd(happy>shock@0.15) | 0.9
+> courtyard | MS crowd(focus) | 0.9
 
 > courtyard | CU jasper(shock>love@0.5, pray@0>reach@0.6, tremble) | 1.6
 
