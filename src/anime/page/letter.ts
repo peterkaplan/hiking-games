@@ -63,14 +63,15 @@ export type Placed = {
   seed: string;
 };
 
+/** Type sizes in page pixels: a speech line's capitals are about 1/45 of the page's width, readable on a phone held upright. */
 const SIZE: Record<LetterKind, number> = {
-  speech: 35,
-  thought: 33,
-  shout: 39,
-  whisper: 31,
-  narr: 30,
-  tag: 26,
-  system: 27,
+  speech: 38,
+  thought: 36,
+  shout: 42,
+  whisper: 34,
+  narr: 32,
+  tag: 28,
+  system: 29,
   sfx: 0,
   big: 0,
 };
@@ -655,8 +656,15 @@ const placeSfx = (ctx: Ctx2D, panel: PanelLetters, spec: LetterSpec, obstacles: 
     }
     let cost = Math.hypot(p.x - panel.action.x, p.y - panel.action.y) / Math.hypot(panel.box.w, panel.box.h);
     cost += outside(panel, rect, 0) * 0.6;
-    // a sound word may cross a figure, but open set is better
+    // a sound word may cross a figure, but open set is better, and it does not crowd a face
     cost += coverOf(rect, panel.bodies) * 2.5;
+    for (const sp of panel.speakers) {
+      const f = sp.face;
+      const dx = Math.max(rect.x - f.x, 0, f.x - (rect.x + rect.w));
+      const dy = Math.max(rect.y - f.y, 0, f.y - (rect.y + rect.h));
+      const room = f.r * 2.4;
+      cost += Math.max(0, room - Math.hypot(dx, dy)) / room;
+    }
     if (!best || cost < best.cost) {
       best = { p, cost };
     }
