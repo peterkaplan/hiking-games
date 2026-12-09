@@ -2,20 +2,27 @@
  * Autocorrect Magic, chapters 1 to 3: the first arc. A vertical-scroll manga:
  * every shot is one panel, frozen at the moment of its last line.
  *
- * Round 1 notes (editor, two cold readers) are answered here: she is said to
- * be summoned on the first panel and wants one thing, to get home; the last
- * spell is typed, never shouted, and is one no earlier panel predicts (Home);
- * Bram wears the temple look (`priest`: white robe, pale hair) so he is never
- * the Duke's double; the stone is seen to be the phone; the proposal is a new
- * joke (the phone answers for her), not the crowd misreading a miracle again;
- * Bram's name card sits alone; the snatch, the drop and the battery are seen;
- * every autocorrect is a near spelling.
+ * Revised after two rounds of notes (editor and cold readers). Round 1: she is
+ * said to be summoned on the first panel and wants one thing, to get home;
+ * the last spell is typed, never shouted, and is one no earlier panel
+ * predicts; Bram wears the temple look so he is never the Duke's double; the
+ * stone is seen to be the phone; the proposal is its own joke; every
+ * autocorrect is a near spelling. Round 2: readers called it "one joke
+ * repeated", so the gag changes shape instead of adding swaps: Home is never
+ * swapped, it is "not delivered" (planted in chapters 1 and 3, so the ending
+ * pays and nobody asks why she never typed it); Bram's spell wears off
+ * mid-bleat into the pledge that makes him hers, because she spared him; the
+ * forced YES is followed by "I typed HEX."; the fight in chapter 3 is three
+ * beats, one action each (he crashes in, the Duke goes down under THUD, the
+ * phone crosses into her hand), and every line sits in a panel where only its
+ * speaker could be talking; the phone screen is always drawn over the panel of
+ * whoever holds it.
  *
  * Logline: Summoned into a magic kingdom with nothing but her work phone,
  * office temp June only wants to get home, but every spell she types
  * autocorrects into nonsense, and the nonsense works: it makes her a saint,
- * then the fiancée of the duke who wants her dead, until the battery dies on
- * the one word she never dared to type.
+ * then the fiancée of the duke who wants her dead, while the one word that
+ * matters, Home, never goes through, until she tries it on her last 1%.
  *
  * What is true in this series, whatever anyone believes:
  * - June (look `officelady`): an office temp from our world, summoned by the
@@ -30,60 +37,63 @@
  *   back. Anyone holding the phone can cast (the Duke does, in chapter 3). A
  *   spell lasts until its word is done, a minute at most. Each spell is drawn
  *   the same way, the house look of the series: a phone thread headed "June"
- *   (her own phone) whose bubble reads "Typed → SENT", the sent word in
- *   capitals so it prints red. Older spells stay in the thread above the new one.
- *   Every correction is a near spelling: Fireball/Furball, Sleep/Sheep,
- *   Lightning/Lighting, Smite/Smile, Hex/Yes (H by Y, X by S on the keyboard),
- *   Agonize/Apologize, Execute/Exercise.
- * - She has never dared type Home: she has seen what autocorrect does to a
- *   word. She types it at the end of chapter 3, at 1%, with nothing left.
+ *   (her own phone), drawn over the panel of whoever holds it, whose bubble
+ *   reads "Typed → SENT", the sent word in capitals so it prints red. Older
+ *   spells stay in the thread above the new one. Every correction is a near
+ *   spelling: Fireball/Furball, Sleep/Sheep, Lightning/Lighting, Smite/Smile,
+ *   Hex/Yes (H by Y, X by S on the keyboard), Agonize/Apologize,
+ *   Execute/Exercise.
+ * - Home never goes through: it comes back "not delivered", the first thing
+ *   she tried on arriving (chapter 1) and again just before chapter 3. Why is
+ *   not decided. At the end of chapter 3 she tries it once more on 1% and the
+ *   screen dies on "Home → …". Whether it went out, and what it became, is the
+ *   question chapter 4 answers.
  * - Autocorrect cannot be turned off: it is a work phone and IT locked the
  *   setting ("Managed by your organization", chapter 2).
  * - There is no charger in this world. The battery shows in the thread at 1%
- *   in chapter 3 and the phone dies on "Home → …". Whether the word went out,
- *   and what it became, is the question chapter 4 answers.
+ *   at the end of chapter 3.
  * - Nobody here has seen a phone. They call it her "stone".
  * - Duke Morrow (look `duke`: black hair, black coat with a fur collar): he
  *   did not want a hero, called June a fake and ordered her cut down. Once
  *   the crowd took her for a saint he could not kill her in public, so he wants
- *   her stone. He knows the stone is her power because he watched her tap it
- *   before both miracles in chapter 1. He learns that it changes words in
- *   chapter 3, reading "Execute → Exercise" off it. The court calls him the Ice
- *   Duke: he never smiles.
+ *   her stone. He knows the stone is her power and that she taps it because
+ *   he watched her do it before both miracles in chapter 1 (he says so in
+ *   chapter 3). He learns that it changes words in chapter 3, reading
+ *   "Execute → Exercise" off it. The court calls him the Ice Duke: he never
+ *   smiles.
  * - Sir Bram (look `priest`: a temple knight, white robe, pale hair): the
- *   cathedral's knight, ordered to kill June. Her "Sheep" made him bleat for
- *   the rest of the trial, and he knelt to her when the light fell on her; he
- *   has been her knight since. He watched her say yes to the Duke and watched
- *   the Duke lead her away (chapter 2), followed, and bursts in through the
- *   doors (chapter 3).
+ *   cathedral's knight, ordered to kill June. She typed Sleep at him, not
+ *   Fireball; it came out Sheep and he bleated for the rest of the trial.
+ *   When it wore off, mid-bleat, he swore himself to her because she had
+ *   spared him. He watched the Duke lead her away from the ball (chapter 2),
+ *   followed, and crashes in through the doors (chapter 3).
  * - The crowd: the congregation in chapter 1, the court in chapter 2. They see
  *   miracles; they never see the screen.
  *
  * Staging. June stands at the right looking left, the Duke at the left looking
  * right, in every set; Bram comes from the left or the back. A spell takes two
- * panels, three at most: June types; the screen, seen over the shoulder of
- * whoever the phone is aimed at; what the sent word does. A panel with the
- * phone thread carries no balloon, because the handset covers it. Spells are
- * typed, never shouted.
+ * panels, three at most: the screen over June's own panel as she types it;
+ * what the sent word does. A panel with the phone thread carries no balloon,
+ * because the handset covers it. Spells are typed, never shouted.
  *
- * CHAPTER 1, cathedral. The trial.
+ * CHAPTER 1, cathedral. The trial. (14 panels)
  * HOOK        Duke Morrow mocks the hero the kingdom summoned, who casts
  *             furballs, and orders Sir Bram to cut her down.
- * PRESSURE    BUT June, in tears, only wants to get home to her cat,
- *             THEREFORE she types something safe at the knight, Sleep, BUT it
- *             sends as Sheep.
+ * PRESSURE    BUT June, in tears, only wants to get home to her cat, and Home
+ *             came back "not delivered", THEREFORE she types something that
+ *             will spare the knight, Sleep, BUT it sends as Sheep.
  * TURN        THEREFORE Bram stops mid-stride and bleats "...Baa." The rule is
  *             set by the fourth panel, and nobody has said it.
  * ACTION      BUT the Duke cries witchcraft and comes at her himself,
  *             THEREFORE she types Lightning at him, BUT it sends as Lighting.
  * PAYOFF      THEREFORE a stage spotlight falls on her through the glass,
  *             THEREFORE the congregation takes it for holy light and hails a
- *             saint, Bram kneels at her feet (still bleating: her knight now,
- *             apparently) and the Duke has to bow.
- * CLIFFHANGER BUT the Duke saw what she tapped both times: he rises, reaching
- *             for the phone in her hand, and asks to hold her glowing stone.
+ *             saint, THEREFORE Bram, coming out of his bleat, kneels: she
+ *             spared him, so he is hers. BUT the Duke has to bow too.
+ * CLIFFHANGER BUT the Duke saw what she tapped both times: he rises, his hand
+ *             at the phone in her hand, and asks to hold her glowing stone.
  *
- * CHAPTER 2, ballroom. The Saint's ball, that night.
+ * CHAPTER 2, ballroom. The Saint's ball, that night. (12 panels)
  * HOOK        The Duke sweeps June into a dance in front of the court, and his
  *             hand goes for her stone.
  * PRESSURE    THEREFORE she types Smite at him, BUT it sends as Smile.
@@ -94,26 +104,29 @@
  *             before the whole court. THEREFORE she types Hex at him, BUT it
  *             sends as Yes.
  * PAYOFF      THEREFORE her own mouth cries "YES! A thousand times YES!",
- *             THEREFORE Bram, her knight, watches it break his heart, and the
- *             Duke puts the ring in her hand: she is engaged to the man who
- *             wants her dead.
- * CLIFFHANGER BUT he leads her off "somewhere PRIVATE", and only Bram sees
- *             them go. What does he mean to do with her alone?
+ *             THEREFORE she knows exactly what she typed, BUT the ring is
+ *             already in her hand: she is engaged to the man who wants her
+ *             dead, and he leads her off "somewhere PRIVATE".
+ * CLIFFHANGER BUT her knight Bram sees them go. What will the Duke do with her
+ *             alone, and will Bram get there first?
  *
  * CHAPTER 3, the great doors of the ballroom, ten minutes later. The arc ends.
+ * (16 panels)
  * HOOK        The Duke holds the doors shut on June: alone at last.
  * PRESSURE    THEREFORE he reaches for the stone, THEREFORE she types Agonize
- *             at him, BUT it sends as Apologize.
+ *             at him (Home has just failed again), BUT it sends as Apologize.
  * TURN        THEREFORE he bows and apologizes, BUT "...for THIS.": he takes
- *             the phone out of her hand. THEREFORE he types Execute at her, one
- *             letter at a time, BUT it sends as Exercise, THEREFORE she does
- *             jumping jacks and he reads the screen: the stone changes words.
- * ACTION      BUT the doors burst open and Bram charges in, THEREFORE the
- *             phone flies out of the Duke's hand, THEREFORE June grabs it back.
- * CLIFFHANGER BUT the Duke throws Bram down and lunges at her, THEREFORE, with
- *             nothing left, she types the one word she never dared, Home, BUT
- *             the battery is at 1% and the screen goes black on "Home → …".
- *             Did it send? What did it become? Is she gone, without Bram?
+ *             the phone out of her hand. THEREFORE, having watched her tap it,
+ *             he types Execute at her, BUT it sends as Exercise, THEREFORE she
+ *             does jumping jacks and he reads the screen: the stone changes
+ *             words.
+ * ACTION      BUT Bram crashes in through the doors, THEREFORE the Duke goes
+ *             down under his shove, THEREFORE June snatches the phone out of
+ *             the Duke's hand.
+ * CLIFFHANGER BUT the Duke, on his knees, grabs for it again, THEREFORE she
+ *             types the one word that never goes through, Home, BUT the
+ *             battery is at 1% and the screen goes black on "Home → …". Did it
+ *             send? What did it become? Is she gone, without Bram?
  *
  * What changes for good: chapter 1, the crowd believes she is a saint and Bram
  * is hers; chapter 2, she is engaged to the Duke in front of the court;
@@ -137,11 +150,11 @@ MORROW [cold; mocking]: We summoned a HERO. She casts FURBALLS. Cut her DOWN.
 TAG: June. Office temp.
 JUNE (thought) [tearful; frantic]: I have to get HOME. Nobody's feeding my CAT.
 
-> cathedral | MS bram(glare, reach, advance, right) | | 2.8
-SYSTEM: From: June / Fireball → Furball / Sleep → SHEEP
+> cathedral | MS june(cry>focus@0.3, text, phone, back, left) | | 3.4
+SYSTEM: From: June / Home → not delivered / Fireball → Furball / Sleep → SHEEP
 
 ## TURN
-> cathedral | MS bram(glare>dead@0.2, reach, recoil@0.2, right) + june(cry>shock@0.3, text, phone, cower@0.3, left)
+> cathedral | MS bram(glare>dead@0.2, reach, recoil@0.2, right) + june(focus>shock@0.3, text, phone, cower@0.3, left)
 TAG: Sir Bram. Her executioner.
 BRAM [blank; bleating]: ...Baa.
 
@@ -155,7 +168,7 @@ MORROW [roaring]: WITCHCRAFT! Then I'll do it MYSELF.
 > cathedral | CU june(panic>angry@0.3, text, phone, left, loom@0.3) | snap-zoom
 JUNE [shouting; furious]: You want MAGIC? FINE!
 
-> cathedral | MS morrow(angry, reach, advance, right) | | 2.8
+> cathedral | MS june(angry, text, phone, loom, left) | | 2.8
 SYSTEM: From: June / Sleep → Sheep / Lightning → LIGHTING
 
 ## PAYOFF
@@ -165,9 +178,8 @@ SFX: SHIIIN
 > cathedral | WS crowd(shock>love@0.3) + morrow(angry>shock@0.2, reach, recoil@0.2, @l, right) + june(shock, text, phone, @r, front) | godrays, sparkle
 CROWD [awed]: A holy LIGHT! She's a SAINT!
 
-> cathedral | WS bram(dead>love@0.3, kneel, @c, right) + june(shock>blush@0.4, text, phone, @r, left) | godrays
-TAG: Sir Bram. Her knight now, apparently.
-BRAM [devoted; bleating]: Baa.
+> cathedral | WS bram(dead>love@0.4, reach>kneel@0.4, @c, right) + june(shock>blush@0.6, text, phone, @r, left) | godrays
+BRAM [bleating, then solemn]: Baa— ahem. You SPARED me, Saint. I'm YOURS.
 
 > cathedral | MS morrow(grit, bow, right) | godrays
 MORROW [through his teeth]: Welcome... SAINT.
@@ -198,7 +210,7 @@ MORROW [low, silky]: One dance, Saint. Then your STONE is mine.
 TAG: June. Saint, by accident.
 JUNE (thought) [deadpan]: Slow dance with my would-be MURDERER. Cute.
 
-> ballroom | CU morrow(smirk, grab, right) | | 2.8
+> ballroom | MS june(panic>focus@0.3, text, phone, back, left) | | 2.8
 SYSTEM: From: June / Smite → SMILE
 
 ## TURN
@@ -216,22 +228,22 @@ SYSTEM: Auto-Correction: ON / Managed by your organization
 > ballroom | WS morrow(happy>smirk@0.2, kneel, ring, @l, right) + june(dead>shock@0.3, text, phone, hop@0.3, @r, left) + crowd(love)
 MORROW [loud; gallant]: Saint June. Will you MARRY me?
 
-> ballroom | CU morrow(smirk, idle, right) | | 2.8
+> ballroom | CU june(shock>panic@0.3, text, phone, back, left) | | 2.8
 SYSTEM: From: June / Smite → Smile / Hex → YES
 
 ## PAYOFF
-> ballroom | CU june(panic>love@0.2, text>raise@0.3, phone, hop@0.3, left) | hearts, petals
+> ballroom | MS june(panic>happy@0.2, text>raise@0.3, phone, hop@0.3, left) + crowd(happy) | petals
 JUNE [gushing; helpless]: YES! A thousand times YES!
 
-> ballroom | CU bram(shock>sad@0.4, guard, right)
-TAG: Sir Bram. Her knight.
+> ballroom | ECU june(happy>dead@0.2, left)
+JUNE (thought) [flat]: I typed HEX.
 
-> ballroom | MS morrow(smirk>evil@0.5, proffer, loses-ring@1.0, right) + june(love>dead@1.3, reach@0>clutch@1.4, takes-ring@1.0, left)
-MORROW [low; falsely tender]: Till death do us part, my love.
+> ballroom | MS morrow(smirk>evil@0.5, proffer, loses-ring@1.0, right) + june(dead, reach@0>clutch@1.4, takes-ring@1.0, left)
+MORROW [low; falsely tender]: Till death do us part, my love. Now. Somewhere PRIVATE.
 
 ## CLIFFHANGER
-> ballroom | WS bram(glare, guard, fg) + morrow(evil, grab, exit-r@1.2, @c, right) + june(dead, clutch, ring, exit-r@1.2, @r, right)
-MORROW [low, silky]: Come, my bride. Somewhere PRIVATE.
+> ballroom | WS bram(shock>glare@0.4, guard, @l, right) + morrow(evil, grab, exit-r@1.0, @c, right) + june(dead, clutch, ring, exit-r@1.0, @r, right)
+TAG: Sir Bram. Her knight.
 `;
 
 export const AUTOCORRECT_CH3 = `TITLE: Autocorrect Magic
@@ -256,8 +268,8 @@ JUNE (thought) [deadpan]: Engaged ten minutes. Already being MURDERED.
 TAG: Duke Morrow. Her fiancé.
 MORROW [silky; menacing]: Your STONE, darling. Hand it OVER.
 
-> doors | MS morrow(evil, grab, advance, right) | closed | 2.8
-SYSTEM: From: June / Agonize → APOLOGIZE
+> doors | MS june(panic>focus@0.3, text, phone, back, left) | closed | 2.8
+SYSTEM: From: June / Home → not delivered / Agonize → APOLOGIZE
 
 ## TURN
 > doors | MS morrow(evil>shock@0.1, grab>bow@0.2, right) | closed
@@ -267,9 +279,9 @@ MORROW [strangled; formal]: I... deeply... APOLOGIZE.
 MORROW [vicious]: ...for THIS.
 
 > doors | CU morrow(evil, text, phone, right) | closed
-MORROW [savoring each letter]: E... X... E... C... U... T... E.
+MORROW [savoring each letter]: I watched you TAP it. E-X-E-C-U-T-E.
 
-> doors | MS june(shock, idle, back, left) | closed | 3.4
+> doors | MS morrow(evil, text, phone, right) | closed | 2.8
 SYSTEM: From: June / Agonize → Apologize / Execute → EXERCISE
 
 > doors | WS morrow(evil>shock@0.3, text, phone, @l, right) + june(dead, raise, pant, @r, left) | closed
@@ -279,20 +291,23 @@ SFX: HUP! HUP! HUP!
 ## ACTION
 > doors | WS bram(angry, guard, approach, run) | shake
 TAG: Sir Bram. Her knight.
+BRAM [roaring]: Hands OFF her!
 SFX: BAM!
 
-> doors | MS bram(angry, push, lunge@0.2, right) + morrow(evil>shock@0.3, text, drops-phone@0.9, stagger@0.3, left) | shake@0.3, impact@0.3
-BRAM [shouting; furious]: Hands OFF her!
-
-> doors | MS june(focus, grab@0>clutch@0.8, takes-phone@0.3, lunge@0.2, left)
-JUNE (thought) [fierce]: MINE.
-
-## CLIFFHANGER
-> doors | WS bram(shock, kneel, cower, @l, right) + morrow(glare, grab, lunge@0.3, @c, right) + june(cry, text, phone, back, @r, left) | speedlines
-JUNE (thought) [whispered; begging]: Please. Just this ONCE.
+> doors | WS bram(angry, push, lunge@0.2, @l, right) + morrow(shock, phone, kneel, cower@0.3, @c, left) | shake@0.3, impact@0.3
 SFX: THUD
 
-> doors | MS morrow(glare, grab, lunge, right) | speedlines | 3.4
+> doors | MS morrow(shock, kneel, loses-phone@0.5, right) + june(focus>smirk@0.7, grab, takes-phone@0.5, lunge@0.3, left)
+SFX: SNATCH!
+
+## CLIFFHANGER
+> doors | CU morrow(grit, grab, lunge@0.3, right)
+MORROW [snarling]: Give it BACK!
+
+> doors | CU june(focus>cry@0.4, text, phone, left)
+JUNE (thought) [whispered; begging]: Please. Just this ONCE.
+
+> doors | MS june(cry, text, phone, back, left) | speedlines | 3.4
 SYSTEM: From: June / Execute → Exercise / Low Battery: 1% / Home → …
 
 > black | | | 1.6

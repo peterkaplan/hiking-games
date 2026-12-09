@@ -175,7 +175,7 @@ SND: buzz
 SYSTEM: From: Goddess / Where is she?? / Miss Friday and YOU'RE next.
 
 ## CLIFFHANGER
-> truck | ECU goro(shock>dead) | zoom-in, dark
+> cab | CU goro(shock>dead) | zoom-in
 GORO (thought) [hollow; deadpan]: Heroes don't get pensions.
 `;
 
@@ -273,7 +273,7 @@ MINA (thought) [blissful; hushed]: Full dental.
 GORO [smug; bossy]: Due Friday. Miss it, and YOU'RE next.
 
 > cab | MS mina(love>smirk, reach>show, paper, front) | rumble, zoom-in
-SYSTEM: REBIRTH ORDER / Goro, 42 / Requested by: MINA ODA
+SYSTEM: REBIRTH ORDER / Goro, 42 / Reborn as: ANYTHING / Requested by: MINA ODA
 MINA [flat; cheerful]: Ten-second head start.
 
 ## ACTION
