@@ -133,7 +133,7 @@ Screen direction: Jasper on the left looking right, Tamsin on the right looking 
 
 Not decided yet:
 
-- How long Tamsin has been staring at Jasper's face: the question episode three ends on, with her backing off fast, both hands over her mouth. She has not answered.
+- How long Tamsin has been staring at Jasper's face: the question episode three ends on, with both of her hands clamped over her mouth. She has not answered.
 - Whether half a confession counts: not raised on screen in episodes two or three, still open.
 - Whether Felix means it.
 - How a binding ends. The writer's proposal: when the confession is answered with the truth, under the tower. Tamsin cannot say no, because it would be a lie, and will not say yes.

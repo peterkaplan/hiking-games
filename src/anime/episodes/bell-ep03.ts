@@ -25,12 +25,12 @@
  *             knees, hands clasped: "Say NO! I'm BEGGING!"
  * REVERSAL    THEREFORE she turns round to look at last, and Felix is coming
  *             at her holding out his letter. She turns back to Jasper: "Oh,
- *             HIM? Obviously NOT." Felix's face falls, Jasper braces, BUT
+ *             HIM? Obviously NOT." Felix's face falls and his letter drops, Jasper braces, BUT
  *             nothing rings. The bell hangs still: it is true.
  * CLIFFHANGER THEREFORE Jasper gets up off his knees with a slow grin, since
  *             the face she was staring at was his: "How long have you been
- *             STARING?" BUT she cannot lie to him and will not answer, so she
- *             backs off fast with both hands over her mouth. How long?
+ *             STARING?" BUT she cannot lie to him and will not answer: she
+ *             clamps both hands over her mouth, scarlet, trembling. How long?
  *
  * Writer's notes, for the producer. Episode two's numbers say never open on a
  * callback, and this opens on one, on purpose: the only thing a stranger
@@ -46,7 +46,7 @@
  * into caring too much, on Jasper, and on his knees, because "I'd FIGHT him!
  * I'd LOSE!" was the peak. The silence is the series' first denial that passes: the heartbeat stops and the bell hangs still where two DONGs have
  * come, with no sound word, because a word would be a noise. It ends on the
- * last picture, her hands over her mouth as she backs off, and loops into "Do you like HIM?!"
+ * last picture, her hands over her mouth, and loops into "Do you like HIM?!"
  * (a quarter of those still watching left on episode two's black card). Cut:
  * a "Hi!" for Felix (the wave says it), a crowd line about the begging (their
  * faces say it), the end card and its NEXT line, her answer to the last
@@ -87,16 +87,18 @@
  * down, braced, until the silence, then gets up grinning. At the end of the
  * begging wide she turns to look (`turn`), the cut goes to what she sees,
  * Felix coming at her with his letter held out, and the next wide has her
- * turned back to Jasper, Felix behind her taking the no. The silence is the
- * belfry with nobody in it, the bell still, punched in as if for a swing that
- * does not come. No end card: the last shot is a wide of him nodding,
- * waiting, and her backing off, so both of her hands over her mouth are in
- * the frame the clip loops from (a medium two-shot ran her out of it).
+ * turned back to Jasper and Felix standing level behind her, close enough
+ * that his face falling and his letter dropping read. The silence is the
+ * belfry with nobody in it, the bell still, punched in as if for a swing
+ * that does not come. No end card: the last shot is her close-up, both hands
+ * clamped over her mouth, trembling, the frame the clip loops from (a wide
+ * left her face too small to land, a medium two-shot ran her out of frame).
  *
  * Timing. Seconds written with `@` on shots 4, 6, 8, 9, 11 and 13 were set
  * against unrecorded lines; a shot grows to hold a recorded line, so they
- * want one more look once takes exist. In shot 11 Jasper's brace and Felix's
- * face falling should land after "Obviously NOT.", not on it.
+ * want one more look once takes exist. In shot 6 the blush lands on
+ * "LETTER!". In shot 11 Felix's face falls on "NOT." and Jasper's brace
+ * lands after it.
  */
 export const BELL_EP03 = `TITLE: The Bell Heard It
 EPISODE: 3
@@ -119,14 +121,14 @@ TAMSIN [too quick]: Obviously N— @1.04~09059ib2767876302000
 SND: bell
 SFX: DONG
 
-> courtyard | CU tamsin(panic>shock@0.15>blush@1.7, muffle@0>raise@0.15, left, tremble) | snap-zoom@0.15, shake@0.15
+> courtyard | CU tamsin(panic>shock@0.15>blush@1.7, muffle@0>clutch@0.15, left, tremble) | snap-zoom@0.15, shake@0.15
 TAMSIN [blurting; mortified | Obviously n— WHO? I was staring at your FACE!]: —WHO? I was staring at your FACE!
 
 ## DOWN
-> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3>grit@1.6, idle>raise@1.6, hop@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c) | punch-in@1.2
+> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3>grit@1.6, idle>hips@1.6, hop@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c) | punch-in@1.2
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
-> courtyard | MS jasper(grit, raise@0>point@0.25, lunge@0.25) | shake@0.25
+> courtyard | MS jasper(grit>blush@2.2, hips@0>point@0.25, lunge@0.25, tremble) | shake@0.25
 JASPER [flustered; too loud]: Not my FACE! HIM! The guy with the LETTER!
 
 > courtyard | MS felix(out>smile@0.3, kneel>show@0.3, letter, left, hop@0.35) | 0.9
@@ -141,9 +143,9 @@ SFX: DONG
 JASPER [wailing; desperate | Not that I care what you say— Say NO! I'm BEGGING!]: —Say NO! I'm BEGGING!
 
 ## REVERSAL
-> courtyard | MS felix(smile>blush@0.2, show@0>proffer@0.25, letter, left, approach) | 0.9
+> courtyard | MS felix(smile, show@0>proffer@0.25, letter, left, approach) | 0.9
 
-> courtyard | WS crowd(smirk) + jasper(cry>grit@0.1>out@1.9, beg@0>beg, tremble, cower@1.9, @l) + tamsin(shock>cold@0.2, hips, left, @c) + felix(blush>shock@1.6, proffer, letter, left, @r, far) | 2.6
+> courtyard | WS crowd(smirk) + jasper(cry>grit@0.1>out@1.9, beg@0>beg, tremble, cower@1.9, @l) + tamsin(shock>cold@0.2, hips, left, @c) + felix(smile>shock@1.6>cry@2.0, proffer@0>clutch@1.9, drops-letter@1.9, left, @r) | 2.6
 SND: heartbeat
 TAMSIN [flat; unimpressed]: Oh, HIM? Obviously NOT.
 
@@ -154,5 +156,5 @@ SND: quiet
 > courtyard | MS jasper(out>shock@0.15>smirk@0.6, beg@0>hips@0.35, loom@1.3) | punch-in@1.3
 JASPER [slow grin]: How long have you been STARING?
 
-> courtyard | WS jasper(smirk, hips, nod@0.5, @l) + tamsin(cold>blush@0.4, hips>muffle@0.2, left, back@0.5, run, @c) | 1.6
+> courtyard | CU tamsin(cold>blush@0.3>panic@0.9, hips@0>muffle@0.2, left, tremble) | 1.6
 `;
