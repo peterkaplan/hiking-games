@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Isekai Manga Reader</title>
-<meta name="claude:search" content="A manga reader for two comedy isekai series, __TITLES__, three chapters each. Pick a series and chapter, then scroll the panels top to bottom like a webtoon on a phone. Dark ink pages with speech balloons, sound words and phone screens.">
+<meta name="claude:search" content="A manga reader for two comedy isekai series, __TITLES__, three chapters each, and printed black-and-white manga pages. Pick a series and chapter, then scroll the panels top to bottom like a webtoon on a phone; or open a printed book and read it a page at a time on a phone, or in two-page spreads left to right on a wide screen. Speech balloons, sound words and screentone.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
@@ -49,6 +49,21 @@ h2{font-size:clamp(30px,4.5vw,40px)}
 .end .tbc{text-align:center;font-family:Bangers,Impact,sans-serif;font-size:32px;color:var(--rose);margin:8px 0}
 .foot{color:var(--dim);font-size:13px;text-align:center;margin-top:28px}
 @media(prefers-reduced-motion:no-preference){.panels img{animation:in .4s ease both}@keyframes in{from{opacity:0}}}
+/* printed books: a page at a time, or a spread, fitted to the screen */
+.shelf-title{margin:44px 0 16px}
+.book img{aspect-ratio:1200/1697;object-fit:cover;object-position:top;background:#fff}
+.viewer{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 8px 16px}
+.spread{display:flex;justify-content:center;align-items:flex-start;gap:0;touch-action:pan-y;cursor:pointer;user-select:none;max-width:100%}
+.spread img,.spread .blank{display:block;height:auto;max-height:calc(100dvh - 140px);width:auto;max-width:100%;aspect-ratio:1200/1697;background:#fff}
+.spread.two img,.spread.two .blank{max-width:50%;max-height:calc(100dvh - 140px)}
+.spread .blank{height:calc(100dvh - 140px);background:#e9e4d8}
+.spread.two > :first-child{box-shadow:inset -14px 0 18px -14px rgba(0,0,0,.45)}
+.spread.two > :last-child{box-shadow:inset 14px 0 18px -14px rgba(0,0,0,.45)}
+.pager{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;max-width:640px}
+.pager .btn{flex:1;justify-content:center}
+.pager .btn[disabled]{opacity:.4;pointer-events:none}
+.pager .at{color:var(--dim);font-size:14px;white-space:nowrap;min-width:9ch;text-align:center}
+.hint{color:var(--dim);font-size:13px;text-align:center;margin:0}
 </style>
 </head>
 <body>
@@ -56,6 +71,7 @@ h2{font-size:clamp(30px,4.5vw,40px)}
 <script>
 {
 const SERIES = __DATA__;
+const BOOKS = __BOOKS__;
 const app = document.getElementById("app");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -76,9 +92,127 @@ const library = () => {
         </div>
       </article>`).join("")}
     </div>
-    <p class="foot">Drawn by the episode renderer, one panel per shot.</p>
+    ${BOOKS.length ? `<h2 class="shelf-title">Printed pages</h2>
+    <p class="intro">Black-and-white pages, read left to right: one page at a time on a phone, two-page spreads on a wide screen.</p>
+    <div class="shelf">${BOOKS.map((b) => `
+      <article class="card book">
+        <img src="${esc((b.pages[0] || b.name[0]))}" alt="First page of ${esc(b.title)}">
+        <div class="body">
+          <h2>${esc(b.title)}</h2>
+          <div class="chapters">
+            ${b.pages.length ? `<a class="btn go" href="#read/${esc(b.id)}/1">Read <small>${b.pages.length} pages</small></a>` : ""}
+            ${b.name.length ? `<a class="btn" href="#name/${esc(b.id)}/1">The name (rough) <small>${b.name.length} pages</small></a>` : ""}
+          </div>
+        </div>
+      </article>`).join("")}
+    </div>` : ""}
+    <p class="foot">Drawn by the episode renderer.</p>
   </div>`;
 };
+
+/** Two pages side by side when there is room for both at a readable size. */
+const WIDE = matchMedia("(min-width: 900px) and (min-aspect-ratio: 1/1)");
+
+/**
+ * The pages as the reader turns them: one each on a phone; on a wide screen
+ * spreads read left to right, page 1 alone on the right, then 2 and 3, 4 and 5.
+ */
+const unitsOf = (count, wide) => {
+  const units = [];
+  if (!wide) {
+    for (let i = 0; i < count; i += 1) {
+      units.push([i]);
+    }
+    return units;
+  }
+  units.push([null, 0]);
+  for (let i = 1; i < count; i += 2) {
+    units.push([i, i + 1 < count ? i + 1 : null]);
+  }
+  return units;
+};
+
+let turn = null;
+
+const book = (b, mode, page) => {
+  const pages = mode === "name" ? b.name : b.pages;
+  const wide = WIDE.matches;
+  const units = unitsOf(pages.length, wide);
+  const u = Math.max(0, units.findIndex((x) => x.includes(page - 1)));
+  const unit = units[u];
+  const first = unit.find((x) => x !== null);
+  const shown = unit.filter((x) => x !== null).map((x) => x + 1);
+  const go = (to) => {
+    const next = units[to];
+    if (next) {
+      location.hash = `#${mode}/${b.id}/${next.find((x) => x !== null) + 1}`;
+    }
+  };
+  turn = { prev: () => go(u - 1), next: () => go(u + 1) };
+  const other = mode === "name" ? (b.pages.length ? `<a href="#read/${esc(b.id)}/${first + 1}">Finished pages</a>` : "") : (b.name.length ? `<a href="#name/${esc(b.id)}/${first + 1}">The name</a>` : "");
+  document.title = `${b.title}, page ${shown.join("–")}`;
+  app.innerHTML = `
+    <nav class="bar"><a href="#">← Library</a>${other}<span class="where">${esc(b.title)}${mode === "name" ? " · name" : ""}</span></nav>
+    <div class="viewer">
+      <div class="spread${unit.length === 2 ? " two" : ""}" role="group" aria-label="Pages ${shown.join(" and ")}">
+        ${unit.map((x) => (x === null ? '<div class="blank" aria-hidden="true"></div>' : `<img src="${esc(pages[x])}" alt="Page ${x + 1}" decoding="async">`)).join("")}
+      </div>
+      <div class="pager">
+        <button type="button" class="btn" id="prev" ${u === 0 ? "disabled" : ""}>← Back</button>
+        <span class="at">${shown.length > 1 ? `Pages ${shown.join("–")}` : `Page ${shown[0]}`} of ${pages.length}</span>
+        <button type="button" class="btn go" id="next" ${u + 1 >= units.length ? "disabled" : ""}>Next →</button>
+      </div>
+      <p class="hint">Tap the right of a page or press → for the next; swipe or press ← to go back.</p>
+    </div>`;
+  document.getElementById("prev").addEventListener("click", turn.prev);
+  document.getElementById("next").addEventListener("click", turn.next);
+  const spread = app.querySelector(".spread");
+  spread.addEventListener("click", (e) => {
+    const r = spread.getBoundingClientRect();
+    if (e.clientX > r.left + r.width / 2) {
+      turn.next();
+    } else {
+      turn.prev();
+    }
+  });
+  let from = null;
+  spread.addEventListener("touchstart", (e) => {
+    from = e.touches[0] ? e.touches[0].clientX : null;
+  }, { passive: true });
+  spread.addEventListener("touchend", (e) => {
+    const t = e.changedTouches[0];
+    if (from === null || !t) {
+      return;
+    }
+    const dx = t.clientX - from;
+    from = null;
+    // left to right: a swipe to the left brings the next page
+    if (dx < -40) {
+      turn.next();
+    } else if (dx > 40) {
+      turn.prev();
+    }
+  });
+  // the next pages load while this one is read
+  for (const x of units[u + 1] || []) {
+    if (x !== null) {
+      new Image().src = pages[x];
+    }
+  }
+};
+
+document.addEventListener("keydown", (e) => {
+  if (!turn || e.altKey || e.ctrlKey || e.metaKey) {
+    return;
+  }
+  if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
+    e.preventDefault();
+    turn.next();
+  } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+    e.preventDefault();
+    turn.prev();
+  }
+});
 
 const chapter = (s, i) => {
   const c = s.chapters[i];
@@ -97,6 +231,14 @@ const chapter = (s, i) => {
 };
 
 const route = () => {
+  turn = null;
+  const p = /^#(read|name)\/([a-z0-9-]+)\/(\d+)$/.exec(location.hash);
+  const b = p && BOOKS.find((x) => x.id === p[2]);
+  if (b && (p[1] === "name" ? b.name : b.pages).length) {
+    book(b, p[1], Number(p[3]));
+    window.scrollTo(0, 0);
+    return;
+  }
   const m = /^#([a-z0-9-]+)-(\d+)$/.exec(location.hash);
   const s = m && SERIES.find((x) => x.id === m[1]);
   const i = m ? Number(m[2]) - 1 : -1;
@@ -108,6 +250,11 @@ const route = () => {
   window.scrollTo(0, 0);
 };
 window.addEventListener("hashchange", route);
+WIDE.addEventListener("change", () => {
+  if (turn) {
+    route();
+  }
+});
 route();
 }
 </script>
