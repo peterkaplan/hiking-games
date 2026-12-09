@@ -131,6 +131,49 @@ const paper = (ctx: Ctx2D) => {
   ctx.stroke();
 };
 
+/** An old page of instructions: a bell at its head so it reads as being about the bell, lines of writing, one underlined in red. */
+const page = (ctx: Ctx2D) => {
+  ctx.fillStyle = "#f3e9cf";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.045;
+  ctx.beginPath();
+  ctx.rect(-0.8, -1.05, 1.6, 2.1);
+  ctx.fill();
+  ctx.stroke();
+  // the bell: a dome, its lip, and the clapper under it
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.moveTo(-0.3, -0.42);
+  ctx.quadraticCurveTo(-0.27, -0.86, 0, -0.88);
+  ctx.quadraticCurveTo(0.27, -0.86, 0.3, -0.42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 0.08;
+  ctx.beginPath();
+  ctx.moveTo(-0.38, -0.42);
+  ctx.lineTo(0.38, -0.42);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -0.33, 0.07, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineCap = "butt";
+  ctx.lineWidth = 0.05;
+  ctx.strokeStyle = "#8c869c";
+  for (const [i, w] of [1.15, 1.05, 1.2, 0.95, 1.1].entries()) {
+    ctx.beginPath();
+    ctx.moveTo(-0.6, -0.12 + i * 0.2);
+    ctx.lineTo(-0.6 + w, -0.12 + i * 0.2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = ROSE;
+  ctx.lineWidth = 0.07;
+  ctx.beginPath();
+  ctx.moveTo(-0.6, 0.86);
+  ctx.lineTo(0.5, 0.86);
+  ctx.stroke();
+};
+
 /** A love letter: a sealed envelope, the seal a heart. */
 const letter = (ctx: Ctx2D) => {
   ctx.fillStyle = "#fbf8ee";
@@ -156,7 +199,7 @@ const letter = (ctx: Ctx2D) => {
   ctx.fill();
 };
 
-const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper, letter };
+const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper, page, letter };
 
 /** The skin of the hand holding a thing: a thumb laid over it is drawn in it. */
 export type HandSkin = { skin: string; shade: string; line: string };

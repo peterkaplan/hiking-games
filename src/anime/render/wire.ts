@@ -104,8 +104,8 @@ const buildOf = (episode: Episode, id: string) => (LOOK_TABLE[episode.cast[id]?.
 
 /** A held thing, blocked in: a red box with its name. */
 const drawPropMark = (ctx: Ctx2D, prop: PropAt) => {
-  const w = prop.u * (prop.kind === "paper" ? 1.6 : 0.8);
-  const h = prop.u * (prop.kind === "paper" ? 2.1 : 1.3);
+  const w = prop.u * (prop.kind === "paper" || prop.kind === "page" ? 1.6 : 0.8);
+  const h = prop.u * (prop.kind === "paper" || prop.kind === "page" ? 2.1 : 1.3);
   ctx.save();
   ctx.translate(prop.x, prop.y);
   ctx.rotate(prop.angle);
