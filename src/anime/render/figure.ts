@@ -541,9 +541,55 @@ const paintArm = (
 
 // ---------------------------------------------------------------- legs and skirts
 
+/**
+ * Kneeling, seen from the front: the thighs come down to two round knees on
+ * the floor, and the shins fold back behind them with only the shoe soles
+ * showing either side. character.ts clips anything drawn below the floor.
+ */
+const drawKneelingLegs = (ctx: Ctx2D, sk: Skeleton, color: string, boots: string) => {
+  const b = sk.build;
+  const ground = b.floorY - sk.drop;
+  for (const side of [1, -1]) {
+    const lean = side > 0 ? TURN * 0.5 : 0;
+    const hx = side * b.hipW * 0.5 + lean;
+    const kx = side * b.hipW * 0.62 + lean;
+    const sx = side * b.hipW * 1.02 + lean;
+    // the sole of the shoe, tucked under and poking out past the knee
+    const sole: P[] = smooth(
+      [
+        [sx - side * 0.5, ground - 0.55],
+        [sx + side * 0.2, ground - 0.42],
+        [sx + side * 0.34, ground - 0.1],
+        [sx + side * 0.1, ground + 0.02],
+        [sx - side * 0.5, ground + 0.02],
+      ],
+      6
+    );
+    cel(ctx, sole, { fill: boots, shade: 0.1 });
+    const thigh = tube(
+      [
+        [hx, b.hipY - 0.4],
+        [(hx + kx) / 2, (b.hipY + ground) / 2],
+        [kx, ground - 0.42],
+      ],
+      [b.hipW * 0.54, b.hipW * 0.5, 0.5],
+      true,
+      true
+    );
+    cel(ctx, thigh.pts, { fill: color, shade: 0.2, weight: 1.2 });
+    const crease = lum(color) < 0.36 ? mixColor(color, "#000010", 0.45) : inkOf(color);
+    // the knee: a cap of cloth pulled tight across it
+    fold(ctx, [thigh.at(0.86, -0.7), thigh.at(0.9, 0), thigh.at(0.86, 0.7)], crease, 0.035, 0.7);
+  }
+};
+
 const drawLegs = (ctx: Ctx2D, sk: Skeleton, color: string, boots: string, bootTop: number) => {
   const b = sk.build;
   const knee = (b.hipY + b.floorY) / 2 - 0.2;
+  if (sk.drop > 2) {
+    drawKneelingLegs(ctx, sk, color, boots);
+    return;
+  }
   const walking = sk.stride !== undefined;
   // the far leg first, so the near one overlaps it
   for (const side of [1, -1]) {

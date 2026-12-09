@@ -202,6 +202,12 @@ export const drawCharacter = (
     ctx.rotate(-Math.PI / 2);
   }
   ctx.scale(place.u * facing * (place.squash ?? 1), place.u);
+  if (sk.drop > 2) {
+    // kneeling: the shins fold back out of sight behind the knees, so nothing is drawn below the floor
+    ctx.beginPath();
+    ctx.rect(-40, -40, 80, sk.build.floorY - sk.drop + 40.1);
+    ctx.clip();
+  }
   ctx.rotate(sk.lean);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";

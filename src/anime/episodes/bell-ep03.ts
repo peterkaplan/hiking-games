@@ -121,11 +121,11 @@ SFX: DONG
 TAMSIN [blurting; mortified | Obviously n— WHO? I was staring at your FACE!]: —WHO? I was staring at your FACE!
 
 ## DOWN
-> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, idle, hop@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c) + felix(out, kneel, left, @r, far)
+> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, idle, hop@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c)
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 > courtyard | MS jasper(blush>grit@0.2, idle>point@0.25, lunge@0.25) | shake@0.25
-JASPER [flustered; too loud]: HIM! The guy with the LETTER!
+JASPER [flustered; too loud]: Not ME! HIM! The guy with the LETTER!
 
 > courtyard | MS felix(out>smile@0.3, kneel>show@0.3, letter, left, hop@0.35) | 0.9
 
@@ -139,18 +139,18 @@ SFX: DONG
 JASPER [wailing; desperate | Not that I care what you say— Say NO! I'm BEGGING!]: —Say NO! I'm BEGGING!
 
 ## REVERSAL
-> courtyard | MS felix(smile, show, letter, left, hop@0.1) + tamsin(hips, fg) | 0.8
+> courtyard | MS felix(smile, show, letter, left, hop@0.1) | 0.8
 
-> courtyard | WS jasper(cry>grit@0.1>out@1.4, kneel@0>kneel, tremble, cower@1.4, @l) + tamsin(shock>cold@0.2>out@1.4, hips, cower@1.4, @c) | 2.0
+> courtyard | WS jasper(cry>grit@0.1>out@1.4, kneel@0>kneel, tremble, cower@1.4, @l) + tamsin(shock>cold@0.2>out@1.4, hips>shield@1.4, cower@1.4, @r) | 2.0
 SND: heartbeat
-TAMSIN [flat; unimpressed]: Oh. Obviously NOT.
+TAMSIN [flat; unimpressed]: Oh, HIM? Obviously NOT.
 
-> courtyard | | punch-in@0.35 | 1.3
+> courtyard | | punch-in@0.35 | 1.1
 SND: quiet
 
 ## CLIFFHANGER
 > courtyard | MS jasper(out>shock@0.15>smirk@0.6, kneel@0>hips@0.35, loom@1.3) | punch-in@1.3
 JASPER [slow grin]: How long have you been STARING?
 
-> courtyard | MS jasper(smirk, hips, nod@0.5) + tamsin(cold>blush@0.4, hips>muffle@0.2, left, back@0.8) | 1.6
+> courtyard | MS jasper(smirk, hips, nod@0.5) + tamsin(cold>blush@0.4, hips>muffle@0.2, left, back@0.5, run) | 1.6
 `;
