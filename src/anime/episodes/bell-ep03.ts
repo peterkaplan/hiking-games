@@ -266,7 +266,7 @@ TAMSIN [triumphant]: My answer is NO—
 SND: bell
 SFX: DONG
 
-> courtyard | CU tamsin(cold>shock@0.05>panic@0.4>blush@1.0, clutch@0>muffle@0.1, drops-page@0.1, left, hop@0.1, struggle@0.4) | zoom-in | 2.0
+> courtyard | CU tamsin(cold>shock@0.05>panic@0.4>blush@1.0, clutch@0>muffle@0.35, drops-page@0.3, left, hop@0.1, struggle@0.5) | zoom-in | 2.0
 SFX: MMPH!
 
 > courtyard | CU jasper(shock>love@0.5, pray@0>pray, tremble) | 1.2
