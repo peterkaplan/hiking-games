@@ -1,7 +1,7 @@
 import { hash, TAU } from "../engine/util";
 import type { ExprSpec } from "../engine/vocab";
 import type { CharState, Look } from "./looks";
-import { KEY, lum, mixColor, pathOf } from "./cel";
+import { KEY, lum, mixColor, pathOf, solidInk } from "./cel";
 import { brush, flat, ink, type P, pen, smooth, spline, trace, vGrad } from "./pen";
 import { BORROWED, type Clump, SHEETS, type Sheet, type SheetEye } from "./sheets";
 
@@ -936,7 +936,7 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   ctx.fillStyle = "rgba(120,104,170,0.26)";
   ctx.fillRect(e.cx - 0.5, -0.5, 1, 0.5 - e.ry * Math.min(open, 1) * 0.74);
   if (spec.blank) {
-    ctx.strokeStyle = "rgba(60,60,90,0.5)";
+    ctx.strokeStyle = solidInk() ? "#000000" : "rgba(60,60,90,0.5)";
     ctx.lineWidth = 0.03;
     ctx.beginPath();
     ctx.ellipse(e.cx, 0, e.rx * 0.8, e.ry * 0.8, 0, 0, TAU);
@@ -1094,7 +1094,7 @@ const drawEyeball = (ctx: Ctx2D, look: Look, spec: ExprSpec, a: number, h: numbe
   ctx.fillStyle = "rgba(128,116,170,0.18)";
   ctx.fillRect(-a * 1.3, -h * 1.2, a * 2.6, h * 0.62);
   if (spec.blank) {
-    ctx.strokeStyle = "rgba(60,60,90,0.5)";
+    ctx.strokeStyle = solidInk() ? "#000000" : "rgba(60,60,90,0.5)";
     ctx.lineWidth = 0.03;
     ctx.beginPath();
     ctx.ellipse(0, 0.04 * h, a * 0.5, h * 0.8, 0, 0, TAU);

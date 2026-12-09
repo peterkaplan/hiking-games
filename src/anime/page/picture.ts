@@ -222,7 +222,8 @@ const roughFace = (ctx: Ctx2D, staged: Staged, unit: number) => {
 /** A figure as a name draws it: a pencil mannequin with the build, gesture and face of the finished one. */
 const roughFigure = (ctx: Ctx2D, episode: Episode, staged: Staged, px: number) => {
   const build = buildOf(episode, staged.subject.id);
-  const sk = skeleton(staged, build);
+  // built facing right and mirrored by the transform, as the finished figure is
+  const sk = skeleton({ ...staged, turn: 1 }, build);
   const facing = staged.turn < 0 ? -1 : 1;
   const unit = px / staged.u;
   const dark = staged.subject.flags.includes("silhouette") || staged.subject.flags.includes("fg");
@@ -294,6 +295,12 @@ const roughProp = (ctx: Ctx2D, prop: PropAt, px: number) => {
   ctx.restore();
 };
 
+/** The name's note on a panel: its framing, its set, and the effects written in. */
+export const noteOf = (shot: Shot) => {
+  const fx = shot.fx.filter((f) => ["focus", "speedlines", "snap-zoom", "speed", "beta", "flash", "whiteout", "sparkle", "gloomlines", "dark"].includes(f));
+  return [shot.framing, shot.location.toUpperCase(), ...fx.map((f) => f.toUpperCase())].join(" · ");
+};
+
 const label = (ctx: Ctx2D, text: string, x: number, y: number, size: number, color: string) => {
   ctx.font = `800 ${size}px ${SANS}`;
   ctx.textAlign = "center";
@@ -352,13 +359,6 @@ const drawRough = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  const fx = shot.fx.filter((f) => ["focus", "speedlines", "snap-zoom", "speed", "beta", "flash", "whiteout", "sparkle", "gloomlines", "dark"].includes(f));
-  const note = [shot.location.toUpperCase(), ...fx.map((f) => f.toUpperCase())].join(" · ");
-  ctx.font = `800 ${15 * k}px ${SANS}`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.fillStyle = "#8c95b4";
-  ctx.fillText(`${shot.framing} · ${note}`, 8 * k, 6 * k);
   ctx.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
   const order = [...staged].sort((a, b) => a.u - b.u);
   for (const place of order) {

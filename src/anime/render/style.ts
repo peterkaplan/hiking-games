@@ -451,9 +451,11 @@ const minMax = (lum: Uint8Array, width: number, height: number, r: number) => {
 /**
  * A figure printed as a manga artist would: the line and the blacks are solid
  * ink, skin and the lit side of light cloth are bare paper, and every mid
- * tone is cut from one of three flat sheets of dots. A pixel on the soft edge
- * of a line is part line and part whatever the line runs over, so lines stay
- * crisp instead of breaking into dots.
+ * tone is cut from one of three flat sheets of dots. A line is anything
+ * darker than what it runs over and too thin to be a shape (what a
+ * morphological closing takes away): it is inked solid whatever colour it was
+ * drawn in, over the sheet of what is under it, so a gold trim or a grey seam
+ * prints as a crisp line instead of a row of dots.
  */
 const mangaFigurePass = (ctx: Ctx2D) => {
   const { width, height } = ctx.canvas;
@@ -463,13 +465,16 @@ const mangaFigurePass = (ctx: Ctx2D) => {
   const lum = new Uint8Array(n);
   for (let p = 0; p < n; p += 1) {
     const i = p * 4;
-    lum[p] = (d[i] ?? 0) * 0.299 + (d[i + 1] ?? 0) * 0.587 + (d[i + 2] ?? 0) * 0.114;
+    // round the figure is paper, so its outline reads as a line on white
+    lum[p] = (d[i + 3] ?? 0) === 0 ? 255 : (d[i] ?? 0) * 0.299 + (d[i + 1] ?? 0) * 0.587 + (d[i + 2] ?? 0) * 0.114;
   }
   const pitch = pitchFor(width);
   const k = (Math.PI * 2) / (pitch * Math.SQRT2);
   const sharp = pitch / 1.6;
-  const reach = Math.max(1, Math.round(pitch / 4));
-  const { lo, hi } = minMax(lum, width, height, reach);
+  const reach = Math.max(1, Math.round(pitch / 3));
+  // closing: the lightest within reach, then the darkest of those, is the picture with its thin dark lines taken out
+  const { hi } = minMax(lum, width, height, reach);
+  const { lo: under } = minMax(hi, width, height, reach);
   for (let p = 0; p < n; p += 1) {
     const i = p * 4;
     if ((d[i + 3] ?? 0) === 0) {
@@ -479,14 +484,14 @@ const mangaFigurePass = (ctx: Ctx2D) => {
     const x = p % width;
     const y = (p - x) / width;
     const dot = dotScreen(x, y, k);
+    const base = under[p] ?? 255;
+    const dark = base - l;
     let ink: number;
-    const under = hi[p] ?? 255;
-    const line = lo[p] ?? 0;
-    if (line < 80 && l >= 50 && under - line > 90 && l < under - 12) {
-      // on the shoulder of a line: as much ink as the pixel is dark, over the sheet the line runs across
-      const part = (under - l) / (under - line);
-      const sheet = dotInk(sheetOf(under), dot, sharp);
-      ink = part + (1 - part) * sheet;
+    if (dark > 60 && base > 40) {
+      // on a line: as much ink as the line is dark against its ground, over the ground's sheet; a faint
+      // sliver of shadow is not a line, and goes to its own sheet below
+      const part = Math.min(1, (1.7 * (dark - 24)) / base);
+      ink = part + (1 - part) * dotInk(sheetOf(base), dot, sharp);
     } else {
       ink = dotInk(sheetOf(l), dot, sharp);
     }

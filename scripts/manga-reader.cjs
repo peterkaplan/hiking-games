@@ -1,11 +1,14 @@
 /**
  * The manga reader: one page that reads every series in out/manga/ chapter by
- * chapter, panels stacked in a column, as a phone scrolls a webtoon.
+ * chapter, panels stacked in a column, as a phone scrolls a webtoon; and every
+ * printed book (scripts/manga-pages.cjs) a page at a time on a phone, and in
+ * two-page spreads, left to right, on a wide screen.
  *
- *   node scripts/manga-reader.cjs     writes out/manga/site/ (index.html and the panels)
+ *   node scripts/manga-reader.cjs     writes out/manga/site/ (index.html, the panels and the pages)
  *
- * Run scripts/manga.cjs for each series first. Titles, blurbs, chapter names
- * and the cover panel of each series are below.
+ * Run scripts/manga.cjs for each series and scripts/manga-pages.cjs for each
+ * book first. Titles, blurbs, chapter names and the cover panel of each series
+ * are below; a book brings its own title in out/manga/<id>/book.json.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -33,13 +36,51 @@ const SERIES = [
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const jpgs = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".jpg")).sort() : []);
+
+/** Every printed book: its pages, and its name if one was drawn, copied into the site. */
+const books = () => {
+  const out = [];
+  for (const id of fs.readdirSync(SRC).sort()) {
+    const file = path.join(SRC, id, "book.json");
+    if (!fs.existsSync(file)) {
+      continue;
+    }
+    const book = JSON.parse(fs.readFileSync(file, "utf8"));
+    const entry = { id, title: book.title || id, pages: [], name: [] };
+    for (const mode of ["pages", "name"]) {
+      const from = path.join(SRC, id, mode);
+      const files = jpgs(from);
+      if (files.length === 0) {
+        continue;
+      }
+      const to = path.join(OUT, id, mode);
+      fs.mkdirSync(to, { recursive: true });
+      for (const f of files) {
+        fs.copyFileSync(path.join(from, f), path.join(to, f));
+      }
+      entry[mode] = files.map((f) => `${id}/${mode}/${f}`);
+    }
+    if (entry.pages.length > 0 || entry.name.length > 0) {
+      out.push(entry);
+    }
+  }
+  return out;
+};
+
 const build = () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   const data = [];
   for (const s of SERIES) {
+    if (!fs.existsSync(path.join(SRC, s.id, "ch1"))) {
+      continue;
+    }
     const chapters = [];
     for (const [i, name] of s.chapters.entries()) {
       const from = path.join(SRC, s.id, `ch${i + 1}`);
+      if (!fs.existsSync(from)) {
+        continue;
+      }
       const panels = fs.readdirSync(from).filter((f) => f.endsWith(".jpg")).sort();
       const to = path.join(OUT, s.id, `ch${i + 1}`);
       fs.mkdirSync(to, { recursive: true });
@@ -50,12 +91,15 @@ const build = () => {
     }
     data.push({ id: s.id, title: s.title, blurb: s.blurb, cover: `${s.id}/${s.cover}`, chapters });
   }
+  const printed = books();
   const page = fs.readFileSync(path.join(__dirname, "manga-reader.html"), "utf8")
     .replace("__DATA__", JSON.stringify(data).replace(/</g, "\\u003c"))
+    .replace("__BOOKS__", JSON.stringify(printed).replace(/</g, "\\u003c"))
     .replace("__TITLES__", esc(SERIES.map((s) => s.title).join(" and ")));
   fs.writeFileSync(path.join(OUT, "index.html"), page);
   const count = data.reduce((n, s) => n + s.chapters.reduce((m, c) => m + c.panels.length, 0), 0);
-  process.stdout.write(`${path.join(OUT, "index.html")}  (${data.length} series, ${count} panels)\n`);
+  const pages = printed.reduce((n, b) => n + b.pages.length, 0);
+  process.stdout.write(`${path.join(OUT, "index.html")}  (${data.length} series, ${count} panels; ${printed.length} books, ${pages} pages)\n`);
 };
 
 build();

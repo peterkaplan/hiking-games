@@ -74,6 +74,9 @@ export const setLineFloor = (px: number) => {
 
 export const lineFloor = () => floor;
 
+/** Is every line solid ink (a manga page)? */
+export const solidInk = () => solid;
+
 /** On a manga page every line is solid ink: black, or knocked out in white on black cloth. */
 export const setSolidInk = (on: boolean) => {
   solid = on;

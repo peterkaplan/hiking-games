@@ -596,8 +596,8 @@ const placeSfx = (ctx: Ctx2D, panel: PanelLetters, spec: LetterSpec, obstacles: 
   const text = upper(spec.line.text);
   const room = Math.sqrt(panel.box.w * panel.box.h);
   // `small` is a quiet sound, well under the panel's size; `big` and `huge` fill it
-  const scale = spec.scale < 1 ? spec.scale ** 1.6 : spec.scale;
-  let size = Math.max(56, Math.min(165, room * (spec.kind === "big" ? 0.24 : 0.18))) * scale;
+  const scale = spec.scale < 1 ? spec.scale * 0.6 : spec.scale;
+  let size = Math.max(56, Math.min(165, room * (spec.kind === "big" ? 0.24 : 0.17))) * scale;
   const r = rng(`sfx:${spec.src}`);
   ctx.font = fontFor("sfx", 100);
   const unit = ctx.measureText(text).width / 100;
@@ -655,13 +655,8 @@ const placeSfx = (ctx: Ctx2D, panel: PanelLetters, spec: LetterSpec, obstacles: 
     }
     let cost = Math.hypot(p.x - panel.action.x, p.y - panel.action.y) / Math.hypot(panel.box.w, panel.box.h);
     cost += outside(panel, rect, 0) * 0.6;
-    let covered = 0;
-    for (const q of samples(rect, 16)) {
-      if (panel.bodies.some((bd) => q.x > bd.x0 && q.x < bd.x1 && q.y > bd.y0 && q.y < bd.y1)) {
-        covered += 1;
-      }
-    }
-    cost += (covered / 17) * 1.1;
+    // a sound word may cross a figure, but open set is better
+    cost += coverOf(rect, panel.bodies) * 2.5;
     if (!best || cost < best.cost) {
       best = { p, cost };
     }

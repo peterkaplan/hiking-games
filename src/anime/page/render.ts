@@ -4,9 +4,9 @@ import { setLineFloor } from "../render/cel";
 import { setMangaScreen, setStyle } from "../render/style";
 import { FONT_COMIC } from "../render/text";
 import { type Plan, planPanel, toPage } from "./frame";
-import { GUTTER, layoutPage, liveArea, MARGIN, PAGE_H, PAGE_W, type PanelBox, type Pt } from "./geometry";
+import { GUTTER, layoutPage, MARGIN, PAGE_H, PAGE_W, type PanelBox, type Pt } from "./geometry";
 import { drawLetters, type PanelLetters, placeLetters, safeBoxOf, type Speaker, textArea } from "./letter";
-import { backdropOf, drawPicture } from "./picture";
+import { backdropOf, drawPicture, noteOf } from "./picture";
 import type { Book, PanelSpec, Side } from "./types";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -120,6 +120,17 @@ const drawFrame = (ctx: Ctx2D, box: PanelBox, k: number, mode: PageMode) => {
   ctx.restore();
 };
 
+/** A note in the name, on a patch of paper so it reads over a panel that bleeds. */
+const backed = (ctx: Ctx2D, text: string, x: number, y: number, color: string) => {
+  const w = ctx.measureText(text).width;
+  const h = Number.parseFloat(ctx.font.split("px")[0]?.split(" ").at(-1) ?? "16");
+  const left = ctx.textAlign === "right" ? x - w : x;
+  ctx.fillStyle = "rgba(253,252,248,0.88)";
+  ctx.fillRect(left - 6, y - h * 0.7, w + 12, h * 1.4);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+};
+
 /** The name's notes: the page's side of the spread, panel numbers, and a mark where the reader turns the page. */
 const drawNameMarks = (ctx: Ctx2D, book: Book, number: number, boxes: PanelBox[], k: number) => {
   const right = number % 2 === 1;
@@ -127,14 +138,20 @@ const drawNameMarks = (ctx: Ctx2D, book: Book, number: number, boxes: PanelBox[]
   ctx.scale(k, k);
   ctx.font = `800 20px ${SANS}`;
   ctx.textBaseline = "middle";
-  ctx.fillStyle = PENCIL;
-  ctx.textAlign = "left";
-  const side = right ? "RIGHT-HAND PAGE" : `LEFT-HAND PAGE · SPREAD WITH P.${number + 1}`;
-  ctx.fillText(`${book.episode.title.toUpperCase()}  ·  NAME  ·  ${side}`, liveArea(number).x, MARGIN.top / 2);
+  // the header runs along the trim, in the strip no letter may use, so a page that bleeds keeps it clear
+  ctx.textAlign = "right";
+  ctx.font = `800 14px ${SANS}`;
+  const spread = book.pages.some((p) => p.number === number + 1) ? ` · SPREAD WITH P.${number + 1}` : "";
+  const side = right ? "RIGHT-HAND PAGE" : `LEFT-HAND PAGE${spread}`;
+  backed(ctx, `${book.episode.title.toUpperCase()}  ·  NAME  ·  ${side}`, PAGE_W - 24, 15, PENCIL);
   for (const box of boxes) {
     const corner = box.clip[0] ?? { x: box.box.x, y: box.box.y };
-    const x = Math.max(18, Math.min(PAGE_W - 18, corner.x + 20));
-    const y = Math.max(18, Math.min(PAGE_H - 18, corner.y + 20));
+    const x = Math.max(22, Math.min(PAGE_W - 22, corner.x + 20));
+    const y = Math.max(22, Math.min(PAGE_H - 22, corner.y + 20));
+    ctx.font = `800 15px ${SANS}`;
+    ctx.textAlign = "left";
+    backed(ctx, noteOf(box.spec.shot), x + 22, y, "#7a84a8");
+    ctx.font = `800 20px ${SANS}`;
     ctx.fillStyle = RED;
     ctx.beginPath();
     ctx.arc(x, y, 15, 0, Math.PI * 2);
@@ -148,7 +165,7 @@ const drawNameMarks = (ctx: Ctx2D, book: Book, number: number, boxes: PanelBox[]
   ctx.fillStyle = PENCIL;
   ctx.font = `900 34px ${SANS}`;
   ctx.textAlign = right ? "right" : "left";
-  ctx.fillText(`P.${number}`, right ? PAGE_W - 40 : 40, PAGE_H - MARGIN.bottom / 2);
+  ctx.fillText(`P.${number}`, right ? PAGE_W - 76 : 40, PAGE_H - MARGIN.bottom / 2);
   if (right) {
     // a right-hand page ends on a turn: its last panel is the hook that makes the reader turn
     const last = boxes.filter((b) => b.spec.inset === undefined).at(-1);
@@ -162,10 +179,10 @@ const drawNameMarks = (ctx: Ctx2D, book: Book, number: number, boxes: PanelBox[]
     ctx.fillStyle = RED;
     ctx.font = `900 24px ${SANS}`;
     ctx.textAlign = "right";
-    ctx.fillText("PAGE TURN  ▶", PAGE_W - 130, PAGE_H - MARGIN.bottom / 2);
+    ctx.fillText("PAGE TURN  ▶", PAGE_W - 170, PAGE_H - MARGIN.bottom / 2);
     ctx.beginPath();
-    ctx.moveTo(PAGE_W, PAGE_H - 120);
-    ctx.lineTo(PAGE_W - 80, PAGE_H);
+    ctx.moveTo(PAGE_W, PAGE_H - 90);
+    ctx.lineTo(PAGE_W - 60, PAGE_H);
     ctx.lineTo(PAGE_W, PAGE_H);
     ctx.closePath();
     ctx.fill();

@@ -45,7 +45,7 @@ MINA (whisper): Sorry. Someone's honking.
 > truck | MS goro(tired, proffer, paper) + mina(neutral, call, phone) | | 58%
 GORO: Ma'am. Please stand in front of my truck.
 > truck | CU mina(cold, call, phone, left) | | 42%
-MINA: ...Why would I do that?
+MINA (@0.04,0.13): ...Why would I do that?
 
 --- 37% bottom\\
 > truck | MS mina(blush, show, paper, front) | sparkle
