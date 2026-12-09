@@ -22,9 +22,9 @@
  * stopping, 21 his hand on his jaw, 23 the headlights behind him, 25 "Watch my
  * back." over his shut eyes, 27 the spread, 29 the buzz, 31 the card.
  *
- * The pp. 26-27 spread is two full-bleed halves that meet at the gutter: his
- * open eyes, lit, on the left; her, with the truck's grille and lights at her
- * back, on the right, her fist on his lapel reaching across the gutter.
+ * The pp. 26-27 spread is one picture across the gutter (=== SPREAD 26-27):
+ * him, lit, on the left page; her, with the truck's lights at her back, on the
+ * right, her fist on his lapel reaching across the gutter.
  */
 export const LOOK_BOTH_WAYS = `TITLE: Look Both Ways
 EPISODE: One-shot
