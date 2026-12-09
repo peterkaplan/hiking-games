@@ -251,7 +251,7 @@ JASPER [wailing; desperate]: —DON'T answer! I LIKE being stuck with YOU! @3.87
 SND: thump +0.6
 
 > courtyard | MS tamsin(shock>blush@0.25>cold@0.75, clutch, page, left, cower@0.25, loom@0.75) + crowd(love>happy@0.6)
-CROWD [cooing; teasing]: AWWWW! @1.23~000000000000000000000000
+CROWD [cooing; teasing]: AWWWW! @1.23~5569ihihgghgggfffecc2000
 
 ## BOAST
 > courtyard | WS crowd(happy>focus@0.4) + jasper(panic, beg@0>beg, tremble, near, @l) + tamsin(cold>smirk@0.7, hips@0>show@0.6, page, loom@0.8, near, @r)
