@@ -88,8 +88,8 @@
  * TURN        BUT Goro wails he will lose his pension and his dental,
  *             THEREFORE she turns back, starry-eyed: "Your job has DENTAL?"
  * ACTION      THEREFORE she stands in the road, a paper held high, "Deal. Send
- *             me.", THEREFORE he
- *             floors it in tears of joy, THEREFORE DING, and the road is empty.
+ *             me.", THEREFORE he floors it in tears of joy, THEREFORE DING, and
+ *             the road is empty.
  * PAYOFF      THEREFORE she pops up in the waiting room, where Celestine
  *             welcomes the Chosen One, BUT Mina holds up her CV: she is there
  *             about the DRIVER job, nine years of overtime, zero sick days. BUT
@@ -97,31 +97,32 @@
  * CLIFFHANGER BUT Celestine holds up the CV and smiles: "Funny. One's about to
  *             open." What happens to Goro?
  *
- * Chapter 3, "Promoted" (15 panels)
+ * Chapter 3, "Promoted" (14 panels)
  * HOOK        In her realm Celestine makes Goro manager, THEREFORE he weeps for
  *             joy: a desk, no more nights.
- * PRESSURE    BUT she holds up Mina's CV: "Meet your new driver." THEREFORE, in
- *             the cab on her first night, he is aghast, "You were my TARGET!",
- *             BUT she has her reason: "Full dental."
- * TURN        THEREFORE Goro, the boss now, passes on the threat he was given:
- *             "Due Friday. Miss it, and YOU'RE next." BUT Mina smiles: "Ten-
- *             second head start."
- * ACTION      THEREFORE he jumps out and runs down the road, BUT the headlights
+ * PRESSURE    BUT she holds up Mina's CV: "Meet your new driver." THEREFORE Mina
+ *             is at the wheel on her first night, savouring it: "Full dental."
+ * TURN        BUT Goro, the boss now, rides along and passes on the threat he
+ *             was given: "Due Friday. Miss it, and YOU'RE next." THEREFORE Mina
+ *             holds up her first order, his name on it, "Requested by: MINA
+ *             ODA": "Ten-second head start."
+ * ACTION      THEREFORE he runs down the road, BUT the headlights
  *             come up behind him: "Nothing personal." THEREFORE he steps out of
  *             the truck's path as she once did, "HA! Missed me!", BUT she
  *             reverses (BEEP BEEP BEEP).
  * PAYOFF      THEREFORE he tries her own excuse, "I have a dentist
  *             appointment!", BUT "So did I."
  * CLIFFHANGER THEREFORE DIN—, and Goro lands in the waiting room, BUT the
- *             goddess never sent for him: "Welcome, Chosen— ...Goro?" Is her
- *             manager reborn a hero, and what does she do about Mina?
+ *             goddess never sent for him: "Welcome, Chosen— ...Goro? I didn't
+ *             ORDER you." What is Mina up to?
  *
  * What changes for good: ch1, Goro is on notice and Mina knows what he does;
  * ch2, Goro made his number and Mina reached the gods and asked for a driver's
- * seat; ch3, she has it, Goro has a desk, and she sent him anyway.
+ * seat; ch3, she has it, Goro has a desk, and she wrote his order herself.
  *
- * Not decided: whether Goro is reborn, sent back, or bargains as Mina did;
- * what Celestine does about a driver who sends her manager; whether Mina kept
+ * Not decided: what Mina is after (the proposal: the manager's desk he left
+ * empty); whether Goro is reborn, sent back, or bargains as Mina did; what
+ * Celestine does about a driver who files her own orders; whether Mina kept
  * her dentist appointment.
  */
 export const TRUCK_CH1 = `TITLE: Truck-kun's Shift
@@ -136,7 +137,7 @@ CAST mina = Mina Oda, officelady
 TAG: Mina Oda, 29. Tonight's target.
 MINA [flat; bored]: Yes. I'll hold.
 
-> cab | CU goro(tired>focus@0.1, idle>reach@0.1, front) | rumble, speedlines, snap-zoom
+> cab | MS goro(tired>focus@0.1, idle>reach@0.1, left) | rumble, speedlines, snap-zoom
 SFX: HONK HONK!!
 
 > cab | MS goro(focus>tired, show, paper, front) | rumble, zoom-in
@@ -147,10 +148,6 @@ GORO (thought) [flat; weary]: Sorry, lady. Nothing personal.
 MINA [flat; into the phone]: Sorry. Someone's honking.
 
 ## PRESSURE
-> cab | CU goro(shock>tired, reach, front) | rumble, shake
-SFX: BEEP BEEP BEEP
-GORO (thought) [grim; tired]: Fine. The polite way.
-
 > truck | MS goro(tired, proffer, paper, enter-l) + mina(neutral>cold, call, phone)
 TAG: Goro, 42. Night driver.
 GORO [polite; weary]: Ma'am. Please stand in front of my truck.
@@ -159,7 +156,7 @@ GORO [polite; weary]: Ma'am. Please stand in front of my truck.
 > truck | ECU mina(neutral>blush, left)
 MINA [slowly; tempted]: Reborn as a... HERO?
 
-> truck | CU mina(blush>cold, call, phone, left, nod)
+> truck | CU mina(blush>cold, call>show, phone, left, nod)
 MINA [flat; final]: I have a dentist appointment.
 
 ## ACTION
@@ -216,7 +213,7 @@ GORO [wailing; desperate]: WAIT! I'll lose my pension! My DENTAL!
 MINA [hushed; awed]: ...Your job has DENTAL?
 
 ## ACTION
-> truck | WS mina(love>smirk, idle>raise, front, @c) | zoom-in
+> truck | WS mina(love>smirk, idle>raise, paper, front, @c) | zoom-in
 MINA [brisk; decided]: Deal. Send me.
 
 > cab | CU goro(cry>happy, reach, front) | rumble, speedlines, zoom-in
@@ -267,18 +264,16 @@ GORO [tearful; overjoyed]: A DESK? No more NIGHTS?
 > void | CU celestine(smile>smirk, idle>show, paper, right) | zoom-in
 CELESTINE [sweet; brisk]: Meet your new driver.
 
-> cab | MS goro(happy>shock, idle>point, right, recoil) + mina(cold>smirk, reach, front) | rumble, snap-zoom
+> cab | MS mina(neutral>love, idle>reach, left, nod) | rumble, sparkle
 TAG: Mina Oda, 29. Driver, day one.
-GORO [sputtering; outraged]: YOU?! You were my TARGET!
-
-> cab | CU mina(smirk, reach, front, nod) | rumble
-MINA [deadpan; smug]: Full dental.
+MINA (thought) [blissful; hushed]: Full dental.
 
 ## TURN
 > cab | CU goro(shock>smirk, idle>point, right) | rumble, punch-in
 GORO [smug; bossy]: Due Friday. Miss it, and YOU'RE next.
 
-> cab | MS goro(smirk>panic, point>idle, right, exit-l@0.85, run) + mina(smile>smirk, reach, front) | rumble, shake
+> cab | MS mina(love>smirk, reach>show, paper, front) | rumble, zoom-in
+SYSTEM: REBIRTH ORDER / Goro, 42 / Requested by: MINA ODA
 MINA [flat; cheerful]: Ten-second head start.
 
 ## ACTION
@@ -310,5 +305,5 @@ MINA [sweet; deadpan]: So did I.
 SFX: DIN—
 
 > void | WS celestine(happy>shock, raise>idle, @l, right) + goro(panic>shock, shield>idle, hop, @r, left) | zoom-in
-CELESTINE [radiant; faltering]: Welcome, Chosen— ...Goro?
+CELESTINE [radiant; faltering]: Welcome, Chosen— ...Goro? I didn't ORDER you.
 `;
