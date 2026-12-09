@@ -5,6 +5,10 @@
  * joined after episode three's last frame, so episode three is not drawn
  * again.
  *
+ * NOT USED. After four rounds the producer chose to put the teaser in the
+ * post text instead (src/anime/STORY.md); episode three goes out as rendered,
+ * ending on "I—". Kept, unrecorded, as the tested draft of a tag.
+ *
  * Logline: her hands come off her mouth, and the next episode is the truth
  * she was holding.
  *
