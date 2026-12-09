@@ -18,6 +18,8 @@ const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "..");
 const NAME = process.env.EPISODE || "ep01";
+// which body: `BODY=3d npm run ...` prints the modelled body (src/anime/render/body3d); the drawn one is the default
+const BODY = process.env.BODY || "2d";
 const DIR = NAME === "ep01" ? path.join(root, "out") : path.join(root, "out", NAME);
 const arg = (name, fallback) => {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -34,8 +36,10 @@ import "./src/anime/fonts.css";
 import { parseScript } from "./src/anime/engine/parse";
 import { isAnimated } from "./src/anime/engine/stage";
 import { EPISODES } from "./src/anime/episodes/index";
+import { setBodyMode } from "./src/anime/render/body-mode";
 import { drawFrame, loadFonts } from "./src/anime/render/index";
 const ep = parseScript(__TEXT__ || EPISODES[__EPISODE__]);
+setBodyMode(__BODY__);
 const K = __SCALE__;
 const cw = Math.round(1080 * K);
 const ch = Math.round(1920 * K);
@@ -97,7 +101,7 @@ const main = async () => {
   const text = TEXT ? fs.readFileSync(path.resolve(TEXT), "utf8") : "";
   const built = await esbuild.build({
     stdin: {
-      contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)).replace("__TEXT__", JSON.stringify(text)).replace("__SCALE__", arg("scale", "0.22")),
+      contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)).replace("__BODY__", JSON.stringify(BODY)).replace("__TEXT__", JSON.stringify(text)).replace("__SCALE__", arg("scale", "0.22")),
       resolveDir: root,
       loader: "ts",
     },

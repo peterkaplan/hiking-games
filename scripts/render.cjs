@@ -21,6 +21,8 @@ const root = path.resolve(__dirname, "..");
 
 // which script: `EPISODE=ep01-short npm run render` (names are listed in src/anime/episodes/index.ts)
 const NAME = process.env.EPISODE || "ep01";
+// which body: `BODY=3d npm run render` prints the modelled body (src/anime/render/body3d); the drawn one is the default
+const BODY = process.env.BODY || "2d";
 
 const parseArgs = (argv) => {
   const args = { fps: 30, scale: 1, mode: "final", from: 0, to: null, script: null, out: null, workers: Math.max(1, Math.min(4, os.cpus().length)) };
@@ -94,7 +96,7 @@ const main = async () => {
     await page.setContent("<!DOCTYPE html><html><body></body></html>");
     await page.addStyleTag({ content: css });
     await page.addScriptTag({ content: js });
-    const info = await page.evaluate(([s, w, h, n]) => window.anime.init(s, w, h, n), [script, width, height, NAME]);
+    const info = await page.evaluate(([s, w, h, n, b]) => window.anime.init(s, w, h, n, b), [script, width, height, NAME, BODY]);
     return { page, info };
   };
 

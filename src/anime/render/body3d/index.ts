@@ -103,6 +103,7 @@ const swingSkirt = (k: Kept, sway: number, yaw: number, thighs: [V3, V3, number]
     out[v * 3 + 2] = z;
   }
   attr.needsUpdate = true;
+  geo.computeBoundingBox();
 };
 
 /**
@@ -110,9 +111,11 @@ const swingSkirt = (k: Kept, sway: number, yaw: number, thighs: [V3, V3, number]
  * arms up by the face or thrown above it.
  */
 export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: Body3dOpts): (() => void) => {
+  const P = (globalThis as unknown as { __prof?: number[] }).__prof ?? [];
+  let T = performance.now();
+  const lap = (i: number) => { const t = performance.now(); P[i] = (P[i] ?? 0) + t - T; T = t; };
   const k = keptFor(look, sk);
   const g = k.garments;
-  const b = sk.build;
   const pose = poseOf(sk, { turn: o.turn, back: o.back, pose: o.pose, male: look.male, sway: o.sway });
   const root = o.back ? new Matrix4().makeScale(1, 1, -1) : new Matrix4();
   const body = root.clone().multiply(new Matrix4().makeRotationY(pose.yaw));
@@ -122,9 +125,11 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     pose.yaw,
     pose.legs.map((leg) => [leg.hip, leg.knee, 0.56] as [V3, V3, number])
   );
+  lap(0);
   const [left, right] = pose.arms;
   const fresh = [geometryOf(legMesh(g, pose.legs)), geometryOf(armMesh(g, left)), geometryOf(armMesh(g, right))];
   const [legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry];
+  lap(1);
   const arms = o.armsOnly;
   const parts: Part[] = [
     { geo: k.torso, matrix: body, late: false },
@@ -133,31 +138,24 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     { geo: armL, matrix: root, late: arms || left.late },
     { geo: armR, matrix: root, late: arms || right.late },
   ];
-  const xs = [left.hand[0], right.hand[0], left.elbow[0], right.elbow[0]];
-  const ys = [left.hand[1], right.hand[1], left.elbow[1], right.elbow[1]].map((y) => -y);
-  const box = {
-    x0: Math.min(-3.2, ...xs) - 1.1,
-    x1: Math.max(3.2, ...xs) + 1.1,
-    y0: Math.min(b.shoulderY - 1.4, ...ys) - 1.1,
-    y1: b.floorY + 0.6,
-  };
   const done = () => {
     for (const geo of fresh) {
       geo.dispose();
     }
   };
   if (arms) {
-    printParts(ctx, parts, box, "late");
+    printParts(ctx, parts, "late");
     done();
     return () => undefined;
   }
-  printParts(ctx, parts, box, "body");
+  printParts(ctx, parts, "body");
+  lap(2);
   if (!(left.late || right.late)) {
     done();
     return () => undefined;
   }
   return () => {
-    printParts(ctx, parts, box, "late");
+    printParts(ctx, parts, "late");
     done();
   };
 };
