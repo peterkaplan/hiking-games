@@ -186,7 +186,7 @@ SFX: GRIIIN
 > ballroom | WS crowd(shock>love@0.3) + morrow(happy, idle, @l, right) + june(dead, text, phone, @r, left) | hearts
 CROWD [swooning]: The Ice Duke SMILED! It's LOVE!
 
-> ballroom | CU june(dead, text, phone, left) | | 2.8
+> ballroom | MS june(dead, text, phone, left) | | 2.8
 SYSTEM: Auto-Correction: ON / Managed by your organization
 
 ## ACTION
@@ -203,14 +203,14 @@ SYSTEM: From: June / Smite → Smile / Begone → BEGONIA
 > ballroom | WS crowd(shock>happy@0.3) + morrow(smirk, kneel, ring, @l, right) + june(shock, text, phone, @r, left) | petals, hearts
 CROWD [cheering]: Flowers from HEAVEN! She said YES!
 
-> ballroom | MS morrow(smirk>evil@0.5, offer, loses-ring@0.5, right) + june(shock>dead@0.7, reach, takes-ring@0.5, left)
+> ballroom | MS morrow(smirk>evil@0.5, proffer, loses-ring@1.0, right) + june(shock>dead@1.3, reach@0>clutch@1.4, takes-ring@1.0, left)
 MORROW [low; falsely tender]: Till death do us part, my love.
 
 > ballroom | CU june(dead, show, ring, left)
 JUNE (thought) [flat]: Engaged. By TYPO.
 
 ## CLIFFHANGER
-> ballroom | WS bram(shock>glare@0.4, guard, @l, right) + morrow(evil, idle, exit-r, @c, right) + june(dead, idle, exit-r, @r, right)
+> ballroom | WS bram(shock>glare@0.4, guard, @l, right) + morrow(evil, idle, advance, @c, right) + june(dead, clutch, ring, advance, @r, right)
 TAG: Sir Bram. Her knight now.
 MORROW [low, silky]: Come, my bride. Somewhere PRIVATE.
 `;
@@ -244,7 +244,7 @@ SYSTEM: From: June / Paralyze → APOLOGIZE
 > doors | MS morrow(evil>shock@0.1, grab>bow@0.2, right) | closed
 MORROW [strangled; formal]: I... deeply... APOLOGIZE.
 
-> doors | MS morrow(shock>evil@0.2, bow@0>grab@0.3, takes-phone@0.6, lunge@0.3, right) + june(smile>shock@0.6, show, loses-phone@0.6, recoil@0.7, left) | closed, shake@0.6 | 2.0
+> doors | MS morrow(shock>evil@0.2, bow@0>grab@0.3>show@0.9, takes-phone@0.6, lunge@0.3, right) + june(smile>shock@0.6, show>grab@0.8, loses-phone@0.6, recoil@0.7, left) | closed, shake@0.6 | 2.0
 MORROW [vicious]: ...for THIS.
 
 > doors | CU morrow(evil, text, phone, right) | closed
@@ -261,18 +261,18 @@ SFX: HUP! HUP! HUP!
 > doors | WS bram(silhouette, push) | ajar
 SFX: HUP! HUP!
 
-> doors | MS bram(angry, strike, lunge@0.2, right) + morrow(shock, text, drops-phone@0.4, stagger@0.4, left) | shake@0.4
+> doors | MS bram(angry, strike, lunge@1.2, right) + morrow(evil>shock@1.4, text, drops-phone@1.5, stagger@1.4, left) | shake@1.4
 TAG: Sir Bram. Her knight.
-BRAM [shouting; furious]: Unhand my LADY, Morrow!
+BRAM [shouting; furious]: Get AWAY from her, Morrow!
 
-> doors | CU june(focus, grab, takes-phone@0.2, lunge@0.2, left)
+> doors | MS june(focus, grab@0>clutch@0.8, takes-phone@0.3, lunge@0.2, left)
 JUNE (thought) [fierce]: MINE.
 
-> doors | CU june(focus>dead@0.4, text, phone, left) | | 2.8
+> doors | MS june(focus>dead@0.4, text, phone, left) | | 2.8
 SYSTEM: Low Battery / 1% battery remaining
 
 ## CLIFFHANGER
-> doors | WS bram(shock, idle, stagger, @l, right) + morrow(glare, grab, lunge@0.2, @c, right) + june(angry, proffer, phone, @r, left) | speedlines
+> doors | WS bram(grit, kneel, pant, @l, right) + morrow(glare, grab, lunge@0.2, @c, right) + june(angry, proffer, phone, @r, left) | speedlines
 JUNE [screaming; desperate]: FIREBALL!
 
 > black | | | 1.6
