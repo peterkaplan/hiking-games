@@ -468,18 +468,20 @@ const lampLight = (ctx: Ctx2D, x: number, y: number, z: number, size = 1, pool =
   rays(ctx, hx, hy, r * 0.3, r * 1.5, 18, `lamp${x},${z}`, 0.8);
 };
 
-/** A wet road's reflection of a light: a column of broken white dashes from the light's foot toward the lens. */
-const reflection = (ctx: Ctx2D, x: number, z: number, run: number, width = 0.25) => {
+/** A wet road's reflection of a light at height y: broken white dashes straight down from its foot toward its mirror image. */
+const reflection = (ctx: Ctx2D, x: number, y: number, z: number, width = 0.25) => {
+  if (ahead(x, z) < 1) {
+    return;
+  }
+  const [fx, fy] = P(x, 0, z);
+  const [, my] = P(x, -y * 0.8, z);
+  const s = scaleAt(ahead(x, z));
   ctx.fillStyle = I.paper;
-  for (let k = 0; k < 9; k += 1) {
-    const zz = z - (run * k) / 9;
-    if (ahead(x, zz) < 1) {
-      break;
-    }
-    const [rx, ry] = P(x, 0, zz);
-    const s = scaleAt(ahead(x, zz));
-    const w = s * width * (1 - k * 0.06);
-    ctx.fillRect(rx - w / 2, ry, w, Math.max(1, s * 0.05));
+  const n = 7;
+  for (let k = 0; k < n; k += 1) {
+    const y0 = fy + ((my - fy) * k) / n;
+    const w = s * width * (1 - k * 0.09);
+    ctx.fillRect(fx - w / 2, y0, w, ((my - fy) / n) * (0.55 - k * 0.04));
   }
 };
 
@@ -542,17 +544,23 @@ const nightStreetSouth = (ctx: Ctx2D, span: Span) => {
     const x0 = Math.max(b0, b0 < gap0 ? b0 : gap1);
     const x1 = b1 > gap0 && b0 < gap0 ? gap0 : b1;
     const top = 6 + r() * 8;
-    upright(ctx, x0, x1, 0, top, far, I.ink, 1, I.dark);
-    for (let fy = 3.4; fy < top - 1.2; fy += 2.9) {
-      for (let wx = x0 + 0.5; wx < x1 - 1.1; wx += 1.6) {
-        const lit = r() > 0.75;
-        upright(ctx, wx, wx + 0.9, fy, fy + 1.3, far, lit ? I.light : null, 0.8, I.dark);
+    upright(ctx, x0, x1, 0, top, far, I.ink);
+    for (let fy = 3.3; fy < top - 1; fy += 2.8) {
+      for (let wx = x0 + 0.4; wx < x1 - 0.9; wx += 1.2) {
+        const lit = r() > 0.6;
+        if (lit) {
+          upright(ctx, wx, wx + 0.75, fy, fy + 1.05, far, r() > 0.4 ? I.paper : I.light);
+          seg(ctx, [wx + 0.375, fy, far], [wx + 0.375, fy + 1.05, far], 1);
+        }
       }
     }
-    // shutters down at street level
-    for (let sy = 0.25; sy < 2.5; sy += 0.25) {
-      seg(ctx, [x0 + 0.3, sy, far], [x1 - 0.3, sy, far], 0.6, I.dark);
+    // shutters down at street level, a ribbed sheet of dark tone
+    upright(ctx, x0 + 0.25, x1 - 0.25, 0, 2.6, far, I.dark);
+    for (let sy = 0.2; sy < 2.6; sy += 0.2) {
+      seg(ctx, [x0 + 0.25, sy, far], [x1 - 0.25, sy, far], 0.7);
     }
+    upright(ctx, x0, x1, 2.6, 2.95, far, I.mid);
+    seg(ctx, [x0, 0, far], [x0, top, far], 1, I.mid);
   }
   // the side street: its walls running south, and one lamp far down it
   for (const wx of [gap0, gap1]) {
@@ -563,15 +571,15 @@ const nightStreetSouth = (ctx: Ctx2D, span: Span) => {
   // a lamp on the far pavement and the light it lays on the road
   seg(ctx, [-1.6, 0, 16.9], [-1.6, 6.1, 16.9], 2.4, I.dark);
   seg(ctx, [-1.6, 6.1, 16.9], [-1.6, 6.0, 15.9], 2.4, I.dark);
-  lampLight(ctx, -1.6, 5.85, 15.9, 1);
-  reflection(ctx, -1.6, 15.2, 4.6);
+  lampLight(ctx, -1.6, 5.85, 15.9, 0.55, false);
+  reflection(ctx, -1.6, 5.85, 15.9, 0.3);
   // the pedestrian signal on the far kerb, facing the shop: the red man lit
   const sx = gap0 - 0.4;
   seg(ctx, [sx, 0, 16.3], [sx, 3.0, 16.3], 2, I.dark);
   upright(ctx, sx - 0.22, sx + 0.22, 2.15, 2.95, 16.25, I.ink, 1, I.mid);
   const [gx, gy] = P(sx, 2.75, 16.2);
   glow2(ctx, gx, gy, scaleAt(16.2) * 0.3, [I.dark, I.mid, I.paper]);
-  reflection(ctx, sx, 15.6, 3.2, 0.14);
+  reflection(ctx, sx, 2.75, 16.2, 0.16);
   // wires across the street
   ctx.strokeStyle = I.dark;
   pen(ctx, 1);
@@ -588,7 +596,7 @@ const nightStreetSouth = (ctx: Ctx2D, span: Span) => {
   }
 };
 
-/** A shop ceiling of panels with strip lights end to end across it; `mirror` lays the strips' reflections on a polished floor. */
+/** A shop ceiling of panels with strip lights end to end across it. */
 const stripCeiling = (ctx: Ctx2D, x0: number, x1: number, z1: number, y: number, rows: number[]) => {
   fill3(
     ctx,
@@ -634,33 +642,15 @@ const stripCeiling = (ctx: Ctx2D, x0: number, x1: number, z1: number, y: number,
   }
 };
 
-/** The strip lights seen again in a polished floor: soft white bars on its tone. */
-const floorShine = (ctx: Ctx2D, x0: number, x1: number, y: number, rows: number[]) => {
-  for (const z of rows) {
-    for (let x = Math.floor(x0 / 1.5) * 1.5 + 0.1; x < x1; x += 1.5) {
-      fill3(
-        ctx,
-        [
-          [x + 0.1, -y, z - 0.12],
-          [x + 1.2, -y, z - 0.12],
-          [x + 1.2, -y, z + 0.12],
-          [x + 0.1, -y, z + 0.12],
-        ],
-        I.paper
-      );
-    }
-  }
-};
-
 /** A tiled floor: its tone and its joints, from the lens to `z1`. */
 const tiledFloor = (ctx: Ctx2D, span: Span, z1: number, fill: string, tile: number) => {
   const [xa, xb] = across(span, z1, 6);
   ground(ctx, xa, xb, NEAR, z1, fill);
   for (let x = Math.ceil(xa / tile) * tile; x < xb; x += tile) {
-    seg(ctx, [x, 0, NEAR], [x, 0, z1], 0.6, I.mid);
+    seg(ctx, [x, 0, NEAR], [x, 0, z1], 0.55);
   }
   for (let z = tile; z < z1; z += tile) {
-    seg(ctx, [xa, 0, z], [xb, 0, z], 0.6, I.mid);
+    seg(ctx, [xa, 0, z], [xb, 0, z], 0.55);
   }
 };
 
@@ -801,7 +791,7 @@ const konbiniCounter = (ctx: Ctx2D) => {
   const r = rng("pothos");
   for (let i = 0; i < 9; i += 1) {
     const a = (i / 9) * Math.PI - Math.PI;
-    leaf(potX + Math.cos(a) * 0.12 * (0.6 + r() * 0.5), top + 0.2 + Math.abs(Math.sin(a)) * 0.12 + r() * 0.05, potZ - 0.02, 0.045, a + Math.PI / 2, r() > 0.5 ? I.light : I.paper);
+    leaf(potX + Math.cos(a) * 0.12 * (0.6 + r() * 0.5), top + 0.2 + Math.abs(Math.sin(a)) * 0.12 + r() * 0.05, potZ - 0.02, 0.045, a + Math.PI / 2, r() > 0.5 ? I.dark : I.mid);
   }
   // vines trailing over the edge and down the front
   ctx.strokeStyle = I.ink;
@@ -827,7 +817,7 @@ const konbiniCounter = (ctx: Ctx2D) => {
     }
     ctx.stroke();
     for (let k = 2; k <= 8; k += 2) {
-      leaf(vx + Math.sin(k * 1.3) * 0.03 + (k % 4 === 0 ? 0.03 : -0.03), top + 0.1 - (drop * k) / 8, z0 - 0.03, 0.035, k % 4 === 0 ? 0.6 : -0.6, k % 4 === 0 ? I.paper : I.light);
+      leaf(vx + Math.sin(k * 1.3) * 0.03 + (k % 4 === 0 ? 0.03 : -0.03), top + 0.1 - (drop * k) / 8, z0 - 0.03, 0.035, k % 4 === 0 ? 0.6 : -0.6, k % 4 === 0 ? I.mid : I.dark);
     }
   }
   // a gum stand at the right end
@@ -836,14 +826,14 @@ const konbiniCounter = (ctx: Ctx2D) => {
   for (const hx of [0.04, 0.38]) {
     seg(ctx, [hx, 2.26, 4.8], [hx, CEILING, 4.8], 0.8);
   }
-  upright(ctx, -0.02, 0.44, 2.06, 2.26, 4.8, I.paper, 1.4);
-  onFace(ctx, [-0.02, 2.26, 4.79], [0.46, 0, 0], [0, -0.2, 0], 46, 20, () => {
+  upright(ctx, -0.06, 0.48, 2.06, 2.26, 4.8, I.paper, 1.4);
+  onFace(ctx, [-0.06, 2.26, 4.79], [0.54, 0, 0], [0, -0.2, 0], 54, 20, () => {
     ctx.fillStyle = I.ink;
     ctx.beginPath();
     ctx.arc(10, 10, 7.5, 0, TAU);
     ctx.fill();
     letter(ctx, "1", 10, 10.6, 11, FONT_IMPACT, I.paper, "400");
-    letter(ctx, "REGISTER", 30, 10.5, 6.2, FONT_CAPTION, I.ink, "900");
+    letter(ctx, "REGISTER", 35, 10.5, 6.6, FONT_CAPTION, I.ink, "900");
   });
 };
 
@@ -856,7 +846,6 @@ const konbini = (ctx: Ctx2D, span: Span, sign: boolean) => {
   const lights = [1.3, 2.9, 4.5, 6.1];
   // the floor, polished: tiles and the strips mirrored in it
   tiledFloor(ctx, span, GLASS_Z, I.light, 0.6);
-  floorShine(ctx, xa, xb, CEILING, lights);
   stripCeiling(ctx, xa, xb, GLASS_Z, CEILING, lights);
   // the wall over the glass, and the glass's frame: a sill, a head, a mullion every 1.8 m
   upright(ctx, xa, xb, GLASS_TOP, CEILING, GLASS_Z, I.paper, 1.4);
@@ -890,7 +879,14 @@ const konbini = (ctx: Ctx2D, span: Span, sign: boolean) => {
     [DOOR.x0, mid],
     [mid, DOOR.x1],
   ] as const) {
-    upright(ctx, l0 + 0.02, l1 - 0.02, 0.02, GLASS_TOP - 0.1, GLASS_Z - 0.03, null, 2);
+    for (const [f0, f1, g0, g1] of [
+      [l0 + 0.02, l1 - 0.02, 0.02, 0.1],
+      [l0 + 0.02, l1 - 0.02, GLASS_TOP - 0.18, GLASS_TOP - 0.1],
+      [l0 + 0.02, l0 + 0.08, 0.02, GLASS_TOP - 0.1],
+      [l1 - 0.08, l1 - 0.02, 0.02, GLASS_TOP - 0.1],
+    ] as const) {
+      upright(ctx, f0, f1, g0, g1, GLASS_Z - 0.03, I.light, 1);
+    }
     upright(ctx, l0 + 0.06, l1 - 0.06, 1.0, 1.08, GLASS_Z - 0.035, I.paper, 0.8);
     onFace(ctx, [l0 + 0.06, 1.08, GLASS_Z - 0.04], [l1 - l0 - 0.12, 0, 0], [0, -0.08, 0], 100, 8, () =>
       letter(ctx, "AUTOMATIC DOOR", 50, 4.4, 5.6, FONT_CAPTION, I.ink, "900")
