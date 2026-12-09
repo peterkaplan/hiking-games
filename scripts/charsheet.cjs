@@ -6,6 +6,7 @@
  *   npm run charsheet                              the cast of the default episode looks
  *   npm run charsheet -- --looks=saintess,knight   chosen looks (names in looks.ts)
  *   npm run charsheet -- --poses=idle,point,pray   chosen poses (names in vocab.ts)
+ *   BODY=3d npm run charsheet                      the modelled body (src/anime/render/body3d)
  *
  * Writes out/charsheet.png (full figures) and out/charsheet-bust.png.
  */
@@ -21,11 +22,15 @@ const arg = (name, fallback) => {
 };
 const LOOKS = arg("looks", "saintess,knight,priest,nurse").split(",");
 const POSES = arg("poses", "idle,point,pray,raise,strike,hips").split(",");
+// which body: `BODY=3d npm run charsheet`; the drawn 2D body is the default
+const BODY = process.env.BODY || "2d";
 
 const PAGE = `
 import { EXPRESSIONS, POSES } from "./src/anime/engine/vocab";
 import { drawCharacter } from "./src/anime/render/character";
 import { LOOK_TABLE } from "./src/anime/render/looks";
+import { setBodyMode } from "./src/anime/render/body-mode";
+setBodyMode(__BODY__);
 window.sheet = (looks, poses, u, cw, ch, headY) => {
   const sheet = document.createElement("canvas");
   sheet.width = cw * poses.length;
@@ -64,7 +69,7 @@ window.sheet = (looks, poses, u, cw, ch, headY) => {
 
 const main = async () => {
   const entry = path.join(root, ".charsheet-entry.ts");
-  fs.writeFileSync(entry, PAGE);
+  fs.writeFileSync(entry, PAGE.replace("__BODY__", JSON.stringify(BODY)));
   let js = "";
   try {
     const built = await esbuild.build({ entryPoints: [entry], bundle: true, write: false, format: "iife", absWorkingDir: root });

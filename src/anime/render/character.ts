@@ -190,7 +190,7 @@ export const drawCharacter = (
   const breathe = Math.sin(state.time * 1.9 + hash(state.seed) * 6) * 0.012;
   const nod = state.talking ? Math.sin(state.time * 6.5) * 0.012 : 0;
   const tilt = (state.spec.tilt ?? 0) + nod;
-  const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back) };
+  const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back), turn: place.turn };
 
   ctx.save();
   ctx.translate(place.x, place.y + sk.drop * place.u);

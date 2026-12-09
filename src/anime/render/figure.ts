@@ -1,4 +1,6 @@
 import type { Arm, Skeleton } from "../engine/rig";
+import { bodyMode } from "./body-mode";
+import { drawBody3d, modelled } from "./body3d/index";
 import { capsule, cel, circle, ellipse, inkOf, inkRing, lum, mixColor, pathOf, shadeOf, type Tube, tube } from "./cel";
 import type { Look } from "./looks";
 import { brush, type P, smooth, trace } from "./pen";
@@ -1441,6 +1443,8 @@ export type BodyOpts = {
   armsOnly: boolean;
   /** seen from behind: the cut of the clothes, without what is worn on the front */
   back?: boolean;
+  /** the figure's turn, -1 to 1: the modelled body turns to three-quarter by its size */
+  turn?: number;
 };
 
 /** Is this arm's hand in front of the body, so the arm must overlap the torso? */
@@ -1451,6 +1455,9 @@ const crossesBody = (arm: Arm, sk: Skeleton) => Math.abs(arm.hand.x) < sk.build.
  * over the head afterwards: arms thrown up, hands at the face.
  */
 export const drawBody = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() => void) => {
+  if (bodyMode() === "3d" && modelled(look)) {
+    return drawBody3d(ctx, look, sk, { pose: o.pose, sway: o.sway, armsOnly: o.armsOnly, back: Boolean(o.back), turn: o.turn ?? 1 });
+  }
   // how far each arm is thrown up, 0..1: near side, far side
   const up = (arm: Arm) => Math.min(1, Math.max(0, (sk.build.shoulderY + 0.6 - arm.elbow.y) / 1.6));
   fromBehind = Boolean(o.back);
