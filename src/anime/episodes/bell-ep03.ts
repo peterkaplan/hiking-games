@@ -12,6 +12,14 @@
  * - Round eight cut the silent wide where she reaches for the page and the
  *   crowd's stare after the drop: both read as dead air. He is already on his
  *   knees when the plea cuts in, so the kneel no longer reads as a jump.
+ * - Rounds nine and ten: episode one's premise "always comes TRUE" read as a
+ *   second rule beside the pinned line, so it is gone; episode one's own
+ *   "It's not LOVE. We just can't LIE to each other." (a recorded take) says
+ *   the rule, over a wide where he backs off with the page and she closes in.
+ *   The pinned line now gives the order of events: "POV: his FAKE confession
+ *   CURSED us. Now we can't LIE". She takes the page in a two-shot, the crowd
+ *   stays through the middle, he goes down on his knees on screen, and the
+ *   last shot has her fight her own hands ("MMPH!", drawn, not voiced).
  * - His slip is "—How to break OUR curse! I hid it from YOU!" and
  *   his plea "—DON'T answer! I LIKE being stuck with YOU!": "stuck" was the one
  *   word every round of readers could not decode.
@@ -167,22 +175,22 @@
 export const BELL_EP03 = `TITLE: The Bell Heard It
 EPISODE: 3
 HANDLE: @thebellheardit
-HOOKLINE: POV: the bell CURSED us to tell the TRUTH
+HOOKLINE: POV: his FAKE confession CURSED us. Now we can't LIE
 STYLE: print
 
 CAST tamsin = Tamsin, schoolgirl
 CAST jasper = Jasper, schoolboy
 
 ## HOOK
-> courtyard | MS jasper(smirk>panic@2.4, clutch, page, back@2.4) + tamsin(cold>glare@2.2, idle>hips@0.4, nod@2.2) + crowd(talk) | zoom-in
+> courtyard | MS jasper(smirk>panic@2.6, text, page, hop@2.6) + tamsin(cold>glare@2.2, idle, loom@2.2) + crowd(talk) | zoom-in
 TAG: Jasper
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
 
-> courtyard | CU tamsin(glare>focus@2.6, hips>point@3.8, left, loom@3.8) | zoom-in
+> courtyard | WS jasper(panic>smirk@1.2, text@0>clutch@0.3, page, back@0.4, @l) + tamsin(glare, idle>hips@1.0, advance@0.6, left, @r) + crowd(talk) | follow
 TAMSIN (thought) [slow; dawning]: It's not LOVE. We just can't LIE to each other. @4.47~03760004898hi62556787hg9985332320000000000f7359e200000545788537787898959i983
 
 ## DOWN
-> courtyard | MS jasper(panic>smirk@0.9, clutch, page, back) + tamsin(glare, point, loom@0.2) + crowd(smirk) | snap-zoom
+> courtyard | CU tamsin(glare, hips>point@0.1, left, loom@0.2) | snap-zoom
 TAMSIN [suspicious]: What's THAT?
 
 > courtyard | CU jasper(smirk>shock@1.15, clutch, page, tremble@1.15)
@@ -196,7 +204,7 @@ SFX: DONG
 JASPER [blurting; panicked]: —How to break OUR curse! I hid it from YOU!
 
 ## TWIST
-> courtyard | MS jasper(panic>smirk@0.15, clutch, page, hop@0.15, back@0.2) + tamsin(angry, point@0>proffer@0.1, loom@0.1) + crowd(shock) | 1.1
+> courtyard | MS jasper(panic>smirk@0.15, clutch, page, cower@0.1, back@0.1) + tamsin(angry, point@0>proffer@0.1, loom@0.1) + crowd(shock) | 1.1
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
 > courtyard | MS jasper(smirk>panic@1.6, clutch>reach@2.1, loses-page@1.6, stagger@1.9) + tamsin(angry>smirk@2.0, idle>grab@1.4>show@1.9, takes-page@1.6, loom@0.2, hop@1.6) + crowd(shock) | shake@1.6 | 2.9
