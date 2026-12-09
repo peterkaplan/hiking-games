@@ -115,8 +115,10 @@
  *
  * Staging. One set. Screen direction as in the series: Jasper on the left
  * looking right, Tamsin on the right looking left, her singles `left`, his
- * friends the crowd behind him. The collar and the keep-away are flat
- * two-shots with both facing left, his back to her. Felix walks in off the
+ * friends the crowd behind him. The collar is a flat two-shot, him facing
+ * left with his back to her, and her grip lands on the end of his lunge; the
+ * keep-away cuts in to his close-up, still facing left (two like two-shots
+ * in a row read as a jump cut). Felix walks in off the
  * left edge, facing Jasper, and takes the page hand to hand; he gives it to
  * her standing where Jasper stood, bows, and walks back off the left edge, so
  * the later wides hold only the two and the crowd. Kneeling is `beg` in the
@@ -128,9 +130,12 @@
  * two-shot; `point` carried it over onto his chest. A pose carried over a cut
  * with nothing in the hand is written struck (`beg@0>beg`), or it is struck
  * again from rest. The first DONG and the last are the belfry alone; the one
- * between them is on his face.
+ * between them is on his face, with an impact frame as his hands slam on:
+ * swung up from his hips they pass over his eyes before they settle on his
+ * mouth, and the flash covers that. The shot then holds on his hands over
+ * his mouth, trembling, as hers are at the end.
  *
- * Timing. The lint's estimate is 41.4 s. Seconds written with `@` on the new
+ * Timing. The lint's estimate is 42.5 s. Seconds written with `@` on the new
  * lines were set against unrecorded lines; a shot grows to hold a recorded
  * line, so they want one more look once takes exist (the page and the begging
  * most of all), and the recorded cut should come out near 45 s. The heartbeat
@@ -159,19 +164,19 @@ JASPER [breezy]: A shopping LIST—
 SND: bell
 SFX: DONG
 
-> courtyard | CU jasper(shock>panic@0.15, hush@0>clutch@0.2, paper, hop@0.15) | snap-zoom@0.15, shake@0.15
+> courtyard | CU jasper(shock>panic@0.15, hush@0>clutch@0.2, paper, hop@0.15, cower@2.4, tremble@2.4) | snap-zoom@0.15, shake@0.15
 JASPER [blurting; panicked]: —How to get FREE of the bell! I HID it!
 
 ## DOWN
 > courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, clutch, paper, stagger@0.3, near, @l) + felix(smile, idle, far, @c, enter-l@1.2) + tamsin(shock>glare@1.2, point@0>hips@0.4, near, @r) | punch-in@1.2
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
-> courtyard | MS jasper(panic, clutch, paper, left, lunge@0.2, struggle@1.05) + tamsin(glare>happy@1.0, idle>collar@1.0) | shake@1.0 | 2.0
-SND: shove +1.0
+> courtyard | MS jasper(panic, clutch, paper, left, lunge@0.2, struggle@0.5) + tamsin(glare>smirk@0.45, idle>collar@0.45) | shake@0.45 | 2.0
+SND: shove +0.45
 TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
 
 ## TWIST
-> courtyard | MS jasper(panic>smirk@0.15, clutch, paper, left, hop@0.15) + tamsin(happy>angry@0.3, collar@0>grab@0.3, hop@0.5) | 1.1
+> courtyard | CU jasper(panic>smirk@0.15, clutch, paper, left, hop@0.15) | 1.1
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
 > courtyard | MS felix(smile, idle>reach@0.7>show@1.0, enter-l, takes-paper@0.9) + jasper(smirk>shock@0.95, clutch@0>show@0.25, loses-paper@0.9, stagger@0.85) | 1.5
@@ -181,7 +186,7 @@ SND: shove +0.85
 FELIX [smooth]: Allow me.
 
 ## TURN
-> courtyard | MS jasper(shock>blush@0.7, idle>clutch@0.7, recoil@0.7) + tamsin(focus>smirk@0.55, text@0>proffer@0.5, paper) | 2.8
+> courtyard | MS jasper(shock>blush@1.3, idle>clutch@1.3, recoil@1.3) + tamsin(focus>smirk@0.55, text@0>proffer@0.5, paper) | 2.8
 TAMSIN [dawning]: "Answer HIS confession. TRUTHFULLY."
 
 > courtyard | CU tamsin(smirk>smile@0.3, proffer@0>show@0.2, paper, left, loom@0.3) | 1.5
@@ -191,7 +196,7 @@ TAMSIN [sweet; dangerous]: Jasper. @1.15~00459983000065543320000
 JASPER [nervous; too fast]: Why are you SMILING? @1.36~043e576769g2009599996640000
 
 ## REVERSAL
-> courtyard | CU jasper(panic>smirk@0.2>panic@2.1, pray@0>hips@0.3>muffle@2.15) | shake@2.1
+> courtyard | CU jasper(panic>smirk@0.2>panic@2.1, pray@0>hips@0.3>muffle@2.15, tremble@2.5) | shake@2.1, impact@2.2 | 3.2
 JASPER [breezy; too casual]: Not that I CARE what you say— @1.78~0455i83097980309786f333b03444442000
 SND: bell
 SFX: DONG
