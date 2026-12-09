@@ -9,21 +9,28 @@
  * she was holding.
  *
  * Beats:
- * NEXT  Episode three ends on her "I—" behind her fingers, THEREFORE, her hands
- *       down and Jasper gazing at her, she promises it in her own dry voice:
- *       "Next episode... I tell him the TRUTH." BUT she dreads it: her hands
- *       slam back over her mouth, "Somebody STOP me."
+ * NEXT  Episode three ends on her "I—" behind her fingers, THEREFORE, in her
+ *       own dry voice over her close-up, she says what the page means for her:
+ *       "Next episode... one TRUE word ends the curse." BUT he begged her not
+ *       to: his close-up, horrified, "Don't you DARE."
+ *
+ * Round 1 had "Next episode... I tell him the TRUTH." / "Somebody STOP me."
+ * Three cold readers, all three: it promised what the DONG had already told
+ * them (her no is a lie), so it let the air out of "I—", two would swipe
+ * there, and the question every one of them wanted asked was the other one:
+ * does her truth break the curse he begged to keep? A two-shot also stood
+ * Jasper up again after the kneel; close-ups do not show it.
  *
  * It promises without answering: what her truth is stays the question episode
- * three ends on (src/anime/STORY.md, "Not decided yet"). Narration is not a
- * lie told to him, so nothing rings. "Next episode", not "next time": the
- * editor found "next time" reads as her thought in the scene, putting the
- * truth off, which the rule does not allow. Her hands start down, as episode
- * three leaves them. No end card: the dark card is against the series notes
- * (episode two lost a quarter of those still watching on one), so it ends on
- * her hands back over her mouth and loops. The banner stays up from the first
- * frame, as at the end of episode three, so the join does not blink. The
- * heartbeat bed carries on from episode three's end.
+ * three ends on (src/anime/STORY.md, "Not decided yet"). "One TRUE word ends
+ * the curse" is her reading of the page read aloud in episode three, not more
+ * of the rule. Neither line is a lie told to the other, so nothing rings: hers
+ * is a thought, his a plea. "Next episode", not "next time": the editor found
+ * "next time" reads as her thought in the scene, putting the truth off. Her
+ * hands start down, as episode three leaves them. No end card (the dark card
+ * is against the series notes), so it ends on his face and loops to the page
+ * in his hand at the top of episode three. The banner stays up from the first
+ * frame, so the join does not blink.
  */
 export const BELL_EP03_NEXT = `TITLE: The Bell Heard It
 EPISODE: 3
@@ -35,11 +42,10 @@ CAST tamsin = Tamsin, schoolgirl
 CAST jasper = Jasper, schoolboy
 
 ## NEXT
-> courtyard | MS jasper(love, pray, tremble) + tamsin(blush>panic@1.6, idle, left, tremble@1.6) + crowd(focus) | zoom-in
+> courtyard | CU tamsin(blush>focus@1.4, idle, left, tremble@1.4) | zoom-in
 SND: heartbeat
-TAMSIN (thought) [dry; dreading]: Next episode... I tell him the TRUTH.
+TAMSIN (thought) [dry; realising]: Next episode... one TRUE word ends the curse.
 
-> courtyard | CU tamsin(panic, idle@0>muffle@0.3, left, hop@0.3) | punch-in
-TAMSIN (thought) [muffled; panicked]: Somebody STOP me.
-
+> courtyard | CU jasper(shock>panic@0.3, pray, tremble@0.3) | punch-in
+JASPER [whispering; desperate]: Don't you DARE.
 `;
