@@ -2,6 +2,7 @@ import { BELL_EP01 } from "./bell-ep01";
 import { BELL_EP01_SHORT } from "./bell-ep01-short";
 import { BELL_EP02 } from "./bell-ep02";
 import { BELL_EP03 } from "./bell-ep03";
+import { BELL_EP03_NEXT } from "./bell-ep03-next";
 import { EP01 } from "./ep01";
 import { EP01_SHORT } from "./ep01-short";
 import { VILLAINESS_EP01 } from "./villainess-ep01";
@@ -35,4 +36,5 @@ export const EPISODES: Record<string, string> = {
   "bell-ep01-short": BELL_EP01_SHORT,
   "bell-ep02": BELL_EP02,
   "bell-ep03": BELL_EP03,
+  "bell-ep03-next": BELL_EP03_NEXT,
 };
