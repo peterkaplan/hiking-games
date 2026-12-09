@@ -154,6 +154,10 @@ CAST jasper = Jasper, schoolboy
 CAST felix = Felix, heartthrob
 
 ## HOOK
+> courtyard | CU jasper(smirk>focus@2.2, clutch, paper, hop@0.3, tremble@2.2) | zoom-in
+TAG: Jasper
+TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
+
 > courtyard | MS jasper(panic>smirk@0.9, clutch, paper, back) + tamsin(glare, idle>point@0.1, loom@0.2) | snap-zoom
 TAMSIN [suspicious]: What's THAT?
 
@@ -200,10 +204,11 @@ JASPER [breezy; too casual]: Not that I CARE what you say— @1.78~0455i83097980
 SND: bell
 SFX: DONG
 
-> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(panic>cry@0.15, beg@0>beg, tremble@0.4, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, paper, left, recoil@0.25, near, @r) | shake@0.15
+> courtyard | WS crowd(smirk>shock@0.2>happy@1.4) + jasper(panic>cry@0.15, muffle@0>beg@0.2, tremble@0.5, near, @l) + tamsin(smile>shock@0.25, show@0>clutch@0.25, paper, left, recoil@0.25, near, @r) | shake@0.15
 JASPER [wailing; desperate]: —DON'T answer! Stay stuck with ME!
+SND: thump +0.25
 
-> courtyard | MS crowd(shock>happy@0.2) | punch-in@0.5
+> courtyard | MS crowd(shock>love@0.2) | punch-in@0.5
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 ## CLIFFHANGER
@@ -220,7 +225,7 @@ SFX: DONG
 
 > courtyard | MS jasper(panic>shock@0.1, beg@0>beg, hop@0.1) + tamsin(cold>shock@0.05>panic@0.5, clutch@0>muffle@0.1, drops-paper@0.1, hop@0.1) | shake | 1.4
 
-> courtyard | MS crowd(focus) | 0.9
+> courtyard | MS crowd(panic) | 0.9
 
 > courtyard | CU jasper(shock>love@0.5, pray@0>reach@0.6, tremble) | 1.8
 
