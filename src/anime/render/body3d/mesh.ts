@@ -10,6 +10,17 @@ import { add, cross, dot, madd, mul, norm, perpendicular, sub, type V3 } from ".
 
 export type Paint = { fill: string; shade: string; ink: string; id: number };
 
+/**
+ * Piece numbers that are never outlined: a mark (a fold stroke, a shadow laid
+ * on the cloth) and a card (a drawn hand printed at its place in depth). Both
+ * are painted in their final colours and the line pass leaves them alone.
+ */
+export const MARK = 250;
+export const CARD = 251;
+
+/** A mark in one flat colour: the same tone lit or in shadow, never outlined. */
+export const markPaint = (color: string): Paint => ({ fill: color, shade: color, ink: color, id: MARK });
+
 /** Floats per vertex of paint: fill rgb, shade rgb, ink rgb, piece number. */
 export const PAINT = 10;
 
