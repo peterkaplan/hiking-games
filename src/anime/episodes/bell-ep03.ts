@@ -25,6 +25,10 @@
  *   boast, over his begging face: she tells herself it is not love, then her
  *   "no" rings a lie. Her hands slip and she gets out "I—" (a new take): the
  *   truth is half out when it cuts.
+ * - Round twelve: over his face the rule line read as his thought, and its
+ *   logic read backwards, so it is cut; the pinned line says the rule. He
+ *   carries the page low at his side at first, not held up at her. She takes
+ *   it with a bent arm (`collar`), which ends at his near side where the page is.
  * - His slip is "—How to break OUR curse! I hid it from YOU!" and
  *   his plea "—DON'T answer! I LIKE being stuck with YOU!": "stuck" was the one
  *   word every round of readers could not decode.
@@ -187,7 +191,7 @@ CAST tamsin = Tamsin, schoolgirl
 CAST jasper = Jasper, schoolboy
 
 ## HOOK
-> courtyard | MS jasper(smirk>panic@2.6, text, page, hop@2.6) + tamsin(cold>glare@2.2, idle, loom@2.2) + crowd(talk) | zoom-in
+> courtyard | MS jasper(smirk>panic@2.6, idle, page, hop@2.6) + tamsin(cold>glare@2.2, idle, loom@2.2) + crowd(talk) | zoom-in
 TAG: Jasper
 TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3.16~0074050ii978764334699653432339f333970002f8077537400275444432000
 
@@ -209,7 +213,7 @@ JASPER [blurting; panicked]: —How to break OUR curse! I hid it from YOU!
 > courtyard | MS jasper(panic, clutch, page, cower@0.1, back@0.1) + tamsin(angry, point@0>proffer@0.1, loom@0.1) + crowd(shock) | 1.1
 JASPER [shouting; desperate | NOPE! NOPE! NOPE!]: NOPE! @0.52~069hhg0000
 
-> courtyard | MS jasper(smirk>panic@1.6, clutch>reach@2.1, loses-page@1.6, stagger@1.9) + tamsin(angry>smirk@2.0, idle>reach@1.4>show@1.9, takes-page@1.6, loom@0.2, hop@1.6) + crowd(shock) | shake@1.6 | 2.9
+> courtyard | MS jasper(smirk>panic@1.6, clutch>reach@2.1, loses-page@1.6, stagger@1.9) + tamsin(angry>smirk@2.0, idle>collar@1.4>show@1.9, takes-page@1.6, loom@0.2, hop@1.6) + crowd(shock) | shake@1.6 | 2.9
 TAMSIN [gleeful; fierce]: Oh no you DON'T. @1.75~0007ee65765587h44375db0059ii7532000
 SND: shove +1.6
 
@@ -237,11 +241,8 @@ SND: thump +0.6
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 ## BOAST
-> courtyard | CU jasper(cry>love@2.4>panic@4.2, beg@0>pray@0.3, tremble, hop@4.2)
-SND: heartbeat
-TAMSIN (thought) [slow; dawning]: It's not LOVE. We just can't LIE to each other. @4.47~03760004898hi62556787hg9985332320000000000f7359e200000545788537787898959i983
-
 > courtyard | WS crowd(happy>focus@0.4) + jasper(panic, beg@0>beg, tremble, near, @l) + tamsin(cold>smirk@0.7, hips@0>show@0.6, page, loom@0.8, near, @r)
+SND: heartbeat
 TAMSIN [icy; proud]: Watch me turn him DOWN.
 
 > courtyard | CU tamsin(smirk>cold@0.2, show@0>clutch@0.2, page, left, loom@0.3) | 1.8
