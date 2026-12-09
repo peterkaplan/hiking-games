@@ -281,14 +281,14 @@ SFX: HUP! HUP! HUP!
 TAG: Sir Bram. Her knight.
 SFX: BAM!
 
-> doors | MS bram(angry, strike, lunge@0.2, right) + morrow(evil>shock@0.3, text, drops-phone@0.9, stagger@0.3, left) | shake@0.3, impact@0.3
+> doors | MS bram(angry, push, lunge@0.2, right) + morrow(evil>shock@0.3, text, drops-phone@0.9, stagger@0.3, left) | shake@0.3, impact@0.3
 BRAM [shouting; furious]: Hands OFF her!
 
 > doors | MS june(focus, grab@0>clutch@0.8, takes-phone@0.3, lunge@0.2, left)
 JUNE (thought) [fierce]: MINE.
 
 ## CLIFFHANGER
-> doors | WS bram(shock, kneel, stagger@0.2, @l, right) + morrow(glare, grab, lunge@0.3, @c, right) + june(cry, text, phone, back, @r, left) | speedlines
+> doors | WS bram(shock, kneel, cower, @l, right) + morrow(glare, grab, lunge@0.3, @c, right) + june(cry, text, phone, back, @r, left) | speedlines
 JUNE (thought) [whispered; begging]: Please. Just this ONCE.
 SFX: THUD
 
