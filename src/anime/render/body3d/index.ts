@@ -111,9 +111,6 @@ const swingSkirt = (k: Kept, sway: number, yaw: number, thighs: [V3, V3, number]
  * arms up by the face or thrown above it.
  */
 export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: Body3dOpts): (() => void) => {
-  const P = (globalThis as unknown as { __prof?: number[] }).__prof ?? [];
-  let T = performance.now();
-  const lap = (i: number) => { const t = performance.now(); P[i] = (P[i] ?? 0) + t - T; T = t; };
   const k = keptFor(look, sk);
   const g = k.garments;
   const pose = poseOf(sk, { turn: o.turn, back: o.back, pose: o.pose, male: look.male, sway: o.sway });
@@ -125,11 +122,9 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     pose.yaw,
     pose.legs.map((leg) => [leg.hip, leg.knee, 0.56] as [V3, V3, number])
   );
-  lap(0);
   const [left, right] = pose.arms;
   const fresh = [geometryOf(legMesh(g, pose.legs)), geometryOf(armMesh(g, left)), geometryOf(armMesh(g, right))];
   const [legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry];
-  lap(1);
   const arms = o.armsOnly;
   const parts: Part[] = [
     { geo: k.torso, matrix: body, late: false },
@@ -149,7 +144,6 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     return () => undefined;
   }
   printParts(ctx, parts, "body");
-  lap(2);
   if (!(left.late || right.late)) {
     done();
     return () => undefined;

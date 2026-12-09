@@ -181,8 +181,8 @@ export const handFrame = (a: Arm3) => {
   } else if (a.palm === "down") {
     palmDir = [0, -1, 0];
   } else {
-    // toward the body's middle line
-    palmDir = [-a.side, 0, 0];
+    // toward the body's middle line and back a little, the back of the hand turned to the lens as hands are drawn
+    palmDir = [-a.side * 0.6, 0, -0.8];
   }
   let fingers = along;
   if (a.palm === "out") {

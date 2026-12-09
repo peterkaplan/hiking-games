@@ -107,11 +107,13 @@ CAST jasper = Jasper, schoolboy
 CAST felix = Felix, heartthrob
 
 ## HOOK
-> courtyard | CU jasper(grit>panic@0.6, idle>point@0.3, pant) | snap-zoom
+> courtyard | CU jasper(grit>panic@0.6, idle, pant) | snap-zoom
 JASPER [panting]: Do you like HIM?! @1.46~002000e75i7424798233980003000
 
-> courtyard | CU tamsin(cold>shock@1.26, hips>muffle@1.3, left, hop@1.26) | shake@1.26
+> courtyard | CU tamsin(cold>shock@0.9, hips, left)
 TAMSIN [too quick]: Obviously N— @1.04~09059ib2767876302000
+
+> courtyard | | toll, shake | 0.5
 SND: bell
 SFX: DONG
 
@@ -119,7 +121,7 @@ SFX: DONG
 TAMSIN [blurting; mortified | Obviously n— WHO? I was staring at your FACE!]: —WHO? I was staring at your FACE!
 
 ## DOWN
-> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, point@0>idle@0.3, hop@0.3, @l) + tamsin(blush>panic@0.2, raise@0>muffle@0.2, cower@0.3, @r)
+> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, idle, hop@0.3, @l) + tamsin(blush>panic@0.2, raise@0>muffle@0.2, cower@0.3, @r) + felix(out, kneel, letter, left, @c, far)
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 > courtyard | MS jasper(blush>grit@0.2, idle>point@0.25, lunge@0.25) | shake@0.25
@@ -128,7 +130,7 @@ JASPER [flustered; too loud]: HIM! The guy I SHOVED!
 > courtyard | MS felix(out>smile@0.45, kneel>show@0.45, letter, left, hop@0.5) | 1.4
 
 ## TWIST
-> courtyard | MS jasper(grit>smirk@0.3>panic@2.16, point@0>hips@0.3>muffle@2.2, hop@2.16) + tamsin(blush>cold@0.3>smirk@2.2, pray@0>hips@0.3, nod@2.25) | shake@2.16
+> courtyard | MS jasper(grit>smirk@0.3>panic@2.16, hips@0>muffle@2.2, hop@2.16) + tamsin(blush>cold@0.3>smirk@2.2, pray@0>hips@0.3, turn@0.3, turn@0.6, nod@2.25) | shake@2.16
 JASPER [breezy; too casual]: Not that I CARE what you say—
 SND: bell
 SFX: DONG
@@ -137,7 +139,7 @@ SFX: DONG
 JASPER [wailing; desperate | Not that I care what you say— Say NO! I'm BEGGING!]: —Say NO! I'm BEGGING!
 
 ## REVERSAL
-> courtyard | MS jasper(cry>grit@0.1, kneel@0>kneel, tremble) + tamsin(shock>cold@0.2, hips, turn@0.1, turn@0.95) | 2.0
+> courtyard | MS jasper(cry>grit@0.1, kneel@0>kneel, tremble, cower@1.7) + tamsin(shock>cold@0.2, hips>muffle@1.7, turn@0.1, turn@0.95) | 2.0
 SND: heartbeat
 TAMSIN [flat; unimpressed]: Oh. Obviously NOT.
 

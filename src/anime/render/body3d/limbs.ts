@@ -55,11 +55,24 @@ const hand = (m: Mesh, a: Arm3, size: number, paint: Paint) => {
   const across = norm(cross(f, w));
   ellipsoid(m, palmC, [across, f, norm(cross(across, f))], [0.18 * k, 0.24 * k, 0.085 * k], paint, 7);
   tubeAlong(m, [madd(wrist, f, -0.16 * k), madd(wrist, f, 0.06 * k)], [0.11 * k, 0.12 * k], paint, { sides: 10 });
+  if (a.kind === "relaxed") {
+    // a hand at rest: the four fingers lie together as one shape, curled a little, as the drawn hands are
+    let dir = f;
+    let p = madd(madd(wrist, f, 0.36 * k), w, 0.01 * k);
+    const pts: V3[] = [p];
+    for (const [j, seg] of [0.17, 0.13, 0.11].entries()) {
+      dir = rotateAbout(dir, closeAxis, curl.fingers[j] ?? 0);
+      p = madd(p, dir, seg * k);
+      pts.push(p);
+    }
+    tubeAlong(m, pts, [0.19 * k, 0.185 * k, 0.17 * k, 0.14 * k], paint, { sides: 12, aspect: 0.36, up: w, capEnd: 0.08 * k });
+  }
   const lengths = [0.95, 1.06, 1.0, 0.8];
-  for (let i = 0; i < 4; i += 1) {
+  const apart = a.kind === "relaxed" ? 0 : 4;
+  for (let i = 0; i < apart; i += 1) {
     const offset = (0.135 - i * 0.09) * k;
     const base = madd(madd(madd(wrist, f, 0.4 * k), t, offset), w, 0.01 * k);
-    let dir = rotateAbout(f, w, (i - 1.5) * -0.05 * a.side);
+    let dir = rotateAbout(f, w, (i - 1.5) * -0.03 * a.side);
     const pts: V3[] = [base];
     const joints = i === 0 && curl.index ? curl.index : curl.fingers;
     const segs = [0.17, 0.12, 0.1];
@@ -69,7 +82,8 @@ const hand = (m: Mesh, a: Arm3, size: number, paint: Paint) => {
       p = madd(p, dir, seg * k * (lengths[i] ?? 1));
       pts.push(p);
     }
-    tubeAlong(m, pts, [0.056 * k, 0.054 * k, 0.05 * k, 0.046 * k], paint, { sides: 8, capEnd: 0.045 * k, capStart: 0.03 * k });
+    // fingers fat enough to lie against each other: the hand reads as one shape, not a claw
+    tubeAlong(m, pts, [0.064 * k, 0.062 * k, 0.058 * k, 0.052 * k], paint, { sides: 8, capEnd: 0.05 * k, capStart: 0.03 * k });
   }
   // the thumb comes off the heel of the hand, out and forward of the palm
   const tBase = madd(madd(madd(wrist, f, 0.12 * k), t, 0.15 * k), w, 0.03 * k);
@@ -96,11 +110,15 @@ export const armMesh = (g: Garments, a: Arm3): Mesh => {
   const e = a.elbow;
   const h = a.hand;
   const fore = norm(sub(h, e));
-  const lu = len(sub(e, s));
+  const lu = len(sub(e, s)) + r * 1.1;
   const lf = len(sub(h, e));
   const bend = bendOf(s, e, h);
+  // the sleeve is set into the body: it starts inside the shoulder, so an arm brought forward
+  // turns out of the blazer instead of showing the round end of a tube
+  const inward = norm([-s[0], 0, -s[2]]);
+  const root = madd(add(s, [0, -0.08, 0]), inward, r * 1.1);
   // the elbow is rounded more the further it bends, so the sleeve folds round it instead of through itself
-  const path = roundedPath([s, e, madd(h, fore, -0.02)], r * (0.9 + bend * 0.7), 0.12);
+  const path = roundedPath([root, s, e, madd(h, fore, -0.02)], r * (0.9 + bend * 0.7), 0.12);
   const ts = along(path);
   const knee = lu / Math.max(1e-6, lu + lf);
   const radius = profile([

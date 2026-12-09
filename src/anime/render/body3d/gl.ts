@@ -508,17 +508,12 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
     mesh.renderOrder = hidden ? 0 : 1;
     g.scene.add(mesh);
   }
-  const P = (globalThis as unknown as { __prof?: number[] }).__prof ?? [];
-  const glc = g.renderer.getContext();
-  let T = performance.now();
-  const lap = (i: number) => { glc.readPixels(0, 0, 1, 1, glc.RGBA, glc.UNSIGNED_BYTE, new Uint8Array(4)); const t = performance.now(); P[i] = (P[i] ?? 0) + t - T; T = t; };
   const { renderer } = g;
   renderer.setClearColor(0x000000, 0);
   aim(g.target, w, h);
   renderer.setRenderTarget(g.target);
   renderer.clear(true, true, false);
   renderer.render(g.scene, g.camera);
-  lap(3);
   // the line: edges, then the nearest edge along rows, then down columns
   const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
   const half = Math.max(0.7 * ss, LINE * scale * ss);
@@ -539,11 +534,8 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
     renderer.render(g.scene, g.camera);
   };
   run(g.edge, g.edges);
-  lap(4);
   run(g.row, g.rows);
-  lap(5);
   run(g.line, g.out);
-  lap(6);
   // back onto paper, and down into the drawing, filtered: the antialiasing
   const paper = g.paper;
   if (paper.width < w || paper.height < h) {
@@ -552,7 +544,6 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
   }
   const image = g.paperCtx.createImageData(w, h);
   renderer.readRenderTargetPixels(g.out, 0, 0, w, h, new Uint8Array(image.data.buffer));
-  lap(7);
   renderer.setRenderTarget(null);
   g.paperCtx.putImageData(image, 0, 0);
   ctx.save();
@@ -561,7 +552,4 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(paper, 0, 0, w, h, dx0, dy0, rw, rh);
   ctx.restore();
-  ctx.getImageData(0, 0, 1, 1);
-  lap(8);
-  P[9] = (P[9] ?? 0) + w * h;
 };
