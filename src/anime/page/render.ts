@@ -7,12 +7,13 @@ import { GARMENTED } from "../render/body3d/outfit";
 import { setLineFloor } from "../render/cel";
 import { LOOK_TABLE } from "../render/looks";
 import { setMangaScreen, setStyle } from "../render/style";
+import { turnHeads } from "../render/turnhead";
 import { FONT_COMIC } from "../render/text";
 import { type Plan, PROP_EXTENT, planPanel, toPage } from "./frame";
-import { GUTTER, layoutPage, MARGIN, PAGE_H, PAGE_W, type PanelBox, type Pt } from "./geometry";
-import { drawLetters, type Face, type PanelLetters, placeLetters, safeBoxOf, type Speaker, textArea } from "./letter";
-import { backdropOf, drawPicture, noteOf } from "./picture";
-import type { Book, PanelSpec, Side } from "./types";
+import { GUTTER, layoutPage, MARGIN, PAGE_H, PAGE_W, type PanelBox, type Pt, sheetWidth } from "./geometry";
+import { drawLetters, type Face, type Held, type PanelLetters, placeLetters, safeBoxOf, type Speaker, textArea } from "./letter";
+import { backdropOf, dressingBox, dressingPlaces, drawPicture, noteOf } from "./picture";
+import type { Book, PageSpec, PanelSpec, Side } from "./types";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -27,6 +28,11 @@ const LINE_FLOOR = 1.5;
 const SANS = '"Nunito", system-ui, sans-serif';
 const RED = "#d8433b";
 const PENCIL = "#55638f";
+/** Half the width of a spread's gutter, in page pixels: no word crosses it, and the frame keeps faces out of a wider band. */
+const SPINE_WORDS = 70;
+const SPINE_FACES = 50;
+/** Held things a phone thread or a window can be shown on. */
+const HELD_KINDS = new Set(["phone", "paper", "page", "letter", "folded"]);
 
 const pathOf = (pts: Pt[], k: number) => {
   const p = new Path2D();
@@ -65,7 +71,7 @@ const castOf = (episode: Episode) => (id: string) => {
   return { build: look?.male ? MALE : FEMALE, modelled: bodyMode() === "3d" && look !== undefined && modelled(look) };
 };
 
-const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>): PanelLetters => {
+const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>, sheetW: number): PanelLetters => {
   const map = toPage(plan.view, box.box);
   const s = box.box.w / plan.view.w;
   const speakers: Speaker[] = [];
@@ -81,17 +87,31 @@ const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>): P
       const c = map(hand.x, hand.y);
       const r = hand.r * s;
       if (inPicture(c, r)) {
-        keep.push({ x: c.x, y: c.y, r });
+        keep.push({ x: c.x, y: c.y, r, tag: `hand:${f.id}` });
       }
     }
   }
+  const held: Held[] = [];
   for (const prop of plan.props) {
     const e = PROP_EXTENT[prop.kind] ?? { r: 1, dy: 0 };
     const size = prop.u * (prop.u < 80 ? 1.35 : 1);
     const c = map(prop.x, prop.y + e.dy * size);
     const r = e.r * size * s;
     if (inPicture(c, r)) {
-      keep.push({ x: c.x, y: c.y, r });
+      const who = prop.holder.subject.id;
+      keep.push({ x: c.x, y: c.y, r, tag: `prop:${prop.kind}:${who}` });
+      if (HELD_KINDS.has(prop.kind) && prop.shown > 0.5) {
+        held.push({ kind: prop.kind, x: c.x, y: c.y, r, who });
+      }
+    }
+  }
+  // story objects set about the room are kept clear as hands are, except what covers a floor
+  for (const d of dressingPlaces(plan, box.spec)) {
+    const b = dressingBox(d);
+    const c = map(b.x, b.y);
+    const r = b.r * s;
+    if (b.keep && inPicture(c, r)) {
+      keep.push({ x: c.x, y: c.y, r, tag: `dressing:${d.kind}` });
     }
   }
   for (const f of plan.figures) {
@@ -120,7 +140,7 @@ const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>): P
     index: box.index,
     poly: box.clip,
     box: box.box,
-    safe: safeBoxOf(box.box),
+    safe: safeBoxOf(box.box, sheetW),
     speakers,
     bodies,
     letters: box.spec.letters,
@@ -128,6 +148,9 @@ const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>): P
     lastSeen,
     inset: box.host !== undefined,
     keep,
+    held,
+    sheetW,
+    ...(box.spine === undefined ? {} : { gutter: { x0: box.spine - SPINE_WORDS, x1: box.spine + SPINE_WORDS } }),
   };
 };
 
@@ -168,8 +191,11 @@ const backed = (ctx: Ctx2D, text: string, x: number, y: number, color: string) =
 };
 
 /** The name's notes: the page's side of the spread, panel numbers, and a mark where the reader turns the page. */
-const drawNameMarks = (ctx: Ctx2D, book: Book, number: number, boxes: PanelBox[], k: number) => {
-  const right = number % 2 === 1;
+const drawNameMarks = (ctx: Ctx2D, book: Book, page: PageSpec, boxes: PanelBox[], k: number) => {
+  const { number } = page;
+  const sheetW = sheetWidth(page);
+  // a spread is a left-hand page and the right-hand page after it, drawn as one sheet
+  const right = page.spread || number % 2 === 1;
   ctx.save();
   ctx.scale(k, k);
   ctx.font = `800 20px ${SANS}`;
@@ -177,16 +203,34 @@ const drawNameMarks = (ctx: Ctx2D, book: Book, number: number, boxes: PanelBox[]
   // the header runs along the trim, in the strip no letter may use, so a page that bleeds keeps it clear
   ctx.textAlign = "right";
   ctx.font = `800 14px ${SANS}`;
-  const spread = book.pages.some((p) => p.number === number + 1) ? ` · SPREAD WITH P.${number + 1}` : "";
-  const side = right ? "RIGHT-HAND PAGE" : `LEFT-HAND PAGE${spread}`;
-  backed(ctx, `${book.episode.title.toUpperCase()}  ·  NAME  ·  ${side}`, PAGE_W - 24, 15, PENCIL);
+  const facing = book.pages.some((p) => p.number === number + 1) ? ` · FACES P.${number + 1}` : "";
+  let side = right ? "RIGHT-HAND PAGE" : `LEFT-HAND PAGE${facing}`;
+  if (page.spread) {
+    side = `DOUBLE-PAGE SPREAD · PP.${number}-${number + 1} · ONE PICTURE ACROSS THE GUTTER`;
+  }
+  backed(ctx, `${book.episode.title.toUpperCase()}  ·  NAME  ·  ${side}`, sheetW - 24, 15, PENCIL);
+  if (page.spread) {
+    // the spine: words keep off it, and so do faces
+    ctx.strokeStyle = PENCIL;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 10]);
+    for (const x of [PAGE_W - SPINE_WORDS, PAGE_W + SPINE_WORDS]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 34);
+      ctx.lineTo(x, PAGE_H - 30);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.textAlign = "center";
+    backed(ctx, "GUTTER", PAGE_W, PAGE_H - 30, PENCIL);
+  }
   for (const box of boxes) {
     const corner = box.clip[0] ?? { x: box.box.x, y: box.box.y };
-    const x = Math.max(22, Math.min(PAGE_W - 22, corner.x + 20));
+    const x = Math.max(22, Math.min(sheetW - 22, corner.x + 20));
     const y = Math.max(22, Math.min(PAGE_H - 22, corner.y + 20));
     ctx.font = `800 15px ${SANS}`;
     ctx.textAlign = "left";
-    backed(ctx, noteOf(box.spec.shot), x + 22, y, "#7a84a8");
+    backed(ctx, noteOf(box.spec), x + 22, y, "#7a84a8");
     ctx.font = `800 20px ${SANS}`;
     ctx.fillStyle = RED;
     ctx.beginPath();
@@ -197,12 +241,16 @@ const drawNameMarks = (ctx: Ctx2D, book: Book, number: number, boxes: PanelBox[]
     ctx.font = `900 18px ${SANS}`;
     ctx.fillText(String(box.index + 1), x, y + 1);
   }
-  // the page number, big, at the outer foot
+  // the page numbers, big, at the outer feet
   ctx.fillStyle = PENCIL;
   ctx.font = `900 34px ${SANS}`;
-  ctx.textAlign = right ? "right" : "left";
-  ctx.fillText(`P.${number}`, right ? PAGE_W - 76 : 40, PAGE_H - MARGIN.bottom / 2);
+  if (page.spread || !right) {
+    ctx.textAlign = "left";
+    ctx.fillText(`P.${number}`, 40, PAGE_H - MARGIN.bottom / 2);
+  }
   if (right) {
+    ctx.textAlign = "right";
+    ctx.fillText(`P.${page.spread ? number + 1 : number}`, sheetW - 76, PAGE_H - MARGIN.bottom / 2);
     // a right-hand page ends on a turn: its last panel is the hook that makes the reader turn
     const last = boxes.filter((b) => b.spec.inset === undefined).at(-1);
     if (last) {
@@ -215,45 +263,64 @@ const drawNameMarks = (ctx: Ctx2D, book: Book, number: number, boxes: PanelBox[]
     ctx.fillStyle = RED;
     ctx.font = `900 24px ${SANS}`;
     ctx.textAlign = "right";
-    ctx.fillText("PAGE TURN  ▶", PAGE_W - 170, PAGE_H - MARGIN.bottom / 2);
+    ctx.fillText("PAGE TURN  ▶", sheetW - 170, PAGE_H - MARGIN.bottom / 2);
     ctx.beginPath();
-    ctx.moveTo(PAGE_W, PAGE_H - 90);
-    ctx.lineTo(PAGE_W - 60, PAGE_H);
-    ctx.lineTo(PAGE_W, PAGE_H);
+    ctx.moveTo(sheetW, PAGE_H - 90);
+    ctx.lineTo(sheetW - 60, PAGE_H);
+    ctx.lineTo(sheetW, PAGE_H);
     ctx.closePath();
     ctx.fill();
   }
   ctx.restore();
 };
 
-const drawFolio = (ctx: Ctx2D, number: number, k: number) => {
-  const right = number % 2 === 1;
+/** The printed page number at the outer foot; a spread has one on each half. */
+const drawFolio = (ctx: Ctx2D, page: PageSpec, k: number) => {
+  const sheetW = sheetWidth(page);
+  const numbers = page.spread ? [page.number, page.number + 1] : [page.number];
   ctx.save();
   ctx.scale(k, k);
   ctx.fillStyle = "#000000";
   ctx.font = `700 22px ${FONT_COMIC}`;
   ctx.textBaseline = "middle";
-  ctx.textAlign = right ? "right" : "left";
-  ctx.fillText(String(number), right ? PAGE_W - MARGIN.outer : MARGIN.outer, PAGE_H - MARGIN.bottom / 2 + 4);
+  for (const number of numbers) {
+    const right = number % 2 === 1;
+    ctx.textAlign = right ? "right" : "left";
+    ctx.fillText(String(number), right ? sheetW - MARGIN.outer : MARGIN.outer, PAGE_H - MARGIN.bottom / 2 + 4);
+  }
   ctx.restore();
 };
+
+/** The sheet a page number is printed on, counting a spread as its two pages. */
+export const sheetOf = (book: Book, number: number) => book.pages.findIndex((p) => p.number === number || (p.spread && p.number + 1 === number));
+
+/** Every page number in the book, a spread giving two. */
+export const pageCount = (book: Book) => book.pages.reduce((n, p) => n + (p.spread ? 2 : 1), 0);
 
 let picture: HTMLCanvasElement | null = null;
 
 /**
- * Draw one page of a book, `index` counting from 0, at `k` canvas pixels per
- * page pixel. Final pages print in the manga finish; a name is the same page
- * roughed in pencil, for an editor.
+ * Draw one sheet of a book, `index` counting from 0: a page, or a double-page
+ * spread twice a page's width. At `k` canvas pixels per page pixel. Final
+ * pages print in the manga finish; a name is the same page roughed in pencil,
+ * for an editor. Words that must be shown and found no room come back as
+ * errors, naming the page and the panel.
  */
 export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, mode: PageMode, k: number, style = "manga"): Diagnostic[] => {
   // a printed page draws every outfit that has garments modelled, so no panel mixes drawn and modelled bodies
   modelAlso(GARMENTED);
+  // ...and draws every head in the round, turned as the body and the flags turn it
+  turnHeads(true);
   const diagnostics: Diagnostic[] = [];
   const page = book.pages[index];
-  canvas.width = Math.round(PAGE_W * k);
+  if (!page) {
+    return diagnostics;
+  }
+  const sheetW = sheetWidth(page);
+  canvas.width = Math.round(sheetW * k);
   canvas.height = Math.round(PAGE_H * k);
   const ctx = canvas.getContext("2d");
-  if (!(ctx && page)) {
+  if (!ctx) {
     return diagnostics;
   }
   setStyle(style);
@@ -268,15 +335,24 @@ export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, m
   if (!picture) {
     picture = document.createElement("canvas");
   }
+  const pages = page.spread ? `Pages ${page.number}-${page.number + 1}` : `Page ${page.number}`;
   for (const box of boxes) {
     const { x, y, w, h } = box.box;
-    const safe = safeBoxOf(box.box);
+    const safe = safeBoxOf(box.box, sheetW);
     const words = textArea(box.spec);
-    const room = { w, h, top: Math.max(0, safe.y - y), text: words.area, widest: Math.sqrt(words.largest) };
+    const room = {
+      w,
+      h,
+      top: Math.max(0, safe.y - y),
+      text: words.area,
+      widest: Math.sqrt(words.largest),
+      // a picture across the spine keeps its faces out of the gutter
+      ...(box.spine === undefined ? {} : { gutter: { x0: (box.spine - SPINE_FACES - x) / w, x1: (box.spine + SPINE_FACES - x) / w } }),
+    };
     const plan = planPanel(box.spec.shot, box.spec, w / h, room, castOf(book.episode));
     picture.width = Math.max(4, Math.ceil(w * k));
     picture.height = Math.max(4, Math.ceil(h * k));
-    drawPicture(picture, book.episode, plan, mode, k, box.spec.borderless);
+    drawPicture(picture, book.episode, plan, mode, k, box.spec);
     if (box.host !== undefined) {
       // an inset cuts its own gutter out of the panel under it
       ctx.fillStyle = mode === "name" ? "#fdfcf8" : "#ffffff";
@@ -287,17 +363,22 @@ export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, m
     ctx.drawImage(picture, x * k, y * k, picture.width, picture.height);
     ctx.restore();
     drawFrame(ctx, box, k, mode);
-    panels.push(lettersOf(box, plan, sides.get(box.spec) ?? {}));
+    panels.push(lettersOf(box, plan, sides.get(box.spec) ?? {}, sheetW));
   }
   ctx.save();
   ctx.setTransform(k, 0, 0, k, 0, 0);
-  const placed = placeLetters(ctx, panels, (message) => diagnostics.push({ level: "warn", message: `Page ${page.number}: ${message}` }));
+  const placed = placeLetters(
+    ctx,
+    panels,
+    (message) => diagnostics.push({ level: "warn", message: `${pages}: ${message}` }),
+    (message) => diagnostics.push({ level: "error", message: `${pages}: ${message}` })
+  );
   drawLetters(ctx, placed, mode);
   ctx.restore();
   if (mode === "name") {
-    drawNameMarks(ctx, book, page.number, boxes, k);
+    drawNameMarks(ctx, book, page, boxes, k);
   } else {
-    drawFolio(ctx, page.number, k);
+    drawFolio(ctx, page, k);
   }
   return diagnostics;
 };

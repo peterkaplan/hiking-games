@@ -5,7 +5,7 @@ import { type Look, LOOK_TABLE } from "./looks";
 import { H, W } from "../engine/layout";
 import type { Shot } from "../engine/types";
 import { clamp, easeOutCubic, fxTime, hash, noise, rng, TAU } from "../engine/util";
-import { drawTownFront, drawTownSet, hasSetFront, isTownSet } from "./town";
+import { drawInkedSet, drawTownFront, drawTownSet, hasSetFront, isInkedSet, isTownSet } from "./town";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -608,11 +608,6 @@ const truck = (ctx: Ctx2D, p: number, time: number) => {
   ctx.lineTo(W / 2 - 620 * s, H);
   ctx.closePath();
   ctx.fill();
-  if (styleNow() === "manga") {
-    inkedTruck(ctx, s, cy, x0, cw);
-    rainOver(ctx, time);
-    return;
-  }
   // box and cab, a mid tone with a cold rim, so it stands off the night in any finish
   ctx.fillStyle = "#3b4264";
   ctx.fillRect(x0 + 40 * s, cy - 640 * s, cw - 80 * s, 200 * s);
@@ -664,91 +659,6 @@ const rainOver = (ctx: Ctx2D, time: number) => {
     ctx.moveTo(x, y);
     ctx.lineTo(x - 22, y + 80);
     ctx.stroke();
-  }
-};
-
-/**
- * The truck as a manga page inks it at night: a black mass cut out of the dark
- * by white rim lines, the windscreen a pale sheet with two glints, the grille
- * barred in white, and the headlights two hard white discs with a ring of
- * light tone, not a soft glow (a glow prints as a grey smear on a dot screen).
- */
-const inkedTruck = (ctx: Ctx2D, s: number, cy: number, x0: number, cw: number) => {
-  const rim = Math.max(3, 6 * s);
-  const black = "#050508";
-  const paper = "#ffffff";
-  // the box over the cab, then the cab
-  ctx.fillStyle = black;
-  ctx.fillRect(x0 + 40 * s, cy - 640 * s, cw - 80 * s, 200 * s);
-  ctx.fillRect(x0, cy - 470 * s, cw, 640 * s);
-  ctx.strokeStyle = paper;
-  ctx.lineWidth = rim;
-  ctx.strokeRect(x0 + 40 * s, cy - 640 * s, cw - 80 * s, 200 * s);
-  ctx.strokeRect(x0, cy - 470 * s, cw, 640 * s);
-  // panel seams on the box, thin
-  ctx.lineWidth = rim * 0.5;
-  for (const k of [0.25, 0.5, 0.75]) {
-    const x = x0 + 40 * s + (cw - 80 * s) * k;
-    ctx.beginPath();
-    ctx.moveTo(x, cy - 630 * s);
-    ctx.lineTo(x, cy - 450 * s);
-    ctx.stroke();
-  }
-  // windscreen: a pale sheet, the pillar down the middle, two glints across it
-  ctx.fillStyle = "#c4cbe0";
-  ctx.fillRect(x0 + 50 * s, cy - 430 * s, cw - 100 * s, 230 * s);
-  ctx.strokeStyle = paper;
-  ctx.lineWidth = rim;
-  ctx.strokeRect(x0 + 50 * s, cy - 430 * s, cw - 100 * s, 230 * s);
-  ctx.fillStyle = black;
-  ctx.fillRect(W / 2 - 10 * s, cy - 430 * s, 20 * s, 230 * s);
-  ctx.fillStyle = paper;
-  for (const gx of [x0 + 110 * s, W / 2 + 70 * s]) {
-    ctx.beginPath();
-    ctx.moveTo(gx, cy - 205 * s);
-    ctx.lineTo(gx + 40 * s, cy - 205 * s);
-    ctx.lineTo(gx + 130 * s, cy - 425 * s);
-    ctx.lineTo(gx + 90 * s, cy - 425 * s);
-    ctx.closePath();
-    ctx.fill();
-  }
-  // grille: white bars in a white frame
-  ctx.strokeStyle = paper;
-  ctx.lineWidth = rim * 0.8;
-  ctx.strokeRect(W / 2 - 150 * s, cy - 150 * s, 300 * s, 170 * s);
-  for (let i = 1; i < 6; i += 1) {
-    const gx = W / 2 - 150 * s + i * 50 * s;
-    ctx.beginPath();
-    ctx.moveTo(gx, cy - 140 * s);
-    ctx.lineTo(gx, cy + 10 * s);
-    ctx.stroke();
-  }
-  // bumper: a band of light tone
-  ctx.fillStyle = "#9aa0b8";
-  ctx.fillRect(x0 - 20 * s, cy + 110 * s, cw + 40 * s, 70 * s);
-  ctx.strokeStyle = paper;
-  ctx.lineWidth = rim * 0.7;
-  ctx.strokeRect(x0 - 20 * s, cy + 110 * s, cw + 40 * s, 70 * s);
-  // headlights: a ring of light tone, then the hard white disc, then a cross of light
-  for (const side of [-1, 1]) {
-    const hx = W / 2 + side * 235 * s;
-    const hy = cy - 60 * s;
-    ctx.fillStyle = "#d6d8e4";
-    ctx.beginPath();
-    ctx.arc(hx, hy, 104 * s, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = paper;
-    ctx.beginPath();
-    ctx.arc(hx, hy, 66 * s, 0, TAU);
-    ctx.fill();
-    ctx.beginPath();
-    for (let i = 0; i < 8; i += 1) {
-      const a = (i / 8) * TAU;
-      const r = i % 2 === 0 ? 190 * s : 70 * s;
-      ctx.lineTo(hx + Math.cos(a) * r, hy + Math.sin(a) * r * 0.55);
-    }
-    ctx.closePath();
-    ctx.fill();
   }
 };
 
@@ -2162,6 +2072,11 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
   if (isTownSet(shot.location)) {
     // the one-shot's sets: inked line and flat tone, in town.ts
     drawTownSet(ctx, shot.location, { x0: X0, x1: X1, y0: Y0, y1: Y1 }, shot.fx, p);
+    return;
+  }
+  if (styleNow() === "manga" && isInkedSet(shot.location)) {
+    // the truck, the cab and the road as the printed page inks them
+    drawInkedSet(ctx, shot.location, { x0: X0, x1: X1, y0: Y0, y1: Y1 }, p);
     return;
   }
   switch (shot.location) {

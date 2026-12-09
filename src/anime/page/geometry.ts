@@ -5,6 +5,11 @@ import type { PageSpec, PanelSpec, Side } from "./types";
  * is a right-hand page, so odd pages have the spine on their left and even
  * pages on their right; the margin on the spine side is the widest of the
  * side margins, as a bound book needs.
+ *
+ * A spread is laid out as one sheet two pages wide: a left-hand page and the
+ * right-hand page facing it, the gutter (the spine) down its middle. Its live
+ * area runs from one outer margin to the other; a panel either crosses the
+ * gutter (one picture across both pages) or stops at the spine margin.
  */
 export const PAGE_W = 1200;
 export const PAGE_H = 1697;
@@ -16,6 +21,11 @@ const LEAN = 0.17;
 const SLOPE = 0.075;
 /** Past the paper's edge, so a bleed has nothing to show at the trim. */
 const OVER = 24;
+/** A gutter between panels this near the spine of a spread is moved onto it, so each panel stops at its own page's spine margin. */
+const SNAP = 150;
+
+/** How wide a sheet is: a page, or two for a spread. */
+export const sheetWidth = (page: { spread: boolean }) => (page.spread ? PAGE_W * 2 : PAGE_W);
 
 export type Pt = { x: number; y: number };
 export type Box = { x: number; y: number; w: number; h: number };
@@ -34,6 +44,8 @@ export type PanelBox = {
   /** the panel an inset sits over */
   host?: number;
   index: number;
+  /** a spread's spine, in sheet pixels, when the panel runs across it */
+  spine?: number;
 };
 
 /** y = a + m (x - PAGE_W/2): a line across the page. */
@@ -60,8 +72,11 @@ export const boxOf = (pts: Pt[]): Box => {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 };
 
-/** The live area: inside the margins, with the wide one on the spine side. */
-export const liveArea = (number: number): Box => {
+/** The live area: inside the margins, with the wide one on the spine side; a spread's runs from outer margin to outer margin. */
+export const liveArea = (number: number, spread = false): Box => {
+  if (spread) {
+    return { x: MARGIN.outer, y: MARGIN.top, w: PAGE_W * 2 - MARGIN.outer * 2, h: PAGE_H - MARGIN.top - MARGIN.bottom };
+  }
   const right = number % 2 === 1;
   const left = right ? MARGIN.inner : MARGIN.outer;
   const rightM = right ? MARGIN.outer : MARGIN.inner;
@@ -87,7 +102,8 @@ type Cell = { spec: PanelSpec; top: Across; bottom: Across; left: Down; right: D
  * sits over a corner of the panel before it.
  */
 export const layoutPage = (page: PageSpec): PanelBox[] => {
-  const live = liveArea(page.number);
+  const live = liveArea(page.number, page.spread);
+  const sheetW = sheetWidth(page);
   const rows = page.rows;
   const heights = shares(rows.map((r) => r.height));
   const usable = live.h - GUTTER.row * (rows.length - 1);
@@ -131,8 +147,14 @@ export const layoutPage = (page: PageSpec): PanelBox[] => {
     for (const [ci, column] of columns.entries()) {
       const w = usableW * (widths[ci] ?? 0);
       const lastCol = ci === columns.length - 1;
-      const cut: Down = { b: x + w + GUTTER.col / 2, k: row.lean * LEAN, c: mid };
-      const right = lastCol ? { b: live.x + live.w, k: 0, c: mid } : shiftDown(cut, -GUTTER.col / 2);
+      let cut: Down = { b: x + w + GUTTER.col / 2, k: row.lean * LEAN, c: mid };
+      // on a spread, a gutter near the spine goes onto it, as wide as the two pages' spine margins
+      let gap = GUTTER.col;
+      if (page.spread && Math.abs(cut.b - PAGE_W) < SNAP) {
+        cut = { b: PAGE_W, k: 0, c: mid };
+        gap = MARGIN.inner * 2;
+      }
+      const right = lastCol ? { b: live.x + live.w, k: 0, c: mid } : shiftDown(cut, -gap / 2);
       // a stack splits the column with flat gutters
       const stackH = shares(column.map((p, i) => (i === 0 ? p.height : p.height)));
       const colTop = top;
@@ -153,8 +175,8 @@ export const layoutPage = (page: PageSpec): PanelBox[] => {
         });
         cellTop = { a: y + sy + si * GUTTER.stack + GUTTER.stack, m: 0 };
       }
-      left = shiftDown(cut, GUTTER.col / 2);
-      x += w + GUTTER.col;
+      left = shiftDown(cut, gap / 2);
+      x = cut.b + gap / 2;
     }
     top = isLast ? pageBottom : shiftAcross(under, GUTTER.row / 2);
     y += h + GUTTER.row;
@@ -169,18 +191,20 @@ export const layoutPage = (page: PageSpec): PanelBox[] => {
     const top = bleeds.includes("t") ? { a: -OVER, m: 0 } : cell.top;
     const bottom = bleeds.includes("b") ? { a: PAGE_H + OVER, m: 0 } : cell.bottom;
     const left = bleeds.includes("l") ? { b: -OVER, k: 0, c: 0 } : cell.left;
-    const right = bleeds.includes("r") ? { b: PAGE_W + OVER, k: 0, c: 0 } : cell.right;
+    const right = bleeds.includes("r") ? { b: sheetW + OVER, k: 0, c: 0 } : cell.right;
     const clip = [meet(top, left), meet(top, right), meet(bottom, right), meet(bottom, left)];
     const frame = !cell.spec.borderless;
+    const box = boxOf(clip);
     indexOf.set(cell.spec, out.length);
     out.push({
       spec: cell.spec,
       poly: clip,
       clip,
-      box: boxOf(clip),
+      box,
       inked: [frame && !bleeds.includes("t"), frame && !bleeds.includes("r"), frame && !bleeds.includes("b"), frame && !bleeds.includes("l")],
       bleeds,
       index: 0,
+      ...(page.spread && box.x < PAGE_W - MARGIN.inner && box.x + box.w > PAGE_W + MARGIN.inner ? { spine: PAGE_W } : {}),
     });
   }
   for (const panel of insets) {
@@ -191,7 +215,7 @@ export const layoutPage = (page: PageSpec): PanelBox[] => {
       continue;
     }
     // inside the host's frame on the page: a bleeding host still has its inset on the paper
-    const frame = boxOf(hostBox.poly.map((p) => ({ x: Math.min(PAGE_W - MARGIN.outer * 0.6, Math.max(MARGIN.outer * 0.6, p.x)), y: Math.min(PAGE_H - MARGIN.bottom * 0.6, Math.max(MARGIN.top * 0.6, p.y)) })));
+    const frame = boxOf(hostBox.poly.map((p) => ({ x: Math.min(sheetW - MARGIN.outer * 0.6, Math.max(MARGIN.outer * 0.6, p.x)), y: Math.min(PAGE_H - MARGIN.bottom * 0.6, Math.max(MARGIN.top * 0.6, p.y)) })));
     const w = frame.w * panel.inset.w;
     const h = frame.h * (panel.inset.h ?? panel.inset.w);
     const pad = 22;

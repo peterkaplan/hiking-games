@@ -1,5 +1,6 @@
+import { type V3, toRig } from "../engine/body";
 import { placeSubjects, setViewOf } from "../engine/layout";
-import { FEMALE, MALE, skeleton } from "../engine/rig";
+import { FEMALE, MALE, type Skeleton, skeleton } from "../engine/rig";
 import { type PropAt, propsAt, type Staged } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { hash, TAU } from "../engine/util";
@@ -9,9 +10,13 @@ import { bodyMode } from "../render/body-mode";
 import { modelled } from "../render/body3d/index";
 import { drawCast } from "../render/final";
 import { LOOK_TABLE } from "../render/looks";
-import { type Mood, treatPlate } from "../render/style";
+import { type Mood, stampHalo, toneSheet, treatFigure, treatPlate } from "../render/style";
+import { DRESSING_EXTENT, drawDressing, floorUnit, keepClear, onWall, type Pen } from "./dressing";
 import { betaFlash, focusLines, gloomLines, sparkles, speedLines } from "./effects";
 import type { Figure, Plan } from "./frame";
+import { beamRays, beamsUnder, castShadow, glare, pourThrough, type Source, shadeOver, sourceOf } from "./light";
+import type { Dressing, PanelSpec, Vehicle } from "./types";
+import { drawVehicle } from "./vehicle";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -150,15 +155,191 @@ const paintFront = (ctx: Ctx2D, shot: Shot, lens: () => void) => {
   ctx.restore();
 };
 
-const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: number, fade: boolean) => {
+/** Screentone dots this far apart on the page, in page pixels (as render.ts prints them). */
+const DOT_PITCH = 4.4;
+
+/** A pen for things laid on the set before it is printed: its greys come out as the plate's tones. */
+const platePen = (mood: Mood, px: number): Pen => {
+  const night = mood === "night" || mood === "deep";
+  return {
+    ink: "#000000",
+    paper: "#ffffff",
+    px,
+    tone: (cover) => {
+      // the plate prints a luma l as (236 - l) / 206 to the power 1.2 of ink, and darkens night sets first
+      let l = 236 - 206 * cover ** (1 / 1.2);
+      if (night) {
+        l = (l - 30) / 0.9;
+      }
+      const v = Math.round(Math.max(0, Math.min(255, l)));
+      return `rgb(${v},${v},${v})`;
+    },
+  };
+};
+
+/** A pen for things printed the way a figure is, on a layer of their own: its greys land on the figure's three sheets. */
+const layerPen = (px: number): Pen => ({
+  ink: "#000000",
+  paper: "#ffffff",
+  px,
+  tone: (cover) => {
+    let v = 20;
+    if (cover < 0.08) {
+      v = 255;
+    } else if (cover <= 0.22) {
+      v = 170;
+    } else if (cover <= 0.42) {
+      v = 122;
+    } else if (cover <= 0.62) {
+      v = 74;
+    }
+    return `rgb(${v},${v},${v})`;
+  },
+});
+
+/** Where each thing set down in the panel goes, in world pixels, and how big it is drawn. */
+export type DressingPlace = Dressing & { x: number; y: number; u: number; flip: boolean; seed: string };
+
+/** Where a thing goes when it is placed by a figure (`cat@kyoko`): at the feet, on the side the figure faces, or under its seat. */
+const besideFigure = (kind: string, f: Figure) => {
+  const u = f.staged.u;
+  const face = f.facing || 1;
+  const x = f.staged.x;
+  switch (kind) {
+    case "chair":
+      return { x: f.hips.x, y: f.feet, u };
+    case "cat":
+      return { x: x + face * 3.6 * u, y: f.feet, u };
+    case "papers":
+      return { x, y: f.feet - 0.4 * u, u };
+    case "shoebox":
+      return { x: x - face * 4.2 * u, y: f.feet, u };
+    case "can":
+      return { x: x + face * 2.8 * u, y: f.hips.y, u };
+    default:
+      return { x: x - face * 4.6 * u, y: f.face.y - 1.2 * u, u };
+  }
+};
+
+export const dressingPlaces = (plan: Plan, spec: PanelSpec): DressingPlace[] => {
+  const { view, figures } = plan;
+  const lead = figures.find((f) => !f.fg);
+  const out: DressingPlace[] = [];
+  for (const [i, item] of spec.dressing.entries()) {
+    const seed = `${spec.src}:${i}`;
+    if ("who" in item.at) {
+      const name = item.at.who;
+      const f = figures.find((g) => g.id === name);
+      if (!f) {
+        continue;
+      }
+      const at = besideFigure(item.kind, f);
+      // a chair or a cat turns the way its figure faces, unless it is told which way
+      const flip = item.value === undefined && (item.kind === "chair" ? f.facing > 0 : item.kind === "cat" && f.facing > 0);
+      out.push({ ...item, ...at, u: at.u * item.scale, flip, seed });
+      continue;
+    }
+    const x = view.x + view.w * item.at.x;
+    const y = view.y + view.h * item.at.y;
+    const u = (lead ? lead.staged.u : floorUnit(y)) * item.scale;
+    out.push({ ...item, x, y, u, flip: false, seed });
+  }
+  return out;
+};
+
+/** The thing's box in world pixels, for keeping words off it. */
+export const dressingBox = (d: DressingPlace) => {
+  const e = DRESSING_EXTENT[d.kind] ?? { w: 2, h: 2 };
+  const cy = onWall(d.kind) ? d.y : d.y - (e.h * d.u) / 2;
+  return { x: d.x, y: cy, r: (Math.max(e.w, e.h) * d.u) / 2, keep: keepClear(d.kind) };
+};
+
+const drawPlaced = (ctx: Ctx2D, d: DressingPlace, pen: Pen) => {
+  ctx.save();
+  ctx.translate(d.x, d.y);
+  const value = d.flip ? "r" : d.value;
+  drawDressing(ctx, d.kind, d.u, pen, value, d.seed);
+  ctx.restore();
+};
+
+/**
+ * Where a vehicle stands across the set: at its mark, or square behind a
+ * figure where the set's lens puts the ground behind them, or at a fraction
+ * across the panel however close the framing.
+ */
+const placeVehicle = (spot: Vehicle, plan: Plan, lens: DOMMatrix, canvas: HTMLCanvasElement, s: number): Vehicle => {
+  const f = spot.behind ? plan.figures.find((g) => g.id === spot.behind) : undefined;
+  let across: number | null = spot.across === undefined ? null : spot.across * canvas.width;
+  if (f) {
+    across = (f.staged.x - plan.view.x) * s;
+  }
+  return across === null ? spot : { ...spot, x: lens.inverse().transformPoint(new DOMPoint(across, canvas.height / 2)).x / 1080 };
+};
+
+let layerCanvas: HTMLCanvasElement | null = null;
+let castCanvas: HTMLCanvasElement | null = null;
+let vehicleCanvas: HTMLCanvasElement | null = null;
+let soloCanvas: HTMLCanvasElement | null = null;
+
+const sized = (canvas: HTMLCanvasElement | null, like: HTMLCanvasElement) => {
+  const c = canvas ?? document.createElement("canvas");
+  if (c.width !== like.width || c.height !== like.height) {
+    c.width = like.width;
+    c.height = like.height;
+  }
+  const cctx = c.getContext("2d");
+  cctx?.setTransform(1, 0, 0, 1, 0, 0);
+  cctx?.clearRect(0, 0, c.width, c.height);
+  return c;
+};
+
+/** Things in front of the figures: drawn on a layer of their own and printed as a figure is, with a white gap round them. */
+const paintFrontDressing = (ctx: Ctx2D, items: DressingPlace[], world: () => void, px: number, time: number, mood: Mood) => {
+  if (items.length === 0) {
+    return;
+  }
+  layerCanvas = sized(layerCanvas, ctx.canvas);
+  const lctx = layerCanvas.getContext("2d");
+  if (!lctx) {
+    return;
+  }
+  const base = ctx.getTransform();
+  world();
+  lctx.setTransform(ctx.getTransform());
+  ctx.setTransform(base);
+  for (const d of items) {
+    drawPlaced(lctx, d, layerPen(px));
+  }
+  treatFigure(layerCanvas, time, mood);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  stampHalo(ctx, layerCanvas);
+  ctx.drawImage(layerCanvas, 0, 0);
+  ctx.restore();
+};
+
+const lightTarget = (plan: Plan, s: number, w: number, h: number) => {
+  const lead = plan.figures.find((f) => !f.fg);
+  return lead ? { x: (lead.face.x - plan.view.x) * s, y: (lead.face.y - plan.view.y) * s } : { x: w / 2, y: h * 0.45 };
+};
+
+/** Whose names a light word lists: `all` is everyone in the panel but a foreground shoulder. */
+const named = (list: string[], plan: Plan) => (list.includes("all") ? plan.figures.filter((f) => !f.fg).map((f) => f.id) : list);
+
+const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: number, spec: PanelSpec) => {
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     return;
   }
+  const fade = spec.borderless;
   const { shot, view, t, staged } = plan;
   const s = canvas.width / view.w;
+  const px = k / s;
   const time = openEyed(shot.start + t, staged);
+  const mood = moodOf(shot);
+  const night = mood === "night" || mood === "deep";
   const world = () => ctx.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
+  const toCanvas = (x: number, y: number) => ({ x: (x - view.x) * s, y: (y - view.y) * s });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
@@ -167,6 +348,12 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
   const backdrop = backdropOf(shot);
   const aim = aimOf(plan, s);
   const seed = `${shot.index}:${shot.src}`;
+  const light = spec.light;
+  const places = dressingPlaces(plan, spec);
+  // the lights the panel is lit by, in canvas pixels: a vehicle's headlights, or where the light word says
+  const sources: Source[] = [];
+  let lamps: { x: number; y: number }[] = [];
+  let lampR = 0;
   if (backdrop === "focus") {
     focusLines(ctx, canvas.width, canvas.height, aim, aim.r * 1.6, seed, k);
   } else if (backdrop === "speed") {
@@ -186,11 +373,85 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
       drawCrowd(ctx, shot, time);
     }
     resetSetSpan();
+    // vehicles stand on the set's floor, in its lens, on a layer of their own that goes down over any beam
+    const lens = ctx.getTransform();
+    const setPx = k / Math.hypot(lens.a, lens.b);
+    // a low vehicle in a closer framing has its headlights a quarter up from the panel's foot, whatever its depth
+    const close = shot.framing !== "WS" || spec.insert !== undefined;
+    const lampsAt = close ? lens.inverse().transformPoint(new DOMPoint(canvas.width / 2, canvas.height * 0.74)).y : undefined;
+    let vehicles: HTMLCanvasElement | null = null;
+    if (spec.vehicles.length > 0) {
+      vehicleCanvas = sized(vehicleCanvas, canvas);
+      vehicles = vehicleCanvas;
+    }
+    const vctx = vehicles?.getContext("2d");
+    if (vctx) {
+      vctx.setTransform(lens);
+      for (const spot of spec.vehicles) {
+        const v = placeVehicle(spot, plan, lens, canvas, s);
+        const lit = drawVehicle(vctx, v, platePen(mood, setPx), night, lampsAt);
+        if (v.lights) {
+          lamps = [...lamps, ...lit.lamps.map((p) => lens.transformPoint(new DOMPoint(p.x, p.y)))];
+          lampR = Math.max(lampR, lit.r * Math.hypot(lens.a, lens.b));
+        }
+      }
+    }
+    world();
+    for (const d of places.filter((x) => x.layer === "back")) {
+      drawPlaced(ctx, d, platePen(mood, px));
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (light) {
+      const target = lightTarget(plan, s, canvas.width, canvas.height);
+      if (lamps.length > 0 && (light.from === undefined || light.from === "far")) {
+        // lit headlights are the light: they pour at whoever is in front of them
+        for (const p of lamps) {
+          const d = { x: target.x - p.x, y: target.y - p.y };
+          const n = Math.hypot(d.x, d.y) || 1;
+          sources.push({ at: { x: p.x, y: p.y }, dir: n < canvas.height * 0.1 ? { x: 0, y: 1 } : { x: d.x / n, y: d.y / n }, spread: 0.3 });
+        }
+      } else if (light.from !== undefined) {
+        sources.push(sourceOf(light.from, canvas.width, canvas.height, target, (930 - view.y) * s));
+      } else if (light.beam || light.shadow.length > 0) {
+        sources.push(sourceOf("r", canvas.width, canvas.height, target, (930 - view.y) * s));
+      }
+      if (light.beam && sources.length > 0) {
+        beamsUnder(ctx, sources);
+      }
+      // long shadows, thrown away from the light across the floor
+      const from = sources[0];
+      if (from) {
+        for (const id of named(light.shadow, plan)) {
+          const f = plan.figures.find((g) => g.id === id);
+          const who = staged.find((x) => x.subject.id === id);
+          if (!(f && who)) {
+            continue;
+          }
+          soloCanvas = sized(soloCanvas, canvas);
+          const sctx = soloCanvas.getContext("2d");
+          if (!sctx) {
+            continue;
+          }
+          sctx.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
+          drawCast(sctx, episode, shot, [who], t, time, t);
+          const feet = toCanvas(f.staged.x, f.feet);
+          const height = (f.feet - (f.face.y - f.face.r)) * s;
+          const dir = { x: feet.x - from.at.x, y: feet.y - from.at.y };
+          castShadow(ctx, soloCanvas, feet, height, dir, height * 2.1);
+        }
+      }
+    }
+    if (vehicles) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(vehicles, 0, 0);
+    }
     if (fade) {
       fadeEdges(ctx, canvas.width, canvas.height);
     }
-    treatPlate(ctx, moodOf(shot));
+    treatPlate(ctx, mood);
+    if (light?.beam && sources.length > 0) {
+      beamRays(ctx, sources, seed, k);
+    }
   }
   if (fade && backdrop) {
     fadeEdges(ctx, canvas.width, canvas.height);
@@ -199,18 +460,28 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
   if (shot.location === "gloom" && backdrop !== "gloom") {
     gloomLines(ctx, canvas.width, canvas.height, seed, k);
   }
-  world();
+  // figures a shadow falls across, or the light pours through, are printed on a layer of the cast's own
+  const shaded = light ? named(light.shade, plan) : [];
+  const through = light ? named(light.through, plan) : [];
+  const special = staged.filter((x) => shaded.includes(x.subject.id) || through.includes(x.subject.id));
+  let target = ctx;
+  if (special.length > 0) {
+    castCanvas = sized(castCanvas, canvas);
+    target = castCanvas.getContext("2d") ?? ctx;
+  }
+  const castWorld = () => target.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
+  castWorld();
   // whoever stands back behind a counter is drawn first, and the counter over them
   const behind = backdrop === null && setHasFront(shot) ? staged.filter((x) => x.subject.flags.includes("far")) : [];
   if (behind.length > 0) {
-    drawCast(ctx, episode, shot, behind, t, time, t);
-    paintFront(ctx, shot, () => {
-      world();
-      roomLens(ctx, shot);
+    drawCast(target, episode, shot, behind, t, time, t);
+    paintFront(target, shot, () => {
+      castWorld();
+      roomLens(target, shot);
     });
-    world();
+    castWorld();
     drawCast(
-      ctx,
+      target,
       episode,
       shot,
       staged.filter((x) => !behind.includes(x)),
@@ -219,9 +490,58 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
       t
     );
   } else {
-    drawCast(ctx, episode, shot, staged, t, time, t);
+    drawCast(target, episode, shot, staged, t, time, t);
   }
+  if (castCanvas && target !== ctx) {
+    target.setTransform(1, 0, 0, 1, 0, 0);
+    const tone = toneSheet(target, 0.55, DOT_PITCH * k) ?? "rgba(0,0,0,0.5)";
+    for (const who of special) {
+      const f = plan.figures.find((g) => g.id === who.subject.id);
+      soloCanvas = sized(soloCanvas, canvas);
+      const sctx = soloCanvas.getContext("2d");
+      if (!(f && sctx)) {
+        continue;
+      }
+      sctx.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
+      drawCast(sctx, episode, shot, [who], t, time, t);
+      if (shaded.includes(who.subject.id)) {
+        // over the eyes in a close-up; over the head and shoulders further out
+        const close = shot.framing === "ECU" || shot.framing === "CU" || spec.zoom !== undefined;
+        const cut = (f.face.y - view.y + (close ? f.face.r * 0.3 : f.staged.u * 3.2)) * s;
+        shadeOver(target, soloCanvas, cut, canvas.width * 0.05 * (f.facing || 1), tone);
+      }
+      if (through.includes(who.subject.id)) {
+        pourThrough(target, soloCanvas, k);
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(castCanvas, 0, 0);
+    if (light?.beam && sources.length > 0) {
+      // the light goes on through them
+      beamRays(ctx, sources, `${seed}:through`, k);
+    }
+  }
+  paintFrontDressing(ctx, places.filter((x) => x.layer === "front"), world, px, time, mood);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (light?.glare) {
+    const r = Math.min(canvas.width, canvas.height);
+    const at = light.glare === true ? (sources[0]?.at ?? lamps[0] ?? { x: canvas.width * 0.85, y: canvas.height * 0.4 }) : { x: light.glare.x * canvas.width, y: light.glare.y * canvas.height };
+    // glare is on the headlights when they are the light; a light from off the panel flares at its edge
+    const onLamps = light.glare === true && lamps.length > 0 && (light.from === undefined || light.from === "far");
+    // a light from off the panel flares big where it comes in at the edge
+    const edge = { x: Math.max(canvas.width * 0.04, Math.min(canvas.width * 0.96, at.x)), y: Math.max(canvas.height * 0.04, Math.min(canvas.height * 0.96, at.y)) };
+    const spots = onLamps ? lamps : [edge];
+    for (const [i, p] of spots.entries()) {
+      // two headlights are two glares, never one blur: each no bigger than half the gap between them
+      const gap = lamps.length > 1 ? Math.hypot((lamps[1]?.x ?? 0) - (lamps[0]?.x ?? 0), (lamps[1]?.y ?? 0) - (lamps[0]?.y ?? 0)) : r;
+      const point = light.glare !== true || (typeof light.from === "object" && light.from !== null);
+      let size = point ? r * 0.08 : r * 0.13;
+      if (onLamps) {
+        size = Math.min(Math.max(lampR * 1.4, r * 0.06), gap * 0.32);
+      }
+      glare(ctx, p, size, `${seed}:${i}`, k);
+    }
+  }
   if (shot.fx.includes("sparkle")) {
     sparkles(ctx, canvas.width, canvas.height, facesOf(plan, s), seed, k);
   }
@@ -291,14 +611,99 @@ const roughFace = (ctx: Ctx2D, staged: Staged, unit: number) => {
   ctx.stroke();
 };
 
-/** A figure as a name draws it: a pencil mannequin with the build, gesture and face of the finished one. */
+/** Where a posed body's point (body space) lands in the rig's picture, for a skeleton built facing right. */
+const projector = (sk: Skeleton) => {
+  const view = sk.view;
+  const o: V3 = [0, 0, 0];
+  return (p: V3) => {
+    if (!view) {
+      return { x: p[0], y: -p[1] };
+    }
+    const r = toRig(p, o, view);
+    return { x: r.x, y: r.y };
+  };
+};
+
+/** What a sat figure sits on, blocked in: a kerbstone, a bench, a car seat; and a driver's wheel. */
+const roughSeat = (ctx: Ctx2D, sk: Skeleton, floorY: number, unit: number) => {
+  const body = sk.body;
+  if (!body) {
+    return;
+  }
+  const proj = projector(sk);
+  const floor = -floorY;
+  ctx.strokeStyle = FAINT;
+  ctx.fillStyle = "rgba(170,179,207,0.18)";
+  ctx.lineWidth = unit * 1.6;
+  const seat = body.seat;
+  if (seat && seat.kind !== "heels" && seat.kind !== "floor") {
+    // a block from the seat's top to the floor, as deep as the seat reaches
+    const corners: V3[] = [];
+    for (const x of [-1.6, 1.6]) {
+      for (const y of [seat.y, floor]) {
+        for (const z of [seat.back, seat.front]) {
+          corners.push([x, y, z]);
+        }
+      }
+    }
+    const pts = corners.map(proj);
+    const x0 = Math.min(...pts.map((p) => p.x));
+    const x1 = Math.max(...pts.map((p) => p.x));
+    const y0 = Math.min(...pts.map((p) => p.y));
+    const y1 = Math.max(...pts.map((p) => p.y));
+    ctx.beginPath();
+    ctx.rect(x0, y0, x1 - x0, y1 - y0);
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (seat?.kind === "floor" || body.posture === "floor") {
+    const a = proj([-4, floor, 0]);
+    const b = proj([4, floor, 0]);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  const wheel = body.wheel;
+  if (wheel) {
+    const [nx, ny, nz] = wheel.normal;
+    const [ux, uy, uz] = wheel.up;
+    // the wheel's other axis, square to its face and its up
+    const side: V3 = [uy * nz - uz * ny, uz * nx - ux * nz, ux * ny - uy * nx];
+    ctx.beginPath();
+    for (let i = 0; i <= 24; i += 1) {
+      const a = (i / 24) * TAU;
+      const p = proj([
+        wheel.centre[0] + wheel.r * (Math.cos(a) * ux + Math.sin(a) * side[0]),
+        wheel.centre[1] + wheel.r * (Math.cos(a) * uy + Math.sin(a) * side[1]),
+        wheel.centre[2] + wheel.r * (Math.cos(a) * uz + Math.sin(a) * side[2]),
+      ]);
+      if (i === 0) {
+        ctx.moveTo(p.x, p.y);
+      } else {
+        ctx.lineTo(p.x, p.y);
+      }
+    }
+    ctx.strokeStyle = PENCIL;
+    ctx.stroke();
+  }
+};
+
+/**
+ * A figure as the name draws it: a pencil mannequin with the build, gesture
+ * and face of the finished one. A posed body (sat, kneeling, bowing, walking,
+ * driving) is roughed from the same posed skeleton the finished figure is
+ * drawn from, so the head is where the framing expects it and what it sits on
+ * is blocked in under it.
+ */
 const roughFigure = (ctx: Ctx2D, episode: Episode, staged: Staged, px: number) => {
   const build = buildOf(episode, staged.subject.id);
   // built facing right and mirrored by the transform, as the finished figure is
-  const sk = skeleton({ ...staged, turn: 1 }, build);
+  const sk = skeleton({ ...staged, turn: 1 }, build, { turn: staged.turn, back: staged.away, modelled: modelledOf(episode, staged.subject.id) });
   const facing = staged.turn < 0 ? -1 : 1;
   const unit = px / staged.u;
   const dark = staged.subject.flags.includes("silhouette") || staged.subject.flags.includes("fg");
+  const fill = dark ? "#c9cfe2" : "rgba(255,255,255,0.85)";
   ctx.save();
   ctx.translate(staged.x, staged.y + sk.drop * staged.u);
   ctx.scale(staged.u * facing, staged.u);
@@ -306,24 +711,64 @@ const roughFigure = (ctx: Ctx2D, episode: Episode, staged: Staged, px: number) =
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.strokeStyle = PENCIL;
-  ctx.fillStyle = dark ? "#c9cfe2" : "rgba(255,255,255,0.85)";
+  ctx.fillStyle = fill;
   ctx.lineWidth = unit * 1.8;
-  ctx.beginPath();
-  ctx.moveTo(-build.shoulderW, build.shoulderY);
-  ctx.quadraticCurveTo(0, build.shoulderY - 0.25, build.shoulderW, build.shoulderY);
-  ctx.lineTo(build.waistW, build.waistY);
-  if (build === FEMALE) {
-    ctx.lineTo(2.1, build.floorY - sk.drop);
-    ctx.lineTo(-2.1, build.floorY - sk.drop);
+  const flat = sk.flat;
+  if (flat) {
+    roughSeat(ctx, sk, build.floorY, unit);
+    ctx.strokeStyle = PENCIL;
+    ctx.fillStyle = fill;
+    ctx.lineWidth = unit * 1.8;
+    // the posed body: legs from the hips, then the torso from the shoulders to the hips
+    for (const leg of flat.legs) {
+      ctx.beginPath();
+      ctx.moveTo(leg.hip.x, leg.hip.y);
+      ctx.lineTo(leg.knee.x, leg.knee.y);
+      ctx.lineTo(leg.ankle.x, leg.ankle.y);
+      ctx.lineTo(leg.toe.x, leg.toe.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(leg.knee.x, leg.knee.y, 0.28, 0, TAU);
+      ctx.stroke();
+    }
+    const [legA, legB] = flat.legs;
+    const hipA = legA?.hip ?? flat.hips;
+    const hipB = legB?.hip ?? flat.hips;
+    const out = hipB.x >= hipA.x ? 0.5 : -0.5;
+    ctx.beginPath();
+    ctx.moveTo(sk.left.shoulder.x, sk.left.shoulder.y);
+    ctx.lineTo(sk.right.shoulder.x, sk.right.shoulder.y);
+    ctx.lineTo(hipB.x + out, hipB.y);
+    ctx.lineTo(hipA.x - out, hipA.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(flat.neck.x, flat.neck.y);
+    ctx.lineTo(sk.head.x, sk.head.y);
+    ctx.stroke();
   } else {
-    ctx.lineTo(build.hipW, build.floorY - sk.drop);
-    ctx.lineTo(0, build.hipY + 0.6);
-    ctx.lineTo(-build.hipW, build.floorY - sk.drop);
+    ctx.beginPath();
+    ctx.moveTo(-build.shoulderW, build.shoulderY);
+    ctx.quadraticCurveTo(0, build.shoulderY - 0.25, build.shoulderW, build.shoulderY);
+    ctx.lineTo(build.waistW, build.waistY);
+    if (build === FEMALE) {
+      ctx.lineTo(2.1, build.floorY - sk.drop);
+      ctx.lineTo(-2.1, build.floorY - sk.drop);
+    } else {
+      ctx.lineTo(build.hipW, build.floorY - sk.drop);
+      ctx.lineTo(0, build.hipY + 0.6);
+      ctx.lineTo(-build.hipW, build.floorY - sk.drop);
+    }
+    ctx.lineTo(-build.waistW, build.waistY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, 0.95);
+    ctx.lineTo(0, build.shoulderY);
+    ctx.stroke();
   }
-  ctx.lineTo(-build.waistW, build.waistY);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
   for (const arm of [sk.left, sk.right]) {
     ctx.beginPath();
     ctx.moveTo(arm.shoulder.x, arm.shoulder.y);
@@ -334,13 +779,14 @@ const roughFigure = (ctx: Ctx2D, episode: Episode, staged: Staged, px: number) =
     ctx.arc(arm.hand.x, arm.hand.y, 0.2, 0, TAU);
     ctx.stroke();
   }
-  ctx.beginPath();
-  ctx.moveTo(0, 0.95);
-  ctx.lineTo(0, build.shoulderY);
-  ctx.stroke();
+  // the head where the posed body carries it: 1.2 above the top of the neck, turned with it
+  const hx = sk.head.x + Math.sin(sk.head.roll) * 1.2 * sk.head.k;
+  const hy = sk.head.y - Math.cos(sk.head.roll) * 1.2 * sk.head.k;
   ctx.save();
-  ctx.translate(0, -0.05);
-  ctx.scale(1.25, 1.25);
+  ctx.translate(hx, hy - 0.05);
+  ctx.rotate(sk.head.roll);
+  ctx.scale(1.25 * sk.head.k, 1.25 * sk.head.k);
+  ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.ellipse(0, 0, 0.96, 1.04, 0, 0, TAU);
   ctx.fill();
@@ -351,6 +797,14 @@ const roughFigure = (ctx: Ctx2D, episode: Episode, staged: Staged, px: number) =
   ctx.restore();
   ctx.restore();
 };
+
+/** A pencil for the name: the same shapes as the finished page, in pencil, with a pale wash for tone. */
+const pencilPen = (px: number): Pen => ({
+  ink: PENCIL,
+  paper: "#fdfcf8",
+  px,
+  tone: (cover) => `rgba(74,90,140,${(cover * 0.45).toFixed(3)})`,
+});
 
 const roughProp = (ctx: Ctx2D, prop: PropAt, px: number) => {
   const tall = prop.kind === "paper" || prop.kind === "page" || prop.kind === "letter";
@@ -367,10 +821,27 @@ const roughProp = (ctx: Ctx2D, prop: PropAt, px: number) => {
   ctx.restore();
 };
 
-/** The name's note on a panel: its framing, its set, and the effects written in. */
-export const noteOf = (shot: Shot) => {
+/** The name's note on a panel: its framing, its set, the effects written in, and the page's own staging. */
+export const noteOf = (spec: PanelSpec) => {
+  const shot = spec.shot;
   const fx = shot.fx.filter((f) => ["focus", "speedlines", "snap-zoom", "speed", "beta", "flash", "whiteout", "sparkle", "gloomlines", "dark"].includes(f));
-  return [shot.framing, shot.location.toUpperCase(), ...fx.map((f) => f.toUpperCase())].join(" · ");
+  const light = spec.light;
+  const lit = light
+    ? [
+        light.beam ? "BEAM" : "",
+        light.glare ? "GLARE" : "",
+        light.shadow.length > 0 ? `SHADOW ${light.shadow.join("+")}` : "",
+        light.shade.length > 0 ? `SHADE ${light.shade.join("+")}` : "",
+        light.through.length > 0 ? `THROUGH ${light.through.join("+")}` : "",
+      ].filter(Boolean)
+    : [];
+  return [
+    spec.insert ? `INSERT ${spec.insert.on}` : shot.framing,
+    shot.location.toUpperCase(),
+    ...fx.map((f) => f.toUpperCase()),
+    ...spec.vehicles.map((v) => `TRUCK ${v.lights ? "LIT" : "DARK"} ${v.depth}`.toUpperCase()),
+    ...lit.map((x) => x.toUpperCase()),
+  ].join(" · ");
 };
 
 const label = (ctx: Ctx2D, text: string, x: number, y: number, size: number, color: string) => {
@@ -381,8 +852,8 @@ const label = (ctx: Ctx2D, text: string, x: number, y: number, size: number, col
   ctx.fillText(text, x, y);
 };
 
-/** The rough of a panel: a horizon and the set's name, the effect written in, pencil mannequins, props as red boxes. */
-const drawRough = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: number) => {
+/** The rough of a panel: a horizon and the set's name, the effect written in, pencil mannequins, props as red boxes, the set dressing and vehicles in pencil, and the light as an arrow. */
+const drawRough = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: number, spec: PanelSpec) => {
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     return;
@@ -431,16 +902,71 @@ const drawRough = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
     ctx.stroke();
     ctx.setLineDash([]);
   }
+  // lit headlights, in canvas pixels: the light arrow starts there
+  let lamps: { x: number; y: number }[] = [];
+  if (spec.vehicles.length > 0 && backdrop === null) {
+    ctx.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
+    roomLens(ctx, shot);
+    const lens = ctx.getTransform();
+    const close = shot.framing !== "WS" || spec.insert !== undefined;
+    const lampsAt = close ? lens.inverse().transformPoint(new DOMPoint(canvas.width / 2, canvas.height * 0.74)).y : undefined;
+    for (const spot of spec.vehicles) {
+      const v = placeVehicle(spot, plan, lens, canvas, s);
+      const lit = drawVehicle(ctx, v, pencilPen(k / Math.hypot(lens.a, lens.b)), false, lampsAt);
+      if (v.lights) {
+        lamps = [...lamps, ...lit.lamps.map((p) => lens.transformPoint(new DOMPoint(p.x, p.y)))];
+      }
+    }
+  }
   ctx.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
+  const places = dressingPlaces(plan, spec);
+  for (const d of places.filter((x) => x.layer === "back")) {
+    drawPlaced(ctx, d, pencilPen(px));
+  }
   const order = [...staged].sort((a, b) => a.u - b.u);
   for (const place of order) {
     roughFigure(ctx, episode, place, px);
+  }
+  for (const d of places.filter((x) => x.layer === "front")) {
+    drawPlaced(ctx, d, pencilPen(px));
   }
   const held = propsAt(shot, plan.t, staged, (id) => buildOf(episode, id), (id) => modelledOf(episode, id));
   for (const prop of held) {
     roughProp(ctx, prop, px);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const light = spec.light;
+  if (light && (light.from !== undefined || light.beam || light.glare || light.shadow.length > 0)) {
+    // the light, as an arrow from where it comes from
+    const target = lightTarget(plan, s, canvas.width, canvas.height);
+    const lamp = light.from === undefined || light.from === "far" ? lamps[0] : undefined;
+    const towards = lamp ? { x: target.x - lamp.x, y: target.y - lamp.y } : null;
+    const reach = towards ? Math.hypot(towards.x, towards.y) || 1 : 1;
+    const from =
+      lamp && towards
+        ? { at: lamp, dir: reach < canvas.height * 0.1 ? { x: 0, y: 1 } : { x: towards.x / reach, y: towards.y / reach } }
+        : sourceOf(light.from ?? "r", canvas.width, canvas.height, target, (930 - view.y) * s);
+    const a = { x: Math.max(14 * k, Math.min(canvas.width - 14 * k, from.at.x)), y: Math.max(14 * k, Math.min(canvas.height - 14 * k, from.at.y)) };
+    const len = Math.min(canvas.width, canvas.height) * 0.3;
+    const b = { x: a.x + from.dir.x * len, y: a.y + from.dir.y * len };
+    ctx.strokeStyle = "#d9a400";
+    ctx.fillStyle = "#d9a400";
+    ctx.lineWidth = 3 * k;
+    ctx.setLineDash([12 * k, 7 * k]);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(b.x - Math.cos(ang - 0.4) * 16 * k, b.y - Math.sin(ang - 0.4) * 16 * k);
+    ctx.lineTo(b.x - Math.cos(ang + 0.4) * 16 * k, b.y - Math.sin(ang + 0.4) * 16 * k);
+    ctx.closePath();
+    ctx.fill();
+    label(ctx, "LIGHT", a.x + (a.x > canvas.width / 2 ? -34 : 34) * k, a.y - 14 * k, 14 * k, "#b08400");
+  }
   for (const f of plan.figures) {
     const name = (episode.cast[f.id]?.name ?? f.id).split(" ")[0]?.toUpperCase() ?? f.id;
     const x = (f.face.x - view.x) * s;
@@ -450,11 +976,11 @@ const drawRough = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
 };
 
 /** Draw a panel's picture into its own canvas, which spans the panel's box at `k` canvas pixels per page pixel. */
-export const drawPicture = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, mode: PictureMode, k: number, fade = false) => {
+export const drawPicture = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, mode: PictureMode, k: number, spec: PanelSpec) => {
   if (mode === "name") {
-    drawRough(canvas, episode, plan, k);
+    drawRough(canvas, episode, plan, k, spec);
   } else {
-    drawFinal(canvas, episode, plan, k, fade);
+    drawFinal(canvas, episode, plan, k, spec);
   }
 };
 

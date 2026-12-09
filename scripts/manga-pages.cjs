@@ -11,7 +11,12 @@
  * their size and scaled down, then written as 1200x1697 JPEGs (quality 0.85):
  * finished pages to out/manga/<id>/pages/pNN.jpg, names to
  * out/manga/<id>/name/pNN.jpg, with out/manga/<id>/book.json for the reader
- * (node scripts/manga-reader.cjs).
+ * (node scripts/manga-reader.cjs). A double-page spread is drawn as one
+ * sheet and written whole as sNN-MM.jpg (2400x1697) beside its two halves,
+ * pNN.jpg and pMM.jpg; asking for either page draws both.
+ *
+ * Lines that must be shown (a phone thread, a window) and found no room are
+ * printed as `error:` naming the page and panel, and the script exits 1.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -46,25 +51,48 @@ const PAGE = `
 import "./src/anime/fonts.css";
 import { BOOKS } from "./src/anime/manga/books";
 import { parsePages } from "./src/anime/page/parse";
-import { drawPage, PAGE_H, PAGE_W } from "./src/anime/page/render";
+import { drawPage, PAGE_H, PAGE_W, pageCount } from "./src/anime/page/render";
 import { setBodyMode } from "./src/anime/render/body-mode";
 import { loadFonts } from "./src/anime/render/index";
 setBodyMode(__BODY__);
 const source = __TEXT__ ?? BOOKS[__NAME__];
 const book = source ? parsePages(source) : null;
-window.info = () => book ? { pages: book.pages.length, title: book.episode.title, diagnostics: book.diagnostics } : null;
+window.info = () =>
+  book
+    ? {
+        pages: pageCount(book),
+        sheets: book.pages.map((p) => ({ number: p.number, spread: p.spread })),
+        title: book.episode.title,
+        diagnostics: book.diagnostics,
+      }
+    : null;
 window.page = async (i, mode, k, style) => {
   await loadFonts();
   const big = document.createElement("canvas");
   const notes = drawPage(big, book, i, mode, k, style);
+  const spread = book.pages[i].spread;
   const out = document.createElement("canvas");
-  out.width = PAGE_W;
+  out.width = spread ? PAGE_W * 2 : PAGE_W;
   out.height = PAGE_H;
   const ctx = out.getContext("2d");
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(big, 0, 0, out.width, out.height);
-  return { url: out.toDataURL("image/jpeg", 0.85), notes };
+  const url = out.toDataURL("image/jpeg", 0.85);
+  if (!spread) {
+    return { urls: [url], notes };
+  }
+  // a spread's two pages, cut at the spine, for anything that shows one page at a time
+  const half = document.createElement("canvas");
+  half.width = PAGE_W;
+  half.height = PAGE_H;
+  const hctx = half.getContext("2d");
+  const urls = [];
+  for (const x of [0, PAGE_W]) {
+    hctx.drawImage(out, x, 0, PAGE_W, PAGE_H, 0, 0, PAGE_W, PAGE_H);
+    urls.push(half.toDataURL("image/jpeg", 0.85));
+  }
+  return { urls, whole: url, notes };
 };
 `;
 
@@ -114,32 +142,51 @@ const main = async () => {
     await browser.close();
     process.exit(1);
   }
+  let failed = false;
   for (const d of info.diagnostics) {
     process.stdout.write(`${d.level}${d.line ? ` line ${d.line}` : ""}: ${d.message}\n`);
+    failed = failed || d.level === "error";
   }
   const wanted = pagesWanted(flag("pages"), info.pages);
+  // the sheets those pages are on: a spread is drawn once for either of its pages
+  const sheets = [...new Set(wanted.map((n) => info.sheets.findIndex((s) => s.number === n || (s.spread && s.number + 1 === n))))].filter((i) => i >= 0);
   const dir = path.join(OUT, MODE === "name" ? "name" : "pages");
   if (!flag("pages")) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
   fs.mkdirSync(dir, { recursive: true });
-  for (const n of wanted) {
-    const started = Date.now();
-    // one page at a time: they share the page's canvases
-    // biome-ignore lint/performance/noAwaitInLoops: sequential by design
-    const { url, notes } = await page.evaluate(([i, mode, k, style]) => window.page(i, mode, k, style), [n - 1, MODE, K, STYLE]);
-    const file = path.join(dir, `p${String(n).padStart(2, "0")}.jpg`);
+  const pad = (n) => String(n).padStart(2, "0");
+  const write = (name, url) => {
+    const file = path.join(dir, name);
     fs.writeFileSync(file, Buffer.from(url.split(",")[1], "base64"));
+    return file;
+  };
+  for (const i of sheets) {
+    const started = Date.now();
+    const { number, spread } = info.sheets[i];
+    // one sheet at a time: they share the page's canvases
+    // biome-ignore lint/performance/noAwaitInLoops: sequential by design
+    const { urls, whole, notes } = await page.evaluate(([j, mode, k, style]) => window.page(j, mode, k, style), [i, MODE, K, STYLE]);
+    const files = urls.map((url, j) => write(`p${pad(number + j)}.jpg`, url));
+    if (spread && whole) {
+      files.push(write(`s${pad(number)}-${pad(number + 1)}.jpg`, whole));
+    }
     for (const d of notes) {
       process.stdout.write(`${d.level}: ${d.message}\n`);
+      failed = failed || d.level === "error";
     }
-    process.stdout.write(`${file}  (${((Date.now() - started) / 1000).toFixed(1)}s)\n`);
+    process.stdout.write(`${files.join("  ")}  (${((Date.now() - started) / 1000).toFixed(1)}s)\n`);
   }
   const meta = path.join(OUT, "book.json");
   const old = fs.existsSync(meta) ? JSON.parse(fs.readFileSync(meta, "utf8")) : {};
   const modes = new Set([...(old.modes ?? []), MODE === "name" ? "name" : "pages"]);
-  fs.writeFileSync(meta, `${JSON.stringify({ ...old, id: ID, title: info.title, pages: info.pages, modes: [...modes] }, null, 2)}\n`);
+  const spreads = info.sheets.filter((s) => s.spread).map((s) => s.number);
+  fs.writeFileSync(meta, `${JSON.stringify({ ...old, id: ID, title: info.title, pages: info.pages, spreads, modes: [...modes] }, null, 2)}\n`);
   await browser.close();
+  if (failed) {
+    process.stderr.write("There are errors above: the book does not print as written.\n");
+    process.exitCode = 1;
+  }
 };
 
 main().catch((error) => {

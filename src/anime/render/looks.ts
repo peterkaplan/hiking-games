@@ -20,7 +20,7 @@ export type Look = {
   back: "long" | "bob" | "short" | "nape" | "bun";
   bangs: "swept" | "hime" | "parted" | "messy" | "fluffy" | "wispy";
   sides: "drills" | "locks" | "none";
-  outfit: "gown" | "blouse" | "uniform" | "dress" | "coat" | "plain" | "suit" | "scrubs" | "school";
+  outfit: "gown" | "blouse" | "uniform" | "dress" | "coat" | "plain" | "suit" | "scrubs" | "school" | "work" | "mart" | "cardigan" | "robe";
   cloth: string;
   clothShade: string;
   trim: string;
@@ -31,6 +31,8 @@ export type Look = {
   sheet?: string;
   /** name of a designed head in portrait.ts: a face, eyes and hair drawn for this character alone */
   design?: "lady" | "dowager" | "counsel";
+  /** how the hair is cut, for the head drawn in the round (turnhead.ts); without one it is cut from bangs and back */
+  cut?: string;
 };
 
 const BASE: Record<string, Look> = {
@@ -330,7 +332,83 @@ const CAST: Record<string, Look> = {
   schoolboy: derive("prince", { ...hair(BLACK), ...eyes(GREY_EYES), age: 0.05, back: "short", outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#8fb8ff", extras: [] }),
   // the boy the whole year looks at: another face (the duke's sheet), messy fair hair at the nape, so at phone size he is not Jasper bleached
   heartthrob: derive("duke", { ...hair(BLONDE), ...eyes(GOLD_EYES), age: 0.05, back: "nape", bangs: "messy", outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#ffd27a", extras: [] }),
+  // Look Both Ways. Apart in black and white by hair and outline: Hamada's cap and dark jacket, Kyoko's tied-back
+  // black hair and mid-tone vest, One Beer's flat cap and pale cardigan, the salaryman's grey parted hair and suit,
+  // the goddess's pale hair to her waist and white robe.
+  // Hamada Tetsuo, 42, night truck driver: tired eyes, a night's stubble, short hair under a work cap, a navy work
+  // jacket with his name on a patch, white cotton gloves
+  driver: derive("duke", {
+    ...hair(BLACK),
+    ...eyes(BROWN_EYES),
+    age: 0.9,
+    skin: "#f4dcc8",
+    skinShade: "#dfbca4",
+    back: "short",
+    bangs: "messy",
+    sides: "none",
+    cut: "crop",
+    outfit: "work",
+    cloth: "#33415f",
+    clothShade: "#1f2940",
+    trim: "#e9ecf4",
+    accent: "#8fb8ff",
+    extras: ["workcap", "stubble", "tired", "name:HAMADA"],
+  }),
+  // Tanabe Kyoko, 34, night-shift clerk at Hello Mart: hair tied back for work, the shop's vest (a stripe and a name
+  // badge) over a white shirt, trousers; plain, warm, practical
+  clerk: derive("officelady", {
+    ...hair(BROWN),
+    ...eyes(BROWN_EYES),
+    age: 0.5,
+    back: "bun",
+    bangs: "parted",
+    sides: "none",
+    cut: "pony",
+    outfit: "mart",
+    cloth: "#3f8f6a",
+    clothShade: "#2a6a4c",
+    trim: "#f0a040",
+    accent: "#7fe0b0",
+    extras: ["name:TANABE"],
+  }),
+  // "One Beer", the regular: an old man in a flat cap and a cardigan
+  oldman: derive("duke", {
+    ...hair(SILVER),
+    ...eyes(GREY_EYES),
+    age: 1,
+    back: "short",
+    bangs: "wispy",
+    sides: "none",
+    cut: "thin",
+    outfit: "cardigan",
+    cloth: "#b8a888",
+    clothShade: "#8a7a60",
+    trim: "#f4f1ea",
+    accent: "#e0c890",
+    extras: ["aged", "flatcap"],
+  }),
+  // a salaryman going home: grey suit, umbrella, phone in hand
+  salaryman: derive("knight", {
+    ...hair(CHESTNUT),
+    ...eyes(BROWN_EYES),
+    age: 0.6,
+    back: "short",
+    bangs: "parted",
+    sides: "none",
+    cut: "neat",
+    outfit: "suit",
+    cloth: "#6c7080",
+    clothShade: "#4a4e5c",
+    trim: "#a03040",
+    accent: "#b8c4e0",
+    extras: ["umbrella"],
+  }),
+  // the goddess: pale hair to her waist, a white robe, a light round her
+  goddess: derive("saintess", { cut: "flowing", outfit: "robe", cloth: "#fbf7ee", clothShade: "#ddd3c0", trim: "#d6ac4a", accent: "#ffe08a", extras: ["glow"] }),
 };
+
+/** The Hello Mart vest, its stripe, and what the trainee's badge says. */
+export const MART = { vest: "#3f8f6a", shade: "#2a6a4c", stripe: "#f0a040" };
 
 /**
  * Skin is a warm peach under any light, and the eye white is the only pure
@@ -343,6 +421,35 @@ const warmed = (look: Look): Look =>
     : look;
 
 export const LOOK_TABLE: Record<string, Look> = Object.fromEntries(Object.entries(CAST).map(([id, look]) => [id, warmed(look)]));
+
+const flaggedLooks = new Map<string, Look>();
+
+/**
+ * A look as a subject's flags dress it (PAGES.md): `coat` puts an outdoor coat over whatever is worn, `vest` puts the
+ * driver into a Hello Mart vest with a TRAINEE badge (`nocap` is the head's business: see character.ts). The same
+ * look and flags always give the same object, so what is cached by look stays cached.
+ */
+export const flaggedLook = (look: Look, flags: readonly string[]): Look => {
+  const coat = flags.includes("coat");
+  const vest = flags.includes("vest");
+  if (!(coat || vest)) {
+    return look;
+  }
+  const key = `${JSON.stringify(look)}|${coat}|${vest}`;
+  const done = flaggedLooks.get(key);
+  if (done) {
+    return done;
+  }
+  let out: Look = { ...look, extras: [...look.extras] };
+  if (vest) {
+    out = { ...out, outfit: "mart", cloth: MART.vest, clothShade: MART.shade, trim: MART.stripe, extras: [...out.extras.filter((e) => !e.startsWith("name:")), "name:TRAINEE"] };
+  }
+  if (coat) {
+    out = { ...out, extras: [...out.extras, "coat"] };
+  }
+  flaggedLooks.set(key, out);
+  return out;
+};
 
 export type CharState = {
   /** episode time in seconds; drives blinking, hair sway and breathing */

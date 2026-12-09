@@ -8,6 +8,7 @@ import type { NeckRig } from "./body3d/limbs";
 import { bodyMode } from "./body-mode";
 import { modelled } from "./body3d/index";
 import { drawBody } from "./figure";
+import { drawTurnBack, drawTurnFront, type HeadView, headViewFor, turningHeads, turnNeckOf } from "./turnhead";
 import { ink, vGrad } from "./pen";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -89,6 +90,48 @@ const drawCape = (ctx: Ctx2D, sk: Skeleton, sway: number) => {
   ctx.bezierCurveTo(2.6 + sway * 2, 9, b.shoulderW + 1.3 + sway, 5, b.shoulderW + 0.3, b.shoulderY);
   ctx.closePath();
   outline(ctx, vGrad(ctx, b.shoulderY, b.floorY, [[0, "#3a0d1c"], [1, "#16060d"]]), "#05040a");
+};
+
+/**
+ * The light a goddess stands in: the paper left white round her, fading out, and fine rays thrown out from
+ * behind her head the way a manga draws a radiance.
+ */
+const drawGlow = (ctx: Ctx2D, sk: Skeleton, time: number, seed: string) => {
+  const hx = sk.head.x;
+  const hy = sk.head.y - 0.6;
+  const floor = sk.build.floorY;
+  const cy = (hy + floor) / 2;
+  const tall = (floor - hy) / 2 + 2.5;
+  ctx.save();
+  ctx.translate(hx * 0.5, cy);
+  ctx.scale(0.62, 1);
+  const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, tall);
+  halo.addColorStop(0, "rgba(255,255,255,1)");
+  halo.addColorStop(0.62, "rgba(255,255,255,0.95)");
+  halo.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, tall, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  // the rays, each a long thin wedge from a ring behind the head; they breathe a little
+  const n = 44;
+  const h0 = hash(seed) * 100;
+  ctx.fillStyle = "#26262c";
+  for (let i = 0; i < n; i += 1) {
+    const a = (i / n) * TAU + (noise(i * 1.7, h0) - 0.5) * 0.12;
+    const r0 = 2.3 + noise(i * 3.1, h0 + 7) * 0.6;
+    const r1 = r0 + 2.6 + noise(i * 2.3, h0 + 3 + time * 0.3) * 4.2;
+    const w = 0.012 + noise(i * 5.3, h0 + 11) * 0.02;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    ctx.beginPath();
+    ctx.moveTo(hx + ca * r0 - sa * w, hy + sa * r0 + ca * w);
+    ctx.lineTo(hx + ca * r1, hy + sa * r1);
+    ctx.lineTo(hx + ca * r0 + sa * w, hy + sa * r0 - ca * w);
+    ctx.closePath();
+    ctx.fill();
+  }
 };
 
 // ---------------------------------------------------------------- accessories
@@ -175,8 +218,8 @@ const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
 const bodyShift = (breathe: number): [number, number] => [0.05, breathe * 4];
 
 /** The drawn head's neck in the rig's units, in the frame the body is drawn in (an untilted head). */
-const neckFor = (look: Look, breathe: number): NeckRig => {
-  const spot = neckOf(look);
+const neckFor = (look: Look, breathe: number, view: HeadView | null): NeckRig => {
+  const spot = view ? turnNeckOf(look, view) : neckOf(look);
   const [bx, by] = bodyShift(breathe);
   const x = (fx: number) => HEAD * FACE_SCALE * fx - bx;
   const y = (fy: number) => 1.0 + NECK + HEAD * (EYE_LINE - 1.0 + FACE_SCALE * fy) - by;
@@ -207,22 +250,30 @@ export const drawCharacter = (
   const sway = noise(state.time * 0.7, hash(state.seed) * 100) * 0.07 + Math.exp(-kick * 3.2) * Math.sin(kick * 12) * 0.22 + step;
   const breathe = Math.sin(state.time * 1.9 + hash(state.seed) * 6) * 0.012;
   const nod = state.talking ? Math.sin(state.time * 6.5) * 0.012 : 0;
-  const tilt = (state.spec.tilt ?? 0) + nod;
+  const design = designOf(look);
+  // on a page the head is drawn in the round and turns with the body, the flags and the face's own tilt;
+  // what was a tilt of the drawn head becomes the chin going down or up, with a little of it left as a lean
+  const flags = place.subject.flags;
+  const view = turningHeads() && !design
+    ? headViewFor({ flags, turn: place.turn, back: Boolean(state.back), lookBack, pitch: sk.view?.pitch ?? 0, tilt: state.spec.tilt ?? 0, ...(sk.view ? { bodyYaw: sk.view.yaw } : {}) })
+    : null;
+  const tilt = view ? (state.spec.tilt ?? 0) * 0.3 + nod : (state.spec.tilt ?? 0) + nod;
+  // a work cap stays on unless the flags take it off or a hand has it
+  const hat = !(flags.includes("nocap") || (place.subject.moves ?? []).some((m) => m.verb === "cap" || m.verb.endsWith("-cap")));
   // a modelled body brings the neck, set where the drawn head would have put it (in the body's own frame);
   // seen from behind, the drawn head's own neck sits under its hair as before
-  const design = designOf(look);
   const drawsNeck = solid && (modelled(look) || sk.body !== undefined);
-  const neck = !(design || state.back) && drawsNeck ? neckFor(look, breathe) : null;
+  const neck = !(design || state.back) && drawsNeck ? neckFor(look, breathe, view) : null;
   const shift = bodyShift(breathe);
   const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back), turn: place.turn, neck, shift };
   // the drawn head goes to the top of the posed neck, turned with it (a bow, a slump); standing, this is no move at all
-  const head = lookBack ? { ...sk.head, x: sk.head.x + 0.5, y: sk.head.y + 0.3, roll: sk.head.roll - 0.14 } : sk.head;
+  const head = lookBack && !view ? { ...sk.head, x: sk.head.x + 0.5, y: sk.head.y + 0.3, roll: sk.head.roll - 0.14 } : sk.head;
   const toHead = (c: Ctx2D) => {
     c.translate(head.x, head.y);
     c.rotate(head.roll);
     c.scale(head.k, head.k);
     c.translate(0, -1.2);
-    if (lookBack) {
+    if (lookBack && !view) {
       c.scale(-1, 1);
     }
   };
@@ -253,6 +304,9 @@ export const drawCharacter = (
     ctx.restore();
     return;
   }
+  if (look.extras.includes("glow")) {
+    drawGlow(ctx, sk, state.time, state.seed);
+  }
   if (look.extras.includes("fur")) {
     drawCape(ctx, sk, sway);
   }
@@ -264,6 +318,8 @@ export const drawCharacter = (
   ctx.translate(0, -1.0);
   if (design) {
     drawPortraitBack(ctx, look, design, sway);
+  } else if (view) {
+    drawTurnBack(ctx, look, state, view, sway, !neck, { hat });
   } else {
     drawHeadBack(ctx, look, sway, !neck);
   }
@@ -279,10 +335,16 @@ export const drawCharacter = (
     const faceState = lookBack ? { ...state, back: false } : state;
     if (design) {
       drawPortraitFront(ctx, look, design, faceState, sway);
+    } else if (view) {
+      drawTurnFront(ctx, look, state, view, sway, { hat });
     } else {
       drawHeadFront(ctx, look, faceState, sway);
     }
-    if (!faceState.back) {
+    if (view) {
+      if (Math.cos(view.yaw) > 0) {
+        drawEmotes(ctx, state.spec, state.time);
+      }
+    } else if (!faceState.back) {
       drawAccessories(ctx, look, sk);
       drawEmotes(ctx, state.spec, state.time);
     }

@@ -64,6 +64,14 @@ h2{font-size:clamp(30px,4.5vw,40px)}
 .pager .btn[disabled]{opacity:.4;pointer-events:none}
 .pager .at{color:var(--dim);font-size:14px;white-space:nowrap;min-width:9ch;text-align:center}
 .hint{color:var(--dim);font-size:13px;text-align:center;margin:0}
+/* a double-page spread: one picture, no seam; on a phone held upright, panned half by half */
+.spread.whole img{aspect-ratio:2400/1697;max-width:100%;max-height:calc(100dvh - 140px)}
+.spread.pan{display:block;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none;width:min(100%,calc((100dvh - 140px) * 1200 / 1697))}
+.spread.pan::-webkit-scrollbar{display:none}
+.pan-in{position:relative;width:200%}
+.spread.pan img{width:100%;max-width:none;max-height:none;aspect-ratio:2400/1697}
+.pan .snap{position:absolute;top:0;bottom:0;left:0;width:50%;scroll-snap-align:start}
+.pan .snap.r{left:50%}
 </style>
 </head>
 <body>
@@ -112,16 +120,24 @@ const library = () => {
 
 /** Two pages side by side when there is room for both at a readable size. */
 const WIDE = matchMedia("(min-width: 900px) and (min-aspect-ratio: 1/1)");
+/** A screen held sideways: a double-page spread fits on it whole. */
+const LANDSCAPE = matchMedia("(min-aspect-ratio: 1/1)");
 
 /**
  * The pages as the reader turns them: one each on a phone; on a wide screen
  * spreads read left to right, page 1 alone on the right, then 2 and 3, 4 and 5.
+ * A double-page spread is one picture, so it is one turn on a phone as well.
  */
-const unitsOf = (count, wide) => {
+const unitsOf = (count, wide, whole) => {
   const units = [];
   if (!wide) {
     for (let i = 0; i < count; i += 1) {
-      units.push([i]);
+      if (whole[i + 1] && i + 1 < count) {
+        units.push([i, i + 1]);
+        i += 1;
+      } else {
+        units.push([i]);
+      }
     }
     return units;
   }
@@ -136,37 +152,68 @@ let turn = null;
 
 const book = (b, mode, page) => {
   const pages = mode === "name" ? b.name : b.pages;
+  const whole = (b.spreads && b.spreads[mode === "name" ? "name" : "pages"]) || {};
   const wide = WIDE.matches;
-  const units = unitsOf(pages.length, wide);
+  const units = unitsOf(pages.length, wide, whole);
   const u = Math.max(0, units.findIndex((x) => x.includes(page - 1)));
   const unit = units[u];
   const first = unit.find((x) => x !== null);
   const shown = unit.filter((x) => x !== null).map((x) => x + 1);
-  const go = (to) => {
+  // one picture across two pages: whole where it fits, else panned half by half
+  const spreadAt = unit.length === 2 && unit[0] !== null ? whole[unit[0] + 1] : undefined;
+  const panned = Boolean(spreadAt) && !wide && !LANDSCAPE.matches;
+  const go = (to, last) => {
     const next = units[to];
     if (next) {
-      location.hash = `#${mode}/${b.id}/${next.find((x) => x !== null) + 1}`;
+      const pick = last ? next.filter((x) => x !== null).at(-1) : next.find((x) => x !== null);
+      location.hash = `#${mode}/${b.id}/${pick + 1}`;
     }
   };
-  turn = { prev: () => go(u - 1), next: () => go(u + 1) };
+  let pan = null;
+  const onRight = () => pan.scrollLeft > (pan.scrollWidth - pan.clientWidth) / 2;
+  const glide = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  turn = {
+    // in a panned spread the other half comes before the page turns; back from the next page lands on its right half
+    prev: () => (pan && onRight() ? pan.scrollTo({ left: 0, behavior: glide }) : go(u - 1, true)),
+    next: () => (pan && !onRight() ? pan.scrollTo({ left: pan.scrollWidth, behavior: glide }) : go(u + 1, false)),
+  };
   const other = mode === "name" ? (b.pages.length ? `<a href="#read/${esc(b.id)}/${first + 1}">Finished pages</a>` : "") : (b.name.length ? `<a href="#name/${esc(b.id)}/${first + 1}">The name</a>` : "");
   document.title = `${b.title}, page ${shown.join("–")}`;
+  const label = spreadAt ? `Pages ${shown.join("–")}, one picture across both` : `Pages ${shown.join(" and ")}`;
+  let view = unit.map((x) => (x === null ? '<div class="blank" aria-hidden="true"></div>' : `<img src="${esc(pages[x])}" alt="Page ${x + 1}" decoding="async">`)).join("");
+  let kind = unit.length === 2 ? " two" : "";
+  if (spreadAt) {
+    const img = `<img src="${esc(spreadAt)}" alt="Pages ${shown.join(" and ")}: a double-page spread" decoding="async">`;
+    view = panned ? `<div class="pan-in">${img}<span class="snap"></span><span class="snap r"></span></div>` : img;
+    kind = panned ? " pan" : " whole";
+  }
+  const at = (n) => (shown.length > 1 && n === undefined ? `Pages ${shown.join("–")}` : `Page ${n ?? shown[0]}`);
   app.innerHTML = `
     <nav class="bar"><a href="#">← Library</a>${other}<span class="where">${esc(b.title)}${mode === "name" ? " · name" : ""}</span></nav>
     <div class="viewer">
-      <div class="spread${unit.length === 2 ? " two" : ""}" role="group" aria-label="Pages ${shown.join(" and ")}">
-        ${unit.map((x) => (x === null ? '<div class="blank" aria-hidden="true"></div>' : `<img src="${esc(pages[x])}" alt="Page ${x + 1}" decoding="async">`)).join("")}
-      </div>
+      <div class="spread${kind}" role="group" aria-label="${label}">${view}</div>
       <div class="pager">
-        <button type="button" class="btn" id="prev" ${u === 0 ? "disabled" : ""}>← Back</button>
-        <span class="at">${shown.length > 1 ? `Pages ${shown.join("–")}` : `Page ${shown[0]}`} of ${pages.length}</span>
-        <button type="button" class="btn go" id="next" ${u + 1 >= units.length ? "disabled" : ""}>Next →</button>
+        <button type="button" class="btn" id="prev" ${u === 0 && !panned ? "disabled" : ""}>← Back</button>
+        <span class="at">${panned ? at(shown[page - 1 === unit[1] ? 1 : 0]) : at()} of ${pages.length}</span>
+        <button type="button" class="btn go" id="next" ${u + 1 >= units.length && !panned ? "disabled" : ""}>Next →</button>
       </div>
-      <p class="hint">Tap the right of a page or press → for the next; swipe or press ← to go back.</p>
+      <p class="hint">${panned ? "A double-page spread: swipe across it, or tap the right, to see the other half." : "Tap the right of a page or press → for the next; swipe or press ← to go back."}</p>
     </div>`;
   document.getElementById("prev").addEventListener("click", turn.prev);
   document.getElementById("next").addEventListener("click", turn.next);
   const spread = app.querySelector(".spread");
+  if (panned) {
+    pan = spread;
+    if (page - 1 === unit[1]) {
+      pan.scrollLeft = pan.scrollWidth;
+    }
+    // the page number follows the half in view, and the address keeps it
+    pan.addEventListener("scroll", () => {
+      const n = shown[onRight() ? 1 : 0];
+      app.querySelector(".at").textContent = `${at(n)} of ${pages.length}`;
+      history.replaceState(null, "", `#${mode}/${b.id}/${n}`);
+    }, { passive: true });
+  }
   spread.addEventListener("click", (e) => {
     const r = spread.getBoundingClientRect();
     if (e.clientX > r.left + r.width / 2) {
@@ -176,8 +223,10 @@ const book = (b, mode, page) => {
     }
   });
   let from = null;
+  let left = 0;
   spread.addEventListener("touchstart", (e) => {
     from = e.touches[0] ? e.touches[0].clientX : null;
+    left = pan ? pan.scrollLeft : 0;
   }, { passive: true });
   spread.addEventListener("touchend", (e) => {
     const t = e.changedTouches[0];
@@ -186,6 +235,10 @@ const book = (b, mode, page) => {
     }
     const dx = t.clientX - from;
     from = null;
+    // a swipe that panned across the spread was for the other half, not for the next page
+    if (pan && Math.abs(pan.scrollLeft - left) > 2) {
+      return;
+    }
     // left to right: a swipe to the left brings the next page
     if (dx < -40) {
       turn.next();
@@ -194,9 +247,10 @@ const book = (b, mode, page) => {
     }
   });
   // the next pages load while this one is read
-  for (const x of units[u + 1] || []) {
+  const ahead = units[u + 1] || [];
+  for (const x of ahead) {
     if (x !== null) {
-      new Image().src = pages[x];
+      new Image().src = ahead.length === 2 && whole[x + 1] ? whole[x + 1] : pages[x];
     }
   }
 };
@@ -250,11 +304,13 @@ const route = () => {
   window.scrollTo(0, 0);
 };
 window.addEventListener("hashchange", route);
-WIDE.addEventListener("change", () => {
-  if (turn) {
-    route();
-  }
-});
+for (const q of [WIDE, LANDSCAPE]) {
+  q.addEventListener("change", () => {
+    if (turn) {
+      route();
+    }
+  });
+}
 route();
 }
 </script>

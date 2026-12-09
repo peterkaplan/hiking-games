@@ -93,7 +93,12 @@ export type Skirt = {
   swing: Float32Array;
 };
 
+/** Words printed on the clothes (a name patch, a badge): drawn on a card at a point of the torso, facing out along `normal`. */
+export type Label = { at: V3; normal: V3; text: string; h: number; w: number; color: string };
+
 export type Garments = {
+  /** words on the clothes */
+  labels?: Label[];
   male: boolean;
   build: Build;
   stations: Section[];
@@ -141,6 +146,9 @@ const through = (pts: [number, number][]) => (y: number) => {
   return (pts.at(-1) ?? first)[1];
 };
 
+/** Shoes: dark, but a tone and not solid black, so a sole turned up in a kneel reads as a shoe. */
+const SHOE = "#5a5664";
+
 /** Push a point straight out from a section's middle line. */
 const outward = (p: V3, cz: number, by: number): V3 => {
   const d = norm([p[0], 0, p[2] - cz]);
@@ -181,15 +189,27 @@ const strip = (
   }
 };
 
-type SkirtCut = { top: number; hem: number; hemRx: number; hemZf: number; hemZb: number; pleats: number; depth: number; soft: boolean };
+type SkirtCut = {
+  top: number;
+  hem: number;
+  hemRx: number;
+  hemZf: number;
+  hemZb: number;
+  pleats: number;
+  depth: number;
+  soft: boolean;
+  /** how much further out than a skirt it stands round the hips: a coat's skirt clears the jacket under it */
+  ease?: number;
+};
 
 /** The skirt's section at a height: round the hips from the waist, then flaring straight to the hem. */
 const skirtSection = (st: Section[], b: Build, cut: SkirtCut) => {
   const seat = b.hipY + 0.15;
-  const hip = eased(sectionAt(st, seat), 0.14);
+  const more = cut.ease ?? 0;
+  const hip = eased(sectionAt(st, seat), 0.14 + more);
   return (y: number): Section => {
     if (y <= seat) {
-      return eased(sectionAt(st, y), 0.07 + 0.07 * smoothstep(cut.top, seat, y));
+      return eased(sectionAt(st, y), 0.07 + more + 0.07 * smoothstep(cut.top, seat, y));
     }
     const t = (y - seat) / (cut.hem - seat);
     return {
@@ -266,7 +286,7 @@ const stud = (m: Mesh, surface: (y: number) => Section, off: number, x: number, 
 
 // ---------------------------------------------------------------- the academy uniform
 
-const school = (look: Look, b: Build, st: Section[]): Garments => {
+const school = (look: Look, b: Build, st: Section[], suit = false): Garments => {
   const male = look.male;
   const m = newMesh();
   const sy = b.shoulderY;
@@ -274,16 +294,19 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   const hy = b.hipY;
   const chestY = sy + 1.3;
   const body = (y: number) => sectionAt(st, y);
-  const grey = "#5c647e";
-  const lapelFill = mixColor(look.cloth, "#ffffff", 0.08);
-  const gold = "#e2b84a";
+  // a suit is the same cut in one cloth: trousers or skirt to match, dark buttons, no crest
+  const grey = suit ? look.cloth : "#5c647e";
+  const lapelFill = mixColor(look.cloth, suit ? "#000000" : "#ffffff", 0.08);
+  const gold = suit ? shadeOf(look.cloth) : "#e2b84a";
   const scale = male ? 1.14 : 1;
   const yTop = sy - 0.44;
   const yButton = wy - 0.7;
   const yNotch = sy + 0.6;
   const yHem = hy + (male ? 0.55 : 0.5);
   // the skirt first: the blazer's hem has to hang clear of it
-  const cut: SkirtCut = { top: wy - 0.1, hem: hy + 3.1, hemRx: 1.66, hemZf: 1.2, hemZb: 1.3, pleats: 16, depth: 0.12, soft: false };
+  const cut: SkirtCut = suit
+    ? { top: wy - 0.05, hem: hy + 3.3, hemRx: 1.28, hemZf: 0.98, hemZb: 1.1, pleats: 5, depth: 0.05, soft: true }
+    : { top: wy - 0.1, hem: hy + 3.1, hemRx: 1.66, hemZf: 1.2, hemZb: 1.3, pleats: 16, depth: 0.12, soft: false };
   const skirt = male ? null : buildSkirt(st, b, cut, clothPaint(grey, ID.skirt));
   const below = male ? (y: number) => eased(body(y), 0.12) : skirtSection(st, b, cut);
   const blazerAt = (y: number): Section => {
@@ -398,7 +421,7 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
   const cx = -b.shoulderW * 0.64;
   const cy = sy + 1.25;
   badge(
-    m,
+    suit ? newMesh() : m,
     blazerAt,
     0.03,
     cy,
@@ -474,7 +497,7 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
       capStart: 0.02,
       capEnd: 0.02,
     });
-  } else {
+  } else if (!suit) {
     const ribbon = clothPaint(look.trim, ID.ribbon);
     const y = sy - 0.05;
     const c = front(y, 0.2);
@@ -520,10 +543,10 @@ const school = (look: Look, b: Build, st: Section[]): Garments => {
     },
     leg: {
       skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
-      sock: male ? null : [clothPaint("#2a2f48", ID.sockL), clothPaint("#2a2f48", ID.sockR)],
+      sock: male || suit ? null : [clothPaint("#2a2f48", ID.sockL), clothPaint("#2a2f48", ID.sockR)],
       sockTop: 0.82,
       trousers: male ? [clothPaint(grey, ID.trouserL), clothPaint(grey, ID.trouserR)] : null,
-      shoe: [clothPaint(male ? "#16141c" : "#3a2a2e", ID.shoeL), clothPaint(male ? "#16141c" : "#3a2a2e", ID.shoeR)],
+      shoe: [clothPaint(SHOE, ID.shoeL), clothPaint(SHOE, ID.shoeR)],
       hem: male ? { y: yHem, shadow: shadeOf(grey) } : { y: cut.hem, shadow: look.skinShade },
     },
   };
@@ -609,7 +632,7 @@ const plain = (look: Look, b: Build, st: Section[]): Garments => {
       sock: null,
       sockTop: 0,
       trousers: male ? [clothPaint(look.clothShade, ID.trouserL), clothPaint(look.clothShade, ID.trouserR)] : null,
-      shoe: [clothPaint(male ? "#2b2b3c" : "#3a2f36", ID.shoeL), clothPaint(male ? "#2b2b3c" : "#3a2f36", ID.shoeR)],
+      shoe: [clothPaint(SHOE, ID.shoeL), clothPaint(SHOE, ID.shoeR)],
       hem: male ? { y: hem, shadow: shadeOf(look.clothShade) } : { y: cut.hem, shadow: look.skinShade },
     },
   };
@@ -631,7 +654,8 @@ const blouse = (look: Look, b: Build, st: Section[]): Garments => {
   const hy = b.hipY;
   const chestY = sy + 1.3;
   const body = (y: number) => sectionAt(st, y);
-  const dark = "#3a4160";
+  // a dark skirt, but not so dark its shadow side prints as one black slab
+  const dark = "#666c88";
   const cut: SkirtCut = { top: wy - 0.05, hem: hy + 3.3, hemRx: 1.28, hemZf: 0.98, hemZb: 1.1, pleats: 5, depth: 0.05, soft: true };
   const skirt = male ? null : buildSkirt(st, b, cut, clothPaint(dark, ID.skirt));
   const tuck = wy + 0.22;
@@ -763,9 +787,379 @@ const blouse = (look: Look, b: Build, st: Section[]): Garments => {
       sock: null,
       sockTop: 0,
       trousers: male ? [clothPaint(dark, ID.trouserL), clothPaint(dark, ID.trouserR)] : null,
-      shoe: [clothPaint("#2b2b3c", ID.shoeL), clothPaint("#2b2b3c", ID.shoeR)],
+      shoe: [clothPaint(SHOE, ID.shoeL), clothPaint(SHOE, ID.shoeR)],
       hem: male ? { y: hy + 0.5, shadow: shadeOf(dark) } : { y: cut.hem, shadow: look.skinShade },
     },
+  };
+};
+
+// ---------------------------------------------------------------- work clothes for Look Both Ways
+
+/** A garment's shell over the torso: let out by `ease`, hanging from the chest by `fit` (0 straight down, 1 close). */
+const hangingFrom = (st: Section[], b: Build, ease: number, fit: number, below?: (y: number) => Section) => {
+  const body = (y: number) => sectionAt(st, y);
+  const chestY = b.shoulderY + 1.3;
+  return (y: number): Section => {
+    const own = eased(body(y), ease);
+    if (y <= chestY) {
+      return own;
+    }
+    const chest = eased(body(chestY), ease + 0.01);
+    const out: Section = {
+      ...own,
+      rx: Math.max(own.rx, chest.rx * (1 - fit) + own.rx * fit),
+      zf: Math.max(own.zf, chest.zf * (1 - fit) + own.zf * fit),
+      zb: Math.max(own.zb, chest.zb * (1 - fit) + own.zb * fit),
+      bust: chest.bust * (1 - smoothstep(chestY, chestY + 1.0, y)),
+    };
+    if (below && y > b.waistY - 0.3) {
+      const u = below(y);
+      out.rx = Math.max(out.rx, u.rx + 0.06);
+      out.zf = Math.max(out.zf, u.zf + 0.06);
+      out.zb = Math.max(out.zb, u.zb + 0.06);
+    }
+    return out;
+  };
+};
+
+/** Rows all the way round a surface, for a closed shell. */
+const around = (at: (y: number) => Section, y0: number, y1: number, step: number, n = 44) =>
+  heights(y0, y1, step).map((y) => {
+    const s = at(y);
+    return spread(-Math.PI, Math.PI, n)
+      .slice(0, n)
+      .map((phi) => onSection(s, phi));
+  });
+
+/** Two halves of a front-opening garment, from `open` (the x where the front edge is, per height) round to the back seam. */
+const halves = (m: Mesh, at: (y: number) => Section, y0: number, y1: number, open: (y: number) => number, paint: Paint, step = 0.1) => {
+  for (const side of [1, -1]) {
+    const rows = heights(y0, y1, step).map((y) => {
+      const s = at(y);
+      const a = phiAt(s, Math.max(0.001, open(y)));
+      const phis = side > 0 ? spread(a, Math.PI, 24) : spread(-Math.PI, -a, 24);
+      return phis.map((phi) => onSection(s, phi));
+    });
+    sheet(m, rows, { ...paint, id: side > 0 ? ID.blazerR : ID.blazerL }, false);
+  }
+};
+
+/** A label on a surface at (x, y): the point a card is printed at, and which way it faces. */
+const labelOn = (at: (y: number) => Section, off: number, x: number, y: number, text: string, h: number, w: number, color: string): Label => {
+  const s = eased(at(y), off);
+  const p = onSection(s, phiAt(s, x));
+  return { at: p, normal: norm([p[0] * 0.6, 0, p[2] - s.cz]), text, h, w, color };
+};
+
+const nameOf = (look: Look) => look.extras.find((e) => e.startsWith("name:"))?.slice(5);
+
+/** The shirt under a vest or a cardigan: white, its collar points turned down. */
+const shirtUnder = (m: Mesh, st: Section[], b: Build, male: boolean, tuck: number) => {
+  const sy = b.shoulderY;
+  const body = (y: number) => sectionAt(st, y);
+  const at = hangingFrom(st, b, 0.05, 0.62);
+  sheet(m, around(at, sy - 0.36, tuck, 0.1), clothPaint("#ffffff", ID.shirt), true);
+  const scale = male ? 1.14 : 1;
+  const collar = clothPaint("#ffffff", ID.shirtCollar);
+  const stand = heights(sy - 0.5, sy - 0.3, 0.05).map((y) => {
+    const s = eased(body(y), 0.11);
+    return spread(-Math.PI + 0.5, Math.PI - 0.5, 30).map((phi) => onSection(s, phi));
+  });
+  sheet(m, stand, collar, false);
+  strip(
+    m,
+    (y) => eased(at(y), 0.05 + 0.05 * smoothstep(sy - 0.3, sy + 0.25, y)),
+    sy - 0.34,
+    sy + 0.28,
+    through([
+      [sy - 0.34, 0.04],
+      [sy + 0.28, 0.16 * scale],
+    ]),
+    through([
+      [sy - 0.34, 0.42 * scale],
+      [sy + 0.28, 0.2 * scale],
+    ]),
+    collar,
+    [-1, 1],
+    0,
+    0.04
+  );
+  return at;
+};
+
+/** A man's (or a working woman's) trouser seat under a top. */
+const trouserSeat = (m: Mesh, st: Section[], b: Build, from: number, color: string) => {
+  sheet(m, around((y) => eased(sectionAt(st, y), 0.1), from, b.hipY + 0.55, 0.12, 36), clothPaint(color, ID.trousers), true);
+};
+
+/**
+ * A night driver's work jacket: a zip-front blouson in the company navy, a stand collar, two flapped chest
+ * pockets, a white patch with his name over the near one, an elastic band at the hem and cuffs.
+ */
+const workJacket = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const hy = b.hipY;
+  const body = (y: number) => sectionAt(st, y);
+  const hem = hy + 0.35;
+  const at = hangingFrom(st, b, 0.1, 0.3);
+  halves(m, at, sy - 0.42, hem, () => 0.001, clothPaint(look.cloth, ID.top));
+  // the elastic band at the hem, gathering it a little
+  sheet(m, around((y) => eased(body(y), 0.12 + 0.03 * (1 - smoothstep(hem - 0.3, hem, y))), hem - 0.3, hem, 0.05), clothPaint(mixColor(look.cloth, "#000000", 0.12), ID.waistband), true);
+  // the stand collar round the neck, open a little at the throat
+  const stand = heights(sy - 0.7, sy - 0.34, 0.05).map((y) => {
+    const s = eased(body(y), 0.16);
+    return spread(-Math.PI + 0.3, Math.PI - 0.3, 30).map((phi) => onSection(s, phi));
+  });
+  sheet(m, stand, clothPaint(look.cloth, ID.collar), false);
+  // the zip down the front
+  strip(m, (y) => eased(at(y), 0.015), sy - 0.38, hem - 0.3, () => -0.03, () => 0.03, clothPaint(mixColor(look.cloth, "#ffffff", 0.35), ID.button), [1], 0, 0.1);
+  // the chest pockets and their flaps
+  for (const side of [-1, 1]) {
+    const xs = (): [number, number] => (side > 0 ? [0.3, 0.8] : [-0.8, -0.3]);
+    badge(m, at, 0.02, sy + 1.05, sy + 1.6, xs, clothPaint(look.cloth, ID.pocket));
+    badge(m, at, 0.035, sy + 1.0, sy + 1.16, xs, clothPaint(look.clothShade, ID.lapel));
+  }
+  // the name patch over the near pocket
+  badge(m, at, 0.03, sy + 0.62, sy + 0.9, () => [-0.84, -0.26], clothPaint("#ffffff", ID.crest));
+  const name = nameOf(look);
+  const labels = name ? [labelOn(at, 0.06, -0.55, sy + 0.76, name, 0.14, 0.42, "#1a1a22")] : [];
+  // the shadow the collar lays on the jacket
+  sheet(m, around((y) => eased(at(y), 0.012), sy - 0.34, sy - 0.18, 0.04, 30), markPaint(shadeOf(look.cloth)), true);
+  // work trousers a shade lighter than the jacket, so the two read apart in print
+  const pants = mixColor(look.cloth, "#9aa2b4", 0.4);
+  trouserSeat(m, st, b, wy - 0.2, pants);
+  const sleeve = clothPaint(look.cloth, ID.sleeveL);
+  return {
+    labels,
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt: null,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
+      ease: 1.24,
+      cuff: [clothPaint(mixColor(look.cloth, "#000000", 0.12), ID.cuffL), clothPaint(mixColor(look.cloth, "#000000", 0.12), ID.cuffR)],
+      shirtCuff: null,
+      crease: creaseOf(look.cloth),
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: null,
+      sockTop: 0,
+      trousers: [clothPaint(pants, ID.trouserL), clothPaint(pants, ID.trouserR)],
+      shoe: [clothPaint(SHOE, ID.shoeL), clothPaint(SHOE, ID.shoeR)],
+      hem: { y: hem, shadow: shadeOf(look.cloth) },
+    },
+  };
+};
+
+/**
+ * The Hello Mart uniform: a white shirt, and over it the shop's vest, V-necked and buttoned, a stripe of the
+ * shop's colour round it at the chest and a name badge on the near side; dark trousers.
+ */
+const martVest = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const hy = b.hipY;
+  const tuck = wy + 0.22;
+  shirtUnder(m, st, b, male, tuck);
+  const pants = "#4a4e60";
+  // the waistband, and the seat of the trousers below it
+  sheet(m, around((y) => eased(sectionAt(st, y), 0.1), wy - 0.02, tuck + 0.12, 0.05, 40), clothPaint(pants, ID.waistband), true);
+  trouserSeat(m, st, b, tuck, pants);
+  const hem = hy + 0.15;
+  const vestAt = hangingFrom(st, b, 0.11, 0.45);
+  const yV = sy + 1.25;
+  const open = (y: number) => (y < yV ? lerp(0.42, 0.0, smoothstep(sy - 0.25, yV, y)) : 0.001);
+  halves(m, vestAt, sy - 0.2, hem, open, clothPaint(look.cloth, ID.top));
+  // the stripe round it
+  for (const side of [1, -1]) {
+    const rows = heights(wy - 0.75, wy - 0.5, 0.05).map((y) => {
+      const s = eased(vestAt(y), 0.012);
+      const phis = side > 0 ? spread(0.02, Math.PI, 24) : spread(-Math.PI, -0.02, 24);
+      return phis.map((phi) => onSection(s, phi));
+    });
+    sheet(m, rows, clothPaint(look.trim, ID.ribbon), false);
+  }
+  // buttons down the front below the V
+  for (let i = 0; i < 3; i += 1) {
+    stud(m, vestAt, 0.02, 0.0, yV + 0.3 + i * 0.6, 0.06, clothPaint("#e8ecf6", ID.button));
+  }
+  // the name badge on the near side, the shop's name on the far
+  badge(m, vestAt, 0.03, sy + 0.95, sy + 1.25, () => [-0.85, -0.35], clothPaint("#ffffff", ID.crest));
+  const labels: Label[] = [];
+  const name = nameOf(look);
+  if (name) {
+    labels.push(labelOn(vestAt, 0.06, -0.6, sy + 1.1, name, 0.13, 0.38, "#1a1a22"));
+  }
+  labels.push(labelOn(vestAt, 0.04, 0.58, sy + 1.08, "Hello Mart", 0.14, 0.5, "#ffffff"));
+  // the shadow the collar lays on the shirt
+  sheet(
+    m,
+    spread(0, 1, 6).map((t) =>
+      spread(-1.0, 1.0, 12).map((phi) => {
+        const y = sy - 0.28 + t * (0.3 - (0.14 * Math.abs(phi)) / 1.0);
+        return onSection(eased(sectionAt(st, y), 0.062), phi);
+      })
+    ),
+    markPaint(shadeOf("#ffffff")),
+    false
+  );
+  const sleeve = clothPaint("#ffffff", ID.sleeveL);
+  return {
+    labels,
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt: null,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
+      ease: 1.12,
+      cuff: null,
+      shirtCuff: [clothPaint("#ffffff", ID.shirtCuffL), clothPaint("#ffffff", ID.shirtCuffR)],
+      crease: creaseOf("#ffffff"),
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: null,
+      sockTop: 0,
+      trousers: [clothPaint(pants, ID.trouserL), clothPaint(pants, ID.trouserR)],
+      shoe: [clothPaint(SHOE, ID.shoeL), clothPaint(SHOE, ID.shoeR)],
+      hem: { y: tuck + 0.12, shadow: shadeOf(pants) },
+    },
+  };
+};
+
+/** An old man's cardigan, buttoned, over a shirt: ribbed at the hem and cuffs, two pockets low down. */
+const cardigan = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const hy = b.hipY;
+  shirtUnder(m, st, b, male, wy + 0.3);
+  const pants = "#58565e";
+  trouserSeat(m, st, b, wy - 0.1, pants);
+  const hem = hy + 0.65;
+  const at = hangingFrom(st, b, 0.13, 0.25);
+  const yV = sy + 1.55;
+  const open = (y: number) => (y < yV ? lerp(0.5, 0.02, smoothstep(sy - 0.3, yV, y)) : 0.02);
+  halves(m, at, sy - 0.3, hem, open, clothPaint(look.cloth, ID.top));
+  sheet(m, around((y) => eased(at(y), 0.015), hem - 0.28, hem, 0.05), clothPaint(look.clothShade, ID.waistband), true);
+  for (let i = 0; i < 4; i += 1) {
+    stud(m, at, 0.02, 0.05, yV + 0.05 + i * 0.5, 0.06, clothPaint(look.clothShade, ID.button));
+  }
+  for (const side of [-1, 1]) {
+    badge(m, at, 0.02, hem - 1.0, hem - 0.4, () => (side > 0 ? [0.3, 0.85] : [-0.85, -0.3]), clothPaint(look.cloth, ID.pocket));
+  }
+  const sleeve = clothPaint(look.cloth, ID.sleeveL);
+  return {
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt: null,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
+      ease: 1.26,
+      cuff: [clothPaint(mixColor(look.cloth, "#000000", 0.12), ID.cuffL), clothPaint(mixColor(look.cloth, "#000000", 0.12), ID.cuffR)],
+      shirtCuff: null,
+      crease: creaseOf(look.cloth),
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: null,
+      sockTop: 0,
+      trousers: [clothPaint(pants, ID.trouserL), clothPaint(pants, ID.trouserR)],
+      shoe: [clothPaint(SHOE, ID.shoeL), clothPaint(SHOE, ID.shoeR)],
+      hem: { y: hem, shadow: shadeOf(pants) },
+    },
+  };
+};
+
+/** A goddess's robe: white to the floor in soft folds, a sash at the waist, wide sleeves. */
+const robe = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const hy = b.hipY;
+  const cut: SkirtCut = { top: wy - 0.1, hem: b.floorY - 0.25, hemRx: 2.3, hemZf: 1.8, hemZb: 2.0, pleats: 9, depth: 0.2, soft: true };
+  const skirt = buildSkirt(st, b, cut, clothPaint(look.cloth, ID.skirt));
+  const below = skirtSection(st, b, cut);
+  const at = hangingFrom(st, b, 0.08, 0.7, below);
+  const yV = sy + 1.0;
+  const open = (y: number) => (y < yV ? lerp(0.5, 0.0, smoothstep(sy - 0.35, yV, y)) : 0.001);
+  halves(m, at, sy - 0.4, wy + 0.2, open, clothPaint(look.cloth, ID.top));
+  // under the V, a fold of the same white
+  sheet(m, around((y) => eased(sectionAt(st, y), 0.04), sy - 0.3, yV + 0.1, 0.1, 30), clothPaint(look.cloth, ID.shirt), true);
+  // the sash
+  sheet(m, around((y) => eased(at(y), 0.03), wy - 0.35, wy + 0.1, 0.05), clothPaint(look.trim, ID.ribbon), true);
+  const sleeve = clothPaint(look.cloth, ID.sleeveL);
+  return {
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
+      ease: 1.5,
+      cuff: [clothPaint(look.trim, ID.cuffL), clothPaint(look.trim, ID.cuffR)],
+      shirtCuff: null,
+      crease: creaseOf(look.cloth),
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: null,
+      sockTop: 0,
+      trousers: null,
+      shoe: [clothPaint("#e8e0cc", ID.shoeL), clothPaint("#e8e0cc", ID.shoeR)],
+      hem: { y: cut.hem, shadow: look.skinShade },
+    },
+  };
+};
+
+/** The outdoor coat (the `coat` flag): over whatever is worn, to the knee, lapels, buttoned, its own sleeves. */
+const COAT_CLOTH = "#a39a86";
+
+const coatOver = (g: Garments, look: Look, b: Build, st: Section[]): Garments => {
+  const m = g.torso;
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const hy = b.hipY;
+  const cut: SkirtCut = { top: wy - 0.2, hem: hy + 3.7, hemRx: 1.85, hemZf: 1.5, hemZb: 1.65, pleats: 6, depth: 0.08, soft: true, ease: 0.22 };
+  const skirt = buildSkirt(st, b, cut, clothPaint(COAT_CLOTH, ID.skirt));
+  const below = skirtSection(st, b, { ...cut });
+  const at = hangingFrom(st, b, 0.22, 0.3, (y) => eased(below(y), 0.04));
+  const yButton = wy - 0.5;
+  const open = (y: number) => (y < yButton ? lerp(0.55, 0.02, smoothstep(sy - 0.3, yButton, y)) : 0.02);
+  halves(m, at, sy - 0.45, wy + 0.1, open, clothPaint(COAT_CLOTH, ID.top));
+  // the collar and lapels lying back on it
+  const lapel = clothPaint(mixColor(COAT_CLOTH, "#000000", 0.06), ID.lapel);
+  strip(m, (y) => eased(at(y), 0.03), sy - 0.42, yButton, open, (y) => open(y) + lerp(0.42, 0.06, smoothstep(sy, yButton, y)), lapel, [-1, 1], 0.03);
+  for (let i = 0; i < 3; i += 1) {
+    stud(m, at, 0.03, 0.12, yButton + 0.2 + i * 0.7, 0.08, clothPaint(shadeOf(COAT_CLOTH), ID.button));
+  }
+  const sleeve = clothPaint(COAT_CLOTH, ID.sleeveL);
+  return {
+    ...g,
+    labels: [],
+    torso: m,
+    skirt,
+    arm: { ...g.arm, sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }], ease: Math.max(1.34, g.arm.ease + 0.1), cuff: null, shirtCuff: null, crease: creaseOf(COAT_CLOTH) },
+    leg: { ...g.leg, hem: { y: cut.hem, shadow: g.leg.trousers ? shadeOf(COAT_CLOTH) : look.skinShade } },
   };
 };
 
@@ -777,12 +1171,32 @@ const blouse = (look: Look, b: Build, st: Section[]): Garments => {
 export const MODELLED = new Set<Look["outfit"]>(["school"]);
 
 /** The outfits that have garments of their own; a printed page models all of them, so a book never mixes drawn and modelled bodies. */
-export const GARMENTED: Look["outfit"][] = ["school", "blouse", "plain"];
+export const GARMENTED: Look["outfit"][] = ["school", "blouse", "plain", "suit", "work", "mart", "cardigan", "robe"];
+
+const dressed = (look: Look, b: Build, st: Section[]): Garments => {
+  switch (look.outfit) {
+    case "school":
+      return school(look, b, st);
+    case "suit":
+      return school(look, b, st, true);
+    case "blouse":
+      return blouse(look, b, st);
+    case "work":
+      return workJacket(look, b, st);
+    case "mart":
+      return martVest(look, b, st);
+    case "cardigan":
+      return cardigan(look, b, st);
+    case "robe":
+      return robe(look, b, st);
+    default:
+      return plain(look, b, st);
+  }
+};
 
 export const garmentsFor = (look: Look, b: Build): Garments => {
   const st = bodySections(b, look.male);
-  if (look.outfit === "school") {
-    return school(look, b, st);
-  }
-  return look.outfit === "blouse" ? blouse(look, b, st) : plain(look, b, st);
+  const g = dressed(look, b, st);
+  // a coat goes over anything but a robe, which reaches the floor already
+  return look.extras.includes("coat") && look.outfit !== "robe" ? coatOver(g, look, b, st) : g;
 };

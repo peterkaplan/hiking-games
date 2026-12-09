@@ -21,8 +21,9 @@ import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleL
 import { bodyMode } from "./body-mode";
 import { modelled } from "./body3d/index";
 import { drawCharacter } from "./character";
-import { LOOK_TABLE, type Look } from "./looks";
+import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
+import { turningHeads } from "./turnhead";
 import { drawStandingMan } from "./silhouette";
 import {
   drawBokeh,
@@ -433,9 +434,9 @@ const drawGrain = (ctx: Ctx2D, seed: number) => {
   ctx.restore();
 };
 
-const lookFor = (episode: Episode, id: string): Look => {
+const lookFor = (episode: Episode, id: string, flags: readonly string[] = []): Look => {
   const look = episode.cast[id]?.look ?? "extra";
-  return styleLook(LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look));
+  return styleLook(flaggedLook(LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look), flags));
 };
 
 /** What the set does to the scene in a printed style: night under `dark`, a flash of red on a blow. */
@@ -685,7 +686,7 @@ export const drawCast = (
       const spread = clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75);
       drawStandingMan(lctx, place.x + peekOf(shot, place), place.y + place.u * 15.3, place.u * 17.4, spread);
     } else {
-      drawCharacter(lctx, place, lookFor(episode, place.subject.id), {
+      drawCharacter(lctx, place, lookFor(episode, place.subject.id, place.subject.flags), {
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
         kick: place.kick,
         pose: act.poseName,
@@ -698,7 +699,7 @@ export const drawCast = (
         armsOnly,
       });
     }
-    if ((past || place.away) && !place.subject.flags.includes("look-back")) {
+    if ((past || place.away) && !place.subject.flags.includes("look-back") && !turningHeads()) {
       // seen from behind: where the face would be there is hair, with the light caught across the crown
       const look = lookFor(episode, place.subject.id);
       const toCentre = place.x < W / 2 ? 1 : -1;

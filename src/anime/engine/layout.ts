@@ -216,6 +216,15 @@ export const placeSubjects = (shot: Shot): Placement[] => {
     const u = slot.u * (subject.flags.includes("child") ? 0.8 : 1);
     out.push({ subject, x: n === 1 ? aloneX(shot, turn) : x, y: slot.y + stagger + (slot.u - u) * 2, u, turn });
   }
+  const [a, b] = out;
+  if (out.length === 2 && a && b && a.subject.flags.includes("profile") && b.subject.flags.includes("profile") && a.turn > 0 && b.turn < 0) {
+    // two faces side on, face to face: a side-on head reaches a head radius in front of itself, so the pair
+    // stands a little apart or their noses would meet
+    const mid = (a.x + b.x) / 2;
+    const half = Math.max((b.x - a.x) / 2, 2.05 * Math.max(a.u, b.u));
+    a.x = mid - half;
+    b.x = mid + half;
+  }
   if (out.some((p) => depthOf(p.subject) !== 1 || isForeground(p.subject))) {
     stageInDepth(out, slot);
   }

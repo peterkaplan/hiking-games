@@ -23,10 +23,77 @@ export type LetterSpec = {
   at?: { x: number; y: number };
   /** an SFX or BIG word drawn bigger or smaller than its panel would make it */
   scale: number;
+  /** a sound word lettered over the panel's balloon, half burying it: `SFX (over): PIN-PON` */
+  over?: boolean;
+  /**
+   * In a panel where a speaker on the right talks first, the balloons go in
+   * reading order and the tails cross over (`cross`, the default there), or a
+   * line keeps its balloon by its own speaker whatever the order (`stay`).
+   */
+  order?: "cross" | "stay";
   src: number;
 };
 
 export type Inset = { corner: Corner; w: number; h?: number };
+
+/** An insert: a close-up of hands or of something on a body, with no face in it. */
+export type Insert = {
+  /** the hands and what they hold, or the chest (a name badge, a patch on a jacket) */
+  on: "hands" | "chest";
+  /** whose: a cast id, or the panel's first figure */
+  who?: string;
+};
+
+/**
+ * A thing set down in the picture (dressing.ts): a can on a counter, a cat on
+ * the floor, a clock on a wall. Where it stands is a point of the panel (its
+ * foot, as fractions of the panel's box) or a figure it goes with.
+ */
+export type Dressing = {
+  kind: string;
+  /** what it shows: the time on a clock, the year on a calendar */
+  value?: string;
+  at: { x: number; y: number } | { who: string };
+  /** bigger or smaller than its natural size beside the panel's figures */
+  scale: number;
+  /** behind the figures (on the set) or in front of them */
+  layer: "back" | "front";
+};
+
+/** A vehicle placed in the scene as a figure is (vehicle.ts). */
+export type Vehicle = {
+  kind: "truck";
+  /** headlights on */
+  lights: boolean;
+  /** how far back it stands: just behind the figures, the middle distance, or far down the street */
+  depth: "near" | "mid" | "far";
+  /** sat low in the frame, its grille and lights below the figures' shoulders */
+  low: boolean;
+  /** across the wide shot, 0 to 1 */
+  x: number;
+  /** stood square behind one of the cast, wherever the framing puts them: `@kyoko` */
+  behind?: string;
+  /** stood at a fraction across the panel, whatever the framing: `@0.8` */
+  across?: number;
+};
+
+/** Where an aimed light comes from: off a side of the panel, from far behind the scene toward the lens, or a point of the panel. */
+export type LightFrom = Side | "far" | { x: number; y: number };
+
+/** Light aimed across a panel (light.ts). */
+export type Light = {
+  from?: LightFrom;
+  /** the light's beams, cones of white across a darkened panel */
+  beam: boolean;
+  /** a glare flare: at the light, or at a point of the panel */
+  glare?: true | { x: number; y: number };
+  /** figures that throw a long shadow away from the light */
+  shadow: string[];
+  /** figures a shadow falls across (someone between them and the light) */
+  shade: string[];
+  /** figures the light pours through: lit and see-through ("all" for everyone) */
+  through: string[];
+};
 
 export type PanelSpec = {
   shot: Shot;
@@ -49,6 +116,14 @@ export type PanelSpec = {
   focus?: string | { x: number; y: number };
   /** the second of the shot the still is taken at */
   at?: number;
+  /** a close-up of hands or an object, framed so no face is in it */
+  insert?: Insert;
+  /** things set down in the picture */
+  dressing: Dressing[];
+  /** vehicles placed in the scene */
+  vehicles: Vehicle[];
+  /** light aimed across the panel */
+  light?: Light;
   letters: LetterSpec[];
   src: number;
 };
@@ -65,8 +140,10 @@ export type RowSpec = {
 };
 
 export type PageSpec = {
-  /** 1-based; odd pages are right-hand pages in a left-to-right book */
+  /** 1-based; odd pages are right-hand pages in a left-to-right book. A spread is numbered by its left-hand page. */
   number: number;
+  /** a double-page spread: one sheet across a left-hand page and the right-hand page facing it, the gutter down its middle */
+  spread: boolean;
   rows: RowSpec[];
   src: number;
 };

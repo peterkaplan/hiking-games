@@ -435,6 +435,9 @@ type Sleeve = {
   ease: number;
 };
 
+/** An outdoor coat (the `coat` flag), the same over every costume. */
+export const COAT = "#a39a86";
+
 export const sleeveOf = (look: Look): Sleeve => {
   switch (look.outfit) {
     case "gown":
@@ -447,6 +450,15 @@ export const sleeveOf = (look: Look): Sleeve => {
         : { kind: "long", fill: look.cloth, hand: "#1c1a26", cuff: look.trim, ease: 1.3 };
     case "uniform":
       return { kind: "long", fill: look.cloth, hand: "#fbfbff", cuff: look.trim, ease: 1.2 };
+    case "work":
+      // a driver's white cotton gloves
+      return { kind: "long", fill: look.extras.includes("coat") ? COAT : look.cloth, hand: "#fbfbff", cuff: look.clothShade, ease: 1.24 };
+    case "mart":
+      return { kind: "long", fill: look.extras.includes("coat") ? COAT : "#ffffff", hand: look.skin, cuff: "#ffffff", ease: 1.14 };
+    case "cardigan":
+      return { kind: "long", fill: look.extras.includes("coat") ? COAT : look.cloth, hand: look.skin, cuff: look.clothShade, ease: 1.2 };
+    case "robe":
+      return { kind: "bell", fill: look.cloth, hand: look.skin, cuff: look.trim, ease: 1.45 };
     case "suit":
       return { kind: "long", fill: look.cloth, hand: look.skin, cuff: "#ffffff", ease: 1.24 };
     case "scrubs":
@@ -1523,7 +1535,10 @@ export const costumeFor = (look: Look, sk: Skeleton, sway: number, lift: [number
     case "dress":
       return dressCostume(look, sk, sway, lift);
     case "uniform":
+    case "work":
       return uniformCostume(look, sk);
+    case "robe":
+      return dressCostume(look, sk, sway, lift);
     case "coat":
       return coatCostume(look, sk, sway, lift);
     case "suit":

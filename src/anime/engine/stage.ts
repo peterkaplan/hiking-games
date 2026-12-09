@@ -480,7 +480,12 @@ type Point = { x: number; y: number };
 /** Where something held in the leading hand is: beyond the fist when the arm hangs, standing out of it otherwise. */
 const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Point & { grip: Point; angle?: number; grips?: Point[] } => {
   const sk: Skeleton = skeleton({ ...p, turn: 1 }, build, { turn: p.turn, back: p.away, modelled });
-  const arm = sk.right;
+  // an umbrella goes in the other hand when the leading hand has something else
+  const busy = (p.subject.moves ?? []).some((m) => {
+    const thing = m.verb.split("-").at(-1) ?? "";
+    return thing !== "umbrella" && thing in PROPS;
+  });
+  const arm = kind === "umbrella" && busy ? sk.left : sk.right;
   const facing = (p.turn < 0 ? -1 : 1) * (p.squash ?? 1);
   const c = Math.cos(sk.lean);
   const s = Math.sin(sk.lean);
@@ -492,7 +497,7 @@ const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Po
     return { x: a.hand.x + Math.cos(f) * k, y: a.hand.y + Math.sin(f) * k };
   };
   const grip = at(arm.hand.x, arm.hand.y);
-  if (kind === "bag" || kind === "cap") {
+  if (kind === "bag" || kind === "cap" || kind === "umbrella") {
     // it hangs from the fist by its handles, or by the peak
     const h = palm(arm, 0.5);
     return { ...at(h.x, h.y), grip, angle: 0 };

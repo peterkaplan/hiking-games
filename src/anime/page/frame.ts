@@ -19,6 +19,8 @@ export type Figure = {
   hands: { x: number; y: number; r: number }[];
   /** where the feet are on the floor */
   feet: number;
+  /** the middle of the hips, in world pixels: what a chair goes under */
+  hips: { x: number; y: number };
   /** -1 faces screen-left, 1 screen-right, 0 the lens */
   facing: number;
   /** a dark shoulder in the corner, not someone the panel is about */
@@ -105,7 +107,15 @@ const KEEP: Record<Framing, number> = { ECU: 0.9, CU: 2.0, MS: 4.2, WS: 15.6 };
  * its size in page pixels, how much of its top is lost to the trim, and the
  * area its balloons and boxes will want.
  */
-export type Room = { w: number; h: number; top: number; text: number; widest: number };
+export type Room = {
+  w: number;
+  h: number;
+  top: number;
+  text: number;
+  widest: number;
+  /** a band down the panel, as fractions of its width, that no face may sit in: the gutter of a spread */
+  gutter?: { x0: number; x1: number };
+};
 
 /** The drawn head sits a little above the rig's head point and is 1.27 times its radius. */
 const FACE_DY = -0.05;
@@ -133,6 +143,7 @@ const figureOf = (staged: Staged, cast: CastOf = ANYONE): Figure => {
     return { ...p, r: 0.75 * u };
   });
   const feet = staged.y + (who.build.floorY + sk.drop) * u;
+  const hips = sk.flat ? world(sk.flat.hips.x, sk.flat.hips.y) : world(0, who.build.hipY);
   const xs = [x - 2.6 * u, x + 2.6 * u, ...hands.map((h) => h.x)];
   if (sk.flat) {
     for (const leg of sk.flat.legs) {
@@ -147,6 +158,7 @@ const figureOf = (staged: Staged, cast: CastOf = ANYONE): Figure => {
     body: { x0: Math.min(...xs), y0: y + 1.2 * u, x1: Math.max(...xs), y1: Math.max(y + 2 * u, feet + 0.8 * u) },
     hands,
     feet,
+    hips,
     facing: staged.away && !staged.subject.flags.includes("look-back") ? -facing : facing,
     fg: staged.subject.flags.includes("fg"),
   };
@@ -286,8 +298,8 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
   const shot = stillOf(source);
   const t = settleTime(shot, spec.at ?? momentOf(shot));
   const base = keyed(stageAt(shot, t).filter((s) => !s.hidden));
-  // two people whose hands meet (one holds the other's face) stay at arm's length
-  const touching = base.some((s) => s.gesture === "cradle");
+  // two people whose hands meet (one holds the other's face, or grabs the other's collar) stay at arm's length
+  const touching = base.length > 1 && base.some((s) => s.gesture === "cradle" || s.gesture === "collar" || s.gesture === "grab" || s.subject.pose === "collar");
   const k = touching ? 1 : spreadFor(base.map((s) => figureOf(s, castOf)), aspect, shot.framing);
   const staged = spread(base, k);
   const figures = staged.map((s) => figureOf(s, castOf));
@@ -330,6 +342,11 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
     const u = Math.max(...cast.map((f) => f.staged.u));
     view = fitBox(box, aspect, lone, 1.1 * u);
   }
+  const insert = insertView(spec, figures, props, aspect);
+  if (insert) {
+    // an insert stays on the hands even below the painted set: a lap is close enough that the floor runs on
+    return { shot, t, staged, figures, view: insert, props };
+  }
   if (room && cast.length > 0 && spec.zoom === undefined && spec.focus === undefined) {
     if (room.top > 0) {
       view = clearTrim(view, cast, shot.framing, room);
@@ -340,8 +357,152 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
   }
   view = override(view, spec, figures);
   view = guardHeads(view, figures, shot.framing);
+  if (room?.gutter) {
+    view = clearGutter(view, cast, room.gutter);
+  }
   view = keepInWorld(view);
   return { shot, t, staged, figures, view, props };
+};
+
+/**
+ * An insert: a close-up of hands and what they hold (or of the chest, where a
+ * name badge or a patch is), with no face in it. The view is fitted to the
+ * hands; a face that would come into it is not taken in, as a close-up's is,
+ * but put out: the top edge goes under the chin, or the frame slides off the
+ * face sideways, whichever moves it less.
+ */
+const insertView = (spec: PanelSpec, figures: Figure[], props: PropAt[], aspect: number): View | null => {
+  const ins = spec.insert;
+  if (!ins) {
+    return null;
+  }
+  const cast = figures.filter((f) => !f.fg);
+  const named = ins.who ?? (typeof spec.focus === "string" ? spec.focus : undefined);
+  const who = cast.find((f) => f.id === named) ?? cast[0];
+  if (!who) {
+    return null;
+  }
+  const u = who.staged.u;
+  const box = { x0: Number.POSITIVE_INFINITY, y0: Number.POSITIVE_INFINITY, x1: Number.NEGATIVE_INFINITY, y1: Number.NEGATIVE_INFINITY };
+  const take = (x: number, y: number, r: number) => {
+    box.x0 = Math.min(box.x0, x - r);
+    box.x1 = Math.max(box.x1, x + r);
+    box.y0 = Math.min(box.y0, y - r);
+    box.y1 = Math.max(box.y1, y + r);
+  };
+  if (ins.on === "chest") {
+    // the breast of the jacket on the side the figure faces (its left breast, turned a little to us), where a badge or a patch is sewn
+    const side = who.facing === 0 ? 1 : who.facing;
+    take(who.face.x + side * u * 0.55, who.face.y + u * 3.3, u * 1.05);
+  } else {
+    const held = props.filter((p) => p.holder.subject.id === who.id);
+    for (const p of held) {
+      const e = PROP_EXTENT[p.kind] ?? { r: 1, dy: 0 };
+      take(p.x, p.y + e.dy * p.u, e.r * p.u);
+    }
+    const near = (h: { x: number; y: number }) => held.length === 0 || held.some((p) => Math.hypot(p.x - h.x, p.y - h.y) < u * 4.5);
+    const hands = who.hands.filter(near);
+    const [a, b] = who.hands;
+    // two hands far apart (one on the wheel, one hanging) frame the one that is doing something
+    const both = a && b && Math.hypot(a.x - b.x, a.y - b.y) < u * 7;
+    const lead = [...who.hands].sort((p, q) => p.y - q.y)[0];
+    for (const h of held.length > 0 || both ? hands : lead ? [lead] : []) {
+      take(h.x, h.y, h.r * 1.2);
+    }
+  }
+  if (!Number.isFinite(box.x0)) {
+    return null;
+  }
+  const pad = u * 0.9;
+  let v = fitBox({ x0: box.x0 - pad, y0: box.y0 - pad, x1: box.x1 + pad, y1: box.y1 + pad }, aspect, 0, 0);
+  // centre the hands: an insert has no lead room and no headroom
+  v = { ...v, y: (box.y0 + box.y1) / 2 - v.h / 2 };
+  const zoom = spec.zoom ?? 1;
+  if (zoom !== 1) {
+    const cx = v.x + v.w / 2;
+    const cy = v.y + v.h / 2;
+    v = { x: cx - v.w / zoom / 2, y: cy - v.h / zoom / 2, w: v.w / zoom, h: v.h / zoom };
+  }
+  for (const f of cast) {
+    const r = f.face.r * 1.12;
+    const { x, y } = f.face;
+    const inView = x + r > v.x && x - r < v.x + v.w && y + r > v.y && y - r < v.y + v.h;
+    if (!inView) {
+      continue;
+    }
+    const down = y + r - v.y;
+    const left = x + r - v.x;
+    const right = v.x + v.w - (x - r);
+    const move = Math.min(down, left, right);
+    if (move === down) {
+      v = { ...v, y: v.y + down };
+    } else if (move === left) {
+      v = { ...v, x: v.x + left };
+    } else {
+      v = { ...v, x: v.x - right };
+    }
+  }
+  return v;
+};
+
+/** How far a spread's frame may come in to open a gap between two faces wide enough for the gutter. */
+const GUTTER_ZOOM = 1.35;
+
+/**
+ * A spread's gutter runs down the middle of the picture; nobody's face may
+ * sit in it. Two faces put the gutter between them, one on each page, the
+ * frame coming in a little if they stand too close; otherwise the view
+ * slides so the gutter falls in the gap nearest it.
+ */
+
+const clearGutter = (view: View, cast: Figure[], gutter: { x0: number; x1: number }): View => {
+  const faces = cast.map((f) => ({ x0: (f.face.x - f.face.r * 1.15 - view.x) / view.w, x1: (f.face.x + f.face.r * 1.15 - view.x) / view.w })).sort((a, b) => a.x0 - b.x0);
+  const hit = faces.some((f) => f.x1 > gutter.x0 && f.x0 < gutter.x1);
+  if (!hit) {
+    return view;
+  }
+  const need = gutter.x1 - gutter.x0;
+  const middle = (gutter.x0 + gutter.x1) / 2;
+  // faces either side of the spine is a spread's own picture: the widest gap between two faces goes to the gutter,
+  // the frame coming in a little if that gap is too narrow for it
+  let inner: { a: number; b: number } | null = null;
+  let reached: number | null = null;
+  // the faces themselves, without the hair's margin: two people this close are nose to nose across the spine
+  const bare = cast.map((f) => ({ x0: (f.face.x - f.face.r - view.x) / view.w, x1: (f.face.x + f.face.r - view.x) / view.w })).sort((a, b) => a.x0 - b.x0);
+  for (const f of bare) {
+    if (reached !== null && (inner === null || f.x0 - reached > inner.b - inner.a)) {
+      inner = { a: reached, b: f.x0 };
+    }
+    reached = reached === null ? f.x1 : Math.max(reached, f.x1);
+  }
+  if (inner && inner.b > inner.a) {
+    const zoom = Math.max(1, (need * 1.1) / (inner.b - inner.a));
+    if (zoom <= GUTTER_ZOOM) {
+      const centre = view.x + ((inner.a + inner.b) / 2) * view.w;
+      const w = view.w / zoom;
+      const h = view.h / zoom;
+      return { x: centre - middle * w, y: view.y + (view.h - h) * 0.25, w, h };
+    }
+  }
+  let best: number | null = null;
+  let edge = -0.5;
+  for (const [i, f] of [...faces, { x0: 1.5, x1: 1.5 }].entries()) {
+    const gap = f.x0 - edge;
+    if (gap >= need * 1.1) {
+      // put the gutter as near the middle of this gap as it can go
+      const centre = Math.max(edge + need / 2, Math.min(f.x0 - need / 2, middle));
+      const shift = (edge + f.x0) / 2;
+      const want = i === 0 || i === faces.length ? centre : shift;
+      if (best === null || Math.abs(want - middle) < Math.abs(best - middle)) {
+        best = want;
+      }
+    }
+    edge = Math.max(edge, f.x1);
+  }
+  if (best === null) {
+    return view;
+  }
+  return { ...view, x: view.x + (best - middle) * view.w };
 };
 
 /**

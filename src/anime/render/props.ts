@@ -463,7 +463,90 @@ const tea = (ctx: Ctx2D, _prop: PropAt, time: number) => {
   }
 };
 
-const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper, page, letter, folded, cap, bag, onigiri, tea };
+/**
+ * A furled umbrella hanging from the fist by its crook: the crook above the hand, then the shaft, the canopy rolled
+ * tight round it with its strap, and the tip just off the floor.
+ */
+const umbrella = (ctx: Ctx2D, prop: PropAt, _time: number, k = 1, grip: [number, number] = [0, -0.5]) => {
+  const [gx, gy] = grip;
+  const out = prop.holder.turn < 0 ? -1 : 1;
+  const fist = gy + 0.3 * k;
+  const length = 6.1;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = INK;
+  // the crook, out of the top of the fist and over toward the front
+  ctx.lineWidth = 0.13;
+  ctx.beginPath();
+  ctx.moveTo(gx, gy - 0.1 * k);
+  ctx.lineTo(gx, gy - 0.42);
+  ctx.arc(gx + out * 0.2, gy - 0.42, 0.2, Math.PI, 0, out < 0);
+  ctx.lineTo(gx + out * 0.4, gy - 0.3);
+  ctx.stroke();
+  ctx.strokeStyle = "#7a5a3c";
+  ctx.lineWidth = 0.07;
+  ctx.stroke();
+  // the shaft below the fist
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.07;
+  ctx.beginPath();
+  ctx.moveTo(gx, fist);
+  ctx.lineTo(gx, fist + 0.9);
+  ctx.stroke();
+  // the rolled canopy: a long spindle, widest near its top
+  const top = fist + 0.75;
+  const tip = gy + length - 0.3;
+  const wide = 0.27;
+  const at = (t: number) => wide * Math.sin(Math.PI * Math.min(1, t * 2.4) * 0.5) * (1 - t * 0.82);
+  const spindle = () => {
+    ctx.beginPath();
+    ctx.moveTo(gx, top);
+    for (let i = 0; i <= 20; i += 1) {
+      const t = i / 20;
+      ctx.lineTo(gx + at(t), top + (tip - top) * t);
+    }
+    for (let i = 20; i >= 0; i -= 1) {
+      const t = i / 20;
+      ctx.lineTo(gx - at(t), top + (tip - top) * t);
+    }
+    ctx.closePath();
+  };
+  spindle();
+  ctx.fillStyle = "#3c4150";
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // the light down one side, and the folds wound round it
+  ctx.fillStyle = "#8c92a4";
+  ctx.fillRect(gx - out * 0.2 - 0.04, top, 0.08, tip - top);
+  ctx.strokeStyle = "#141418";
+  ctx.lineWidth = 0.03;
+  for (let i = 0; i < 4; i += 1) {
+    const y0 = top + 0.4 + i * 0.95;
+    ctx.beginPath();
+    ctx.moveTo(gx - 0.3, y0);
+    ctx.quadraticCurveTo(gx, y0 + 0.35, gx + 0.3, y0 + 0.75);
+    ctx.stroke();
+  }
+  ctx.restore();
+  spindle();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.04;
+  ctx.stroke();
+  // the strap round it
+  const sy = top + 1.5;
+  ctx.fillStyle = "#24262e";
+  ctx.fillRect(gx - at(1.5 / (tip - top)) - 0.02, sy, at(1.5 / (tip - top)) * 2 + 0.04, 0.16);
+  ctx.strokeRect(gx - at(1.5 / (tip - top)) - 0.02, sy, at(1.5 / (tip - top)) * 2 + 0.04, 0.16);
+  // the tip
+  ctx.lineWidth = 0.06;
+  ctx.beginPath();
+  ctx.moveTo(gx, tip);
+  ctx.lineTo(gx, gy + length);
+  ctx.stroke();
+};
+
+const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper, page, letter, folded, cap, bag, onigiri, tea, umbrella };
 
 /** The skin of the hand holding a thing: a thumb laid over it is drawn in it. */
 export type HandSkin = { skin: string; shade: string; line: string };
@@ -522,7 +605,8 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
   if (!draw || prop.shown <= 0) {
     return;
   }
-  const size = prop.u * (prop.u < 80 ? 1.35 : 1) * prop.shown;
+  // (not one that reaches the floor)
+  const size = prop.u * (prop.u < 80 && prop.kind !== "umbrella" ? 1.35 : 1) * prop.shown;
   ctx.save();
   ctx.translate(prop.x + (prop.buzz > 0 ? Math.sin(time * 90) * prop.u * 0.05 * prop.buzz : 0), prop.y);
   ctx.rotate(prop.angle);
@@ -536,9 +620,10 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
   };
   // a head radius, in the prop's units
   const k = prop.u / size;
-  if ((prop.kind === "bag" || prop.kind === "cap") && prop.grip) {
+  const hung = { bag, cap, umbrella }[prop.kind as "bag"];
+  if (hung && prop.grip) {
     // hung from the fist: drawn from where the fist is, so the handles go up into it
-    (prop.kind === "bag" ? bag : cap)(ctx, prop, time, k, local(prop.grip));
+    hung(ctx, prop, time, k, local(prop.grip));
   } else {
     draw(ctx, prop, time);
   }

@@ -520,36 +520,64 @@ const mangaFigurePass = (ctx: Ctx2D) => {
  * a gradient sheet does. Nights are lifted out of the solid black, or every
  * night set prints as a black page.
  */
+const plateCover = (l: number) => {
+  const t = Math.min(1, Math.max(0, (236 - l) / 206));
+  const cover = t ** 1.2;
+  if (cover > 0.86) {
+    return 1;
+  }
+  return cover < 0.05 ? 0 : cover;
+};
+
 const mangaPlatePass = (ctx: Ctx2D, mood: Mood) => {
   const { width, height } = ctx.canvas;
   const img = ctx.getImageData(0, 0, width, height);
   const d = img.data;
+  const n = width * height;
   const pitch = pitchFor(width);
   const k = (Math.PI * 2) / (pitch * Math.SQRT2);
   const sharp = pitch / 1.6;
   const night = mood === "night" || mood === "deep";
-  let p = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    if ((d[i + 3] ?? 0) > 0) {
-      let l = (d[i] ?? 0) * 0.299 + (d[i + 1] ?? 0) * 0.587 + (d[i + 2] ?? 0) * 0.114;
-      if (night) {
-        l = 30 + l * 0.9;
-      }
-      const t = Math.min(1, Math.max(0, (236 - l) / 206));
-      let cover = t ** 1.2;
-      if (cover > 0.86) {
-        cover = 1;
-      } else if (cover < 0.05) {
-        cover = 0;
-      }
-      const x = p % width;
-      const y = (p - x) / width;
-      const v = 255 * (1 - dotInk(cover, dotScreen(x, y, k), sharp));
-      d[i] = v;
-      d[i + 1] = v;
-      d[i + 2] = v;
+  const lum = new Uint8Array(n);
+  for (let p = 0; p < n; p += 1) {
+    const i = p * 4;
+    const l = (d[i] ?? 0) * 0.299 + (d[i + 1] ?? 0) * 0.587 + (d[i + 2] ?? 0) * 0.114;
+    // nights are lifted out of the solid black, or every night set prints as a black page
+    const lifted = night ? 30 + l * 0.9 : l;
+    lum[p] = (d[i + 3] ?? 0) === 0 ? 255 : Math.min(255, Math.round(lifted));
+  }
+  // a pen line thinner than the screen is inked as a line, not broken into a row of dots: a dark
+  // line is darker than its closing (the picture with thin dark marks taken out), a light line
+  // on black lighter than its opening
+  const reach = Math.max(1, Math.round(pitch / 3));
+  const { hi, lo: core } = minMax(lum, width, height, reach);
+  const { lo: under } = minMax(hi, width, height, reach);
+  const { hi: over } = minMax(core, width, height, reach);
+  for (let p = 0; p < n; p += 1) {
+    const i = p * 4;
+    if ((d[i + 3] ?? 0) === 0) {
+      continue;
     }
-    p += 1;
+    const l = lum[p] ?? 255;
+    const x = p % width;
+    const y = (p - x) / width;
+    const dot = dotScreen(x, y, k);
+    const ground = under[p] ?? 255;
+    const sky = over[p] ?? 0;
+    let ink: number;
+    if (ground - l > 60 && (core[p] ?? 255) < 150) {
+      const part = Math.min(1, (1.7 * (ground - l - 24)) / Math.max(ground, 1));
+      ink = part + (1 - part) * dotInk(plateCover(ground), dot, sharp);
+    } else if (l - sky > 60 && (hi[p] ?? 0) > 150) {
+      const part = Math.min(1, (1.7 * (l - sky - 24)) / Math.max(255 - sky, 1));
+      ink = (1 - part) * dotInk(plateCover(sky), dot, sharp);
+    } else {
+      ink = dotInk(plateCover(l), dot, sharp);
+    }
+    const v = 255 * (1 - ink);
+    d[i] = v;
+    d[i + 1] = v;
+    d[i + 2] = v;
   }
   ctx.putImageData(img, 0, 0);
 };

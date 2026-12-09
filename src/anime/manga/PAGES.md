@@ -16,13 +16,17 @@ node scripts/manga-reader.cjs                          # out/manga/site/: phone 
 
 Named scripts live in `src/anime/manga/books.ts` (`truck-test`, and
 `figure-sheet`, the model sheet of every body pose); a path to a text file works
-too. Pages go to `out/manga/<id>/pages/pNN.jpg` (names to `name/`). Problems
-are printed as `warn:` lines: a line that found no room, a word not understood.
+too. Pages go to `out/manga/<id>/pages/pNN.jpg` (names to `name/`); a
+double-page spread also goes whole to `sNN-MM.jpg`. Problems are printed as
+`warn:` lines: a line set smaller or moved, a word not understood. A phone
+thread or window that found no room anywhere is an `error:` naming the page
+and panel, and the script exits 1.
 
 ## Markup
 
 ```
 === PAGE                                   a new page (the number is counted)
+=== SPREAD                                 a double-page spread: one sheet two pages wide, on an even (left-hand) page
 --- 40%                                    a new row, 40% of the live area high
 --- 35% /                                  its column gutters lean like / (or \)
 --- 30% bottom\                            the gutter under it slants like \ (or bottom/)
@@ -42,6 +46,10 @@ left. Panel words go after the last `|` of the shot line:
 | `zoom=1.4` / `zoom=0.8` | closer / wider than the framing chooses |
 | `focus=mina` / `focus=0.3,0.4` | centre on a figure, or a point of the world |
 | `at=1.2` | the still's moment, in seconds into the shot (default: the end of its last line) |
+| `insert` | a close-up of the hands and what they hold, with no face in it: the frame never pulls back to a head |
+| `insert=chest`, `insert=kyoko:chest` | the same, on the breast of the jacket, where a name badge or a patch is |
+| `can@0.5,0.7`, `clock=02:14@0.8,0.2` ... | a thing set in the scene (see below) |
+| `light=r beam glare shadow=goro` ... | aimed light (see below) |
 
 The framing word (`ECU CU MS WS`) promises how much of each figure shows; the
 view is cropped to the panel's shape with heads clear of the frame, room left
@@ -51,6 +59,54 @@ trim. A panel is a still: a chain (`shock>cry`) shows its last stage.
 Effects that only the page knows: `focus` or `speedlines` (focus lines),
 `speed` (speed lines), `beta` or `flash` (beta flash), `gloomlines`,
 `sparkle`. They take the place of the set, except sparkle.
+
+**A double-page spread** is `=== SPREAD` in place of `=== PAGE`, on an even
+page; it counts as two pages. Its rows and panels are laid out across both
+pages, and a panel that crosses the spine is one picture with the gutter
+through it: the frame puts the gutter between two faces (one on each page,
+coming in a little if they stand close), and no word crosses it. The reader
+shows a spread whole on a wide screen or a phone held sideways, and pans it
+half by half on a phone held upright before the page turns.
+
+## Things in the scene: objects, vehicles, light
+
+**Objects** are panel words, `kind@x,y`: the foot of the thing (the middle of
+a wall thing) at a fraction of the panel, or `kind@name` beside a figure where
+that thing goes (a chair under them, a cat at their feet, a shoebox behind
+them). `=value` sets what it shows, `*1.5` scales it, `:front` / `:back`
+puts it in front of or behind the figures. They are drawn in the page's own
+line and tone.
+
+| kind | value | notes |
+|---|---|---|
+| `can` | | a beer can; in front by default, so it stands on a counter |
+| `cat` | `=r` faces right | one ear and a torn stub |
+| `calendar` | `=2019` the year | a wall calendar with crossed-off days |
+| `shoebox` | `=open` lid off, papers in it | |
+| `papers` | `=120` how many | folded sheets scattered over the floor; `papers=160@goro` all round him |
+| `chair` | `=r` faces right | a dentist's chair, its lamp over it |
+| `clock` | `=02:14` | a wall clock with its hands set |
+| `dashclock` (`dash`, `digital`) | `=03:00` | a seven-segment clock, as on a dashboard |
+
+**A vehicle** is a subject of the shot, written like a figure:
+`> crossing | WS goro(tired, right, @c) + truck(dark, far, @l)`. Words:
+`lights` or `dark`; `near` (just behind the figures), `mid` (the middle of the
+road) or `far` (fifty metres down the street); `low` (in a close framing its
+grille and headlights go low in the frame, behind whoever stands before it);
+where: a mark `@l @c @r` as a figure's, `@0.8` a fraction across the panel, or
+`@mina` square behind her. The truck is a box truck seen head on, drawn in the
+set's own lens. Lit headlights are a light: they glare, and pour at the figures.
+
+**Aimed light**, as panel words:
+
+| word | what it does |
+|---|---|
+| `light=l` (`r t b`), `light=far`, `light=0.6,0.3` | where it comes from: off a side, from far behind the scene toward the lens, or a point of the panel. Lit headlights are the light when there is no `light=` |
+| `beam` | the light's cone: the rest of the panel sinks a tone, the cone lifts toward paper, with rays |
+| `glare` (`glare=0.9,0.4`) | a white burst where the light is: on each lit headlight, at the edge a light comes in by, or at a point |
+| `shadow=goro` (`shadow` alone: everyone) | a long shadow thrown across the floor, away from the light |
+| `shade=goro` | a shadow falling across them: over the eyes in a close-up, head and shoulders further out |
+| `through=goro` (`through`: everyone) | the light pours through them: washed toward paper, outlined, the rays going on through |
 
 ## Bodies: poses, holds and views
 
@@ -70,10 +126,10 @@ figure-sheet` prints every one of them for two of the cast.
 | a deep bow from the waist | `deep-bow`, with `cap` for the cap in hand | seen side on |
 | a run: lean, stride, arms pumping | move `run` | a still holds the drive: front knee high, back leg pushing off |
 | a walk | move `walk` | a still holds the contact: heel ahead, toe behind |
-| a hand pressed to a swollen cheek | expression `ache` + `cheek` | the swelling and its throb marks are drawn |
+| a hand pressed to a swollen cheek | expression `ache` + `cheek` | the hand cups the jaw; the swelling and its throb marks show above it |
 | eating a rice ball | `eat` + `onigiri` | |
 | a cup in both hands | `cup` + `tea` | |
-| one face held in another's hands | `cradle` on the holder, `a(…, cradle) + b(…)` | the holder steps to arm's length; their hands meet round the other's jaw |
+| one face held in another's hands | `cradle` on the holder, `a(…, cradle) + b(…)` | the holder steps to arm's length; their hands meet round the other's jaw. With both in `profile` the near hand lies along the near cheek and the far one is behind the face |
 | looking back over the shoulder | `look-back` | the body from behind, the face turned to us |
 | eyes screwed shut, shading them | expression `squint` + `shade` | |
 | head bowed, eyes closed | expression `bowed` | |
@@ -82,21 +138,58 @@ figure-sheet` prints every one of them for two of the cast.
 | a folded paper held up to be read | `hold` + `folded` | |
 | hands in the pockets | `pockets` | |
 | carrying a shopping bag | `bag` (with any gesture or none; `walk` to carry it walking) | |
+| a furled umbrella hanging from the hand | `umbrella` | in the other hand when the leading one holds something (`phone`) |
+| the cap off, held | `nocap` + `cap` | the driver's work cap by its peak |
 
 Views: `front` (square on), `left`/`right` (turned a little, the default),
 `three-quarter` (turned well round), `profile` (side on), move `away` (from
 behind), `look-back` (the near shoulder cuts across the jaw), and a lens
 `low` (looking up: feet large, head small) or `high` (looking down). A pose
 that only reads side on (a bow, a run, the wheel) turns the figure toward
-profile by itself; `front` keeps it as placed. The head is always the
-drawn three-quarter face, so in `profile` and `look-back` the body turns
-further than the face does.
+profile by itself; `front` keeps it as placed.
+
+The head turns with the view: on a page it is built in the round
+(`src/anime/render/turnhead.ts`) and drawn from wherever the lens is, from
+square on through three-quarter to a true profile (nose, lips, chin and jaw
+in line, one eye seen from the side, the ear where it belongs) and round to
+the back of the head, which is hair alone. Every expression is drawn in
+every view. The head follows the body unless told otherwise: `front` and
+`profile` set it square on or side on whatever the body does; in
+`look-back` the body is seen from behind and the face is turned back to the
+lens; `chin-up` and `chin-down` tip the head alone. Two figures in `profile`
+facing each other in one shot stand a little apart, so their faces do not
+meet; with `near`/`far` or `fg` one is seen past the other.
 
 Words are kept off hands and off what they hold, as off faces.
 
-Every outfit with modelled clothes (`school`, `blouse`, `plain`) is drawn
-modelled on a page. A posed figure in any other outfit is drawn in plain
-everyday clothes until its costume is modelled (`src/anime/render/body3d/outfit.ts`).
+Every outfit with modelled clothes (`school`, `blouse`, `plain`, `suit`,
+`work`, `mart`, `cardigan`, `robe`) is drawn modelled on a page. A posed
+figure in any other outfit is drawn in plain everyday clothes until its
+costume is modelled (`src/anime/render/body3d/outfit.ts`).
+
+## The one-shot's cast
+
+Looks for "Look Both Ways" (`src/anime/render/looks.ts`, `CAST`). Each reads
+apart from the others in black and white by its outline: cap, ponytail,
+flat cap, side parting and umbrella, long hair in light.
+
+| look | who | drawn as |
+|---|---|---|
+| `driver` | Hamada Tetsuo, 42, night truck driver | short black hair under a grey-blue work cap, stubble, tired eyes; navy zip work jacket with a white HAMADA patch, lighter work trousers, white cotton gloves |
+| `clerk` | Tanabe Kyoko, 34, night clerk | black hair tied back in a low tail, a short fringe swept clear of the brows; white shirt under the green Hello Mart vest with its orange stripe, a TANABE badge and the shop's name |
+| `oldman` | "One Beer" | silver hair thinning under a flat cap, an old man's face; buttoned cardigan over a shirt, grey trousers |
+| `salaryman` | a salaryman | chestnut hair with a side parting; grey suit, white shirt, red tie; give him `phone` and `umbrella` |
+| `goddess` | the goddess | long pale hair parted in the middle, a white robe to the floor with a gold sash, and a radiance behind her: the paper left white round her and fine rays |
+
+Flags that change dress, on any of them:
+
+| flag | does |
+|---|---|
+| `coat` | a knee-length outdoor coat over the costume (not over the goddess's robe) |
+| `nocap` | the driver bareheaded; add `cap` to have it in his hand |
+| `vest` | the Hello Mart vest over the costume, with a TRAINEE badge (the driver's first shift) |
+
+The young Kyoko of the flashbacks is `officelady`.
 
 ## Lettering
 
@@ -119,6 +212,21 @@ to right, then down, first speaker first), off every face, near and above the
 speaker, on open set before a body; a balloon may sit over a gutter. If a
 line cannot be placed it is left out with a warning: shorten it, give the
 panel more room, or place it by hand.
+
+Reading order wins over sides: in a two-shot where the figure on the right
+speaks first, the balloons take places across the top in the order they are
+said and their tails cross. `(stay)` on a line keeps it by its speaker;
+`(cross)` puts it in that order even when the speakers do not cross.
+
+`SFX (big, over): PIN-PON` letters the sound over the balloon before it in the
+panel, across about half of its words, so it can't quite be read.
+
+A phone thread or window (`SYSTEM:`) is never left out. It is held up where
+the phone or paper is, over the hand holding it but never over a face (so a
+text can sit in the close-up of whoever reads it); failing that it is set
+smaller; then moved anywhere open in the panel; then put on a sub-panel of its
+own, framed in a corner. If none of that fits, the page fails with an
+`error:` naming the page and panel.
 
 ## A worked example: two pages of a one-shot
 
@@ -155,7 +263,12 @@ spread, so its splash is the first thing seen after the turn.
 ## Planning 32 pages
 
 Write the name first (`--mode=name`): it shows each page's side, panel
-numbers, and a red box on the last panel of every right-hand page.
+numbers, and a red box on the last panel of every right-hand page. Its
+mannequins take the real pose (seated, on a kerb or the floor, kneeling,
+bowing, at the wheel, with the seat, kerb or wheel roughed in), so a head is
+framed where the finished page frames it; inserts, objects, trucks and light
+are roughed in and noted over each panel. A spread is drawn as one sheet with
+the gutter marked.
 
 - 32 pages = page 1 alone, 15 spreads, page 32 alone on the left.
 - 5 to 7 panels a page on average; 1 to 3 for a page that must land.

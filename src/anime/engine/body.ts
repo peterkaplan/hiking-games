@@ -397,7 +397,8 @@ export const REACH: Record<string, Reacher> = {
     if (side > 0) {
       return null;
     }
-    return { hand: x.face(FACE.nearCheek[0] - 0.12, FACE.nearCheek[1] - 0.72, 0.95), pole: [-0.15, -1, 0.45], grip: "flat", aim: -1.3 };
+    // cupping the jaw under the swollen cheek, so the swelling shows above the fingers
+    return { hand: x.face(FACE.nearCheek[0] - 0.02, FACE.nearCheek[1] - 0.98, 0.95), pole: [-0.15, -1, 0.45], grip: "flat", aim: -1.25 };
   },
   // the lead hand at the mouth, holding something to it
   eat: (x, side) => {
@@ -430,7 +431,8 @@ export const REACH: Record<string, Reacher> = {
   // both hands pushed into the front pockets
   pockets: (x, side) => {
     const b = x.b;
-    return { hand: x.pelvis([side * b.hipW * 0.85, -(b.hipY - 0.05), 0.62]), pole: [side * 1, 0.1, -0.9], grip: "none" };
+    // the wrists go in at the top of the thighs, in front; the elbows bow out and back, which is what reads
+    return { hand: x.pelvis([side * b.hipW * 0.8, -(b.hipY - 0.3), 0.8]), pole: [side * 1.5, 0.3, -0.7], grip: "none" };
   },
   // a flat hand over the brow against a glare
   shade: (x, side) => {
@@ -447,10 +449,20 @@ export const REACH: Record<string, Reacher> = {
     // the hands round the other's jaw: the near one under the cheek turned to the lens, its forearm
     // below the chin; the lead one at the far cheek, along the line of the face, its fingers up it
     const o = x.other;
-    if (side < 0) {
-      return { hand: x.face(o.x + 0.05, o.y - 1.2, 1.25), pole: [-0.4, -1, 0.1], grip: "cradle", aim: -1.05 };
+    if (Math.abs(x.view.yaw) > 1.2) {
+      // seen side on, face to face: the near hand flat along the near cheek and jaw, the far one round the far
+      // cheek behind the face; the two forearms run side by side toward the face and never cross
+      if (side < 0) {
+        return { hand: x.face(o.x - 0.55, o.y - 1.3, 0.95), pole: [-0.2, -1, 0.5], grip: "cradle", aim: -1.2 };
+      }
+      return { hand: x.face(o.x - 0.6, o.y - 1.2, -0.9), pole: [0.2, -1, -0.5], grip: "cup", aim: -1.3 };
     }
-    return { hand: x.face(o.x - 0.82, o.y - 0.95, 0.45), pole: [0.6, -1, -0.3], grip: "cup", aim: -1.5 };
+    // from the front the near hand takes the nearer cheek and the lead hand the far one, so the forearms open
+    // out from the chest like a V instead of crossing
+    if (side < 0) {
+      return { hand: x.face(o.x - 0.75, o.y - 1.2, 1.1), pole: [-0.5, -1, 0.1], grip: "cradle", aim: -1.15 };
+    }
+    return { hand: x.face(o.x + 0.8, o.y - 1.05, 0.3), pole: [0.6, -1, -0.3], grip: "cup", aim: -1.6 };
   },
   // both hands on the wheel, at ten to two
   wheel: (x, side) => {
@@ -663,8 +675,9 @@ export const solveBody = (o: BodyInput): Body => {
       }
     }
   }
-  if (o.posture === "seat") {
-    // the wheel stands out from the dash in front of the chest, its face tipped up toward the driver
+  if (o.posture === "seat" && o.gesture === "wheel") {
+    // driving: the wheel stands out from the dash in front of the chest, its face tipped up toward the driver
+    // (sat on a bench or a chair there is no wheel)
     const tipBack = 0.95;
     const normal = norm([0, Math.sin(tipBack), -Math.cos(tipBack)]);
     const up = norm([0, Math.cos(tipBack), Math.sin(tipBack)]);

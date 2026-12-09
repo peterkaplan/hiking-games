@@ -34,6 +34,9 @@ export type Body3dOpts = {
   shift?: [number, number];
 };
 
+/** Which way a label at a point faces, out of the torso. */
+const labelNormal = (g: Garments, p: V3): V3 => (g.labels ?? []).find((l) => l.at === p)?.normal ?? [0, 0, 1];
+
 /** How far round its hand point a drawn hand may reach, in head radii. */
 const HAND_REACH = 1.4;
 
@@ -48,7 +51,42 @@ const kept = new Map<string, Kept>();
 const KEEP = 48;
 
 const keyOf = (look: Look) =>
-  [styleNow(), look.outfit, look.male, look.cloth, look.clothShade, look.trim, look.skin, look.skinShade, look.skinLine].join("|");
+  [styleNow(), look.outfit, look.male, look.cloth, look.clothShade, look.trim, look.skin, look.skinShade, look.skinLine, look.extras.join(",")].join("|");
+
+/**
+ * The words on the clothes (a name patch, a badge), each printed on a card where its patch is, squeezed as the patch
+ * turns from the lens and left out once it is turned too far to read.
+ */
+const labelCards = (g: Garments, turn: number, place: (p: V3) => { at: V3; facing: number; k?: number }): { card: Card; geo: BufferGeometry }[] => {
+  // the body is drawn facing right and mirrored for a figure facing left: its words are mirrored back
+  const flip = turn < 0 ? -1 : 1;
+  const out: { card: Card; geo: BufferGeometry }[] = [];
+  for (const l of g.labels ?? []) {
+    const { at, facing, k = 1 } = place(l.at);
+    if (facing < 0.55) {
+      continue;
+    }
+    const x = at[0] * k;
+    const y = -at[1] * k;
+    const paint = (c: CanvasRenderingContext2D) => {
+      c.save();
+      c.translate(x, y);
+      c.scale((l.h / 100) * facing * flip, l.h / 100);
+      c.font = "bold 100px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      const wide = c.measureText(l.text).width;
+      c.scale(Math.min(1, (l.w / (l.h / 100)) / Math.max(1, wide)), 1);
+      c.fillStyle = l.color;
+      c.fillText(l.text, 0, 0);
+      c.restore();
+    };
+    const w = 1 / k;
+    const card: Card = { paint, x, y, z: at[2] + 0.12, reach: Math.max(l.w, l.h), ...(k === 1 ? {} : { at: [x * w, -y * w] as [number, number], scale: w }) };
+    out.push({ card, geo: cardGeometry(card) });
+  }
+  return out;
+};
 
 /** Outfits modelled beyond MODELLED in this render (the page renderer adds every garmented outfit). */
 const alsoModelled = new Set<Look["outfit"]>();
@@ -393,6 +431,17 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     parts.push({ geo: wheel, matrix: toLens, late: false });
   }
   const persp = view.persp;
+  if (!(view.back || arms)) {
+    for (const { card, geo } of labelCards(g, o.turn, (p) => {
+      const q = skin(p);
+      const at = toView(q, [0, 0, 0], view);
+      const n = norm(sub(toView(skin(add(p, mul(labelNormal(g, p), 0.1))), [0, 0, 0], view), at));
+      return { at, facing: n[2], k: perspAt(at[2], view) };
+    })) {
+      fresh.push(geo);
+      parts.push({ geo, matrix: new Matrix4(), late: false, card });
+    }
+  }
   for (const hand of o.hands) {
     const arm = hand.side < 0 ? left : right;
     const at = toView(arm.hand, [0, 0, 0], view);
@@ -468,6 +517,12 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     { geo: armL, matrix: root, late: arms || left.late },
     { geo: armR, matrix: root, late: arms || right.late }
   );
+  if (!(o.back || arms)) {
+    for (const { card, geo } of labelCards(g, o.turn, (p) => ({ at: yawed(p, pose.yaw), facing: yawed(labelNormal(g, p), pose.yaw)[2] }))) {
+      fresh.push(geo);
+      parts.push({ geo, matrix: root, late: false, card });
+    }
+  }
   // each drawn hand on a card at its hand point, just in front of the sleeve's mouth
   for (const hand of o.hands) {
     const arm = hand.side < 0 ? left : right;

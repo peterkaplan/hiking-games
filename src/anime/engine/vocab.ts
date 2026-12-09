@@ -301,6 +301,7 @@ export const PROPS: Record<string, string> = {
   bag: "a shopping bag hanging from the hand by its handles",
   onigiri: "a rice ball in its strip of seaweed",
   tea: "a cup of tea, steam rising off it",
+  umbrella: "a furled umbrella hanging from the hand by its crook (the other hand when this one holds something)",
 };
 
 /**
@@ -372,6 +373,13 @@ export const SUBJECT_FLAGS = [
   "high",
   // the body seen from behind, the face turned back over the shoulder to the lens
   "look-back",
+  // the head alone tipped back or bowed, whatever the face is doing
+  "chin-up",
+  "chin-down",
+  // dress (render/looks.ts): an outdoor coat over any costume; the driver bareheaded; the driver in a Hello Mart vest
+  "coat",
+  "nocap",
+  "vest",
 ];
 
 export const LOCATIONS: Record<string, string> = {
@@ -452,6 +460,7 @@ export const FX: Record<string, string> = {
   mirror: "seen in a gilt mirror: how she learns whose face she has",
   godrays: "sunlight breaks through the glass behind her",
   nosign: "Hello Mart's STAFF WANTED sign is gone from the window, in every set that shows it",
+  orders: "Hamada's flat: the floor strewn with unfolded orders",
   end: "to-be-continued end card",
 };
 
@@ -492,4 +501,10 @@ export const LOOKS = [
   "janitor",
   "surgeon",
   "bride",
+  // Look Both Ways: a night truck driver, a night-shift convenience store clerk, the regular, a salaryman, a goddess
+  "driver",
+  "clerk",
+  "oldman",
+  "salaryman",
+  "goddess",
 ];

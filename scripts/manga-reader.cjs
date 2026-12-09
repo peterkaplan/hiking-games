@@ -9,6 +9,10 @@
  * Run scripts/manga.cjs for each series and scripts/manga-pages.cjs for each
  * book first. Titles, blurbs, chapter names and the cover panel of each series
  * are below; a book brings its own title in out/manga/<id>/book.json.
+ *
+ * A double-page spread (sNN-MM.jpg beside its two halves) is shown whole on a
+ * wide screen or a phone turned sideways, and on a phone held upright it is
+ * panned across, half by half, before the page turns.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -37,6 +41,8 @@ const SERIES = [
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const jpgs = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".jpg")).sort() : []);
+const PAGE_RE = /^p\d+\.jpg$/;
+const SPREAD_RE = /^s(\d+)-\d+\.jpg$/;
 
 /** Every printed book: its pages, and its name if one was drawn, copied into the site. */
 const books = () => {
@@ -47,7 +53,7 @@ const books = () => {
       continue;
     }
     const book = JSON.parse(fs.readFileSync(file, "utf8"));
-    const entry = { id, title: book.title || id, pages: [], name: [] };
+    const entry = { id, title: book.title || id, pages: [], name: [], spreads: { pages: {}, name: {} } };
     for (const mode of ["pages", "name"]) {
       const from = path.join(SRC, id, mode);
       const files = jpgs(from);
@@ -59,7 +65,14 @@ const books = () => {
       for (const f of files) {
         fs.copyFileSync(path.join(from, f), path.join(to, f));
       }
-      entry[mode] = files.map((f) => `${id}/${mode}/${f}`);
+      entry[mode] = files.filter((f) => PAGE_RE.test(f)).map((f) => `${id}/${mode}/${f}`);
+      // a spread drawn whole, by the number of its left-hand page
+      for (const f of files) {
+        const m = SPREAD_RE.exec(f);
+        if (m) {
+          entry.spreads[mode][Number(m[1])] = `${id}/${mode}/${f}`;
+        }
+      }
     }
     if (entry.pages.length > 0 || entry.name.length > 0) {
       out.push(entry);
