@@ -128,7 +128,7 @@ SFX: DONG
 TAMSIN [blurting; mortified | Obviously n— I don't know WHO! I was staring at your FACE!]: —I don't know WHO! I was staring at your FACE!
 
 ## DOWN
-> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, idle>hips@1.6, hop@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c) | punch-in@1.2
+> courtyard | WS crowd(smirk>happy@0.2) + jasper(panic>blush@0.3, idle>hips@1.6, stagger@0.3, @l) + tamsin(blush>panic@0.2, muffle, cower@0.3, @c) | punch-in@1.2
 CROWD [cooing; teasing]: AWWWW! @2.72~036767665544334000000006779999iiiiiihggggedc2000000469
 
 > courtyard | MS jasper(blush>panic@2.2, hips@0>point@0.25, lunge@0.25, tremble) | shake@0.25
@@ -156,7 +156,7 @@ TAMSIN [flat; unimpressed]: Oh, HIM? Obviously NOT.
 
 > courtyard | | punch-in@0.35 | 1.1
 SND: quiet
-SFX: ...
+SFX: . . .
 
 ## CLIFFHANGER
 > courtyard | MS jasper(out>shock@0.15>smirk@0.6, beg@0>hips@0.35, loom@1.3) | punch-in@1.3

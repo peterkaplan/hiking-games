@@ -588,8 +588,8 @@ const sfxSpot = (places: Placement[]): Spot => {
   return best;
 };
 
-/** A silence lettered as dots: at a sound word's size they are specks. */
-const DOTS = /^[.…]+$/;
+/** A silence lettered as dots (". . ."): at a sound word's size they are specks. */
+const DOTS = /^[.… ]+$/;
 
 const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placement[]) => {
   const grow = easeOutBack(clamp(age / 0.25));
@@ -599,13 +599,17 @@ const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placem
   // the belfry seen alone: the word sits between the bell and the clock, on neither
   const empty: Spot = shot.location === "courtyard" ? [W / 2, 1215, 620] : [W / 2, open, 800];
   const [x, y, width] = places.length > 0 ? sfxSpot(places) : empty;
-  ctx.translate(x + noise(age * 30, 5) * 10, y + noise(age * 30, 9) * 10);
+  const dots = DOTS.test(line.text);
+  // ink dots vanish on the dark bell: over the empty belfry they sit on the lit wall under its ledge
+  const drop = dots && places.length === 0 ? 290 : 0;
+  ctx.translate(x + noise(age * 30, 5) * 10, y + drop + noise(age * 30, 9) * 10);
   ctx.rotate(0.09);
   ctx.scale(0.5 + 0.5 * grow, 0.5 + 0.5 * grow);
   // ink letters with a paper edge, as sound words sit on a manga page; the word cuts out, it does not fade
   const size = width < 800 ? 100 : 130;
-  drawLetters(ctx, line.text, DOTS.test(line.text) ? size * 3 : size, width, [
-    { dx: 0, dy: 0, stroke: PAPER, width: 30 },
+  // a fat paper edge turns round dots into eyes: dots get a hairline one
+  drawLetters(ctx, line.text, dots ? size * 2.2 : size, width, [
+    { dx: 0, dy: 0, stroke: PAPER, width: dots ? 7 : 30 },
     { dx: 0, dy: 0, fill: INK },
   ]);
   ctx.restore();
