@@ -29,7 +29,7 @@ Isekai has been the biggest genre for ten years, and its readers know the first 
 - **Wound.** In his first week he read the bottom half of an order, a schoolboy's wish, and drove anyway. He has not unfolded one since; all 1,040 are in a shoebox in his flat. His wife left in his third year. He has never said his own wish aloud, and he has not mended anything that broke since then.
 - **Voice.** Few words, formal, sentences that stop early. He states things and never asks. "It's due Friday." "No bag." His first question in the book ("What's good about it?", p. 15) is where he starts to change. His last one ("Does it hurt?", p. 22) is the answer he did not give on page 4.
 - **Details.** White driving gloves. A grey work jacket with HAMADA on a sewn patch. Salmon onigiri and hot green tea at Hello Mart at 02:14 every night, no bag, eaten in the cab. He chews on the left because a molar on the right cracked three years ago and he has never had it seen to; when she notices, he touches his jaw and says nothing. After every send he gets down and bows to the empty road with his eyes closed. He lives in a one-room flat by the depot, and the only thing on the walls is a calendar still on 2019.
-- **Belief.** At the start: "They asked to go. I'm just the ride." At the end: "Somebody could have answered. Now somebody does." He bows to a customer with his eyes open.
+- **Belief.** At the start: "They asked to go. I'm just the ride." At the end: "Somebody could have answered. Now somebody does." On p. 22 he asks her "Does it hurt?", waits for the answer, and bows to her with his eyes open, the bow he gave the empty road on p. 3 with his eyes shut.
 
 ### Tanabe Kyoko, 34: the target
 
@@ -46,7 +46,7 @@ Isekai has been the biggest genre for ten years, and its readers know the first 
 
 She runs rebirth like a logistics firm: cheerful, counts her quota, and puts sparkles in every text. She believes she grants wishes, which makes her kind in her own eyes, but she has never read past a wish either. She is seen once, as a radiant blur in her white waiting room ("Welcome, Chosen One!", p. 3). Otherwise she appears only in three texts (pp. 3, 9, 30). She does not change. She sets the rules, applies the pressure and gives the verdict.
 
-Everyone else is a non-speaking extra: the man sent on p. 2, One Beer, the cat, a customer staring at his phone, and a dentist's receptionist who slides a card across the desk.
+Everyone else is a non-speaking extra: the man sent on p. 2, One Beer, the cat, and a dentist's receptionist who slides a card across the desk.
 
 ## World rules
 
