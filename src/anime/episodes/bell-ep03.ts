@@ -47,7 +47,7 @@
  *   opening thought it landed beside him); the wordless wide of the drop is
  *   cut and she drops the page out of her own close-up; his slip ends "I
  *   wasn't going to TELL you!", which a page in plain sight does not contradict.
- * - His slip is "—How to break OUR curse! I hid it from YOU!" and
+ * - His slip is "—How to break OUR curse! I wasn't going to TELL you!" and
  *   his plea "—DON'T answer! I LIKE being stuck with YOU!": "stuck" was the one
  *   word every round of readers could not decode.
  * - Felix is cut: every reader asked who he was. She demands the page with an
@@ -73,8 +73,8 @@
  *
  * Beats:
  * HOOK        Tamsin catches Jasper clutching an old page: "What's THAT?" His
- *             "A shopping LIST—" breaks on the DONG: "—How to make the bell
- *             STOP! I hid it from YOU!"
+ *             "Just my HOMEWORK—" breaks on the DONG: "—How to break OUR
+ *             curse! I wasn't going to TELL you!"
  * DOWN        THEREFORE his friends coo, THEREFORE he bolts with the page, BUT
  *             she hauls him back by the collar: "Oh no you DON'T."
  * TWIST       THEREFORE he turns his back on her and hugs it ("NOPE!"), BUT
@@ -135,14 +135,15 @@
  * DON'T.", "NOPE!" and "Not that I CARE what you say—" (episode two), and
  * "Jasper.", "Why are you SMILING?" and "Watch me turn him DOWN." (episode
  * one, cut from the end of its take). Seven are new, 267 credits by `voice.cjs cost`:
- * "What's THAT?", "A shopping LIST—", "—How to make the bell STOP! I hid it
- * from YOU!", "Allow me.", the page, "—DON'T answer! Stay stuck with ME!" and "My
+ * "What's THAT?", "Just my HOMEWORK—" (was "A shopping LIST—", which the
+ * producer found no lie anyone would tell), "—How to break OUR curse! I wasn't
+ * going to TELL you!", "Allow me.", the page, "—DON'T answer! Stay stuck with ME!" and "My
  * answer is NO—". To keep to the credits the new lines carry no run-up
  * (`| words as sent`), and the small ones a single tag.
  *
  * The rule as it is used here (the whole of it is in src/anime/STORY.md):
  * a lie said by one of the two to the other breaks, and only they hear the
- * DONG. "A shopping LIST—", "Not that I CARE" and "My answer is NO—" break.
+ * DONG. "Just my HOMEWORK—", "Not that I CARE" and "My answer is NO—" break.
  * The questions, "Allow me.", "Jasper.", the page read aloud and her boast to
  * the crowd are not lies to him and pass. A binding ends when the one
  * confessed to answers the confession with the truth, a plain yes or no, face
@@ -217,9 +218,9 @@ TAMSIN (thought) [flat; disgusted]: The boy I HATE confessed to me as a DARE. @3
 TAG: Tamsin
 TAMSIN [suspicious]: What's THAT? @1.31~0i874000009999974300200000
 
-> courtyard | CU jasper(smirk>shock@0.8, clutch, page, tremble@0.8)
+> courtyard | CU jasper(smirk>shock@1.05, clutch, page, tremble@1.05)
 TAG: Jasper
-JASPER [breezy]: A shopping LIST— @0.91~0633995c0554230000
+JASPER [breezy]: Just my HOMEWORK— @1.15~058f03009697f0gge020000
 
 > courtyard | | toll, shake | 0.8
 SND: bell
