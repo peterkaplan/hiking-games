@@ -122,7 +122,8 @@ surface that says where we are, its words readable on a page 540 px wide:
 **Gram, the sword** (`src/anime/render/sword.ts`), as an insert, lies along
 the panel's diagonal, point to the top right, big enough to hold a full page.
 `object=sword-broken` alone is framed close on what is left of it (the break,
-the wing guard, the grip coming unwound); `sword` and `sword-legendary` are
+the wing guard, the grip coming unwound; `sword-broken:whole` frames the whole
+of it instead); `sword` and `sword-legendary` are
 framed on the whole sword. With `repair` in the panel's effects, the insert is
 framed on the whole sword whatever its state, the flash is centred on the
 break, and light pours along the blade from it: over `sword-broken` the

@@ -33,6 +33,12 @@ const SUBJECT_RE = /^(\w+)\s*(?:\(([^)]*)\))?$/;
 const THOUGHT_RE = /th|inner|v\.?o/i;
 const SUBJECT_SPLIT_RE = /[+,](?![^(]*\))/;
 const LIST_SPLIT_RE = /[,\s]+/;
+/** An object insert's words, as the manga page reads them: `object=sword-broken`, `on=junk`, `view=low`, `time=night` */
+const OBJECT_RE = /^object=([a-z]+(?:-[a-z]+)*)((?::[a-z]+)*)$/;
+const SURFACE_RE = /^on=(road|zebra|counter|table|floor|bed|junk|ground)$/;
+const VIEW_RE = /^view=(top|low)$/;
+const TIME_RE = /^time=(night|day|dawn)$/;
+const isObjectWord = (w: string) => OBJECT_RE.test(w) || SURFACE_RE.test(w) || VIEW_RE.test(w) || TIME_RE.test(w);
 
 /** Seconds a viewer needs to read a caption at short-drama pace. */
 export const readTime = (text: string) =>
@@ -194,7 +200,34 @@ const parseShotHeader = (
   return shot;
 };
 
+/** `object=sword-broken on=junk time=night`: the shot becomes an object insert. */
+const readObject = (words: string[], shot: Shot) => {
+  const obj = shot.object ?? { kind: "phone", states: [], view: "top" };
+  for (const w of words) {
+    const o = OBJECT_RE.exec(w);
+    if (o) {
+      obj.kind = o[1] ?? "phone";
+      obj.states = (o[2] ?? "").split(":").filter(Boolean);
+    }
+    obj.on = SURFACE_RE.exec(w)?.[1] ?? obj.on;
+    const view = VIEW_RE.exec(w)?.[1];
+    if (view === "top" || view === "low") {
+      obj.view = view;
+    }
+    const time = TIME_RE.exec(w)?.[1];
+    if (time === "night" || time === "day" || time === "dawn") {
+      obj.time = time;
+    }
+  }
+  shot.object = obj;
+};
+
 const readShotPart = (part: string, shot: Shot, ctx: Ctx) => {
+  const all = part.split(/\s+/).filter(Boolean);
+  if (all.length > 0 && all.every(isObjectWord)) {
+    readObject(all, shot);
+    return;
+  }
   const first = part.split(/\s+/)[0] ?? "";
   const upper = first.toUpperCase() as Framing;
   const isFraming = FRAMINGS.includes(upper);
@@ -265,6 +298,9 @@ const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
   }
   const speakerId = special ? null : resolveSpeaker(speaker, ctx.cast);
   const line: Line = { kind, speaker, speakerId, text, start: 0, end: 0, src };
+  if (kind === "system" && paren.trim().toLowerCase() === "status") {
+    line.form = "status";
+  }
   if (m[3]) {
     line.direction = m[3].trim();
   }

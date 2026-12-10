@@ -121,6 +121,33 @@ const drawPropMark = (ctx: Ctx2D, prop: PropAt) => {
   ctx.fillText(prop.kind.toUpperCase(), prop.x, prop.y - h / 2 - 10);
 };
 
+/** An object insert: the thing as a box filling the frame (a sword lies along the diagonal), named, with its surface. */
+const drawObjectMark = (ctx: Ctx2D, shot: Shot) => {
+  const obj = shot.object;
+  if (!obj) {
+    return;
+  }
+  const sword = obj.kind.startsWith("sword");
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(sword ? Math.atan2(W, H) : 0.2);
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = RED;
+  ctx.lineWidth = 6;
+  const w = sword ? 150 : 520;
+  const h = sword ? 1700 : 820;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeRect(-w / 2, -h / 2, w, h);
+  ctx.restore();
+  ctx.fillStyle = RED;
+  ctx.font = `800 44px ${SANS}`;
+  ctx.textAlign = "center";
+  const name = [obj.kind, ...obj.states].join(":").toUpperCase();
+  ctx.fillText(`OBJECT ${name}`, W / 2, H * 0.72);
+  ctx.font = `700 34px ${SANS}`;
+  ctx.fillText(`on ${obj.on ?? "the set's surface"}${obj.time ? `, ${obj.time}` : ""}`, W / 2, H * 0.72 + 50);
+};
+
 /** Where a figure travels during the shot: a red arrow from where it starts to where it ends, as a storyboard draws it. */
 const drawTravel = (ctx: Ctx2D, shot: Shot) => {
   const from = stageAt(shot, 0);
@@ -517,6 +544,9 @@ export const drawWire = (
   }
   for (const prop of propsAt(shot, localT, staged, (id) => buildOf(episode, id))) {
     drawPropMark(ctx, prop);
+  }
+  if (shot.object) {
+    drawObjectMark(ctx, shot);
   }
   // the frame edge, so camera moves read on a still
   ctx.strokeStyle = RED;

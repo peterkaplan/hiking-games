@@ -1005,7 +1005,8 @@ const swordFrame = (ctx: Ctx2D, u: number, close: boolean) => {
 /** Its outline in the sword's units at scale `sc`: firm enough for a full page. */
 const swordLine = (u: number, sc: number) => Math.max(2.6, u * 0.0032) / sc;
 
-const isClose = (look: Look) => look.obj.kind === "sword-broken" && !look.mend;
+/** `sword-broken` alone is framed close on the break; `:whole` (or the repair) frames the whole sword. */
+const isClose = (look: Look) => look.obj.kind === "sword-broken" && !look.mend && !look.obj.states.includes("whole");
 
 /** Gram lying along the panel's diagonal, point to the top right (sword.ts). */
 const sword = (ctx: Ctx2D, look: Look, u: number): Drawn => {
@@ -1198,6 +1199,23 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
     ctx.restore();
   }
   return notes;
+};
+
+/**
+ * Where a sword insert's break, point and pommel fall, in the panel's page px,
+ * framed whole (as under the repair): for the video's repair, which pours its
+ * light from the break to the point.
+ */
+export const swordPoints = (obj: ObjectShot, w: number, h: number) => {
+  const { u, cx, cy, squash } = placeOf(obj, w, h);
+  const turn = Math.atan2(w, h * squash);
+  const sc = u / GRAM_LENGTH;
+  const at = (y: number) => {
+    const yy = (y - (GRAM.tip + GRAM.end) / 2) * sc;
+    // rotate (0, yy) by turn, squash, then move to the centre
+    return { x: cx - Math.sin(turn) * yy, y: cy + Math.cos(turn) * yy * squash };
+  };
+  return { snap: at(GRAM.snap), tip: at(GRAM.tip), pommel: at(GRAM.end), u };
 };
 
 /** Where an object insert's object is, as a circle in the panel's page px, for keeping balloons off it. */

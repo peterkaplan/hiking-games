@@ -473,7 +473,12 @@ export const LOCATIONS: Record<string, string> = {
 
 /**
  * An effect that lands at a moment (`impact`, `shake`, `flash`, `snap-zoom`,
- * `punch-in`, `shut`, `toll`, `chime`) can be given its second: `impact@1.2`.
+ * `punch-in`, `shut`, `toll`, `chime`, `magic-circle`, `repair`, `slash`) can
+ * be given its second: `impact@1.2`.
+ *
+ * A shot can also be an object insert, written in a `|` part of its own as the
+ * manga page writes one: `object=sword-broken on=junk time=night` (`view=low`
+ * too); see PAGES.md for the kinds and surfaces.
  */
 export const FX: Record<string, string> = {
   "zoom-in": "slow push in",
@@ -504,11 +509,11 @@ export const FX: Record<string, string> = {
   speed: "manga page: parallel speed lines on white along the way the figure moves",
   beta: "manga page: beta flash, a white burst with sharp rays on solid black",
   gloomlines: "manga page: gloom lines hanging from the top of the panel",
-  "magic-circle": "manga page: a glowing ring of runes on the floor under the lead figure (the middle of the panel if nobody is in it), light rising from its rim",
-  "magic-circle-air": "manga page: a glowing ring of runes standing in the air behind the lead figure's face",
-  repair: "manga page: the [Repair] flash: rays blazing out of the thing in the lead's hand (or the hand, or the middle), a dark tone round it, a ring of light and sparkles over it",
-  slash: "manga page: a sword's white crescent across the panel with trails and sparks",
-  "red-sky": "manga page: the sky above the horizon of an outdoor set turned blood red (a dark tone in print), torn bands of cloud across it",
+  "magic-circle": "a glowing ring of runes on the floor under the figures (the middle of the floor if nobody is there), light rising from its rim; on video it turns, a pillar of light stands on it, and `magic-circle@seconds` lights it then with the figures fading in inside the pillar",
+  "magic-circle-air": "a glowing ring of runes standing in the air behind the lead figure's face, turning on video",
+  repair: "the [Repair] flash: rays blazing out of the thing in the lead's hand (or the hand, or the middle), a ring of light and sparkles over it; on video it strikes 0.35s in or at `repair@seconds`, and 1.15s later a sword-broken in the hand, or an object insert's sword, is sword-legendary",
+  slash: "a sword's white crescent across the frame with trails and sparks; on video it sweeps across at `slash@seconds` (0.1s in without one) and is gone half a second later",
+  "red-sky": "the sky above the horizon of an outdoor set turned blood red (a dark tone in print), torn bands of cloud across it",
   nowagon: "the `forest-road` set without its wagon",
   impact: "impact frame on the cut",
   flash: "white flash on the cut",

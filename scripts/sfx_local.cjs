@@ -38,6 +38,8 @@ const RECIPES = {
   creak: [1.3, `sin(2*PI*(260*t+70*t*t))*(0.5+0.5*sin(2*PI*43*t))*sin(PI*t/1.3)`, "bandpass=f=700:w=600"],
   // a body pushed: a rush of air and a soft hit
   // one small bright bell note: the academy bell catching a lie
+  // a game's status window popping up: two quick bright notes, the second a fifth up
+  ding: [0.9, `(0.6*sin(2*PI*1319*t)*lt(t\\,0.09)+(0.55*sin(2*PI*1976*t)+0.2*sin(2*PI*3951*t))*gte(t\\,0.07))*exp(-5.5*max(t-0.07\\,0))`, "highpass=f=600"],
   chime: [1.5, `(0.55*sin(2*PI*1568*t)+0.3*sin(2*PI*2349*t)+0.18*sin(2*PI*3136*t)+0.1*sin(2*PI*4186*t))*exp(-3.8*t)`, "highpass=f=500"],
   shove: [0.5, `${NOISE}*sin(PI*min(t/0.3\\,1))*exp(-6*max(t-0.3\\,0))*0.7+0.8*sin(2*PI*85*t)*exp(-16*max(t-0.22\\,0))*gt(t\\,0.22)`, "lowpass=f=1600"],
   // something heavy and glass coming down

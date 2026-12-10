@@ -1,4 +1,5 @@
 import { BANNER, CONTENT_TOP, H, type Placement, SAFE, W } from "../engine/layout";
+import { FEMALE, headOf, MALE } from "../engine/rig";
 import type { Episode, Line, Shot } from "../engine/types";
 import { clamp, easeOutBack, easeOutCubic, easeOutExpo, hash, noise } from "../engine/util";
 import { LOOK_TABLE } from "./looks";
@@ -325,6 +326,8 @@ const drawTag = (ctx: Ctx2D, episode: Episode, line: Line, age: number, places: 
   ctx.restore();
 };
 
+const STATUS_ROWS = /\s*\/\s*/;
+
 /** The game's own window: an otome menu, not a terminal. */
 const PHONE = /phone|new text|from:|\b\d{1,2}:\d{2} [AP]M/i;
 const CLOCK = /life left|^\d{2}:\d{2}:\d{2}/i;
@@ -353,7 +356,126 @@ const plaqueFor = (rows: string[]) => {
   return "Status";
 };
 
+/**
+ * A game's status window, as the manga page prints `SYSTEM (status):` (page/letter.ts):
+ * a hard shadow, the paper body in a double rule, a black title bar with a
+ * diamond and the first row in white capitals, a dotted hairline under each
+ * row, heavy brackets on the corners. It pops in: a quick scale up past full
+ * size and back, a flash of white across it (the DING), then its rows.
+ */
+const drawStatus = (ctx: Ctx2D, line: Line, age: number, bottom: number, faces: { y: number; u: number }[]) => {
+  const [title = "STATUS", ...rows] = line.text.split(STATUS_ROWS).filter(Boolean);
+  const size = 50;
+  const bar = size * 1.7;
+  const lh = size * 1.34;
+  const pad = 30;
+  ctx.save();
+  ctx.font = `700 ${size}px ${FONT_COMIC}`;
+  const widest = Math.max(ctx.measureText(title.toUpperCase()).width + size * 1.8, ...rows.map((r) => ctx.measureText(r).width + pad * 2));
+  const bw = Math.min(W - SAFE.left - SAFE.right - 40, Math.max(560, widest + pad * 2));
+  const bh = bar + pad * 1.4 + rows.length * lh;
+  const x = CX - bw / 2;
+  // low in the frame, but never over a face: below it if there is room, else above it
+  let y = bottom - bh - 30;
+  for (const face of faces) {
+    const top = face.y - face.u * 1.4;
+    const foot = face.y + face.u * 1.5;
+    if (y < foot && y + bh > top) {
+      const below = foot + 20;
+      y = below + bh < CAPTION_BOTTOM ? below : Math.max(CONTENT_TOP + 20, top - bh - 30);
+    }
+  }
+  // the pop: up from 0.4 past full size and settling, in a quarter of a second
+  const pop = age < 0.16 ? 0.4 + 0.72 * easeOutCubic(age / 0.16) : 1.12 - 0.12 * easeOutCubic((age - 0.16) / 0.12);
+  ctx.translate(CX, y + bh / 2);
+  ctx.scale(pop, pop);
+  ctx.translate(-CX, -(y + bh / 2));
+  ctx.globalAlpha = clamp(age / 0.06);
+  ctx.fillStyle = INK;
+  ctx.fillRect(x + 12, y + 12, bw, bh);
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(x, y, bw, bh);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(x, y, bw, bh);
+  ctx.lineWidth = 2.4;
+  ctx.strokeRect(x + 8, y + bar + 8, bw - 16, bh - bar - 16);
+  ctx.fillStyle = INK;
+  ctx.fillRect(x, y, bw, bar);
+  const cy = y + bar / 2;
+  ctx.fillStyle = PAPER;
+  ctx.beginPath();
+  ctx.moveTo(x + size * 0.7, cy - size * 0.4);
+  ctx.lineTo(x + size * 1.1, cy);
+  ctx.lineTo(x + size * 0.7, cy + size * 0.4);
+  ctx.lineTo(x + size * 0.3, cy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.font = `700 ${size}px ${FONT_COMIC}`;
+  ctx.fillText(title.toUpperCase(), x + size * 1.4, cy + 2);
+  // the rows come up one after another once the window is open
+  for (const [i, row] of rows.entries()) {
+    const shown = clamp((age - 0.22 - i * 0.12) / 0.1);
+    if (shown <= 0) {
+      break;
+    }
+    const ry = y + bar + pad * 0.7 + lh * (i + 0.5);
+    ctx.globalAlpha = shown;
+    ctx.fillStyle = INK;
+    const fit = Math.min(1, (bw - pad * 2) / Math.max(1, ctx.measureText(row).width));
+    ctx.font = `700 ${size * fit}px ${FONT_COMIC}`;
+    ctx.fillText(row, x + pad + 6, ry + (1 - shown) * 12);
+    ctx.font = `700 ${size}px ${FONT_COMIC}`;
+    if (i < rows.length - 1) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(x + 18, ry + lh / 2);
+      ctx.lineTo(x + bw - 18, ry + lh / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // brackets on the corners
+  const b = 34;
+  ctx.lineWidth = 9;
+  ctx.lineCap = "square";
+  ctx.strokeStyle = INK;
+  for (const [cx, cyy, dx, dy] of [
+    [x - 10, y - 10, 1, 1],
+    [x + bw + 10, y - 10, -1, 1],
+    [x - 10, y + bh + 10, 1, -1],
+    [x + bw + 10, y + bh + 10, -1, -1],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cyy + dy * b);
+    ctx.lineTo(cx, cyy);
+    ctx.lineTo(cx + dx * b, cyy);
+    ctx.stroke();
+  }
+  // the DING: a white glint wiping across the window as it lands
+  const ding = (age - 0.14) / 0.22;
+  if (ding > 0 && ding < 1) {
+    ctx.beginPath();
+    ctx.rect(x, y, bw, bh);
+    ctx.clip();
+    const gx = x - 120 + (bw + 240) * ding;
+    const g = ctx.createLinearGradient(gx - 90, 0, gx + 90, 0);
+    g.addColorStop(0, "rgba(255,255,255,0)");
+    g.addColorStop(0.5, "rgba(255,255,255,0.85)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, bw, bh);
+  }
+  ctx.restore();
+};
+
 const drawSystem = (ctx: Ctx2D, line: Line, age: number, time: number, bottom: number) => {
+
   const rows = line.text.split(" / ");
   const isError = /^error/i.test(line.text);
   const gold = isError ? "#e2607a" : "#b58a48";
@@ -642,10 +764,16 @@ export const drawLines = (
       drawNarration(ctx, line, age, shot);
     } else if (line.kind === "tag") {
       drawTag(ctx, episode, line, age, places, infoBottom);
+    } else if (line.kind === "system" && shot.object && line.form !== "status") {
+      // on an object insert the words are written on the thing itself
     } else if (line.kind === "system" && isThread(line.text.split(" / "))) {
       // a text arrives on a phone, low in the frame where a hand would hold it
       // with no line spoken under it, the thread runs down to the edge of the caption area and leaves the faces clear
       drawPhone(ctx, line.text.split(" / "), age, infoBottom === INFO_BOTTOM ? CAPTION_BOTTOM : infoBottom + 70);
+    } else if (line.kind === "system" && line.form === "status") {
+      // where the heads really are: a kneeling or seated figure's is well below its mark
+      const faces = places.map((p) => ({ y: headOf(p, LOOK_TABLE[episode.cast[p.subject.id]?.look ?? ""]?.male ? MALE : FEMALE).y, u: p.u }));
+      drawStatus(ctx, line, age, infoBottom, faces);
     } else if (line.kind === "system") {
       drawSystem(ctx, line, age, time, infoBottom);
     } else if (line.kind === "big") {

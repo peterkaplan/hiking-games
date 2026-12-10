@@ -3,7 +3,7 @@
  * movement can be judged without rendering video. A storyboard shows one
  * frame a shot and cannot show a walk, a lunge or a hand-over.
  *
- *   npm run flip                        every shot in which a figure moves
+ *   npm run flip                        every shot in which a figure moves or a fantasy effect plays
  *   npm run flip -- --shots=20-25       those shots (numbered from 1)
  *   npm run flip -- --shots=all --frames=8 --mode=wire
  *   npm run flip -- --text=scratch.txt  a script from a file instead of an episode
@@ -46,7 +46,9 @@ const ch = Math.round(1920 * K);
 const LABEL = 150;
 window.pick = (want) => {
   if (want === "all") return ep.shots.map((s) => s.index);
-  if (want === "moving") return ep.shots.filter((s) => s.subjects.some((x) => isAnimated(x))).map((s) => s.index);
+  // ...or in which a fantasy effect plays (render/spell.ts)
+  const playing = (s) => ["magic-circle", "magic-circle-air", "repair", "slash"].some((f) => s.fx.includes(f));
+  if (want === "moving") return ep.shots.filter((s) => s.subjects.some((x) => isAnimated(x)) || playing(s)).map((s) => s.index);
   const out = [];
   for (const part of want.split(",")) {
     const [a, b = a] = part.split("-").map(Number);

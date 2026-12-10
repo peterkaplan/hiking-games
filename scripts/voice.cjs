@@ -520,6 +520,8 @@ const SOUNDS = {
   creak: { local: true, seconds: 1.3, peak: -10 },
   shove: { local: true, seconds: 0.5, peak: -7 },
   chime: { local: true, seconds: 1.5, peak: -8 },
+  // cued by itself under every `SYSTEM (status):` window as it pops in
+  ding: { local: true, seconds: 0.9, peak: -9 },
   caper: { text: "Light playful school comedy music, pizzicato strings, marimba and a skipping clarinet, bouncy and mischievous anime slice of life, instrumental", seconds: 16, level: -24, bed: true },
   crash: { local: true, seconds: 2, peak: -5 },
   rip: { local: true, seconds: 0.45, peak: -8 },
@@ -654,6 +656,13 @@ const cueSheet = (episode) => {
         process.stderr.write(`No sound called "${name}"\n`);
       } else {
         marks.push({ name, at: shot.start + line.start });
+      }
+    }
+    // a game's status window pops in with its DING, unless the script cues one there itself
+    for (const line of shot.lines.filter((l) => l.kind === "system" && l.form === "status")) {
+      const at = shot.start + line.start + 0.1;
+      if (!marks.some((m) => m.name === "ding" && Math.abs(m.at - at) < 0.3)) {
+        marks.push({ name: "ding", at });
       }
     }
   }

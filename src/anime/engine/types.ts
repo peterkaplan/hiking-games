@@ -39,6 +39,8 @@ export type Line = {
   /** length of the recorded voice for this line, if it has one */
   /** how the line is to be performed, from `NAME [direction]: words` */
   direction?: string;
+  /** `SYSTEM (status):` a game's status window, popped in with a DING, not the otome menu */
+  form?: "status";
   voice?: number;
   /** mouth track of the recording, one character per 1/20s: 0-9 open, a-i open and rounded */
   mouth?: string;
@@ -46,6 +48,19 @@ export type Line = {
   start: number;
   end: number;
   src: number;
+};
+
+/**
+ * An object insert, `object=sword-broken on=junk time=night`: the shot is one
+ * thing lying on a surface, framed big, drawn by the manga page's own code
+ * (page/object.ts). The names are checked against page/parse.ts's.
+ */
+export type ShotObject = {
+  kind: string;
+  states: string[];
+  on?: string;
+  view: "top" | "low";
+  time?: "night" | "day" | "dawn";
 };
 
 export type Shot = {
@@ -57,6 +72,8 @@ export type Shot = {
   fx: string[];
   /** the second an effect lands, for those given one: `impact@1.2` */
   fxAt?: Record<string, number>;
+  /** the shot is an object insert: one thing on a surface, framed big */
+  object?: ShotObject;
   start: number;
   duration: number;
   fixedDuration: boolean;

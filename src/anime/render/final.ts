@@ -26,6 +26,20 @@ import { drawProp } from "./props";
 import { turningHeads } from "./turnhead";
 import { drawStandingMan } from "./silhouette";
 import {
+  ageOf,
+  type CircleSpot,
+  drawCircleAir,
+  drawCircleBack,
+  drawCircleFront,
+  drawObjectShot,
+  drawRepairFlash,
+  drawSlash,
+  REPAIR_AT,
+  REPAIR_DONE,
+  summoned,
+} from "./spell";
+import { redSky } from "../page/magic";
+import {
   drawBokeh,
   drawFocusLines,
   drawFreeze,
@@ -144,6 +158,10 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetV
       sctx.translate(-view.fromX, -view.fromY);
     }
     drawBackground(sctx, shot, localT, alive ? time : shot.start);
+    if (shot.fx.includes("red-sky")) {
+      // the page's storm over the sky of an outdoor set, down to its horizon
+      redSky(sctx, -BLEED, W + BLEED, -BLEED, 930, `${shot.location}:${shot.index}`);
+    }
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!alive) {
       paintOver(sctx, w, h, `${shot.location}:${shot.index % 3}`);
@@ -870,6 +888,7 @@ export const drawCast = (
   lctx.setTransform(base);
   // someone standing behind the doors is seen only through the gap, and so is what they hold
   const gap = shot.location === "doors" ? doorGap(shot, localT) : null;
+  const mended = ageOf(shot, "repair", localT, REPAIR_AT) >= REPAIR_DONE;
   let behind = false;
   for (const prop of held) {
     const dark = prop.holder.subject.flags.includes("silhouette");
@@ -878,7 +897,9 @@ export const drawCast = (
     const at = prop.holder.x + peekOf(shot, prop.holder) + prop.u * 0.1;
     const look = lookFor(episode, prop.holder.subject.id);
     const hand = { skin: look.skin, shade: look.skinShade, line: look.skinLine };
-    drawProp(lctx, dark ? { ...prop, x: at, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : prop, time, hand);
+    // what the [Repair] has mended is drawn mended from the moment it comes whole
+    const kind = mended && prop.kind === "sword-broken" ? "sword-legendary" : prop.kind;
+    drawProp(lctx, dark ? { ...prop, kind, x: at, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : { ...prop, kind }, time, hand);
   }
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!cel) {
@@ -987,6 +1008,67 @@ const drawOverlays = (
   }
 };
 
+/** Under the figures' feet, as wide as they stand; the middle of the floor when nobody is there. */
+const circleSpot = (places: Placement[]): CircleSpot => {
+  const standing = places.filter((p) => !p.subject.flags.includes("fg"));
+  if (standing.length === 0) {
+    return { c: { x: W / 2, y: H * 0.74 }, R: 380 };
+  }
+  const xs = standing.map((p) => p.x);
+  const u = Math.max(...standing.map((p) => p.u));
+  const feet = Math.max(...standing.map((p) => p.y + p.u * 15));
+  const span = Math.max(...xs) - Math.min(...xs);
+  return { c: { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: feet }, R: Math.max(span / 2 + u * 5, u * 6) };
+};
+
+/** What the [Repair] is centred on: the thing in a hand, else the lead's chest, else the middle of the frame. */
+const repairSpot = (episode: Episode, shot: Shot, staged: Staged[], drawnT: number, places: Placement[]) => {
+  const held = propsAt(
+    shot,
+    drawnT,
+    staged,
+    (id) => (lookFor(episode, id).male ? MALE : FEMALE),
+    (id) => bodyMode() === "3d" && modelled(lookFor(episode, id))
+  );
+  const thing = held.find((p) => p.kind.startsWith("sword")) ?? held[0];
+  if (thing) {
+    return { x: thing.x, y: thing.y };
+  }
+  const lead = focusOf(places);
+  return lead ? { x: lead.x, y: lead.y + lead.u * 4 } : { x: W / 2, y: H / 2 };
+};
+
+let castCanvas: HTMLCanvasElement | null = null;
+
+/** The cast drawn apart and laid in at `being` (0 to 1): a white shape in the light that becomes the figures. */
+const drawSummoned = (ctx: Ctx2D, episode: Episode, shot: Shot, staged: Staged[], localT: number, time: number, drawnT: number, being: number) => {
+  castCanvas = castCanvas ?? document.createElement("canvas");
+  const layer = castCanvas;
+  if (layer.width !== ctx.canvas.width || layer.height !== ctx.canvas.height) {
+    layer.width = ctx.canvas.width;
+    layer.height = ctx.canvas.height;
+  }
+  const lctx = layer.getContext("2d");
+  if (!lctx) {
+    return;
+  }
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.clearRect(0, 0, layer.width, layer.height);
+  lctx.setTransform(ctx.getTransform());
+  drawCast(lctx, episode, shot, staged, localT, time, drawnT);
+  // white light in the figures' shape, thinning as they come
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.globalCompositeOperation = "source-atop";
+  lctx.fillStyle = `rgba(255,250,232,${(0.9 * (1 - being)).toFixed(3)})`;
+  lctx.fillRect(0, 0, layer.width, layer.height);
+  lctx.globalCompositeOperation = "source-over";
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = clamp(being * 1.6);
+  ctx.drawImage(layer, 0, 0);
+  ctx.restore();
+};
+
 /** Focus lines: full ink only when the shot asks for speed; a snap-zoom on a talking head gets a whisper of them. */
 const focusColor = (style: string, dark: boolean, loud: boolean) => {
   if (dark) {
@@ -1013,6 +1095,16 @@ export const drawFinal = (
 
   const pixel = ctx.canvas.width / W;
   const closeUp = shot.framing === "CU" || shot.framing === "ECU";
+  if (shot.object) {
+    // an object insert: the page's drawing of the thing on its surface fills the frame
+    drawObjectShot(ctx, shot, localT, time);
+    drawSlash(ctx, shot, localT);
+    drawVignette(ctx, 0.2);
+    drawTransitions(ctx, shot, localT);
+    drawLines(ctx, episode, shot, localT, time, []);
+    drawChrome(ctx, episode, time);
+    return;
+  }
   ctx.save();
   applyCamera(ctx, cam, 0.5);
   // shallow depth of field: the set goes soft behind a close-up
@@ -1057,12 +1149,31 @@ export const drawFinal = (
     );
   }
 
+  const spot = circleSpot(places);
+  const lead = focusOf(places);
   ctx.save();
   applyCamera(ctx, cam);
-  drawCast(ctx, episode, shot, stageAt(shot, drawnT), localT, time, drawnT);
+  drawCircleBack(ctx, shot, spot, localT, time);
+  if (lead) {
+    drawCircleAir(ctx, shot, { x: lead.x, y: lead.y + lead.u * 0.4 }, lead.u * 2.8, localT, time);
+  }
+  const staged = stageAt(shot, drawnT);
+  const being = summoned(shot, localT);
+  if (being >= 1) {
+    drawCast(ctx, episode, shot, staged, localT, time, drawnT);
+  } else if (being > 0) {
+    // summoned: the figures come into being inside the pillar, white first, then themselves
+    drawSummoned(ctx, episode, shot, staged, localT, time, drawnT, being);
+  }
+  drawCircleFront(ctx, shot, spot, localT, time);
+  const repairAge = ageOf(shot, "repair", localT, REPAIR_AT);
+  if (repairAge > -90) {
+    drawRepairFlash(ctx, repairSpot(episode, shot, staged, drawnT, places), lead ? lead.u * 0.5 : 40, repairAge, time, `${shot.index}`);
+  }
   ctx.restore();
 
   drawOverlays(ctx, shot, places, localT, time);
+  drawSlash(ctx, shot, localT);
   if (style === "cel") {
     drawGlow(ctx, shot);
     drawVignette(ctx, 0.3);
