@@ -46,7 +46,17 @@ Five consultants were asked; two reported. The adaptation supervisor, character 
     - Add a lint warning when the payoff starts more than 5 s in.
     - Log each posted retention curve in `src/anime/STORY.md`.
 
-## Open decisions for the producer
+## The producer's answer (10 December 2026)
+
+"Worry less about views on Instagram, instead make a GOOD HIGH QUALITY reel."
+
+- **Set aside:** the view-driven items, which are 1 (short first), 2 (hook line), 12 to 14 (swipe points, numbered ladder, stop building) and the retention log in 15.
+- **The work now:**
+  - the full episode, faithful to the chapter, through every gate;
+  - the quality items: 3 ([Repair]'s fixed window wording and sound), and the adaptation, character-design and lore notes once those consultants report.
+- **Still open:** 5 (the castle in the last image) changes the source, so it stays as the pages draw it unless the producer says otherwise.
+
+## Open decisions for the producer (before the answer above)
 
 - Short first: make `repair-ep01-short` and record it (about 250 credits) before the full episode (about 1,100)?
 - Move the last line to face the castle (a source change, also for the manga's page 24)?

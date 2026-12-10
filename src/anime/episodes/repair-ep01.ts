@@ -234,7 +234,7 @@ SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
 SND: snicker
 
 ## TURN: DOWN, THROWN OUT
-> throne-room | WS nob(laugh, idle>point@0.1, @l) + tak(laugh, @c, tremble) + lady(laugh, idle>ohoho@0.2, @r) | shake | 2.3
+> throne-room | WS nob(laugh, idle>point@0.1, @l) + tak(laugh, @c, tremble) + lady(laugh, idle>ohoho@0.2, @r) + kai(sad, fg) | shake | 2.3
 SND: laughter
 SFX: HAHAHAHA
 NOB [jeering; loud]: A tinker!
@@ -277,7 +277,7 @@ SND: slam +0.4
 SND: cheer
 NOB [toasting; roaring]: To the HERO!
 
-> doors | CU kai(sad>grief@0.55, left, turn@0.15) | closed | 0.9
+> doors | MS kai(sad>grief@0.55, fg, @l) | closed | 0.9
 
 > town-street | MS kai(tired>sad@0.4, coins, right) | | 2.2
 SYSTEM (sign): Bakery / BREAD — 5 copper
@@ -296,20 +296,20 @@ SND: crash +0.3
 > alley-rain | CU | | object=sword-broken on=junk time=night | 0.8
 SND: clatter
 
-> alley-rain | MS kai(terror>focus@0.3>squint@0.65, shield>hold@0.3, takes-sword-broken@0.3, kneeling, right) | | 1.0
+> alley-rain | WS kai(terror>focus@0.3, shield>hold@0.3, takes-sword-broken@0.3, kneeling, right, @l) + srv(neutral, left, @r, exit-r) | | 1.0
 SND: slam +0.1
 
 > crossing | CU | flashback | object=phone:thread:cracked on=road view=low time=night | 1.2
 SYSTEM: From: Chief / 02:07
 SYSTEM: Copier's jammed again. Fix it before the 7:00 meeting.
 
-> alley-rain | MS kai(squint>focus@0.2, hold>proffer@0.2, sword-broken, kneeling, right) | | 0.7
+> alley-rain | MS kai(focus, hold>proffer@0.2, sword-broken, kneeling, right) | | 0.7
 
 > alley-rain | MS kai(focus>dead@0.2, hold, sword-broken, kneeling, right) | | 1.8
-SYSTEM (status): [Repair] / Broken sword (junk) / Repair? YES / NO
+SYSTEM (status): [Repair] / Broken sword (junk) / Repair?   YES   NO
 
 ## PAYOFF
-> alley-rain | MS kai(dead>focus@0.1, hold>point@0.2, sword-broken, kneeling, right) | | 0.9
+> alley-rain | MS kai(dead>focus@0.1, hold>count@0.2, sword-broken, kneeling, right) | | 0.9
 SND: tap +0.25
 SYSTEM (status): YES
 
@@ -329,7 +329,7 @@ SYSTEM (status): Repair complete. / Dragonslayer Gram / Rank: LEGENDARY
 
 > alley-rain | CU | | object=helmet on=junk time=night | 0.7
 
-> alley-rain | MS kai(focus, hold>strike@0.2, sword-legendary, right) | | 0.7
+> alley-rain | WS kai(focus, hold>strike@0.2, sword-legendary, right, @l) | slash@0.25 | 0.7
 SND: tink +0.3
 
 > alley-rain | WS kai(focus>shock@0.3, strike>idle@0.05, sword-legendary, right, @l, recoil@0.3) | slash@0.05, impact, shake | 1.0
