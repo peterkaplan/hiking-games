@@ -1,6 +1,6 @@
 import { add, cross, dot, len, madd, mix, mul, norm, smoothstep, sub, type V3 } from "./math";
-import { along, framesAlong, markPaint, type Mesh, newMesh, type Paint, roundedPath, sheet, tubeAlong } from "./mesh";
-import type { Garments } from "./outfit";
+import { along, ellipsoid, framesAlong, markPaint, type Mesh, newMesh, type Paint, roundedPath, sheet, tubeAlong } from "./mesh";
+import type { Garments, Pauldron } from "./outfit";
 import type { Arm3, Leg3 } from "./pose";
 import { heights, spread } from "./shape";
 
@@ -91,6 +91,59 @@ const indexAt = (ts: number[], t: number) => {
   return j < 0 ? ts.length - 1 : j;
 };
 
+/**
+ * A pauldron: a cap over the shoulder and lames below it, each a band of a
+ * sphere a little wider than the one above so its lower edge stands proud,
+ * turned halfway between straight up and the line of the upper arm, so a
+ * raised arm lifts it. It covers the outside of the shoulder and stops short
+ * of the neck.
+ */
+const pauldronOn = (m: Mesh, p: Pauldron, a: Arm3, i: number, r: number) => {
+  const side = a.side < 0 ? -1 : 1;
+  const u = norm(sub(a.elbow, a.shoulder));
+  const rest: V3 = norm([side * 0.42, 1, 0]);
+  const top = norm(add(mul(u, -0.55), mul(rest, 1)));
+  // the frame round the cap's axis: e1 points out over the arm, e2 toward the front
+  const out0: V3 = [side, 0, 0];
+  const e1 = norm(sub(out0, mul(top, dot(out0, top))));
+  const e2 = norm(cross(top, e1));
+  const R = r * p.size;
+  const c = madd(madd(a.shoulder, top, -R * 0.42), [-side, 0, 0], R * 0.12);
+  const at = (rad: number, th: number, psi: number): V3 =>
+    add(add(madd(c, e1, rad * Math.sin(th) * Math.cos(psi)), mul(e2, rad * Math.sin(th) * Math.sin(psi) * side)), mul(top, rad * Math.cos(th)));
+  // round the outside of the shoulder, front and back, not over to the neck
+  const psis = spread(-2.25, 2.25, 22);
+  const bands: [number, number, number][] = [[0, 1.2, 1]];
+  for (let k = 1; k <= p.lames; k += 1) {
+    const t0 = 1.05 + (k - 1) * 0.3;
+    bands.push([t0, t0 + 0.42, 1 + k * p.flare]);
+  }
+  for (const [k, [t0, t1, grow]] of bands.entries()) {
+    const rows = spread(t0, t1, 6).map((th, j) => {
+      // a lame's lower edge kicks out: a lip, so each reads as a hard edge over the next
+      const lip = k > 0 && j === 6 ? 1.05 : 1;
+      return psis.map((psi) => at(R * grow * lip, th, psi));
+    });
+    const pair = k % 2 === 0 ? p.pair : p.lame;
+    sheet(m, side > 0 ? rows : rows.map((row) => [...row].reverse()), pair[i] as Paint, false);
+  }
+  if (p.trim) {
+    // a rolled edge round the cap's rim
+    const rim = psis.map((psi) => at(R * 1.03, 0.95, psi));
+    tubeAlong(m, rim, rim.map(() => R * 0.07), p.trim[i] as Paint, { sides: 6 });
+  }
+  if (p.fin) {
+    // the haute-piece: a flange standing up on the neck side of the cap, to turn a blade from the neck
+    const rows = spread(0, 1, 3).map((h) =>
+      spread(-1.1, 1.1, 10).map((psi) => {
+        const base = at(R * 1.02, 0.55, Math.PI - psi * 0.6);
+        return madd(madd(base, top, h * R * 0.55), e1, -h * R * 0.12);
+      })
+    );
+    sheet(m, rows, (p.trim ?? p.pair)[i] as Paint, false);
+  }
+};
+
 /** One arm in its sleeve, with its cuff, open at the wrist for the hand, or closed when no hand is drawn there. */
 export const armMesh = (g: Garments, a: Arm3, closed: boolean): Mesh => {
   const m = newMesh();
@@ -139,6 +192,17 @@ export const armMesh = (g: Garments, a: Arm3, closed: boolean): Mesh => {
   }
   if (shirtCuff) {
     tubeAlong(m, [madd(mouth, fore, -0.1), madd(mouth, fore, 0.05)], [r * 0.72, r * 0.72], shirtCuff, { sides: 16, ...lid(true) });
+  }
+  const bracer = g.arm.bracer;
+  if (bracer) {
+    // a hard shell over the forearm, straight at the wrist and flaring toward the elbow
+    const wrist = madd(mouth, fore, -0.02);
+    const back = madd(wrist, fore, -bracer.length);
+    const pts: V3[] = [back, mix(back, wrist, 0.5), wrist];
+    tubeAlong(m, pts, [r * (0.95 + bracer.flare), r * 0.95, r * 0.92], bracer.pair[i] as Paint, { sides: 16, ...lid(true) });
+  }
+  if (g.arm.pauldron) {
+    pauldronOn(m, g.arm.pauldron, a, i, r);
   }
   // the folds a key animator would draw: one across the inside of a bent elbow, one from the armpit
   const { tangents } = framesAlong(path);
@@ -279,7 +343,33 @@ export const legMesh = (g: Garments, legs: Leg3[]): Mesh => {
         );
       }
     }
-    foot(m, leg, g.leg.shoe[i] as Paint, k * (g.male ? 1 : 0.92));
+    const boot = g.leg.boot;
+    if (boot) {
+      // a boot or a greave: a shell from the ankle up the shin, standing clear of whatever is under it, flaring at the top
+      const shin = len(sub(leg.ankle, leg.knee));
+      const up = norm(sub(leg.knee, leg.ankle));
+      const reach = boot.top * shin;
+      const base = trousers ? 0.42 * k : 0.25 * k;
+      const steps = 6;
+      const pts: V3[] = [];
+      const rs: number[] = [];
+      for (let j = 0; j <= steps; j += 1) {
+        const t = j / steps;
+        pts.push(madd(leg.ankle, up, -0.12 + t * (reach + 0.12)));
+        rs.push(base * (1 + 0.18 * Math.sin(Math.PI * Math.min(1, t * 1.3)) * 0.5) + boot.flare * smoothstep(0.75, 1, t));
+      }
+      tubeAlong(m, pts, rs, boot.pair[i] as Paint, { sides: 18 });
+      if (boot.knee) {
+        // a knee cop: a shell over the front of the knee, facing where the knee points
+        const thigh = norm(sub(leg.knee, leg.hip));
+        const bent = dot(thigh, mul(up, -1)) < 0.96;
+        const front: V3 = bent ? norm(add(thigh, mul(up, 1))) : [0, 0, 1];
+        const kc = madd(leg.knee, front, base * 0.55);
+        const side3 = norm(cross(up, front));
+        ellipsoid(m, kc, [side3, norm(cross(front, side3)), front], [base * 1.05, base * 1.1, base * 0.6], boot.knee[i] as Paint, 8);
+      }
+    }
+    foot(m, leg, g.leg.shoe[i] as Paint, k * (g.male ? 1 : 0.92) * (boot ? 1.08 : 1));
   }
   return m;
 };
