@@ -2,6 +2,7 @@ import { H, W } from "../engine/layout";
 import { shotAt } from "../engine/parse";
 import type { Episode, RenderOptions } from "../engine/types";
 import { drawFinal } from "./final";
+import { setPhoto } from "./photo/mode";
 import { setStyle } from "./style";
 import { drawGuides, drawWire } from "./wire";
 
@@ -27,6 +28,9 @@ export const loadFonts = async () => {
 // `STYLE=cel npm run lookdev` (also flip, storyboard, render) prints an episode in another finish without editing it
 declare const __STYLE_ENV__: string | undefined;
 const STYLE_ENV = typeof __STYLE_ENV__ === "string" ? __STYLE_ENV__ : "";
+// `PHOTO=gl npm run lookdev` (also render) photographs the cel finish on the GPU
+declare const __PHOTO_ENV__: string | undefined;
+const PHOTO_ENV = typeof __PHOTO_ENV__ === "string" ? __PHOTO_ENV__ : "";
 
 export const drawFrame = (
   ctx: CanvasRenderingContext2D,
@@ -36,6 +40,7 @@ export const drawFrame = (
 ) => {
   const { width, height } = ctx.canvas;
   setStyle(options.style ?? (STYLE_ENV || undefined) ?? episode.style);
+  setPhoto(options.photo ?? PHOTO_ENV);
   ctx.setTransform(width / W, 0, 0, height / H, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";

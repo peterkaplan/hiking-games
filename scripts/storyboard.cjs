@@ -71,7 +71,7 @@ const main = async () => {
   const built = await esbuild.build({
     stdin: { contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)).replace("__BODY__", JSON.stringify(BODY)), resolveDir: root, loader: "ts" },
     bundle: true,
-    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || "") },
+    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || "") },
     write: false,
     outdir: "out",
     format: "iife",

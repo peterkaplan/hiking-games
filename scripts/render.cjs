@@ -81,7 +81,7 @@ const main = async () => {
   const bundle = await esbuild.build({
     entryPoints: [path.join(root, "src/anime/render/entry.ts")],
     bundle: true,
-    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || "") },
+    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || "") },
     write: false,
     format: "iife",
     outdir: "out",
@@ -90,9 +90,16 @@ const main = async () => {
   const js = bundle.outputFiles.find((f) => f.path.endsWith(".js")).text;
   const css = bundle.outputFiles.find((f) => f.path.endsWith(".css")).text;
 
+  // `BROWSERS=each`: a browser per worker, so each has its own GPU process (all pages of one browser share one,
+  // and on this machine's software WebGL it is the bottleneck)
   const browser = await chromium.launch();
+  const browsers = [browser];
   const openPage = async () => {
-    const page = await browser.newPage();
+    const own = process.env.BROWSERS === "each" && browsers.length > 0 ? await chromium.launch() : browser;
+    if (own !== browser) {
+      browsers.push(own);
+    }
+    const page = await own.newPage();
     page.on("pageerror", (error) => process.stderr.write(`[page] ${error.message}\n`));
     await page.setContent("<!DOCTYPE html><html><body></body></html>");
     await page.addStyleTag({ content: css });
@@ -152,7 +159,7 @@ const main = async () => {
   }
   await Promise.all(jobs);
   clearInterval(report);
-  await browser.close();
+  await Promise.all(browsers.map((b) => b.close()));
 
   const list = path.join(tmp, "list.txt");
   fs.writeFileSync(list, segments.map((f) => `file '${f}'`).join("\n"));
