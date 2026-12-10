@@ -1,7 +1,7 @@
 import type { Grip } from "../engine/body";
 import type { Arm, Skeleton } from "../engine/rig";
 import { bodyMode } from "./body-mode";
-import { drawBody3d, modelled } from "./body3d/index";
+import { drawBody3d, modelled, type SwayParts } from "./body3d/index";
 import type { NeckRig } from "./body3d/limbs";
 import { handSizeOf, MUFFLE_SCALE, muffleCentre, muffleHand } from "./body3d/pose";
 import { capsule, cel, circle, ellipse, inkOf, inkRing, lum, mixColor, pathOf, shadeOf, type Tube, tube } from "./cel";
@@ -1597,6 +1597,8 @@ export const costumeFor = (look: Look, sk: Skeleton, sway: number, lift: [number
 export type BodyOpts = {
   pose: string;
   sway: number;
+  /** each loose part's own swing (hair, skirt, cape), when the caller works them out separately */
+  swayParts?: SwayParts;
   /** draw only the arms and hands */
   armsOnly: boolean;
   /** seen from behind: the cut of the clothes, without what is worn on the front */
@@ -1670,6 +1672,7 @@ const drawModelled = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() =>
     hands,
     neck: o.neck ?? null,
     ...(o.shift ? { shift: o.shift } : {}),
+    ...(o.swayParts ? { swayParts: o.swayParts } : {}),
   });
   if (!joined) {
     return after;
