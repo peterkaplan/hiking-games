@@ -37,7 +37,7 @@ SFX (huge): CRASH
 
 === PAGE 2
 --- 40%
-> white | WS kai(tired, lying, right, @l) | | borderless zoom=0.6
+> white | WS kai(tired, floor, right, @l) | | borderless zoom=0.6
 --- 28%
 > white | MS kai(dead, clutch, front) | | 50%
 SFX: GASP!
@@ -206,7 +206,7 @@ SFX (@t): CREAK
 > alley-rain | WS kai(terror, shield, seat, right, @l) + srv(neutral, push, left, @r) | |
 SFX (@0.72,0.8): CRASH
 --- 26%
-> alley-rain | MS kai(shock, hold, sword-broken, kneeling) | | insert
+> alley-rain | CU | | insert object=sword-broken on=junk time=night
 SFX: CLATTER
 --- 34%
 > alley-rain | MS kai(focus, hold, sword-broken, kneeling, right) | | 50%
@@ -230,12 +230,12 @@ SYSTEM (status): YES
 SFX: TAP
 > alley-rain | CU kai(dead, front) | | 50%
 --- 76%
-> alley-rain | WS kai(shock, raise, sword-legendary, kneeling, @c) | repair | bleed
+> alley-rain | CU | repair | bleed object=sword-broken on=junk time=night
 SFX (huge): VWOOOOM
 
 === PAGE 20
 --- 46%
-> alley-rain | MS kai(dead, hold, sword-legendary, kneeling) | sparkle |
+> alley-rain | CU | sparkle | object=sword-legendary on=junk time=night
 --- 24%
 > alley-rain | MS kai(dead, hold, sword-legendary, right) | |
 SYSTEM (status): Repair complete. / Dragonslayer Gram / Rank: LEGENDARY
