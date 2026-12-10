@@ -1094,6 +1094,9 @@ const union = (ctx: Ctx2D, shapes: P[][]) => {
   }
 };
 
+/** Extras worn over the crown (drawn in accessories), under which the hair's ring of light would not show. */
+const HATS = new Set(["helmet", "servcap"]);
+
 /**
  * The hair in front of the face, as a key animator draws it: one flat colour
  * that runs a little deeper toward the tips; one shade tone in designed
@@ -1171,8 +1174,9 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key:
   for (const shape of sheet.shade) {
     flat(ctx, shape, look.hairShade);
   }
-  // black hair takes no ring of light: on it, light reads as grey chips
-  if (lum(look.hair) >= 0.2) {
+  // black hair takes no ring of light: on it, light reads as grey chips; nor does
+  // hair under a cap or helmet, where the crown it rings is covered and only flecks show
+  if (lum(look.hair) >= 0.2 && !look.extras.some((x) => HATS.has(x))) {
     drawHalo(ctx, look);
   }
   // a line from each lock's tip back up into the mass, fading before the root
@@ -2527,7 +2531,7 @@ const drawBackOfHead = (ctx: Ctx2D, look: Look, sway: number, key: P) => {
   // the far side, turned from the light
   const far = key[0] >= 0 ? -1 : 1;
   flat(ctx, [[far * 0.5, -1.9], [far * 0.34, -1.3], [far * 0.52, -1.12], [far * 0.34, -0.6], [far * 0.5, -0.4], [far * 0.36, 0.2], [far * 0.5, 0.5], [far * 0.4, 1.6], [far * 1.6, 1.6], [far * 1.6, -1.9]], look.hairShade);
-  if (lum(look.hair) >= 0.2) {
+  if (lum(look.hair) >= 0.2 && !look.extras.some((x) => HATS.has(x))) {
     drawHalo(ctx, look, -0.1);
   }
   // a line from each point at the nape up toward the crown, fading before it
