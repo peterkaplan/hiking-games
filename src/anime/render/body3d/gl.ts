@@ -4,17 +4,19 @@ import {
   Camera,
   CanvasTexture,
   DataTexture,
+  DepthTexture,
   DoubleSide,
   GLSL3,
   InterleavedBuffer,
   InterleavedBufferAttribute,
   LinearFilter,
-  type Matrix4,
+  Matrix4,
   Mesh,
   NearestFilter,
   RawShaderMaterial,
   RGBAFormat,
   Scene,
+  SphereGeometry,
   UnsignedByteType,
   Vector2,
   Vector3,
@@ -22,9 +24,8 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
-import { lineFloor } from "../cel";
+import { lineFloor, toRgb } from "../cel";
 import { LINE as HOUSE_LINE } from "../pen";
-import { printing } from "../style";
 import { type Mesh as Built, CARD, normalsOf, PAINT } from "./mesh";
 import { type Material, MATERIALS, materialOf } from "./material";
 import { GROUPS, ID } from "./outfit";
@@ -36,26 +37,33 @@ import { GROUPS, ID } from "./outfit";
  * lands pixel for pixel where the drawn body would have been, mirrored,
  * leaning and scaled with it, and nothing foreshortens:
  *
- *   1. cel: each piece in its fill or its shadow tone (the same hexes the
- *      drawn body uses), cut hard where it turns from the key light, and a
- *      step darker in the core of the shadow. The light sees a flattened
- *      normal, so a shadow falls as a few long clean shapes down the far
- *      side and never as blotches. Each piece is inked as what it is made of
- *      (material.ts): metal with the sword's bright lit side, dark mirrored
- *      band, hard white glint and white rim; leather a step darker with a
- *      sheen and a stitch; fur with a tufted terminator; skin untouched.
- *      Cloth gets the pen's strokes: tapered folds from the inside of each
- *      bend (elbows, lifted armpits), drape folds down long skirts, and on a
- *      printed finish short hatching into the edge of the shadow.
- *      Alongside: the piece's number, its normal, its depth, its ink.
- *   2. line: an edge wherever the figure meets the paper, one piece meets
+ *   1. cel: each piece in its fill and, alongside, its one shadow tone (the
+ *      same hexes the drawn body uses), with where N.L says it turns from the
+ *      key. Metal keeps its plates to three tones (fill, shade, one hard
+ *      streak where the light glances off); leather is a step darker with a
+ *      sheen and a stitch. Long skirts get drape folds. A cape's lining is
+ *      its inside, in shadow. Alongside: the piece's number, its normal, its
+ *      depth, its ink.
+ *   2. shadow: where the shadow falls is designed, not lit. Before the cel
+ *      pass the figure (and a stand-in for the drawn head and its hair) is
+ *      printed from the key's side into a depth map; a pixel the key cannot
+ *      see is in shadow, so the head shadows the collar, an arm the side under
+ *      it, a jacket the shirt below its hem. Where nearer cloth stands over
+ *      the surface round a pixel (under a lapel, in an armpit, between the
+ *      legs) it is a crevice and in shadow too, and so is a valley in the
+ *      cloth. That mask is blurred within each piece and cut again at half:
+ *      the shadow's shapes come out large, rounded and in one piece, the way
+ *      they are drawn, never stepping with the mesh.
+ *   3. line: an edge wherever the figure meets the paper, one piece meets
  *      another, a nearer part crosses a farther one or the cloth folds
- *      sharply or folds inward into a valley; fur's edge is broken into tufts.
- *      Its weight follows the drawn body's rule: the outline heavy (metal's
- *      heaviest), inner lines lighter, every line fine where the light hits and heavy
- *      on the shadow side, and a fold or an overlap tapering out where it
- *      fades. Edges are found one pixel wide, then grown to that weight by a
- *      distance search along rows and down columns, with soft edges.
+ *      sharply or folds inward into a valley. On video the pen is the
+ *      screen's: the outline 1.6 to 2.6 pixels on a 1080 frame whatever the
+ *      shot, inner lines finer, every line a little finer where the light
+ *      hits, each in the darker shade of its own fill. On a manga page the
+ *      weights follow the head as they always did. Edges are found one pixel
+ *      wide, then grown to their weight by a distance search along rows and
+ *      down columns, with soft edges. A backlit set lays a band of its light
+ *      inside the outline on the side facing the key, under the line.
  *
  * Only the figure's own rectangle is read back, and drawn onto the 2D canvas
  * filtered down from the finer print.
@@ -76,16 +84,23 @@ export const setKeyLight = (dir: readonly [number, number, number] | null) => {
   }
   LIGHT.set(dir[0], dir[1], dir[2]).normalize();
 };
-/** How far the light's view of a surface is flattened top to bottom: shadows run down the body, not across it. */
-const FLATTEN = 0.4;
-/** Where the shadow starts, as N.L: a wide, fixed terminator. */
-const TERMINATOR = 0.12;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** How far the light's view of a surface is flattened top to bottom: a little, so tops and undersides still turn. */
+const FLATTEN = 0.8;
+/** Where the shadow starts, as N.L: wide enough that every turned side is in shadow. */
+const TERMINATOR = 0.25;
 /** Depth is written as 0..1 over this many head radii either side of the figure's middle. */
 const DEPTH_SPAN = 8;
 /** Line weights, as the drawn body's: the outline, a line inside the figure, a fold. */
 const WEIGHT = { outline: 1.6, inner: 0.95, fold: 0.75 } as const;
 /** The heaviest half line, in head radii: the outline on the shadow side. */
 const HALF = (HOUSE_LINE * WEIGHT.outline * 1.45) / 2;
+/**
+ * The screen's pen (video): half the outline's width in pixels of a 1080-wide frame, the head's weight held
+ * between these, and the same for a line inside the figure and a drape fold.
+ */
+const PEN = { outline: [0.8, 1.3], inner: [0.55, 0.9], fold: 0.6 } as const;
 /** Print up to this many times finer than the canvas and let drawImage filter it down: the antialiasing. */
 const SUPER = 2;
 /** Never print coarser than this, however much of the frame the figure fills. */
@@ -94,8 +109,15 @@ const FLOOR = 1.5;
 const BUDGET = 900_000;
 const MAX_SIDE = 4096;
 
-/** How many bends (elbows, knees, armpits) one print can fold the cloth at. */
-const BENDS = 8;
+/** The key's depth map: its side, and how far behind what the key sees a surface must be to be in its shadow (head radii). */
+const SHADOW_MAP = 1024;
+const SHADOW_BIAS = 0.03;
+/** A crevice: nearer cloth standing this far (head radii) over the surface round a pixel, on a ring this wide, on this share of it. */
+const CREVICE = { ring: 0.12, near: 0.04, share: 0.35 } as const;
+/** The mask's blur, in head radii: what rounds the shadow's shapes. */
+const SIGMA = 0.05;
+/** The drawn head's stand-in: its radii as shares of the head's radius, and the hair over it. */
+const HEAD_PROXY = { r: [0.82, 0.98, 0.8], hair: 1.12 } as const;
 
 const CEL_VERT = `
 precision highp float;
@@ -106,9 +128,11 @@ in vec3 shade;
 in vec3 ink;
 in float pid;
 in float aBias;
+in vec2 aPlate;
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
+uniform vec3 uLight;
 out vec3 vN;
 out vec3 vW;
 out vec3 vP;
@@ -118,8 +142,15 @@ out vec3 vInk;
 out float vId;
 out float vZ;
 out float vBias;
+out float vPlate;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
+  // across a plate, counted from its edge nearer the key: the way round it the normal turns, against the light
+  vPlate = -1.0;
+  if (aPlate.x >= 0.0) {
+    vec3 across = mat3(modelMatrix) * vec3(cos(aPlate.y), 0.0, -sin(aPlate.y));
+    vPlate = dot(across, uLight) > 0.0 ? 1.0 - aPlate.x : aPlate.x;
+  }
   vW = w.xyz;
   vP = position;
   vN = mat3(modelMatrix) * normal;
@@ -153,6 +184,10 @@ int materialOf(int id) {
 }
 `;
 
+/** The shadow and gloss flags the cel pass leaves in its shade target's alpha. */
+const DARK_BIT = 128;
+const GLOSS_BIT = 64;
+
 const CEL_FRAG = `
 precision highp float;
 in vec3 vN;
@@ -162,92 +197,25 @@ in vec3 vShade;
 in vec3 vInk;
 in float vId;
 in float vZ;
+in float vBias;
+in float vPlate;
 uniform vec3 uLight;
 uniform float uMirror;
 uniform float uFlatten;
 uniform float uTerminator;
 uniform float uDepthScale;
 uniform sampler2D tMat;
-uniform int uBends;
-uniform vec4 uBendJ[${BENDS}];
-uniform vec4 uBendD[${BENDS}];
-uniform vec3 uBendA[${BENDS}];
-uniform vec3 uBendB[${BENDS}];
 uniform vec2 uDrape;
 uniform float uFoldHalf;
-uniform float uHatch;
 in vec3 vP;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 layout(location = 2) out vec4 oInk;
+layout(location = 3) out vec4 oShade;
 ${DEPTH_OUT}
 ${MATERIAL_OF}
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float toSegment(vec3 p, vec3 a, vec3 b) {
-  vec3 ab = b - a;
-  float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-  return length(p - a - ab * t);
-}
-/** One tapered stroke from o along dir, len long, bowing by bow: ink coverage 0..1. */
-float stroke(vec2 p, vec2 o, vec2 dir, float len, float bow, float px) {
-  vec2 d = p - o;
-  float along = dot(d, dir);
-  float t = along / len;
-  if (t <= 0.0 || t >= 1.0) {
-    return 0.0;
-  }
-  float off = dot(d, vec2(-dir.y, dir.x)) - bow * len * 4.0 * t * (1.0 - t);
-  float hw = uFoldHalf * pow(sin(3.14159 * t), 0.6);
-  return clamp((hw - abs(off)) / px + 0.5, 0.0, 1.0);
-}
-/**
- * The folds at a bend, drawn as a mangaka draws them: a few short strokes running out from
- * the crease on the inside of the bend, along each bone and splaying a little toward the
- * outside, fine at both ends: the "<" of a bent elbow or knee. Only on the limb itself (near
- * either bone), never on what lies behind it. Ink coverage 0..1.
- */
-float bendFolds(vec3 w, float px) {
-  float ink = 0.0;
-  for (int i = 0; i < ${BENDS}; i++) {
-    if (i >= uBends) {
-      break;
-    }
-    vec4 jr = uBendJ[i];
-    vec4 dir = uBendD[i];
-    float r = jr.w;
-    float amt = dir.z;
-    vec3 j = jr.xyz;
-    if (length(w - j) > 3.0 * r) {
-      continue;
-    }
-    if (min(toSegment(w, j, uBendA[i]), toSegment(w, j, uBendB[i])) > r * 1.15) {
-      continue;
-    }
-    vec2 b = dir.xy;
-    vec2 crease = j.xy + b * r * 0.75;
-    for (int bone = 0; bone < 2; bone++) {
-      vec3 far = bone == 0 ? uBendA[i] : uBendB[i];
-      vec2 u = far.xy - j.xy;
-      float lu = length(u);
-      if (lu < 1e-4) {
-        continue;
-      }
-      u /= lu;
-      // which way the stroke bows: toward the inside of the bend
-      float side = sign(dot(vec2(-u.y, u.x), b));
-      for (int k = 0; k < 2; k++) {
-        float splay = k == 0 ? 0.12 : 0.42;
-        vec2 sd = normalize(u - b * splay);
-        float h = hash(vec2(float(i * 2 + bone), float(k)));
-        float len = r * (k == 0 ? 1.7 : 1.0) * (0.55 + 0.5 * amt) * (0.85 + 0.3 * h);
-        vec2 from = crease - b * r * (k == 0 ? 0.0 : 0.25) + u * r * 0.05;
-        ink = max(ink, stroke(w.xy, from, sd, len, side * 0.06, px));
-      }
-    }
-  }
-  return ink;
 }
 /**
  * Long cloth hanging from the hips: a few drape folds running down to the hem from staggered
@@ -278,90 +246,51 @@ void main() {
   // the inside of a skirt or a cuff, seen past its edge, is in shadow: which side of the
   // surface is seen comes from the surface itself, whatever way its triangles wind
   vec3 face = cross(dFdx(vW), dFdy(vW));
-  bool inside = face.z * uMirror < 0.0;
+  // and a cape's lining is its inside, wherever it is seen
+  bool inside = face.z * uMirror < 0.0 || abs(vId - ${ID.capeLining}.0) < 0.5;
   // the normal as seen: always toward the lens (a rim's normal can tip a little past it)
   n.z = abs(n.z);
   vec3 seen = normalize(vec3(n.x, n.y * uFlatten, n.z));
   int mat = materialOf(int(round(vId)));
-  // a drawn trouser leg's shadow is not a straight band down its side: its edge breaks
-  // into slanting tongues, the folds of the cloth
-  float trousers = step(abs(vId - ${ID.trouserL}.0), 0.5) + step(abs(vId - ${ID.trouserR}.0), 0.5);
-  float tongue = smoothstep(0.6, 1.0, fract(vW.y * 0.4 + vW.x * 0.3));
-  float d = dot(seen, uLight);
-  // fur: the terminator breaks into tufts
-  if (mat == ${MAT.fur}) {
-    d += 0.22 * (hash(floor(vW.xy * 9.0)) - 0.5) + 0.12 * sin(vW.x * 40.0) * sin(vW.y * 31.0);
-  }
-  bool lit = !inside && d > uTerminator + trousers * tongue * 0.42;
-  // the core of a shadow, a step darker: a second sheet of tone where the cloth turns fully away
-  bool core = inside || d < uTerminator - 0.5;
-  vec3 col = lit ? vFill : vShade;
-  // what the surface mirrors, for the lens looking straight in: metal and leather shine with it
-  vec3 r = vec3(2.0 * n.z * n.x, 2.0 * n.z * n.y, 2.0 * n.z * n.z - 1.0);
-  float spec = dot(normalize(r), normalize(vec3(uLight.x, uLight.y, uLight.z)));
-  if (mat == ${MAT.skin}) {
-    col = lit ? vFill : vShade;
-  } else if (mat == ${MAT.metal}) {
-    // the sword's treatment: the lit side a step up from the metal's own tone (not paper, or plate prints as
-    // bare skin), a dark band where the horizon is mirrored, the far side in the deep tone, a hard white glint
-    // and a bright edge along the rim
-    float horizon = r.y;
-    vec3 bright = mix(vFill, vec3(1.0), 0.25);
-    vec3 dark = mix(vShade, vInk, 0.55);
-    col = lit ? bright : mix(vShade, vInk, 0.25);
-    if (horizon > -0.22 && horizon < 0.04 && !inside) {
-      col = dark;
-    }
-    if (core) {
-      col = dark;
-    }
-    if (spec > 0.985 && !inside) {
-      col = vec3(1.0);
-    }
-    if (n.z < 0.38 && n.z > 0.12 && !inside && (lit || horizon > 0.06)) {
-      col = vec3(1.0);
-    }
+  // N.L, pushed on or off by the shadow bias painted on the mesh
+  float d = dot(seen, uLight) + vBias;
+  bool dark = inside || d < uTerminator;
+  vec3 lit = vFill;
+  vec3 shade = vShade;
+  // where the key glances straight back at the lens: metal's streak, leather's sheen
+  float spec = dot(n, normalize(uLight + vec3(0.0, 0.0, 1.0)));
+  bool gloss = false;
+  if (mat == ${MAT.metal}) {
+    // one streak down each plate, three tenths of the way across from its lit edge, only where the key reaches
+    gloss = !inside && !dark && vPlate >= 0.0 && abs(vPlate - 0.3) < 0.06 && spec > 0.85;
   } else if (mat == ${MAT.leather}) {
-    // darker than cloth, with a soft sheen and a stitch line set in from the edge
-    col = lit ? mix(vFill, vShade, 0.45) : mix(vShade, vInk, 0.3);
-    if (core) {
-      col = mix(vShade, vInk, 0.5);
-    }
-    if (spec > 0.8 && !inside) {
-      col = mix(col, vec3(1.0), 0.45);
-    }
-    float rim = abs(n.z - 0.42);
-    float dash = step(0.45, fract((vW.x + vW.y) * 14.0));
-    if (rim < 0.035 && dash > 0.5 && !inside) {
-      col = vInk;
-    }
-  } else {
-    if (core && !lit) {
-      col = vShade * 0.68;
-    }
+    // darker than cloth, with a sheen and a stitch line set in from the edge
+    lit = mix(vFill, vShade, 0.45);
+    shade = mix(vShade, vInk, 0.3);
+    gloss = !inside && spec > 0.93;
   }
+  float ink = 0.0;
   if ((mat == ${MAT.cloth} || mat == ${MAT.leather} || mat == ${MAT.fur}) && !inside) {
     float px = max(length(fwidth(vW.xy)), 1e-4);
-    float fold = bendFolds(vW, px);
-    // hatching where the shadow begins: short parallel strokes growing into the dark from the
-    // terminator, so the edge of a shadow is drawn, not just filled
-    float into = (uTerminator - d) / 0.16;
-    if (uHatch > 0.5 && !lit && into > 0.0 && into < 1.0) {
-      float spacing = uFoldHalf * 7.0;
-      float hatch = abs(fract((vW.x * 0.8 + vW.y) / spacing) - 0.5) * spacing;
-      float hw = uFoldHalf * 0.8 * pow(sin(3.14159 * into), 0.7);
-      fold = max(fold, clamp((hw - hatch) / px + 0.5, 0.0, 1.0));
-    }
     bool skirt = abs(vId - ${ID.skirt}.0) < 0.5 || abs(vId - ${ID.skirtFold}.0) < 0.5;
     if (skirt) {
-      fold = max(fold, drapeFolds(vP, px));
+      ink = max(ink, drapeFolds(vP, px));
     }
-    col = mix(col, vInk, fold);
   }
+  if (mat == ${MAT.leather} && !inside) {
+    float rim = abs(n.z - 0.42);
+    float dash = step(0.45, fract((vW.x + vW.y) * 14.0));
+    if (rim < 0.035 && dash > 0.5) {
+      ink = 1.0;
+    }
+  }
+  lit = mix(lit, vInk, ink);
+  shade = mix(shade, vInk, ink);
   vec2 z = depthBytes(vZ);
-  oCol = vec4(col, 1.0);
+  oCol = vec4(lit, 1.0);
   oInfo = vec4(vId / 255.0, n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, z.x);
   oInk = vec4(vInk, z.y);
+  oShade = vec4(shade, ((dark ? ${DARK_BIT}.0 : 0.0) + (gloss ? ${GLOSS_BIT}.0 : 0.0)) / 255.0);
 }
 `;
 
@@ -370,10 +299,32 @@ precision highp float;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 layout(location = 2) out vec4 oInk;
+layout(location = 3) out vec4 oShade;
 void main() {
   oCol = vec4(0.0);
   oInfo = vec4(0.0);
   oInk = vec4(0.0);
+  oShade = vec4(0.0);
+}
+`;
+
+/** The key's view: only where things are, as depth. */
+const SHADOW_VERT = `
+precision highp float;
+in vec3 position;
+uniform mat4 modelMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 projectionMatrix;
+void main() {
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
+}
+`;
+
+const SHADOW_FRAG = `
+precision highp float;
+out vec4 oCol;
+void main() {
+  oCol = vec4(1.0);
 }
 `;
 
@@ -404,6 +355,7 @@ uniform float uDepthScale;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 layout(location = 2) out vec4 oInk;
+layout(location = 3) out vec4 oShade;
 ${DEPTH_OUT}
 void main() {
   vec4 t = texture(tCard, vUv);
@@ -414,6 +366,7 @@ void main() {
   oCol = vec4(t.rgb, 1.0);
   oInfo = vec4(${CARD}.0 / 255.0, 0.5, 0.5, z.x);
   oInk = vec4(0.0, 0.0, 0.0, z.y);
+  oShade = vec4(t.rgb, 0.0);
 }
 `;
 
@@ -425,30 +378,8 @@ void main() {
 }
 `;
 
-/**
- * Edges, one pixel wide, each with its weight (0..1 of the heaviest line).
- * Only the nearer side of an edge is marked, and it carries that side's ink.
- * Pieces sewn together (a sleeve and its blazer) are one piece unless one
- * stands clear of the other; marks and cards are never outlined.
- */
-const EDGE_FRAG = `
-precision highp float;
-precision highp int;
-uniform sampler2D tCol;
-uniform sampler2D tInfo;
-uniform sampler2D tInk;
-uniform sampler2D tGroup;
-uniform vec2 uSize;
-uniform float uDepth;
-uniform float uJoin;
-uniform float uCrease;
-uniform vec3 uWeight;
-uniform sampler2D tMat;
-uniform float uMirror;
-uniform float uFoldReach;
-uniform float uFoldK;
-out vec4 oEdge;
-${MATERIAL_OF}
+/** Reading the cel pass back: the piece, its group, its normal, its depth in head radii. */
+const READ = `
 vec3 normalOf(vec4 info) {
   vec2 xy = info.gb * 2.0 - 1.0;
   return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
@@ -459,7 +390,6 @@ int pieceOf(vec4 info) {
 int groupOf(int id) {
   return int(round(texelFetch(tGroup, ivec2(id, 0), 0).r * 255.0));
 }
-const ivec2 NEXT[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 /**
  * How sharply the cloth folds inward at p, in turns per head radius: the normal
  * swinging toward the middle from both sides, as at the inside of a bent elbow
@@ -492,6 +422,193 @@ float valley(ivec2 p, int id, ivec2 size) {
   float div = uMirror * (normalOf(ia).x - normalOf(ib).x) + (normalOf(ic).y - normalOf(ie).y);
   return -div / (2.0 * float(r)) * uFoldK;
 }
+`;
+
+/**
+ * Where the shadow falls, at the mask's own resolution (coarser than the print: it is blurred next): N.L from
+ * the cel pass, what the key cannot see in its depth map (3x3 taps, so the edge is already soft), crevices and
+ * valleys. Red is the shadow, green the piece's group (0 where nothing is masked), blue the gloss.
+ */
+const MASK_FRAG = `
+precision highp float;
+precision highp int;
+uniform sampler2D tCol;
+uniform sampler2D tInfo;
+uniform sampler2D tInk;
+uniform sampler2D tShade;
+uniform sampler2D tGroup;
+uniform sampler2D tMat;
+uniform sampler2D tShadow;
+uniform vec2 uSize;
+uniform float uQ;
+uniform vec4 uInv;
+uniform vec2 uT;
+uniform float uPersp;
+uniform float uDepthScale;
+uniform mat4 uLightMat;
+uniform float uShadowOn;
+uniform float uBias;
+uniform float uRing;
+uniform float uNear;
+uniform float uShare;
+uniform float uMirror;
+uniform float uFoldReach;
+uniform float uFoldK;
+out vec4 oMask;
+${MATERIAL_OF}
+${READ}
+float depthAt(ivec2 p) {
+  float hi = texelFetch(tInfo, p, 0).a;
+  float lo = texelFetch(tInk, p, 0).a;
+  return ((hi * 255.0 + lo) / 255.0 - 0.5) / uDepthScale;
+}
+/** A print pixel's offset as an offset in figure space (y up), at depth z. */
+vec2 figureStep(vec2 d, float z) {
+  vec2 ndc = 2.0 * d / uSize * (1.0 - uPersp * z);
+  return vec2(uInv.x * ndc.x + uInv.y * ndc.y, uInv.z * ndc.x + uInv.w * ndc.y);
+}
+void main() {
+  ivec2 size = ivec2(uSize);
+  ivec2 m = ivec2(gl_FragCoord.xy);
+  ivec2 p = min(ivec2((vec2(m) + 0.5) / uQ), size - 1);
+  oMask = vec4(0.0);
+  if (texelFetch(tCol, p, 0).a < 0.5) {
+    return;
+  }
+  vec4 info = texelFetch(tInfo, p, 0);
+  int id = pieceOf(info);
+  int g = groupOf(id);
+  if (g == 255) {
+    return;
+  }
+  float code = round(texelFetch(tShade, p, 0).a * 255.0);
+  float dark = code >= ${DARK_BIT}.0 ? 1.0 : 0.0;
+  float gloss = mod(code, ${DARK_BIT}.0) >= ${GLOSS_BIT}.0 ? 1.0 : 0.0;
+  float z0 = depthAt(p);
+  vec3 n0 = normalOf(info);
+  if (dark < 1.0 && uShadowOn > 0.5) {
+    // what the key cannot see: the point in figure space, carried into the key's depth map
+    vec2 w = ((vec2(p) + 0.5) / uSize * 2.0 - 1.0 - uT) * (1.0 - uPersp * z0);
+    vec2 xy = vec2(uInv.x * w.x + uInv.y * w.y, uInv.z * w.x + uInv.w * w.y);
+    vec4 lp = uLightMat * vec4(xy, z0, 1.0);
+    vec2 sz = vec2(textureSize(tShadow, 0));
+    vec2 st = (lp.xy * 0.5 + 0.5) * sz - 0.5;
+    ivec2 s0 = ivec2(floor(st + 0.5));
+    float here = lp.z * 0.5 + 0.5;
+    // a surface turned from the key needs more room before it shadows itself
+    float bias = uBias * (1.0 + 2.0 * (1.0 - n0.z));
+    float hit = 0.0;
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        ivec2 q = clamp(s0 + ivec2(i, j), ivec2(0), ivec2(sz) - 1);
+        hit += here > texelFetch(tShadow, q, 0).r + bias ? 1.0 : 0.0;
+      }
+    }
+    dark = max(dark, hit / 9.0);
+  }
+  if (dark < 1.0 && uRing >= 1.0) {
+    // a crevice: nearer cloth standing over the surface's own tangent plane on enough of a ring round it
+    float nz = max(n0.z, 0.35);
+    float count = 0.0;
+    for (int k = 0; k < 12; k++) {
+      float a = float(k) * 0.5235988;
+      vec2 o = vec2(cos(a), sin(a)) * uRing;
+      ivec2 q = p + ivec2(round(o));
+      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || texelFetch(tCol, q, 0).a < 0.5) {
+        continue;
+      }
+      vec2 f = figureStep(o, z0);
+      float plane = z0 - (n0.x * f.x + n0.y * f.y) / nz;
+      count += depthAt(q) - plane > uNear ? 1.0 : 0.0;
+    }
+    if (count / 12.0 > uShare) {
+      dark = 1.0;
+    }
+  }
+  int mat = materialOf(id);
+  if (dark < 1.0 && (mat == ${MAT.cloth} || mat == ${MAT.leather})) {
+    // a valley in the cloth: shadow down its length
+    if (valley(p, id, size) > 1.6) {
+      dark = 1.0;
+    }
+  }
+  oMask = vec4(dark, float(g + 1) / 255.0, gloss, 1.0);
+}
+`;
+
+/**
+ * One direction of the mask's blur: a Gaussian that never reaches across into another group of pieces, so a
+ * shadow stops at the seam it should stop at and a piece's own shadow is rounded, not shrunk, at its edge.
+ */
+const BLUR_FRAG = `
+precision highp float;
+precision highp int;
+uniform sampler2D tSrc;
+uniform vec2 uSize;
+uniform vec2 uDir;
+uniform int uRadius;
+uniform float uSigma;
+out vec4 oMask;
+void main() {
+  ivec2 size = ivec2(uSize);
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 c = texelFetch(tSrc, p, 0);
+  oMask = vec4(0.0);
+  if (c.g <= 0.0) {
+    return;
+  }
+  ivec2 dir = ivec2(uDir);
+  float sr = 0.0;
+  float sb = 0.0;
+  float sw = 0.0;
+  float k2 = -0.5 / (uSigma * uSigma);
+  for (int k = -uRadius; k <= uRadius; k++) {
+    ivec2 q = p + dir * k;
+    if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
+      continue;
+    }
+    vec4 t = texelFetch(tSrc, q, 0);
+    if (abs(t.g - c.g) > 0.5 / 255.0) {
+      continue;
+    }
+    float w = exp(float(k * k) * k2);
+    sr += t.r * w;
+    sb += t.b * w;
+    sw += w;
+  }
+  oMask = vec4(sr / sw, c.g, sb / sw, 1.0);
+}
+`;
+
+/**
+ * Edges, one pixel wide, each with its weight (0..1 of the heaviest line).
+ * Only the nearer side of an edge is marked, and it carries that side's ink.
+ * Pieces sewn together (a sleeve and its blazer) are one piece unless one
+ * stands clear of the other; marks and cards are never outlined.
+ */
+const EDGE_FRAG = `
+precision highp float;
+precision highp int;
+uniform sampler2D tCol;
+uniform sampler2D tInfo;
+uniform sampler2D tInk;
+uniform sampler2D tGroup;
+uniform vec2 uSize;
+uniform float uDepth;
+uniform float uJoin;
+uniform float uCrease;
+uniform vec3 uWeight;
+uniform sampler2D tMat;
+uniform float uMirror;
+uniform float uFoldReach;
+uniform float uFoldK;
+uniform float uScreen;
+uniform float uInnerK;
+uniform vec3 uLight;
+out vec4 oEdge;
+${MATERIAL_OF}
+${READ}
+const ivec2 NEXT[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 void main() {
   ivec2 size = ivec2(uSize);
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -541,29 +658,38 @@ void main() {
   }
   int mat = materialOf(id0);
   bool outline = w >= uWeight.x;
-  if (mat == ${MAT.fur} && w > 0.0) {
-    // fur: the edge breaks into tufts, a run of short strokes with gaps
-    float run = fract(float(p.x + p.y) / (uFoldReach * 2.5) + 0.37 * sin(float(p.x - p.y) * 0.11));
-    w *= run < 0.62 ? 1.0 : 0.0;
-  }
   if (mat == ${MAT.cloth} || mat == ${MAT.leather}) {
     // a fold: a crest of the valley, one pixel wide, its weight fading out where the valley
     // shallows, so each stroke tapers at both ends
     float v0 = valley(p, id0, size);
-    if (v0 > 1.2) {
-      float vx = max(valley(p + ivec2(1, 0), id0, size), valley(p - ivec2(1, 0), id0, size));
-      float vy = max(valley(p + ivec2(0, 1), id0, size), valley(p - ivec2(0, 1), id0, size));
-      if (v0 >= vx || v0 >= vy) {
-        w = max(w, uWeight.z * smoothstep(1.2, 3.2, v0));
+    if (v0 > 1.6) {
+      // the crest is the highest across the valley, which is the way the valley bends most sharply; along it
+      // the valley hardly changes, and a crest looked for that way too is a scatter of dots
+      float xa = valley(p + ivec2(1, 0), id0, size);
+      float xb = valley(p - ivec2(1, 0), id0, size);
+      float ya = valley(p + ivec2(0, 1), id0, size);
+      float yb = valley(p - ivec2(0, 1), id0, size);
+      bool across = 2.0 * v0 - xa - xb >= 2.0 * v0 - ya - yb;
+      if (across ? v0 >= max(xa, xb) : v0 >= max(ya, yb)) {
+        w = max(w, uWeight.z * smoothstep(1.6, 3.2, v0));
       }
     }
   }
   if (w <= 0.0) {
     return;
   }
-  // heavier where the surface turns from the light, as the drawn lines are; the silhouette heavier
-  // still against the lines inside it, and metal's edge the heaviest, as the sword's is
-  float away = clamp(0.25 - (0.6 * n0.x + 0.8 * n0.y), 0.0, 1.0);
+  // heavier where the surface turns from the light, as the drawn lines are
+  float away = clamp(0.25 - dot(n0.xy, normalize(uLight.xy + vec2(1e-4))), 0.0, 1.0);
+  if (uScreen > 0.5) {
+    // the screen's pen: the outline at its full weight on the shadow side and seven tenths of it where the light
+    // hits; a line inside the figure the same, at its own finer weight, tapering with its edge
+    float lean = 0.7 + 0.3 * away;
+    float f = outline ? 1.0 : uInnerK * min(1.0, w / uWeight.y);
+    oEdge = vec4(k0.rgb, max(f * lean, 2.0 / 255.0));
+    return;
+  }
+  // the page's pen: the silhouette heavier still against the lines inside it, and metal's edge the heaviest, as
+  // the sword's is
   float heavy = outline ? (mat == ${MAT.metal} ? 1.35 : 1.25) : 0.8;
   float lean = outline ? 0.7 + 0.75 * away : 0.5 + 0.95 * away;
   oEdge = vec4(k0.rgb, max(min(1.0, w * heavy * lean / 1.45), 2.0 / 255.0));
@@ -601,7 +727,9 @@ void main() {
 
 /**
  * Down each column, the line that covers this pixel most, with a soft edge,
- * laid over the fill. Written upside down, so the rows read back top first.
+ * laid over the fill or its shadow tone (whichever the cleaned mask says),
+ * with metal's streak and a backlit set's rim under it. Written upside down,
+ * so the rows read back top first.
  */
 const LINE_FRAG = `
 precision highp float;
@@ -609,13 +737,34 @@ precision highp int;
 uniform sampler2D tNear;
 uniform sampler2D tEdge;
 uniform sampler2D tCol;
+uniform sampler2D tShade;
+uniform sampler2D tMask;
+uniform sampler2D tInfo;
+uniform sampler2D tGroup;
+uniform sampler2D tMat;
 uniform vec2 uSize;
 uniform int uReach;
 uniform float uHalf;
+uniform vec4 uMaskUv;
+uniform vec4 uRim;
+uniform vec2 uRimDir;
+uniform float uRimReach;
 out vec4 oColor;
+${MATERIAL_OF}
+int groupOf(int id) {
+  return int(round(texelFetch(tGroup, ivec2(id, 0), 0).r * 255.0));
+}
+/** A threshold at a half, antialiased over the pixel. */
+float cut(float v) {
+  return clamp((v - 0.5) / max(fwidth(v), 1e-3) + 0.5, 0.0, 1.0);
+}
 void main() {
   ivec2 size = ivec2(uSize);
   ivec2 p = ivec2(int(gl_FragCoord.x), size.y - 1 - int(gl_FragCoord.y));
+  vec2 uv = min((vec2(p) + 0.5) * uMaskUv.xy, uMaskUv.zw);
+  vec4 mask = texture(tMask, uv);
+  float shadow = cut(mask.r);
+  float gloss = cut(mask.b);
   float cover = 0.0;
   ivec2 from = p;
   for (int d = -uReach; d <= uReach; d++) {
@@ -635,12 +784,37 @@ void main() {
   }
   vec4 c0 = texelFetch(tCol, p, 0);
   bool here = c0.a > 0.5;
+  vec3 base = c0.rgb;
+  if (here) {
+    int id = int(round(texelFetch(tInfo, p, 0).r * 255.0));
+    if (groupOf(id) != 255) {
+      base = mix(c0.rgb, texelFetch(tShade, p, 0).rgb, shadow);
+      if (gloss > 0.0) {
+        float white = materialOf(id) == ${MAT.metal} ? 0.85 : 0.45;
+        base = mix(base, mix(c0.rgb, vec3(1.0), white), gloss * (1.0 - shadow));
+      }
+    }
+    if (uRim.a > 0.0) {
+      // the set's light behind the figure: a band inside the outline wherever the outline faces it
+      for (int k = 1; k <= 12; k++) {
+        float t = float(k);
+        if (t > uRimReach) {
+          break;
+        }
+        ivec2 q = p + ivec2(round(uRimDir * t));
+        if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || texelFetch(tCol, q, 0).a < 0.5) {
+          base = mix(base, uRim.rgb, uRim.a);
+          break;
+        }
+      }
+    }
+  }
   if (cover <= 0.0) {
-    oColor = here ? vec4(c0.rgb, 1.0) : vec4(0.0);
+    oColor = here ? vec4(base, 1.0) : vec4(0.0);
     return;
   }
   vec3 ink = texelFetch(tEdge, from, 0).rgb;
-  oColor = here ? vec4(mix(c0.rgb, ink, cover), 1.0) : vec4(ink, cover);
+  oColor = here ? vec4(mix(base, ink, cover), 1.0) : vec4(ink, cover);
 }
 `;
 
@@ -649,15 +823,30 @@ type CardSlot = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; text
 
 type Gl = {
   renderer: WebGLRenderer;
-  /** the cel pass: fill, piece and normal and depth, ink */
+  /** the cel pass: fill, piece and normal and depth, ink, shadow tone and flags */
   target: WebGLRenderTarget;
+  /** the key's depth map */
+  shadow: WebGLRenderTarget;
+  /** the shadow mask, raw then blurred one way, then the other (back into the first) */
+  maskA: WebGLRenderTarget;
+  maskB: WebGLRenderTarget;
   edges: WebGLRenderTarget;
   rows: WebGLRenderTarget;
   out: WebGLRenderTarget;
   scene: Scene;
   camera: Camera;
+  /** the key's lens, and what stands in its view */
+  keyCamera: Camera;
+  keyScene: Scene;
+  keyPool: Mesh[];
+  /** the drawn head and its hair, as the key sees them */
+  head: Mesh;
+  hair: Mesh;
   cel: RawShaderMaterial;
   depth: RawShaderMaterial;
+  keyDepth: RawShaderMaterial;
+  mask: RawShaderMaterial;
+  blur: RawShaderMaterial;
   edge: RawShaderMaterial;
   row: RawShaderMaterial;
   line: RawShaderMaterial;
@@ -674,12 +863,12 @@ type Gl = {
 
 let gl: Gl | null = null;
 
-const flat = (count: number) =>
+const flat = (count: number, filter: typeof NearestFilter | typeof LinearFilter = NearestFilter) =>
   new WebGLRenderTarget(512, 512, {
     count,
     type: UnsignedByteType,
-    minFilter: NearestFilter,
-    magFilter: NearestFilter,
+    minFilter: filter,
+    magFilter: filter,
     depthBuffer: count > 1,
     generateMipmaps: false,
   });
@@ -713,29 +902,34 @@ const setup = (): Gl => {
   renderer.setPixelRatio(1);
   renderer.autoClear = false;
   renderer.sortObjects = true;
-  const target = flat(3);
+  const target = flat(4);
+  const shadow = new WebGLRenderTarget(SHADOW_MAP, SHADOW_MAP, {
+    type: UnsignedByteType,
+    minFilter: NearestFilter,
+    magFilter: NearestFilter,
+    depthBuffer: true,
+    depthTexture: new DepthTexture(SHADOW_MAP, SHADOW_MAP),
+    generateMipmaps: false,
+  });
+  const maskA = flat(1, LinearFilter);
+  const maskB = flat(1);
   const edges = flat(1);
   const rows = flat(1);
   const out = flat(1);
   const depthScale = { value: 0.5 / DEPTH_SPAN };
+  const light = { value: LIGHT.clone() };
   const cel = new RawShaderMaterial({
     glslVersion: GLSL3,
     vertexShader: CEL_VERT,
     fragmentShader: CEL_FRAG,
     uniforms: {
-      uLight: { value: LIGHT },
+      uLight: light,
       uMirror: { value: 1 },
       uFlatten: { value: FLATTEN },
       uTerminator: { value: TERMINATOR },
       uDepthScale: depthScale,
-      uBends: { value: 0 },
-      uBendJ: { value: Array.from({ length: BENDS }, () => new Vector4()) },
-      uBendD: { value: Array.from({ length: BENDS }, () => new Vector4()) },
-      uBendA: { value: Array.from({ length: BENDS }, () => new Vector3()) },
-      uBendB: { value: Array.from({ length: BENDS }, () => new Vector3()) },
       uDrape: { value: new Vector2() },
       uFoldHalf: { value: (HOUSE_LINE * WEIGHT.fold) / 2 },
-      uHatch: { value: 0 },
     },
     side: DoubleSide,
   });
@@ -743,6 +937,13 @@ const setup = (): Gl => {
     glslVersion: GLSL3,
     vertexShader: CEL_VERT,
     fragmentShader: DEPTH_FRAG,
+    side: DoubleSide,
+    colorWrite: false,
+  });
+  const keyDepth = new RawShaderMaterial({
+    glslVersion: GLSL3,
+    vertexShader: SHADOW_VERT,
+    fragmentShader: SHADOW_FRAG,
     side: DoubleSide,
     colorWrite: false,
   });
@@ -758,47 +959,105 @@ const setup = (): Gl => {
   const size = new Vector2();
   const reach = { value: 2 };
   const half = { value: 1 };
-  const edge = pass(EDGE_FRAG, {
+  const foldReach = { value: 3 };
+  const foldK = { value: 100 };
+  const read = {
     tCol: { value: target.textures[0] },
     tInfo: { value: target.textures[1] },
     tInk: { value: target.textures[2] },
     tGroup: { value: groupTexture },
+    tMat: { value: matTexture },
     uSize: { value: size },
+    uMirror: mirror,
+    uFoldReach: foldReach,
+    uFoldK: foldK,
+  };
+  const mask = pass(MASK_FRAG, {
+    ...read,
+    tShade: { value: target.textures[3] },
+    tShadow: { value: shadow.depthTexture },
+    uQ: { value: 1 },
+    uInv: { value: new Vector4(1, 0, 0, 1) },
+    uT: { value: new Vector2() },
+    uPersp: { value: 0 },
+    uDepthScale: depthScale,
+    uLightMat: { value: new Matrix4() },
+    uShadowOn: { value: 1 },
+    uBias: { value: 0 },
+    uRing: { value: 0 },
+    uNear: { value: CREVICE.near },
+    uShare: { value: CREVICE.share },
+  });
+  const blur = pass(BLUR_FRAG, {
+    tSrc: { value: maskA.texture },
+    uSize: { value: new Vector2() },
+    uDir: { value: new Vector2(1, 0) },
+    uRadius: { value: 1 },
+    uSigma: { value: 1 },
+  });
+  const edge = pass(EDGE_FRAG, {
+    ...read,
     // a fold of one piece over itself, and two pieces sewn together standing apart, in head radii
     uDepth: { value: 0.22 * depthScale.value },
     uJoin: { value: 0.05 * depthScale.value },
     // only a sharp fold is a line
     uCrease: { value: 0.2 },
     uWeight: { value: new Vector3(1, WEIGHT.inner / WEIGHT.outline, WEIGHT.fold / WEIGHT.outline) },
-    tMat: { value: matTexture },
-    uMirror: mirror,
-    uFoldReach: { value: 3 },
-    uFoldK: { value: 100 },
+    uScreen: { value: 1 },
+    uInnerK: { value: 0.69 },
+    uLight: light,
   });
   const row = pass(ROW_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size }, uReach: reach, uHalf: half });
   const line = pass(LINE_FRAG, {
     tNear: { value: rows.texture },
     tEdge: { value: edges.texture },
     tCol: { value: target.textures[0] },
+    tShade: { value: target.textures[3] },
+    tMask: { value: maskA.texture },
+    tInfo: { value: target.textures[1] },
+    tGroup: { value: groupTexture },
+    tMat: { value: matTexture },
     uSize: { value: size },
     uReach: reach,
     uHalf: half,
+    uMaskUv: { value: new Vector4(1, 1, 1, 1) },
+    uRim: { value: new Vector4() },
+    uRimDir: { value: new Vector2() },
+    uRimReach: { value: 0 },
   });
   const tri = new BufferGeometry();
   tri.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const quad = new Mesh(tri, line);
   quad.frustumCulled = false;
+  const ball = new SphereGeometry(1, 20, 14);
+  const head = new Mesh(ball, keyDepth);
+  const hair = new Mesh(ball, keyDepth);
+  for (const m of [head, hair]) {
+    m.matrixAutoUpdate = false;
+    m.frustumCulled = false;
+  }
   const paper = document.createElement("canvas");
   gl = {
     renderer,
     target,
+    shadow,
+    maskA,
+    maskB,
     edges,
     rows,
     out,
     scene: new Scene(),
     camera: new Camera(),
+    keyCamera: new Camera(),
+    keyScene: new Scene(),
+    keyPool: [],
+    head,
+    hair,
     cel,
     depth,
+    keyDepth,
+    mask,
+    blur,
     edge,
     row,
     line,
@@ -856,6 +1115,69 @@ const cardSlot = (g: Gl, i: number, side: number): CardSlot => {
   return slot;
 };
 
+/** A plate turning through less than this (radians) round its middle is flat: it gets no streak. */
+const PLATE_TURN = 0.3;
+
+/**
+ * Where one plate's vertices [a, b) sit across it: the angle each normal turns round the vertical from the
+ * plate's own middle, as 0..1 from one edge to the other, and that middle's angle (model space). A plate
+ * wraps the body or a limb, so across it is round it, and a streak drawn at one share of the way across runs
+ * down its length as the light's glance off a curved plate does.
+ */
+const plateRun = (n: Float32Array, out: Float32Array, a: number, b: number) => {
+  let sx = 0;
+  let sz = 0;
+  for (let i = a; i < b; i += 1) {
+    sx += n[i * 3] ?? 0;
+    sz += n[i * 3 + 2] ?? 0;
+  }
+  const mid = Math.atan2(sx, sz);
+  const c = Math.cos(mid);
+  const s = Math.sin(mid);
+  let lo = Number.POSITIVE_INFINITY;
+  let hi = Number.NEGATIVE_INFINITY;
+  for (let i = a; i < b; i += 1) {
+    const x = n[i * 3] ?? 0;
+    const z = n[i * 3 + 2] ?? 0;
+    // a normal pointing up or down says nothing about where across the plate it is
+    if (Math.hypot(x, z) < 0.3) {
+      continue;
+    }
+    const turn = Math.atan2(x * c - z * s, z * c + x * s);
+    lo = Math.min(lo, turn);
+    hi = Math.max(hi, turn);
+  }
+  if (!(hi - lo > PLATE_TURN)) {
+    return;
+  }
+  for (let i = a; i < b; i += 1) {
+    const x = n[i * 3] ?? 0;
+    const z = n[i * 3 + 2] ?? 0;
+    const turn = Math.atan2(x * c - z * s, z * c + x * s);
+    out[i * 2] = clamp((turn - lo) / (hi - lo), 0, 1);
+    out[i * 2 + 1] = mid;
+  }
+};
+
+/** Each vertex's place across its plate (see plateRun), or -1 off metal; a plate is a run of one metal piece. */
+const platesOf = (m: Built, normals: Float32Array): Float32Array => {
+  const count = m.pos.length / 3;
+  const out = new Float32Array(count * 2).fill(-1);
+  let start = 0;
+  while (start < count) {
+    const id = m.paint[start * PAINT + 9] ?? 0;
+    let end = start + 1;
+    while (end < count && m.paint[end * PAINT + 9] === id) {
+      end += 1;
+    }
+    if (materialOf(Math.round(id)) === "metal") {
+      plateRun(normals, out, start, end);
+    }
+    start = end;
+  }
+  return out;
+};
+
 /**
  * A built mesh as a three geometry with the paint attributes the cel pass reads. A mesh may carry `bias` (one
  * number per vertex, added to N.L: below zero pulls the shadow over the vertex, above pushes it off), painted
@@ -863,8 +1185,10 @@ const cardSlot = (g: Gl, i: number, side: number): CardSlot => {
  */
 export const geometryOf = (m: Built & { bias?: number[] }): BufferGeometry => {
   const geo = new BufferGeometry();
+  const normals = normalsOf(m);
   geo.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
-  geo.setAttribute("normal", new BufferAttribute(normalsOf(m), 3));
+  geo.setAttribute("normal", new BufferAttribute(normals, 3));
+  geo.setAttribute("aPlate", new BufferAttribute(platesOf(m, normals), 2));
   const paint = new InterleavedBuffer(new Float32Array(m.paint), PAINT);
   geo.setAttribute("fill", new InterleavedBufferAttribute(paint, 3, 0));
   geo.setAttribute("shade", new InterleavedBufferAttribute(paint, 3, 3));
@@ -929,53 +1253,27 @@ export type Bend = { joint: P3; a: P3; b: P3; r: number; /** how deep the folds 
 /** Where the cloth of one print folds: at its bends, and down a skirt hanging between two heights (figure space). */
 export type Folds = { bends: Bend[]; drape?: readonly [number, number] };
 
-/** Load the bends into the cel pass: the inside of each bend, seen on the picture plane, and how far it is bent. */
+/** The drawn head, as the key sees it: its middle in figure space (y up), its radius and roll (rig units). */
+export type HeadProxy = { at: P3; r: number; roll: number };
+
+/** The light a print stands in, in screen space (x right, y up, z toward the lens), and a backlit set's rim. */
+export type PrintLight = { screenKey: P3; rim?: { color: string; width: number } };
+
+export type PrintOpts = {
+  persp?: number;
+  folds?: Folds | undefined;
+  /** the drawn head, so it shadows the collar and the shoulders */
+  head?: HeadProxy | null;
+  /** the shot's light; without it the key is the figure's own (ahead of it, above it) */
+  light?: PrintLight | null;
+};
+
+/** Load the cloth's drape and the pen's fold width into the cel pass. */
 const loadFolds = (g: Gl, folds: Folds | undefined, foldHalf: number) => {
   const u = g.cel.uniforms;
-  const js = u.uBendJ?.value as Vector4[];
-  const ds = u.uBendD?.value as Vector4[];
-  const as = u.uBendA?.value as Vector3[];
-  const bs = u.uBendB?.value as Vector3[];
-  let n = 0;
-  for (const bend of folds?.bends ?? []) {
-    if (n >= BENDS) {
-      break;
-    }
-    const [jx, jy, jz] = bend.joint;
-    const ux = bend.a[0] - jx;
-    const uy = bend.a[1] - jy;
-    const vx = bend.b[0] - jx;
-    const vy = bend.b[1] - jy;
-    const lu = Math.hypot(ux, uy);
-    const lv = Math.hypot(vx, vy);
-    if (lu < 1e-3 || lv < 1e-3) {
-      continue;
-    }
-    const cos = (ux * vx + uy * vy) / (lu * lv);
-    // straight is no bend; a right angle is most of one
-    const amount = bend.amount ?? Math.min(1, Math.max(0, (cos + 0.88) / 0.95));
-    const bx = ux / lu + vx / lv;
-    const by = uy / lu + vy / lv;
-    const lb = Math.hypot(bx, by);
-    if (amount < 0.12 || lb < 1e-3) {
-      continue;
-    }
-    js[n]?.set(jx, jy, jz, bend.r);
-    ds[n]?.set(bx / lb, by / lb, amount, 0);
-    as[n]?.set(...bend.a);
-    bs[n]?.set(...bend.b);
-    n += 1;
-  }
-  if (u.uBends) {
-    u.uBends.value = n;
-  }
   (u.uDrape?.value as Vector2).set(folds?.drape?.[0] ?? 0, folds?.drape?.[1] ?? 0);
   if (u.uFoldHalf) {
     u.uFoldHalf.value = foldHalf;
-  }
-  // hatching is a pen's way of laying a shadow: on a printed finish, not on a painted cel
-  if (u.uHatch) {
-    u.uHatch.value = printing() ? 1 : 0;
   }
 };
 
@@ -1039,6 +1337,132 @@ const paintCard = (g: Gl, i: number, card: Card, perUnit: number) => {
   return slot.material;
 };
 
+const lightView = { r: new Vector3(), u: new Vector3(), f: new Vector3() };
+
+/**
+ * The key's lens: an orthographic view along the key onto everything that casts (the modelled parts and the
+ * head), fitted to their bounds. Returns its projection, or null when nothing casts.
+ */
+const keyLens = (parts: Part[], head: HeadProxy | null | undefined, key: Vector3): Matrix4 | null => {
+  const { r, u, f } = lightView;
+  f.copy(key).normalize();
+  r.set(0, 1, 0).cross(f);
+  if (r.lengthSq() < 1e-6) {
+    r.set(1, 0, 0);
+  }
+  r.normalize();
+  u.copy(f).cross(r).normalize();
+  const lo = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+  const hi = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  const take = (p: Vector3) => {
+    const v = [p.dot(r), p.dot(u), p.dot(f)];
+    for (let i = 0; i < 3; i += 1) {
+      lo[i] = Math.min(lo[i] ?? 0, v[i] ?? 0);
+      hi[i] = Math.max(hi[i] ?? 0, v[i] ?? 0);
+    }
+  };
+  for (const part of parts) {
+    if (part.card) {
+      continue;
+    }
+    if (!part.geo.boundingBox) {
+      part.geo.computeBoundingBox();
+    }
+    const b = part.geo.boundingBox;
+    if (!b) {
+      continue;
+    }
+    for (let i = 0; i < 8; i += 1) {
+      take(corner.set(i % 2 ? b.max.x : b.min.x, i % 4 > 1 ? b.max.y : b.min.y, i > 3 ? b.max.z : b.min.z).applyMatrix4(part.matrix));
+    }
+  }
+  if (head) {
+    const s = head.r * HEAD_PROXY.hair * 1.2;
+    for (let i = 0; i < 8; i += 1) {
+      take(corner.set(head.at[0] + (i % 2 ? s : -s), head.at[1] + (i % 4 > 1 ? s : -s), head.at[2] + (i > 3 ? s : -s)));
+    }
+  }
+  const [x0 = 0, y0 = 0, z0 = 0] = lo;
+  const [x1 = 1, y1 = 1, z1 = 1] = hi;
+  if (!(x1 > x0 && y1 > y0)) {
+    return null;
+  }
+  const dx = (x1 - x0) * 1.02 + 1e-3;
+  const dy = (y1 - y0) * 1.02 + 1e-3;
+  const dz = z1 - z0 + 0.2;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  // nearer the key is shallower in the map
+  return new Matrix4().set(
+    (2 * r.x) / dx,
+    (2 * r.y) / dx,
+    (2 * r.z) / dx,
+    (-2 * cx) / dx,
+    (2 * u.x) / dy,
+    (2 * u.y) / dy,
+    (2 * u.z) / dy,
+    (-2 * cy) / dy,
+    (-2 * f.x) / dz,
+    (-2 * f.y) / dz,
+    (-2 * f.z) / dz,
+    (2 * (z1 + 0.1)) / dz - 1,
+    0,
+    0,
+    0,
+    1
+  );
+};
+
+/** Print the key's depth map: every modelled part (both passes cast) and the stand-in for the drawn head. */
+const printKey = (g: Gl, parts: Part[], head: HeadProxy | null | undefined, lens: Matrix4) => {
+  g.keyScene.clear();
+  let used = 0;
+  for (const part of parts) {
+    if (part.card) {
+      continue;
+    }
+    let mesh = g.keyPool[used];
+    if (!mesh) {
+      mesh = new Mesh(part.geo, g.keyDepth);
+      mesh.matrixAutoUpdate = false;
+      mesh.frustumCulled = false;
+      g.keyPool.push(mesh);
+    }
+    used += 1;
+    mesh.geometry = part.geo;
+    mesh.matrix.copy(part.matrix);
+    mesh.matrixWorld.copy(part.matrix);
+    g.keyScene.add(mesh);
+  }
+  if (head) {
+    const [hx, hy, hz] = head.at;
+    const [rx, ry, rz] = HEAD_PROXY.r.map((k) => k * head.r) as [number, number, number];
+    const turn = new Matrix4().makeRotationZ(-head.roll);
+    g.head.matrix.makeTranslation(hx, hy, hz).multiply(turn).multiply(new Matrix4().makeScale(rx, ry, rz));
+    // the hair sits over the crown and the back of the head, not under the chin
+    const s = HEAD_PROXY.hair;
+    g.hair.matrix
+      .makeTranslation(hx, hy, hz)
+      .multiply(turn)
+      .multiply(new Matrix4().makeTranslation(0, ry * 0.12, -rz * 0.06))
+      .multiply(new Matrix4().makeScale(rx * s, ry * s * 0.92, rz * s));
+    for (const m of [g.head, g.hair]) {
+      m.matrixWorld.copy(m.matrix);
+      g.keyScene.add(m);
+    }
+  }
+  g.keyCamera.projectionMatrix.copy(lens);
+  g.keyCamera.projectionMatrixInverse.copy(lens).invert();
+  const { renderer } = g;
+  g.shadow.viewport.set(0, 0, SHADOW_MAP, SHADOW_MAP);
+  g.shadow.scissorTest = false;
+  renderer.setRenderTarget(g.shadow);
+  renderer.clear(true, true, false);
+  renderer.render(g.keyScene, g.keyCamera);
+};
+
+const RGBA_FN = /^rgba?\(([^)]+)\)$/i;
+
 /** What each print since the last call cost: its milliseconds and the print's size in pixels (for measuring). */
 const times: { ms: number; w: number; h: number }[] = [];
 export const printTimes = () => times.splice(0, times.length);
@@ -1047,9 +1471,9 @@ export const printTimes = () => times.splice(0, times.length);
  * Print parts into the 2D context. `which` picks the pass: everything but the
  * late parts, or only the late parts (hidden where the rest is in front).
  */
-export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", persp = 0, folds?: Folds) => {
+export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", o: PrintOpts = {}) => {
   const t0 = performance.now();
-  const size = print(ctx, parts, which, persp, folds);
+  const size = print(ctx, parts, which, o);
   if (size) {
     times.push({ ms: performance.now() - t0, w: size[0], h: size[1] });
     if (times.length > 256) {
@@ -1058,7 +1482,10 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
   }
 };
 
-const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", persp: number, folds?: Folds): [number, number] | null => {
+const keyNow = new Vector3();
+
+const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", o: PrintOpts): [number, number] | null => {
+  const persp = o.persp ?? 0;
   const box = extentOf(parts, which, persp);
   if (!box) {
     return null;
@@ -1088,8 +1515,13 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const g = setup();
   refreshMaterials(g);
   const ss = fineness(rw, rh);
+  // the screen's pen on video; a manga page sets a floor under the line (see cel.ts) and keeps the head's weights
+  const video = lineFloor() === 0;
+  const px = ctx.canvas.width / 1080;
+  const outline = video ? clamp(HALF * scale, PEN.outline[0], PEN.outline[1]) * px : Math.max(HALF * scale, lineFloor() * 0.8);
+  const inner = video ? clamp(HALF * scale * 0.69, PEN.inner[0], PEN.inner[1]) * px : outline;
   // a fold is a fine line, but never finer than the page's floor under the line
-  loadFolds(g, folds, Math.max((HOUSE_LINE * WEIGHT.fold * 1.45) / 2, (lineFloor() * 0.6) / scale));
+  loadFolds(g, o.folds, video ? (PEN.fold * px) / scale : Math.max((HOUSE_LINE * WEIGHT.fold * 1.45) / 2, (lineFloor() * 0.6) / scale));
   const w = Math.max(1, Math.round(rw * ss));
   const h = Math.max(1, Math.round(rh * ss));
   // the lens: figure space (y up) through the canvas transform into this rectangle, as clip space
@@ -1118,8 +1550,32 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   );
   g.camera.projectionMatrixInverse.copy(g.camera.projectionMatrix).invert();
   // a mirrored drawing turns every surface over
+  const mirror = m.a * m.d - m.b * m.c < 0 ? -1 : 1;
   if (g.cel.uniforms.uMirror) {
-    g.cel.uniforms.uMirror.value = m.a * m.d - m.b * m.c < 0 ? -1 : 1;
+    g.cel.uniforms.uMirror.value = mirror;
+  }
+  // the key: the shot's, from the same side of the picture for everyone in it (a figure facing left is drawn
+  // mirrored, so its own x runs the other way), or the figure's own
+  const sk = o.light?.screenKey;
+  if (sk) {
+    keyNow.set(sk[0] * mirror, sk[1], sk[2]).normalize();
+  } else {
+    keyNow.copy(LIGHT);
+  }
+  (g.cel.uniforms.uLight?.value as Vector3).copy(keyNow);
+  // the key's depth map, from everything that casts
+  const lens = keyLens(parts, o.head, keyNow);
+  const mu = g.mask.uniforms;
+  if (mu.uShadowOn) {
+    mu.uShadowOn.value = lens ? 1 : 0;
+  }
+  if (lens) {
+    printKey(g, parts, o.head, lens);
+    (mu.uLightMat?.value as Matrix4).copy(lens);
+    // the bias, as a share of the map's depth range (the lens maps it onto -1..1)
+    if (mu.uBias) {
+      mu.uBias.value = SHADOW_BIAS * Math.hypot(lens.elements[2] ?? 0, lens.elements[6] ?? 0, lens.elements[10] ?? 0) * 0.5;
+    }
   }
   // the scene: pooled meshes, one per part
   g.scene.clear();
@@ -1158,30 +1614,78 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   renderer.setRenderTarget(g.target);
   renderer.clear(true, true, false);
   renderer.render(g.scene, g.camera);
-  // the line: edges, then the furthest-reaching line along rows, then down columns
-  // a manga page sets a floor under the line (see cel.ts): the outline is at least that, and a half again
-  const halfPx = Math.max(HALF * scale, lineFloor() * 0.8) * ss;
-  const u = g.line.uniforms;
-  (u.uSize?.value as Vector2).set(w, h);
-  // a fold is measured across a twentieth of a head radius, in print pixels
   const perUnit = scale * ss;
+  // the shadow mask, at a resolution where its blur is a few pixels wide
+  const q = clamp(2.5 / (SIGMA * perUnit), 1 / 3, 1);
+  const mw = Math.max(1, Math.ceil(w * q));
+  const mh = Math.max(1, Math.ceil(h * q));
+  const size = g.line.uniforms.uSize?.value as Vector2;
+  size.set(w, h);
+  // a fold is measured across a twentieth of a head radius, in print pixels
   const e = g.edge.uniforms;
   if (e.uFoldReach && e.uFoldK) {
     e.uFoldReach.value = Math.max(2, Math.round(perUnit * 0.05));
     e.uFoldK.value = perUnit;
   }
+  if (mu.uQ && mu.uRing && mu.uPersp) {
+    mu.uQ.value = mw / w;
+    mu.uRing.value = CREVICE.ring * perUnit;
+    mu.uPersp.value = persp;
+  }
+  // print pixels back to figure space: the lens's 2x2 inverted, and its offset
+  const a11 = ax * m.a;
+  const a12 = -ax * m.c;
+  const a21 = -ay * m.b;
+  const a22 = ay * m.d;
+  const det = a11 * a22 - a12 * a21 || 1;
+  (mu.uInv?.value as Vector4).set(a22 / det, -a12 / det, -a21 / det, a11 / det);
+  (mu.uT?.value as Vector2).set(tx, ty);
+  g.scene.clear();
+  g.scene.add(g.quad);
+  const run = (material: RawShaderMaterial, into: WebGLRenderTarget, rw2 = w, rh2 = h) => {
+    g.quad.material = material;
+    aim(into, rw2, rh2);
+    renderer.setRenderTarget(into);
+    renderer.render(g.scene, g.camera);
+  };
+  run(g.mask, g.maskA, mw, mh);
+  const bu = g.blur.uniforms;
+  const sigma = SIGMA * perUnit * (mw / w);
+  (bu.uSize?.value as Vector2).set(mw, mh);
+  if (bu.uSigma && bu.uRadius && bu.tSrc && bu.uDir) {
+    bu.uSigma.value = sigma;
+    bu.uRadius.value = Math.min(12, Math.max(1, Math.ceil(sigma * 2.5)));
+    bu.tSrc.value = g.maskA.texture;
+    (bu.uDir.value as Vector2).set(1, 0);
+    run(g.blur, g.maskB, mw, mh);
+    bu.tSrc.value = g.maskB.texture;
+    (bu.uDir.value as Vector2).set(0, 1);
+    run(g.blur, g.maskA, mw, mh);
+  }
+  // the line: edges, then the furthest-reaching line along rows, then down columns
+  const halfPx = outline * ss;
+  const u = g.line.uniforms;
   if (u.uHalf && u.uReach) {
     u.uHalf.value = halfPx;
     u.uReach.value = Math.min(60, Math.ceil(halfPx + 1));
   }
-  g.scene.clear();
-  g.scene.add(g.quad);
-  const run = (material: RawShaderMaterial, into: WebGLRenderTarget) => {
-    g.quad.material = material;
-    aim(into, w, h);
-    renderer.setRenderTarget(into);
-    renderer.render(g.scene, g.camera);
-  };
+  if (e.uScreen && e.uInnerK) {
+    e.uScreen.value = video ? 1 : 0;
+    e.uInnerK.value = inner / outline;
+  }
+  (u.uMaskUv?.value as Vector4).set(mw / w / g.maskA.width, mh / h / g.maskA.height, (mw - 0.5) / g.maskA.width, (mh - 0.5) / g.maskA.height);
+  const rim = o.light?.rim;
+  const rimOn = Boolean(rim && sk);
+  if (rim && sk && u.uRimReach) {
+    const c = rimColor(rim.color);
+    (u.uRim?.value as Vector4).set(c[0], c[1], c[2], 0.35 * c[3]);
+    const l = Math.hypot(sk[0], sk[1]) || 1;
+    (u.uRimDir?.value as Vector2).set(sk[0] / l, sk[1] / l);
+    u.uRimReach.value = outline * ss + rim.width * px * ss;
+  }
+  if (!rimOn) {
+    (u.uRim?.value as Vector4).set(0, 0, 0, 0);
+  }
   run(g.edge, g.edges);
   run(g.row, g.rows);
   run(g.line, g.out);
@@ -1204,4 +1708,11 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   ctx.drawImage(paper, 0, 0, w, h, dx0, dy0, rw, rh);
   ctx.restore();
   return [w, h];
+};
+
+/** A CSS colour as 0..1 channels and its alpha. */
+const rimColor = (color: string): [number, number, number, number] => {
+  const [r, g, b] = toRgb(color);
+  const alpha = Number(RGBA_FN.exec(color)?.[1]?.split(",")[3] ?? 1);
+  return [r / 255, g / 255, b / 255, Number.isFinite(alpha) ? alpha : 1];
 };

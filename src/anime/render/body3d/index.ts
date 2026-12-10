@@ -3,7 +3,7 @@ import { type Body, PITCH_PIVOT, pitched, perspAt, restOf, type Seat, toView, ty
 import type { Build, Skeleton } from "../../engine/rig";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
-import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type Part, printParts } from "./gl";
+import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type HeadProxy, type Part, type PrintOpts, printParts } from "./gl";
 import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
 import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3, yawed } from "./math";
 import { garmentsFor } from "./costume";
@@ -62,6 +62,26 @@ const labelNormal = (g: Garments, p: V3): V3 => (g.labels ?? []).find((l) => l.a
 
 /** How far round its hand point a drawn hand may reach, in head radii. */
 const HAND_REACH = 1.4;
+
+/** The drawn head's radius in the rig's units (character.ts's HEAD): its stand-in in the key's view is this big. */
+const HEAD_R = 1.27;
+
+/**
+ * The drawn head as the key sees it, in the body's figure space (y up): its middle is a head's radius above the top
+ * of its neck, rolled with it, at depth `z`.
+ */
+const headProxy = (sk: Skeleton, shift: readonly [number, number] | undefined, z: number): HeadProxy => {
+  const [bx, by] = shift ?? [0, 0];
+  const { x, y, roll, k } = sk.head;
+  const r = HEAD_R * k;
+  return { at: [x + r * Math.sin(roll) - bx, -(y - r * Math.cos(roll) - by), z], r, roll };
+};
+
+/** What one print needs besides its parts: the lens's depth, the cloth's folds, the head, the shot's light. */
+const printOpts = (persp: number, folds: Folds, head: HeadProxy): PrintOpts => {
+  const light = figureLight;
+  return { persp, folds, head, light: light ? { screenKey: light.screenKey, ...(light.rim ? { rim: light.rim } : {}) } : null };
+};
 
 type Kept = {
   garments: Garments;
@@ -524,6 +544,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   const persp = view.persp;
   const lensPoint = new Vector3();
   const folds = foldsOf(pose, sk.build, (p) => lensPoint.set(...p).applyMatrix4(toLens).toArray() as V3, k.skirt);
+  const opts = printOpts(persp, folds, headProxy(sk, o.shift, toView(body.neck, [0, 0, 0], view)[2]));
   if (!(view.back || arms)) {
     for (const { card, geo } of labelCards(g, o.turn, (p) => {
       const q = skin(p);
@@ -552,17 +573,17 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     }
   };
   if (arms) {
-    printParts(ctx, parts, "late", persp, folds);
+    printParts(ctx, parts, "late", opts);
     done();
     return () => undefined;
   }
-  printParts(ctx, parts, "body", persp, folds);
+  printParts(ctx, parts, "body", opts);
   if (!(left.late || right.late)) {
     done();
     return () => undefined;
   }
   return () => {
-    printParts(ctx, parts, "late", persp, folds);
+    printParts(ctx, parts, "late", opts);
     done();
   };
 };
@@ -630,18 +651,19 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
       geo.dispose();
     }
   };
+  const opts = printOpts(0, folds, headProxy(sk, o.shift, 0));
   if (arms) {
-    printParts(ctx, parts, "late", 0, folds);
+    printParts(ctx, parts, "late", opts);
     done();
     return () => undefined;
   }
-  printParts(ctx, parts, "body", 0, folds);
+  printParts(ctx, parts, "body", opts);
   if (!(left.late || right.late)) {
     done();
     return () => undefined;
   }
   return () => {
-    printParts(ctx, parts, "late", 0, folds);
+    printParts(ctx, parts, "late", opts);
     done();
   };
 };
