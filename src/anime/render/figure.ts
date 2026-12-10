@@ -117,8 +117,11 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
   pump: ["none", "none"],
   bow: ["open", "relaxed"],
   guard: ["fist", "relaxed"],
-  text: ["fist", "relaxed"],
-  call: ["fist", "relaxed"],
+  // round a phone: the fingers closed on its edge, not a fist under it
+  text: ["grip", "relaxed"],
+  call: ["grip", "relaxed"],
+  wave: ["wave", "relaxed"],
+  read: ["pinch", "pinch"],
   show: ["fist", "relaxed"],
   offer: ["fist", "relaxed"],
   grab: ["fist", "relaxed"],
@@ -172,6 +175,24 @@ const HAND_SPECS: Record<Exclude<Grip, "none">, HandSpec> = {
   cradle: { view: 0.9, curl: [0.16, 0.18, 0.22, 0.28], fan: 0.04, thumb: { out: 0.1, curl: 0.2 } },
   // the same hold on the cheek turned from the lens: the hand seen along its edge, its fingers lying up the face
   cup: { view: 0.32, curl: [0.14, 0.17, 0.21, 0.26], fan: 0.03, thumb: { out: 0.28, curl: 0.1 } },
+  // a wave: the palm square to the lens, fingers straight and spread, with the swing marked beside it
+  wave: { view: 1, curl: [0.02, 0.02, 0.04, 0.07], fan: 0.15, thumb: { out: 1, curl: 0 } },
+};
+
+/** Two arcs either side of the fingertips of a waving hand: the swing a still picture cannot show. */
+const waveMarks = (ctx: Ctx2D, line: string) => {
+  ctx.save();
+  ctx.strokeStyle = line;
+  ctx.lineCap = "round";
+  for (const [i, r] of [0.95, 1.18].entries()) {
+    ctx.lineWidth = 0.05 - i * 0.012;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(0.05, 0, r, s * 0.32, s * 0.62, s < 0);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 };
 
 /** The fingers, index to little: where each springs from the knuckle line, its length, its half width. */
@@ -318,6 +339,9 @@ const drawHand = (ctx: Ctx2D, arm: Arm, side: number, kind: HandKind, size: numb
   ctx.rotate(ang);
   ctx.scale(size, size * flip);
   drawHandShape(ctx, kind, fill, line);
+  if (kind === "wave") {
+    waveMarks(ctx, line);
+  }
   ctx.restore();
 };
 

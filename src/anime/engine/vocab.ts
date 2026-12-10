@@ -256,6 +256,8 @@ export const POSES: Record<string, PoseSpec> = {
   text: { lead: arm(24, -98, 0.75), rear: arm(8, 8), lean: 0.03 },
   // a phone at the ear
   call: { lead: arm(34, -158, 0.5), rear: arm(8, 10) },
+  // one hand up high and open, beside the head, the other at the side: a wave hello
+  wave: { lead: arm(112, 158, 0.85), rear: arm(7, 3), lean: -0.02 },
   // holding something up beside the face for the lens to see
   show: { lead: arm(52, -150, 0.8), rear: arm(8, 10) },
   // holding something out at arm's length to the other
@@ -289,6 +291,8 @@ export const POSES: Record<string, PoseSpec> = {
   cup: { lead: arm(18, -100, 0.75), rear: arm(18, -100, 0.75) },
   // the lead hand up, fingers raised; the other's finger counts them off
   count: { lead: arm(30, -122, 0.75), rear: arm(24, -100, 0.75) },
+  // a sheet held up in both hands at the chest by its lower corners (`order`, `paper`, `letter`, `folded`)
+  read: { lead: arm(20, -96, 0.75), rear: arm(20, -96, 0.75) },
   // a paper held up at the side of the chest for someone to read
   hold: { lead: arm(28, -128, 0.75), rear: arm(7, 3) },
   // both hands in the coat's pockets

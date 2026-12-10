@@ -163,7 +163,7 @@ export type Leg = Limb & {
 };
 
 /** What a hand is doing, which picks the drawn hand's shape. */
-export type Grip = "relaxed" | "limp" | "fist" | "open" | "point" | "flat" | "grip" | "wrap" | "count" | "pinch" | "cradle" | "cup" | "none";
+export type Grip = "relaxed" | "limp" | "fist" | "open" | "point" | "flat" | "grip" | "wrap" | "count" | "pinch" | "cradle" | "cup" | "wave" | "none";
 
 export type Hand = Limb & {
   grip: Grip;
@@ -400,6 +400,21 @@ export const REACH: Record<string, Reacher> = {
     // cupping the jaw under the swollen cheek, so the swelling shows above the fingers
     return { hand: x.face(FACE.nearCheek[0] - 0.02, FACE.nearCheek[1] - 0.98, 0.95), pole: [-0.15, -1, 0.45], grip: "flat", aim: -1.25 };
   },
+  // a phone at the ear: the near hand up at the ear the lens sees, the elbow out and up from the shoulder
+  call: (x, side) => {
+    if (side > 0) {
+      return null;
+    }
+    const t = Math.min(Math.abs(x.view.yaw), Math.PI / 2);
+    // the near ear, from the head's centre, carried round as the head turns from the lens
+    const out = 1.3;
+    return {
+      hand: x.face(-out * Math.cos(t) - 0.1 * Math.sin(t), -0.95, out * Math.sin(t) - 0.1 * Math.cos(t)),
+      pole: [-0.9, -0.35, -0.45],
+      grip: "grip",
+      aim: -1.45,
+    };
+  },
   // the lead hand at the mouth, holding something to it
   eat: (x, side) => {
     if (side < 0) {
@@ -419,6 +434,11 @@ export const REACH: Record<string, Reacher> = {
       return { hand: x.chest([0.55, -(b.shoulderY + 1.75), 1.55]), pole: [0.8, -1, -0.2], grip: "count" };
     }
     return { hand: x.chest([-0.35, -(b.shoulderY + 2.2), 1.85]), pole: [-0.8, -1, 0], grip: "point" };
+  },
+  // a sheet held up in both hands in front of the chest by its lower corners, elbows in at the waist
+  read: (x, side) => {
+    const b = x.b;
+    return { hand: x.chest([side * 0.66, -(b.shoulderY + 2.05), 1.8]), pole: [side * 0.8, -1, -0.3], grip: "pinch", aim: -1.2 };
   },
   // a paper held up at the side of the chest for the other to read, the elbow down by the waist
   hold: (x, side) => {

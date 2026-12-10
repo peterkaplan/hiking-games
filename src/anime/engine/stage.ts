@@ -473,19 +473,92 @@ export type PropAt = {
   grip?: { x: number; y: number };
   /** both hands, when two hold it (a cup): fingers are drawn round it there */
   grips?: { x: number; y: number }[];
+  /** a flat thing (a phone): +1 its face to the lens, -1 its back, 0 seen along its edge */
+  face?: number;
+  /** a phone read in the dark: its screen lights the face over it */
+  glow?: number;
 };
+
+/** Sets that are dark enough for a lit screen to light a face. */
+const DARK_SET = /black|night|dark|midnight|cab-in/;
 
 type Point = { x: number; y: number };
 
+type Seen = "front" | "three-quarter" | "profile" | "back";
+
+const seenOf = (p: Staged): Seen => {
+  if (p.away) {
+    return "back";
+  }
+  if (p.subject.flags.includes("front")) {
+    return "front";
+  }
+  return p.subject.flags.includes("profile") ? "profile" : "three-quarter";
+};
+
+/**
+ * Which side of a phone is to the lens, by what the hand is doing with it and how the holder is seen: read, its
+ * screen is to the face, so the lens sees its back from the front and its screen over the shoulder; at the ear
+ * its back is out; held out to someone, its screen is turned to them and half to the lens.
+ */
+const PHONE_FACE: Record<string, Record<Seen, number>> = {
+  text: { front: -1, "three-quarter": -0.8, profile: -0.3, back: 1 },
+  call: { front: -0.3, "three-quarter": -0.8, profile: -0.95, back: -0.45 },
+  offer: { front: 0.85, "three-quarter": 0.8, profile: 0.45, back: -0.6 },
+  proffer: { front: 0.85, "three-quarter": 0.8, profile: 0.45, back: -0.6 },
+  show: { front: 0.95, "three-quarter": 0.9, profile: 0.6, back: -0.8 },
+  hold: { front: 0.95, "three-quarter": 0.9, profile: 0.6, back: -0.8 },
+};
+const PHONE_LOW: Record<Seen, number> = { front: -0.35, "three-quarter": -0.5, profile: -0.2, back: 0.4 };
+
+/**
+ * A phone in the leading hand: its lower half in the grip and the rest standing out of it, or hanging along the
+ * forearm when the arm hangs. Read from behind, it is held up past the shoulder, its screen to the lens.
+ */
+const phoneIn = (
+  p: Staged,
+  arm: Skeleton["right"],
+  at: (hx: number, hy: number) => Point,
+  palm: (a: Skeleton["right"], k: number) => Point,
+  grip: Point,
+  fore: number
+): Point & { grip: Point; angle?: number; face: number } => {
+  const seen = seenOf(p);
+  const gesture = p.gesture ?? p.subject.pose;
+  const hanging = Math.sin(fore) > 0.6;
+  const face = hanging ? PHONE_LOW[seen] : (PHONE_FACE[gesture]?.[seen] ?? PHONE_LOW[seen]);
+  if (hanging) {
+    const h = palm(arm, 0.62);
+    return { ...at(h.x, h.y), grip, angle: fore - Math.PI / 2, face };
+  }
+  if (gesture === "text" && p.subject.flags.includes("fg")) {
+    // seen past the head in the corner of the shot: up by the jaw, its screen to the lens
+    return { ...at(1.5, 1.55), grip, angle: 0.12, face: 1 };
+  }
+  if (seen === "back" && gesture === "text") {
+    // the body hides the hands: the phone is seen past the shoulder on the side it is held
+    return { ...at(arm.hand.x + 1.25, arm.hand.y - 1.05), grip, angle: 0.1, face };
+  }
+  if (gesture === "call") {
+    // up along the side of the head from the hand at the jaw, over the ear
+    const h = palm(arm, 0.12);
+    return { ...at(h.x, h.y - 0.36), grip, angle: -0.1, face };
+  }
+  const h = palm(arm, 0.28);
+  return { ...at(h.x + 0.04, h.y - 0.3), grip, face };
+};
+
 /** Where something held in the leading hand is: beyond the fist when the arm hangs, standing out of it otherwise. */
-const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Point & { grip: Point; angle?: number; grips?: Point[] } => {
+const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Point & { grip: Point; angle?: number; grips?: Point[]; face?: number } => {
   const sk: Skeleton = skeleton({ ...p, turn: 1 }, build, { turn: p.turn, back: p.away, modelled });
   // an umbrella goes in the other hand when the leading hand has something else
   const busy = (p.subject.moves ?? []).some((m) => {
     const thing = m.verb.split("-").at(-1) ?? "";
     return thing !== "umbrella" && thing in PROPS;
   });
-  const arm = kind === "umbrella" && busy ? sk.left : sk.right;
+  // a phone at the ear is in the near hand, at the ear the lens sees (body.ts REACH.call)
+  const atEar = kind === "phone" && modelled && (p.gesture ?? p.subject.pose) === "call";
+  const arm = (kind === "umbrella" && busy) || atEar ? sk.left : sk.right;
   const facing = (p.turn < 0 ? -1 : 1) * (p.squash ?? 1);
   const c = Math.cos(sk.lean);
   const s = Math.sin(sk.lean);
@@ -503,6 +576,11 @@ const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Po
     return { ...at(h.x, h.y), grip, angle: 0 };
   }
   if (kind === "onigiri") {
+    if ((p.gesture ?? p.subject.pose) === "hold") {
+      // held up at the chest, point up, pinched at its base by the fingers under it
+      const h = palm(arm, 0.3);
+      return { ...at(h.x + 0.05, h.y - 0.5), grip, angle: Math.PI };
+    }
     const h = palm(arm, 0.5);
     return { ...at(h.x, h.y), grip, angle: fore - Math.PI / 2 };
   }
@@ -518,12 +596,22 @@ const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Po
     const b = palm(sk.left, 0.42);
     return { ...at((a.x + b.x) / 2, (a.y + b.y) / 2 - 0.12), grip, angle: 0, grips: [at(a.x, a.y), at(b.x, b.y)] };
   }
+  if (kind === "phone") {
+    return phoneIn(p, arm, at, palm, grip, fore);
+  }
   const hanging = smooth(clamp((Math.sin(fore) - 0.3) / 0.6));
   // a hand at the face: what it holds hangs below it, so the hand and the face are both seen
   const atFace = smooth(clamp((1.6 - arm.hand.y) / 0.4)) * smooth(clamp((1.0 - Math.abs(arm.hand.x)) / 0.3));
   const down = Math.max(hanging, atFace);
   const px = arm.hand.x + 0.05 + lerp(0.14, 0, down);
   const py = arm.hand.y + lerp(-0.42, 0.4, down) + atFace * 0.1;
+  const sheet = { order: 1.6, folded: 1.0, paper: 0.75, letter: 0.75 }[kind as "order"];
+  if (sheet !== undefined && (p.gesture ?? p.subject.pose) === "read" && sk.body) {
+    // held up in both hands by its lower corners, its face to the lens
+    const a = palm(sk.right, 0.18);
+    const b = palm(sk.left, 0.18);
+    return { ...at((a.x + b.x) / 2, (a.y + b.y) / 2 - sheet + 0.08), grip, angle: 0, grips: [at(a.x, a.y), at(b.x, b.y)] };
+  }
   if (kind === "folded") {
     // held up by its lower edge, the writing turned out
     return { ...at(arm.hand.x + 0.3, arm.hand.y - 0.7), grip: at(arm.hand.x + 0.18, arm.hand.y - 0.05), angle: 0.06 };
@@ -570,6 +658,8 @@ const buzzAt = (shot: Shot, t: number) => {
 export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (id: string) => Build, modelledOf: (id: string) => boolean = () => false): PropAt[] => {
   const out: PropAt[] = [];
   const buzz = buzzAt(shot, localT);
+  // a set at night or in the dark, where a lit screen lights the face over it
+  const dark = DARK_SET.test(shot.location);
   for (const kind of Object.keys(PROPS)) {
     const uses = usesOf(shot, staged, kind);
     const hand = (use: Use) => handPoint(use.who, buildOf(use.who.subject.id), kind, modelledOf(use.who.subject.id));
@@ -581,13 +671,14 @@ export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (
     const loser = uses.find((use) => use.how === "loses");
     const taker = uses.find((use) => use.how === "takes");
     for (const use of uses) {
-      const base = { kind, u: use.who.u, buzz, shown: 1, holder: use.who };
+      const reading = kind === "phone" && dark && (use.who.gesture ?? use.who.subject.pose) === "text";
+      const base = { kind, u: use.who.u, buzz, shown: 1, holder: use.who, ...(reading ? { glow: 1 } : {}) };
       if (use.who.hidden) {
         continue;
       }
       if (use.how === "holds" || (use.how === "loses" && localT < (taker ? taker.at : use.at))) {
         const h = hand(use);
-        out.push({ ...base, x: h.x, y: h.y, grip: h.grip, ...(h.grips ? { grips: h.grips } : {}), angle: tilt(use) });
+        out.push({ ...base, x: h.x, y: h.y, grip: h.grip, ...(h.grips ? { grips: h.grips } : {}), ...(h.face === undefined ? {} : { face: h.face }), angle: tilt(use) });
       } else if (use.how === "takes" && localT >= use.at) {
         // it crosses from the hand that had it to the hand that has it
         const k = easeOutCubic((localT - use.at) / HAND_OVER);
