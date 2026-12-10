@@ -99,6 +99,10 @@ line and tone.
 | `chair` | `=r` faces right | a dentist's chair, its lamp over it |
 | `clock` | `=02:14` | a wall clock with its hands set |
 | `dashclock` (`dash`, `digital`) | `=03:00` | a seven-segment clock, as on a dashboard |
+| `signal` | `=green` (default) or `=red` | a pedestrian signal on its pole, placed by the middle of its box: the one who waits above, the walker below; the lit one white on black with rays |
+| `phone` | `=ring` buzzing | a phone lying face up on the road where it fell, its screen lit, a shadow under it; placed by its middle |
+| `onigiri` | `=SALMON` the filling | a rice ball in its wrapper on a counter, its filling's name on a card big enough to read (`*1.5` in a two-shot); in front by default |
+| `bottle` | `=GREEN_TEA` the label (`_` is a space) | a plastic bottle of tea, its label's words big; in front by default |
 
 **A vehicle** is a subject of the shot, written like a figure:
 `> crossing | WS goro(tired, right, @c) + truck(dark, far, @l)`. Words:
@@ -177,7 +181,8 @@ figure-sheet` prints every one of them for two of the cast.
 | pointing | `point` | the framing keeps the hand in |
 | counting on the fingers | `count` | |
 | a folded paper held up to be read | `hold` + `folded` | |
-| a sheet torn in two | `cup` + `torn` | a half in each fist, the rip between them, the halves falling away |
+| the rebirth order held up, or held out | `hold` + `order`, `offer` + `order` | one sheet the size of a page, a black band at its head, a photo at the top right, rows of print: the same sheet as `torn` and as `SYSTEM (sheet):` |
+| a sheet torn in two | `cup` + `torn` | the order torn: a half in each fist, the rip between them, the halves falling away |
 | hands in the pockets | `pockets` | |
 | carrying a shopping bag | `bag` (with any gesture or none; `walk` to carry it walking) | |
 | a furled umbrella hanging from the hand | `umbrella` | in the other hand when the leading one holds something (`phone`) |
@@ -245,6 +250,9 @@ GORO (off-l): HEY!                 speech from outside the panel, tail to the le
 NARR: Route 9.                     narration box, tucked into a corner
 TAG: Goro, 42. Night driver.       name card by the person
 SYSTEM: From: Goddess / Text       a phone thread (with From:), else a window; / breaks lines; (big) or (huge) sets it larger
+SYSTEM (ground): From: Home / ...  the phone thread lying on the ground: turned a little, a shadow under it, buzzing; pin it (@0.4,0.5)
+SYSTEM (sheet): Title / Name / Label: value / ...
+                                   a printed page over the whole panel (see below)
 SFX: HONK HONK!!                   a sound word in the art, may break the frame; (small) (big) (huge)
 SND: buzz                          video only: not lettered
 MINA (@tr): ... / (@0.04,0.13): ...    put it there (@tl @t @tr @l @c @r @bl @b @br, or a point of the panel box)
@@ -263,6 +271,15 @@ said and their tails cross. `(stay)` on a line keeps it by its speaker;
 
 `SFX (big, over): PIN-PON` letters the sound over the balloon before it in the
 panel, across about half of its words, so it can't quite be read.
+
+**A printed page** (`SYSTEM (sheet):`) covers its panel: the page held up
+in the dark with two gloved thumbs at its foot, a black band across its head
+with the first row in white, and the other rows down the page, a row written
+`Label: value` as a small grey label over its value. Where the panel's face
+is, a framed hole is cut through the page, so the face under it is the photo
+on it: frame that face where the photo should be (top right, a head about a
+third of the page wide), e.g. `MS kyoko(neutral, right, three-quarter) | |
+62% zoom=0.62 focus=0.15,0.74`. The type is set as large as the page holds.
 
 A phone thread or window (`SYSTEM:`) is never left out. It is held up where
 the phone or paper is, over the hand holding it but never over a face (so a

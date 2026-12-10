@@ -32,6 +32,13 @@ export type LetterSpec = {
    * line keeps its balloon by its own speaker whatever the order (`stay`).
    */
   order?: "cross" | "stay";
+  /**
+   * How a SYSTEM line is drawn besides a window or a phone held up: `sheet`, a
+   * printed page filling the panel (a band with its first row as the title,
+   * the rest as labelled rows, and a framed photo where the panel's face is);
+   * `ground`, a phone thread lying on the ground, turned a little, buzzing.
+   */
+  form?: "sheet" | "ground";
   src: number;
 };
 

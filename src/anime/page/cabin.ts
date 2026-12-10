@@ -394,26 +394,47 @@ export const cabInFront = (ctx: Ctx2D, span: Span, a: Anchor, pen: Pen, dawn: bo
   inkIt(ctx, pen, pen.ink, 2.2);
   roundBox(ctx, px - 0.48 * u, py - 2.45 * u, 0.96 * u, 1.8 * u, 0.1 * u);
   inkIt(ctx, pen, pen.tone(dawn ? 0.17 : 0.33), 0);
-  // the order printer, a curl of paper out of its slot
+  // the order printer: a box with a lit lamp and a slot, and the order coming up out of the slot, its band and
+  // its photo already printed, curling over at the top as a printed sheet does
   const ox = a.x + f * 5.2 * u;
   const oy = dashAt(ox);
-  roundBox(ctx, ox - 1.5 * u, oy - 1.3 * u, 3 * u, 1.6 * u, 0.25 * u);
+  roundBox(ctx, ox - 1.7 * u, oy - 1.5 * u, 3.4 * u, 1.8 * u, 0.25 * u);
   inkIt(ctx, pen, pen.tone(0.22), 2.4);
-  roundBox(ctx, ox - 1.05 * u, oy - 1.05 * u, 2.1 * u, 0.18 * u, 0.06 * u);
+  roundBox(ctx, ox - 1.2 * u, oy - 1.25 * u, 2.4 * u, 0.2 * u, 0.06 * u);
   inkIt(ctx, pen, pen.ink, 0);
   ctx.beginPath();
-  ctx.moveTo(ox - 0.85 * u, oy - 0.98 * u);
-  ctx.lineTo(ox + 0.85 * u, oy - 0.98 * u);
-  ctx.bezierCurveTo(ox + 0.95 * u, oy - 2.4 * u, ox - 0.2 * u, oy - 3.2 * u, ox - 1.05 * u, oy - 2.55 * u);
-  ctx.quadraticCurveTo(ox - 0.5 * u, oy - 2.0 * u, ox - 0.85 * u, oy - 0.98 * u);
+  ctx.arc(ox + 1.25 * u, oy - 0.55 * u, 0.16 * u, 0, TAU);
+  inkIt(ctx, pen, pen.paper, 1.4);
+  const sw = 2.1 * u;
+  const top = oy - 4.6 * u;
+  ctx.beginPath();
+  ctx.moveTo(ox - sw / 2, oy - 1.18 * u);
+  ctx.lineTo(ox - sw / 2 - 0.1 * u, top + 0.5 * u);
+  ctx.quadraticCurveTo(ox - sw / 2 - 0.12 * u, top - 0.2 * u, ox - sw / 2 + 0.5 * u, top - 0.35 * u);
+  ctx.lineTo(ox + sw / 2 + 0.4 * u, top - 0.35 * u);
+  ctx.quadraticCurveTo(ox + sw / 2 - 0.1 * u, top - 0.1 * u, ox + sw / 2 + 0.05 * u, top + 0.5 * u);
+  ctx.lineTo(ox + sw / 2, oy - 1.18 * u);
   ctx.closePath();
   inkIt(ctx, pen, pen.paper, 2);
+  // the band across its head, the photo at the top right, rows of print
+  ctx.fillStyle = pen.ink;
+  ctx.fillRect(ox - sw * 0.42, top + 0.15 * u, sw * 0.84, 0.42 * u);
+  ctx.beginPath();
+  ctx.rect(ox + sw * 0.08, top + 0.8 * u, sw * 0.34, 1.0 * u);
+  inkIt(ctx, pen, pen.tone(0.33), 1.6);
   ctx.strokeStyle = pen.tone(0.55);
-  ctx.lineWidth = 1.4 * pen.px;
-  for (const k of [0.35, 0.6, 0.85]) {
+  ctx.lineWidth = 1.6 * pen.px;
+  for (const [k, w] of [
+    [0.95, 0.42],
+    [1.3, 0.36],
+    [1.65, 0.42],
+    [2.15, 0.8],
+    [2.5, 0.7],
+    [2.85, 0.78],
+  ] as const) {
     ctx.beginPath();
-    ctx.moveTo(ox - 0.55 * u, oy - 1.0 * u - k * 1.5 * u);
-    ctx.lineTo(ox + 0.4 * u, oy - 1.0 * u - k * 1.55 * u);
+    ctx.moveTo(ox - sw * 0.4, top + k * u);
+    ctx.lineTo(ox - sw * 0.4 + sw * w, top + k * u);
     ctx.stroke();
   }
   ctx.restore();

@@ -244,15 +244,106 @@ const folded = (ctx: Ctx2D) => {
   }
 };
 
+/** The rebirth order's sheet, in head radii: an A4 page at life size. The torn sheet is this one, torn. */
+const ORDER_W = 1.9;
+const ORDER_H = 2.7;
+
 /**
- * One half of a sheet torn down the middle, in its own frame: the top of the
+ * The face of a rebirth order, on a sheet with its top left at (x, y): a black
+ * band across its head with the title in white, a framed photo of a woman at
+ * the top right (a face under a dark crown of hair, shoulders in a vest), the
+ * rows of print beside and under it, one row (the wish) set heavier. The same
+ * layout as the order lettered in a close-up (`SYSTEM (sheet):`), so the sheet
+ * in a hand and the sheet read in close-up are one thing.
+ */
+const orderFace = (ctx: Ctx2D, x: number, y: number) => {
+  const w = ORDER_W;
+  const h = ORDER_H;
+  // the band and its title
+  ctx.fillStyle = INK;
+  ctx.fillRect(x + w * 0.06, y + h * 0.05, w * 0.88, h * 0.1);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `900 ${h * 0.065}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("REBIRTH ORDER", x + w / 2, y + h * 0.1, w * 0.8);
+  // the photo: a frame, a face, the hair, the shoulders
+  const px = x + w * 0.6;
+  const py = y + h * 0.2;
+  const pw = w * 0.32;
+  const ph = h * 0.27;
+  ctx.fillStyle = "#e6e1d4";
+  ctx.fillRect(px, py, pw, ph);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(px, py, pw, ph);
+  ctx.clip();
+  ctx.fillStyle = "#6c667c";
+  ctx.beginPath();
+  ctx.ellipse(px + pw / 2, py + ph * 1.02, pw * 0.48, ph * 0.3, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = "#f7e6d6";
+  ctx.beginPath();
+  ctx.ellipse(px + pw / 2, py + ph * 0.48, pw * 0.24, ph * 0.24, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.025;
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.ellipse(px + pw / 2, py + ph * 0.36, pw * 0.27, ph * 0.15, 0, Math.PI, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(px + pw * 0.4, py + ph * 0.5, pw * 0.025, 0, TAU);
+  ctx.arc(px + pw * 0.6, py + ph * 0.5, pw * 0.025, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.05;
+  ctx.strokeRect(px, py, pw, ph);
+  // the rows: beside the photo, then the full width, the wish set heavier
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = "#6c667c";
+  const row = (y0: number, x1: number, weight: number) => {
+    ctx.lineWidth = weight;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.08, y + h * y0);
+    ctx.lineTo(x + w * x1, y + h * y0);
+    ctx.stroke();
+  };
+  row(0.23, 0.5, 0.075);
+  row(0.31, 0.44, 0.05);
+  row(0.38, 0.5, 0.05);
+  row(0.56, 0.7, 0.05);
+  ctx.strokeStyle = INK;
+  row(0.66, 0.9, 0.08);
+  row(0.73, 0.62, 0.08);
+  ctx.strokeStyle = "#6c667c";
+  row(0.84, 0.86, 0.05);
+};
+
+/** The rebirth order, held up by its lower edge with its face to the reader. */
+const order = (ctx: Ctx2D) => {
+  ctx.fillStyle = "#fbf8ee";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.045;
+  ctx.beginPath();
+  ctx.rect(-ORDER_W / 2, -ORDER_H / 2, ORDER_W, ORDER_H);
+  ctx.fill();
+  ctx.stroke();
+  orderFace(ctx, -ORDER_W / 2, -ORDER_H / 2);
+};
+
+/**
+ * One half of the order torn down the middle, in its own frame: the top of the
  * rip at 0,0 under the fist, the half running out to `side` and down, its
- * inner edge jagged where it tore, the writing cut through at the rip.
+ * inner edge jagged where it tore, the band, the photo and the rows cut
+ * through at the rip.
  */
 const tornHalf = (ctx: Ctx2D, side: -1 | 1, hand: HandSkin) => {
-  const w = 0.95;
+  const w = ORDER_W / 2;
   const top = -0.2;
-  const h = 2.7;
+  const h = ORDER_H;
   // the rip: a ragged line from the top to the bottom, a little in and out
   const rip: [number, number][] = [];
   const steps = 14;
@@ -276,25 +367,10 @@ const tornHalf = (ctx: Ctx2D, side: -1 | 1, hand: HandSkin) => {
   ctx.lineJoin = "round";
   ctx.lineWidth = 0.045;
   ctx.stroke();
-  // the writing, cut off at the rip: a heading, then lines
+  // the order's face, cut off at the rip
   ctx.save();
   ctx.clip();
-  ctx.lineCap = "butt";
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 0.11;
-  ctx.beginPath();
-  ctx.moveTo(0, top + 0.3);
-  ctx.lineTo(side * (w - 0.14), top + 0.3);
-  ctx.stroke();
-  ctx.lineWidth = 0.05;
-  ctx.strokeStyle = "#6c667c";
-  for (const [i, wide] of [0.7, 0.5, 0.76, 0.42, 0.72, 0.6, 0.36, 0.66, 0.55, 0.7].entries()) {
-    const y = top + 0.66 + i * 0.2;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(side * wide, y);
-    ctx.stroke();
-  }
+  orderFace(ctx, -w, top);
   ctx.restore();
   // the fist's thumb over the top edge, beside the rip
   thumb(ctx, side * 0.22, false, hand, -top);
@@ -640,6 +716,7 @@ const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
   page,
   letter,
   folded,
+  order,
   // drawn from both grips in drawProp
   torn: () => undefined,
   cap,
@@ -730,10 +807,10 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
   } else {
     draw(ctx, prop, time);
   }
-  if ((prop.kind === "letter" || prop.kind === "folded") && prop.grip && prop.shown >= 1) {
+  if ((prop.kind === "letter" || prop.kind === "folded" || prop.kind === "order") && prop.grip && prop.shown >= 1) {
     // a thumb over the edge where the hand is, so the letter is held and not stuck on
     const [gx, gy] = local(prop.grip);
-    const edge = prop.kind === "folded" ? 0.89 : 0.62;
+    const edge = { folded: 0.89, order: ORDER_H / 2 }[prop.kind as "folded"] ?? 0.62;
     thumb(ctx, clamp(gx, -0.7, 0.7), gy >= 0, hand, edge);
   }
   if (prop.kind === "onigiri" && prop.grip && prop.shown >= 1) {

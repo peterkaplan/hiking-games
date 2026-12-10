@@ -36,10 +36,10 @@ type Drawer = (ctx: Ctx2D, u: number, pen: Pen, value: string | undefined, seed:
 const WIDE_HZ = 930;
 
 /** Things hung on a wall are placed by their middle; everything else stands on its foot. */
-const ON_WALL = new Set(["calendar", "clock", "dashclock", "dash", "digital"]);
+const ON_WALL = new Set(["calendar", "clock", "dashclock", "dash", "digital", "signal", "phone"]);
 
 /** Things that sit in front of whoever is behind them unless told otherwise. */
-const IN_FRONT = new Set(["can", "dashclock", "dash"]);
+const IN_FRONT = new Set(["can", "dashclock", "dash", "onigiri", "bottle"]);
 
 export const frontByDefault = (kind: string) => IN_FRONT.has(kind);
 export const onWall = (kind: string) => ON_WALL.has(kind);
@@ -590,7 +590,219 @@ const dashclock: Drawer = (ctx, u, pen, value) => {
   }
 };
 
+// ---------------------------------------------------------------- a crossing signal
+
+/** The walking figure of a pedestrian signal (or, `standing`, the one who waits), in a box `s` high, centred on the origin. */
+const pictogram = (ctx: Ctx2D, s: number, walking: boolean) => {
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.33, s * 0.1, 0, TAU);
+  ctx.fill();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = s * 0.12;
+  ctx.beginPath();
+  if (walking) {
+    // the body leaning into the stride, one arm forward, one back, the legs apart
+    ctx.moveTo(s * 0.02, -s * 0.2);
+    ctx.lineTo(-s * 0.04, s * 0.08);
+    ctx.lineTo(s * 0.16, s * 0.4);
+    ctx.moveTo(-s * 0.04, s * 0.08);
+    ctx.lineTo(-s * 0.2, s * 0.4);
+    ctx.moveTo(s * 0.01, -s * 0.14);
+    ctx.lineTo(s * 0.2, s * 0.02);
+    ctx.moveTo(s * 0.0, -s * 0.14);
+    ctx.lineTo(-s * 0.18, -s * 0.0);
+  } else {
+    // upright, arms at the sides, feet together
+    ctx.moveTo(0, -s * 0.2);
+    ctx.lineTo(0, s * 0.1);
+    ctx.moveTo(-s * 0.05, s * 0.1);
+    ctx.lineTo(-s * 0.05, s * 0.4);
+    ctx.moveTo(s * 0.05, s * 0.1);
+    ctx.lineTo(s * 0.05, s * 0.4);
+    ctx.moveTo(-s * 0.15, -s * 0.15);
+    ctx.lineTo(-s * 0.17, s * 0.12);
+    ctx.moveTo(s * 0.15, -s * 0.15);
+    ctx.lineTo(s * 0.17, s * 0.12);
+  }
+  ctx.stroke();
+};
+
+/**
+ * A pedestrian signal on its pole, placed by the middle of its box: the box
+ * black, the one who waits above and the one who walks below, as in Japan.
+ * `signal=green` (the default) lights the walker, white on the black with rays
+ * round it; `signal=red` lights the one who waits. The pole runs down out of
+ * the frame.
+ */
+const signal: Drawer = (ctx, u, pen, value) => {
+  const green = (value ?? "green").toLowerCase() !== "red";
+  const w = 2.6 * u;
+  const h = 5.2 * u;
+  // the pole, down from the box
+  ctx.beginPath();
+  ctx.rect(-0.32 * u, h * 0.4, 0.64 * u, 40 * u);
+  inked(ctx, pen, pen.tone(0.33), 2);
+  // the box and its hood over each lamp
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h / 2, w, h, 0.3 * u);
+  inked(ctx, pen, pen.ink, 2.4);
+  for (const [i, lit] of [!green, green].entries()) {
+    const cy = -h / 4 + (i * h) / 2;
+    const s = h * 0.4;
+    ctx.beginPath();
+    ctx.roundRect(-s / 2, cy - s / 2, s, s, 0.2 * u);
+    ctx.fillStyle = lit ? pen.paper : pen.tone(0.75);
+    ctx.fill();
+    line(ctx, pen, 1.4);
+    ctx.strokeStyle = pen.paper;
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(0, cy);
+    ctx.fillStyle = lit ? pen.ink : pen.tone(0.55);
+    ctx.strokeStyle = ctx.fillStyle;
+    pictogram(ctx, s * 0.9, i === 1);
+    ctx.restore();
+    if (lit) {
+      // it is lit: short rays round the lamp, out past the box
+      ctx.save();
+      ctx.translate(0, cy);
+      for (let r = 0; r < 12; r += 1) {
+        const a = (r / 12) * TAU + 0.13;
+        const r0 = w * 0.62;
+        const r1 = w * (r % 2 === 0 ? 0.95 : 0.8);
+        ctx.strokeStyle = pen.ink;
+        ctx.lineWidth = 4.2 * pen.px;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        ctx.stroke();
+        ctx.strokeStyle = pen.paper;
+        ctx.lineWidth = 2 * pen.px;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+};
+
+// ---------------------------------------------------------------- a phone on the ground
+
+/**
+ * A phone lying face up on the road where it fell, seen from a little above:
+ * a black body, its screen lit. `phone=ring` sets it buzzing, with short arcs
+ * either side. Its foot is the middle of the phone.
+ */
+const phoneDown: Drawer = (ctx, u, pen, value) => {
+  ctx.save();
+  // the road's plane: turned a little in it, squashed by the lens
+  ctx.scale(1, 0.5);
+  ctx.rotate(-0.35);
+  const w = 0.75 * u;
+  const h = 1.45 * u;
+  // its shadow on the road
+  ctx.fillStyle = pen.tone(0.55);
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 + 0.12 * u, -h / 2 + 0.16 * u, w, h, 0.14 * u);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h / 2, w, h, 0.14 * u);
+  inked(ctx, pen, pen.ink, 2.2);
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 + 0.08 * u, -h / 2 + 0.12 * u, w - 0.16 * u, h - 0.24 * u, 0.06 * u);
+  ctx.fillStyle = pen.paper;
+  ctx.fill();
+  // a bubble of text on the lit screen
+  ctx.fillStyle = pen.tone(0.55);
+  ctx.beginPath();
+  ctx.roundRect(-w * 0.32, -h * 0.28, w * 0.5, h * 0.12, 0.04 * u);
+  ctx.fill();
+  ctx.restore();
+  if (value === "ring" || value === "buzz") {
+    line(ctx, pen, 2.4);
+    for (const side of [-1, 1]) {
+      for (const r of [1.0, 1.4]) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * u, r * u * 0.55, 0, side > 0 ? -0.6 : Math.PI - 0.6, side > 0 ? 0.6 : Math.PI + 0.6);
+        ctx.stroke();
+      }
+    }
+  }
+};
+
+// ---------------------------------------------------------------- shopping on a counter
+
+/** A label's words, big enough to read: `_` and `-` are spaces. */
+const labelText = (value: string | undefined, fallback: string) => (value ?? fallback).replace(/[-_]/g, " ").toUpperCase();
+
+/** Words set on a white card with an ink edge, centred at (x, y), filling `w` across. */
+const card = (ctx: Ctx2D, pen: Pen, text: string, x: number, y: number, w: number, h: number) => {
+  ctx.beginPath();
+  ctx.rect(x - w / 2, y - h / 2, w, h);
+  inked(ctx, pen, pen.paper, 1.6);
+  ctx.fillStyle = pen.ink;
+  ctx.font = `400 ${h * 0.78}px ${FONT_IMPACT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y + h * 0.04, w * 0.9);
+};
+
+/** A rice ball in its wrapper, standing on the counter: the seaweed band down its middle, its filling's name on a card across it (`onigiri=SALMON`). */
+const onigiri: Drawer = (ctx, u, pen, value) => {
+  const w = 1.8 * u;
+  const h = 1.6 * u;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, 0);
+  ctx.quadraticCurveTo(-w * 0.12, -h * 1.05, 0, -h);
+  ctx.quadraticCurveTo(w * 0.12, -h * 1.05, w / 2, 0);
+  ctx.closePath();
+  inked(ctx, pen, pen.paper);
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = pen.ink;
+  ctx.fillRect(-w * 0.2, -h * 0.55, w * 0.4, h * 0.6);
+  ctx.restore();
+  card(ctx, pen, labelText(value, "salmon"), 0, -h * 0.3, w * 1.05, h * 0.36);
+};
+
+/** A plastic bottle of tea, its cap and its label: the label's words big (`bottle=GREEN_TEA`). */
+const bottle: Drawer = (ctx, u, pen, value) => {
+  const w = 1.05 * u;
+  const h = 3.1 * u;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, 0);
+  ctx.lineTo(-w / 2, -h * 0.62);
+  ctx.quadraticCurveTo(-w / 2, -h * 0.8, -w * 0.24, -h * 0.86);
+  ctx.lineTo(w * 0.24, -h * 0.86);
+  ctx.quadraticCurveTo(w / 2, -h * 0.8, w / 2, -h * 0.62);
+  ctx.lineTo(w / 2, 0);
+  ctx.closePath();
+  inked(ctx, pen, pen.tone(0.17));
+  ctx.beginPath();
+  ctx.rect(-w * 0.24, -h, w * 0.48, h * 0.14);
+  inked(ctx, pen, pen.tone(0.55), 1.8);
+  // the label wraps it; its words stand out past it so they read
+  const text = labelText(value, "green tea");
+  const words = text.split(" ");
+  const lh = h * 0.13;
+  ctx.beginPath();
+  ctx.rect(-w / 2, -h * 0.58, w, h * 0.4);
+  inked(ctx, pen, pen.paper, 1.4);
+  ctx.fillStyle = pen.ink;
+  ctx.font = `400 ${lh}px ${FONT_IMPACT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const [i, word] of words.entries()) {
+    ctx.fillText(word, 0, -h * 0.38 + (i - (words.length - 1) / 2) * lh * 1.05, w * 0.94);
+  }
+};
+
 const DRAWERS: Record<string, Drawer> = {
+  signal,
+  phone: phoneDown,
+  onigiri,
+  bottle,
   can,
   cat,
   calendar,
@@ -607,6 +819,10 @@ export const DRESSING_KINDS = new Set(Object.keys(DRAWERS));
 
 /** How big a thing is beside the figures, in head radii: for keeping words off it. */
 export const DRESSING_EXTENT: Record<string, { w: number; h: number }> = {
+  signal: { w: 3, h: 5.6 },
+  phone: { w: 2.2, h: 1.2 },
+  onigiri: { w: 2, h: 1.7 },
+  bottle: { w: 1.1, h: 3.1 },
   can: { w: 0.7, h: 1.3 },
   cat: { w: 2.4, h: 3.5 },
   calendar: { w: 3, h: 4.8 },

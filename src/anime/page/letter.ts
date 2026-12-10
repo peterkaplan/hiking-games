@@ -87,8 +87,17 @@ export type Placed = {
   sub?: Box;
   /** a sound word lettered over a balloon */
   over?: boolean;
+  /** a phone thread lying on the ground: turned a little, a shadow under it, buzzing */
+  ground?: boolean;
+  /** a printed sheet filling the panel (`SYSTEM (sheet):`) */
+  sheet?: Sheet;
   seed: string;
 };
+
+type SheetRow = { text: string; x: number; y: number; font: string; color: string };
+
+/** A printed page over a panel: the dark round it, the paper, its band and title, a photo cut through to the picture, its rows, the thumbs that hold it. */
+type Sheet = { frame: Pt[]; paper: Rect; band: Rect; title: SheetRow; photo?: Rect; rows: SheetRow[]; thumbs: Pt[]; thumbR: number };
 
 /** Type sizes in page pixels: a speech line's capitals are about 1/45 of the page's width, readable on a phone held upright. */
 const SIZE: Record<LetterKind, number> = {
@@ -823,7 +832,8 @@ const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters, shrink = 1, 
     const phone = rows.some((r) => FROM_RE.test(r));
     const font = fontFor("system", sized);
     ctx.font = font;
-    const maxW = Math.min(panel.box.w * (grow > 1 ? 0.8 : 0.7), 440 * grow) * shrink;
+    // a phone on the ground is a phone's shape, upright, its words wrapped narrow
+    const maxW = (spec.form === "ground" ? 250 * grow : Math.min(panel.box.w * (grow > 1 ? 0.8 : 0.7), 440 * grow)) * shrink;
     const lines: TextLine[] = [];
     let y = 0;
     const pad = 16 * shrink * grow;
@@ -897,7 +907,7 @@ const placeFree = (ctx: Ctx2D, panel: PanelLetters, spec: LetterSpec, obstacles:
   return null;
 };
 
-const PAPERS = new Set(["paper", "page", "letter", "folded"]);
+const PAPERS = new Set(["paper", "page", "letter", "folded", "order"]);
 
 /** Anywhere open in the panel nearest a point, over hands and bodies and a little over the frame: only faces and letters are out of bounds. */
 const placeLoose = (panel: PanelLetters, rect: Rect, want: Pt, faces: Face[], obstacles: Obstacles): Rect | null => {
@@ -929,6 +939,97 @@ const placeLoose = (panel: PanelLetters, rect: Rect, want: Pt, faces: Face[], ob
     }
   }
   return best;
+};
+
+const LABEL_RE = /^([^:]{1,14}):\s*(.+)$/;
+
+/**
+ * A printed sheet over the whole panel (`SYSTEM (sheet): TITLE / Name /
+ * Label: value / ...`): a portrait page held up in the dark, a black band
+ * across its head with the first row in white, and a framed photo cut
+ * through to the picture where the panel's face is, so the face under the
+ * sheet is the photo on it. The other rows run down the page round the
+ * photo, a row written `Label: value` as a small grey label over its value.
+ * The type is set as large as the page holds, down to a floor that still
+ * reads on a phone.
+ */
+const placeSheet = (ctx: Ctx2D, panel: PanelLetters, spec: LetterSpec, warn: (m: string) => void): Placed | null => {
+  const P = panel.box;
+  const [titleText = "", ...rest] = spec.line.text.split(ROWS_RE).filter(Boolean);
+  const m = Math.min(P.w, P.h) * 0.045;
+  const mb = P.h * 0.07;
+  const face = panel.speakers[0]?.face;
+  const photo: Rect | undefined = face ? { kind: "rect", x: face.x - face.r * 1.35, y: face.y - face.r * 1.4, w: face.r * 2.7, h: face.r * 3.3 } : undefined;
+  // a page's proportions, or as near as the panel lets it
+  const h = P.h - m - mb;
+  const w = Math.min(P.w - m * 2, h * 0.8);
+  let x = P.x + (P.w - w) / 2;
+  if (photo && photo.x + photo.w + m * 0.8 > x + w) {
+    x = Math.min(P.x + P.w - m - w, photo.x + photo.w + m * 0.8 - w);
+  }
+  const paper: Rect = { kind: "rect", x, y: P.y + m, w, h };
+  const pad = w * 0.06;
+  for (const size of [54, 50, 46, 42, 38, 35, 32, 29]) {
+    const titleSize = Math.round(size * 1.2);
+    const band: Rect = { kind: "rect", x: paper.x + pad * 0.6, y: paper.y + pad * 0.6, w: paper.w - pad * 1.2, h: titleSize * 1.55 };
+    const title: SheetRow = { text: upper(titleText), x: band.x + band.w / 2, y: band.y + band.h / 2, font: `900 ${titleSize}px ${FONT_CAPTION}`, color: PAPER };
+    const rows: SheetRow[] = [];
+    const x0 = paper.x + pad;
+    const x1 = paper.x + paper.w - pad;
+    let y = band.y + band.h + size * 0.55;
+    // the room across the page at a line from y to y + lh: beside the photo while it is alongside
+    const span = (lh: number): [number, number] => {
+      if (!photo || y + lh < photo.y - 6 || y > photo.y + photo.h + 6) {
+        return [x0, x1];
+      }
+      const left: [number, number] = [x0, photo.x - size * 0.4];
+      const right: [number, number] = [photo.x + photo.w + size * 0.4, x1];
+      return left[1] - left[0] >= right[1] - right[0] ? left : right;
+    };
+    const set = (text: string, font: string, fsize: number, color: string) => {
+      ctx.font = font;
+      const lh = fsize * 1.14;
+      let line = "";
+      for (const word of upper(text).split(WORDS_RE).filter(Boolean)) {
+        const [a, b] = span(lh);
+        const next = line ? `${line} ${word}` : word;
+        if (ctx.measureText(next).width > b - a && line) {
+          rows.push({ text: line, x: a, y: y + lh / 2, font, color });
+          y += lh;
+          line = word;
+        } else {
+          line = next;
+        }
+      }
+      if (line) {
+        const [a] = span(lh);
+        rows.push({ text: line, x: a, y: y + lh / 2, font, color });
+        y += lh;
+      }
+    };
+    for (const [i, row] of rest.entries()) {
+      const labelled = LABEL_RE.exec(row);
+      const value = labelled ? (labelled[2] ?? "") : row;
+      if (labelled) {
+        const ls = Math.round(size * 0.62);
+        set(labelled[1] ?? "", `800 ${ls}px ${FONT_CAPTION}`, ls, "#6a6a6a");
+      }
+      const vs = i === 0 && !labelled ? Math.round(size * 1.15) : size;
+      set(value, `700 ${vs}px ${FONT_COMIC}`, vs, INK);
+      y += size * 0.32;
+    }
+    if (y <= paper.y + paper.h - pad * 0.5) {
+      const thumbR = w * 0.045;
+      const thumbs = [
+        { x: paper.x + paper.w * 0.14, y: paper.y + paper.h },
+        { x: paper.x + paper.w * 0.86, y: paper.y + paper.h },
+      ];
+      const sheet: Sheet = { frame: panel.poly, paper, band, title, rows, thumbs, thumbR, ...(photo ? { photo } : {}) };
+      return { kind: "system", panel: panel.index, shape: paper, outline: { kind: "rect", ...P }, lines: [], font: "", size, sheet, seed: String(spec.src) };
+    }
+  }
+  warn(`Panel ${panel.index + 1}: the sheet "${titleText}" does not fit the panel even at the smallest type; give the panel more room or the sheet fewer words.`);
+  return null;
 };
 
 /**
@@ -1053,10 +1154,17 @@ export const placeLetters = (ctx: Ctx2D, panels: PanelLetters[], warn: (m: strin
       if (spec.kind === "sfx" || spec.kind === "big") {
         continue;
       }
+      if (spec.kind === "system" && spec.form === "sheet") {
+        const item = placeSheet(ctx, panel, spec, fail);
+        if (item) {
+          placed.push(item);
+        }
+        continue;
+      }
       if (spec.kind === "system") {
         const item = placeWindow(ctx, panel, spec, obstacles, warn, fail);
         if (item) {
-          placed.push(item);
+          placed.push(spec.form === "ground" ? { ...item, ground: true } : item);
           prev = item.outline;
         }
         continue;
@@ -1375,7 +1483,136 @@ const drawBalloon = (ctx: Ctx2D, item: Placed, style: Style) => {
   drawText(ctx, item);
 };
 
+/**
+ * A printed sheet over its panel: the dark of the cab round it, the paper with
+ * a hole where the photo is (the panel's own face shows through it, framed),
+ * the band and its title, the rows, and two gloved thumbs over the foot.
+ */
+const drawSheet = (ctx: Ctx2D, sheet: Sheet, style: Style) => {
+  const { paper, photo } = sheet;
+  const rect = (p: Path2D, r: Rect) => p.rect(r.x, r.y, r.w, r.h);
+  ctx.save();
+  ctx.clip(polyPath(sheet.frame));
+  const round = polyPath(sheet.frame);
+  rect(round, paper);
+  ctx.fillStyle = "#141414";
+  ctx.fill(round, "evenodd");
+  // the sleeves and the gloved fists, under the foot of the page
+  for (const [i, t] of sheet.thumbs.entries()) {
+    const r = sheet.thumbR;
+    const inward = i === 0 ? 1 : -1;
+    ctx.lineWidth = style.line;
+    ctx.strokeStyle = style.ink;
+    ctx.fillStyle = "#2a3040";
+    ctx.beginPath();
+    ctx.roundRect(t.x - r * 1.4 - inward * r * 0.8, t.y + r * 1.2, r * 2.8, r * 5, r * 0.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = PAPER;
+    ctx.beginPath();
+    ctx.roundRect(t.x - r * 1.5, t.y - r * 1.2, r * 3, r * 2.8, r * 1.1);
+    ctx.fill();
+    ctx.stroke();
+  }
+  const page = new Path2D();
+  rect(page, paper);
+  if (photo) {
+    rect(page, photo);
+  }
+  ctx.fillStyle = PAPER;
+  ctx.fill(page, "evenodd");
+  ctx.strokeStyle = style.ink;
+  ctx.lineWidth = style.line;
+  ctx.strokeRect(paper.x, paper.y, paper.w, paper.h);
+  if (photo) {
+    // a print on the page: a white border inside a black line
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = PAPER;
+    ctx.strokeRect(photo.x + 3.5, photo.y + 3.5, photo.w - 7, photo.h - 7);
+    ctx.lineWidth = style.line * 1.2;
+    ctx.strokeStyle = style.ink;
+    ctx.strokeRect(photo.x, photo.y, photo.w, photo.h);
+  }
+  ctx.fillStyle = INK;
+  ctx.fillRect(sheet.band.x, sheet.band.y, sheet.band.w, sheet.band.h);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  ctx.font = sheet.title.font;
+  ctx.fillStyle = sheet.title.color;
+  ctx.fillText(sheet.title.text, sheet.title.x, sheet.title.y, sheet.band.w * 0.94);
+  ctx.textAlign = "left";
+  for (const row of sheet.rows) {
+    ctx.font = row.font;
+    ctx.fillStyle = row.color;
+    ctx.fillText(row.text, row.x, row.y);
+  }
+  // his thumbs over the foot of the page, in white cotton gloves (the fists are behind it, drawn first)
+  for (const [i, t] of sheet.thumbs.entries()) {
+    const r = sheet.thumbR;
+    const inward = i === 0 ? 1 : -1;
+    ctx.lineWidth = style.line;
+    ctx.strokeStyle = style.ink;
+    ctx.fillStyle = PAPER;
+    ctx.beginPath();
+    ctx.ellipse(t.x + inward * r * 0.4, t.y - r * 0.35, r * 0.42, r * 0.85, inward * 0.6, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+};
+
 const drawBox = (ctx: Ctx2D, item: Placed, style: Style) => {
+  if (!item.ground) {
+    drawFlatBox(ctx, item, style);
+    return;
+  }
+  // a phone lying where it fell: turned a little on the ground, its shadow under it, the buzz either side
+  const r = item.shape as Rect;
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.1);
+  ctx.translate(-cx, -cy);
+  // the body, longer than the screen at both ends, its edge catching the light so it holds against a dark road
+  const body = { x: r.x - 16, y: r.y - 34, w: r.w + 32, h: r.h + 76 };
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.beginPath();
+  ctx.roundRect(body.x + 10, body.y + 18, body.w, body.h, 34);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(body.x, body.y, body.w, body.h, 34);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.strokeStyle = PAPER;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = "#555555";
+  ctx.beginPath();
+  ctx.roundRect(cx - 28, body.y + 12, 56, 9, 4);
+  ctx.fill();
+  drawFlatBox(ctx, item, style);
+  ctx.lineCap = "round";
+  for (const side of [-1, 1]) {
+    for (const k of [0, 1]) {
+      const rad = r.w / 2 + 40 + k * 24;
+      const a = side > 0 ? 0 : Math.PI;
+      for (const [color, width] of [
+        [PAPER, 13],
+        [INK, 6],
+      ] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rad, rad * (r.h / r.w) * 0.55, 0, a - 0.32, a + 0.32);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+};
+
+const drawFlatBox = (ctx: Ctx2D, item: Placed, style: Style) => {
   const r = item.shape as Rect;
   ctx.save();
   ctx.lineJoin = "miter";
@@ -1478,10 +1715,16 @@ const drawFree = (ctx: Ctx2D, item: Placed, style: Style) => {
 /** Draw the page's lettering: sound words under the boxes, the boxes under the balloons, and a sound word marked `over` over them all. */
 export const drawLetters = (ctx: Ctx2D, placed: Placed[], mode: "final" | "name") => {
   const style: Style = { line: mode === "name" ? 2 : 2.6, ink: INK, mode };
+  // a printed sheet is the panel's picture now: everything else is lettered over it
+  for (const item of placed) {
+    if (item.sheet) {
+      drawSheet(ctx, item.sheet, style);
+    }
+  }
   for (const item of placed.filter((p) => (p.kind === "sfx" || p.kind === "big") && !p.over)) {
     drawSfx(ctx, item, style);
   }
-  for (const item of placed.filter((p) => p.kind === "narr" || p.kind === "tag" || (p.kind === "system" && p.shape.kind === "rect"))) {
+  for (const item of placed.filter((p) => p.kind === "narr" || p.kind === "tag" || (p.kind === "system" && p.shape.kind === "rect" && !p.sheet))) {
     drawBox(ctx, item, style);
   }
   for (const item of placed.filter((p) => p.kind === "free")) {

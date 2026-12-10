@@ -32,7 +32,7 @@ const PENCIL = "#55638f";
 const SPINE_WORDS = 70;
 const SPINE_FACES = 50;
 /** Held things a phone thread or a window can be shown on. */
-const HELD_KINDS = new Set(["phone", "paper", "page", "letter", "folded"]);
+const HELD_KINDS = new Set(["phone", "paper", "page", "letter", "folded", "order"]);
 
 const pathOf = (pts: Pt[], k: number) => {
   const p = new Path2D();

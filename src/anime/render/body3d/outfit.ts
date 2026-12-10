@@ -922,10 +922,10 @@ const workJacket = (look: Look, b: Build, st: Section[]): Garments => {
     badge(m, at, 0.02, sy + 1.05, sy + 1.6, xs, clothPaint(look.cloth, ID.pocket));
     badge(m, at, 0.035, sy + 1.0, sy + 1.16, xs, clothPaint(look.clothShade, ID.lapel));
   }
-  // the name patch over the near pocket
-  badge(m, at, 0.03, sy + 0.62, sy + 0.9, () => [-0.84, -0.26], clothPaint("#ffffff", ID.crest));
+  // the name patch over the near pocket, its name big enough to read on a phone in a medium shot
+  badge(m, at, 0.03, sy + 0.58, sy + 0.94, () => [-0.9, -0.2], clothPaint("#ffffff", ID.crest));
   const name = nameOf(look);
-  const labels = name ? [labelOn(at, 0.06, -0.55, sy + 0.76, name, 0.14, 0.42, "#1a1a22")] : [];
+  const labels = name ? [labelOn(at, 0.06, -0.55, sy + 0.76, name, 0.2, 0.6, "#1a1a22")] : [];
   // the shadow the collar lays on the jacket
   sheet(m, around((y) => eased(at(y), 0.012), sy - 0.34, sy - 0.18, 0.04, 30), markPaint(shadeOf(look.cloth)), true);
   // work trousers a shade lighter than the jacket, so the two read apart in print
@@ -992,14 +992,17 @@ const martVest = (look: Look, b: Build, st: Section[]): Garments => {
   for (let i = 0; i < 3; i += 1) {
     stud(m, vestAt, 0.02, 0.0, yV + 0.3 + i * 0.6, 0.06, clothPaint("#e8ecf6", ID.button));
   }
-  // the name badge on the near side, the shop's name on the far
-  badge(m, vestAt, 0.03, sy + 0.95, sy + 1.25, () => [-0.85, -0.35], clothPaint("#ffffff", ID.crest));
+  // the name badge on the near side, the shop's name on a printed patch on the far, both big enough to read on a
+  // phone: the name in one line, the shop's in two
+  badge(m, vestAt, 0.03, sy + 0.9, sy + 1.3, () => [-0.9, -0.28], clothPaint("#ffffff", ID.crest));
+  badge(m, vestAt, 0.03, sy + 0.84, sy + 1.4, () => [0.24, 0.92], clothPaint("#ffffff", ID.crest));
   const labels: Label[] = [];
   const name = nameOf(look);
   if (name) {
-    labels.push(labelOn(vestAt, 0.06, -0.6, sy + 1.1, name, 0.13, 0.38, "#1a1a22"));
+    labels.push(labelOn(vestAt, 0.06, -0.59, sy + 1.1, name, 0.18, 0.54, "#1a1a22"));
   }
-  labels.push(labelOn(vestAt, 0.04, 0.58, sy + 1.08, "Hello Mart", 0.14, 0.5, "#ffffff"));
+  labels.push(labelOn(vestAt, 0.06, 0.58, sy + 0.99, "HELLO", 0.21, 0.56, "#1f5a40"));
+  labels.push(labelOn(vestAt, 0.06, 0.58, sy + 1.25, "MART", 0.21, 0.56, "#1f5a40"));
   // the shadow the collar lays on the shirt
   sheet(
     m,

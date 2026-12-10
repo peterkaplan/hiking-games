@@ -528,6 +528,10 @@ const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Po
     // held up by its lower edge, the writing turned out
     return { ...at(arm.hand.x + 0.3, arm.hand.y - 0.7), grip: at(arm.hand.x + 0.18, arm.hand.y - 0.05), angle: 0.06 };
   }
+  if (kind === "order") {
+    // a whole sheet held up by its lower edge, its face turned out
+    return { ...at(arm.hand.x + 0.35, arm.hand.y - 1.2), grip: at(arm.hand.x + 0.2, arm.hand.y - 0.05), angle: 0.05 };
+  }
   return { ...at(px, py), grip };
 };
 

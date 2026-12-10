@@ -378,6 +378,10 @@ const readLine = (m: RegExpExecArray, src: number): { text: string; letter: Pend
       letter.over = true;
     } else if (w === "cross" || w === "stay") {
       letter.order = w;
+    } else if (w === "sheet") {
+      letter.form = "sheet";
+    } else if (w === "ground" || w === "dropped") {
+      letter.form = "ground";
     }
   }
   const direction = m[3] ? ` [${m[3]}]` : "";

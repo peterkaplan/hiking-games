@@ -53,6 +53,7 @@ export const PROP_EXTENT: Record<string, { r: number; dy: number }> = {
   page: { r: 1.35, dy: 0 },
   letter: { r: 1.15, dy: 0 },
   folded: { r: 1.1, dy: 0 },
+  order: { r: 1.65, dy: 0 },
   torn: { r: 1.9, dy: 1.0 },
   cap: { r: 1.4, dy: 1.1 },
   bag: { r: 1.35, dy: 1.25 },
