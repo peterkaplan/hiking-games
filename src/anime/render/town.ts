@@ -136,7 +136,8 @@ export const captureSet = (draw: () => void): CaptureSink => {
   return sink;
 };
 
-const toneOf = (fill: string | null | undefined): ToneName => {
+/** Which of the set's tone sheets a fill is (for the 3D port's material tables). */
+export const toneOf = (fill: string | null | undefined): ToneName => {
   if (fill === null || fill === undefined) {
     return "none";
   }

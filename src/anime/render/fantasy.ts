@@ -4,6 +4,8 @@ import {
   across,
   ahead,
   box3,
+  captureItem,
+  capturing,
   cloud,
   disc,
   fill3,
@@ -14,6 +16,7 @@ import {
   type Inks,
   lens,
   letter,
+  light3,
   NEAR,
   onFace,
   P,
@@ -24,7 +27,9 @@ import {
   type Span,
   scaleAt,
   seg,
+  setMat,
   sideOn,
+  toneOf,
   upright,
   useInks,
   type V3,
@@ -55,6 +60,10 @@ const inks = (hue: Rgb, amount = 0.5) => {
 
 /** An upright drum standing on the ground (a barrel, a well): sides, hoops, the lid's ellipse. */
 const drum = (ctx: Ctx2D, x: number, z: number, rad: number, y0: number, y1: number, body: string, top: string, hoops: number[] = [], bulge = 0) => {
+  if (capturing()) {
+    captureItem({ k: "drum", x, z, rad, y0, y1, tone: toneOf(body), top: toneOf(top), hoops, bulge });
+    return;
+  }
   if (ahead(x, z) < NEAR * 2) {
     return;
   }
@@ -93,8 +102,25 @@ const drum = (ctx: Ctx2D, x: number, z: number, rad: number, y0: number, y1: num
   ctx.stroke();
 };
 
+/** The 3D port's blade: the same sliver as a flat plate in the set, w metres across, its guard and grip as bars. */
+const blade3 = (a: V3, b: V3, w: number, broken: boolean) => {
+  const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const c: V3 = [d[1], -d[0], 0];
+  const cl = Math.hypot(...c) || 1;
+  const n: V3 = cl > 1e-6 ? [(c[0] / cl) * w, (c[1] / cl) * w, 0] : [w, 0, 0];
+  const at = (t: number, s: number): V3 => [a[0] + d[0] * t + n[0] * s, a[1] + d[1] * t + n[1] * s, a[2] + d[2] * t + n[2] * s];
+  const pts: V3[] = broken ? [at(0, 1), at(0.62, 1), at(0.67, 0.2), at(0.59, -0.4), at(0.62, -1), at(0, -1)] : [at(0, 1), at(0.92, 0.8), at(1, 0), at(0.92, -0.8), at(0, -1)];
+  captureItem({ k: "poly", pts, tone: "paper", fill: I.paper, mat: "blade" });
+  captureItem({ k: "line", a: at(0, 3), b: at(0, -3), px: 3, tone: "ink", mat: "blade.guard" });
+  captureItem({ k: "line", a, b: at(-0.22, 0), px: 3, tone: "ink", mat: "blade.grip" });
+};
+
 /** A blade lying from `a` to `b` in the set: a pale sliver with an inked edge, snapped short if `broken`, its guard and grip at `a`. */
 const blade = (ctx: Ctx2D, a: V3, b: V3, w: number, broken: boolean) => {
+  if (capturing()) {
+    blade3(a, b, w / scaleAt(Math.max(ahead(a[0], a[2]), NEAR)), broken);
+    return;
+  }
   const [ax, ay] = P(...a);
   const [bx, by] = P(...b);
   const len = Math.hypot(bx - ax, by - ay) || 1;
@@ -382,21 +408,71 @@ const throneRoom = (ctx: Ctx2D, span: Span) => {
 
 const ALLEY_HUE: Rgb = [70, 90, 150];
 
+/** The 3D port's round shield, leaning back `tilt` radians against what it is propped on: its board and its boss. */
+const shield3 = (c: V3, rad: number, tilt: number) => {
+  const v: V3 = [0, Math.cos(tilt), Math.sin(tilt)];
+  const n: V3 = [0, Math.sin(tilt), -Math.cos(tilt)];
+  const ring = (r: number, lift: number): V3[] =>
+    Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * TAU;
+      return [c[0] + Math.cos(a) * r * 0.92, c[1] + Math.sin(a) * r * v[1] + n[1] * lift, c[2] + Math.sin(a) * r * v[2] + n[2] * lift] as V3;
+    });
+  captureItem({ k: "poly", pts: ring(rad, 0), tone: "mid", fill: I.mid, mat: "junk.shield" });
+  captureItem({ k: "poly", pts: ring(rad * 0.22, 0.04), tone: "light", fill: I.light, mat: "junk.shield" });
+};
+
+/** The 3D alley's roofs, which the 2D lens never looked up at: eaves out over the lane, a slope of slates back from them. */
+const alleyRoof = (x: number, xu: number, h: number, z0: number, z1: number) => {
+  const s = Math.sign(x);
+  const eave = xu - s * 0.35;
+  const back = x + s * 3.2;
+  const was = setMat("wall.roof");
+  captureItem({
+    k: "poly",
+    pts: [
+      [eave, h - 0.1, z0 - 0.05],
+      [eave, h - 0.1, z1 + 0.05],
+      [back, h + 2.2, z1 + 0.05],
+      [back, h + 2.2, z0 - 0.05],
+    ],
+    tone: "ink",
+    fill: I.ink,
+  });
+  setMat("wall.beam");
+  captureItem({ k: "line", a: [eave, h - 0.1, z0 - 0.05], b: [eave, h - 0.1, z1 + 0.05], px: 3, tone: "ink" });
+  setMat(was);
+};
+
 /** A timber-framed wall side on at x, from z0 to z1: dark plaster between black beams, a window or two. */
 const timberSide = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, plaster: string, seed: string, lit: number) => {
   const r = rng(seed);
-  sideOn(ctx, x, 0, h, z0, z1, plaster, 1.2);
+  const solid = capturing();
+  // the upper floor juts out over the alley; the 2D set draws its face flat, the 3D one stands it on its jetty
+  const jut = -Math.sign(x) * 0.5;
+  const xu = solid ? x + jut : x;
+  const was = setMat("wall");
+  sideOn(ctx, x, 0, solid ? h * 0.5 : h, z0, z1, plaster, 1.2);
+  if (solid) {
+    sideOn(ctx, xu, h * 0.5, h, z0, z1, plaster);
+    alleyRoof(x, xu, h, z0, z1);
+  }
+  setMat("wall.beam");
   for (const y of [0.25, h * 0.45, h * 0.5, h - 0.05]) {
-    seg(ctx, [x, y, z0], [x, y, z1], 2.2);
+    const bx = y > h * 0.47 ? xu : x;
+    seg(ctx, [bx, y, z0], [bx, y, z1], 2.2);
   }
   for (let z = z0; z <= z1 + 0.01; z += 1.6) {
-    seg(ctx, [x, 0, z], [x, h, z], 2.2);
+    if (solid) {
+      seg(ctx, [x, 0, z], [x, h * 0.5, z], 2.2);
+      seg(ctx, [xu, h * 0.5, z], [xu, h, z], 2.2);
+    } else {
+      seg(ctx, [x, 0, z], [x, h, z], 2.2);
+    }
     if (z + 1.6 <= z1 && r() < 0.6) {
-      seg(ctx, [x, h * 0.5, z], [x, h - 0.05, z + 1.6], 1.6);
+      seg(ctx, [xu, h * 0.5, z], [xu, h - 0.05, z + 1.6], 1.6);
     }
   }
-  // the upper floor juts out over the alley
-  const jut = -Math.sign(x) * 0.5;
+  setMat("wall.jut");
   fill3(
     ctx,
     [
@@ -409,11 +485,18 @@ const timberSide = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, pl
   );
   for (let z = z0 + 0.4; z < z1 - 0.9; z += 3.2) {
     const glow = r() < lit;
+    setMat("wall.window");
     sideOn(ctx, x, 1.0, 1.9, z, z + 0.7, glow ? I.paper : I.ink, 1.2);
+    setMat("wall.window.bar");
     seg(ctx, [x, 1.45, z], [x, 1.45, z + 0.7], 1);
     seg(ctx, [x, 1.0, z + 0.35], [x, 1.9, z + 0.35], 1);
+    setMat("wall.window");
     sideOn(ctx, x + jut, h * 0.6, h * 0.85, z + 0.3, z + 0.8, glow ? I.light : I.ink, 1);
+    if (glow) {
+      light3([x - Math.sign(x) * 0.5, 1.5, z + 0.35], "window");
+    }
   }
+  setMat(was);
 };
 
 const alleyRain = (ctx: Ctx2D, span: Span) => {
@@ -422,7 +505,9 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
   fillAll(ctx, span, I.ink);
   const w = 1.9;
   const deep = 40;
+  const solid = capturing();
   // the strip of night sky between the eaves
+  setMat("sky");
   fill3(
     ctx,
     [
@@ -434,12 +519,26 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
     I.dark
   );
   // at the far end, a lit street seen through an arch
+  setMat("end");
   upright(ctx, -w, w, 0, 9, deep, I.ink);
   upright(ctx, -1.0, 1.0, 0, 2.4, deep - 0.01, I.light, 1);
   glow2(ctx, ...P(0, 1.2, deep), scaleAt(deep) * 0.9, [I.mid, I.light, I.paper]);
+  light3([0, 1.6, deep - 1.2], "arch");
+  if (solid) {
+    // the arch's round head, which the 2D set leaves to the glow
+    const head: V3[] = [];
+    for (let i = 0; i <= 16; i += 1) {
+      const a = (i / 16) * Math.PI;
+      head.push([Math.cos(a), 2.4 + Math.sin(a) * 0.8, deep - 0.01]);
+    }
+    captureItem({ k: "poly", pts: head, tone: "light", fill: I.light });
+  }
   // the cobbles, wet, black, broken up by puddles of reflected light
-  ground(ctx, -w, w, NEAR, deep, I.dark, 1);
+  setMat("ground");
+  ground(ctx, -w, w, solid ? -6 : NEAR, deep, I.dark, 1);
+  setMat("ground.joint");
   paving(ctx, -w, w, 0.6, deep, 0.5, 0.45, 0.5);
+  setMat("puddle");
   const pr = rng("alley-puddles");
   for (let i = 0; i < 9; i += 1) {
     const x = (pr() - 0.5) * w * 1.4;
@@ -455,22 +554,47 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
   // a lantern on its bracket on the left wall, its light on the wet stones
   const lx = -w + 0.45;
   const lz = 7;
+  setMat("lantern.iron");
   seg(ctx, [-w, 2.9, lz], [lx, 2.9, lz], 2);
   seg(ctx, [lx, 2.9, lz], [lx, 2.7, lz], 1.2);
   glow2(ctx, ...P(lx, 2.5, lz), scaleAt(ahead(lx, lz)) * 0.45, [I.mid, I.light, I.paper]);
+  setMat("lantern");
   box3(ctx, [lx - 0.12, lx + 0.12], [2.3, 2.7], [lz - 0.12, lz + 0.12], { front: I.paper, side: I.light }, 1.4);
+  light3([lx, 2.5, lz], "lantern");
+  if (solid) {
+    // its iron: a cap, a foot, a post at each corner
+    setMat("lantern.iron");
+    const k = 0.135;
+    captureItem({ k: "box", x: [lx - k - 0.03, lx + k + 0.03], y: [2.7, 2.77], z: [lz - k - 0.03, lz + k + 0.03], tones: { front: "ink", top: "ink", side: "ink", bottom: "ink" } });
+    captureItem({ k: "box", x: [lx - k, lx + k], y: [2.25, 2.3], z: [lz - k, lz + k], tones: { front: "ink", top: "ink", side: "ink", bottom: "ink" } });
+    for (const [dx, dz] of [
+      [-k, -k],
+      [k, -k],
+      [k, k],
+      [-k, k],
+    ] as const) {
+      captureItem({ k: "line", a: [lx + dx, 2.3, lz + dz], b: [lx + dx, 2.7, lz + dz], px: 2, tone: "ink" });
+    }
+  }
   rays(ctx, ...P(lx, 2.5, lz), 20, scaleAt(ahead(lx, lz)) * 1.2, 16, "alley-lamp", 0.8);
+  setMat("pool");
   fill3(ctx, disc(lx + 0.3, 0.005, lz, 1.0, 22), I.mid);
   fill3(ctx, disc(lx + 0.3, 0.006, lz, 0.45, 18), I.light);
   // the junk heap against the right wall: barrels, a crate, a shield, broken blades sticking out
   const jx = w - 0.75;
   const jz = 5.2;
+  setMat("junk.crate");
   box3(ctx, [jx - 0.55, jx + 0.15], [0, 0.55], [jz + 0.9, jz + 1.5], { front: I.mid, top: I.light, side: I.dark }, 1.4);
   seg(ctx, [jx - 0.55, 0, jz + 0.9], [jx + 0.15, 0.55, jz + 0.9], 1);
+  setMat("junk.barrel");
   drum(ctx, jx + 0.25, jz + 0.6, 0.38, 0, 1.0, I.mid, I.dark, [0.15, 0.5, 0.85], 0.08);
   drum(ctx, jx - 0.45, jz + 0.1, 0.34, 0, 0.85, I.light, I.dark, [0.15, 0.5, 0.85], 0.08);
   // a barrel on its side, lying across the front of the heap
-  fill3(ctx, disc(jx - 0.1, 0.0, jz - 0.35, 0.55, 20), I.ink);
+  if (solid) {
+    captureItem({ k: "drum", x: jx - 0.1, z: jz - 0.35, rad: 0.3, y0: 0, y1: 0.8, tone: "mid", top: "dark", hoops: [0.15, 0.5, 0.85], bulge: 0.08, lying: true });
+  } else {
+    fill3(ctx, disc(jx - 0.1, 0.0, jz - 0.35, 0.55, 20), I.ink);
+  }
   for (const [a, b, broken] of [
     [[jx - 0.2, 0.6, jz + 0.5], [jx - 0.9, 1.6, jz + 0.3], true],
     [[jx + 0.1, 0.9, jz + 0.9], [jx + 0.4, 2.1, jz + 1.0], true],
@@ -480,6 +604,9 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
     blade(ctx, a, b, scaleAt(ahead(a[0], a[2])) * 0.035, broken);
   }
   // a round shield propped against the heap, a spear shaft across it
+  if (solid) {
+    shield3([jx - 0.2, 0.42, jz - 0.78], 0.42, 0.4);
+  }
   const [sx, sy] = P(jx - 0.15, 0.45, jz - 0.5);
   const sr = scaleAt(ahead(jx, jz - 0.5)) * 0.42;
   ctx.beginPath();
@@ -494,6 +621,7 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
   ctx.fillStyle = I.light;
   ctx.fill();
   ctx.stroke();
+  setMat("junk.spear");
   seg(ctx, [jx - 1.1, 0.05, jz - 0.9], [jx + 0.4, 1.3, jz + 0.4], 2.4);
   // the rain over all of it, the splashes on the stones
   splashes(ctx, -w, w, 1.2, 14, 70, "alley-splash");
