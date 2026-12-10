@@ -1,9 +1,9 @@
-import { BufferAttribute, type BufferGeometry, Matrix4 } from "three";
+import { BufferAttribute, type BufferGeometry, Matrix4, Vector3 } from "three";
 import { type Body, PITCH_PIVOT, pitched, perspAt, restOf, type Seat, toView, type View } from "../../engine/body";
 import type { Build, Skeleton } from "../../engine/rig";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
-import { type Card, cardGeometry, geometryOf, type Part, printParts } from "./gl";
+import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type Part, printParts } from "./gl";
 import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
 import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3, yawed } from "./math";
 import { clothPaint, type Garments, garmentsFor, ID, MODELLED } from "./outfit";
@@ -394,6 +394,60 @@ const wheelMesh = (w: NonNullable<Body["wheel"]>): Mesh => {
   return m;
 };
 
+/** A skirt longer than this, in head radii, is long cloth and hangs in drape folds. */
+const LONG_CLOTH = 4.5;
+/** A skirt whose hem is this much wider than its hips flares, and hangs in drape folds however long it is. */
+const FLARE = 1.15;
+
+/**
+ * Where the cloth folds: each elbow, knee and armpit, carried into figure space by `place`, with
+ * the skirt's hang (its top and hem, in its own space) when there is one.
+ */
+const foldsOf = (pose: Pose3, build: Build, place: (p: V3) => V3, skirt: BufferGeometry | null): Folds => {
+  const arm = build.armW / 2;
+  const leg = build.hipW * 0.24;
+  const bends: Bend[] = [];
+  for (const a of pose.arms) {
+    bends.push({ joint: place(a.elbow), a: place(a.shoulder), b: place(a.hand), r: arm });
+    const hip = pose.legs.find((l) => Math.sign(l.side) === Math.sign(a.side))?.hip;
+    // the armpit only folds where the arm is lifted clear of the side
+    const lift = hip ? dot(norm(sub(a.elbow, a.shoulder)), norm(sub(hip, a.shoulder))) : 1;
+    if (hip && lift < 0.35) {
+      bends.push({ joint: place(a.shoulder), a: place(a.elbow), b: place(hip), r: arm, amount: Math.min(1, 0.4 + (0.35 - lift) * 0.5) });
+    }
+  }
+  for (const l of pose.legs) {
+    bends.push({ joint: place(l.knee), a: place(l.hip), b: place(l.ankle), r: leg });
+  }
+  if (!skirt) {
+    return { bends };
+  }
+  if (!skirt.boundingBox) {
+    skirt.computeBoundingBox();
+  }
+  const box = skirt.boundingBox;
+  if (!box) {
+    return { bends };
+  }
+  // only cloth that hangs free falls in folds: a long skirt or one that flares; a straight pencil skirt stays smooth
+  const pos = skirt.getAttribute("position");
+  // the widest the skirt is across the hips, against the width of its hem
+  const span = { top: [0, 0], hem: [0, 0] };
+  for (let i = 0; i < pos.count; i += 1) {
+    const y = pos.getY(i);
+    const x = pos.getX(i);
+    const at = y > box.min.y + (box.max.y - box.min.y) * 0.45 ? span.top : y < box.min.y + 0.3 ? span.hem : null;
+    if (at) {
+      at[0] = Math.min(at[0] ?? 0, x);
+      at[1] = Math.max(at[1] ?? 0, x);
+    }
+  }
+  const top = (span.top[1] ?? 0) - (span.top[0] ?? 0);
+  const hem = (span.hem[1] ?? 0) - (span.hem[0] ?? 0);
+  const hangs = box.max.y - box.min.y > LONG_CLOTH && hem > top * FLARE;
+  return hangs ? { bends, drape: [box.max.y - 0.25, box.min.y] } : { bends };
+};
+
 /**
  * Draw a body posed in depth (engine/body.ts): seated, kneeling, bowed,
  * striding, a hand at the cheek. The torso is carried to the pose point by
@@ -445,6 +499,8 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     parts.push({ geo: wheel, matrix: toLens, late: false });
   }
   const persp = view.persp;
+  const lensPoint = new Vector3();
+  const folds = foldsOf(pose, sk.build, (p) => lensPoint.set(...p).applyMatrix4(toLens).toArray() as V3, k.skirt);
   if (!(view.back || arms)) {
     for (const { card, geo } of labelCards(g, o.turn, (p) => {
       const q = skin(p);
@@ -473,17 +529,17 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     }
   };
   if (arms) {
-    printParts(ctx, parts, "late", persp);
+    printParts(ctx, parts, "late", persp, folds);
     done();
     return () => undefined;
   }
-  printParts(ctx, parts, "body", persp);
+  printParts(ctx, parts, "body", persp, folds);
   if (!(left.late || right.late)) {
     done();
     return () => undefined;
   }
   return () => {
-    printParts(ctx, parts, "late", persp);
+    printParts(ctx, parts, "late", persp, folds);
     done();
   };
 };
@@ -518,6 +574,7 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   const [legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
   const parts: Part[] = [];
+  const folds = foldsOf(pose, sk.build, (p) => (o.back ? [p[0], p[1], -p[2]] : p), k.skirt);
   if (o.neck) {
     // the neck stands under the head, unturned (see neckMesh)
     const neck = geometryOf(neckMesh(g, o.neck));
@@ -551,17 +608,17 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     }
   };
   if (arms) {
-    printParts(ctx, parts, "late");
+    printParts(ctx, parts, "late", 0, folds);
     done();
     return () => undefined;
   }
-  printParts(ctx, parts, "body");
+  printParts(ctx, parts, "body", 0, folds);
   if (!(left.late || right.late)) {
     done();
     return () => undefined;
   }
   return () => {
-    printParts(ctx, parts, "late");
+    printParts(ctx, parts, "late", 0, folds);
     done();
   };
 };
