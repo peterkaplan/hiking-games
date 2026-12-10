@@ -124,7 +124,7 @@ export const castShadow = (into: Ctx2D, layer: HTMLCanvasElement, g: Ground, key
   tctx.setTransform(scale, 0, -sx * scale, sy * scale, sx * f * scale, (1 - sy) * f * scale);
   tctx.drawImage(layer, 0, 0);
   tctx.filter = "none";
-  // lighter as it leaves the feet: from full at the feet to a third at its far end
+  // lighter as it leaves the feet: from full at the feet to under half at its far end
   tctx.setTransform(1, 0, 0, 1, 0, 0);
   tctx.globalCompositeOperation = "destination-in";
   const far = g.height * Math.abs(sy);
@@ -132,7 +132,7 @@ export const castShadow = (into: Ctx2D, layer: HTMLCanvasElement, g: Ground, key
   const fx = (g.x0 + g.x1) / 2 + sx * g.height;
   const grad = tctx.createLinearGradient(((g.x0 + g.x1) / 2) * scale, f * scale, fx * scale, fy * scale);
   grad.addColorStop(0, "rgba(0,0,0,1)");
-  grad.addColorStop(1, "rgba(0,0,0,0.3)");
+  grad.addColorStop(1, "rgba(0,0,0,0.45)");
   tctx.fillStyle = grad;
   tctx.fillRect(0, 0, w, h);
   tctx.globalCompositeOperation = "source-over";

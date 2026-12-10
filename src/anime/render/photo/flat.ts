@@ -12,6 +12,8 @@ type Ctx2D = CanvasRenderingContext2D;
 
 let small: HTMLCanvasElement | null = null;
 let wide: HTMLCanvasElement | null = null;
+let bloomQ: HTMLCanvasElement | null = null;
+let bloomFull: HTMLCanvasElement | null = null;
 
 const canvasOf = (c: HTMLCanvasElement | null, w: number, h: number) => {
   const out = c ?? document.createElement("canvas");
@@ -162,11 +164,19 @@ export const photograph2d = (ctx: Ctx2D, layers: PhotoLayers, look: PhotoLook) =
     d[i + 3] = 255;
   }
   sctx.putImageData(img, 0, 0);
+  // the two blurs laid together at a quarter, then filtered up to the frame's size
   wide = canvasOf(wide, sw, sh);
+  bloomQ = canvasOf(bloomQ, sw, sh);
+  bloomFull = canvasOf(bloomFull, width, height);
   const wctx = wide.getContext("2d");
-  if (wctx) {
-    ctx.globalCompositeOperation = "lighter";
-    ctx.imageSmoothingQuality = "high";
+  const qctx = bloomQ.getContext("2d");
+  const fctx = bloomFull.getContext("2d", { willReadFrequently: true });
+  let spill: Uint8ClampedArray | null = null;
+  if (wctx && qctx && fctx) {
+    qctx.globalCompositeOperation = "copy";
+    qctx.fillStyle = "#000";
+    qctx.fillRect(0, 0, sw, sh);
+    qctx.globalCompositeOperation = "lighter";
     for (const [sigma, k] of [
       [6, look.bloomTight],
       [24, look.bloomWide],
@@ -175,15 +185,22 @@ export const photograph2d = (ctx: Ctx2D, layers: PhotoLayers, look: PhotoLook) =
       wctx.filter = `blur(${((sigma * px) / 4).toFixed(2)}px)`;
       wctx.drawImage(small, 0, 0);
       wctx.filter = "none";
-      ctx.globalAlpha = k;
-      ctx.drawImage(wide, 0, 0, width, height);
+      qctx.globalAlpha = k;
+      qctx.drawImage(wide, 0, 0);
     }
-    ctx.globalAlpha = 1;
+    qctx.globalAlpha = 1;
+    fctx.imageSmoothingQuality = "high";
+    fctx.globalCompositeOperation = "copy";
+    fctx.drawImage(bloomQ, 0, 0, width, height);
+    spill = fctx.getImageData(0, 0, width, height).data;
   }
-  ctx.globalCompositeOperation = "source-over";
-  // the grade, from the same table as the GPU's
+  // the grade, from the same table as the GPU's, with the bloom spilled past bright edges as the GPU spills it
   const gamma = look.median === null ? 1 : gammaFor(median, look.median, look.black);
-  gradeCanvas(ctx, { gamma, shadeMul: look.shadeMul, keyMul: look.keyMul, black: look.black });
+  gradeCanvas(
+    ctx,
+    { gamma, shadeMul: look.shadeMul, keyMul: look.keyMul, black: look.black },
+    spill ? { data: spill, thr: look.bloomThreshold, k: look.bloomTight + look.bloomWide, tint: look.keyMul } : null
+  );
   if (look.vignette > 0) {
     const g = ctx.createRadialGradient(width / 2, height * 0.48, Math.min(width, height) * 0.32, width / 2, height * 0.48, Math.hypot(width, height) * 0.5);
     g.addColorStop(0, "rgba(0,0,0,0)");

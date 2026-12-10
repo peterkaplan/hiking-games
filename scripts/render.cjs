@@ -90,12 +90,15 @@ const main = async () => {
   const js = bundle.outputFiles.find((f) => f.path.endsWith(".js")).text;
   const css = bundle.outputFiles.find((f) => f.path.endsWith(".css")).text;
 
-  // `BROWSERS=each`: a browser per worker, so each has its own GPU process (all pages of one browser share one,
-  // and on this machine's software WebGL it is the bottleneck)
+  // a browser per worker, so each has its own GPU process: all pages of one browser share one, and on this
+  // machine's software WebGL (the bodies and the photography both draw with it) it is the bottleneck.
+  // `BROWSERS=one` puts every worker in one browser, as before
   const browser = await chromium.launch();
   const browsers = [browser];
+  let opened = 0;
   const openPage = async () => {
-    const own = process.env.BROWSERS === "each" && browsers.length > 0 ? await chromium.launch() : browser;
+    const own = process.env.BROWSERS !== "one" && opened > 0 ? await chromium.launch() : browser;
+    opened += 1;
     if (own !== browser) {
       browsers.push(own);
     }

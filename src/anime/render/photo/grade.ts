@@ -4,8 +4,10 @@ import type { Rgb01 } from "../light";
  * The grade, one function of a pixel's colour, baked into a 33x33x33 table
  * (the GPU samples it as a 3D texture; the 2D path looks it up trilinearly).
  *
- * (a) A tone curve on luma, applied to RGB as a ratio: a toe lifts black to
- *     0.11 and blends into the mid curve by input 0.2; a mid gamma puts the
+ * (a) A tone curve on luma, applied to RGB as a ratio, except that the toe,
+ *     which lifts black to 0.11 and blends into the mid curve by input 0.2,
+ *     adds its lift in the hue of the scene's shadow colour (a lifted dark is
+ *     milky, not a brighter copy of itself); a mid gamma puts the
  *     frame's median where the scene asks; a shoulder rolls 0.85-1.0 to
  *     0.85-0.97, so a light never burns flat.
  * (b) Split tone: darks (luma under 0.35) move 15% toward the hue of the
@@ -100,22 +102,25 @@ const hueOf = (c: Rgb01): [number, number, number] => {
 export const gradeRgb = (r: number, g: number, b: number, spec: GradeSpec, out: Float32Array | number[], at = 0) => {
   const l = lumaOf(r, g, b);
   const lt = toneOf(l, spec.gamma, spec.black);
-  // the mid curve scales the colour; the toe lifts it with grey, as flare in a lens does, so a lifted navy is a
-  // milky navy and not a brighter, as-saturated one
+  // the mid curve scales the colour; the toe lifts it with the shadow's own colour, as flare in a lens does, so a
+  // lifted navy is a milky navy and not a brighter, as-saturated one, and the blacks are the scene's
   const scaled = Math.min(lt, baseOf(l, spec.gamma));
   const lift = lt - scaled;
+  const hue = hueOf(spec.shadeMul);
+  // (half way to it: the full hue on a navy set pushes its darks over the saturation the knee allows)
+  const tint = [0.5 + hue[0] * 0.5, 0.5 + hue[1] * 0.5, 0.5 + hue[2] * 0.5] as const;
   let cr: number;
   let cg: number;
   let cb: number;
   if (l < 1e-4) {
-    cr = lt;
-    cg = lt;
-    cb = lt;
+    cr = lt * tint[0];
+    cg = lt * tint[1];
+    cb = lt * tint[2];
   } else {
     const k = scaled / l;
-    cr = r * k + lift;
-    cg = g * k + lift;
-    cb = b * k + lift;
+    cr = r * k + lift * tint[0];
+    cg = g * k + lift * tint[1];
+    cb = b * k + lift * tint[2];
     // a ratio can push one channel past white: take the excess out as colour, keeping the luma
     const top = Math.max(cr, cg, cb);
     if (top > 1) {
@@ -190,8 +195,11 @@ export const lutFor = (spec: GradeSpec): { key: string; data: Uint8Array } => {
   return { key, data };
 };
 
-/** Grade a 2D canvas in place through the table (the 2D path; the GPU path samples the same table). */
-export const gradeCanvas = (ctx: CanvasRenderingContext2D, spec: GradeSpec) => {
+/** Bloom for the 2D grade: the blurred brights at the frame's size (RGBA bytes), spilled only past bright edges. */
+export type Spill = { data: Uint8ClampedArray; thr: number; k: number; tint: Rgb01 };
+
+/** Grade a 2D canvas in place through the table (the 2D path; the GPU path samples the same table), the bloom spilled in first. */
+export const gradeCanvas = (ctx: CanvasRenderingContext2D, spec: GradeSpec, spill: Spill | null = null) => {
   const { data: lut } = lutFor(spec);
   const { width, height } = ctx.canvas;
   const img = ctx.getImageData(0, 0, width, height);
@@ -200,6 +208,19 @@ export const gradeCanvas = (ctx: CanvasRenderingContext2D, spec: GradeSpec) => {
   const s = n / 255;
   const row = LUT_N * 4;
   const slab = LUT_N * LUT_N * 4;
+  if (spill) {
+    // as the GPU: where the pixel is as bright as the bloom round it, nothing spills
+    const { data: bl, thr, k, tint } = spill;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i] ?? 0;
+      const g = d[i + 1] ?? 0;
+      const b = d[i + 2] ?? 0;
+      const bright = Math.max(0, ((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 - thr) / (1 - thr)) * k;
+      d[i] = r + Math.max(0, (bl[i] ?? 0) - r * bright * tint[0]);
+      d[i + 1] = g + Math.max(0, (bl[i + 1] ?? 0) - g * bright * tint[1]);
+      d[i + 2] = b + Math.max(0, (bl[i + 2] ?? 0) - b * bright * tint[2]);
+    }
+  }
   for (let i = 0; i < d.length; i += 4) {
     const fr = (d[i] ?? 0) * s;
     const fg = (d[i + 1] ?? 0) * s;

@@ -36,6 +36,7 @@ import { EPISODES } from "./src/anime/episodes/index";
 import { setBodyMode } from "./src/anime/render/body-mode";
 import { drawFrame, loadFonts } from "./src/anime/render/index";
 import { setBare } from "./src/anime/render/final";
+import { photoTimes, setPhotoProfiling } from "./src/anime/render/photo/compositor";
 const ep = parseScript(EPISODES[__EPISODE__]);
 setBodyMode(__BODY__);
 window.pick = (max) => {
@@ -79,7 +80,13 @@ window.time = async (n, frames) => {
     ctx.getImageData(0, 0, 1, 1);
     ms.push(performance.now() - a);
   }
-  return ms;
+  // one more, with the GPU waited on after each step of the photography, to say where its time goes
+  setPhotoProfiling(true);
+  const b = performance.now();
+  drawFrame(ctx, ep, Math.min(s.start + s.duration - 0.01, from + frames / 30), { mode: "final" });
+  const total = performance.now() - b;
+  setPhotoProfiling(false);
+  return { ms, total, steps: { ...photoTimes } };
 };
 window.sheet = async (frames, refs, row) => {
   const load = (src) => new Promise((done, fail) => {
@@ -151,11 +158,13 @@ const main = async () => {
     const frames = Number(timing.slice(7)) || 8;
     for (const n of shots) {
       // biome-ignore lint/performance/noAwaitInLoops: sequential by design
-      const ms = await page.evaluate(([k, f]) => window.time(k, f), [n, frames]);
+      const { ms, total, steps } = await page.evaluate(([k, f]) => window.time(k, f), [n, frames]);
       const sorted = [...ms].sort((a, b) => a - b);
       const median = sorted[Math.floor(sorted.length / 2)];
       const mean = ms.reduce((a, b) => a + b, 0) / ms.length;
       process.stdout.write(`shot ${n}: median ${median.toFixed(0)} ms, mean ${mean.toFixed(0)} ms over ${ms.length} frames  [${ms.map((v) => v.toFixed(0)).join(" ")}]\n`);
+      const photo = Object.entries(steps).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(", ");
+      process.stdout.write(`  one more frame, profiled: ${total.toFixed(0)} ms; photography ${photo || "(not used)"}\n`);
     }
     await browser.close();
     return;

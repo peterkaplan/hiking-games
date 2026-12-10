@@ -930,8 +930,9 @@ export const drawCast = (
       });
     }
     // seen from behind: where the face would be there is hair, with the light caught across the crown
-    // (in the cel finish the back of the head is the head's own drawing)
-    if ((past || place.away) && !cel && !place.subject.flags.includes("look-back") && !turningHeads()) {
+    // (the cel finish keeps the hair but not the band of light, which the scene's light does not put there; the hair
+    // goes too once the head draws its own back, or the face shows through the back of a foreground head)
+    if ((past || place.away) && !place.subject.flags.includes("look-back") && !turningHeads()) {
       const look = lookFor(episode, place.subject.id);
       const toCentre = place.x < W / 2 ? 1 : -1;
       // ...wherever the head has gone: a kneeling or bowing figure's is not where a standing one's is
@@ -946,7 +947,7 @@ export const drawCast = (
       lctx.strokeStyle = look.hairLight;
       lctx.lineCap = "round";
       // one band of light: stacked arcs read as a signal icon
-      for (const [r, w, span] of [[0.8, 0.07, 0.3]] as const) {
+      for (const [r, w, span] of cel ? [] : ([[0.8, 0.07, 0.3]] as const)) {
         const from = toCentre < 0 ? Math.PI * 1.12 : Math.PI * (1.88 - span);
         lctx.lineWidth = place.u * w;
         lctx.beginPath();
@@ -1026,8 +1027,8 @@ export const drawCast = (
       const ground = groundOf(layer);
       if (ground) {
         const scale = planes.shade.canvas.width / layer.width;
-        castShadow(planes.shade, layer, ground, light.screenKey, scale, 0.5);
-        contactShadow(planes.shade, ground, place.u * pixel, scale, 0.85);
+        castShadow(planes.shade, layer, ground, light.screenKey, scale, 0.7);
+        contactShadow(planes.shade, ground, place.u * pixel, scale, 1);
         planes.used.shade = true;
         if (light.reflect) {
           reflection(planes.under, layer, ground, light.reflect, pixel);
