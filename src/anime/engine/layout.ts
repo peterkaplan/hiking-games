@@ -258,6 +258,11 @@ const ROOMS = new Set([
   "lift",
   "dentist",
   "waiting-room",
+  "throne-room",
+  "alley-rain",
+  "town-street",
+  "guild-hall",
+  "forest-road",
 ]);
 
 /**

@@ -91,6 +91,8 @@ export type Placed = {
   ground?: boolean;
   /** a printed sheet filling the panel (`SYSTEM (sheet):`) */
   sheet?: Sheet;
+  /** a game's status window (`SYSTEM (status):`): the height of its title bar and the title in it */
+  status?: { bar: number; title: string };
   seed: string;
 };
 
@@ -824,6 +826,29 @@ const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters, shrink = 1, 
     }
     return { w: Math.max(nw, tw) + pad * 2, h: (note ? size * 1.95 : size * 1.05) + pad * 2 - 4, lines, font: nameFont, size, noteFont };
   }
+  if (spec.kind === "system" && spec.form === "status") {
+    // a game's status window: the first row is the title in the bar, the rest are set left under it
+    const grow = Math.max(1, spec.scale);
+    const sized = Math.round(size * grow);
+    const [title = "STATUS", ...rows] = spec.line.text.split(ROWS_RE).filter(Boolean);
+    const font = fontFor("system", sized);
+    ctx.font = font;
+    const maxW = Math.min(panel.box.w * 0.8, 460 * grow) * shrink;
+    const pad = 14 * shrink * grow;
+    const lh = sized * 1.22;
+    const bar = sized * 1.7;
+    const lines: TextLine[] = [];
+    let width = ctx.measureText(upper(title)).width + sized * 1.6;
+    let y = bar + pad;
+    for (const row of rows) {
+      for (const l of shapeBox(ctx, row, sized, font, maxW).lines) {
+        lines.push({ text: l.text, w: l.w, x: pad + 6, y: y + lh / 2 });
+        width = Math.max(width, l.w);
+        y += lh;
+      }
+    }
+    return { w: width + pad * 2 + 12, h: y + pad, lines, font, size: sized, status: { bar, title: upper(title) } };
+  }
   if (spec.kind === "system") {
     // `SYSTEM (big):` / `(huge):` sets a window's type larger, for a text that must be read at a glance
     const grow = Math.max(1, spec.scale);
@@ -1058,6 +1083,7 @@ const placeWindow = (ctx: Ctx2D, panel: PanelLetters, spec: LetterSpec, obstacle
     size: plan.size,
     seed: String(spec.src),
     ...("phone" in plan && plan.phone ? { phone: true } : {}),
+    ...("status" in plan && plan.status ? { status: plan.status } : {}),
     ...(sub ? { sub } : {}),
   });
   const short = spec.line.text.length > 40 ? `${spec.line.text.slice(0, 40)}...` : spec.line.text;
@@ -1612,6 +1638,68 @@ const drawBox = (ctx: Ctx2D, item: Placed, style: Style) => {
   ctx.restore();
 };
 
+/**
+ * A game's status window: a hard shadow, the paper body in a double rule, a
+ * black title bar with a diamond and the title in white, a hairline under
+ * each row, and heavy brackets on the corners.
+ */
+const statusWindow = (ctx: Ctx2D, r: Rect, status: { bar: number; title: string }, item: Placed, style: Style) => {
+  const ink = style.ink;
+  ctx.fillStyle = ink;
+  ctx.fillRect(r.x + 6, r.y + 6, r.w, r.h);
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = style.line * 1.4;
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
+  ctx.lineWidth = style.line * 0.6;
+  ctx.strokeRect(r.x + 4, r.y + status.bar + 4, r.w - 8, r.h - status.bar - 8);
+  ctx.fillStyle = ink;
+  ctx.fillRect(r.x, r.y, r.w, status.bar);
+  const s = item.size;
+  const cy = r.y + status.bar / 2;
+  ctx.fillStyle = PAPER;
+  ctx.beginPath();
+  ctx.moveTo(r.x + s * 0.7, cy - s * 0.4);
+  ctx.lineTo(r.x + s * 1.1, cy);
+  ctx.lineTo(r.x + s * 0.7, cy + s * 0.4);
+  ctx.lineTo(r.x + s * 0.3, cy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = item.font;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillText(status.title, r.x + s * 1.4, cy + s * 0.04);
+  // a hairline under each row but the last
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = style.line * 0.35;
+  ctx.setLineDash([3, 3]);
+  for (const line of item.lines.slice(0, -1)) {
+    const y = line.y + s * 0.61;
+    ctx.beginPath();
+    ctx.moveTo(r.x + 10, y);
+    ctx.lineTo(r.x + r.w - 10, y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // brackets on the corners
+  const b = Math.min(18, r.w * 0.12);
+  ctx.lineWidth = style.line * 2.2;
+  ctx.lineCap = "square";
+  for (const [x, y, dx, dy] of [
+    [r.x - 5, r.y - 5, 1, 1],
+    [r.x + r.w + 5, r.y - 5, -1, 1],
+    [r.x - 5, r.y + r.h + 5, 1, -1],
+    [r.x + r.w + 5, r.y + r.h + 5, -1, -1],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + dy * b);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + dx * b, y);
+    ctx.stroke();
+  }
+};
+
 const drawFlatBox = (ctx: Ctx2D, item: Placed, style: Style) => {
   const r = item.shape as Rect;
   ctx.save();
@@ -1636,6 +1724,8 @@ const drawFlatBox = (ctx: Ctx2D, item: Placed, style: Style) => {
     ctx.fill();
     ctx.fillStyle = INK;
     ctx.fillRect(r.x + 8, r.y + 10 + (item.lines[0] ? item.lines[0].y - r.y - 10 + item.size * 0.7 : 0), r.w - 16, 2);
+  } else if (item.kind === "system" && item.status) {
+    statusWindow(ctx, r, item.status, item, style);
   } else if (item.kind === "system") {
     ctx.fillStyle = PAPER;
     ctx.strokeStyle = style.ink;

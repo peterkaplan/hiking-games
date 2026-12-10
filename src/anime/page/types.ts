@@ -36,9 +36,11 @@ export type LetterSpec = {
    * How a SYSTEM line is drawn besides a window or a phone held up: `sheet`, a
    * printed page filling the panel (a band with its first row as the title,
    * the rest as labelled rows, and a framed photo where the panel's face is);
-   * `ground`, a phone thread lying on the ground, turned a little, buzzing.
+   * `ground`, a phone thread lying on the ground, turned a little, buzzing;
+   * `status`, a game's status window: a black title bar with the first row
+   * in white, the other rows set left under it, corner brackets round it.
    */
-  form?: "sheet" | "ground";
+  form?: "sheet" | "ground" | "status";
   src: number;
 };
 
