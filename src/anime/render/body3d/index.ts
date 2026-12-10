@@ -9,7 +9,7 @@ import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
 import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3, yawed } from "./math";
 import { garmentsFor } from "./costume";
 import { clothPaint, type Garments, ID, MODELLED } from "./outfit";
-import { type Mesh, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
+import { type Mesh, PAINT, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
 import { type Pose3, poseOf } from "./pose";
 
 /**
@@ -106,11 +106,69 @@ const printOpts = (persp: number, folds: Folds, head: HeadProxy): PrintOpts => {
   return { persp, folds, head, light: light ? { screenKey: light.screenKey, ...(light.rim ? { rim: light.rim } : {}) } : null };
 };
 
+/** A cape's points in the torso mesh, each with how far down the cape it is (0 at the shoulder, 1 at the hem). */
+type Cape = { at: Uint32Array; s: Float32Array; rest: Float32Array; swung: boolean };
+
 type Kept = {
   garments: Garments;
   torso: BufferGeometry;
   skirt: BufferGeometry | null;
   rest: Float32Array | null;
+  cape: Cape | null;
+};
+
+const CAPE_IDS = new Set<number>([ID.cape, ID.capeLining, ID.capeCollar]);
+
+const capeOf = (m: Mesh, shoulderY: number): Cape | null => {
+  const at: number[] = [];
+  for (let v = 0; v < m.pos.length / 3; v += 1) {
+    if (CAPE_IDS.has(m.paint[v * PAINT + 9] ?? -1)) {
+      at.push(v);
+    }
+  }
+  if (at.length === 0) {
+    return null;
+  }
+  // the rig's y runs down: the hem is the cape's greatest y
+  const hem = Math.max(...at.map((v) => m.pos[v * 3 + 1] ?? 0));
+  const s = at.map((v) => Math.min(1, Math.max(0, ((m.pos[v * 3 + 1] ?? 0) - shoulderY) / Math.max(0.1, hem - shoulderY))));
+  return { at: Uint32Array.from(at), s: Float32Array.from(s), rest: Float32Array.from(m.pos), swung: false };
+};
+
+/**
+ * A cape swings as the skirt does (swingSkirt): its points carried across by `sway` more the further down they hang,
+ * and lifted back off the body as it swings. Written into `out`, the torso's points.
+ */
+const capeSwing = (cape: Cape, sway: number, out: Float32Array | number[]) => {
+  for (const [i, v] of cape.at.entries()) {
+    const s = cape.s[i] ?? 0;
+    out[v * 3] = (cape.rest[v * 3] ?? 0) + sway * s ** 1.4;
+    out[v * 3 + 2] = (cape.rest[v * 3 + 2] ?? 0) - 0.3 * Math.abs(sway) * s;
+  }
+};
+
+/** Swing the kept torso's cape (character.ts gives the sway: swayParts.cape). */
+const swingCape = (k: Kept, sway: number) => {
+  const cape = k.cape;
+  if (!cape || (sway === 0 && !cape.swung)) {
+    return;
+  }
+  const attr = k.torso.getAttribute("position") as BufferAttribute;
+  capeSwing(cape, sway, attr.array as Float32Array);
+  attr.needsUpdate = true;
+  k.torso.computeBoundingBox();
+  cape.swung = sway !== 0;
+};
+
+/** The torso mesh with its cape swung, for a posed body that is carried point by point (drawPosed). */
+const capeSwung = (k: Kept, sway: number): Mesh => {
+  const m = k.garments.torso;
+  if (!k.cape || sway === 0) {
+    return m;
+  }
+  const pos = m.pos.slice();
+  capeSwing(k.cape, sway, pos);
+  return { ...m, pos };
 };
 
 const kept = new Map<string, Kept>();
@@ -174,6 +232,7 @@ const keptFor = (look: Look, sk: Skeleton): Kept => {
       torso: geometryOf(garments.torso),
       skirt,
       rest: skirt ? Float32Array.from(garments.skirt?.mesh.pos ?? []) : null,
+      cape: capeOf(garments.torso, sk.build.shoulderY),
     };
     if (kept.size >= KEEP) {
       const oldest = kept.keys().next().value;
@@ -528,7 +587,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   poseSkirt(k, o.swayParts?.skirt ?? o.sway, skinner(body, sk.build, true), pose.legs, body.sat > 0);
   const [left, right] = pose.arms;
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
-  const torso = geometryOf(skinned(g.torso, skin));
+  const torso = geometryOf(skinned(capeSwung(k, o.swayParts?.cape ?? 0), skin));
   const fresh = [torso, geometryOf(legMesh(g, pose.legs)), geometryOf(armMesh(g, left, !holds(-1))), geometryOf(armMesh(g, right, !holds(1)))];
   const [, legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
@@ -630,6 +689,7 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     pose.yaw,
     pose.legs.map((leg) => [leg.hip, leg.knee, 0.56] as [V3, V3, number])
   );
+  swingCape(k, o.swayParts?.cape ?? 0);
   const [left, right] = pose.arms;
   // a sleeve with no drawn hand at its mouth (hands joined, or none) is closed, so it never shows its inside
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
