@@ -20,9 +20,31 @@ import { type Pose3, poseOf } from "./pose";
  * frame, only the arms, hands, legs and the swing of the skirt are rebuilt.
  */
 
+/**
+ * The light of the shot the figures stand in, in screen space: `screenKey` points toward the key (x right, y up,
+ * z toward the lens), so every figure in a shot is lit from the same side of the picture whichever way it faces;
+ * `rim` is a backlit set's light caught inside the line on the side facing the key (width in print pixels).
+ */
+export type FigureLight = { screenKey: readonly [number, number, number]; rim?: { color: string; width: number } };
+
+let figureLight: FigureLight | null = null;
+
+/** Light the next prints by the shot's light; `null` goes back to each figure's own key (ahead of it, above it). */
+export const setFigureLight = (light: FigureLight | null) => {
+  figureLight = light;
+};
+
+/** The shot's light, if one is set. */
+export const figureLightNow = () => figureLight;
+
+/** How far each loose part of a figure swings this frame (character.ts): the hair, a skirt's hem, a cape's. */
+export type SwayParts = { hair: number; skirt: number; cape: number };
+
 export type Body3dOpts = {
   pose: string;
   sway: number;
+  /** each loose part's own swing, when the caller works them out separately; otherwise `sway` swings the skirt */
+  swayParts?: SwayParts;
   armsOnly: boolean;
   back: boolean;
   /** the figure's turn: its size is how far the body is turned to three-quarter */
@@ -460,7 +482,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   const g = k.garments;
   const toLens = viewMatrix(view);
   const skin = skinner(body, sk.build);
-  poseSkirt(k, o.sway, skinner(body, sk.build, true), pose.legs, body.sat > 0);
+  poseSkirt(k, o.swayParts?.skirt ?? o.sway, skinner(body, sk.build, true), pose.legs, body.sat > 0);
   const [left, right] = pose.arms;
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
   const torso = geometryOf(skinned(g.torso, skin));
@@ -560,7 +582,7 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   const body = root.clone().multiply(new Matrix4().makeRotationY(pose.yaw));
   swingSkirt(
     k,
-    o.sway,
+    o.swayParts?.skirt ?? o.sway,
     pose.yaw,
     pose.legs.map((leg) => [leg.hip, leg.knee, 0.56] as [V3, V3, number])
   );

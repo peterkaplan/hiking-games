@@ -105,6 +105,7 @@ in vec3 fill;
 in vec3 shade;
 in vec3 ink;
 in float pid;
+in float aBias;
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
@@ -116,6 +117,7 @@ out vec3 vShade;
 out vec3 vInk;
 out float vId;
 out float vZ;
+out float vBias;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vW = w.xyz;
@@ -126,6 +128,7 @@ void main() {
   vInk = ink;
   vId = pid;
   vZ = w.z;
+  vBias = aBias;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -853,8 +856,12 @@ const cardSlot = (g: Gl, i: number, side: number): CardSlot => {
   return slot;
 };
 
-/** A built mesh as a three geometry with the paint attributes the cel pass reads. */
-export const geometryOf = (m: Built): BufferGeometry => {
+/**
+ * A built mesh as a three geometry with the paint attributes the cel pass reads. A mesh may carry `bias` (one
+ * number per vertex, added to N.L: below zero pulls the shadow over the vertex, above pushes it off), painted
+ * where the cloth tucks under (a collar, an armpit, a hem) or faces the light square on; without it, 0.
+ */
+export const geometryOf = (m: Built & { bias?: number[] }): BufferGeometry => {
   const geo = new BufferGeometry();
   geo.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
   geo.setAttribute("normal", new BufferAttribute(normalsOf(m), 3));
@@ -863,6 +870,12 @@ export const geometryOf = (m: Built): BufferGeometry => {
   geo.setAttribute("shade", new InterleavedBufferAttribute(paint, 3, 3));
   geo.setAttribute("ink", new InterleavedBufferAttribute(paint, 3, 6));
   geo.setAttribute("pid", new InterleavedBufferAttribute(paint, 1, 9));
+  const count = m.pos.length / 3;
+  const bias = new Float32Array(count);
+  if (m.bias) {
+    bias.set(m.bias.slice(0, count));
+  }
+  geo.setAttribute("aBias", new BufferAttribute(bias, 1));
   geo.setIndex(new BufferAttribute(new Uint32Array(m.idx), 1));
   return geo;
 };
@@ -1026,14 +1039,29 @@ const paintCard = (g: Gl, i: number, card: Card, perUnit: number) => {
   return slot.material;
 };
 
+/** What each print since the last call cost: its milliseconds and the print's size in pixels (for measuring). */
+const times: { ms: number; w: number; h: number }[] = [];
+export const printTimes = () => times.splice(0, times.length);
+
 /**
  * Print parts into the 2D context. `which` picks the pass: everything but the
  * late parts, or only the late parts (hidden where the rest is in front).
  */
 export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", persp = 0, folds?: Folds) => {
+  const t0 = performance.now();
+  const size = print(ctx, parts, which, persp, folds);
+  if (size) {
+    times.push({ ms: performance.now() - t0, w: size[0], h: size[1] });
+    if (times.length > 256) {
+      times.shift();
+    }
+  }
+};
+
+const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", persp: number, folds?: Folds): [number, number] | null => {
   const box = extentOf(parts, which, persp);
   if (!box) {
-    return;
+    return null;
   }
   const m = ctx.getTransform();
   // the rig's y runs down the canvas, figure space's up
@@ -1055,7 +1083,7 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
   const rw = dx1 - dx0;
   const rh = dy1 - dy0;
   if (rw < 2 || rh < 2) {
-    return;
+    return null;
   }
   const g = setup();
   refreshMaterials(g);
@@ -1175,4 +1203,5 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(paper, 0, 0, w, h, dx0, dy0, rw, rh);
   ctx.restore();
+  return [w, h];
 };
