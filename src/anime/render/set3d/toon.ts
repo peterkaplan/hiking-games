@@ -289,19 +289,17 @@ float sunAt(vec4 s, vec3 n) {
     return 1.0;
   }
   float z = p.z - 0.0012 - 0.002 * (1.0 - abs(dot(n, uSun)));
-  if (uPass == 2) {
-    // in the floor's reflection one tap is plenty
+  if (uPass == 2 || -vV.z > 14.0) {
+    // in the floor's reflection, and far off where an edge is a pixel or two, one tap is plenty
     return texture(tShadow, vec3(p.xy, z));
   }
   // the edge of a cast shadow wavers a little, as a brush edge does; each tap compares four texels and blends them
   vec2 jit = texture(tNoise, vW.xz * 0.41 + vW.y * 0.23).zw;
   vec2 c = p.xy + (jit - 0.5) * uTexel * 1.6;
   float u = uTexel * 1.1;
-  float lit = texture(tShadow, vec3(c + vec2(-u, -u), z));
-  lit += texture(tShadow, vec3(c + vec2(u, -u), z));
-  lit += texture(tShadow, vec3(c + vec2(-u, u), z));
-  lit += texture(tShadow, vec3(c + vec2(u, u), z));
-  return lit * 0.25;
+  float lit = texture(tShadow, vec3(c + vec2(-u, -u * 0.4), z));
+  lit += texture(tShadow, vec3(c + vec2(u, u * 0.4), z));
+  return lit * 0.5;
 }
 /** The colour the key has after passing glass on its way in (white where it passed none). */
 vec3 glassAt(vec4 s) {
@@ -501,6 +499,20 @@ void main() {
 }
 `;
 
+/** The finish's own vertex stage: the view ray of each corner, which interpolates exactly across the frame. */
+const FINISH_VERT = `
+precision highp float;
+in vec3 position;
+uniform mat4 uProjInv;
+out vec2 vUv;
+out vec3 vRay;
+void main() {
+  vUv = position.xy * 0.5 + 0.5;
+  vRay = (uProjInv * vec4(position.xy, 1.0, 1.0)).xyz;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
 /** The shafts, marched through the key's depth and the glass's colour; and the occlusion in corners. Quarter size. */
 const AIR_FRAG = `
 precision highp float;
@@ -539,7 +551,7 @@ void main() {
   float len = min(depth / max(-dir.z, 1e-3), uFar);
   vec3 o = (uViewInv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec3 d = normalize((uViewInv * vec4(dir, 0.0)).xyz);
-  const int N = 12;
+  const int N = 10;
   float jitter = hash12(gl_FragCoord.xy + uSeed);
   vec3 sum = vec3(0.0);
   for (int i = 0; i < N; i++) {
@@ -601,6 +613,7 @@ void main() {
 const FINISH_FRAG = `
 precision highp float;
 in vec2 vUv;
+in vec3 vRay;
 uniform sampler2D tCol;
 uniform sampler2D tInfo;
 uniform sampler2D tAir;
@@ -614,7 +627,6 @@ uniform vec3 uShade;
 uniform float uShafts;
 uniform float uLine;
 uniform float uReflect;
-uniform mat4 uProjInv;
 uniform vec4 uGlowAt[${MAXG}];
 uniform vec4 uGlowCol[${MAXG}];
 uniform int uGlows;
@@ -660,8 +672,8 @@ void main() {
     return;
   }
   // a darker, slightly cooler shade of the surface's own colour, never black
-  vec3 ink = c * vec3(0.6, 0.58, 0.63);
-  c = mix(c, ink, clamp(edge, 0.0, 1.0) * 0.85);
+  vec3 ink = c * vec3(0.66, 0.64, 0.69);
+  c = mix(c, ink, clamp(edge, 0.0, 1.0) * 0.8);
   // occlusion in corners and under ledges, cooler where the key does not reach
   vec4 air = texture(tAir, vUv);
   float ao = mix(1.0, air.a, m0.b);
@@ -669,8 +681,7 @@ void main() {
   // the polished floor: the room reflected, softly, strongest at a grazing look
   if (m0.g > 0.0) {
     vec4 r = texture(tRefl, vUv);
-    vec4 vv = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-    vec3 v = normalize(vv.xyz / vv.w);
+    vec3 v = normalize(vRay);
     float graze = pow(1.0 - abs(dot(n0, v)), 2.0);
     // alpha is the reflected thing's height plus one; below one, partly or wholly nothing
     float k = m0.g * uReflect * mix(0.35, 1.0, graze) * exp(-max(r.a - 1.0, 0.0) / 3.5) * smoothstep(0.3, 1.0, r.a);
@@ -798,8 +809,11 @@ type Gl = {
 
 let gl: Gl | null = null;
 
-const quadPass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
-  new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: QUAD_VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+const quadPass = (fragmentShader: string, vertexOrUniforms: string | Record<string, { value: unknown }>, maybeUniforms?: Record<string, { value: unknown }>) => {
+  const vertexShader = typeof vertexOrUniforms === "string" ? vertexOrUniforms : QUAD_VERT;
+  const uniforms = typeof vertexOrUniforms === "string" ? (maybeUniforms ?? {}) : vertexOrUniforms;
+  return new RawShaderMaterial({ glslVersion: GLSL3, vertexShader, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+};
 
 /** The material table the finish reads by piece: line weight, reflection, occlusion. */
 const MAT_DATA = new Float32Array(MAX_IDS * 4);
@@ -854,7 +868,7 @@ const setup = (): Gl => {
     uTop: { value: 13 },
     uAoRadius: { value: 0.7 },
   });
-  const finishMat = quadPass(FINISH_FRAG, {
+  const finishMat = quadPass(FINISH_FRAG, FINISH_VERT, {
     tCol: { value: gbuf.textures[0] },
     tInfo: { value: gbuf.textures[1] },
     tAir: { value: air.texture },

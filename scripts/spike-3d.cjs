@@ -10,6 +10,7 @@
  *   node scripts/spike-3d.cjs --sheet          a sheet: frames, plates, the baseline, the references
  *   node scripts/spike-3d.cjs --debug=N        a buffer instead (1 shafts, 2 depth, 3 occlusion, 4 mirror, 5 line)
  *   node scripts/spike-3d.cjs --project="x,y,z;x,y,z"   where world points fall in each frame
+ *   node scripts/spike-3d.cjs --library        the material library on one sheet (library.png)
  *   OUT=dir node scripts/spike-3d.cjs          where to write (default out/spike-3d)
  *
  * Each set-up is drawn once to look at, then `frames` times with the set
@@ -103,6 +104,13 @@ const main = async () => {
   const scale = Number(arg("scale", "1"));
   const debug = Number(arg("debug", "0"));
   const plate = arg("plate", "") !== "";
+  if (arg("library", "") !== "") {
+    const lib = await page.evaluate(() => window.spike.library());
+    fs.writeFileSync(path.join(OUT, "library.png"), Buffer.from(lib.png.split(",")[1], "base64"));
+    process.stdout.write(`${path.join(OUT, "library.png")}\n  ${JSON.stringify(lib.timing)}\n`);
+    await browser.close();
+    return;
+  }
   const names = (await page.evaluate(() => window.spike.names())).filter((n) => !only || only.split(",").includes(n));
   const report = {};
   const png = (file, data) => fs.writeFileSync(file, Buffer.from(data.split(",")[1], "base64"));

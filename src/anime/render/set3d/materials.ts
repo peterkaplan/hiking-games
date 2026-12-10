@@ -1,4 +1,4 @@
-import { ashlar, brick, carpet, flags, foliage, gold, ground, leaded, marble, metal, plaster, sky, timber, velvet, water } from "./textures";
+import { ashlar, brick, carpet, flags, foliage, gold, ground, leaded, marble, metal, plaster, sky, stained, timber, velvet, water } from "./textures";
 
 /**
  * The material library every 3D set is painted from. A material kind is what
@@ -192,7 +192,7 @@ export const KINDS: Record<Kind, KindDef> = {
     ao: 0,
     drift: 0,
   },
-  stained: { ...base, albedo: "#ffffff", scale: [1, 1], map: "uv", shader: SHADER.glass, glow: 1.0, line: 0.4, ao: 0, drift: 0 },
+  stained: { ...base, albedo: "#eef3f6", albedo2: "#4d5260", painter: (a, b, s) => stained({ base: a, lead: b, seed: s }), scale: [1, 1], map: "uv", shader: SHADER.glass, glow: 1.0, line: 0.4, ao: 0, drift: 0 },
   rose: { ...base, albedo: "#ffffff", scale: [1, 1], map: "none", shader: SHADER.rose, glow: 1.0, line: 0.4, ao: 0, drift: 0 },
   picture: { ...base, albedo: "#ffffff", scale: [1, 1], map: "uv", shader: SHADER.picture, drift: 0.04 },
   vault: { ...base, albedo: "#e9e1d2", scale: [1, 1], map: "uv", shader: SHADER.vault, drift: 0.05 },
@@ -227,4 +227,4 @@ export const KINDS: Record<Kind, KindDef> = {
 };
 
 /** The kinds a set can name, for a swatch sheet. */
-export const LIBRARY: Kind[] = ["ashlar", "plaster", "marble", "stone", "timber", "velvet", "cloth", "carpet", "gold", "glass", "brick", "concrete", "asphalt", "metal", "foliage", "water", "sky"];
+export const LIBRARY: Kind[] = ["ashlar", "plaster", "marble", "stone", "timber", "velvet", "cloth", "carpet", "gold", "glass", "stained", "brick", "concrete", "asphalt", "metal", "foliage", "water", "sky"];

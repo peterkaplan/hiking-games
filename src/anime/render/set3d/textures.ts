@@ -671,6 +671,65 @@ export const leaded = (o: LeadedOpts) => {
   return c;
 };
 
+export type StainedOpts = { base: string; lead: string; size?: number; seed?: number };
+
+/**
+ * Stained glass: panes of jewel colours (ruby, sapphire, amber, emerald, and
+ * the base's own pale glass) in a grid of uneven panes, each a little lighter
+ * at its heart, set in dark grey lead (never black).
+ */
+export const stained = (o: StainedOpts) => {
+  const S = o.size ?? 512;
+  const [c, ctx] = canvasOf(S, S);
+  const r = rand(o.seed ?? 97);
+  const pale = rgbOf(o.base);
+  const jewels: Rgb[] = [rgbOf("#c8343f"), rgbOf("#2f5bb8"), rgbOf("#e2a93a"), rgbOf("#3f9a6a"), rgbOf("#7a4bb0"), pale, pale];
+  const cols = 4;
+  const rows = 6;
+  const xs = [0];
+  for (let i = 1; i < cols; i += 1) {
+    xs.push((i / cols + (r() - 0.5) * 0.08) * S);
+  }
+  xs.push(S);
+  for (let j = 0; j < rows; j += 1) {
+    const y0 = (j / rows) * S;
+    const y1 = ((j + 1) / rows) * S;
+    for (let i = 0; i < cols; i += 1) {
+      const x0 = xs[i] ?? 0;
+      const x1 = xs[i + 1] ?? S;
+      const col = jewels[Math.floor(r() * jewels.length)] ?? pale;
+      const g = ctx.createRadialGradient((x0 + x1) / 2, (y0 + y1) / 2, 2, (x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0));
+      g.addColorStop(0, css(mixRgb(col, [255, 250, 235], 0.35)));
+      g.addColorStop(1, css(tone(col, 0.92)));
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      // a diagonal quarry or a roundel in some panes
+      if (r() < 0.3) {
+        ctx.strokeStyle = css(rgbOf(o.lead), 0.9);
+        ctx.lineWidth = S / 150;
+        ctx.beginPath();
+        ctx.arc((x0 + x1) / 2, (y0 + y1) / 2, Math.min(x1 - x0, y1 - y0) * 0.3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.strokeStyle = css(rgbOf(o.lead));
+  ctx.lineWidth = S / 80;
+  for (const x of xs) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, S);
+    ctx.stroke();
+  }
+  for (let j = 0; j <= rows; j += 1) {
+    ctx.beginPath();
+    ctx.moveTo(0, (j / rows) * S);
+    ctx.lineTo(S, (j / rows) * S);
+    ctx.stroke();
+  }
+  return c;
+};
+
 export type BrickOpts = { brick: string; mortar: string; size?: number; seed?: number; cols?: number; rows?: number };
 
 /** Brick in stretcher bond: each brick its own fired colour, mortar a little lighter, worn arrises. */

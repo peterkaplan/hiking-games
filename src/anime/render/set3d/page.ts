@@ -8,7 +8,8 @@ import { loadFonts } from "../index";
 import { DEFOCUS, focusOf, SETUPS } from "./setups";
 import { type DrawOpts, drawSetupFrame, type FrameTiming, type Lens, shadowsFor } from "./shot";
 import { PAINTED } from "./textures";
-import { debugView, prepareSet, renderSet, setLens, type Timing } from "./toon";
+import { LIBRARY_LIGHT, librarySheet } from "./library";
+import { debugView, prepareSet, renderSet, renderShadow, setLens, type Timing } from "./toon";
 import { standIn, THRONE_LIGHT, throneRoom } from "./throne";
 
 /**
@@ -54,6 +55,8 @@ type Api = {
   names: () => string[];
   frame: (name: string, opts: FrameOpts) => Promise<{ png: string; timing: FrameTiming | Timing; shadow: number; prep: Prep | null }>;
   repeat: (name: string) => Promise<{ same: boolean; a: number; b: number }>;
+  /** the material library on one sheet, labelled */
+  library: () => Promise<{ png: string; timing: Timing }>;
   /** where world points fall in a set-up's frame (pixels), to check by eye where a shadow or a pool should be */
   project: (name: string, points: [number, number, number][]) => [number, number][];
 };
@@ -130,6 +133,32 @@ const api: Api = {
     renderSet(scene, lensOf(setup.lens), THRONE_LIGHT, ctx, 1, setup.shot);
     const b = hashOf(ctx);
     return { same: a === b, a, b };
+  },
+  library: async () => {
+    await loadFonts();
+    const sheet = librarySheet();
+    const out = document.createElement("canvas");
+    out.width = 1920;
+    out.height = 1080;
+    const ctx = out.getContext("2d");
+    if (!ctx) {
+      throw new Error("no 2D context");
+    }
+    renderShadow(sheet.scene, LIBRARY_LIGHT);
+    lastShadow = "";
+    const timing = renderSet(sheet.scene, sheet.camera, LIBRARY_LIGHT, ctx, 1, 0, { blur: 0 });
+    ctx.font = "600 26px sans-serif";
+    ctx.textAlign = "center";
+    for (const l of sheet.labels) {
+      const v = l.at.clone().project(sheet.camera);
+      const x = ((v.x + 1) / 2) * out.width;
+      const y = ((1 - v.y) / 2) * out.height + 30;
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.fillRect(x - 70, y - 24, 140, 32);
+      ctx.fillStyle = "#222";
+      ctx.fillText(l.kind, x, y);
+    }
+    return { png: out.toDataURL("image/png"), timing };
   },
   project: (name, points) => {
     const setup = SETUPS.find((s) => s.name === name) ?? SETUPS[0];
