@@ -63,6 +63,19 @@ import { GROUPS, ID } from "./outfit";
 
 /** Toward the key light, in figure space (y up): ahead of the figure, above it, toward the lens; the drawn body's KEY. */
 const LIGHT = new Vector3(0.6, 0.8, 0.55).normalize();
+const HOUSE_LIGHT = LIGHT.clone();
+
+/**
+ * Light the next prints from `dir` (figure space: toward the light, x the way the figure faces), so a figure stands
+ * in the light of a set built in 3D (set3d/); `null` puts back the house light.
+ */
+export const setKeyLight = (dir: readonly [number, number, number] | null) => {
+  if (dir === null) {
+    LIGHT.copy(HOUSE_LIGHT);
+    return;
+  }
+  LIGHT.set(dir[0], dir[1], dir[2]).normalize();
+};
 /** How far the light's view of a surface is flattened top to bottom: shadows run down the body, not across it. */
 const FLATTEN = 0.4;
 /** Where the shadow starts, as N.L: a wide, fixed terminator. */
