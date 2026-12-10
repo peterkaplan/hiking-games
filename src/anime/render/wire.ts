@@ -15,6 +15,7 @@ import { formatTime, hash, TAU } from "../engine/util";
 import { EXPRESSIONS, LOCATIONS } from "../engine/vocab";
 import { LOOK_TABLE } from "./looks";
 import { FONT_MONO, roundRect, wrapWords } from "./text";
+import { drawVehicle } from "../page/vehicle";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -22,6 +23,19 @@ const PAPER = "#f3f0e8";
 const INK = "#26335c";
 const FAINT = "#b9bfd4";
 const RED = "#d8433b";
+
+/** A truck written among the subjects, roughed in pencil on the set's floor where the final frame stands it. */
+const drawVehicleMarks = (ctx: Ctx2D, shot: Shot) => {
+  for (const v of shot.vehicles ?? []) {
+    const x = v.across ?? v.x;
+    drawVehicle(
+      ctx,
+      { kind: v.kind, lights: v.lights, depth: v.depth, low: v.low, x, driverWords: [], door: false },
+      { ink: INK, paper: PAPER, px: 2, tone: (cover) => `rgba(38,51,92,${(cover * 0.4).toFixed(3)})` },
+      false
+    );
+  }
+};
 const SANS = '"Nunito", system-ui, sans-serif';
 
 
@@ -533,6 +547,7 @@ export const drawWire = (
   ctx.save();
   applyCamera(ctx, cam);
   drawSet(ctx, shot);
+  drawVehicleMarks(ctx, shot);
   if (shot.subjects.some((s) => s.id === "crowd")) {
     drawCrowd(ctx, shot);
   }

@@ -39,6 +39,9 @@ import {
   summoned,
 } from "./spell";
 import { redSky } from "../page/magic";
+import type { Pen } from "../page/dressing";
+import { betaFlash, gloomLines } from "../page/effects";
+import { drawVehicle } from "../page/vehicle";
 import {
   drawBokeh,
   drawFocusLines,
@@ -126,6 +129,63 @@ const BLEED = 300;
 let setCanvas: HTMLCanvasElement | null = null;
 let setKey = "";
 const MOVING_SETS = new Set(["truck", "doors", "void", "gloom", "sky", "coffin"]);
+/** The lit headlights of the set's vehicles, where they land in the frame before the camera moves it, and their size. */
+let setLamps: { x: number; y: number; r: number }[] = [];
+
+/** A vehicle's pen: black and white, inked again by the finish's plate pass like the rest of the set (the page's plate pen). */
+const vehiclePen = (px: number): Pen => ({
+  ink: "#000000",
+  paper: "#ffffff",
+  px,
+  tone: (cover) => {
+    const v = Math.round(Math.max(0, Math.min(255, 236 - 206 * cover ** (1 / 1.2))));
+    return `rgb(${v},${v},${v})`;
+  },
+});
+
+/**
+ * The vehicles written among a shot's subjects (`+ truck(lights, mid, @0.62)`),
+ * stood on the set's floor in its lens as the page stands them
+ * (page/vehicle.ts): at a mark of the wide shot, or at a fraction across the
+ * frame however close the framing. Inked as at night but on a dawn set.
+ * Returns the lit headlights in the frame, for their glow over the print.
+ */
+const drawVehicles = (sctx: Ctx2D, shot: Shot, view: SetView | null) => {
+  const night = shot.fx.includes("dark") || !shot.location.endsWith("-dawn");
+  const scale = view?.scale ?? 1;
+  const toFrame = (p: { x: number; y: number }) => (view ? { x: view.toX + (p.x - view.fromX) * scale, y: view.toY + (p.y - view.fromY) * scale } : p);
+  const lamps: { x: number; y: number; r: number }[] = [];
+  for (const spot of shot.vehicles ?? []) {
+    let x = spot.x * W;
+    if (spot.across !== undefined) {
+      x = view ? view.fromX + (spot.across * W - view.toX) / view.scale : spot.across * W;
+    }
+    const lit = drawVehicle(sctx, { kind: spot.kind, lights: spot.lights, depth: spot.depth, low: spot.low, x: x / W, driverWords: [], door: false }, vehiclePen(2 / scale), night);
+    if (spot.lights) {
+      lamps.push(...lit.lamps.map((p) => ({ ...toFrame(p), r: lit.r * scale })));
+    }
+  }
+  return lamps;
+};
+
+/** Headlights over the printed set: a hard white core in a wide glow, so they read as lights in any finish. */
+const drawLamps = (ctx: Ctx2D, cam: ReturnType<typeof cameraOf>) => {
+  if (setLamps.length === 0) {
+    return;
+  }
+  ctx.save();
+  applyCamera(ctx, cam, 0.5);
+  ctx.globalCompositeOperation = "screen";
+  for (const lamp of setLamps) {
+    const g = ctx.createRadialGradient(lamp.x, lamp.y, lamp.r * 0.4, lamp.x, lamp.y, lamp.r * 5);
+    g.addColorStop(0, "rgba(255,252,236,0.95)");
+    g.addColorStop(0.25, "rgba(255,246,214,0.5)");
+    g.addColorStop(1, "rgba(255,246,214,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(lamp.x - lamp.r * 5, lamp.y - lamp.r * 5, lamp.r * 10, lamp.r * 10);
+  }
+  ctx.restore();
+};
 
 /** The set, painted to its own layer. Still sets are painted once per shot. */
 const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetView | null) => {
@@ -162,6 +222,8 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetV
       // the page's storm over the sky of an outdoor set, down to its horizon
       redSky(sctx, -BLEED, W + BLEED, -BLEED, 930, `${shot.location}:${shot.index}`);
     }
+    // a truck written among the subjects stands on the set's floor, in its lens, before the set is printed
+    setLamps = drawVehicles(sctx, shot, view);
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!alive) {
       paintOver(sctx, w, h, `${shot.location}:${shot.index % 3}`);
@@ -1080,6 +1142,96 @@ const focusColor = (style: string, dark: boolean, loud: boolean) => {
   return loud ? inkColor() : "rgba(30,22,62,0.22)";
 };
 
+/**
+ * The page's effect backdrops on video (page/effects.ts), drawn over the set
+ * before it is printed so the finish inks them as it inks the set: `beta`,
+ * the black with a white burst at the lead's face, stands in for the set as
+ * on the page; `gloomlines` hang from the top of the frame over it.
+ */
+const drawMangaBackdrop = (ctx: Ctx2D, shot: Shot, places: Placement[]) => {
+  const beta = shot.fx.includes("beta");
+  const gloom = shot.fx.includes("gloomlines");
+  if (!(beta || gloom)) {
+    return;
+  }
+  const { width, height } = ctx.canvas;
+  const pixel = width / W;
+  const k = pixel * 1.4;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (beta) {
+    const lead = focusOf(places);
+    const at = lead ? { x: lead.x * pixel, y: (lead.y + lead.u * 0.6) * pixel } : { x: width / 2, y: height * 0.45 };
+    betaFlash(ctx, width, height, at, `${shot.index}`, k);
+  }
+  if (gloom) {
+    gloomLines(ctx, width, height, `${shot.index}`, k);
+  }
+  ctx.restore();
+};
+
+/**
+ * Sunlight breaking through (`godrays`) on any set but the cathedral, whose
+ * own glass lets it in: shafts slanting down from high on one side, behind
+ * the figures, easing in over the first second.
+ */
+const drawGodrays = (ctx: Ctx2D, shot: Shot, localT: number) => {
+  const on = clamp(localT / 0.9);
+  if (on <= 0 || shot.location === "cathedral") {
+    return;
+  }
+  const r = rng(`godrays:${shot.index}`);
+  const src = { x: W * 0.82, y: -H * 0.18 };
+  const reach = H * 1.35;
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let i = 0; i < 8; i += 1) {
+    const a = Math.PI * 0.5 + 0.2 + (i - 3.5) * 0.085 + (r() - 0.5) * 0.04;
+    const half = 0.012 + r() * 0.022;
+    const g = ctx.createLinearGradient(src.x, src.y, src.x + Math.cos(a) * reach, src.y + Math.sin(a) * reach);
+    const strength = (0.22 + r() * 0.26) * on;
+    g.addColorStop(0, `rgba(255,246,222,${strength.toFixed(3)})`);
+    g.addColorStop(0.55, `rgba(255,246,222,${(strength * 0.5).toFixed(3)})`);
+    g.addColorStop(1, "rgba(255,246,222,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(src.x, src.y);
+    ctx.lineTo(src.x + Math.cos(a - half) * reach, src.y + Math.sin(a - half) * reach);
+    ctx.lineTo(src.x + Math.cos(a + half) * reach, src.y + Math.sin(a + half) * reach);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+};
+
+/**
+ * A memory (`flashback`), as the page prints one: the picture a little soft
+ * and a tone darker toward its edges. The words over it stay sharp.
+ */
+const drawMemory = (ctx: Ctx2D) => {
+  const { width, height } = ctx.canvas;
+  const pixel = width / W;
+  const copy = scratchFor(ctx);
+  const cctx = copy.getContext("2d");
+  if (!cctx) {
+    return;
+  }
+  cctx.setTransform(1, 0, 0, 1, 0, 0);
+  cctx.clearRect(0, 0, width, height);
+  cctx.drawImage(ctx.canvas, 0, 0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.filter = `blur(${(2.2 * pixel).toFixed(2)}px)`;
+  ctx.drawImage(copy, 0, 0);
+  ctx.filter = "none";
+  const g = ctx.createRadialGradient(width / 2, height * 0.46, Math.min(width, height) * 0.22, width / 2, height * 0.46, Math.hypot(width, height) * 0.58);
+  g.addColorStop(0, "rgba(14,8,26,0.16)");
+  g.addColorStop(1, "rgba(14,8,26,0.74)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+};
+
 export const drawFinal = (
   ctx: Ctx2D,
   episode: Episode,
@@ -1127,7 +1279,12 @@ export const drawFinal = (
   if (style === "cel" && (shot.fx.includes("bokeh") || shot.location === "ballroom")) {
     drawBokeh(ctx, shot.index, time, "#fff0c8");
   }
+  drawMangaBackdrop(ctx, shot, places);
   treatPlate(ctx, moodOf(shot, localT));
+  drawLamps(ctx, cam);
+  if (shot.fx.includes("godrays")) {
+    drawGodrays(ctx, shot, localT);
+  }
   if (crowded && style !== "cel") {
     ctx.save();
     applyCamera(ctx, cam, 0.85);
@@ -1183,6 +1340,9 @@ export const drawFinal = (
   }
   if (shot.fx.includes("freeze")) {
     drawFreeze(ctx, localT);
+  }
+  if (shot.fx.includes("flashback")) {
+    drawMemory(ctx);
   }
   drawTransitions(ctx, shot, localT);
 

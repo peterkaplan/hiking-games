@@ -474,6 +474,61 @@ const drawStatus = (ctx: Ctx2D, line: Line, age: number, bottom: number, faces: 
   ctx.restore();
 };
 
+/**
+ * A plain sign or board on the set (`SYSTEM (sign):`, or `board`), as the page
+ * letters a plain `SYSTEM:` there: a painted board in a double ink rule, its
+ * first row the heading, the rest under a rule, with no title plaque and no
+ * typing. It fades in rather than popping: it was there all along.
+ */
+const drawSign = (ctx: Ctx2D, line: Line, age: number, bottom: number) => {
+  const [head = "", ...rows] = line.text.split(" / ");
+  const big = 64;
+  const size = 50;
+  const lh = size * 1.4;
+  const pad = 40;
+  ctx.save();
+  ctx.font = `italic 800 ${big}px ${FONT_SERIF}`;
+  const headW = ctx.measureText(head).width;
+  ctx.font = `italic 800 ${size}px ${FONT_SERIF}`;
+  const widest = Math.max(headW, ...rows.map((r) => ctx.measureText(r).width));
+  const bw = Math.min(W - SAFE.left - SAFE.right - 40, Math.max(520, widest + pad * 2));
+  const bh = pad * 1.6 + big * 1.1 + (rows.length > 0 ? 24 + rows.length * lh : 0);
+  const x = CX - bw / 2;
+  const y = bottom - bh - 30;
+  ctx.globalAlpha = clamp(age / 0.2);
+  ctx.fillStyle = INK;
+  ctx.fillRect(x + 10, y + 10, bw, bh);
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(x, y, bw, bh);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(x, y, bw, bh);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 10, y + 10, bw - 20, bh - 20);
+  ctx.fillStyle = INK;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const fitHead = Math.min(1, (bw - pad * 2) / Math.max(1, headW));
+  ctx.font = `italic 800 ${big * fitHead}px ${FONT_SERIF}`;
+  const headY = y + pad * 0.8 + big * 0.55;
+  ctx.fillText(head, CX, headY);
+  if (rows.length > 0) {
+    const ruleY = headY + big * 0.55 + 12;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x + pad, ruleY);
+    ctx.lineTo(x + bw - pad, ruleY);
+    ctx.stroke();
+    for (const [i, row] of rows.entries()) {
+      ctx.font = `italic 800 ${size}px ${FONT_SERIF}`;
+      const fit = Math.min(1, (bw - pad * 2) / Math.max(1, ctx.measureText(row).width));
+      ctx.font = `italic 800 ${size * fit}px ${FONT_SERIF}`;
+      ctx.fillText(row, CX, ruleY + 12 + lh * (i + 0.5));
+    }
+  }
+  ctx.restore();
+};
+
 const drawSystem = (ctx: Ctx2D, line: Line, age: number, time: number, bottom: number) => {
 
   const rows = line.text.split(" / ");
@@ -774,6 +829,8 @@ export const drawLines = (
       // where the heads really are: a kneeling or seated figure's is well below its mark
       const faces = places.map((p) => ({ y: headOf(p, LOOK_TABLE[episode.cast[p.subject.id]?.look ?? ""]?.male ? MALE : FEMALE).y, u: p.u }));
       drawStatus(ctx, line, age, infoBottom, faces);
+    } else if (line.kind === "system" && line.form === "sign") {
+      drawSign(ctx, line, age, infoBottom);
     } else if (line.kind === "system") {
       drawSystem(ctx, line, age, time, infoBottom);
     } else if (line.kind === "big") {

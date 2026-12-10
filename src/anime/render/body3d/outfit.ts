@@ -1233,15 +1233,17 @@ const coatOver = (g: Garments, look: Look, b: Build, st: Section[]): Garments =>
   };
 };
 
-/**
- * The outfits the video draws modelled. Any other is still drawn flat there,
- * unless it is posed (sat, bowed, running): then it is modelled, in its own
- * garments where it has them (below) and in everyday clothes where not.
- */
-export const MODELLED = new Set<Look["outfit"]>(["school"]);
-
 /** The outfits that have garments of their own; a printed page models all of them, so a book never mixes drawn and modelled bodies. */
 export const GARMENTED: Look["outfit"][] = ["school", "blouse", "plain", "suit", "work", "mart", "cardigan", "robe"];
+
+/**
+ * The outfits the video draws modelled: every one with garments of its own,
+ * as the page does, so a kit (`kit:` in looks.ts: plate, cape, the king's
+ * robe and ermine, the adventurer's belt) and the loosened tie are on screen
+ * as on the page. Any other is still drawn flat, unless it is posed (sat,
+ * bowed, running): then it is modelled in everyday clothes.
+ */
+export const MODELLED = new Set<Look["outfit"]>(GARMENTED);
 
 const dressed = (look: Look, b: Build, st: Section[]): Garments => {
   switch (look.outfit) {

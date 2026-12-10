@@ -7,6 +7,7 @@ import type {
   Line,
   LineKind,
   Shot,
+  ShotVehicle,
   Subject,
 } from "./types";
 import { wordCount } from "./util";
@@ -38,6 +39,10 @@ const OBJECT_RE = /^object=([a-z]+(?:-[a-z]+)*)((?::[a-z]+)*)$/;
 const SURFACE_RE = /^on=(road|zebra|counter|table|floor|bed|junk|ground)$/;
 const VIEW_RE = /^view=(top|low)$/;
 const TIME_RE = /^time=(night|day|dawn)$/;
+/** A vehicle among a shot's subjects, as the manga page writes it: `truck(lights, mid, @0.62)` */
+const VEHICLE_RE = /^(truck)\s*(?:\(([^)]*)\))?$/i;
+const AT_X_RE = /^@(\d*\.?\d+)$/;
+const MARK_X: Record<string, number> = { "@l": 250 / 1080, "@c": 0.5, "@r": 830 / 1080 };
 const isObjectWord = (w: string) => OBJECT_RE.test(w) || SURFACE_RE.test(w) || VIEW_RE.test(w) || TIME_RE.test(w);
 
 /** Seconds a viewer needs to read a caption at short-drama pace. */
@@ -146,6 +151,35 @@ const parseSubject = (raw: string, src: number, ctx: Ctx): Subject | null => {
     });
   }
   return subject;
+};
+
+/** `truck(lights, near, low, @r)` or `@0.62`: a vehicle stood in the set. A driver and his door are the page's only. */
+const parseVehicle = (words: string, src: number, ctx: Ctx): ShotVehicle => {
+  const v: ShotVehicle = { kind: "truck", lights: false, depth: "mid", low: false, x: 0.5 };
+  for (const raw of words.split(LIST_SPLIT_RE).filter(Boolean)) {
+    const w = raw.toLowerCase();
+    const x = AT_X_RE.exec(w);
+    if (w === "lights" || w === "on") {
+      v.lights = true;
+    } else if (w === "dark" || w === "off") {
+      v.lights = false;
+    } else if (w === "near" || w === "mid" || w === "far") {
+      v.depth = w;
+    } else if (w === "low") {
+      v.low = true;
+    } else if (w in MARK_X) {
+      v.x = MARK_X[w] ?? 0.5;
+    } else if (x) {
+      v.across = Number(x[1]);
+    } else {
+      ctx.diagnostics.push({
+        level: "warn",
+        line: src,
+        message: `"${raw}" is not a word the video knows for a truck (lights or dark, near, mid or far, low, @l @c @r, @0.3). It will be ignored.`,
+      });
+    }
+  }
+  return v;
 };
 
 /** `impact` lands as the shot opens; `impact@1.2` lands 1.2 seconds in. */
@@ -261,6 +295,11 @@ const readShotPart = (part: string, shot: Shot, ctx: Ctx) => {
     return;
   }
   for (const raw of subjects) {
+    const vehicle = VEHICLE_RE.exec(raw.trim());
+    if (vehicle && !((vehicle[1] ?? "").toLowerCase() in ctx.cast)) {
+      shot.vehicles = [...(shot.vehicles ?? []), parseVehicle(vehicle[2] ?? "", shot.src, ctx)];
+      continue;
+    }
     const subject = parseSubject(raw, shot.src, ctx);
     if (subject) {
       shot.subjects.push(subject);
@@ -298,8 +337,11 @@ const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
   }
   const speakerId = special ? null : resolveSpeaker(speaker, ctx.cast);
   const line: Line = { kind, speaker, speakerId, text, start: 0, end: 0, src };
-  if (kind === "system" && paren.trim().toLowerCase() === "status") {
+  const form = paren.trim().toLowerCase();
+  if (kind === "system" && form === "status") {
     line.form = "status";
+  } else if (kind === "system" && (form === "sign" || form === "board")) {
+    line.form = "sign";
   }
   if (m[3]) {
     line.direction = m[3].trim();
