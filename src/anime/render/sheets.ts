@@ -1,4 +1,4 @@
-import type { P } from "./pen";
+import { type P, spline } from "./pen";
 
 /**
  * Model sheets. A character's head is designed once, by hand, the way a
@@ -41,6 +41,16 @@ export type Sheet = {
   shine: { p: P[]; w: number }[];
   strands: P[][];
   loose: P[][];
+  /** clumps that break the outline at the crown and over the ears; part of the mass, they cast no shadow on it */
+  crown?: Clump[];
+  /** locks hanging from the temples in front of the ears, down the cheeks */
+  temple?: Clump[];
+  /** no fringe: the forehead is bare to the hairline, which is drawn where it is */
+  bare?: boolean;
+  /** lines combed back through the mass, inked like the lines of a lock */
+  combed?: P[][];
+  /** a ring of light over the head (the goddess) */
+  halo?: boolean;
   back: {
     far: P[];
     near: P[];
@@ -114,10 +124,7 @@ export const SHEETS: Record<string, Sheet> = {
       [V, [-0.1, -1.4], [-0.56, -1.1]],
       [V, [0.62, -1.4], [0.9, -1.0]],
     ],
-    loose: [
-      [[-0.1, -1.68], [0.2, -1.92], [0.56, -1.84]],
-      [[-1.08, 0.2], [-1.2, 0.8], [-1.12, 1.3]],
-    ],
+    loose: [],
     back: {
       far: [[1.03, -0.1], [1.14, 0.8], [1.04, 1.6], [1.3, 2.4], [1.12, 3.4], [1.2, 5.0], [1.0, 7.4]],
       near: [[-1.5, 7.6], [-1.9, 5.2], [-1.75, 3.4], [-1.82, 2.3], [-1.52, 1.5], [-1.66, 0.8], [-1.2, 0.3]],
@@ -181,17 +188,14 @@ export const SHEETS: Record<string, Sheet> = {
       [D, [-0.44, -1.5], [-0.98, -1.0], [-1.16, -0.5]],
       [D, [0.56, -1.4], [0.88, -1.0]],
     ],
-    loose: [[[-0.2, -1.68], [0.06, -1.9], [0.4, -1.86]]],
+    loose: [],
     back: {
       far: [[1.03, -0.1], [1.0, 0.25], [0.84, 0.5]],
       near: [[-0.5, 0.78], [-0.98, 0.66], [-1.2, 0.36], [-1.18, 0.2]],
       hem: [[0.5, 0.62], [0.0, 0.72]],
       deep: [],
       strands: [],
-      flicks: [
-        [[[-1.18, 0.2], [-1.33, 0.44], [-1.34, 0.66]], [[-1.34, 0.66], [-1.2, 0.6], [-1.08, 0.48]]],
-        [[[-0.98, 0.5], [-1.05, 0.72], [-0.99, 0.9]], [[-0.99, 0.9], [-0.9, 0.78], [-0.82, 0.62]]],
-      ],
+      flicks: [],
     },
   },
   // round, gently drooping eyes; a soft bob whose clumps curl in toward the face
@@ -242,10 +246,7 @@ export const SHEETS: Record<string, Sheet> = {
       [H, [-0.5, -1.5], [-1.02, -1.0], [-1.2, -0.5]],
       [H, [0.5, -1.45], [0.9, -1.0]],
     ],
-    loose: [
-      [[0.1, -1.68], [0.0, -2.04], [0.4, -2.1]],
-      [[-1.16, 0.3], [-1.3, 0.8], [-1.2, 1.2]],
-    ],
+    loose: [],
     back: {
       far: [[1.03, -0.1], [1.2, 0.6], [1.1, 1.2], [0.8, 1.55]],
       near: [[-0.9, 1.65], [-1.4, 1.3], [-1.56, 0.7], [-1.2, 0.3]],
@@ -301,17 +302,14 @@ export const SHEETS: Record<string, Sheet> = {
       [N, [-0.4, -1.5], [-0.96, -1.02], [-1.14, -0.56]],
       [N, [0.6, -1.42], [0.9, -1.02]],
     ],
-    loose: [[[-0.2, -1.68], [0.04, -1.88], [0.36, -1.84]]],
+    loose: [],
     back: {
       far: [[1.03, -0.1], [1.0, 0.25], [0.84, 0.5]],
       near: [[-0.5, 0.78], [-0.98, 0.66], [-1.2, 0.36], [-1.18, 0.2]],
       hem: [[0.5, 0.62], [0.0, 0.72]],
       deep: [],
       strands: [],
-      flicks: [
-        [[[-1.18, 0.2], [-1.33, 0.44], [-1.34, 0.66]], [[-1.34, 0.66], [-1.2, 0.6], [-1.08, 0.48]]],
-        [[[-0.98, 0.5], [-1.05, 0.72], [-0.99, 0.9]], [[-0.99, 0.9], [-0.9, 0.78], [-0.82, 0.62]]],
-      ],
+      flicks: [],
     },
   },
 };
@@ -320,8 +318,9 @@ const S: P = [0.05, -1.64];
 
 /**
  * The men's eyes were traced narrow, which reads cold and old at phone size.
- * Open them: the upper lid and its crease lift, the lower lid drops a little,
- * and the iris grows to fill the taller opening.
+ * Open them: the upper lid and its crease lift (by `lid`: the less, the
+ * heavier the lid), the lower lid drops a little, and the iris widens with the
+ * eye, so it keeps its share of the eye's width.
  */
 const openEye = (eye: SheetEye, lid: number): SheetEye => {
   const lift = (pts: P[], f: number): P[] => pts.map(([x, y]) => [x * 1.14, y * f * 1.12 - (f - 1) * 0.03]);
@@ -331,10 +330,17 @@ const openEye = (eye: SheetEye, lid: number): SheetEye => {
     crease: lift(eye.crease, lid),
     lower: lift(eye.lower, 1.2),
     lowerLine: lift(eye.lowerLine, 1.2),
-    rx: eye.rx * 1.3,
+    rx: eye.rx * 1.14,
     ry: eye.ry * 1.72,
   };
 };
+
+/** The men's eyes as traced, before they were opened: each new face opens them its own amount. */
+const TRACED = {
+  duke: { near: SHEETS.duke?.near as SheetEye, far: SHEETS.duke?.far as SheetEye },
+  prince: { near: SHEETS.prince?.near as SheetEye, far: SHEETS.prince?.far as SheetEye },
+};
+
 for (const name of ["duke", "prince"]) {
   const sheet = SHEETS[name];
   if (sheet) {
@@ -342,7 +348,6 @@ for (const name of ["duke", "prince"]) {
     sheet.far = openEye(sheet.far, 1.9);
   }
 }
-
 // a straight fringe cut level above the eyes, with side locks cut at the jaw
 SHEETS.straight = {
   near: SHEETS.heroine?.near as SheetEye,
@@ -369,8 +374,256 @@ SHEETS.straight = {
     [S, [-0.5, -1.5], [-1.0, -1.0], [-1.16, -0.5]],
     [S, [0.5, -1.45], [0.9, -1.0]],
   ],
-  loose: [[[-0.1, -1.68], [0.14, -1.88], [0.44, -1.84]]],
+  loose: [],
   back: SHEETS.heroine?.back as Sheet["back"],
+};
+
+// ---------------------------------------------------------------- the outline, the temples, and the leads' own heads
+
+/**
+ * A clump that breaks out of a dome's outline: `t` along the outline (0 the
+ * near side's foot, 1 the far side's), `len` past it, `wide` across its root,
+ * its tip hooked away from the parting the way the hair flows.
+ */
+const tuft = (dome: P[], t: number, len: number, wide = 0.18, parting = 0.25): Clump => {
+  const line = spline(dome, false, 12);
+  const n = line.length;
+  const i = Math.min(n - 2, Math.max(1, Math.round(t * (n - 1))));
+  const p = line[i] ?? [0, 0];
+  const a = line[i - 1] ?? p;
+  const b = line[i + 1] ?? p;
+  const len0 = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const tx = (b[0] - a[0]) / len0;
+  const ty = (b[1] - a[1]) / len0;
+  // out of the head, and along the outline away from the parting
+  const ox = ty;
+  const oy = -tx;
+  const flow = p[0] < parting ? -1 : 1;
+  const b0: P = [p[0] - (tx * wide) / 2 - ox * 0.07, p[1] - (ty * wide) / 2 - oy * 0.07];
+  const b1: P = [p[0] + (tx * wide) / 2 - ox * 0.07, p[1] + (ty * wide) / 2 - oy * 0.07];
+  const tip: P = [p[0] + ox * len + tx * flow * len * 1.2, p[1] + oy * len + ty * flow * len * 1.2];
+  const [up, down] = flow > 0 ? [b0, b1] : [b1, b0];
+  const bend = (from: P, k: number): P => [(from[0] + tip[0]) / 2 + ox * k, (from[1] + tip[1]) / 2 + oy * k];
+  return { l: [up, bend(up, 0.035), tip], r: [tip, bend(down, -0.005), down], wl: 0.014, wr: 0.012 };
+};
+
+/** Clumps breaking the outline of the shared dome: over the near ear, round the crown, and over the far ear. */
+const TUFTS: Clump[] = [
+  tuft(DOME, 0.12, 0.1),
+  tuft(DOME, 0.29, 0.07, 0.2),
+  tuft(DOME, 0.45, 0.12, 0.22),
+  tuft(DOME, 0.6, 0.08),
+  tuft(DOME, 0.76, 0.1),
+  tuft(DOME, 0.9, 0.06, 0.16),
+];
+
+/** A woman's hair breaks its outline softly, and only at the sides. */
+const SOFT_TUFTS: Clump[] = [tuft(DOME, 0.1, 0.07, 0.2), tuft(DOME, 0.22, 0.05, 0.2), tuft(DOME, 0.82, 0.06, 0.18), tuft(DOME, 0.93, 0.05, 0.16)];
+
+/**
+ * A man's temples: locks hanging in front of the ear and down the cheek, so
+ * the side of the face is framed instead of bare. On the near side two, which
+ * split the side mass into two clumps; on the far side, foreshortened, one.
+ */
+const MEN_TEMPLE: Clump[] = [
+  { l: [[-1.04, -0.85], [-1.12, -0.3], [-1.06, 0.15], [-0.9, 0.58]], r: [[-0.9, 0.58], [-0.9, 0.16], [-0.92, -0.3], [-0.86, -0.85]], wl: 0.016, wr: 0.014 },
+  { l: [[-1.22, -0.6], [-1.3, -0.15], [-1.22, 0.38]], r: [[-1.22, 0.38], [-1.08, 0.05], [-1.04, -0.6]], wl: 0.016, wr: 0.014 },
+  { l: [[0.8, -0.95], [0.9, -0.42], [0.94, 0.04], [0.88, 0.48]], r: [[0.88, 0.48], [1.06, 0.08], [1.1, -0.4], [1.02, -0.92]], wl: 0.014, wr: 0.012 },
+];
+
+for (const name of ["duke", "prince"]) {
+  const sheet = SHEETS[name];
+  if (sheet) {
+    sheet.crown = TUFTS;
+    sheet.temple = MEN_TEMPLE;
+  }
+}
+for (const name of ["villainess", "heroine", "straight"]) {
+  const sheet = SHEETS[name];
+  if (sheet) {
+    sheet.crown = SOFT_TUFTS;
+  }
+}
+
+const PRINCE = SHEETS.prince as Sheet;
+const DUKE = SHEETS.duke as Sheet;
+const HEROINE = SHEETS.heroine as Sheet;
+
+/** The far third of a head turned away from the light, in one shade tone, its edge broken where the locks end. */
+const FAR_SIDE: P[] = [
+  [0.6, -1.8],
+  [0.34, -1.38],
+  [0.52, -1.3],
+  [0.3, -0.9],
+  [0.48, -0.78],
+  [0.3, -0.34],
+  [0.46, -0.2],
+  [0.38, 0.3],
+  [0.5, 3.6],
+  [1.6, 3.6],
+  [1.6, -1.8],
+];
+
+/** The same eye drawn bigger about its own middle. */
+const bigger = (e: SheetEye, k: number): SheetEye => {
+  const at = ([x, y]: P): P => [e.cx + (x - e.cx) * k, y * k];
+  return {
+    ...e,
+    upper: e.upper.map(at),
+    lower: e.lower.map(at),
+    lowerLine: e.lowerLine.map(at),
+    crease: e.crease.map(at),
+    rx: e.rx * k,
+    ry: e.ry * k,
+    ...(e.flick ? { flick: [at(e.flick[0]), at(e.flick[1])] as [P, P] } : {}),
+  };
+};
+
+/**
+ * Kaito: the prince's neat fringe on a tired man. A heavier lid (opened less
+ * than the prince's), the outline broken by messy tufts, and the only cowlick
+ * in the cast, a filled clump standing up off the crown.
+ */
+SHEETS.kaito = {
+  ...PRINCE,
+  near: openEye(TRACED.prince.near, 1.6),
+  far: openEye(TRACED.prince.far, 1.6),
+  crown: [
+    { l: [[-0.05, -1.68], [-0.01, -2.03], [0.23, -2.27], [0.5, -2.17]], r: [[0.5, -2.17], [0.26, -2.12], [0.12, -1.91], [0.14, -1.66]], wl: 0.02, wr: 0.016 },
+    tuft(DOME, 0.12, 0.12),
+    tuft(DOME, 0.27, 0.1, 0.22),
+    tuft(DOME, 0.72, 0.09),
+    tuft(DOME, 0.88, 0.08, 0.16),
+  ],
+  temple: MEN_TEMPLE,
+  shade: [FAR_SIDE],
+  loose: [],
+};
+
+/**
+ * Takeru, the Hero: the hair swept up into five spikes that break the dome's
+ * outline, over a short fringe of three locks.
+ */
+const spike = (l: P[], r: P[]): Clump => ({ l, r, wl: 0.022, wr: 0.018 });
+SHEETS.hero = {
+  ...PRINCE,
+  fringe: PRINCE.fringe.slice(2, 5),
+  crown: [
+    spike([[-0.95, -1.3], [-1.3, -1.42], [-1.66, -1.36]], [[-1.66, -1.36], [-1.42, -1.0], [-1.18, -0.62]]),
+    spike([[-0.62, -1.58], [-0.98, -1.95], [-1.28, -2.2]], [[-1.28, -2.2], [-1.06, -1.72], [-0.96, -1.25]]),
+    spike([[-0.18, -1.7], [-0.42, -2.12], [-0.6, -2.5]], [[-0.6, -2.5], [-0.12, -2.08], [0.06, -1.7]]),
+    spike([[0.18, -1.7], [0.36, -2.18], [0.48, -2.44]], [[0.48, -2.44], [0.6, -2.0], [0.72, -1.45]]),
+    spike([[0.72, -1.42], [1.06, -1.68], [1.36, -1.78]], [[1.36, -1.78], [1.12, -1.3], [0.98, -0.9]]),
+  ],
+  temple: MEN_TEMPLE,
+  shade: [FAR_SIDE],
+  loose: [],
+};
+
+/**
+ * The King: grey hair combed straight back off a bare forehead, full over the
+ * ears, and small hooded eyes. The beard and the crown are his own extras.
+ */
+SHEETS.king = {
+  ...DUKE,
+  near: openEye(TRACED.duke.near, 1.25),
+  far: openEye(TRACED.duke.far, 1.25),
+  dome: [[-0.98, 0.2], [-1.3, 0.14], [-1.38, -0.22], [-1.3, -0.64], [-1.12, -1.2], [-0.55, -1.64], [0.15, -1.7], [0.72, -1.42], [1.0, -0.9], [1.14, -0.42], [1.12, -0.02], [0.96, 0.06]],
+  hairline: [[0.96, 0.06], [0.94, -0.3], [0.82, -0.72], [0.42, -0.96], [-0.2, -0.95], [-0.68, -0.78], [-0.92, -0.42], [-0.96, -0.05], [-0.98, 0.2]],
+  bare: true,
+  fringe: [],
+  combed: [
+    [[0.58, -0.92], [0.24, -1.3], [-0.36, -1.52], [-0.86, -1.34]],
+    [[0.1, -0.96], [-0.3, -1.24], [-0.82, -1.18], [-1.16, -0.86]],
+    [[-0.44, -0.86], [-0.86, -0.82], [-1.2, -0.46], [-1.3, -0.1]],
+  ],
+  crown: [tuft(DOME, 0.3, 0.07, 0.2), tuft(DOME, 0.44, 0.06, 0.22)],
+  // the full side over the ear, split into two clumps where it ends
+  temple: [
+    { l: [[-1.34, -0.5], [-1.42, -0.1], [-1.32, 0.3]], r: [[-1.32, 0.3], [-1.18, 0.02], [-1.12, -0.4]], wl: 0.016, wr: 0.014 },
+    { l: [[1.06, -0.6], [1.16, -0.2], [1.08, 0.16]], r: [[1.08, 0.16], [1.0, -0.12], [0.96, -0.5]], wl: 0.014, wr: 0.012 },
+  ],
+  shade: [FAR_SIDE],
+  strands: [],
+  loose: [],
+};
+
+/**
+ * The noble (the duke's look): black hair slicked straight back from a
+ * widow's peak, close to the skull, with no fringe at all.
+ */
+SHEETS.noble = {
+  ...DUKE,
+  dome: [[-1.08, 0.25], [-1.26, -0.4], [-1.14, -1.16], [-0.6, -1.6], [0.1, -1.66], [0.66, -1.4], [0.94, -0.9], [0.98, -0.4], [0.92, -0.1]],
+  hairline: [[0.92, -0.1], [0.88, -0.62], [0.52, -1.0], [0.2, -0.86], [-0.14, -1.02], [-0.58, -0.94], [-0.9, -0.6], [-1.0, -0.12], [-1.08, 0.25]],
+  bare: true,
+  fringe: [],
+  combed: [
+    [[0.62, -0.98], [0.3, -1.36], [-0.3, -1.54], [-0.84, -1.36]],
+    [[0.22, -0.92], [-0.12, -1.24], [-0.66, -1.3], [-1.06, -1.02]],
+    [[-0.2, -1.0], [-0.6, -1.06], [-1.0, -0.8], [-1.16, -0.4]],
+    [[0.8, -0.7], [0.72, -1.1], [0.4, -1.46]],
+  ],
+  crown: [tuft(DOME, 0.2, 0.06, 0.22), tuft(DOME, 0.33, 0.05, 0.2)],
+  temple: [],
+  // the far side, and the hair swept back behind the near temple, in the lee of the comb
+  shade: [FAR_SIDE, [[-1.4, -1.0], [-0.98, -1.12], [-1.06, -0.86], [-0.82, -0.74], [-1.0, -0.5], [-0.86, -0.3], [-1.1, 0.4], [-1.4, 0.4]]],
+  strands: [],
+  loose: [],
+};
+
+/**
+ * The goddess: the biggest eyes in the cast, a fringe parted in the middle
+ * and falling away to both temples, two long locks in front of the shoulders,
+ * hair to the waist with a wavy hem, and a halo.
+ */
+const G: P = [0.05, -1.62];
+SHEETS.goddess = {
+  ...HEROINE,
+  near: bigger(HEROINE.near, 1.1),
+  far: bigger(HEROINE.far, 1.1),
+  fringe: [
+    { l: [G, [-0.5, -1.5], [-0.92, -0.95], [-1.06, -0.35], [-0.95, 0.2]], r: [[-0.95, 0.2], [-0.84, -0.22], [-0.62, -0.66], [-0.3, -1.02], [0.02, -1.2], G], wl: 0.02, wr: 0.016 },
+    { l: [G, [0.55, -1.45], [0.9, -0.9], [0.98, -0.3], [0.9, 0.1]], r: [[0.9, 0.1], [0.8, -0.28], [0.6, -0.7], [0.34, -1.02], [0.08, -1.2], G], wl: 0.02, wr: 0.016 },
+  ],
+  temple: [
+    { l: [[-0.9, -0.9], [-1.12, -0.2], [-1.16, 0.8], [-1.06, 1.8], [-1.14, 2.6], [-1.02, 3.4]], r: [[-1.02, 3.4], [-0.9, 2.6], [-0.86, 1.8], [-0.92, 0.8], [-0.9, 0.0], [-0.74, -0.8]], wl: 0.02, wr: 0.016 },
+    { l: [[0.8, -0.9], [0.98, -0.2], [1.04, 0.8], [0.98, 1.8], [1.06, 2.6], [0.98, 3.4]], r: [[0.98, 3.4], [0.86, 2.6], [0.8, 1.8], [0.84, 0.8], [0.8, 0.0], [0.68, -0.8]], wl: 0.016, wr: 0.014 },
+  ],
+  // parted in the middle: the forehead shows between the two locks, up to the parting
+  hairline: [[1.0, -0.3], [0.9, -0.78], [0.52, -1.08], [0.05, -1.2], [-0.45, -1.1], [-0.86, -0.84], [-1.08, -0.3], [-1.14, 0.1]],
+  bare: true,
+  crown: SOFT_TUFTS,
+  shade: [FAR_SIDE],
+  loose: [],
+  halo: true,
+  back: {
+    far: [[1.03, -0.1], [1.22, 0.8], [1.32, 2.0], [1.42, 3.4], [1.46, 4.5], [1.3, 5.0]],
+    near: [[-1.5, 5.0], [-1.74, 4.3], [-1.68, 3.1], [-1.56, 1.9], [-1.44, 0.9], [-1.2, 0.3]],
+    hem: [[1.0, 4.78], [0.66, 5.06], [0.3, 4.82], [-0.06, 5.1], [-0.44, 4.84], [-0.8, 5.08], [-1.16, 4.84]],
+    deep: [[-1.1, 0.4], [-0.5, 0.9], [0.4, 0.8], [0.95, 0.3], [1.05, 4.2], [-1.25, 4.2]],
+    strands: [
+      [[-1.25, 0.5], [-1.45, 1.6], [-1.32, 2.6], [-1.5, 3.6], [-1.4, 4.7]],
+      [[-0.9, 0.9], [-1.0, 2.0], [-0.86, 3.0], [-1.0, 4.0], [-0.9, 4.9]],
+      [[0.9, 0.6], [1.02, 1.7], [0.92, 2.8], [1.08, 3.8], [0.98, 4.8]],
+    ],
+    flicks: [],
+  },
+};
+
+/**
+ * The head each named character is drawn with, by the look's name in
+ * looks.ts: the leads have heads of their own. (A look that names one of
+ * these as its `sheet` gets it the same way.)
+ */
+export const NAMED: Record<string, string> = {
+  kaito: "kaito",
+  adventurer: "kaito",
+  takeru: "hero",
+  heartthrob: "hero",
+  king: "king",
+  goddess: "goddess",
+  duke: "noble",
 };
 
 /** Characters without a sheet of their own borrow the one nearest their hairstyle. */
