@@ -92,6 +92,9 @@ export const lookOf = (
   opts: { figures: boolean; seed: number; lamp: readonly [number, number] | null }
 ): PhotoLook => {
   const graded = shot.location !== "black";
+  // a high-key scene (the white void) is nearly all over the usual bloom threshold, and its blacks sit higher
+  const highKey = light.grade.median >= 0.7;
+  const black = highKey ? 0.13 : 0.11;
   return {
     bgBlur: opts.figures ? (FRAMING_BLUR[shot.framing] ?? 4) : 0,
     coc: null,
@@ -101,13 +104,14 @@ export const lookOf = (
     setMean,
     keyMul: light.keyMul,
     shadeMul: light.shadeMul,
-    bloomThreshold: 0.78,
+    bloomThreshold: highKey ? 0.9 : 0.78,
     bloomTight: 0.35,
     bloomWide: 0.25,
+    bloomSurface: 0.5,
     farK: graded ? 0.15 : 0,
     ...gradientOf(shot.location, light, opts.lamp),
     median: graded ? light.grade.median : null,
-    black: graded ? 0.11 : 0,
+    black: graded ? black : 0,
     vignette: light.night ? 0.08 : 0,
     dither: 0,
     seed: (opts.seed % 997) / 997,

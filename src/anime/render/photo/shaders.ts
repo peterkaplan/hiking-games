@@ -89,8 +89,10 @@ vec3 gradient(vec3 col, vec2 px) {
  * lies on it, the figures, the foreground, the effects and the screened light,
  * with the scene's light gradient. Two outputs: the picture (read back small
  * to meter the frame's median for the grade) and its brights for the bloom,
- * b = max(0, (L - thr) / (1 - thr)) times the pixel's own colour, plus every
- * screened light (lamps, glows), which bloom whatever their level.
+ * b = max(0, (L - thr) / (1 - thr)) times the pixel's own colour times `surf`,
+ * plus every screened light (lamps, glows), which bloom whatever their level:
+ * a lamp or a blade spills far, a white shirt or an eye's white only a little,
+ * so a line drawn between two whites is not washed out.
  */
 export const SMALL = `${HEAD}
 uniform sampler2D bg;
@@ -110,6 +112,7 @@ uniform float hasNear;
 uniform float hasFx;
 uniform float hasGlow;
 uniform float thr;
+uniform float surf;
 ${GRADIENT}
 layout(location = 0) out vec4 o;
 layout(location = 1) out vec4 bright;
@@ -149,7 +152,7 @@ void main() {
   col = gradient(col, uv * size);
   o = vec4(col, 1.0);
   float b = max(0.0, (luma(col) - thr) / (1.0 - thr));
-  bright = vec4(col * b + lights * 0.6, 1.0);
+  bright = vec4(col * b * surf + lights * 0.6, 1.0);
 }`;
 
 /** The two blooms, a tight one and a wide one, laid together and tinted by the key: one tap in the full-size pass. */

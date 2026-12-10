@@ -157,13 +157,21 @@ export const photograph2d = (ctx: Ctx2D, layers: PhotoLayers, look: PhotoLook) =
     const r = (d[i] ?? 0) / 255;
     const g = (d[i + 1] ?? 0) / 255;
     const b = (d[i + 2] ?? 0) / 255;
-    const k = Math.max(0, (0.2126 * r + 0.7152 * g + 0.0722 * b - thr) / (1 - thr));
+    const k = Math.max(0, (0.2126 * r + 0.7152 * g + 0.0722 * b - thr) / (1 - thr)) * look.bloomSurface;
     d[i] = r * k * 255 * (look.keyMul[0] ?? 1);
     d[i + 1] = g * k * 255 * (look.keyMul[1] ?? 1);
     d[i + 2] = b * k * 255 * (look.keyMul[2] ?? 1);
     d[i + 3] = 255;
   }
   sctx.putImageData(img, 0, 0);
+  // the screened lights bloom whatever their level, as on the GPU
+  if (layers.glow) {
+    sctx.globalCompositeOperation = "lighter";
+    sctx.globalAlpha = 0.6;
+    sctx.drawImage(layers.glow, 0, 0, sw, sh);
+    sctx.globalAlpha = 1;
+    sctx.globalCompositeOperation = "source-over";
+  }
   // the two blurs laid together at a quarter, then filtered up to the frame's size
   wide = canvasOf(wide, sw, sh);
   bloomQ = canvasOf(bloomQ, sw, sh);
@@ -199,7 +207,9 @@ export const photograph2d = (ctx: Ctx2D, layers: PhotoLayers, look: PhotoLook) =
   gradeCanvas(
     ctx,
     { gamma, shadeMul: look.shadeMul, keyMul: look.keyMul, black: look.black },
-    spill ? { data: spill, thr: look.bloomThreshold, k: look.bloomTight + look.bloomWide, tint: look.keyMul } : null
+    spill
+      ? { data: spill, thr: look.bloomThreshold, k: (look.bloomTight + look.bloomWide) * look.bloomSurface, tint: look.keyMul }
+      : null
   );
   if (look.vignette > 0) {
     const g = ctx.createRadialGradient(width / 2, height * 0.48, Math.min(width, height) * 0.32, width / 2, height * 0.48, Math.hypot(width, height) * 0.5);

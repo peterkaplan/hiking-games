@@ -64,6 +64,8 @@ export type PhotoLook = {
   bloomThreshold: number;
   bloomTight: number;
   bloomWide: number;
+  /** how much a bright surface blooms, beside a screened light (lamp, glow), which always blooms at 0.6 */
+  bloomSurface: number;
   /** the light gradient: screened from `gradAt` (frame px) out to `gradR`, and the far side into the shade */
   gradAt: readonly [number, number];
   gradR: number;
@@ -469,7 +471,7 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
     s.progs.small,
     s.small,
     { bg: small, under: s.layer.under, shade: s.shade, mid: s.layer.mid, nearT: s.nearQ, fx: s.layer.fx, glow: s.layer.glow },
-    { ...flags, ...gradient, cam, texel: [1 / w, 1 / h], size: [w, h], thr: look.bloomThreshold }
+    { ...flags, ...gradient, cam, texel: [1 / w, 1 / h], size: [w, h], thr: look.bloomThreshold, surf: look.bloomSurface }
   );
   lap("small");
   // the meter: the frame's median below the title band, from an eighth-size copy, sets the grade's mid curve
@@ -524,7 +526,7 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
       ...gradient,
       hasBloom: Number(bloomOn),
       thr: look.bloomThreshold,
-      bloomK: look.bloomTight + look.bloomWide,
+      bloomK: (look.bloomTight + look.bloomWide) * look.bloomSurface,
       tint: look.keyMul,
       hasDepth: Number(Boolean(deep && look.coc)),
       coc: deep && look.coc ? [look.coc.k * px, look.coc.focus, deep.s1, deep.s2] : [0, 0, 1, 2],

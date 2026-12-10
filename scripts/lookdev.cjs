@@ -6,6 +6,7 @@
  *   npm run lookdev -- --shots=1,3  chosen shots (numbered from 1)
  *   npm run lookdev -- --bare       the pictures alone, no captions (to measure the picture), into lookdev-bare/
  *   npm run lookdev -- --time=12    time the drawing of 12 frames a shot instead
+ *   npm run lookdev -- --look='{"bloomTight":0}'  one photography setting changed (a PhotoLook), into lookdev-look/
  *
  * Writes out/lookdev.png (our frames in the top row, every image found in
  * out/refs/ in the bottom row) and out/lookdev/shot-N.png at 1080x1920 for
@@ -25,7 +26,10 @@ const DIR = NAME === "ep01" ? path.join(root, "out") : path.join(root, "out", NA
 const REFS = path.join(root, "out", "refs");
 // --bare: the picture without its captions and title, for measuring what the photography made
 const BARE = process.argv.includes("--bare");
-const OUT = path.join(DIR, BARE ? "lookdev-bare" : "lookdev");
+// --look=<json>: some of the photography's settings changed, to test one setting against the house look
+const LOOK = process.argv.find((a) => a.startsWith("--look="))?.slice(7) ?? "";
+const KIND = (LOOK && "lookdev-look") || (BARE && "lookdev-bare") || "lookdev";
+const OUT = path.join(DIR, KIND);
 const MAX = 6;
 const ROW = 960;
 
@@ -37,8 +41,10 @@ import { setBodyMode } from "./src/anime/render/body-mode";
 import { drawFrame, loadFonts } from "./src/anime/render/index";
 import { setBare } from "./src/anime/render/final";
 import { photoTimes, setPhotoProfiling } from "./src/anime/render/photo/compositor";
+import { setPhotoLook } from "./src/anime/render/photo/light";
 const ep = parseScript(EPISODES[__EPISODE__]);
 setBodyMode(__BODY__);
+window.look = (values) => setPhotoLook(values);
 window.pick = (max) => {
   const seen = new Set();
   const out = [];
@@ -150,6 +156,9 @@ const main = async () => {
     await page.addStyleTag({ content: css });
   }
   await page.addScriptTag({ content: js });
+  if (LOOK) {
+    await page.evaluate((values) => window.look(values), JSON.parse(LOOK));
+  }
   const asked = process.argv.find((a) => a.startsWith("--shots="));
   const shots = asked ? asked.slice(8).split(",").map(Number) : await page.evaluate((max) => window.pick(max), MAX);
   const timing = process.argv.find((a) => a.startsWith("--time="));
@@ -184,7 +193,7 @@ const main = async () => {
     ? fs.readdirSync(REFS).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort().map((f) => dataUrl(path.join(REFS, f)))
     : [];
   const sheet = await page.evaluate(([a, b, row]) => window.sheet(a, b, row), [frames, refs, ROW]);
-  const file = path.join(DIR, BARE ? "lookdev-bare.png" : "lookdev.png");
+  const file = path.join(DIR, `${KIND}.png`);
   fs.writeFileSync(file, Buffer.from(sheet.split(",")[1], "base64"));
   process.stdout.write(`${file}  (${shots.length} frames, ${refs.length} references)\n`);
   await browser.close();
