@@ -39,8 +39,8 @@ export type Line = {
   /** length of the recorded voice for this line, if it has one */
   /** how the line is to be performed, from `NAME [direction]: words` */
   direction?: string;
-  /** `SYSTEM (status):` a game's status window, popped in with a DING, not the otome menu */
-  form?: "status";
+  /** `SYSTEM (status):` a game's status window, popped in with a DING, not the otome menu; `SYSTEM (sign):` (or `board`) a plain sign or board, with no title plaque */
+  form?: "status" | "sign";
   voice?: number;
   /** mouth track of the recording, one character per 1/20s: 0-9 open, a-i open and rounded */
   mouth?: string;
@@ -63,6 +63,25 @@ export type ShotObject = {
   time?: "night" | "day" | "dawn";
 };
 
+/**
+ * A vehicle set down in the shot as a figure is, as the manga page writes it:
+ * `truck(lights, mid, @0.62)` among the subjects (page/vehicle.ts draws it).
+ * A driver and an open door are the page's only.
+ */
+export type ShotVehicle = {
+  kind: "truck";
+  /** headlights on */
+  lights: boolean;
+  /** how far back it stands */
+  depth: "near" | "mid" | "far";
+  /** sat low in the frame, its lights below the figures' shoulders */
+  low: boolean;
+  /** across the wide shot, 0 to 1 (`@l @c @r`) */
+  x: number;
+  /** across the frame, 0 to 1, however close the framing (`@0.62`) */
+  across?: number;
+};
+
 export type Shot = {
   index: number;
   beat: string;
@@ -74,6 +93,8 @@ export type Shot = {
   fxAt?: Record<string, number>;
   /** the shot is an object insert: one thing on a surface, framed big */
   object?: ShotObject;
+  /** vehicles standing in the set: `+ truck(lights, mid, @0.62)` */
+  vehicles?: ShotVehicle[];
   start: number;
   duration: number;
   fixedDuration: boolean;

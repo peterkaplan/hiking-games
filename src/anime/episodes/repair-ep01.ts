@@ -7,18 +7,13 @@
  * out." The producer's note and the series' screen direction are in
  * src/anime/STORY.md.
  *
- * NOT YET ON VIDEO. Names used here as the manga page writes them that the
- * video DSL does not take yet:
- * - `flashback` (the copier memory, 17.1): the video parser warns and ignores
- *   it; the shot carries the video's own `dark` meanwhile.
- * - `beta` (Takeru's armor, 8.4) and `gloomlines` (2.3, 11.3): read by the
- *   parser, drawn only on the page.
- * - `godrays` (the last shot): drawn on video only on the `cathedral` set.
- * - The page's bakery board (15.1, a plain `SYSTEM:` on the set): video
- *   draws a plain window and plaques it "Status" by its rows.
- * - The page's truck is a vehicle on `crossing` (`truck(lights, mid, @0.62)`),
- *   which video cannot place; the hook uses the video's `truck` set, whose
- *   truck comes down the lane at the lens.
+ * Names used here as the manga page writes them, now drawn on video too:
+ * `flashback` (the copier memory, 17.1: darker toward the edges and soft),
+ * `beta` (Takeru's armor, 8.4) and `gloomlines` (2.3, 11.3) from the page's
+ * effects, `godrays` (the last shot) on any set, the bakery board (15.1) as
+ * `SYSTEM (sign):` (a plain board with no title plaque), and the page's truck
+ * on `crossing` (`truck(lights, mid, @0.62)`). The CRASH insert stays on the
+ * video's `truck` set: its lights filling the frame.
  * Sounds cued here that scripts/voice.cjs has no entry for yet (each needs a
  * line in its SOUNDS table, made locally or bought with the producer's
  * sign-off): horn, brakes, gasp-man, flip, gulp, whoosh, murmur, shine, blip,
@@ -120,7 +115,7 @@ CAST gd2 = Guard, knight
 CAST srv = Servant, janitor
 
 ## HOOK
-> truck | WS kai(neutral>shock@0.35, text, phone, front, @l, hop@0.35, tremble@0.6) | shake@0.35, punch-in@0.9 | 2.0
+> crossing | WS kai(neutral>shock@0.35, text, phone, front, @l, hop@0.35, tremble@0.6) + truck(lights, mid, @0.62) | shake@0.35, punch-in@0.9 | 2.0
 SND: horn
 SND: brakes +0.6
 SFX: HONNNK
@@ -272,7 +267,7 @@ NOB [toasting; roaring]: To the HERO!
 > doors | CU kai(sad>grief@0.3, chin-down) | closed | 0.7
 
 > town-street | MS kai(tired>sad@0.4, idle>hold@0.5, coins, right) | | 1.6
-SYSTEM: Bakery / BREAD — 5 copper
+SYSTEM (sign): Bakery / BREAD — 5 copper
 
 > town-street | MS kai(sad>wince@0.15, hold>clutch@0.15, right, tremble@0.2) | shake@0.15 | 0.9
 SND: stomach
@@ -291,7 +286,7 @@ SND: clatter
 > alley-rain | MS kai(terror>focus@0.3>squint@0.7, shield>hold@0.3, sword-broken, kneeling, right) | | 1.1
 SND: slam +0.1
 
-> office | MS kai(squint, idle>reach@0.2, kneeling, right) | dark | flashback | 0.8
+> office | MS kai(squint, idle>reach@0.2, kneeling, right) | flashback | 0.8
 
 > alley-rain | MS kai(squint>focus@0.2, hold>reach@0.2, sword-broken, kneeling, right) | | 0.7
 
