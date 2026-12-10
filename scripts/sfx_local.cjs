@@ -46,6 +46,39 @@ const RECIPES = {
   crash: [2.0, `${NOISE}*exp(-3.2*t)+0.8*sin(2*PI*58*t)*exp(-7*t)+0.25*sin(2*PI*3100*t)*exp(-5*t)`, "highpass=f=40"],
   // cloth or a tag torn away
   rip: [0.45, `${NOISE}*(0.6+0.4*sin(2*PI*55*t))*sin(PI*t/0.45)`, "highpass=f=1500,lowpass=f=9000"],
+  // "My Skill Is Only [Repair]?!" episode 1
+  // a truck's air horn: two detuned saws, a hard start
+  horn: [1.2, "(0.5*(2*mod(220*t\\,1)-1)+0.5*(2*mod(277*t\\,1)-1))*min(t/0.03\\,1)", "lowpass=f=2400"],
+  // brakes: a wavering high screech over hiss
+  brakes: [1.4, `(0.6*sin(2*PI*(2300*t+40*sin(2*PI*9*t)))+0.3*${NOISE})*sin(PI*t/1.4)`, "bandpass=f=2500:w=1600"],
+  // a page flipped: two quick dry flicks
+  flip: [0.45, `${NOISE}*(exp(-30*t)+0.8*exp(-30*max(t-0.15\\,0))*gt(t\\,0.15))`, "highpass=f=2200,lowpass=f=9000"],
+  // a gulp: a low tone that drops and closes
+  gulp: [0.5, "sin(2*PI*(300*t-180*t*t))*exp(-9*t)", "lowpass=f=900"],
+  // a whoosh: a swell of air
+  whoosh: [0.8, `${NOISE}*sin(PI*t/0.8)^2`, "bandpass=f=900:w=1200"],
+  // a room murmuring: low noise that rises and falls like voices
+  murmur: [3.0, `${NOISE}*(0.6+0.4*sin(2*PI*3.1*t)*sin(2*PI*1.7*t+1))*sin(PI*t/3)`, "bandpass=f=500:w=600"],
+  // a shine: high bells shimmering upward
+  shine: [1.2, "(0.4*sin(2*PI*2637*t)+0.3*sin(2*PI*3520*t)*gt(t\\,0.15)+0.25*sin(2*PI*4186*t)*gt(t\\,0.3))*(0.7+0.3*sin(2*PI*14*t))*exp(-2*t)", "highpass=f=1500"],
+  // a flat small blip: the F-rank window
+  blip: [0.35, "sin(2*PI*520*t)*exp(-10*t)", "highpass=f=200"],
+  // coins: a pouch of small clinks
+  coins: [1.0, "(sin(2*PI*3400*t)+0.6*sin(2*PI*5100*t))*exp(-30*mod(t\\,0.18))*lt(t\\,0.9)", "highpass=f=1800"],
+  // armor clanks: struck metal plates
+  clank: [1.0, `(sin(2*PI*420*t)+0.7*sin(2*PI*1130*t)+0.5*sin(2*PI*2210*t))*exp(-9*t)+0.4*${NOISE}*exp(-40*t)`, "highpass=f=120"],
+  // rain: a steady hiss, laid as a bed
+  rain: [12, `${NOISE}*0.5`, "highpass=f=400,lowpass=f=6000"],
+  // a stomach rumbling
+  stomach: [1.5, "sin(2*PI*(90*t+20*sin(2*PI*3*t)))*(0.5+0.5*sin(2*PI*5*t))*sin(PI*t/1.5)", "lowpass=f=400"],
+  // a sword clattering onto junk: metal bouncing to rest
+  clatter: [1.2, `(sin(2*PI*1800*t)+0.6*sin(2*PI*2700*t)+0.4*${NOISE})*exp(-14*mod(t\\,0.22))*exp(-1.5*t)`, "highpass=f=300"],
+  // a fingertip tapping metal
+  tap: [0.3, `sin(2*PI*2900*t)*exp(-40*t)+0.3*${NOISE}*exp(-80*t)`, "highpass=f=800"],
+  // power swelling up: a low rising drone
+  vwoom: [1.6, "(sin(2*PI*(80*t+40*t*t))+0.5*sin(2*PI*(160*t+80*t*t)))*sin(PI*t/1.6)", "lowpass=f=1200"],
+  // a tiny bright tink
+  tink: [0.6, "sin(2*PI*4186*t)*exp(-12*t)", "highpass=f=1500"],
 };
 
 const make = (name) => {

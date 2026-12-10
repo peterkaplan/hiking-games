@@ -42,7 +42,8 @@ const API = "https://api.elevenlabs.io/v1";
 // casting: speaker id (or line kind) to an ElevenLabs voice name
 // rin, madam and lawyer are the voices the producer picked by ear from the auditions (scripts/audition.cjs);
 // tamsin and jasper were cast by the producer without an audition; felix (The Bell Heard It, episode two) is a stock voice already in use, not yet heard by the producer
-const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura", rin: "Jessica", madam: "Alice", lawyer: "Eric", tamsin: "Jessica", jasper: "Liam", felix: "Harry" };
+const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura", rin: "Jessica", madam: "Alice", lawyer: "Eric", tamsin: "Jessica", jasper: "Liam", felix: "Harry", kai: "Chris", ari: "Laura", kng: "Daniel", tkb: "Liam", tak: "Liam", nob: "Callum", lady: "Alice" };
+// kai, ari, kng, tkb/tak (one boy, two looks), nob and lady ("My Skill Is Only [Repair]?!") are stock voices cast by description; the producer has not heard them yet
 
 const loadEpisode = () => {
   const built = esbuild.buildSync({
@@ -525,6 +526,27 @@ const SOUNDS = {
   caper: { text: "Light playful school comedy music, pizzicato strings, marimba and a skipping clarinet, bouncy and mischievous anime slice of life, instrumental", seconds: 16, level: -24, bed: true },
   crash: { local: true, seconds: 2, peak: -5 },
   rip: { local: true, seconds: 0.45, peak: -8 },
+  // "My Skill Is Only [Repair]?!" episode 1, all made on this machine
+  horn: { local: true, seconds: 1.2, peak: -6 },
+  brakes: { local: true, seconds: 1.4, peak: -8 },
+  flip: { local: true, seconds: 0.45, peak: -12 },
+  gulp: { local: true, seconds: 0.5, peak: -10 },
+  whoosh: { local: true, seconds: 0.8, peak: -10 },
+  murmur: { local: true, seconds: 3, peak: -14 },
+  shine: { local: true, seconds: 1.2, peak: -10 },
+  blip: { local: true, seconds: 0.35, peak: -10 },
+  coins: { local: true, seconds: 1, peak: -10 },
+  clank: { local: true, seconds: 1, peak: -8 },
+  rain: { local: true, seconds: 12, level: -28, bed: true },
+  stomach: { local: true, seconds: 1.5, peak: -10 },
+  clatter: { local: true, seconds: 1.2, peak: -7 },
+  tap: { local: true, seconds: 0.3, peak: -12 },
+  vwoom: { local: true, seconds: 1.6, peak: -6 },
+  tink: { local: true, seconds: 0.6, peak: -10 },
+  // a sound only a person makes, performed by a voice: one credit a character, as a line is
+  "gasp-man": { say: "[gasps sharply] Hah—!", voice: "Chris", seconds: 1.2, peak: -8 },
+  snicker: { say: "[snickering] Heh heh heh.", voice: "Alice", seconds: 1.5, peak: -10 },
+  laughter: { say: "[laughing loudly, mocking] Hahaha! Hahahaha!", voice: "Callum", seconds: 2.5, peak: -8 },
 };
 
 /**
@@ -551,12 +573,25 @@ const sounds = async () => {
   if (missing.length > 0) {
     needSignOff(`Making ${missing.map(([name]) => name).join(", ")}`);
   }
+  const said = missing.filter(([, spec]) => spec.say);
+  const list = said.length > 0 ? await fetch(`${API}/voices`, { headers }) : null;
+  const { voices } = list?.ok ? await list.json() : { voices: [] };
   const jobs = missing.map(([name, spec]) => async () => {
-      const res = await fetch(`${API}/sound-generation`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ text: spec.text, duration_seconds: spec.seconds, prompt_influence: 0.5 }),
-      });
+      const voice = spec.say ? voices.find((v) => v.name.startsWith(spec.voice)) : null;
+      if (spec.say && !voice) {
+        throw new Error(`${name}: no voice named ${spec.voice} on this account`);
+      }
+      const res = spec.say
+        ? await fetch(`${API}/text-to-speech/${voice.voice_id}?output_format=mp3_44100_128`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ text: spec.say, model_id: MODEL, voice_settings: { stability: STABILITY } }),
+          })
+        : await fetch(`${API}/sound-generation`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ text: spec.text, duration_seconds: spec.seconds, prompt_influence: 0.5 }),
+          });
       if (!res.ok) {
         throw new Error(`${name}: ${res.status} ${await res.text()}`);
       }
