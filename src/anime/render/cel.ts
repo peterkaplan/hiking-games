@@ -1,4 +1,4 @@
-import { LINE, type P, smooth, trace } from "./pen";
+import { LINE, type P, pxPerUnit, SCREEN_LINE, screenPx, setScreenPen, smooth, trace } from "./pen";
 
 /**
  * Cel drawing: every piece of a figure is one closed shape that is filled
@@ -96,6 +96,8 @@ let floor = 0;
  */
 export const setLineFloor = (px: number) => {
   floor = px;
+  // a page that sets a floor under its lines keeps the head's weights; the video draws with the screen's pen
+  setScreenPen(px === 0);
 };
 
 export const lineFloor = () => floor;
@@ -108,7 +110,45 @@ export const setSolidInk = (on: boolean) => {
   solid = on;
 };
 
-/** The ink for a fill: its own colour pulled most of the way to a warm dark brown. Never black, except on a manga page. */
+const toLinear = (c: number) => {
+  const v = c / 255;
+  return v <= 0.040_45 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+};
+
+const fromLinear = (v: number) => 255 * (v <= 0.003_130_8 ? 12.92 * v : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055);
+
+/** sRGB to OKLab (lightness 0..1, then the two colour axes). */
+const toOklab = (c: Rgb): Rgb => {
+  const r = toLinear(c[0]);
+  const g = toLinear(c[1]);
+  const b = toLinear(c[2]);
+  const l = Math.cbrt(0.412_221_5 * r + 0.536_332_5 * g + 0.051_446 * b);
+  const m = Math.cbrt(0.211_903_5 * r + 0.680_699_5 * g + 0.107_397 * b);
+  const s = Math.cbrt(0.088_302_5 * r + 0.281_718_8 * g + 0.629_978_7 * b);
+  return [0.210_454_3 * l + 0.793_617_8 * m - 0.004_072 * s, 1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s, 0.025_904 * l + 0.782_771_8 * m - 0.808_675_8 * s];
+};
+
+/** OKLab back to sRGB, unclamped (a channel outside 0..255 is out of gamut). */
+const fromOklab = (c: Rgb): Rgb => {
+  const l = (c[0] + 0.396_337_8 * c[1] + 0.215_803_8 * c[2]) ** 3;
+  const m = (c[0] - 0.105_561_3 * c[1] - 0.063_854_2 * c[2]) ** 3;
+  const s = (c[0] - 0.089_484_2 * c[1] - 1.291_485_5 * c[2]) ** 3;
+  return [
+    fromLinear(4.076_741_7 * l - 3.307_711_6 * m + 0.230_97 * s),
+    fromLinear(-1.268_438 * l + 2.609_757_4 * m - 0.341_319_4 * s),
+    fromLinear(-0.004_196_1 * l - 0.703_418_6 * m + 1.707_614_7 * s),
+  ];
+};
+
+const inGamut = (c: Rgb) => c.every((v) => v >= -0.5 && v <= 255.5);
+
+/** The darkest a figure's line may be (OKLab lightness): never a black hole in the drawing. */
+const INK_FLOOR = 0.165;
+
+/**
+ * The ink for a fill: the same hue, half as light (never under INK_FLOOR) and a little richer, as an animator
+ * darkens each colour for its own line. Never black, except on a manga page.
+ */
 export const inkOf = (fill: string) => {
   if (solid) {
     return lum(fill) < 0.17 ? "#ffffff" : "#000000";
@@ -116,9 +156,16 @@ export const inkOf = (fill: string) => {
   if (knockout && lum(fill) < 0.17) {
     return "#9c9c9c";
   }
-  const c = toRgb(fill);
-  const k = lum(fill) > 0.5 ? 0.6 : 0.72;
-  return css([c[0] * (1 - k) + 58 * k * 0.9, c[1] * (1 - k) + 30 * k * 0.9, c[2] * (1 - k) + 44 * k * 0.9]);
+  const [l, a, b] = toOklab(toRgb(fill));
+  const lightness = Math.max(INK_FLOOR, 0.5 * l);
+  // richer by 15%, then back toward grey only as far as the screen needs to show it at that hue
+  let k = 1.15;
+  let out = fromOklab([lightness, a * k, b * k]);
+  for (let i = 0; i < 12 && !inGamut(out); i += 1) {
+    k *= 0.85;
+    out = fromOklab([lightness, a * k, b * k]);
+  }
+  return css(out);
 };
 
 /** The one shadow tone for a fill: cooler and darker, never grey. */
@@ -142,6 +189,29 @@ const signedArea = (pts: P[]) => {
   return sum;
 };
 
+/** The screen's pen for a ring (pixels of a 1080-wide frame): an outline's full width, and a finer line's inside it. */
+const RING = { outline: [1.6, SCREEN_LINE], inner: [1.1, 1.8] } as const;
+
+/**
+ * The width of a ring's line where it turns `away` (0..1) from the light, in the drawing's units. On a page, the
+ * head's weight: thin where the light hits, nearly three times that underneath, never under the page's floor. On
+ * video, the screen's pen: the head's weight held inside a few pixels whatever the shot, seven tenths of it where
+ * the light hits.
+ */
+const ringWidth = (ctx: Ctx2D, weight: number): ((away: number) => number) => {
+  const px = screenPx(ctx);
+  const per = pxPerUnit(ctx);
+  if (px === null) {
+    const least = floor > 0 ? (floor * Math.min(1, weight)) / per : 0;
+    return (away) => Math.max(least, LINE * weight * (0.5 + 0.95 * away));
+  }
+  const [lo, hi] = weight >= 0.9 ? RING.outline : RING.inner;
+  const natural = LINE * weight * 1.45 * per;
+  // a faint line stays faint: it is only held up to the floor when it is meant as a line of its own
+  const full = Math.min(hi * px, Math.max(weight >= 0.6 ? lo * px : 0, natural));
+  return (away) => (full * (0.7 + 0.3 * away)) / per;
+};
+
 /**
  * Ink a closed outline as a filled ring whose width follows the light: thin
  * on the lit side, heavy underneath and behind.
@@ -153,12 +223,7 @@ export const inkRing = (ctx: Ctx2D, pts: P[], color: string, weight = 1) => {
   }
   const s = signedArea(pts) > 0 ? 1 : -1;
   const key = keyIn(ctx);
-  let least = 0;
-  if (floor > 0) {
-    const m = ctx.getTransform();
-    const px = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
-    least = (floor * Math.min(1, weight)) / px;
-  }
+  const widthAt = ringWidth(ctx, weight);
   const outer: P[] = [];
   const inner: P[] = [];
   for (let i = 0; i < n; i += 1) {
@@ -171,7 +236,7 @@ export const inkRing = (ctx: Ctx2D, pts: P[], color: string, weight = 1) => {
     const nx = (s * dy) / len;
     const ny = (-s * dx) / len;
     const away = Math.min(1, Math.max(0, 0.25 - (nx * key[0] + ny * key[1])));
-    const w = Math.max(least, LINE * weight * (0.5 + 0.95 * away));
+    const w = widthAt(away);
     outer.push([here[0] + nx * w * 0.6, here[1] + ny * w * 0.6]);
     inner.push([here[0] - nx * w * 0.4, here[1] - ny * w * 0.4]);
   }

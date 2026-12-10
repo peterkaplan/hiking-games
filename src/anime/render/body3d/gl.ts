@@ -25,7 +25,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { lineFloor, toRgb } from "../cel";
-import { LINE as HOUSE_LINE } from "../pen";
+import { LINE as HOUSE_LINE, setFramePx } from "../pen";
 import { type Mesh as Built, CARD, normalsOf, PAINT } from "./mesh";
 import { type Material, MATERIALS, materialOf } from "./material";
 import { GROUPS, ID } from "./outfit";
@@ -625,7 +625,9 @@ void main() {
   vec4 k0 = texelFetch(tInk, p, 0);
   float z0 = i0.a + k0.a / 255.0;
   vec3 n0 = normalOf(i0);
+  vec3 c0 = texelFetch(tCol, p, 0).rgb;
   float w = 0.0;
+  float seam = 0.0;
   for (int k = 0; k < 4; k++) {
     ivec2 q = p + NEXT[k];
     if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || texelFetch(tCol, q, 0).a < 0.5) {
@@ -646,11 +648,22 @@ void main() {
     if (gap < -0.00002) {
       continue;
     }
+    // where a piece meets the same cloth (a lapel on its coat, a seam) the line is lighter than where cloths meet
+    bool same = distance(c0, texelFetch(tCol, q, 0).rgb) < 0.12;
     if (g1 != g0) {
-      w = max(w, uWeight.y);
+      if (same) {
+        seam = max(seam, uWeight.y);
+      } else {
+        w = max(w, uWeight.y);
+      }
     } else if (id1 != id0) {
       // sewn pieces: a line where one stands clear of the other, or where it turns away at its own edge
-      w = max(w, uWeight.y * max(smoothstep(uJoin, uJoin * 3.0, gap), smoothstep(0.4, 0.15, abs(n0.z))));
+      float sewn = uWeight.y * max(smoothstep(uJoin, uJoin * 3.0, gap), smoothstep(0.4, 0.15, abs(n0.z)));
+      if (same) {
+        seam = max(seam, sewn);
+      } else {
+        w = max(w, sewn);
+      }
     } else {
       w = max(w, uWeight.y * smoothstep(uDepth, uDepth * 2.0, gap));
       w = max(w, uWeight.z * smoothstep(uCrease, uCrease - 0.35, dot(n0, normalOf(i1))));
@@ -658,6 +671,12 @@ void main() {
   }
   int mat = materialOf(id0);
   bool outline = w >= uWeight.x;
+  // the seam's lighter ink, unless a heavier line runs here too
+  vec3 inkHere = k0.rgb;
+  if (seam > w) {
+    w = seam;
+    inkHere = mix(c0, k0.rgb, 0.75);
+  }
   if (mat == ${MAT.cloth} || mat == ${MAT.leather}) {
     // a fold: a crest of the valley, one pixel wide, its weight fading out where the valley
     // shallows, so each stroke tapers at both ends
@@ -685,14 +704,14 @@ void main() {
     // hits; a line inside the figure the same, at its own finer weight, tapering with its edge
     float lean = 0.7 + 0.3 * away;
     float f = outline ? 1.0 : uInnerK * min(1.0, w / uWeight.y);
-    oEdge = vec4(k0.rgb, max(f * lean, 2.0 / 255.0));
+    oEdge = vec4(inkHere, max(f * lean, 2.0 / 255.0));
     return;
   }
   // the page's pen: the silhouette heavier still against the lines inside it, and metal's edge the heaviest, as
   // the sword's is
   float heavy = outline ? (mat == ${MAT.metal} ? 1.35 : 1.25) : 0.8;
   float lean = outline ? 0.7 + 0.75 * away : 0.5 + 0.95 * away;
-  oEdge = vec4(k0.rgb, max(min(1.0, w * heavy * lean / 1.45), 2.0 / 255.0));
+  oEdge = vec4(inkHere, max(min(1.0, w * heavy * lean / 1.45), 2.0 / 255.0));
 }
 `;
 
@@ -1325,14 +1344,19 @@ const aim = (t: WebGLRenderTarget, w: number, h: number) => {
 /** How much finer than the canvas to print: twice for a small figure, never less than FLOOR for one that fills the frame. */
 const fineness = (rw: number, rh: number) => Math.min(Math.max(FLOOR, Math.min(SUPER, Math.sqrt(BUDGET / (rw * rh)))), MAX_SIDE / Math.max(rw, rh));
 
-/** Paint a card's piece onto its canvas at the print's own resolution. */
-const paintCard = (g: Gl, i: number, card: Card, perUnit: number) => {
+/**
+ * Paint a card's piece onto its canvas at the print's own resolution. `frameUnit` is pixels of a 1080-wide frame per
+ * unit, so the pen draws the card's lines at the screen's weight, not the card's.
+ */
+const paintCard = (g: Gl, i: number, card: Card, perUnit: number, frameUnit: number) => {
   const slot = cardSlot(g, i, 2 * card.reach * perUnit);
   const k = slot.canvas.width / (2 * card.reach);
   slot.ctx.setTransform(1, 0, 0, 1, 0, 0);
   slot.ctx.clearRect(0, 0, slot.canvas.width, slot.canvas.height);
   slot.ctx.setTransform(k, 0, 0, k, -(card.x - card.reach) * k, -(card.y - card.reach) * k);
+  setFramePx(k / frameUnit);
   card.paint(slot.ctx);
+  setFramePx(null);
   slot.texture.needsUpdate = true;
   return slot.material;
 };
@@ -1599,7 +1623,7 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     mesh.matrix.copy(part.matrix);
     mesh.matrixWorld.copy(part.matrix);
     if (part.card) {
-      mesh.material = paintCard(g, cards, part.card, scale * ss);
+      mesh.material = paintCard(g, cards, part.card, scale * ss, (scale * 1080) / ctx.canvas.width);
       cards += 1;
     } else {
       mesh.material = hidden ? g.depth : g.cel;
