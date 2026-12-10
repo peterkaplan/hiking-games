@@ -10,6 +10,7 @@ import { modelled } from "./body3d/index";
 import { drawBody } from "./figure";
 import { drawTurnBack, drawTurnFront, type HeadView, headViewFor, turningHeads, turnNeckOf } from "./turnhead";
 import { ink, vGrad } from "./pen";
+import { mixColor } from "./cel";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -90,6 +91,153 @@ const drawCape = (ctx: Ctx2D, sk: Skeleton, sway: number) => {
   ctx.bezierCurveTo(2.6 + sway * 2, 9, b.shoulderW + 1.3 + sway, 5, b.shoulderW + 0.3, b.shoulderY);
   ctx.closePath();
   outline(ctx, vGrad(ctx, b.shoulderY, b.floorY, [[0, "#3a0d1c"], [1, "#16060d"]]), "#05040a");
+};
+
+/** A cape hung from the shoulders behind the body, of any length and colour: `cape`, `cloak`, `capelet`, `bigcape`. */
+const drawCapeOf = (ctx: Ctx2D, sk: Skeleton, sway: number, fill: string, lining: string, hem: number, spread: number) => {
+  const b = sk.build;
+  const y1 = b.shoulderY + (b.floorY - b.shoulderY) * hem;
+  ctx.beginPath();
+  ctx.moveTo(-b.shoulderW - 0.25, b.shoulderY - 0.1);
+  ctx.bezierCurveTo(-b.shoulderW - 0.9 * spread + sway, b.shoulderY + 2, -1.9 * spread + sway * 2, y1 - 1, -1.8 * spread + sway * 2, y1);
+  for (let i = 1; i <= 6; i += 1) {
+    const x = -1.8 * spread + (3.6 * spread * i) / 6 + sway * 2;
+    ctx.lineTo(x - 0.3 * spread, y1 + (i % 2 === 0 ? 0 : 0.18));
+  }
+  ctx.bezierCurveTo(1.9 * spread + sway * 2, y1 - 1, b.shoulderW + 0.9 * spread + sway, b.shoulderY + 2, b.shoulderW + 0.25, b.shoulderY - 0.1);
+  ctx.closePath();
+  outline(ctx, vGrad(ctx, b.shoulderY, y1, [[0, fill], [1, lining]]), "#05040a");
+};
+
+/** A cat's tail (`tail`): from the base of the spine out behind the hip and curling up, in the hair's colour. */
+const drawTailOf = (ctx: Ctx2D, sk: Skeleton, look: Look, time: number) => {
+  const b = sk.build;
+  const flick = Math.sin(time * 2.1) * 0.25;
+  type Pt = [number, number];
+  const [p0, p1, p2, p3]: [Pt, Pt, Pt, Pt] = [
+    [-0.2, b.hipY + 0.1],
+    [-1.4, b.hipY + 0.9],
+    [-2.5, b.hipY - 0.2 + flick],
+    [-2.3, b.hipY - 1.6 + flick],
+  ];
+  for (const [w, color] of [
+    [0.5, look.hairLine],
+    [0.36, look.hair],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(...p0);
+    ctx.bezierCurveTo(...p1, ...p2, ...p3);
+    ctx.lineWidth = w;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+};
+
+/** A quiver on the back (`quiver`): its mouth over the far shoulder with the fletchings out of it. */
+const drawQuiver = (ctx: Ctx2D, sk: Skeleton) => {
+  const b = sk.build;
+  ctx.save();
+  ctx.translate(b.shoulderW * 0.7, b.shoulderY - 0.4);
+  ctx.rotate(0.45);
+  for (const dx of [-0.16, 0, 0.16]) {
+    ctx.beginPath();
+    ctx.moveTo(dx, 0);
+    ctx.lineTo(dx, -1.1);
+    ctx.lineWidth = 0.05;
+    ctx.strokeStyle = "#3a2a1a";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(dx, -1.4);
+    ctx.lineTo(dx - 0.1, -0.95);
+    ctx.lineTo(dx + 0.1, -0.95);
+    ctx.closePath();
+    ink(ctx, "#f4efe2", "#3a2a1a");
+  }
+  ctx.beginPath();
+  ctx.rect(-0.32, -0.2, 0.64, 3.0);
+  ink(ctx, "#7a4a24", "#2a1608");
+  ctx.restore();
+};
+
+/** Plate on the shoulders (`plate`): a domed pauldron over each, steel with a hard light along its top. */
+const drawPauldrons = (ctx: Ctx2D, sk: Skeleton) => {
+  const b = sk.build;
+  for (const side of [1, -1]) {
+    const x = side * (b.shoulderW - 0.05) * (side > 0 ? FAR : 1) + TURN;
+    for (const [r, k] of [
+      [0.9, 0],
+      [0.72, 0.38],
+    ] as const) {
+      ctx.beginPath();
+      ctx.ellipse(x + side * 0.05, b.shoulderY + 0.05 + k, r, r * 0.62, side * 0.35, Math.PI, TAU);
+      ctx.closePath();
+      ink(ctx, vGrad(ctx, b.shoulderY - 0.6, b.shoulderY + 0.6, [[0, "#ffffff"], [0.4, "#c8d0e0"], [1, "#6a7488"]]), "#1a1e2a");
+    }
+  }
+  // the breastplate's ridge and the light down it
+  ctx.beginPath();
+  ctx.moveTo(TURN, b.shoulderY + 0.3);
+  ctx.lineTo(TURN, b.waistY - 0.3);
+  ctx.lineWidth = 0.05;
+  ctx.strokeStyle = "#ffffff";
+  ctx.stroke();
+};
+
+/** A belt with a hammer hung from it (`hammer`): the tool of a man whose skill is [Repair]. */
+const drawToolBelt = (ctx: Ctx2D, sk: Skeleton) => {
+  const b = sk.build;
+  const y = b.waistY + 0.35;
+  ctx.beginPath();
+  ctx.rect(-b.shoulderW * 0.82 + TURN, y - 0.17, b.shoulderW * 1.64, 0.34);
+  ink(ctx, "#4a3020", "#150a04");
+  ctx.beginPath();
+  ctx.rect(TURN - 0.18, y - 0.2, 0.36, 0.4);
+  ink(ctx, "#d8b860", "#4a3010");
+  // the hammer at the near hip: handle down, head across
+  const hx = -b.shoulderW * 0.62 + TURN;
+  ctx.beginPath();
+  ctx.rect(hx - 0.08, y, 0.16, 1.4);
+  ink(ctx, "#9a6a3a", "#2a1608");
+  ctx.beginPath();
+  ctx.rect(hx - 0.42, y + 1.25, 0.84, 0.32);
+  ink(ctx, "#8a909c", "#1a1e2a");
+};
+
+/**
+ * A slime (`slime`, in place of a body): a round blob sat on the floor, a highlight, two dot eyes and, when
+ * happy, a smile. It wobbles with the time and squashes as it breathes.
+ */
+const drawSlime = (ctx: Ctx2D, sk: Skeleton, look: Look, state: CharState) => {
+  const floor = sk.build.floorY;
+  const squash = 1 + Math.sin(state.time * 3) * 0.04;
+  const w = 2.4 * squash;
+  const h = 3.0 / squash;
+  ctx.beginPath();
+  ctx.moveTo(-w, floor);
+  ctx.bezierCurveTo(-w * 1.15, floor - h * 0.9, -w * 0.4, floor - h * 1.1, 0, floor - h);
+  ctx.bezierCurveTo(w * 0.4, floor - h * 1.1, w * 1.15, floor - h * 0.9, w, floor);
+  ctx.quadraticCurveTo(0, floor + 0.25, -w, floor);
+  ctx.closePath();
+  ctx.lineWidth = 0.16;
+  ink(ctx, vGrad(ctx, floor - h, floor, [[0, look.hairLight], [0.5, look.hair], [1, look.hairShade]]), look.hairLine);
+  ctx.beginPath();
+  ctx.ellipse(-w * 0.45, floor - h * 0.72, 0.42, 0.24, -0.6, 0, TAU);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.fillStyle = "#14101c";
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(side * 0.7 + 0.15, floor - h * 0.5, 0.2, 0.3, 0, 0, TAU);
+    ctx.fill();
+  }
+  if (state.spec.mouth === "smile" || state.spec.mouth === "laugh") {
+    ctx.beginPath();
+    ctx.arc(0.15, floor - h * 0.36, 0.35, 0.3, Math.PI - 0.3);
+    ctx.lineWidth = 0.1;
+    ctx.strokeStyle = "#14101c";
+    ctx.stroke();
+  }
 };
 
 /**
@@ -289,6 +437,17 @@ export const drawCharacter = (
     ctx.rotate(-Math.PI / 2);
   }
   ctx.scale(place.u * facing * (place.squash ?? 1), place.u);
+  if (look.extras.includes("small")) {
+    // a child-sized figure (`small`): the same body drawn smaller, standing on the same floor
+    ctx.translate(0, sk.build.floorY);
+    ctx.scale(0.78, 0.78);
+    ctx.translate(0, -sk.build.floorY);
+  }
+  if (look.extras.includes("slime")) {
+    drawSlime(ctx, sk, look, state);
+    ctx.restore();
+    return;
+  }
   if (sk.drop > 2) {
     // kneeling: the shins fold back out of sight behind the knees, so nothing is drawn below the floor
     ctx.beginPath();
@@ -310,6 +469,22 @@ export const drawCharacter = (
   }
   if (look.extras.includes("fur")) {
     drawCape(ctx, sk, sway);
+  }
+  const ex = look.extras;
+  if (ex.includes("tail")) {
+    drawTailOf(ctx, sk, look, state.time);
+  }
+  if (ex.includes("quiver")) {
+    drawQuiver(ctx, sk);
+  }
+  if (ex.includes("bigcape")) {
+    drawCapeOf(ctx, sk, sway, "#2a1830", "#8a1020", 1.02, 1.6);
+  } else if (ex.includes("cape")) {
+    drawCapeOf(ctx, sk, sway, look.trim, mixColor(look.trim, "#000000", 0.45), 0.9, 1.1);
+  } else if (ex.includes("cloak")) {
+    drawCapeOf(ctx, sk, sway, "#6a5a44", "#3a3024", 0.82, 1.15);
+  } else if (ex.includes("capelet")) {
+    drawCapeOf(ctx, sk, sway, look.trim, mixColor(look.trim, "#000000", 0.4), 0.38, 0.95);
   }
   ctx.save();
   toHead(ctx);
@@ -358,6 +533,12 @@ export const drawCharacter = (
   ctx.save();
   ctx.translate(...shift);
   const after = drawBody(ctx, look, sk, body);
+  if (!state.back && ex.includes("plate")) {
+    drawPauldrons(ctx, sk);
+  }
+  if (!state.back && ex.includes("hammer")) {
+    drawToolBelt(ctx, sk);
+  }
   ctx.restore();
   if (!lookBack) {
     drawFront();

@@ -268,6 +268,39 @@ Flags that change dress, on any of them:
 
 The young Kyoko of the flashbacks is `officelady`.
 
+## The fantasy cast and its parts
+
+Looks for "My Skill Is Only [Repair]?!" (`harem/plan.md`), told apart by
+outline: `node scripts/manga-pages.cjs fantasy-sheet` prints them all front,
+three-quarter and profile, then the held things and the creatures.
+
+| look | who | drawn as |
+|---|---|---|
+| `kaito` | Kaito Mizuno, 28, before | messy black hair, tired eyes, grey office suit and tie |
+| `adventurer` | Kaito in the other world | the same head; brown tunic and trousers, a travelling cloak to the calf, a belt with a hammer at the hip, knee boots |
+| `takeru` | Takeru, the Hero | spiky blond hair; steel plate (pauldrons, trousers) and a long red cape |
+| `king` | King Albrecht III | grey hair and beard, a crown; red robe to the floor, a dark mantle behind |
+| `elowen` | the elf archer | long straight pale hair, pointed ears; green tunic and skirt, short green cape, quiver, knee boots; give her `longbow` |
+| `mimi` | the beastkin | short dark hair, cat ears, a tail; orange tunic and skirt, knee boots; give her `daggers` |
+| `lenore` | the princess knight | blonde ponytail; steel plate and a blue cape; give her `sword` |
+| `lilith` | the Demon Lord | small; long black hair, curled horns, a black robe and a cape too big for her, red inside |
+| `sarah` | the guild receptionist | chestnut bob, glasses; white blouse, pencil skirt, lanyard |
+| `slime` | Pururu | no body: a blue blob with two dot eyes, a smile when `happy` |
+| `goblin` | a goblin | small, green-skinned, pointed ears, ragged brown clothes; give it `club` |
+| `demon` | one of the demon horde | near black all over, horns, a wide black cape: several in a panel make a dark rank (the face stays paper in print) |
+
+Parts any look can take, as `extras` in `LOOK_TABLE`: `elf-ears`, `cat-ears`,
+`tail`, `horns`, `crown` (`crown-cracked`), `beard`, `plate` (pauldrons, and
+trousers under a `plain` outfit), `trousers`, `boots`, `cape` (long, in the
+look's trim colour), `cloak` (brown, to the calf), `capelet` (short),
+`bigcape` (black, to the floor and wide), `quiver`, `hammer` (a belt with a
+hammer), `small` (drawn at four fifths), `slime` (the blob in place of a body).
+
+Held things (`PROPS`): `sword-broken`, `sword`, `sword-legendary` (glowing,
+with rays), `longbow` (not `bow`, which is a bow from the waist), `daggers`,
+`crystal`, `crystal-cracked`, `pouch`, `coins` (three on the palm), `crown`,
+`crown-cracked`, `bucket`, `club`. Use `hold` to bring the hand up with it.
+
 ## Lettering
 
 ```

@@ -1107,9 +1107,13 @@ const earPoint = (b: Build, side: number, [a, d]: P): V3 => {
 /** How squarely an ear faces the lens: below about a quarter it is mostly behind the head. */
 const earFacing = (L: Lens, side: number) => rot(L, norm3([side, 0, 0.45]))[2];
 
+/** An elf's ear (the `elf-ears` extra): the same root, drawn out to a long point up and back past the hair. */
+const ELF_EAR: P[] = [[0, 0], [0.16, -0.12], [0.62, -0.62], [0.3, 0.02], [0.22, 0.22], [0.13, 0.34], [0.05, 0.42], [-0.01, 0.37]];
+
 const drawEar = (ctx: Ctx2D, T: Turned, side: number) => {
   const { b, L, look } = T;
-  const outline = smooth(EAR.map((p) => at2(L, earPoint(b, side, p))), 6);
+  const shape = look.extras.includes("elf-ears") ? ELF_EAR : EAR;
+  const outline = smooth(shape.map((p) => at2(L, earPoint(b, side, p))), 6);
   flat(ctx, outline, look.skin);
   brush(ctx, outline.slice(2), { w: [0.008, LINE_W, LINE_W, LINE_W, 0.01], color: look.skinLine });
   if (earFacing(L, side) > 0.3) {
@@ -1700,6 +1704,130 @@ const drawGlasses = (ctx: Ctx2D, T: Turned, m: Mods, part: "arms" | "rims") => {
   }
 };
 
+// ---------------------------------------------------------------- fantasy parts: ears, horns, a crown, a beard
+
+/** A tapered horn along a centre line in head space, from a root `w` wide to a point. */
+const taper = (L: Lens, line: V3[], w: number): P[] => {
+  const pts = line.map((p) => at2(L, p));
+  const left: P[] = [];
+  const right: P[] = [];
+  for (const [i, p] of pts.entries()) {
+    const a = pts[Math.max(0, i - 1)] as P;
+    const c = pts[Math.min(pts.length - 1, i + 1)] as P;
+    const dx = c[0] - a[0];
+    const dy = c[1] - a[1];
+    const n = Math.hypot(dx, dy) || 1;
+    const k = w * (1 - i / (pts.length - 1)) ** 0.8;
+    left.push([p[0] - (dy / n) * k, p[1] + (dx / n) * k]);
+    right.push([p[0] + (dy / n) * k, p[1] - (dx / n) * k]);
+  }
+  return [...left, ...right.reverse()];
+};
+
+const shapeInk = (ctx: Ctx2D, pts: P[], fill: string, line: string, w = LINE_W) => {
+  ctx.beginPath();
+  trace(ctx, pts);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = w;
+  ctx.strokeStyle = line;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+};
+
+const facesLens = (L: Lens, u: number) => rot(L, norm3([Math.sin(u), 0, Math.cos(u)]))[2];
+
+const drawBeard = (ctx: Ctx2D, T: Turned, m: Mods) => {
+  const { b, L, look } = T;
+  const edge: P[] = [];
+  const lower: P[] = [];
+  for (let i = 0; i <= 16; i += 1) {
+    const u = -1.45 + (2.9 * i) / 16;
+    if (facesLens(L, u) < -0.15) {
+      continue;
+    }
+    const t = Math.cos((u / 1.45) * (Math.PI / 2));
+    const yTop = lerp(b.ear.top - 0.05, b.chin - 0.3, t ** 0.6);
+    edge.push(at2(L, skinAt(b, m, u, yTop)));
+    const low = skinAt(b, m, u, lerp(b.ear.top + 0.55, b.chin - 0.08, t));
+    lower.push(at2(L, [low[0] * 1.06, low[1] + 0.55 * t ** 2, low[2] + 0.1 * t]));
+  }
+  if (edge.length > 2) {
+    shapeInk(ctx, [...edge, ...lower.reverse()], mixColor(look.hairShade, look.hairLine, 0.35), look.hairLine);
+  }
+};
+
+const drawCrown = (ctx: Ctx2D, T: Turned, cracked: boolean) => {
+  const { b, L } = T;
+  const y0 = -1.38;
+  const n = 40;
+  const [rx, zf, zb] = sectionAt(b.st, y0);
+  const ring = (y: number, u: number): V3 => [Math.sin(u) * (rx + 0.1), y, (zf + zb) / 2 + Math.cos(u) * ((zf - zb) / 2 + 0.1)];
+  const top: P[] = [];
+  const bottom: P[] = [];
+  for (let i = 0; i <= n; i += 1) {
+    const u = -Math.PI + (TAU * i) / n;
+    if (facesLens(L, u) < -0.05) {
+      continue;
+    }
+    const spikes = [0.55, 0.3, 0.2, 0.3];
+    const spike = spikes[i % 4] ?? 0.3;
+    top.push(at2(L, ring(y0 - spike, u)));
+    bottom.push(at2(L, ring(y0 + 0.08, u)));
+  }
+  if (top.length < 3) {
+    return;
+  }
+  shapeInk(ctx, [...top, ...[...bottom].reverse()], "#e8c050", "#6a4a10");
+  const mid = Math.floor(top.length / 2);
+  const a = top[mid] as P;
+  const g = mixP(a, bottom[mid] as P, 0.62);
+  ctx.beginPath();
+  ctx.arc(g[0], g[1], 0.07, 0, TAU);
+  ctx.fillStyle = "#c0263c";
+  ctx.fill();
+  if (cracked) {
+    brush(ctx, [a, [a[0] + 0.06, a[1] + 0.12], [a[0] - 0.04, a[1] + 0.22], [a[0] + 0.05, a[1] + 0.4]], { w: [0.035, 0.035, 0.025, 0.01], color: "#2a1a08" });
+  }
+};
+
+/**
+ * What any look can wear on its head, by extras (looks.ts): `cat-ears`, `horns`, `elf-ears` (their points drawn
+ * again over the hair so they clear it), `crown` (`crown-cracked` for the broken one) and `beard`. Each is placed
+ * in head space and seen through the head's own lens, so it turns with the head; the far one goes first.
+ */
+const drawHeadParts = (ctx: Ctx2D, T: Turned, m: Mods) => {
+  const { b, L, look } = T;
+  const ex = look.extras;
+  const sides = [-1, 1].sort((a, c) => see(L, [a, 0, 0])[2] - see(L, [c, 0, 0])[2]);
+  if (ex.includes("beard") && rot(L, [0, 0, 1])[2] > -0.2) {
+    drawBeard(ctx, T, m);
+  }
+  for (const side of sides) {
+    if (ex.includes("elf-ears") && earFacing(L, side) > -0.2) {
+      const tip = smooth(ELF_EAR.slice(0, 5).map((p) => at2(L, earPoint(b, side, p))), 4);
+      shapeInk(ctx, tip, look.skin, look.skinLine);
+    }
+    if (ex.includes("cat-ears")) {
+      const outer = ([[side * 0.3, -1.48, 0.02], [side * 0.62, -2.08, -0.12], [side * 0.94, -1.05, -0.18]] as V3[]).map((p) => at2(L, p));
+      shapeInk(ctx, outer, look.hair, look.hairLine);
+      if (rot(L, [0, 0, 1])[2] > 0) {
+        const inner = ([[side * 0.44, -1.42, 0.06], [side * 0.63, -1.86, -0.04], [side * 0.8, -1.16, -0.06]] as V3[]).map((p) => at2(L, p));
+        flat(ctx, inner, "#e8a0a8");
+      }
+    }
+    if (ex.includes("horns")) {
+      const line: V3[] = [[side * 0.42, -1.3, 0.2], [side * 0.6, -1.72, 0.08], [side * 0.92, -2.0, -0.08], [side * 1.25, -1.95, -0.22], [side * 1.42, -1.72, -0.3]];
+      shapeInk(ctx, taper(L, line, 0.16), "#3a3040", "#08060c");
+      brush(ctx, line.slice(1, 4).map((p) => at2(L, [p[0] * 0.96, p[1] + 0.03, p[2] + 0.04])), { w: [0, 0.02, 0], color: "#a898b8", alpha: 0.8 });
+    }
+  }
+  if (ex.includes("crown") || ex.includes("crown-cracked")) {
+    drawCrown(ctx, T, ex.includes("crown-cracked"));
+  }
+};
+
 // ---------------------------------------------------------------- hats, drawn
 
 const drawHat = (ctx: Ctx2D, T: Turned, part: "crown" | "brim", fine: number) => {
@@ -1969,6 +2097,7 @@ export const drawTurnFront = (ctx: Ctx2D, look: Look, state: CharState, view: He
   ctx.clip(hair.over);
   hairLight(ctx, T, sway);
   ctx.restore();
+  drawHeadParts(ctx, T, m);
   if (tail && tail.z >= neckZ) {
     drawTail(ctx, T, sway);
   }
