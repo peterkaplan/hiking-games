@@ -33,6 +33,39 @@ export type Look = {
   design?: "lady" | "dowager" | "counsel";
   /** how the hair is cut, for the head drawn in the round (turnhead.ts); without one it is cut from bangs and back */
   cut?: string;
+  /** the bones of this one face, over the build its sex and age give it (turnhead.ts); 1 is the build's own */
+  face?: FaceShape;
+};
+
+/**
+ * One person's face, as scales on the house build: what tells two people apart with their hats off. Every field is
+ * optional and 1 (or 0 for the additive ones) is the build's own.
+ */
+export type FaceShape = {
+  /** eye height (how open the eye sits at rest) */
+  eyeH?: number;
+  /** eye width */
+  eyeW?: number;
+  /** iris size inside the eye */
+  iris?: number;
+  /** a lid that droops at the outer corner (+) or lifts there (-), in eye units */
+  slant?: number;
+  /** brow thickness */
+  brow?: number;
+  /** resting brow angle added to every expression: + is a scowl at rest, - is a worried, mild face */
+  browTilt?: number;
+  /** brow height: + sits higher on the forehead */
+  browUp?: number;
+  /** nose length (and its jut) */
+  nose?: number;
+  /** jaw width below the cheekbones */
+  jaw?: number;
+  /** length of the face from the cheekbones to the chin */
+  chin?: number;
+  /** mouth width */
+  mouth?: number;
+  /** 0 is a smooth face, 0.5 lines beside the nose, 1 lines at the eyes and under them as well */
+  lines?: number;
 };
 
 const BASE: Record<string, Look> = {
@@ -353,6 +386,8 @@ const CAST: Record<string, Look> = {
     trim: "#e9ecf4",
     accent: "#8fb8ff",
     extras: ["workcap", "stubble", "tired", "name:HAMADA"],
+    // a square, heavy jaw, deep-set narrow eyes under a low thick brow, a broad nose: a face that works nights
+    face: { eyeH: 0.78, eyeW: 1.05, iris: 0.82, slant: 0.12, brow: 1.45, browTilt: 0.18, browUp: -0.04, nose: 1.08, jaw: 1.12, chin: 1.02, mouth: 1.15, lines: 0.6 },
   }),
   // Tanabe Kyoko, 34, night-shift clerk at Hello Mart: hair tied back for work, the shop's vest (a stripe and a name
   // badge) over a white shirt, trousers; plain, warm, practical
@@ -370,6 +405,8 @@ const CAST: Record<string, Look> = {
     trim: "#f0a040",
     accent: "#7fe0b0",
     extras: ["name:TANABE"],
+    // a long oval face, almond eyes a little down at the outer corner, level mild brows, a long straight nose, a wide mouth
+    face: { eyeH: 0.82, eyeW: 1.08, iris: 0.86, slant: 0.1, brow: 1.25, browTilt: -0.12, nose: 1.15, jaw: 0.92, chin: 1.08, mouth: 1.18, lines: 0.3 },
   }),
   // "One Beer", the regular: an old man in a flat cap and a cardigan
   oldman: derive("duke", {
@@ -386,6 +423,8 @@ const CAST: Record<string, Look> = {
     trim: "#f4f1ea",
     accent: "#e0c890",
     extras: ["aged", "flatcap"],
+    // narrow, hooded, kindly eyes, thin tufted brows lifted in the middle, a long nose, a narrow fallen jaw, every line
+    face: { eyeH: 0.75, eyeW: 0.95, iris: 0.9, slant: 0.28, brow: 0.9, browTilt: -0.3, browUp: 0.05, nose: 1.2, jaw: 0.9, chin: 1.04, mouth: 0.95, lines: 1 },
   }),
   // a salaryman going home: grey suit, umbrella, phone in hand
   salaryman: derive("knight", {
@@ -402,9 +441,21 @@ const CAST: Record<string, Look> = {
     trim: "#a03040",
     accent: "#b8c4e0",
     extras: ["umbrella"],
+    // a narrow tidy face: wide round eyes, thin high brows, a short nose, a pointed chin, a small mouth
+    face: { eyeH: 1.15, eyeW: 0.95, iris: 0.95, slant: -0.06, brow: 0.75, browTilt: -0.05, browUp: 0.05, nose: 0.88, jaw: 0.86, chin: 1.06, mouth: 0.82, lines: 0.15 },
   }),
-  // the goddess: pale hair to her waist, a white robe, a light round her
-  goddess: derive("saintess", { cut: "flowing", outfit: "robe", cloth: "#fbf7ee", clothShade: "#ddd3c0", trim: "#d6ac4a", accent: "#ffe08a", extras: ["glow"] }),
+  // the goddess: pale hair to her waist, a white robe, a light round her; the biggest eyes in the cast, lifted at the
+  // corners, the biggest irises, fine high brows, a small nose and a small round chin, no line on her
+  goddess: derive("saintess", {
+    cut: "flowing",
+    outfit: "robe",
+    cloth: "#fbf7ee",
+    clothShade: "#ddd3c0",
+    trim: "#d6ac4a",
+    accent: "#ffe08a",
+    extras: ["glow"],
+    face: { eyeH: 1.12, eyeW: 1.06, iris: 1.12, slant: -0.12, brow: 0.7, browTilt: -0.05, browUp: 0.04, nose: 0.85, jaw: 0.97, chin: 0.94, mouth: 0.85, lines: 0 },
+  }),
 };
 
 /** The Hello Mart vest, its stripe, and what the trainee's badge says. */

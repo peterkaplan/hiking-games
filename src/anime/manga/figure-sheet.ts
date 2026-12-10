@@ -21,6 +21,9 @@
  * with `coat`, and what the flags change (`nocap` with the cap in hand, `vest`, a phone and an umbrella).
  * Pages 19-20, close two-shots in profile: one face held in the other's hands, both ways round; the climax,
  * face to face and each watching past the other's shoulder; and each lead's profile in extreme close-up.
+ * Pages 21-24, the acting range (LIMITS.md, acting) for Hamada and Kyoko with the cap off: laugh, cry, fury,
+ * terror, shock, grief, tender, wince, determined, word (mid-word), proud, neutral, in three-quarter then in
+ * profile. Page 25, the one-shot's five faces with their hats off, to be told apart by the face alone.
  */
 export const FIGURE_SHEET = `TITLE: Figure model sheet
 EPISODE: Model sheet
@@ -398,4 +401,146 @@ NARR: past hers
 NARR: ECU, profile
 > white | ECU kyo(cry, idle, left, profile) | | 50%
 NARR: ECU, profile
+
+=== PAGE
+--- 25%
+> white | CU ham(laugh, idle, right, three-quarter, nocap) | | 34%
+NARR: laugh, three-quarter
+> white | CU ham(cry, idle, right, three-quarter, nocap) | | 33%
+NARR: cry, three-quarter
+> white | CU ham(fury, idle, right, three-quarter, nocap) | | 33%
+NARR: fury, three-quarter
+--- 25%
+> white | CU ham(terror, idle, right, three-quarter, nocap) | | 34%
+NARR: terror, three-quarter
+> white | CU ham(shock, idle, right, three-quarter, nocap) | | 33%
+NARR: shock, three-quarter
+> white | CU ham(grief, idle, right, three-quarter, nocap) | | 33%
+NARR: grief, three-quarter
+--- 25%
+> white | CU ham(tender, idle, right, three-quarter, nocap) | | 34%
+NARR: tender, three-quarter
+> white | CU ham(wince, idle, right, three-quarter, nocap) | | 33%
+NARR: wince, three-quarter
+> white | CU ham(determined, idle, right, three-quarter, nocap) | | 33%
+NARR: determined, three-quarter
+--- 25%
+> white | CU ham(word, idle, right, three-quarter, nocap) | | 34%
+NARR: word, three-quarter
+> white | CU ham(proud, idle, right, three-quarter, nocap) | | 33%
+NARR: proud, three-quarter
+> white | CU ham(neutral, idle, right, three-quarter, nocap) | | 33%
+NARR: neutral, three-quarter
+=== PAGE
+--- 25%
+> white | CU ham(laugh, idle, right, profile, nocap) | | 34%
+NARR: laugh, profile
+> white | CU ham(cry, idle, right, profile, nocap) | | 33%
+NARR: cry, profile
+> white | CU ham(fury, idle, right, profile, nocap) | | 33%
+NARR: fury, profile
+--- 25%
+> white | CU ham(terror, idle, right, profile, nocap) | | 34%
+NARR: terror, profile
+> white | CU ham(shock, idle, right, profile, nocap) | | 33%
+NARR: shock, profile
+> white | CU ham(grief, idle, right, profile, nocap) | | 33%
+NARR: grief, profile
+--- 25%
+> white | CU ham(tender, idle, right, profile, nocap) | | 34%
+NARR: tender, profile
+> white | CU ham(wince, idle, right, profile, nocap) | | 33%
+NARR: wince, profile
+> white | CU ham(determined, idle, right, profile, nocap) | | 33%
+NARR: determined, profile
+--- 25%
+> white | CU ham(word, idle, right, profile, nocap) | | 34%
+NARR: word, profile
+> white | CU ham(proud, idle, right, profile, nocap) | | 33%
+NARR: proud, profile
+> white | CU ham(neutral, idle, right, profile, nocap) | | 33%
+NARR: neutral, profile
+=== PAGE
+--- 25%
+> white | CU kyo(laugh, idle, left, three-quarter, nocap) | | 34%
+NARR: laugh, three-quarter
+> white | CU kyo(cry, idle, left, three-quarter, nocap) | | 33%
+NARR: cry, three-quarter
+> white | CU kyo(fury, idle, left, three-quarter, nocap) | | 33%
+NARR: fury, three-quarter
+--- 25%
+> white | CU kyo(terror, idle, left, three-quarter, nocap) | | 34%
+NARR: terror, three-quarter
+> white | CU kyo(shock, idle, left, three-quarter, nocap) | | 33%
+NARR: shock, three-quarter
+> white | CU kyo(grief, idle, left, three-quarter, nocap) | | 33%
+NARR: grief, three-quarter
+--- 25%
+> white | CU kyo(tender, idle, left, three-quarter, nocap) | | 34%
+NARR: tender, three-quarter
+> white | CU kyo(wince, idle, left, three-quarter, nocap) | | 33%
+NARR: wince, three-quarter
+> white | CU kyo(determined, idle, left, three-quarter, nocap) | | 33%
+NARR: determined, three-quarter
+--- 25%
+> white | CU kyo(word, idle, left, three-quarter, nocap) | | 34%
+NARR: word, three-quarter
+> white | CU kyo(proud, idle, left, three-quarter, nocap) | | 33%
+NARR: proud, three-quarter
+> white | CU kyo(neutral, idle, left, three-quarter, nocap) | | 33%
+NARR: neutral, three-quarter
+=== PAGE
+--- 25%
+> white | CU kyo(laugh, idle, left, profile, nocap) | | 34%
+NARR: laugh, profile
+> white | CU kyo(cry, idle, left, profile, nocap) | | 33%
+NARR: cry, profile
+> white | CU kyo(fury, idle, left, profile, nocap) | | 33%
+NARR: fury, profile
+--- 25%
+> white | CU kyo(terror, idle, left, profile, nocap) | | 34%
+NARR: terror, profile
+> white | CU kyo(shock, idle, left, profile, nocap) | | 33%
+NARR: shock, profile
+> white | CU kyo(grief, idle, left, profile, nocap) | | 33%
+NARR: grief, profile
+--- 25%
+> white | CU kyo(tender, idle, left, profile, nocap) | | 34%
+NARR: tender, profile
+> white | CU kyo(wince, idle, left, profile, nocap) | | 33%
+NARR: wince, profile
+> white | CU kyo(determined, idle, left, profile, nocap) | | 33%
+NARR: determined, profile
+--- 25%
+> white | CU kyo(word, idle, left, profile, nocap) | | 34%
+NARR: word, profile
+> white | CU kyo(proud, idle, left, profile, nocap) | | 33%
+NARR: proud, profile
+> white | CU kyo(neutral, idle, left, profile, nocap) | | 33%
+NARR: neutral, profile
+=== PAGE
+--- 25%
+> white | CU ham(neutral, idle, right, three-quarter, nocap) | | 34%
+NARR: ham, three-quarter
+> white | CU kyo(neutral, idle, right, three-quarter, nocap) | | 33%
+NARR: kyo, three-quarter
+> white | CU one(neutral, idle, right, three-quarter, nocap) | | 33%
+NARR: one, three-quarter
+--- 25%
+> white | CU sal(neutral, idle, right, three-quarter, nocap) | | 50%
+NARR: sal, three-quarter
+> white | CU god(neutral, idle, right, three-quarter, nocap) | | 50%
+NARR: god, three-quarter
+--- 25%
+> white | CU ham(neutral, idle, right, profile, nocap) | | 34%
+NARR: ham, profile
+> white | CU kyo(neutral, idle, right, profile, nocap) | | 33%
+NARR: kyo, profile
+> white | CU one(neutral, idle, right, profile, nocap) | | 33%
+NARR: one, profile
+--- 25%
+> white | CU sal(neutral, idle, right, profile, nocap) | | 50%
+NARR: sal, profile
+> white | CU god(neutral, idle, right, profile, nocap) | | 50%
+NARR: god, profile
 `;

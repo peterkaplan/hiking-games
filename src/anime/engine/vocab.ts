@@ -56,6 +56,8 @@ export type ExprSpec = {
   squint?: boolean;
   /** 0 to 1: the near cheek swollen (a toothache), with the throb drawn beside it */
   swollen?: number;
+  /** one eye screwed shut (the near one), the other narrowed: a wince */
+  wince?: boolean;
 };
 
 export const EXPRESSIONS: Record<string, ExprSpec> = {
@@ -88,12 +90,14 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     shade: 0.55,
   },
   cold: { tilt: -0.05, brow: 0.3, browUp: -0.1, open: 0.66, iris: 0.95, mouth: "flat" },
+  // the eyes gone white: the manga stop-dead
   shock: { tilt: -0.04,
     brow: -0.3,
     browUp: 0.55,
     open: 1.25,
     iris: 0.72,
     mouth: "o",
+    blank: true,
   },
   panic: {
     brow: -0.7,
@@ -104,9 +108,9 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
     sweat: true,
     gloom: true,
   },
-  cry: { tilt: 0.06,
-    brow: -0.9,
-    browUp: 0.2,
+  cry: { tilt: 0.1,
+    brow: -1,
+    browUp: 0.3,
     open: 0.85,
     iris: 1,
     mouth: "wavy",
@@ -176,6 +180,25 @@ export const EXPRESSIONS: Record<string, ExprSpec> = {
   bowed: { tilt: 0.26, brow: -0.35, browUp: 0, open: 0, iris: 1, mouth: "flat" },
   // a swollen cheek and a wince: toothache
   ache: { tilt: 0.06, brow: -0.6, browUp: 0.1, open: 0.5, iris: 0.95, mouth: "wavy", swollen: 1, sweat: true },
+  // ---- the acting range (LIMITS.md, acting): each reads at page width in three-quarter and in profile
+  // a laugh that takes the whole face: eyes shut in arcs, mouth wide, the chin thrown up
+  laugh: { tilt: -0.12, brow: -0.25, browUp: 0.3, open: 1, iris: 1, mouth: "laugh", happyEyes: true, blush: 0.35 },
+  // fury: the brow knotted hard down, the eyes shadowed, small irises, teeth bared, the head driven forward
+  fury: { tilt: 0.1, brow: 1.15, browUp: -0.3, open: 0.78, iris: 0.62, mouth: "grit", vein: true, shade: 0.45 },
+  // terror: eyes stretched wide round pinprick irises, brows flung up in the middle, sweat, the face gone grey
+  terror: { tilt: 0.04, brow: -0.85, browUp: 0.55, open: 1.32, iris: 0.3, mouth: "open", sweat: true, gloom: true },
+  // quiet grief: the lids lowered, the brows knitted up in the middle, the mouth pressed down, the head dropped
+  grief: { tilt: 0.24, brow: -0.95, browUp: 0.12, open: 0.42, iris: 0.95, mouth: "frown" },
+  // a tender smile: soft lowered lids, the brows eased up, a small closed smile, a little colour
+  tender: { tilt: 0.08, brow: -0.45, browUp: 0.16, open: 0.58, iris: 1.05, mouth: "smile", blush: 0.45 },
+  // a wince: the near eye screwed shut, the other narrowed, the teeth set
+  wince: { tilt: 0.05, brow: 0.35, browUp: -0.05, open: 0.6, iris: 0.9, mouth: "grit", wince: true, sweat: true },
+  // determined: the brows set level and low, the eyes steady, the mouth shut hard, the chin up a little
+  determined: { tilt: -0.08, brow: 0.7, browUp: -0.12, open: 0.86, iris: 0.85, mouth: "flat" },
+  // caught mid-word: the mouth half open on a sound, the brows lifted into what is being said
+  word: { brow: -0.15, browUp: 0.3, open: 1.04, iris: 1, mouth: "open" },
+  // pride: the chin lifted, the lids a little lowered, a closed smile
+  proud: { tilt: -0.16, brow: 0.15, browUp: 0.05, open: 0.74, iris: 0.95, mouth: "smile" },
 };
 
 export type ArmPose = {

@@ -79,7 +79,15 @@ type Build = {
   hollow: number;
   male: boolean;
   old: boolean;
+  /** one person's face over the build (Look.face): iris size, resting brow angle, mouth width, the lid's slant, lines */
+  irisK: number;
+  browTilt: number;
+  mouthW: number;
+  slant: number;
+  lines: number;
 };
+
+const OWN = { irisK: 1, browTilt: 0, mouthW: 1, slant: 0, lines: 0 };
 
 /** The dome of the skull is an ellipse in every direction; below its widest point the face is traced as stations. */
 const withDome = (d: { top: number; eq: number; rx: number; zf: number; zb: number; zc: number }, lower: Station[]): Station[] => {
@@ -122,6 +130,7 @@ const WOMAN: Build = {
   hollow: 0,
   male: false,
   old: false,
+  ...OWN,
 };
 
 const MAN: Build = {
@@ -154,6 +163,7 @@ const MAN: Build = {
   hollow: 0,
   male: true,
   old: false,
+  ...OWN,
 };
 
 const OLD: Build = {
@@ -182,7 +192,7 @@ const MAN_GROWN: Build = {
   eye: { x: 0.42, y: 0.04, a: 0.215, h: 0.13 },
 };
 
-const buildOf = (look: Look): Build => {
+const houseBuildOf = (look: Look): Build => {
   if (!look.male) {
     return look.age >= 0.45 ? WOMAN_GROWN : WOMAN;
   }
@@ -190,6 +200,50 @@ const buildOf = (look: Look): Build => {
     return OLD;
   }
   return look.age >= 0.6 ? MAN_GROWN : MAN;
+};
+
+/** Where the cheekbones are: the face below them is what a jaw and a chin reshape. */
+const CHEEK_Y = 0.3;
+
+/** The house build reshaped by one person's face (Look.face): the jaw widened, the chin lengthened, the eyes, nose and mouth resized. */
+const faced = (h: Build, f: NonNullable<Look["face"]>): Build => {
+  const jaw = f.jaw ?? 1;
+  const chin = f.chin ?? 1;
+  const below = (y: number) => (y > CHEEK_Y ? CHEEK_Y + (y - CHEEK_Y) * chin : y);
+  const nose = f.nose ?? 1;
+  const n = h.nose;
+  return {
+    ...h,
+    // the jaw widens or narrows more toward the chin, so a square jaw is square at its corners, not at the cheeks
+    st: h.st.map(([y, rx, zf, zb]): Station => [below(y), y > CHEEK_Y ? rx * (1 + (jaw - 1) * ss(CHEEK_Y, 1, y) * 1.25) : rx, zf, zb]),
+    chin: below(h.chin),
+    mouth: below(h.mouth),
+    nose: { ...n, tip: n.top + (n.tip - n.top) * nose, base: n.top + (n.base - n.top) * nose, h: n.h * (0.6 + 0.4 * nose), w: n.w * (0.8 + 0.2 * nose) },
+    eye: { ...h.eye, a: h.eye.a * (f.eyeW ?? 1), h: h.eye.h * (f.eyeH ?? 1) },
+    brow: h.brow - (f.browUp ?? 0) - (1 - (f.eyeH ?? 1)) * 0.05,
+    browW: h.browW * (f.brow ?? 1),
+    irisK: f.iris ?? 1,
+    browTilt: f.browTilt ?? 0,
+    mouthW: f.mouth ?? 1,
+    slant: f.slant ?? 0,
+    lines: f.lines ?? 0,
+  };
+};
+
+const facedBuilds = new WeakMap<Look, Build>();
+
+const buildOf = (look: Look): Build => {
+  const house = houseBuildOf(look);
+  if (!look.face) {
+    return house;
+  }
+  const hit = facedBuilds.get(look);
+  if (hit) {
+    return hit;
+  }
+  const b = faced(house, look.face);
+  facedBuilds.set(look, b);
+  return b;
 };
 
 /** Smooth through the stations (a cubic through each pair, with the slope the neighbours give it). */
@@ -1131,7 +1185,9 @@ const mixDesign = (a: EyeDesign, b: EyeDesign, s: number): EyeDesign => ({
 const drawClosedEye = (ctx: Ctx2D, look: Look, kind: "calm" | "happy" | "squint", male: boolean) => {
   const line = look.skinLine;
   if (kind === "happy") {
-    brush(ctx, spline([[0.95, 0.4], [0.4, -0.28], [-0.35, -0.32], [-0.95, 0.25]], false, 8), { w: [0, 0.16, 0.18, 0], color: line });
+    // heavy enough to read as a shut, laughing eye at page width, with a crease of cheek pushed up under it
+    brush(ctx, spline([[0.95, 0.4], [0.4, -0.28], [-0.35, -0.32], [-0.95, 0.25]], false, 8), { w: [0.03, 0.26, 0.28, 0.03], color: line });
+    brush(ctx, spline([[0.55, 0.95], [0.0, 0.78], [-0.55, 0.9]], false, 6), { w: [0, 0.07, 0], color: line, alpha: 0.7 });
     return;
   }
   if (kind === "squint") {
@@ -1166,7 +1222,12 @@ const drawEye = (ctx: Ctx2D, T: Turned, f: Frame, spec: ExprSpec, s: number, shi
   const shut = male ? 0.3 : 0.34;
   // side on, a glare brings the lid down at the inner corner, and a start opens the eye further
   const glare = Math.max(0, spec.brow - 0.5) * s;
-  const upper = d.upper.map(([x, y]): P => [x, (o <= 1 ? lerp(shut, y, o) : y * (1 + (o - 1) * (0.55 + 0.6 * s))) + glare * 0.5 * ss(-0.5, 1, x)]);
+  // the person's own lid: one that droops at the outer corner (x toward -1) or lifts there
+  const slant = b.slant * (o > 1.1 ? 0.3 : 1);
+  const upper = d.upper.map(([x, y]): P => [
+    x,
+    (o <= 1 ? lerp(shut, y, o) : y * (1 + (o - 1) * (0.55 + 0.6 * s))) + glare * 0.5 * ss(-0.5, 1, x) + slant * ss(0.3, -1, x),
+  ]);
   const lower = d.lower.map(([x, y]): P => [x, o <= 1 ? y : y * (1 + (o - 1) * 0.25)]);
   const up = spline(upper, false, 8);
   const lo = spline(lower, false, 8);
@@ -1182,8 +1243,10 @@ const drawEye = (ctx: Ctx2D, T: Turned, f: Frame, spec: ExprSpec, s: number, shi
   const ix = d.iris + shift * (1 - s);
   const iy = 0.1;
   const grown = male ? b.eye.h < 0.14 : b.eye.h < 0.24;
-  const rw = d.irisW * spec.iris * (grown ? 0.9 : 1);
-  const rh = (male ? 0.95 : 0.9) * spec.iris * (grown ? 0.94 : 1);
+  const rw = d.irisW * spec.iris * b.irisK * (grown ? 0.9 : 1);
+  const rh = (male ? 0.95 : 0.9) * spec.iris * b.irisK * (grown ? 0.94 : 1);
+  // a pinprick iris (terror) keeps no glint: the glint would swallow it
+  const pin = spec.iris < 0.45;
   if (!spec.blank) {
     ctx.beginPath();
     ctx.ellipse(ix, iy, rw, rh, 0, 0, TAU);
@@ -1214,12 +1277,14 @@ const drawEye = (ctx: Ctx2D, T: Turned, f: Frame, spec: ExprSpec, s: number, shi
     // glints: one big, one small, always on the same side of the face
     const side = -sgn(f.x[0]);
     ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.ellipse(ix + side * rw * 0.38, iy - rh * 0.32, rw * 0.36, rh * 0.24, 0, 0, TAU);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(ix - side * rw * 0.42, iy + rh * 0.45, rw * 0.14, rh * 0.09, 0, 0, TAU);
-    ctx.fill();
+    if (!pin) {
+      ctx.beginPath();
+      ctx.ellipse(ix + side * rw * 0.38, iy - rh * 0.32, rw * 0.36, rh * 0.24, 0, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(ix - side * rw * 0.42, iy + rh * 0.45, rw * 0.14, rh * 0.09, 0, 0, TAU);
+      ctx.fill();
+    }
     if (spec.sparkle) {
       ctx.beginPath();
       for (let i = 0; i < 8; i += 1) {
@@ -1269,8 +1334,9 @@ const drawTears = (ctx: Ctx2D, T: Turned, m: Mods, side: number) => {
     trail.push(at2(L, add(skinAt(b, m, uAt(b, x, y), y), [0, 0, 0.02])));
   }
   // inked at its edges and left white inside, so a print keeps it: a pale blue stroke alone screens to nothing
-  brush(ctx, trail, { w: [0.07, 0.05, 0.045, 0.055, 0.07, 0.03], color: T.look.skinLine });
-  brush(ctx, trail, { w: [0.045, 0.028, 0.024, 0.032, 0.045, 0.01], color: "#eefaff" });
+  // wide enough to read as running water at page size, swelling where it gathers
+  brush(ctx, trail, { w: [0.11, 0.075, 0.07, 0.085, 0.11, 0.05], color: T.look.skinLine });
+  brush(ctx, trail, { w: [0.075, 0.045, 0.04, 0.055, 0.075, 0.02], color: "#eefaff" });
 };
 
 // ---------------------------------------------------------------- brows, nose, mouth, marks
@@ -1281,7 +1347,8 @@ const drawBrows = (ctx: Ctx2D, T: Turned, m: Mods, spec: ExprSpec, alpha: number
   // side on a brow is a short stroke and its lift and tilt are most of what the face has left to say: push them
   const s = sideOnOf(L.yaw);
   const lift = spec.browUp * 0.12 * (1 + 1.1 * s);
-  const tilt = spec.brow * (1 + 0.5 * s);
+  // the person's resting brow (Look.face) under whatever the expression does with it
+  const tilt = (spec.brow + b.browTilt * (1 - Math.min(1, Math.abs(spec.brow)) * 0.5)) * (1 + 0.5 * s);
   for (const side of [-1, 1]) {
     const pts: P[] = [];
     let shown = 0;
@@ -1467,8 +1534,10 @@ const drawMouthTurned = (ctx: Ctx2D, T: Turned, m: Mods, spec: ExprSpec, state: 
   ctx.rotate(Math.atan2(f.x[1], f.x[0]));
   // a mouth turned from the lens narrows, but less than it would in a photograph
   const fore = Math.max(0.55, f.fore ** 0.7);
-  const wide = look.male ? (spec.mouth === "flat" ? 1.9 : 1.4) : 1;
-  ctx.scale((fore * wide) / FACE_SCALE, (Math.hypot(f.y[0], f.y[1]) ** 0.5) / FACE_SCALE);
+  // a laugh and a scream take the whole lower face
+  const big = spec.mouth === "laugh" || (spec.mouth === "open" && spec.open > 1.2) ? 1.3 : 1;
+  const wide = (look.male ? (spec.mouth === "flat" ? 1.9 : 1.4) : 1) * b.mouthW * big;
+  ctx.scale((fore * wide) / FACE_SCALE, (Math.hypot(f.y[0], f.y[1]) ** 0.5 * big) / FACE_SCALE);
   if (Math.sin(L.yaw) < 0) {
     ctx.scale(-1, 1);
   }
@@ -1477,7 +1546,7 @@ const drawMouthTurned = (ctx: Ctx2D, T: Turned, m: Mods, spec: ExprSpec, state: 
 };
 
 /** Lines a face has earned: under the eyes, beside the mouth, at the corners of the eyes. */
-const drawAge = (ctx: Ctx2D, T: Turned, m: Mods, heavy: boolean) => {
+const drawAge = (ctx: Ctx2D, T: Turned, m: Mods, heavy: boolean, weight = 1) => {
   const { b, L, look } = T;
   const onFace = (pts: [number, number][]) => {
     const out: P[] = [];
@@ -1504,7 +1573,7 @@ const drawAge = (ctx: Ctx2D, T: Turned, m: Mods, heavy: boolean) => {
     for (const l of lines) {
       const pts = onFace(l);
       if (pts) {
-        brush(ctx, spline(pts, false, 5), { w: [0, 0.014, 0.012, 0], color: look.skinLine, alpha: 0.7 });
+        brush(ctx, spline(pts, false, 5), { w: [0, 0.014 * (0.6 + 0.6 * weight), 0.012 * (0.6 + 0.6 * weight), 0], color: look.skinLine, alpha: 0.5 + 0.3 * weight });
       }
     }
   }
@@ -1871,7 +1940,9 @@ export const drawTurnFront = (ctx: Ctx2D, look: Look, state: CharState, view: He
         ctx.clip();
       }
       const shift = sgn(f.x[0]) * gaze * 5 * 0.2;
-      drawEye(ctx, T, f, spec, near ? sideOn : 0, shift, blink, tired);
+      // a wince screws the near eye shut (the one the lens sees best) and narrows the other
+      const eyeSpec = spec.wince ? (near ? { ...spec, squint: true } : { ...spec, open: Math.min(spec.open, 0.6) }) : spec;
+      drawEye(ctx, T, f, eyeSpec, near ? sideOn : 0, shift, blink, tired);
       if (spec.tears) {
         drawTears(ctx, T, m, side);
       }
@@ -1880,8 +1951,8 @@ export const drawTurnFront = (ctx: Ctx2D, look: Look, state: CharState, view: He
     ctx.save();
     ctx.clip(T.skin);
     drawNose(ctx, T, m);
-    if (b.old || look.extras.includes("aged") || look.extras.includes("tired")) {
-      drawAge(ctx, T, m, b.old);
+    if (b.old || b.lines > 0.2 || look.extras.includes("aged") || look.extras.includes("tired")) {
+      drawAge(ctx, T, m, b.old || b.lines > 0.55, 0.5 + 0.5 * Math.max(b.lines, b.old ? 1 : 0));
     }
     if (spec.blush) {
       drawBlush(ctx, T, m, spec.blush);
