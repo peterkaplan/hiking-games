@@ -87,6 +87,7 @@ const isPanelWord = (w: string) =>
   isLightWord(w) ||
   w === "borderless" ||
   w === "windscreen" ||
+  w === "flashback" ||
   w === "under";
 
 const newPanel = (src: number): Omit<PanelSpec, "shot"> => ({
@@ -97,6 +98,7 @@ const newPanel = (src: number): Omit<PanelSpec, "shot"> => ({
   dressing: [],
   vehicles: [],
   windscreen: false,
+  flashback: false,
   letters: [],
   src,
 });
@@ -222,6 +224,8 @@ const readPanelWord = (panel: Omit<PanelSpec, "shot">, w: string) => {
     panel.borderless = true;
   } else if (w === "windscreen") {
     panel.windscreen = true;
+  } else if (w === "flashback") {
+    panel.flashback = true;
   } else if (w === "under") {
     panel.under = true;
   }
@@ -322,7 +326,7 @@ const splitHeader = (text: string, panel: Omit<PanelSpec, "shot">, cast: Set<str
         readPanelWord(panel, w);
       } else {
         warn(
-          `"${w}" is not a panel word I know (sizes like 40%, bleed, borderless, inset-br, under, zoom=1.3, focus=name, at=1.2, insert, windscreen, can@0.5,0.7, light=r, beam, glare, shadow=name, shade=name, through=name). It will be ignored.`
+          `"${w}" is not a panel word I know (sizes like 40%, bleed, borderless, inset-br, under, zoom=1.3, focus=name, at=1.2, insert, windscreen, flashback, can@0.5,0.7, light=r, beam, glare, shadow=name, shade=name, through=name). It will be ignored.`
         );
       }
     }

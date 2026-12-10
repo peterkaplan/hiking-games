@@ -137,6 +137,12 @@ export type PanelSpec = {
    * a `fg` figure posed `wheel` is the driver from behind.
    */
   windscreen: boolean;
+  /**
+   * A memory (`flashback`): black gutters round it, the picture a tone darker
+   * toward its edges and a little soft. A page whose panels are all flashbacks
+   * goes black to the trim.
+   */
+  flashback: boolean;
   letters: LetterSpec[];
   src: number;
 };

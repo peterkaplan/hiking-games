@@ -1,8 +1,9 @@
-import { H, W } from "../engine/layout";
+import { H, placeSubjects, setViewOf, W } from "../engine/layout";
 import { type Build, FEMALE, headOf, stillStride } from "../engine/rig";
 import { type PropAt, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Framing, Shot, Subject } from "../engine/types";
 import { clamp } from "../engine/util";
+import { MART_INSIDE, MART_PANES } from "../render/town";
 import { isCabIn } from "./cabin";
 import type { PanelSpec } from "./types";
 
@@ -296,6 +297,40 @@ const keepInWorld = (v: View): View => {
  * push it closer (`zoom=1.4`), pull it wider (`zoom=0.8`), or centre it on
  * someone (`focus=mina`) or a point (`focus=0.3,0.4`).
  */
+/** A figure's head radius times its distance from the lens, in world pixels and metres: the sets' lens (focal 2380) on a head of about 0.106 m. */
+const HEAD_DEPTH = 252;
+
+/**
+ * Outside Hello Mart (`konbini-out`) a figure standing back (`far`) is in
+ * the shop: moved straight back from where it stood to a metre behind the
+ * glass, smaller and higher toward the horizon as the lens has it, and across
+ * to the middle of the nearest pane, so no mullion or the sign falls over the
+ * face. The set's glass and the rack along it are then drawn over it.
+ */
+const insideShop = (staged: Staged[], shot: Shot): Staged[] => {
+  if (shot.location !== "konbini-out" || !staged.some((s) => s.subject.flags.includes("far"))) {
+    return staged;
+  }
+  const room = setViewOf(shot, placeSubjects(shot));
+  const scale = room?.scale ?? 1;
+  // set pixels to world pixels and back
+  const toWorld = (x: number, y: number) => (room ? { x: room.toX + (x - room.fromX) * scale, y: room.toY + (y - room.fromY) * scale } : { x, y });
+  const toSet = (x: number, y: number) => (room ? { x: room.fromX + (x - room.toX) / scale, y: room.fromY + (y - room.toY) / scale } : { x, y });
+  return staged.map((s) => {
+    if (!s.subject.flags.includes("far")) {
+      return s;
+    }
+    const at = toSet(s.x, s.y);
+    const u = s.u / scale;
+    const z = HEAD_DEPTH / u;
+    const f = z / MART_INSIDE;
+    const across = ((at.x - 540) * z) / 2380;
+    const pane = MART_PANES.reduce((best, c) => (Math.abs(c - across) < Math.abs(best - across) ? c : best), MART_PANES[0] ?? 0);
+    const moved = toWorld(540 + (pane * 2380) / MART_INSIDE, 930 + (at.y - 930) * f);
+    return { ...s, x: moved.x, y: moved.y, u: s.u * f };
+  });
+};
+
 export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: Room, castOf: CastOf = ANYONE): Plan => {
   const shot = stillOf(source);
   const t = settleTime(shot, spec.at ?? momentOf(shot));
@@ -303,7 +338,7 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
   // two people whose hands meet (one holds the other's face, or grabs the other's collar) stay at arm's length
   const touching = base.length > 1 && base.some((s) => s.gesture === "cradle" || s.gesture === "collar" || s.gesture === "grab" || s.subject.pose === "collar");
   const k = touching ? 1 : spreadFor(base.map((s) => figureOf(s, castOf)), aspect, shot.framing);
-  const staged = spread(base, k);
+  const staged = insideShop(spread(base, k), shot);
   const figures = staged.map((s) => figureOf(s, castOf));
   const props = propsAt(shot, t, staged, (id) => castOf(id).build, (id) => castOf(id).modelled);
   const reach = REACH[shot.framing];
@@ -381,7 +416,9 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
  * brought into the corner on its side, at a size the panel can hold. The
  * driver seen from his own seat (`fg` at the `wheel`, through the
  * `windscreen` or in the `cab`) always sits there, in the right-hand corner,
- * since the wheel is on the right, unless he is marked `@l`.
+ * since the wheel is on the right, unless he is marked `@l`. So is one whose
+ * head would fill a fifth of the frame, or that a wide frame leaves near its
+ * middle. A mark on the shoulder (`@l`, `@r`) picks the corner.
  */
 const pastInCorner = (staged: Staged[], view: View, spec: PanelSpec, castOf: CastOf): Staged[] => {
   let moved = false;
@@ -392,12 +429,19 @@ const pastInCorner = (staged: Staged[], view: View, spec: PanelSpec, castOf: Cas
     const seat = s.subject.pose === "wheel" && (spec.windscreen || spec.shot.location === "cab");
     const f = figureOf(s, castOf);
     const inside = f.face.x > view.x && f.face.x < view.x + view.w && f.face.y > view.y && f.face.y < view.y + view.h;
-    if (inside && !seat) {
+    // a shoulder that fills the frame (a wide slot's shoulder in a view closed on someone small and far) is no corner
+    const huge = s.u > 0.2 * Math.min(view.w, view.h * 1.1);
+    // ...and one left in the middle of a frame much wider than the slot's is no corner either
+    const cornered = Math.abs(f.face.x - (view.x + view.w / 2)) > view.w * 0.22;
+    if (inside && !seat && !huge && cornered) {
       return s;
     }
     moved = true;
     let side = Math.sign(f.face.x - (view.x + view.w / 2)) || 1;
     if (seat) {
+      side = s.subject.flags.includes("@l") ? -1 : 1;
+    } else if (s.subject.flags.includes("@l") || s.subject.flags.includes("@r")) {
+      // a mark on the shoulder says which corner it is in
       side = s.subject.flags.includes("@l") ? -1 : 1;
     }
     const u = (seat ? 0.12 : 0.13) * Math.min(view.w, view.h * 1.1);
@@ -463,9 +507,11 @@ const insertView = (spec: PanelSpec, figures: Figure[], props: PropAt[], aspect:
   // centre the hands: an insert has no lead room and no headroom
   v = { ...v, y: (box.y0 + box.y1) / 2 - v.h / 2 };
   const zoom = spec.zoom ?? 1;
-  if (zoom !== 1) {
-    const cx = v.x + v.w / 2;
-    const cy = v.y + v.h / 2;
+  // closer on the middle, or on a point of the insert (`focus=0.4,0.3`: a badge on one side of the chest)
+  const at = typeof spec.focus === "object" ? spec.focus : { x: 0.5, y: 0.5 };
+  if (zoom !== 1 || at.x !== 0.5 || at.y !== 0.5) {
+    const cx = v.x + v.w * at.x;
+    const cy = v.y + v.h * at.y;
     v = { x: cx - v.w / zoom / 2, y: cy - v.h / zoom / 2, w: v.w / zoom, h: v.h / zoom };
   }
   for (const f of cast) {

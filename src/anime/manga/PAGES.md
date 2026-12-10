@@ -47,7 +47,9 @@ left. Panel words go after the last `|` of the shot line:
 | `focus=mina` / `focus=0.3,0.4` | centre on a figure, or a point of the world |
 | `at=1.2` | the still's moment, in seconds into the shot (default: the end of its last line) |
 | `insert` | a close-up of the hands and what they hold, with no face in it: the frame never pulls back to a head |
-| `insert=chest`, `insert=kyoko:chest` | the same, on the breast of the jacket, where a name badge or a patch is |
+| `insert=chest`, `insert=kyoko:chest` | the same, on the breast of the jacket, where a name badge or a patch is; with `zoom=3 focus=0.45,0.35` closer on a point of it (a badge) |
+| `windscreen` | seen from the driver's seat: the cab's roof, visor, mirror, pillars and dash are laid round the panel, everyone else is out beyond the glass, and `fg` posed `wheel` is the driver from behind, his glove on the rim |
+| `flashback` | a memory: black gutters round it, the picture a tone darker toward its edges and a little soft; a page whose panels are all flashbacks goes black to the trim, its number printed white |
 | `can@0.5,0.7`, `clock=02:14@0.8,0.2` ... | a thing set in the scene (see below) |
 | `light=r beam glare shadow=goro` ... | aimed light (see below) |
 
@@ -59,6 +61,16 @@ trim. A panel is a still: a chain (`shock>cry`) shows its last stage.
 Effects that only the page knows: `focus` or `speedlines` (focus lines),
 `speed` (speed lines), `beta` or `flash` (beta flash), `gloomlines`,
 `sparkle`. They take the place of the set, except sparkle.
+
+**Introductions float.** `borderless` on the `white` set is a figure on the
+paper with no frame and no set, the CRAFT.md mark of a summary or an
+introduction; its narration box is set beside the figure's face, on the
+open side, not in a corner.
+
+**A shoulder seen past** (`fg`) sits in the near corner of whatever the frame
+holds: if the frame leaves it outside, too big (a fifth of the frame) or near
+the middle of a wide frame, it is brought into the corner at a size the panel
+holds. `@l` or `@r` on it picks the corner.
 
 **A double-page spread** is `=== SPREAD` in place of `=== PAGE`, on an even
 page; it counts as two pages. Its rows and panels are laid out across both
@@ -96,6 +108,35 @@ grille and headlights go low in the frame, behind whoever stands before it);
 where: a mark `@l @c @r` as a figure's, `@0.8` a fraction across the panel, or
 `@mina` square behind her. The truck is a box truck seen head on, drawn in the
 set's own lens. Lit headlights are a light: they glare, and pour at the figures.
+
+Who drives it: `driver=hamada` seats that one of the cast behind the
+windscreen, cap, shoulders and gloves on the top of the wheel, behind glass
+with a glare across it, the wheel on the right as in Japan (so on our left as
+we face the truck). Face words in the truck's brackets go to him (`shock`,
+`dead` for white eyes, `chin-down`, `left`, `nocap`). He is drawn a third
+larger than life so his face reads; to see it, frame the windscreen:
+`truck(lights, mid, driver=hamada, dead) | | zoom=3.2 focus=0.45,0.42`.
+`door` opens the driver's door (on our left), with the dark doorway and the
+step; with `@hamada` the truck stands so the open door is behind him: a man
+just climbed down. On the `truck` set a truck written in the shot is the
+set's own, and its driver sits in it. Words are kept off a driver's face as
+off any face.
+
+**The cab from inside.** `cab-in` (and `cab-in-dawn`) is the cab seen from the
+dash on the passenger side, looking at the driver: the seat and headrest
+behind him, the side window with the street going by (night: lamps
+streaking; dawn: pale sky), the roof liner, and in front of him the wheel's
+rim, his gloves on it at ten to two, the dash with a phone cradle and the
+order printer with paper curling out of it. `MS hamada(tired, wheel, left)`
+or `CU` both read; `eat` + `onigiri` takes one hand off the wheel. Over the
+driver's shoulder is `cab` (or any set with `windscreen`) with `hamada(fg,
+wheel)`. On video `cab-in` is a plain backdrop.
+
+**Someone in the shop.** On `konbini-out` a figure that is `far` is inside
+Hello Mart: a metre behind the glass, seen through its mullions and glints
+over the rack and the cabinet by the door, in the middle of the nearest pane
+so no mullion or the STAFF WANTED sign falls over the face (the sign is always
+drawn there, `nosign` or not).
 
 **Aimed light**, as panel words:
 
@@ -197,6 +238,7 @@ The young Kyoko of the flashbacks is `officelady`.
 ```
 GORO: Ma'am.                       speech balloon, tail to his mouth
 GORO (thought): Another quota.     cloud with a trail of bubbles
+GORO (free): Another quota.        thought in bold free lettering: no balloon, heavy rounded capitals in a white edge, on the art beside his face
 GORO (shout): WAIT!                spiky burst
 MINA (whisper): I'll hold.         dashed balloon
 GORO (off-l): HEY!                 speech from outside the panel, tail to the left edge (off-r/t/b; off = where he was last seen)

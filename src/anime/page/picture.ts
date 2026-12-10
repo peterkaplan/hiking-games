@@ -609,6 +609,7 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
     // whoever drives sits behind the printed glass, drawn as the cast are
     for (const { v, seat } of seats) {
       drawDriver(ctx, episode, plan, v, seat, time, k, "final");
+      drivenFaces.push({ x: seat.head.x, y: seat.head.y, r: seat.u * 1.3, id: v.driver ?? "" });
     }
   }
   if (fade && backdrop) {
@@ -1166,7 +1167,15 @@ const drawRough = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
 };
 
 /** Draw a panel's picture into its own canvas, which spans the panel's box at `k` canvas pixels per page pixel. */
+/**
+ * The faces of whoever drove in the last picture drawn, behind a windscreen,
+ * in that picture's canvas pixels: the letterer keeps words off them as off
+ * any face.
+ */
+export const drivenFaces: { x: number; y: number; r: number; id: string }[] = [];
+
 export const drawPicture = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, mode: PictureMode, k: number, spec: PanelSpec) => {
+  drivenFaces.length = 0;
   if (mode === "name") {
     drawRough(canvas, episode, plan, k, spec);
   } else {

@@ -12,7 +12,7 @@ import { FONT_COMIC } from "../render/text";
 import { type Plan, PROP_EXTENT, planPanel, toPage } from "./frame";
 import { GUTTER, layoutPage, MARGIN, PAGE_H, PAGE_W, type PanelBox, type Pt, sheetWidth } from "./geometry";
 import { drawLetters, type Face, type Held, type PanelLetters, placeLetters, safeBoxOf, type Speaker, textArea } from "./letter";
-import { backdropOf, dressingBox, dressingPlaces, drawPicture, noteOf } from "./picture";
+import { backdropOf, dressingBox, dressingPlaces, drawPicture, drivenFaces, noteOf } from "./picture";
 import type { Book, PageSpec, PanelSpec, Side } from "./types";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -71,13 +71,13 @@ const castOf = (episode: Episode) => (id: string) => {
   return { build: look?.male ? MALE : FEMALE, modelled: bodyMode() === "3d" && look !== undefined && modelled(look) };
 };
 
-const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>, sheetW: number): PanelLetters => {
+const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>, sheetW: number, k: number): PanelLetters => {
   const map = toPage(plan.view, box.box);
   const s = box.box.w / plan.view.w;
   const speakers: Speaker[] = [];
   const bodies: PanelLetters["bodies"] = [];
-  // hands and what they hold are kept clear of words, as faces are
-  const keep: Face[] = [];
+  // hands and what they hold are kept clear of words, as faces are; so is a driver's face behind his windscreen
+  const keep: Face[] = drivenFaces.map((d) => ({ x: box.box.x + d.x / k, y: box.box.y + d.y / k, r: d.r / k, tag: `driver:${d.id}` }));
   const inPicture = (c: Pt, r: number) => !(c.x + r < box.box.x || c.x - r > box.box.x + box.box.w || c.y + r < box.box.y || c.y - r > box.box.y + box.box.h);
   for (const f of plan.figures) {
     if (f.fg || f.staged.subject.flags.includes("silhouette")) {
@@ -147,6 +147,7 @@ const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>, sh
     action,
     lastSeen,
     inset: box.host !== undefined,
+    floating: box.spec.borderless,
     keep,
     held,
     sheetW,
@@ -278,9 +279,11 @@ const drawNameMarks = (ctx: Ctx2D, book: Book, page: PageSpec, boxes: PanelBox[]
 const drawFolio = (ctx: Ctx2D, page: PageSpec, k: number) => {
   const sheetW = sheetWidth(page);
   const numbers = page.spread ? [page.number, page.number + 1] : [page.number];
+  const panels = page.rows.flatMap((r) => r.panels).filter((p) => p.inset === undefined);
   ctx.save();
   ctx.scale(k, k);
-  ctx.fillStyle = "#000000";
+  // on a page gone black for a memory the number is printed white
+  ctx.fillStyle = panels.length > 0 && panels.every((p) => p.flashback) ? "#ffffff" : "#000000";
   ctx.font = `700 22px ${FONT_COMIC}`;
   ctx.textBaseline = "middle";
   for (const number of numbers) {
@@ -298,6 +301,57 @@ export const sheetOf = (book: Book, number: number) => book.pages.findIndex((p) 
 export const pageCount = (book: Book) => book.pages.reduce((n, p) => n + (p.spread ? 2 : 1), 0);
 
 let picture: HTMLCanvasElement | null = null;
+
+/**
+ * A memory's tone, over its picture: dots on the screen's own pitch that are
+ * fine in the middle and fatten toward the frame, so the panel sinks a tone
+ * and darkens at its edges as a remembered thing does. In canvas pixels.
+ */
+const memoryTone = (ctx: Ctx2D, w: number, h: number, k: number) => {
+  const pitch = DOT_PITCH * k;
+  const cx = w / 2;
+  const cy = h / 2;
+  ctx.save();
+  ctx.fillStyle = "#000000";
+  // a screen at 45 degrees, as the plates are
+  const c = Math.SQRT1_2;
+  const reach = Math.hypot(w, h) / 2;
+  for (let a = -reach; a <= reach; a += pitch) {
+    for (let b = -reach; b <= reach; b += pitch) {
+      const x = cx + (a - b) * c;
+      const y = cy + (a + b) * c;
+      if (x < -pitch || y < -pitch || x > w + pitch || y > h + pitch) {
+        continue;
+      }
+      const e = Math.min(1, Math.hypot((x - cx) / (w / 2), (y - cy) / (h / 2)) / Math.SQRT2);
+      const cover = 0.1 + 0.34 * e ** 2;
+      ctx.beginPath();
+      ctx.arc(x, y, pitch * Math.sqrt(cover / Math.PI), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+};
+
+/** The black round a memory: its gutters filled, out to the next panel's frame. */
+const memoryGutters = (ctx: Ctx2D, boxes: PanelBox[], k: number, sheetW: number) => {
+  const memories = boxes.filter((b) => b.spec.flashback && b.host === undefined);
+  if (memories.length === 0) {
+    return;
+  }
+  ctx.save();
+  ctx.fillStyle = "#000000";
+  if (memories.length === boxes.filter((b) => b.host === undefined).length) {
+    // every panel a memory: the page goes black to the trim
+    ctx.fillRect(0, 0, sheetW * k, PAGE_H * k);
+  } else {
+    for (const b of memories) {
+      const g = GUTTER.row;
+      ctx.fillRect((b.box.x - g) * k, (b.box.y - g) * k, (b.box.w + g * 2) * k, (b.box.h + g * 2) * k);
+    }
+  }
+  ctx.restore();
+};
 
 /**
  * Draw one sheet of a book, `index` counting from 0: a page, or a double-page
@@ -330,6 +384,9 @@ export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, m
   ctx.fillStyle = mode === "name" ? "#fdfcf8" : "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const boxes = layoutPage(page);
+  if (mode === "final") {
+    memoryGutters(ctx, boxes, k, sheetW);
+  }
   const sides = sidesBefore(book);
   const panels: PanelLetters[] = [];
   if (!picture) {
@@ -353,17 +410,36 @@ export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, m
     picture.width = Math.max(4, Math.ceil(w * k));
     picture.height = Math.max(4, Math.ceil(h * k));
     drawPicture(picture, book.episode, plan, mode, k, box.spec);
+    const memory = box.spec.flashback && mode === "final";
+    if (memory) {
+      const pc = picture.getContext("2d");
+      if (pc) {
+        memoryTone(pc, picture.width, picture.height, k);
+      }
+    }
     if (box.host !== undefined) {
       // an inset cuts its own gutter out of the panel under it
-      ctx.fillStyle = mode === "name" ? "#fdfcf8" : "#ffffff";
+      ctx.fillStyle = mode === "name" ? "#fdfcf8" : memory ? "#000000" : "#ffffff";
       ctx.fillRect((x - GUTTER.inset) * k, (y - GUTTER.inset) * k, (w + GUTTER.inset * 2) * k, (h + GUTTER.inset * 2) * k);
     }
     ctx.save();
     ctx.clip(pathOf(box.clip, k));
+    if (memory) {
+      // a memory is a little soft
+      ctx.filter = `blur(${(0.55 * k).toFixed(2)}px)`;
+    }
     ctx.drawImage(picture, x * k, y * k, picture.width, picture.height);
     ctx.restore();
+    if (memory && !box.spec.borderless) {
+      // a fine white rule round it, so its edge holds against the black
+      ctx.save();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = (FRAME + 5) * k;
+      ctx.stroke(pathOf(box.clip, k));
+      ctx.restore();
+    }
     drawFrame(ctx, box, k, mode);
-    panels.push(lettersOf(box, plan, sides.get(box.spec) ?? {}, sheetW));
+    panels.push(lettersOf(box, plan, sides.get(box.spec) ?? {}, sheetW, k));
   }
   ctx.save();
   ctx.setTransform(k, 0, 0, k, 0, 0);

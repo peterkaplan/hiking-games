@@ -1,5 +1,5 @@
 import { hash, rng, TAU } from "../engine/util";
-import { FONT_COMIC, FONT_IMPACT } from "../render/text";
+import { FONT_CAPTION, FONT_COMIC, FONT_IMPACT } from "../render/text";
 import { type Box, exitPoint, inside, PAGE_H, PAGE_W, type Pt } from "./geometry";
 import type { LetterKind, LetterSpec, PanelSpec, Side } from "./types";
 
@@ -48,6 +48,8 @@ export type PanelLetters = {
   lastSeen: Record<string, Side>;
   /** a small panel set into a bigger one: no letter of another panel may cover it */
   inset: boolean;
+  /** a borderless panel, a figure floating on the paper: its narration sits beside the figure's face, not in a corner */
+  floating?: boolean;
   /** hands and the things they hold: kept clear of words as faces are */
   keep?: Face[];
   /** what the figures hold that a phone thread or a window can be shown on */
@@ -92,6 +94,7 @@ export type Placed = {
 const SIZE: Record<LetterKind, number> = {
   speech: 38,
   thought: 36,
+  free: 40,
   shout: 42,
   whisper: 34,
   narr: 32,
@@ -112,7 +115,7 @@ export const textArea = (spec: PanelSpec) => {
   for (const letter of spec.letters) {
     const size = SIZE[letter.kind] * letter.scale;
     const chars = letter.line.text.length;
-    const box = letter.kind === "narr" || letter.kind === "tag" || letter.kind === "system";
+    const box = letter.kind === "narr" || letter.kind === "tag" || letter.kind === "system" || letter.kind === "free";
     // a burst's points and a cloud's bumps stand out past the oval
     const grow = letter.kind === "shout" ? 1.6 : letter.kind === "thought" ? 1.25 : 1;
     const one = chars * size * size * (box ? 0.75 : 1.2 * grow);
@@ -128,6 +131,10 @@ const fontFor = (kind: LetterKind, size: number) => {
   }
   if (kind === "sfx" || kind === "big") {
     return `400 ${size}px ${FONT_IMPACT}`;
+  }
+  if (kind === "free") {
+    // a heavy rounded face, unlike the balloons' hand and the boxes' italic
+    return `900 ${size}px ${FONT_CAPTION}`;
   }
   return `700 ${size}px ${FONT_COMIC}`;
 };
@@ -612,8 +619,8 @@ const coverOf = (r: Rect, bodies: PanelLetters["bodies"]) => {
   return Math.min(1, area / (r.w * r.h));
 };
 
-/** A box anywhere open, nearest a point: a name card goes by whoever it names. */
-const placeNear = (panel: PanelLetters, rect: Rect, want: Pt, obstacles: Obstacles): Rect | null => {
+/** A box anywhere open, nearest a point: a name card goes by whoever it names. `overBody` is how far a box over a figure is worth going round, as a share of the panel's diagonal. */
+const placeNear = (panel: PanelLetters, rect: Rect, want: Pt, obstacles: Obstacles, overBody = 0.45): Rect | null => {
   let best: Rect | null = null;
   let bestD = Number.POSITIVE_INFINITY;
   const { safe } = panel;
@@ -631,7 +638,7 @@ const placeNear = (panel: PanelLetters, rect: Rect, want: Pt, obstacles: Obstacl
         continue;
       }
       // nearest the wanted spot, but a box over a figure is worth a long way round
-      const d = Math.hypot(x + rect.w / 2 - want.x, y + rect.h / 2 - want.y) + coverOf(r, panel.bodies) * Math.hypot(safe.w, safe.h) * 0.45;
+      const d = Math.hypot(x + rect.w / 2 - want.x, y + rect.h / 2 - want.y) + coverOf(r, panel.bodies) * Math.hypot(safe.w, safe.h) * overBody;
       if (d < bestD) {
         bestD = d;
         best = r;
@@ -789,8 +796,8 @@ const placeSfx = (ctx: Ctx2D, panel: PanelLetters, spec: LetterSpec, obstacles: 
   return placed;
 };
 
-/** Narration, a name card or a system window: a box of set text; a window can be set smaller (`shrink`). */
-const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters, shrink = 1) => {
+/** Narration, a name card or a system window: a box of set text; a window can be set smaller (`shrink`), narration set narrower (`narrow`, a share of the panel's width). */
+const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters, shrink = 1, narrow = 0.6) => {
   const size = Math.round(SIZE[spec.kind] * shrink);
   if (spec.kind === "tag") {
     const [name = "", ...rest] = spec.line.text.split(/\.\s+/);
@@ -840,11 +847,54 @@ const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters, shrink = 1) 
     return { w, h, lines, font, size: sized, phone };
   }
   const font = fontFor("narr", size);
-  const maxW = Math.min(panel.box.w * 0.6, 430);
+  const maxW = Math.min(panel.box.w * narrow, 430);
   const shaped = shapeBox(ctx, spec.line.text, size, font, maxW);
   const pad = 13;
   const lines = shaped.lines.map((l, i) => ({ ...l, x: pad, y: pad + shaped.lh * (i + 0.5) }));
   return { w: shaped.width + pad * 2 + 4, h: shaped.lines.length * shaped.lh + pad * 2 - 4, lines, font, size };
+};
+
+/**
+ * A thought in free lettering: a few short lines of heavy type, centred on
+ * each other, set straight on the art beside the thinker's face, on the side
+ * with more of the panel open. It is never over a face; it may cross the
+ * thinker's shoulder or the set.
+ */
+const placeFree = (ctx: Ctx2D, panel: PanelLetters, spec: LetterSpec, obstacles: Obstacles): Placed | null => {
+  const who = speakerOf(panel, spec);
+  for (const shrink of [1, 0.9, 0.8, 0.7]) {
+    const size = Math.round(SIZE.free * spec.scale * shrink);
+    const font = fontFor("free", size);
+    const shaped = shapeBox(ctx, spec.line.text, size, font, Math.min(panel.box.w * 0.44, 340));
+    const pad = size * 0.3;
+    const w = shaped.width + pad * 2;
+    const h = shaped.lines.length * shaped.lh + pad * 2;
+    const rect: Rect = { kind: "rect", x: 0, y: 0, w, h };
+    let spot: Rect | null = null;
+    if (spec.at) {
+      spot = { ...rect, x: panel.box.x + panel.box.w * spec.at.x - w / 2, y: panel.box.y + panel.box.h * spec.at.y - h / 2 };
+    } else {
+      const f = who?.face;
+      const mid = panel.box.x + panel.box.w / 2;
+      const side = f ? (f.x > mid ? -1 : 1) : 0;
+      const want = f ? { x: f.x + side * (f.r * 1.3 + w / 2), y: f.y - f.r * 0.2 } : { x: mid, y: panel.box.y + panel.box.h * 0.3 };
+      spot = placeNear(panel, rect, want, obstacles, 0.08);
+    }
+    if (spot) {
+      const s = spot;
+      return {
+        kind: "free",
+        panel: panel.index,
+        shape: s,
+        outline: s,
+        lines: shaped.lines.map((l, i) => ({ ...l, x: s.x + (w - l.w) / 2, y: s.y + pad + shaped.lh * (i + 0.5) })),
+        font,
+        size,
+        seed: String(spec.src),
+      };
+    }
+  }
+  return null;
 };
 
 const PAPERS = new Set(["paper", "page", "letter", "folded"]);
@@ -1011,14 +1061,39 @@ export const placeLetters = (ctx: Ctx2D, panels: PanelLetters[], warn: (m: strin
         }
         continue;
       }
+      if (spec.kind === "free") {
+        const item = placeFree(ctx, panel, spec, obstacles);
+        if (item) {
+          placed.push(item);
+          prev = item.outline;
+        } else {
+          warn(`Panel ${panel.index + 1}: no room for the thought "${spec.line.text}" beside its thinker's face; it was left out.`);
+        }
+        continue;
+      }
       if (spec.kind === "narr" || spec.kind === "tag") {
-        const plan = boxPlan(ctx, spec, panel);
+        let plan = boxPlan(ctx, spec, panel);
         const rect: Rect = { kind: "rect", x: 0, y: 0, w: plan.w, h: plan.h };
         let spot: Rect | null = null;
         if (spec.kind === "tag") {
           const who = panel.speakers.find((s) => spec.line.text.toLowerCase().startsWith((s.id ?? "").toLowerCase())) ?? panel.speakers[0];
           const want = who ? { x: who.face.x + (who.face.x > panel.box.x + panel.box.w / 2 ? -1 : 1) * who.face.r * 1.6, y: who.face.y + who.face.r * 1.9 } : { x: panel.box.x, y: panel.box.y + panel.box.h };
           spot = placeNear(panel, rect, want, obstacles);
+        } else if (panel.floating && panel.speakers[0] && !spec.at) {
+          // a portrait with its caption: the box beside the face, on the open side, set narrower until it fits there
+          const f = panel.speakers[0].face;
+          const side = f.x > panel.box.x + panel.box.w / 2 ? -1 : 1;
+          for (const narrow of [0.6, 0.46, 0.36]) {
+            const p = boxPlan(ctx, spec, panel, 1, narrow);
+            const r: Rect = { kind: "rect", x: 0, y: 0, w: p.w, h: p.h };
+            const want = { x: f.x + side * (f.r * 1.5 + r.w / 2), y: f.y + f.r * (corners === 0 ? 0.2 : 2.4) };
+            spot = placeNear(panel, r, want, obstacles, 0.2);
+            if (spot) {
+              plan = p;
+              break;
+            }
+          }
+          corners += 1;
         } else {
           const order = corners === 0 && i === 0 ? ["tl", "tr", "bl", "br"] : ["br", "bl", "tr", "tl"];
           spot = placeCorner(panel, rect, order, obstacles, spec) ?? placeNear(panel, rect, { x: panel.box.x, y: panel.box.y }, obstacles);
@@ -1377,6 +1452,29 @@ const drawSfx = (ctx: Ctx2D, item: Placed, style: Style) => {
   ctx.restore();
 };
 
+/** A free thought: heavy black letters in a broad white edge, on the art itself, with no balloon round them. */
+const drawFree = (ctx: Ctx2D, item: Placed, style: Style) => {
+  ctx.save();
+  ctx.font = item.font;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.lineJoin = "round";
+  for (const pass of [0, 1]) {
+    for (const line of item.lines) {
+      const y = line.y + item.size * 0.04;
+      if (pass === 0) {
+        ctx.strokeStyle = PAPER;
+        ctx.lineWidth = item.size * 0.34;
+        ctx.strokeText(line.text, line.x, y);
+      } else {
+        ctx.fillStyle = style.ink;
+        ctx.fillText(line.text, line.x, y);
+      }
+    }
+  }
+  ctx.restore();
+};
+
 /** Draw the page's lettering: sound words under the boxes, the boxes under the balloons, and a sound word marked `over` over them all. */
 export const drawLetters = (ctx: Ctx2D, placed: Placed[], mode: "final" | "name") => {
   const style: Style = { line: mode === "name" ? 2 : 2.6, ink: INK, mode };
@@ -1385,6 +1483,9 @@ export const drawLetters = (ctx: Ctx2D, placed: Placed[], mode: "final" | "name"
   }
   for (const item of placed.filter((p) => p.kind === "narr" || p.kind === "tag" || (p.kind === "system" && p.shape.kind === "rect"))) {
     drawBox(ctx, item, style);
+  }
+  for (const item of placed.filter((p) => p.kind === "free")) {
+    drawFree(ctx, item, style);
   }
   for (const item of placed.filter((p) => p.shape.kind === "ellipse")) {
     drawBalloon(ctx, item, style);

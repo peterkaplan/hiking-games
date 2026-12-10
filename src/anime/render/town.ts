@@ -1469,6 +1469,50 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
  */
 const OUT = { front: 7.4, kerb: 4.0, door: [-2.8, -1.2] as const, shop: [-3.1, 9.2] as const };
 
+/** The STAFF WANTED sign on Hello Mart's glass, by the door. */
+const martSign = (ctx: Ctx2D) => {
+  onFace(ctx, [OUT.door[1] + 0.35, 2.12, OUT.front - 0.03], [0.6, 0, 0], [0, -0.78, 0], 100, 130, () => staffWanted(ctx));
+};
+
+/**
+ * What stands just inside Hello Mart's window and on its glass, in front of
+ * anyone further in: the clerk's cabinet by the door and the magazine rack
+ * along the glass (both to the hip), the mullions, and a glint across every
+ * pane.
+ */
+const martGlass = (ctx: Ctx2D) => {
+  const zf = OUT.front;
+  const s1 = OUT.shop[1];
+  upright(ctx, OUT.door[1] + 0.2, OUT.door[1] + 2.7, 0, 0.95, zf + 0.5, I.light, 1.2);
+  // the magazine rack along the glass: the backs of the covers in a row
+  upright(ctx, OUT.door[1] + 3.0, s1 - 0.1, 0, 0.95, zf + 0.5, I.mid, 1.2);
+  for (let x = OUT.door[1] + 3.1; x < s1 - 0.3; x += 0.24) {
+    upright(ctx, x, x + 0.2, 0.95, 1.18, zf + 0.55, I.light, 0.6);
+  }
+  // mullions and a glint across every pane
+  for (let x = OUT.shop[0] + 3.6; x < s1; x += 1.8) {
+    upright(ctx, x - 0.05, x + 0.05, 0, 2.55, zf - 0.01, I.ink);
+  }
+  ctx.strokeStyle = I.ink;
+  for (let x = OUT.door[1] + 0.4; x < s1 - 0.6; x += 1.8) {
+    const [ax, ay] = P(x, 0.9, zf - 0.02);
+    const [bx, by] = P(x + 0.8, 2.3, zf - 0.02);
+    const gap = scaleAt(zf) * 0.12;
+    pen(ctx, 0.8);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.moveTo(ax + gap, ay + gap * 0.4);
+    ctx.lineTo(ax + gap + (bx - ax) * 0.6, ay + gap * 0.4 + (by - ay) * 0.6);
+    ctx.stroke();
+  }
+};
+
+/** The depth a figure who stands `far` in the street outside Hello Mart is put at: inside, a metre behind the glass. */
+export const MART_INSIDE = OUT.front + 1.0;
+/** Across Hello Mart's window, the middle of each pane clear of the sign: where someone inside is seen through it. */
+export const MART_PANES = [1.4, 3.2, 5.0, 6.8];
+
 const konbiniOut = (ctx: Ctx2D, span: Span, sign: boolean) => {
   lens(540);
   fillAll(ctx, span, I.ink);
@@ -1530,31 +1574,8 @@ const konbiniOut = (ctx: Ctx2D, span: Span, sign: boolean) => {
   for (const z of [1.5, 3.0, 4.5]) {
     upright(ctx, s0 + 0.2, s1 - 0.2, 2.42, 2.48, zf + z, I.light, 0.5);
   }
-  // the clerk's cabinet behind the glass by the door, and the counter beyond it
-  upright(ctx, OUT.door[1] + 0.2, OUT.door[1] + 2.7, 0, 0.95, zf + 0.5, I.light, 1.2);
   upright(ctx, OUT.door[1] + 0.3, OUT.door[1] + 2.8, 0.95, 1.08, zf + 2.6, I.mid, 0.9);
-  // the magazine rack along the glass: the backs of the covers in a row
-  upright(ctx, OUT.door[1] + 3.0, s1 - 0.1, 0, 0.95, zf + 0.5, I.mid, 1.2);
-  for (let x = OUT.door[1] + 3.1; x < s1 - 0.3; x += 0.24) {
-    upright(ctx, x, x + 0.2, 0.95, 1.18, zf + 0.55, I.light, 0.6);
-  }
-  // mullions and a glint across every pane
-  for (let x = s0 + 3.6; x < s1; x += 1.8) {
-    upright(ctx, x - 0.05, x + 0.05, 0, 2.55, zf - 0.01, I.ink);
-  }
-  ctx.strokeStyle = I.ink;
-  for (let x = OUT.door[1] + 0.4; x < s1 - 0.6; x += 1.8) {
-    const [ax, ay] = P(x, 0.9, zf - 0.02);
-    const [bx, by] = P(x + 0.8, 2.3, zf - 0.02);
-    const gap = scaleAt(zf) * 0.12;
-    pen(ctx, 0.8);
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
-    ctx.moveTo(ax + gap, ay + gap * 0.4);
-    ctx.lineTo(ax + gap + (bx - ax) * 0.6, ay + gap * 0.4 + (by - ay) * 0.6);
-    ctx.stroke();
-  }
+  martGlass(ctx);
   // the door: two glass leaves in light frames, the chime box over it
   upright(ctx, OUT.door[0], OUT.door[1], 0, 2.4, zf - 0.02, I.paper, 2);
   for (const [a, b] of [
@@ -1568,7 +1589,7 @@ const konbiniOut = (ctx: Ctx2D, span: Span, sign: boolean) => {
   upright(ctx, s0, OUT.door[0] - 0.02, 0, 2.55, zf - 0.02, I.mid, 1.4);
   // the sign on the glass by the door
   if (sign) {
-    onFace(ctx, [OUT.door[1] + 0.35, 2.12, zf - 0.03], [0.6, 0, 0], [0, -0.78, 0], 100, 130, () => staffWanted(ctx));
+    martSign(ctx);
   }
   // the fascia: lit, the name across it between two stripes
   upright(ctx, s0 - 0.1, s1 + 0.1, 2.6, 3.45, zf - 0.08, I.paper, 2.2);
@@ -3787,6 +3808,13 @@ const FRONTS: Record<string, (ctx: Ctx2D) => void> = {
     lens(540);
     I = inksOf(DENTIST_HUE, 0.5);
     dentistCounter(ctx);
+  },
+  // someone `far` outside Hello Mart is inside it, seen through the window over the rack
+  "konbini-out": (ctx) => {
+    lens(540);
+    I = inksOf(NIGHT_HUE, 0.5);
+    martGlass(ctx);
+    martSign(ctx);
   },
 };
 
