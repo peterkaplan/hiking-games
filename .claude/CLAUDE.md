@@ -349,7 +349,7 @@ Consultants (also in `.claude/agents/`) advise; they are not gates and never edi
 - `character-designer`: telling the cast apart, appeal.
 - `franchise-producer`: hook, retention, where the effort and credits go.
 
-Call them when planning an arc, adapting a chapter, or adding a character. Their recommendations are collected in `src/anime/CONSULT.md`.
+Call them when planning an arc, adapting a chapter, or adding a character. Their recommendations are collected in `src/anime/consult/recommendations.md`; how they speak for the Slime team is in `src/anime/consult/playbook.md`.
 
 Two formats, both through the same gates. A **short** is 15 to 40 seconds: it opens on the action, carries one joke or one twist, and ends on a question. An **episode** is 55 to 90 seconds. Cut the short first; make the episode only if the short earns it. The lint knows both and also counts shots that are only a face and a line: a warning there means the cut is people taking turns to speak, which does not hold a scrolling audience.
 
