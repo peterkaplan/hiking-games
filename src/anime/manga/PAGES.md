@@ -287,6 +287,7 @@ three-quarter and profile, then the held things and the creatures.
 | `sarah` | the guild receptionist | chestnut bob, glasses; white blouse, pencil skirt, lanyard |
 | `slime` | Pururu | no body: a blue blob with two dot eyes, a smile when `happy` |
 | `goblin` | a goblin | small, green-skinned, pointed ears, ragged brown clothes; give it `club` |
+| `demon` | one of the demon horde | near black all over, horns, a wide black cape: several in a panel make a dark rank (the face stays paper in print) |
 
 Parts any look can take, as `extras` in `LOOK_TABLE`: `elf-ears`, `cat-ears`,
 `tail`, `horns`, `crown` (`crown-cracked`), `beard`, `plate` (pauldrons, and

@@ -494,6 +494,22 @@ const CAST: Record<string, Look> = {
     accent: "#9be05a",
     extras: ["elf-ears", "small"],
   }),
+  // one of the demon horde: drawn near black all over, horns and a ragged cape, so a rank of them is a silhouette
+  demon: derive("duke", {
+    ...hair(["#1a1620", "#0e0c12", "#3a3444", "#000000"]),
+    ...eyes(["#e02040", "#600010", "#ff8090"]),
+    skin: "#3a3440",
+    skinShade: "#241f2a",
+    skinLine: "#000000",
+    back: "short",
+    bangs: "messy",
+    outfit: "plain",
+    cloth: "#201c26",
+    clothShade: "#121016",
+    trim: "#2a2430",
+    accent: "#e02040",
+    extras: ["horns", "bigcape", "trousers"],
+  }),
 };
 
 /** The Hello Mart vest, its stripe, and what the trainee's badge says. */

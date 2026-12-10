@@ -6,8 +6,8 @@
  * Page 1, the line-up: all nine looks front, three-quarter and profile, three to a panel, the size a phone
  * shows them, to be named by outline alone. Pages 2-4, each look large in the three views. Page 5, the held
  * things: the sword broken, whole and legendary, the bow, the daggers, the crystal ball whole and cracked, the
- * coin pouch and three coins, the crown whole and cracked, the bucket. Page 6, the creatures: the slime and a
- * pack of goblins.
+ * coin pouch and three coins, the crown whole and cracked, the bucket. Page 6, the creatures: the slime, a
+ * pack of goblins and a rank of the demon horde.
  */
 export const FANTASY_SHEET = `TITLE: Fantasy model sheet
 EPISODE: Model sheet
@@ -25,6 +25,10 @@ CAST slm = Pururu, slime
 CAST gb1 = Goblin, goblin
 CAST gb2 = Goblin, goblin
 CAST gb3 = Goblin, goblin
+CAST dm1 = Demon, demon
+CAST dm2 = Demon, demon
+CAST dm3 = Demon, demon
+CAST dm4 = Demon, demon
 
 === PAGE
 --- 33%
@@ -124,7 +128,10 @@ NARR: bucket
 NARR: slime
 > white | WS kng(angry, idle, crown-cracked, right, profile) | | 50%
 NARR: crown-cracked
---- 50%
+--- 25%
 > white | WS gb1(angry, idle, club, front) + gb2(angry, idle, club, right) + gb3(angry, idle, club, left) | |
 NARR: goblin
+--- 25%
+> white | WS dm1(angry, idle, front) + dm2(angry, idle, right) + dm3(angry, idle, left) + dm4(angry, idle, front) | |
+NARR: demon
 `;

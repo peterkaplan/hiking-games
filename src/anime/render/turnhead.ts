@@ -1747,13 +1747,14 @@ const drawBeard = (ctx: Ctx2D, T: Turned, m: Mods) => {
     if (facesLens(L, u) < -0.15) {
       continue;
     }
-    const yTop = lerp(b.ear.top + 0.1, b.chin - 0.22, Math.min(1, ((1.45 - Math.abs(u)) / 0.8) ** 1.4));
+    const t = Math.cos((u / 1.45) * (Math.PI / 2));
+    const yTop = lerp(b.ear.top - 0.05, b.chin - 0.3, t ** 0.6);
     edge.push(at2(L, skinAt(b, m, u, yTop)));
-    const low = skinAt(b, m, u * 0.9, b.chin - 0.05);
-    lower.push(at2(L, [low[0] * 1.08, low[1] + 0.85 * Math.cos(u * 1.1) ** 2, low[2] + 0.18]));
+    const low = skinAt(b, m, u, lerp(b.ear.top + 0.55, b.chin - 0.08, t));
+    lower.push(at2(L, [low[0] * 1.06, low[1] + 0.55 * t ** 2, low[2] + 0.1 * t]));
   }
   if (edge.length > 2) {
-    shapeInk(ctx, [...edge, ...lower.reverse()], look.hairShade, look.hairLine);
+    shapeInk(ctx, [...edge, ...lower.reverse()], mixColor(look.hairShade, look.hairLine, 0.35), look.hairLine);
   }
 };
 
