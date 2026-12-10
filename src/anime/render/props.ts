@@ -244,13 +244,100 @@ const folded = (ctx: Ctx2D) => {
   }
 };
 
+/**
+ * One half of a sheet torn down the middle, in its own frame: the top of the
+ * rip at 0,0 under the fist, the half running out to `side` and down, its
+ * inner edge jagged where it tore, the writing cut through at the rip.
+ */
+const tornHalf = (ctx: Ctx2D, side: -1 | 1, hand: HandSkin) => {
+  const w = 0.95;
+  const top = -0.2;
+  const h = 2.7;
+  // the rip: a ragged line from the top to the bottom, a little in and out
+  const rip: [number, number][] = [];
+  const steps = 14;
+  for (let i = 0; i <= steps; i += 1) {
+    const y = top + (h * i) / steps;
+    const nudge = ((i * 37 + (side > 0 ? 11 : 3)) % 7) / 7;
+    rip.push([side * (0.02 + nudge * 0.09), y]);
+  }
+  ctx.beginPath();
+  ctx.moveTo(rip[0]?.[0] ?? 0, top);
+  ctx.lineTo(side * w, top);
+  ctx.lineTo(side * w, top + h);
+  for (let i = rip.length - 1; i >= 0; i -= 1) {
+    const [x, y] = rip[i] ?? [0, 0];
+    ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "#fbf8ee";
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 0.045;
+  ctx.stroke();
+  // the writing, cut off at the rip: a heading, then lines
+  ctx.save();
+  ctx.clip();
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.11;
+  ctx.beginPath();
+  ctx.moveTo(0, top + 0.3);
+  ctx.lineTo(side * (w - 0.14), top + 0.3);
+  ctx.stroke();
+  ctx.lineWidth = 0.05;
+  ctx.strokeStyle = "#6c667c";
+  for (const [i, wide] of [0.7, 0.5, 0.76, 0.42, 0.72, 0.6, 0.36, 0.66, 0.55, 0.7].entries()) {
+    const y = top + 0.66 + i * 0.2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(side * wide, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // the fist's thumb over the top edge, beside the rip
+  thumb(ctx, side * 0.22, false, hand, -top);
+};
+
+/** A sheet torn in two: a half in each fist, swinging away from the rip between them. */
+const tornSheet = (ctx: Ctx2D, grips: [number, number][], hand: HandSkin) => {
+  const sorted = [...grips].sort((a, b) => a[0] - b[0]);
+  const left = sorted[0] ?? [-0.3, 0];
+  const right = sorted.at(-1) ?? [0.3, 0];
+  for (const [side, [gx, gy]] of [
+    [-1, left],
+    [1, right],
+  ] as const) {
+    ctx.save();
+    // each half hangs from its fist, the top of the rip a little inside it
+    ctx.translate(gx - side * 0.12, gy);
+    ctx.rotate(-side * 0.32);
+    tornHalf(ctx, side, hand);
+    ctx.restore();
+  }
+};
+
 /** A work cap hung by its peak: the peak up into the fist, the crown hanging under it, the opening to the back. */
 const cap = (ctx: Ctx2D, prop: PropAt, _time: number, k = 1, grip: [number, number] = [0, -0.5]) => {
+  // the size of the head it came off: about a head deep from the peak to the back of the band
+  ctx.save();
+  ctx.translate(grip[0], grip[1]);
+  ctx.scale(CAP_SIZE, CAP_SIZE);
+  ctx.translate(-grip[0], -grip[1]);
+  capAtGrip(ctx, prop, k, grip);
+  ctx.restore();
+};
+
+const CAP_SIZE = 1.6;
+
+const capAtGrip = (ctx: Ctx2D, prop: PropAt, k: number, grip: [number, number]) => {
   const [gx, gy] = grip;
   const tip: [number, number] = [gx, gy + 0.3 * k];
   const root: [number, number] = [gx + 0.06, tip[1] + 0.5];
   const out = prop.holder.turn < 0 ? -1 : 1;
-  const cloth = "#2f3550";
+  // the same cloth as the cap on the head (turnhead.ts, workcap), so it reads as his cap against the navy jacket
+  const cloth = "#6f7d92";
   ctx.lineJoin = "round";
   ctx.strokeStyle = INK;
   ctx.lineWidth = 0.035;
@@ -287,7 +374,7 @@ const cap = (ctx: Ctx2D, prop: PropAt, _time: number, k = 1, grip: [number, numb
   ctx.lineTo(tip[0] + out * 0.1, tip[1]);
   ctx.quadraticCurveTo(tip[0] + out * 0.06, (tip[1] + root[1]) / 2, root[0] + out * 0.12, root[1] + 0.06);
   ctx.closePath();
-  ctx.fillStyle = "#454c68";
+  ctx.fillStyle = "#59657a";
   ctx.fill();
   ctx.lineWidth = 0.035;
   ctx.stroke();
@@ -546,7 +633,21 @@ const umbrella = (ctx: Ctx2D, prop: PropAt, _time: number, k = 1, grip: [number,
   ctx.stroke();
 };
 
-const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = { phone, ring, paper, page, letter, folded, cap, bag, onigiri, tea, umbrella };
+const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
+  phone,
+  ring,
+  paper,
+  page,
+  letter,
+  folded,
+  // drawn from both grips in drawProp
+  torn: () => undefined,
+  cap,
+  bag,
+  onigiri,
+  tea,
+  umbrella,
+};
 
 /** The skin of the hand holding a thing: a thumb laid over it is drawn in it. */
 export type HandSkin = { skin: string; shade: string; line: string };
@@ -621,7 +722,9 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
   // a head radius, in the prop's units
   const k = prop.u / size;
   const hung = { bag, cap, umbrella }[prop.kind as "bag"];
-  if (hung && prop.grip) {
+  if (prop.kind === "torn") {
+    tornSheet(ctx, (prop.grips ?? []).map(local), hand);
+  } else if (hung && prop.grip) {
     // hung from the fist: drawn from where the fist is, so the handles go up into it
     hung(ctx, prop, time, k, local(prop.grip));
   } else {

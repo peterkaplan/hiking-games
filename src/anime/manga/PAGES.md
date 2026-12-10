@@ -136,6 +136,7 @@ figure-sheet` prints every one of them for two of the cast.
 | pointing | `point` | the framing keeps the hand in |
 | counting on the fingers | `count` | |
 | a folded paper held up to be read | `hold` + `folded` | |
+| a sheet torn in two | `cup` + `torn` | a half in each fist, the rip between them, the halves falling away |
 | hands in the pockets | `pockets` | |
 | carrying a shopping bag | `bag` (with any gesture or none; `walk` to carry it walking) | |
 | a furled umbrella hanging from the hand | `umbrella` | in the other hand when the leading one holds something (`phone`) |
@@ -201,7 +202,7 @@ MINA (whisper): I'll hold.         dashed balloon
 GORO (off-l): HEY!                 speech from outside the panel, tail to the left edge (off-r/t/b; off = where he was last seen)
 NARR: Route 9.                     narration box, tucked into a corner
 TAG: Goro, 42. Night driver.       name card by the person
-SYSTEM: From: Goddess / Text       a phone thread (with From:), else a window; / breaks lines
+SYSTEM: From: Goddess / Text       a phone thread (with From:), else a window; / breaks lines; (big) or (huge) sets it larger
 SFX: HONK HONK!!                   a sound word in the art, may break the frame; (small) (big) (huge)
 SND: buzz                          video only: not lettered
 MINA (@tr): ... / (@0.04,0.13): ...    put it there (@tl @t @tr @l @c @r @bl @b @br, or a point of the panel box)

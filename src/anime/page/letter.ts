@@ -809,18 +809,21 @@ const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters, shrink = 1) 
     return { w: Math.max(nw, tw) + pad * 2, h: (note ? size * 1.95 : size * 1.05) + pad * 2 - 4, lines, font: nameFont, size, noteFont };
   }
   if (spec.kind === "system") {
+    // `SYSTEM (big):` / `(huge):` sets a window's type larger, for a text that must be read at a glance
+    const grow = Math.max(1, spec.scale);
+    const sized = Math.round(size * grow);
     const rows = spec.line.text.split(ROWS_RE).filter(Boolean);
     const phone = rows.some((r) => FROM_RE.test(r));
-    const font = fontFor("system", size);
+    const font = fontFor("system", sized);
     ctx.font = font;
-    const maxW = Math.min(panel.box.w * 0.7, 440) * shrink;
+    const maxW = Math.min(panel.box.w * (grow > 1 ? 0.8 : 0.7), 440 * grow) * shrink;
     const lines: TextLine[] = [];
     let y = 0;
-    const pad = 16 * shrink;
-    const lh = size * 1.16;
+    const pad = 16 * shrink * grow;
+    const lh = sized * 1.16;
     let width = 0;
     for (const [i, row] of rows.entries()) {
-      const shaped = shapeBox(ctx, row.replace(FROM_RE, ""), size, font, maxW);
+      const shaped = shapeBox(ctx, row.replace(FROM_RE, ""), sized, font, maxW);
       for (const l of shaped.lines) {
         lines.push({ text: l.text, w: l.w, x: 0, y: y + lh / 2 });
         width = Math.max(width, l.w);
@@ -834,7 +837,7 @@ const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters, shrink = 1) 
       l.x = (w - l.w) / 2;
       l.y += pad + (phone ? 14 : 0);
     }
-    return { w, h, lines, font, size, phone };
+    return { w, h, lines, font, size: sized, phone };
   }
   const font = fontFor("narr", size);
   const maxW = Math.min(panel.box.w * 0.6, 430);

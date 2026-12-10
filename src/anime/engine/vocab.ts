@@ -297,6 +297,7 @@ export const PROPS: Record<string, string> = {
   page: "an old page of instructions with a bell drawn at its head",
   letter: "a love letter: a sealed envelope with a heart on it",
   folded: "a sheet folded in three, held up with its writing to the reader",
+  torn: "a sheet torn in two down the middle, a half in each fist, the halves falling away from the rip (with `cup`, so both hands are up)",
   cap: "a work cap, held by its peak when it is not on the head",
   bag: "a shopping bag hanging from the hand by its handles",
   onigiri: "a rice ball in its strip of seaweed",

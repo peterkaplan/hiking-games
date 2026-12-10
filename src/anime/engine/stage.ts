@@ -506,6 +506,12 @@ const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Po
     const h = palm(arm, 0.5);
     return { ...at(h.x, h.y), grip, angle: fore - Math.PI / 2 };
   }
+  if (kind === "torn" && sk.body) {
+    // a half in each fist: the rip runs down between the hands
+    const a = palm(sk.right, 0.3);
+    const b = palm(sk.left, 0.3);
+    return { ...at((a.x + b.x) / 2, (a.y + b.y) / 2), grip, angle: 0, grips: [at(a.x, a.y), at(b.x, b.y)] };
+  }
   if (kind === "tea" && sk.body) {
     // between the two hands, which are round it
     const a = palm(sk.right, 0.42);
