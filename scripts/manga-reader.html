@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Isekai Manga Reader</title>
-<meta name="claude:search" content="A manga reader for two comedy isekai series, __TITLES__, three chapters each, and printed black-and-white manga pages. Pick a series and chapter, then scroll the panels top to bottom like a webtoon on a phone; or open a printed book and read it a page at a time on a phone, or in two-page spreads left to right on a wide screen. Speech balloons, sound words and screentone.">
+<meta name="claude:search" content="A manga reader for printed black-and-white manga, among them the one-shot Look Both Ways, and comedy isekai series __TITLES__. Pick a series and chapter, then scroll the panels top to bottom like a webtoon on a phone; or open a printed book and read it a page at a time on a phone, or in two-page spreads left to right on a wide screen. Speech balloons, sound words and screentone.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
@@ -86,8 +86,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const library = () => {
   document.title = "Isekai Manga Reader";
   app.innerHTML = `<div class="wrap">
-    <h1>Two isekai. Three chapters each.</h1>
-    <p class="intro">Pick a series and a chapter, then scroll the panels top to bottom, like a webtoon.</p>
+    ${SERIES.length > 0 ? `<h1>Two isekai. Three chapters each.</h1>
+    <p class="intro">Pick a series and a chapter, then scroll the panels top to bottom, like a webtoon.</p>` : ""}
     <div class="shelf">${SERIES.map((s) => `
       <article class="card">
         <img src="${esc(s.cover)}" alt="Cover panel of ${esc(s.title)}">

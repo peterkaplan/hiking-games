@@ -42,6 +42,9 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const jpgs = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".jpg")).sort() : []);
 const PAGE_RE = /^p\d+\.jpg$/;
+// BOOKS=a,b keeps only those printed books; PANELS=0 leaves out the panel series; NAME=0 leaves out the roughs
+const ONLY = (process.env.BOOKS || "").split(",").filter(Boolean);
+const MODES = process.env.NAME === "0" ? ["pages"] : ["pages", "name"];
 const SPREAD_RE = /^s(\d+)-\d+\.jpg$/;
 
 /** Every printed book: its pages, and its name if one was drawn, copied into the site. */
@@ -49,12 +52,12 @@ const books = () => {
   const out = [];
   for (const id of fs.readdirSync(SRC).sort()) {
     const file = path.join(SRC, id, "book.json");
-    if (!fs.existsSync(file)) {
+    if (!fs.existsSync(file) || (ONLY.length > 0 && !ONLY.includes(id))) {
       continue;
     }
     const book = JSON.parse(fs.readFileSync(file, "utf8"));
     const entry = { id, title: book.title || id, pages: [], name: [], spreads: { pages: {}, name: {} } };
-    for (const mode of ["pages", "name"]) {
+    for (const mode of MODES) {
       const from = path.join(SRC, id, mode);
       const files = jpgs(from);
       if (files.length === 0) {
@@ -85,7 +88,7 @@ const build = () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   const data = [];
   for (const s of SERIES) {
-    if (!fs.existsSync(path.join(SRC, s.id, "ch1"))) {
+    if (process.env.PANELS === "0" || !fs.existsSync(path.join(SRC, s.id, "ch1"))) {
       continue;
     }
     const chapters = [];
