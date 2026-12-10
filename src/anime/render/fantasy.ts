@@ -633,12 +633,112 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
 const TOWN_HUE: Rgb = [215, 190, 150];
 const STREET = { half: 4.2, deep: 70 };
 
+/** The 3D house's body behind its front: the ends of the row, eight metres deep. */
+const houseBody = (x: number, z0: number, z1: number, h: number, seed: string) => {
+  const back = x + Math.sign(x) * 8;
+  for (const z of [z0, z1]) {
+    captureItem({
+      k: "poly",
+      pts: [
+        [x, 0, z],
+        [back, 0, z],
+        [back, h, z],
+        [x, h, z],
+      ],
+      tone: "paper",
+      fill: I.paper,
+      mat: "house",
+    });
+  }
+  captureItem({
+    k: "poly",
+    pts: [
+      [back, 0, z0],
+      [back, 0, z1],
+      [back, h, z1],
+      [back, h, z0],
+    ],
+    tone: "paper",
+    fill: I.paper,
+    mat: "house",
+  });
+  // a chimney on some
+  if (rng(`${seed}-chimney`)() < 0.5) {
+    const cz = z0 + (z1 - z0) * 0.3;
+    const cx = x + Math.sign(x) * 4.5;
+    captureItem({ k: "box", x: [Math.min(cx, cx + 0.6), Math.max(cx, cx + 0.6)], y: [h, h + 3.4], z: [cz, cz + 0.6], tones: { front: "mid", top: "ink", side: "mid", bottom: "mid" }, mat: "house.chimney" });
+  }
+};
+
+/** The 3D house's roof over one gable: two slopes running back from the street, the ridge level with the gable's peak. */
+const houseRoof = (x: number, eave: number, h: number, top: number, a: number, b: number, seed: string) => {
+  const back = x + Math.sign(x) * 8.3;
+  const m = (a + b) / 2;
+  const mat = rng(`${seed}-roof`)() < 0.6 ? "house.roof" : "house.slate";
+  for (const [e, f] of [
+    [a - 0.25, h - 0.15],
+    [b + 0.25, h - 0.15],
+  ] as const) {
+    captureItem({
+      k: "poly",
+      pts: [
+        [eave, f, e],
+        [eave, top + 0.2, m],
+        [back, top + 0.2, m],
+        [back, f, e],
+      ],
+      tone: "dark",
+      fill: I.dark,
+      mat,
+    });
+  }
+  // the back gable, closing the roof's far end
+  captureItem({
+    k: "poly",
+    pts: [
+      [back, h, a],
+      [back, h, b],
+      [back, top, m],
+    ],
+    tone: "paper",
+    fill: I.paper,
+    mat: "house",
+  });
+};
+
+/** The 3D town's hills beyond the palisade: low green swells all round, far off, softened by the air. */
+const townHills = () => {
+  const height = (a: number) => 20 + 9 * Math.sin(3 * a + 1) + 6 * Math.sin(7 * a + 2) + 3 * Math.sin(13 * a);
+  const dist = 220;
+  for (let i = 0; i < 48; i += 1) {
+    const a0 = (i / 48) * TAU;
+    const a1 = ((i + 1) / 48) * TAU;
+    captureItem({
+      k: "poly",
+      pts: [
+        [Math.sin(a0) * dist, 0, Math.cos(a0) * dist],
+        [Math.sin(a1) * dist, 0, Math.cos(a1) * dist],
+        [Math.sin(a1) * dist, height(a1), Math.cos(a1) * dist],
+        [Math.sin(a0) * dist, height(a0), Math.cos(a0) * dist],
+      ],
+      tone: "light",
+      fill: I.light,
+      mat: "hills",
+    });
+  }
+};
+
 /** A timber-framed house facing the street side on, at x (its front), from z0 to z1, a roof sloping away over it. */
 const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: string, sign: "mug" | "sword" | "none") => {
   const r = rng(seed);
   const s = Math.sign(x);
+  const was = setMat("house");
   sideOn(ctx, x, 0, h, z0, z1, I.paper, 1.4);
+  if (capturing()) {
+    houseBody(x, z0, z1, h, seed);
+  }
   // the beams
+  setMat("house.beam");
   for (const y of [0.15, h * 0.5, h]) {
     seg(ctx, [x, y, z0], [x, y, z1], 2);
   }
@@ -652,7 +752,9 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
   }
   // a door and windows with shutters
   const door = z0 + bay * (0.25 + Math.floor(r() * (bays - 1)));
+  setMat("house.door");
   sideOn(ctx, x, 0, 2.0, door, door + 0.9, I.mid, 1.6);
+  setMat("house.window");
   for (let i = 0; i < bays; i += 1) {
     const z = z0 + i * bay + bay * 0.3;
     if (Math.abs(z - door) > 1) {
@@ -669,6 +771,7 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
     const m = (a + b) / 2;
     const top = h + g * 0.55;
     sideOn(ctx, x, h, h, a, b, null);
+    setMat("house");
     fill3(
       ctx,
       [
@@ -679,10 +782,16 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
       I.paper,
       1.4
     );
+    setMat("house.beam");
     seg(ctx, [x, h, m], [x, top, m], 2);
     seg(ctx, [x, h + (top - h) * 0.45, a + g * 0.22], [x, h + (top - h) * 0.45, b - g * 0.22], 1.6);
+    setMat("house.window");
     sideOn(ctx, x, h + (top - h) * 0.15, h + (top - h) * 0.38, m - 0.25, m + 0.25, I.ink, 1);
     const eave = x - s * 0.35;
+    if (capturing()) {
+      houseRoof(x, eave, h, top, a, b, seed);
+    }
+    setMat("house.eave");
     fill3(
       ctx,
       [
@@ -698,6 +807,7 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
     );
   }
   // the beams as broad dark timbers, not hairlines
+  setMat("house.timber");
   for (let i = 0; i <= bays; i += 1) {
     const z = z0 + i * bay;
     sideOn(ctx, x, 0, h, z - 0.08, z + 0.08, I.dark, 0.8);
@@ -707,10 +817,12 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
     // a hanging sign on an iron bracket, out over the street, its face toward the lens
     const sz = door - 0.4;
     const out = x - s * 1.4;
+    setMat("sign.iron");
     seg(ctx, [x, 2.9, sz], [out, 2.9, sz], 2);
     seg(ctx, [out + s * 0.2, 2.9, sz], [out + s * 0.2, 2.75, sz], 1);
     seg(ctx, [out + s * 1.0, 2.9, sz], [out + s * 1.0, 2.75, sz], 1);
     const a = Math.min(out, out + s * 1.2);
+    setMat("sign.board");
     upright(ctx, a, a + 1.2, 2.05, 2.75, sz, I.paper, 1.6);
     onFace(ctx, [a, 2.75, sz - 0.01], [1.2, 0, 0], [0, -0.7, 0], 120, 70, () => {
       ctx.fillStyle = I.ink;
@@ -737,13 +849,18 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
       }
     });
   }
+  setMat(was);
 };
 
 const townStreet = (ctx: Ctx2D, span: Span) => {
   lens(540);
   inks(TOWN_HUE, 0.5);
   const { half, deep } = STREET;
+  const solid = capturing();
   fillAll(ctx, span, I.paper);
+  if (solid) {
+    townHills();
+  }
   // a high clear sky with a few clouds, the hills beyond the palisade
   const cr = rng("town-sky");
   for (let i = 0; i < Math.round((span.x1 - span.x0) / 380); i += 1) {
@@ -763,10 +880,14 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
   ctx.stroke();
   // the road: packed earth at the edges, cobbles down the middle
   const [g0, g1] = across(span, deep, 40);
-  ground(ctx, g0, g1, NEAR, deep * 3, I.light);
-  ground(ctx, -half, half, NEAR, deep, I.paper, 1);
+  const was = setMat("earth");
+  ground(ctx, solid ? -300 : g0, solid ? 300 : g1, solid ? -30 : NEAR, deep * 3, I.light);
+  setMat("ground");
+  ground(ctx, -half, half, solid ? -30 : NEAR, deep, I.paper, 1);
+  setMat("ground.joint");
   paving(ctx, -half, half, 0.4, 30, 0.4, 0.5, 0.45);
   // the palisade and its gate across the far end
+  setMat("palisade");
   const pz = deep - 4;
   for (let x = -half - 8; x < half + 8; x += 0.5) {
     if (Math.abs(x) < 1.4) {
@@ -785,6 +906,7 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
       0.8
     );
   }
+  setMat("gate");
   box3(ctx, [-2, -1.4], [0, 5.2], [pz - 0.3, pz + 0.3], { front: I.dark, side: I.dark }, 1);
   box3(ctx, [1.4, 2], [0, 5.2], [pz - 0.3, pz + 0.3], { front: I.dark, side: I.dark }, 1);
   upright(ctx, -2.2, 2.2, 4.4, 5.0, pz - 0.31, I.dark, 1);
@@ -805,7 +927,9 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
   // the well, a little off the middle of the street: a stone drum, two posts, a little roof, a bucket
   const wx = 1.7;
   const wz = 8.5;
+  setMat("well");
   drum(ctx, wx, wz, 0.75, 0, 0.85, I.light, I.ink, [0.33, 0.66]);
+  setMat("well.wood");
   // stones on its drum
   const [cx, cy] = P(wx, 0.42, wz);
   const rr = scaleAt(ahead(wx, wz)) * 0.75;
@@ -824,6 +948,7 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
     box3(ctx, [wx + s * 0.62 - 0.07, wx + s * 0.62 + 0.07], [0.85, 2.3], [wz - 0.07, wz + 0.07], { front: I.mid, side: I.dark }, 1.2);
   }
   seg(ctx, [wx - 0.62, 1.9, wz], [wx + 0.62, 1.9, wz], 2.2);
+  setMat("well.roof");
   fill3(
     ctx,
     [
@@ -835,8 +960,24 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
     I.dark,
     1.4
   );
+  if (solid) {
+    // the roof's far slope, which the lens never sees from the street
+    fill3(
+      ctx,
+      [
+        [wx - 0.95, 2.75, wz],
+        [wx + 0.95, 2.75, wz],
+        [wx + 0.95, 2.2, wz + 0.5],
+        [wx - 0.95, 2.2, wz + 0.5],
+      ],
+      I.dark
+    );
+  }
+  setMat("well.rope");
   seg(ctx, [wx + 0.1, 1.9, wz], [wx + 0.1, 1.3, wz], 0.8);
+  setMat("well.bucket");
   box3(ctx, [wx - 0.05, wx + 0.25], [1.05, 1.3], [wz - 0.15, wz + 0.15], { front: I.mid, top: I.ink, side: I.dark }, 1.2);
+  setMat(was);
 };
 
 // ---------------------------------------------------------------- the adventurers' guild

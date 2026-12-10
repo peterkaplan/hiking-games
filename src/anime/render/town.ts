@@ -120,6 +120,25 @@ export const light3 = (at: V3, kind: string, size = 1) => {
   captureItem({ k: "light", at, kind, size });
 };
 
+/** A wire hung through these points, sagging between each pair by `k` of a metre per ten metres of span. */
+export const sagging = (pts: V3[], k: number): V3[] => {
+  const out: V3[] = [];
+  for (let i = 0; i + 1 < pts.length; i += 1) {
+    const a = pts[i] as V3;
+    const b = pts[i + 1] as V3;
+    const sag = (Math.hypot(b[0] - a[0], b[2] - a[2]) / 10) * k;
+    for (let j = 0; j < 10; j += 1) {
+      const t = j / 10;
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 4 * t * (1 - t) * sag, a[2] + (b[2] - a[2]) * t]);
+    }
+  }
+  const last = pts.at(-1);
+  if (last) {
+    out.push(last);
+  }
+  return out;
+};
+
 /** Run `draw` with a sink installed: what it builds is recorded, not drawn. */
 export const captureSet = (draw: () => void): CaptureSink => {
   const sink: CaptureSink = { items: [], lens: null };
@@ -1297,6 +1316,7 @@ const roadBuilding = (ctx: Ctx2D, m: Mode, side: -1 | 1, z0: number, z1: number,
   const face = m.night ? I.ink : side < 0 ? I.light : I.mid;
   const end = m.night ? I.ink : I.dark;
   const edge = m.night ? I.paper : I.ink;
+  const was = setMat("bldg");
   // the west end, toward the lens
   fill3(
     ctx,
@@ -1312,39 +1332,67 @@ const roadBuilding = (ctx: Ctx2D, m: Mode, side: -1 | 1, z0: number, z1: number,
   );
   sideOn(ctx, xf, 0, h, z0, z1, face, 1.4, edge);
   // a parapet along the roof
+  setMat("bldg.parapet");
   sideOn(ctx, xf - side * 0.02, h - 0.35, h, z0, z1, m.night ? I.dark : I.paper, 1, edge);
+  if (SINK) {
+    // the 3D building has a roof, which no lens in the street saw
+    fill3(
+      ctx,
+      [
+        [xf, h - 0.3, z0],
+        [xb, h - 0.3, z0],
+        [xb, h - 0.3, z1],
+        [xf, h - 0.3, z1],
+      ],
+      I.dark
+    );
+  }
   // floors of windows; at night some are lit
   for (let fy = 3.6; fy < h - 1.2; fy += 3) {
     for (let z = z0 + 0.7; z < z1 - 1.3; z += 2.1) {
       const lit = m.night && r() > 0.62;
       const glass = m.night ? (lit ? I.paper : I.dark) : side < 0 ? I.mid : I.dark;
+      setMat("bldg.window");
       sideOn(ctx, xf - side * 0.03, fy, fy + 1.4, z, z + 1.3, glass, 0.8, edge);
       if (lit && r() > 0.5) {
         // a curtain half drawn
+        setMat("bldg.curtain");
         sideOn(ctx, xf - side * 0.04, fy, fy + 1.4, z, z + 0.45, I.light, 0.6, edge);
       }
     }
     // a balcony rail along each floor
+    setMat("bldg.rail");
     seg(ctx, [xf - side * 0.3, fy - 0.35, z0 + 0.3], [xf - side * 0.3, fy - 0.35, z1 - 0.3], 0.9, edge);
   }
   if (ground === "shutter") {
+    setMat("bldg.shutter");
     sideOn(ctx, xf - side * 0.03, 0, 2.6, z0 + 0.3, z1 - 0.3, m.night ? I.dark : I.mid, 1, edge);
+    setMat("bldg.shutter.rib");
     for (let y = 0.25; y < 2.6; y += 0.25) {
       seg(ctx, [xf - side * 0.04, y, z0 + 0.3], [xf - side * 0.04, y, z1 - 0.3], 0.6, I.ink);
     }
+    setMat("bldg.sign");
     sideOn(ctx, xf - side * 0.05, 2.75, 3.3, z0 + 0.3, z1 - 0.3, m.night ? I.mid : I.paper, 1, edge);
   } else if (ground === "shop") {
     const lit = m.night && r() > 0.4;
+    setMat("bldg.shop");
     sideOn(ctx, xf - side * 0.03, 0.1, 2.5, z0 + 0.4, z1 - 0.4, lit ? I.light : m.night ? I.dark : I.mid, 1, edge);
+    setMat("bldg.sign");
     sideOn(ctx, xf - side * 0.05, 2.7, 3.3, z0 + 0.3, z1 - 0.3, lit ? I.paper : m.night ? I.mid : I.paper, 1, edge);
+    if (lit) {
+      light3([xf - side * 0.9, 1.4, (z0 + z1) / 2], "shop", Math.min(1.6, (z1 - z0) / 6));
+    }
   }
+  setMat(was);
 };
 
 /** A street lamp on a pavement: the pole, the arm out over the road, the head, and at night its light. */
 const streetLamp = (ctx: Ctx2D, m: Mode, x: number, z: number, toward: number) => {
   const tip = x + toward * 1.6;
+  const was = setMat("lamp.pole");
   seg(ctx, [x, 0, z], [x, 6.2, z], 3, m.night ? I.dark : I.ink);
   seg(ctx, [x, 6.2, z], [tip, 6.5, z], 2.2, m.night ? I.dark : I.ink);
+  setMat("lamp.head");
   fill3(
     ctx,
     [
@@ -1356,33 +1404,70 @@ const streetLamp = (ctx: Ctx2D, m: Mode, x: number, z: number, toward: number) =
     m.night ? I.paper : I.mid,
     1
   );
+  if (SINK) {
+    // the head's housing over the lamp
+    setMat("lamp.pole");
+    fill3(
+      ctx,
+      [
+        [tip - 0.32, 6.5, z - 0.17],
+        [tip + 0.32, 6.5, z - 0.17],
+        [tip + 0.32, 6.5, z + 0.17],
+        [tip - 0.32, 6.5, z + 0.17],
+      ],
+      I.ink
+    );
+  }
   if (m.night) {
     lampLight(ctx, tip, 6.3, z, 0.9, true);
     reflection(ctx, tip, 6.3, z, 0.12);
   }
+  setMat(was);
 };
 
 /** A pedestrian signal on its pole, two boxes facing along the crossing, the lit one glowing at night. */
 const walkSignal = (ctx: Ctx2D, m: Mode, x: number, z: number, faces: number) => {
+  const was = setMat("signal.pole");
   seg(ctx, [x, 0, z], [x, 3.2, z], 2.6, m.night ? I.mid : I.ink);
+  setMat("signal");
   for (const [i, y] of [2.55, 2.0].entries()) {
     box3(ctx, [x - 0.12, x + 0.12], [y, y + 0.5], [z - 0.2, z + 0.2], { front: m.night ? I.dark : I.mid, side: m.night ? I.ink : I.dark }, 1, );
     if (m.night && i === 0 && ahead(x, z) > 1.5) {
       const [gx, gy] = P(x + faces * 0.14, y + 0.25, z);
       glow2(ctx, gx, gy, scaleAt(ahead(x, z)) * 0.35, [I.dark, I.mid, I.paper], 1.2);
     }
+    if (SINK && m.night && i === 0) {
+      // the lit figure on the signal's face, toward the crossing
+      const fx = x + faces * 0.125;
+      captureItem({
+        k: "poly",
+        pts: [
+          [fx, y + 0.08, z - 0.15],
+          [fx, y + 0.08, z + 0.15],
+          [fx, y + 0.42, z + 0.15],
+          [fx, y + 0.42, z - 0.15],
+        ],
+        tone: "paper",
+        fill: I.paper,
+        mat: "signal.lit",
+      });
+      light3([x + faces * 0.4, y + 0.25, z], "signal");
+    }
   }
   // the push-button box
   box3(ctx, [x - 0.08, x + 0.08], [1.1, 1.4], [z - 0.12, z + 0.12], { front: m.night ? I.mid : I.paper, side: I.light }, 0.8);
+  setMat(was);
 };
 
 /** The traffic light for cars coming east, hung over the near lane past the crossing, facing the lens. */
 const carSignal = (ctx: Ctx2D, m: Mode) => {
   const z = 3.4;
   const x0 = ST.kerbN - 0.4;
+  const was = setMat("signal.pole");
   seg(ctx, [x0, 0, z], [x0, 5.4, z], 3.2, m.night ? I.mid : I.ink);
   seg(ctx, [x0, 5.2, z], [x0 + 2.6, 5.2, z], 2.2, m.night ? I.mid : I.ink);
   const hx = x0 + 1.6;
+  setMat("signal");
   box3(ctx, [hx - 0.62, hx + 0.62], [4.85, 5.2], [z - 0.12, z + 0.08], { front: m.night ? I.dark : I.mid, bottom: I.ink }, 1.2);
   for (const [i, k] of [-0.4, 0, 0.4].entries()) {
     const [lx, ly] = P(hx + k, 5.02, z - 0.13);
@@ -1395,16 +1480,29 @@ const carSignal = (ctx: Ctx2D, m: Mode) => {
     if (lit && m.night) {
       glow2(ctx, lx, ly, rr * 2.8, [I.dark, I.mid, I.light, I.paper]);
     }
+    if (SINK) {
+      const on = lit && m.night;
+      const lamp = disc(hx + k, 0, 0, 0.13, 16).map(([px, , pz]): V3 => [px, 5.02 + pz, z - 0.13]);
+      captureItem({ k: "poly", pts: lamp, tone: on ? "paper" : "ink", fill: on ? I.paper : I.ink, mat: on ? "signal.red" : "signal.lamp" });
+      if (on) {
+        light3([hx + k, 5.02, z - 0.4], "signal-red");
+      }
+    }
   }
+  setMat(was);
 };
 
 /** A wooden-looking utility pole with its cross-arm and a transformer drum. */
 const utilityPole = (ctx: Ctx2D, m: Mode, x: number, z: number) => {
   const c = m.night ? I.ink : I.ink;
+  const was = setMat("pole");
   seg(ctx, [x, 0, z], [x, 10.5, z], 4, c);
+  setMat("pole.arm");
   seg(ctx, [x - 0.9, 9.6, z], [x + 0.9, 9.6, z], 2.4, c);
   seg(ctx, [x - 0.7, 8.6, z], [x + 0.7, 8.6, z], 2, c);
+  setMat("pole.box");
   box3(ctx, [x + 0.15, x + 0.6], [7.0, 7.9], [z - 0.22, z + 0.22], { front: m.night ? I.dark : I.mid, side: I.dark }, 1);
+  setMat(was);
 };
 
 /** Hello Mart's front as the street sees it: the lit glass, its door at the west end, the fascia, the sign by the door. */
@@ -1414,21 +1512,33 @@ const shopFrontSideOn = (ctx: Ctx2D, m: Mode, sign: boolean) => {
   // the building over it: three floors of flats
   roadBuilding(ctx, m, -1, z0 - 0.2, z1 + 0.2, 11.5, "mart-flats", "wall");
   // the glass, lit from inside, and the shelves and strip lights seen through it
+  const was = setMat("mart.glass");
   sideOn(ctx, xf + 0.02, 0.05, 2.5, z0, z1, m.night ? I.paper : I.light, 1.6);
+  if (SINK && m.night) {
+    for (let z = z0 + 1; z < z1; z += 3) {
+      light3([xf + 1.0, 1.3, z], "shop", 1.2);
+    }
+  }
+  setMat("mart.frame");
   for (let z = z0 + 1.6; z < z1; z += 1.8) {
     sideOn(ctx, xf + 0.03, 0.05, 2.5, z - 0.05, z + 0.05, m.night ? I.mid : I.ink, 0.6);
   }
   // shelves and the magazine rack through the glass
+  setMat("mart.shelf");
   sideOn(ctx, xf - 0.5, 0.05, 0.95, ST.door[1] + 1.8, z1 - 0.3, m.night ? I.light : I.mid, 0.8);
   for (let z = ST.door[1] + 2.2; z < z1 - 0.5; z += 1.6) {
     sideOn(ctx, xf - 2.5, 0.05, 1.55, z, z + 1.0, m.night ? I.light : I.mid, 0.6);
   }
   // the door at the west end, its frame
+  setMat("mart.door");
   sideOn(ctx, xf + 0.04, 0.05, 2.4, ST.door[0], ST.door[1], m.night ? I.light : I.mid, 2);
   seg(ctx, [xf + 0.05, 0.05, (ST.door[0] + ST.door[1]) / 2], [xf + 0.05, 2.4, (ST.door[0] + ST.door[1]) / 2], 1.4);
   // the fascia: a lit band with the name on it
+  setMat("mart.fascia");
   sideOn(ctx, xf + 0.06, 2.6, 3.4, z0, z1, I.paper, 1.8);
+  setMat("mart.stripe");
   sideOn(ctx, xf + 0.07, 2.6, 2.75, z0, z1, I.ink, 0.8);
+  setMat("mart.sign");
   onFace(ctx, [xf + 0.08, 3.35, z0 + 1.2], [0, 0, z1 - z0 - 2.4], [0, -0.55, 0], 200, 10, () =>
     letter(ctx, "HELLO MART", 100, 5.5, 9.6, FONT_IMPACT, I.ink, "400")
   );
@@ -1436,6 +1546,7 @@ const shopFrontSideOn = (ctx: Ctx2D, m: Mode, sign: boolean) => {
     onFace(ctx, [xf + 0.05, 2.0, ST.door[1] + 0.3], [0, 0, 0.6], [0, -0.78, 0], 100, 130, () => staffWanted(ctx));
   }
   // the light the glass throws on the pavement at night
+  setMat("printed");
   if (m.night) {
     for (let z = z0; z < z1; z += 1.8) {
       fill3(
@@ -1450,6 +1561,7 @@ const shopFrontSideOn = (ctx: Ctx2D, m: Mode, sign: boolean) => {
       );
     }
   }
+  setMat(was);
 };
 
 /** The street of the plan, by night or at dawn. */
@@ -1467,12 +1579,15 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
   ctx.fillRect(span.x0, HZ, span.x1 - span.x0, span.y1 - HZ);
   const zFar = 400;
   // pavements and the road
+  const was = setMat("pavement");
   ground(ctx, ST.frontN - 20, ST.kerbN, -60, zFar, m.night ? I.dark : I.paper);
   ground(ctx, ST.kerbS, ST.frontS + 20, -60, zFar, m.night ? I.dark : I.paper);
+  setMat("road");
   ground(ctx, ST.kerbN, ST.kerbS, -60, zFar, m.night ? I.ink : I.light);
   // the side street's road surface, running off south
   ground(ctx, ST.kerbS, 90, ST.side[0] + 0.4, ST.side[1] - 0.4, m.night ? I.ink : I.light);
   // paving joints on the pavements, near ones only
+  setMat("joint");
   for (let z = -20; z < 40; z += 1.2) {
     seg(ctx, [ST.frontN, 0, z], [ST.kerbN, 0, z], 0.35);
     if (z < ST.side[0] || z > ST.side[1]) {
@@ -1480,6 +1595,7 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
     }
   }
   // the kerbs: a pale face and a line along each top
+  setMat("kerb");
   for (const [kx, s] of [
     [ST.kerbN, -1],
     [ST.kerbS, 1],
@@ -1504,6 +1620,7 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
     }
   }
   // the long shadows of a dawn: everything standing throws one back toward the lens
+  setMat("printed");
   if (!m.night) {
     const shadow = (x: number, z: number, h: number, w: number) => {
       const len = h * 8;
@@ -1543,6 +1660,7 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
     );
   }
   // road markings: the centre line, the stop lines, the zebra
+  setMat("marking");
   for (let z = -60; z < zFar; z += 8) {
     if (z + 5 > ST.cross[0] - 3 && z < ST.cross[1] + 3) {
       continue;
@@ -1608,8 +1726,13 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
     utilityPole(ctx, m, ST.frontS - 0.5, z);
   }
   // wires: from pole to pole along the south side, and over the road to the flats
+  setMat("wire");
   ctx.strokeStyle = I.ink;
   for (const k of [-0.8, 0.8]) {
+    if (SINK) {
+      captureItem({ k: "wire", pts: sagging([82, 52, 22, -8, -38].map((z): V3 => [ST.frontS - 0.5 + k, 9.6, z]), 0.5), px: 0.9 });
+      continue;
+    }
     const pts = [82, 52, 22, -8, -38].filter((z) => ahead(ST.frontS - 0.5 + k, z) > 1).map((z) => P(ST.frontS - 0.5 + k, 9.6, z));
     pen(ctx, 0.9);
     ctx.beginPath();
@@ -1632,6 +1755,7 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
       reflection(ctx, ST.kerbN + 0.3, 1.6, z, 0.16);
     }
   }
+  setMat(was);
 };
 
 // ---------------------------------------------------------------- Hello Mart, outside
@@ -3251,26 +3375,47 @@ const truckFront = (ctx: Ctx2D, x: number, z: number) => {
     flash(ctx, lx, ly, sc * 0.9, 34, `truck-flash${s}`);
   }
   // the box body behind the cab, its marker lights along the top
+  const was = setMat("truck.box");
   box3(ctx, [x - 1.25, x + 1.25], [0.95, 3.7], [z + 1.7, z + 9], { front: I.mid, top: I.light, side: I.dark }, 1.6);
+  setMat("truck.marker");
   for (let k = -2; k <= 2; k += 1) {
     const [mx, my] = P(x + k * 0.5, 3.58, z + 1.69);
     glow2(ctx, mx, my, sc * 0.1, [I.light, I.paper]);
+    if (SINK) {
+      box3(ctx, [x + k * 0.5 - 0.06, x + k * 0.5 + 0.06], [3.54, 3.62], [z + 1.66, z + 1.7], { front: I.paper });
+    }
   }
   // the front wheels under the cab, and the dark between them
+  setMat("truck.under");
   upright(ctx, x - w + 0.1, x + w - 0.1, 0.05, 0.55, z + 0.6, I.ink);
   for (const s of [-1, 1]) {
-    upright(ctx, x + s * 0.95 - 0.18, x + s * 0.95 + 0.18, 0, 0.62, z + 0.35, I.ink, 1, I.paper);
+    if (SINK) {
+      // a wheel, round, on its axle
+      setMat("truck.tyre");
+      captureItem({ k: "drum", x: x + s * 0.95, z: z + 0.35, rad: 0.42, y0: -0.14, y1: 0.14, tone: "ink", top: "dark", hoops: [], bulge: 0, lying: true });
+      setMat("truck.under");
+    } else {
+      upright(ctx, x + s * 0.95 - 0.18, x + s * 0.95 + 0.18, 0, 0.62, z + 0.35, I.ink, 1, I.paper);
+    }
   }
   // the cab, white as such trucks are, and the black visor over the windscreen with its marker lights
+  setMat("truck.cab");
   box3(ctx, [x - w, x + w], [0.55, 2.65], [z, z + 1.7], { front: I.light, top: I.paper, side: I.mid }, 2.2);
   seg(ctx, [x - w + 0.08, 1.38, z - 0.005], [x + w - 0.08, 1.38, z - 0.005], 1);
+  setMat("truck.visor");
   box3(ctx, [x - w + 0.04, x + w - 0.04], [2.65, 2.82], [z + 0.05, z + 0.45], { front: I.ink, top: I.dark }, 1.4);
+  setMat("truck.marker");
   for (let k = -2; k <= 2; k += 1) {
     const [mx, my] = P(x + k * 0.36, 2.735, z + 0.04);
     glow2(ctx, mx, my, sc * 0.08, [I.light, I.paper]);
+    if (SINK) {
+      box3(ctx, [x + k * 0.36 - 0.05, x + k * 0.36 + 0.05], [2.7, 2.77], [z + 0.02, z + 0.05], { front: I.paper });
+    }
   }
   // the windscreen: black glass, two streaks of street light across it, the wipers parked at its foot
+  setMat("truck.glass");
   upright(ctx, x - 1.04, x + 1.04, 1.48, 2.52, z - 0.01, I.ink, 1.6);
+  setMat("truck.streak");
   for (const [gx, gw] of [
     [-0.75, 0.16],
     [-0.5, 0.06],
@@ -3287,36 +3432,44 @@ const truckFront = (ctx: Ctx2D, x: number, z: number) => {
       I.paper
     );
   }
+  setMat("truck.wiper");
   for (const s of [-1, 1]) {
     seg(ctx, [x + s * 0.1, 1.53, z - 0.02], [x + s * 0.85, 1.6, z - 0.02], 1.6, I.mid);
   }
   // the badge, the grille barred in white
+  setMat("truck.badge");
   upright(ctx, x - 0.3, x + 0.3, 1.24, 1.34, z - 0.02, I.paper, 1.2);
   onFace(ctx, [x - 0.3, 1.34, z - 0.025], [0.6, 0, 0], [0, -0.1, 0], 60, 10, () => {
     letter(ctx, "TRUCK", 30, 5.4, 8, FONT_IMPACT, I.ink, "400");
   });
+  setMat("truck.grille");
   upright(ctx, x - 0.7, x + 0.7, 0.72, 1.18, z - 0.02, I.ink, 1.4);
   for (let y = 0.78; y < 1.16; y += 0.08) {
     upright(ctx, x - 0.66, x + 0.66, y, y + 0.028, z - 0.025, I.paper);
   }
   // the bumper, the number plate
+  setMat("truck.bumper");
   box3(ctx, [x - 1.22, x + 1.22], [0.3, 0.6], [z - 0.14, z + 0.05], { front: I.mid, top: I.light, bottom: I.ink }, 1.6);
+  setMat("truck.plate");
   upright(ctx, x - 0.18, x + 0.18, 0.35, 0.55, z - 0.145, I.paper, 1.2);
   onFace(ctx, [x - 0.18, 0.55, z - 0.15], [0.36, 0, 0], [0, -0.2, 0], 36, 20, () => {
     letter(ctx, "SAKURAGI 100", 18, 6, 4.4, FONT_CAPTION, I.ink, "900");
     letter(ctx, "12-34", 18, 14, 8.4, FONT_IMPACT, I.ink, "400");
   });
   // the mirrors out on their arms
+  setMat("truck.mirror");
   for (const s of [-1, 1]) {
     seg(ctx, [x + s * w, 2.45, z + 0.3], [x + s * 1.55, 2.4, z - 0.1], 2.2);
     upright(ctx, x + s * 1.55 - 0.09, x + s * 1.55 + 0.09, 1.75, 2.42, z - 0.12, I.ink, 1, I.paper);
   }
   // the headlights: white lamps with a ring of light round them, rays, and a flare across
+  setMat("truck.lamp");
   for (const s of [-1, 1]) {
     const hx = x + s * 0.86;
     const [lx, ly] = P(hx, 0.83, z - 0.04);
     glow2(ctx, lx, ly, sc * 0.42, [I.light, I.paper]);
     upright(ctx, hx - 0.22, hx + 0.22, 0.72, 0.94, z - 0.03, I.paper, 1.2);
+    light3([hx, 0.83, z - 0.5], "headlight");
     rays(ctx, lx, ly, sc * 0.45, sc * 1.4, 22, `beam${s}`, 0.9);
     ctx.fillStyle = I.paper;
     ctx.beginPath();
@@ -3327,6 +3480,7 @@ const truckFront = (ctx: Ctx2D, x: number, z: number) => {
     ctx.closePath();
     ctx.fill();
   }
+  setMat(was);
 };
 
 /**
@@ -3355,15 +3509,34 @@ const truckStreet = (ctx: Ctx2D, span: Span, p: number) => {
   ctx.fillStyle = I.ink;
   ctx.fillRect(span.x0, HZ, span.x1 - span.x0, span.y1 - HZ);
   // pavements, kerbs and the road
-  for (const s of [-1, 1]) {
-    ground(ctx, s * 4.2, s * 9, NEAR, zFar, I.dark);
-    seg(ctx, [s * 4.2, 0.12, NEAR], [s * 4.2, 0.12, zFar], 1, I.paper);
+  const solid = SINK !== null;
+  const was = setMat("pavement");
+  if (solid) {
+    setMat("road");
+    ground(ctx, -4.2, 4.2, -30, zFar, I.ink);
+    setMat("pavement");
   }
+  for (const s of [-1, 1]) {
+    ground(ctx, s * 4.2, s * 9, solid ? -30 : NEAR, zFar, I.dark, 0, solid ? 0.12 : 0);
+    if (solid) {
+      setMat("kerb");
+      sideOn(ctx, s * 4.2, 0, 0.12, -30, zFar, I.mid);
+      setMat("pavement");
+    } else {
+      seg(ctx, [s * 4.2, 0.12, NEAR], [s * 4.2, 0.12, zFar], 1, I.paper);
+    }
+  }
+  setMat("marking.centre");
   for (let zz = 2; zz < zFar; zz += 9) {
     ground(ctx, -0.08, 0.08, zz, zz + 5, I.paper, 0, 0.004);
   }
+  setMat("marking");
   for (const s of [-1, 1]) {
-    seg(ctx, [s * 3.9, 0.004, NEAR], [s * 3.9, 0.004, zFar], 0.9, I.paper);
+    if (solid) {
+      ground(ctx, s * 3.9 - 0.06, s * 3.9 + 0.06, -30, zFar, I.paper, 0, 0.004);
+    } else {
+      seg(ctx, [s * 3.9, 0.004, NEAR], [s * 3.9, 0.004, zFar], 0.9, I.paper);
+    }
   }
   // the buildings: black fronts edged in white, lit windows, shutters at street level
   const r = rng("truck-street");
@@ -3377,7 +3550,13 @@ const truckStreet = (ctx: Ctx2D, span: Span, p: number) => {
     }
     for (const [a, b, h] of fronts.reverse()) {
       const xf = s * 7.5;
+      setMat("bldg");
       sideOn(ctx, xf, 0, h, a, b, I.ink, 1, I.paper);
+      if (solid) {
+        setMat("bldg.parapet");
+        ground(ctx, xf, xf + s * 12, a, b, I.dark, 0, h);
+        setMat("bldg");
+      }
       fill3(
         ctx,
         [
@@ -3390,13 +3569,17 @@ const truckStreet = (ctx: Ctx2D, span: Span, p: number) => {
         0.8,
         I.paper
       );
+      setMat("bldg.window");
       for (let fy = 3.4; fy < h - 1; fy += 3) {
         for (let wz = a + 0.6; wz < b - 1.2; wz += 1.9) {
           if (r() > 0.68) {
             sideOn(ctx, xf - s * 0.02, fy, fy + 1.3, wz, wz + 1.1, r() > 0.4 ? I.paper : I.light);
+          } else if (solid) {
+            sideOn(ctx, xf - s * 0.02, fy, fy + 1.3, wz, wz + 1.1, I.dark);
           }
         }
       }
+      setMat("bldg.shutter");
       sideOn(ctx, xf - s * 0.02, 0, 2.6, a + 0.3, b - 0.3, I.dark, 0.8, I.ink);
     }
   }
@@ -3404,13 +3587,21 @@ const truckStreet = (ctx: Ctx2D, span: Span, p: number) => {
   for (const lz of [160, 110, 76, 52, 34, 20]) {
     for (const s of [-1, 1]) {
       const lx = s * 4.6;
+      setMat("lamp.pole");
       seg(ctx, [lx, 0, lz], [lx, 6.2, lz], 1.4, I.paper);
       seg(ctx, [lx, 6.2, lz], [lx - s * 1.4, 6.45, lz], 1, I.paper);
+      if (solid) {
+        const tx = lx - s * 1.4;
+        ground(ctx, tx - 0.3, tx + 0.3, lz - 0.15, lz + 0.15, I.ink, 0, 6.48);
+        setMat("lamp.head");
+        ground(ctx, tx - 0.26, tx + 0.26, lz - 0.12, lz + 0.12, I.paper, 0, 6.4);
+      }
       lampLight(ctx, lx - s * 1.4, 6.3, lz, 0.8, true);
       reflection(ctx, lx - s * 1.4, 6.3, lz, 0.1);
     }
   }
   // the beams on the road, and the headlights broken in the wet
+  setMat("printed");
   for (const s of [-1, 1]) {
     fill3(
       ctx,
@@ -3427,6 +3618,7 @@ const truckStreet = (ctx: Ctx2D, span: Span, p: number) => {
   for (const s of [-1, 1]) {
     reflection(ctx, s * 0.86, 0.83, z - 0.1, 0.14);
   }
+  setMat(was);
   // rain
   ctx.strokeStyle = I.paper;
   pen(ctx, 0.8);

@@ -689,6 +689,9 @@ const doorSwing = (shot: Shot, localT: number) => {
   return waiting ? clamp(localT / 1.4) ** 1.6 * 0.625 : 1;
 };
 
+/** How far open the great doors stand at a moment of a shot, 0 shut to 1 wide (the 3D doors swing to it). */
+export const doorOpenAt = (shot: Shot, localT: number) => doorOpen(doorSwing(shot, localT));
+
 /** Half the width of the gap between the leaves, in set pixels: what of a figure in the doorway can be seen. */
 export const doorGap = (shot: Shot, localT: number) =>
   ((DOOR.right - DOOR.left) / 2) * 0.8 * doorOpen(doorSwing(shot, localT));

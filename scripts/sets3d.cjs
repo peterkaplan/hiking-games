@@ -8,6 +8,7 @@
  *   node scripts/sets3d.cjs --sets=alley-rain    some
  *   node scripts/sets3d.cjs --frames=4           frames per set for the timing (0: none)
  *   node scripts/sets3d.cjs --views=eye,high     which views
+ *   node scripts/sets3d.cjs --fx=ajar            a shot's effects, joined by + (files named <set>@<fx>)
  *   OUT=dir node scripts/sets3d.cjs              where to write (default out/sets3d)
  *
  * Writes <set>-2d.png, <set>-<view>.png, a sheet per set (<set>-sheet.png),
@@ -60,6 +61,9 @@ const main = async () => {
   const views = arg("views", "eye,high,low").split(",");
   const frames = Number(arg("frames", "3"));
   const scale = Number(arg("scale", "1"));
+  const fxArg = arg("fx", "");
+  const fx = fxArg ? fxArg.split("+") : [];
+  const tag = (name) => (fxArg ? `${name}@${fxArg}` : name);
   const report = {};
   const sheets = [];
   for (const name of names) {
@@ -70,25 +74,25 @@ const main = async () => {
       report[name] = { ported: false, episodes: used[name] ?? [] };
       continue;
     }
-    const flat = await page.evaluate((n) => window.sets3d.flat(n, []), name);
-    fs.writeFileSync(path.join(OUT, `${name}-2d.png`), png(flat));
+    const flat = await page.evaluate(([n, f]) => window.sets3d.flat(n, f), [name, fx]);
+    fs.writeFileSync(path.join(OUT, `${tag(name)}-2d.png`), png(flat));
     const pics = [flat];
     const row = { ported: true, rigged: await page.evaluate((n) => window.sets3d.rigged(n), name), episodes: used[name] ?? [], views: {} };
     let stats = null;
     for (const view of views) {
       const t0 = Date.now();
-      const first = await page.evaluate(([n, v, s]) => window.sets3d.frame(n, v, { scale: s, rebuild: v === "eye" }), [name, view, scale]);
+      const first = await page.evaluate(([n, v, s, f]) => window.sets3d.frame(n, v, { scale: s, fx: f, rebuild: v === "eye" }), [name, view, scale, fx]);
       const wall = Date.now() - t0;
       stats = first.stats;
-      fs.writeFileSync(path.join(OUT, `${name}-${view}.png`), png(first.png));
+      fs.writeFileSync(path.join(OUT, `${tag(name)}-${view}.png`), png(first.png));
       pics.push(first.png);
       const moving = [];
       const holding = [];
       for (let i = 0; i < frames; i += 1) {
-        moving.push((await page.evaluate(([n, v, s, k]) => window.sets3d.frame(n, v, { scale: s, png: false, nudge: 0.15 * (k + 1) }), [name, view, scale, i])).timing);
+        moving.push((await page.evaluate(([n, v, s, k, f]) => window.sets3d.frame(n, v, { scale: s, fx: f, png: false, nudge: 0.15 * (k + 1) }), [name, view, scale, i, fx])).timing);
       }
       for (let i = 0; i < frames; i += 1) {
-        holding.push((await page.evaluate(([n, v, s]) => window.sets3d.frame(n, v, { scale: s, png: false }), [name, view, scale])).timing);
+        holding.push((await page.evaluate(([n, v, s, f]) => window.sets3d.frame(n, v, { scale: s, fx: f, png: false }), [name, view, scale, fx])).timing);
       }
       const mean = (rows) => {
         if (rows.length === 0) {
@@ -105,8 +109,8 @@ const main = async () => {
     }
     row.stats = stats;
     report[name] = row;
-    const sheetUrl = await page.evaluate(([p, l, t]) => window.sets3d.sheet(p, l, 0.3, t), [pics, ["2D set", ...views.map((v) => `3D ${v}`)], `${name}  (${(used[name] ?? []).join(", ")})  ${stats.triangles} tris, ${stats.lights} lights, ${stats.meshes} meshes`]);
-    fs.writeFileSync(path.join(OUT, `${name}-sheet.png`), png(sheetUrl));
+    const sheetUrl = await page.evaluate(([p, l, t]) => window.sets3d.sheet(p, l, 0.3, t), [pics, ["2D set", ...views.map((v) => `3D ${v}`)], `${tag(name)}  (${(used[name] ?? []).join(", ")})  ${stats.triangles} tris, ${stats.lights} lights, ${stats.meshes} meshes`]);
+    fs.writeFileSync(path.join(OUT, `${tag(name)}-sheet.png`), png(sheetUrl));
     sheets.push(sheetUrl);
   }
   if (sheets.length > 0) {

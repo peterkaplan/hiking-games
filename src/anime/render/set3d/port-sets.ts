@@ -98,6 +98,253 @@ const ALLEY: SetRig = {
   floorAo: 0.35,
 };
 
+const SKIP = { pattern: "plain", albedo: "#000000", skip: true } as const;
+
+/** A Japanese street at night, wet: asphalt, concrete tiles, painted lines, tiled and rendered fronts, lit windows. */
+const NIGHT_STREET: SetRig["materials"] = {
+  joint: SKIP,
+  printed: SKIP,
+  pavement: { pattern: "tiles", albedo: "#8e8e8c", albedo2: "#5c5c5e", wet: 0.6, scale: 1.3 },
+  road: { pattern: "asphalt", albedo: "#3c3e46", wet: 0.9 },
+  kerb: { pattern: "concrete", albedo: "#a2a29e", albedo2: "#70706e", wet: 0.5 },
+  marking: { pattern: "marking", albedo: "#e6e4dc", albedo2: "#8a8a88", wet: 0.3 },
+  bldg: { pattern: "plaster", albedo: "#8a8476", albedo2: "#5c6678", wet: 0.15 },
+  "bldg.parapet": { pattern: "concrete", albedo: "#76726c", albedo2: "#4e4c4a" },
+  "bldg.window": {
+    paper: { pattern: "window", albedo: "#ffd8a0", albedo2: "#3a3a40", glow: 0.95, unit: true },
+    light: { pattern: "window", albedo: "#e4eeff", albedo2: "#3a3a40", glow: 0.8, unit: true },
+    default: { pattern: "window", albedo: "#1c2232", albedo2: "#3a3a40", unit: true, gloss: 0.5 },
+  },
+  "bldg.curtain": { pattern: "cloth", albedo: "#ffcf9a", glow: 0.75, noShadow: true },
+  "bldg.rail": { pattern: "metal", albedo: "#4a4e58", line: { as: "rod", r: 0.02 } },
+  "bldg.shutter": { pattern: "shutter", albedo: "#8a8c94" },
+  "bldg.shutter.rib": SKIP,
+  "bldg.sign": {
+    paper: { pattern: "board", albedo: "#f6f1e6", albedo2: "#c04a3a", glow: 0.9, unit: true },
+    light: { pattern: "board", albedo: "#f0f4ff", albedo2: "#3a6ac0", glow: 0.8, unit: true },
+    default: { pattern: "board", albedo: "#c8c0b0", albedo2: "#6a6460", unit: true },
+  },
+  "bldg.shop": {
+    light: { pattern: "glow", albedo: "#fff0d8", glow: 0.95, noShadow: true },
+    default: { pattern: "window", albedo: "#1c2232", albedo2: "#3a3a40", unit: true, gloss: 0.5 },
+  },
+  "lamp.pole": { pattern: "metal", albedo: "#5e626c", line: { as: "rod", k: 0.024 } },
+  "lamp.head": { pattern: "glow", albedo: "#fff4e0", glow: 1.7, noShadow: true },
+  "signal.pole": { pattern: "metal", albedo: "#8e929a", line: { as: "rod", k: 0.022 } },
+  signal: { pattern: "metal", albedo: "#3e424c" },
+  "signal.lit": { pattern: "glow", albedo: "#bfe8ff", glow: 1.4, noShadow: true },
+  "signal.red": { pattern: "glow", albedo: "#ff5a44", glow: 1.6, noShadow: true },
+  "signal.lamp": { pattern: "plain", albedo: "#1a1c22", gloss: 0.6 },
+  pole: { pattern: "concrete", albedo: "#9a968c", albedo2: "#6a6660", line: { as: "rod", k: 0.035 } },
+  "pole.arm": { pattern: "metal", albedo: "#3a3c42", line: { as: "rod", k: 0.022 } },
+  "pole.box": { pattern: "metal", albedo: "#8a8e96" },
+  wire: { pattern: "plain", albedo: "#15161a", line: { as: "rod", r: 0.012 } },
+  "mart.glass": { pattern: "glow", albedo: "#f4fbff", glow: 1.25, noShadow: true },
+  "mart.frame": { pattern: "metal", albedo: "#c8ccd4" },
+  "mart.shelf": SKIP,
+  "mart.door": { pattern: "glow", albedo: "#e6f2ff", glow: 1.05, noShadow: true },
+  "mart.fascia": { pattern: "glow", albedo: "#ffffff", glow: 1.3, noShadow: true },
+  "mart.stripe": { pattern: "glow", albedo: "#3a9a74", glow: 0.9, noShadow: true },
+  "mart.sign": { pattern: "plain", albedo: "#ffffff" },
+};
+
+const NIGHT_LIGHT: SetRig["light"] = {
+  sun: [0.3, 0.85, 0.4],
+  sunColor: [0.42, 0.48, 0.68],
+  shade: [0.82, 0.86, 1.0],
+  sky: [0.28, 0.32, 0.46],
+  bounce: [0.18, 0.2, 0.26],
+  haze: [0.2, 0.24, 0.36],
+  shafts: 0,
+};
+
+const CITY_NIGHT_SKY = { ...NIGHT_SKY, zenith: "#141c3a", horizon: "#4a5280", clouds: 0.35, cloudLit: "#3a4470", cloudShade: "#1c2440" };
+
+const STREET_LIGHTS: SetRig["lights"] = {
+  lamp: { color: "#ffe6c0", intensity: 2.6, radius: 15, halo: 1.1 },
+  "lamp-small": { color: "#ffe6c0", intensity: 1.2, radius: 6, halo: 0.6 },
+  shop: { color: "#eef4ff", intensity: 1.5, radius: 6.5 },
+  signal: { color: "#bfe8ff", intensity: 0.5, radius: 2.2, halo: 0.25 },
+  "signal-red": { color: "#ff5040", intensity: 0.9, radius: 4.5, halo: 0.35 },
+};
+
+/** The crossing at night: Sakuragi-dori wet under its lamps, Hello Mart's glass the brightest thing in it. */
+const CROSSING: SetRig = {
+  materials: NIGHT_STREET,
+  light: NIGHT_LIGHT,
+  haze: { color: "#262e4a", distance: 70 },
+  sky: CITY_NIGHT_SKY,
+  lights: STREET_LIGHTS,
+  shadowHalf: 30,
+  floorAo: 0.3,
+};
+
+/** The truck's street: the same city at night, the truck's headlights full in the lens. */
+const TRUCK: SetRig = {
+  materials: {
+    ...NIGHT_STREET,
+    "marking.centre": { pattern: "marking", albedo: "#e8c45a", albedo2: "#7a6c4a", wet: 0.3 },
+    "truck.box": { pattern: "metal", albedo: "#c4c8d0", gloss: 0.3 },
+    "truck.marker": { pattern: "glow", albedo: "#ffb648", glow: 1.5, noShadow: true },
+    "truck.under": { pattern: "plain", albedo: "#15171c" },
+    "truck.tyre": { pattern: "plain", albedo: "#1c1c20" },
+    "truck.cab": { pattern: "plain", albedo: "#e8e4da", gloss: 0.35, line: { as: "strip", w: 0.03 } },
+    "truck.visor": { pattern: "plain", albedo: "#1a1c24", gloss: 0.5 },
+    "truck.glass": { pattern: "plain", albedo: "#1c2640", gloss: 0.9, wet: 0.35 },
+    "truck.streak": SKIP,
+    "truck.wiper": { pattern: "plain", albedo: "#15161a", line: { as: "rod", r: 0.012 } },
+    "truck.badge": { pattern: "metal", albedo: "#c9d3de", gloss: 0.8 },
+    "truck.grille": {
+      ink: { pattern: "metal", albedo: "#2a2e36" },
+      default: { pattern: "metal", albedo: "#c9d3de", gloss: 0.8 },
+    },
+    "truck.bumper": { pattern: "metal", albedo: "#9aa0aa", gloss: 0.6 },
+    "truck.plate": { pattern: "plain", albedo: "#f4f2ea" },
+    "truck.mirror": { pattern: "plain", albedo: "#15161a", gloss: 0.6, line: { as: "rod", r: 0.02 } },
+    "truck.lamp": { pattern: "glow", albedo: "#fffbe8", glow: 2.4, noShadow: true },
+  },
+  light: NIGHT_LIGHT,
+  haze: { color: "#262e4a", distance: 70 },
+  sky: CITY_NIGHT_SKY,
+  lights: { ...STREET_LIGHTS, headlight: { color: "#fff4dc", intensity: 2.6, radius: 16, halo: 2.2, spot: { dir: [0, -0.1, -1], angle: 30 } } },
+  shadowHalf: 30,
+  floorAo: 0.3,
+};
+
+/** The frontier town at noon: cream plaster and brown timber, terracotta and slate roofs, dry cobbles, green hills. */
+const TOWN_STREET: SetRig = {
+  materials: {
+    "ground.joint": SKIP,
+    earth: { pattern: "earth", albedo: "#bcaa88" },
+    ground: { pattern: "flags", albedo: "#bdb3a2", albedo2: "#8f8574", scale: 0.42 },
+    palisade: { pattern: "timber", albedo: "#8a6a4a" },
+    gate: { pattern: "timber", albedo: "#5e4432" },
+    house: { pattern: "plaster", albedo: "#f2e7d0", albedo2: "#e4d2b0" },
+    "house.beam": { pattern: "timber", albedo: "#6a4a32", line: { as: "strip", w: 0.15, relief: 0.05 } },
+    "house.timber": { pattern: "timber", albedo: "#6a4a32" },
+    "house.door": { pattern: "planks", albedo: "#7a5a3a", albedo2: "#3a2a1c", scale: 0.5 },
+    "house.window": {
+      ink: { pattern: "window", albedo: "#2c2a2a", albedo2: "#5a4030", unit: true, gloss: 0.5 },
+      default: { pattern: "shutter", albedo: "#5e7a56" },
+    },
+    "house.eave": { pattern: "timber", albedo: "#4a3424" },
+    "house.roof": { pattern: "roof", albedo: "#b5563d", albedo2: "#5e2a20" },
+    "house.slate": { pattern: "roof", albedo: "#5b6e90", albedo2: "#2a3448" },
+    "house.chimney": { pattern: "brick", albedo: "#9a5a44", albedo2: "#d8c8b0" },
+    "sign.iron": { pattern: "metal", albedo: "#2a2a2e", line: { as: "rod", r: 0.02 } },
+    "sign.board": { pattern: "planks", albedo: "#c8a878", albedo2: "#6a5030", scale: 0.4 },
+    well: {
+      ink: { pattern: "water", albedo: "#22303a", wet: 1 },
+      default: { pattern: "ashlar", albedo: "#aaa292", albedo2: "#6a6458", scale: 0.6 },
+    },
+    "well.hoop": { pattern: "plain", albedo: "#6a6458" },
+    "well.wood": { pattern: "timber", albedo: "#6a4a32", line: { as: "rod", r: 0.06 } },
+    "well.roof": { pattern: "planks", albedo: "#6a4a32", albedo2: "#3a2a1c", scale: 0.6 },
+    "well.rope": { pattern: "plain", albedo: "#b8a070", line: { as: "rod", r: 0.008 } },
+    "well.bucket": { pattern: "planks", albedo: "#7a5a3a", albedo2: "#3a2a1c", scale: 0.3 },
+    hills: { pattern: "foliage", albedo: "#7ea866", albedo2: "#5e8a50", scale: 6 },
+  },
+  light: {
+    sun: [0.5, 0.8, -0.3],
+    sunColor: [1.0, 0.97, 0.9],
+    shade: [0.75, 0.76, 0.9],
+    sky: [0.86, 0.9, 1.0],
+    bounce: [0.78, 0.72, 0.66],
+    haze: [0.83, 0.92, 0.97],
+    shafts: 0,
+  },
+  haze: { color: "#d3eaf8", distance: 380 },
+  sky: DAY_SKY,
+  lights: {},
+  shadowHalf: 34,
+  floorAo: 0.25,
+};
+
+/** The god's white space: a pale floor to a white horizon, a far colonnade, a ring of gold underfoot. */
+const WHITE: SetRig = {
+  materials: {
+    floor: { pattern: "marble", albedo: "#f6f3fc", gloss: 0.12 },
+    column: { pattern: "marble", albedo: "#f8f6ff", albedo2: "#d9d2ea" },
+    "column.base": { pattern: "marble", albedo: "#eeeaf6", albedo2: "#d9d2ea" },
+  },
+  // brighter than paper: the finish rolls the highlights off, and this place is all highlight
+  light: {
+    sun: [0.3, 0.9, 0.3],
+    sunColor: [1.42, 1.4, 1.37],
+    shade: [1.12, 1.1, 1.2],
+    sky: [0.97, 0.97, 1.0],
+    bounce: [0.93, 0.91, 0.98],
+    haze: [0.97, 0.96, 1.0],
+    shafts: 0,
+  },
+  haze: { color: "#f7f5ff", distance: 110, gain: 1.45 },
+  sky: {
+    zenith: "#dfe6f8",
+    horizon: "#ffffff",
+    ground: "#f4f2fa",
+    sunDir: [0.3, 0.9, 0.3],
+    sunGlow: "#ffffff",
+    sunSize: 0,
+    gain: 1.45,
+    clouds: 0.22,
+    cloudLit: "#ffffff",
+    cloudShade: "#e6e2f4",
+  },
+  // a soft pool of gold-white where the figures stand
+  lights: { pool: { color: "#fff3dc", intensity: 0.5, radius: 11, halo: 0 } },
+  shadowHalf: 40,
+  floorAo: 0.12,
+};
+
+/** The castle's great doors at night: dark ashlar, a pale moulded arch lined with gold, oak leaves, the hall's light pouring out. */
+const DOORS: SetRig = {
+  materials: {
+    ground: { pattern: "flags", albedo: "#5c6074", albedo2: "#34374a" },
+    step: { pattern: "ashlar", albedo: "#6a6e80", albedo2: "#33364a" },
+    wall: { pattern: "ashlar", albedo: "#4c5068", albedo2: "#23263a", scale: 1.4 },
+    arch: {
+      light: { pattern: "ashlar", albedo: "#8c8ea2", albedo2: "#4a4c60" },
+      default: { pattern: "ashlar", albedo: "#76788c", albedo2: "#44465a" },
+    },
+    "arch.gold": { pattern: "gold", albedo: "#e5b84a", gloss: 0.9, line: { as: "rod", r: 0.035 } },
+    door: {
+      mid: { pattern: "planks", albedo: "#7a3e24", albedo2: "#2e140c", turn: true, scale: 0.7 },
+      default: { pattern: "timber", albedo: "#4a2016" },
+    },
+    "door.gold": { pattern: "gold", albedo: "#e5b84a", gloss: 0.9 },
+    "hall.floor": { pattern: "marble", albedo: "#e8dcc8", albedo2: "#c8b8a0", gloss: 0.4 },
+    "hall.carpet": { pattern: "carpet", albedo: "#a02a2a" },
+    "hall.wall": { pattern: "plaster", albedo: "#e6d4b4", albedo2: "#d6c0a0" },
+    "hall.far": { pattern: "plaster", albedo: "#f2e2c4", albedo2: "#e4cfaa", noShadow: true },
+    "hall.window": { pattern: "glow", albedo: "#ffe9c2", glow: 1.4, noShadow: true },
+    "hall.banner": { pattern: "cloth", albedo: "#8e1f26", noShadow: true },
+    "hall.banner.gold": { pattern: "gold", albedo: "#e5b84a", gloss: 0.8, noShadow: true },
+    "hall.pillar": { pattern: "marble", albedo: "#efe6d6", albedo2: "#d2c4ac" },
+    "hall.pillar.base": { pattern: "marble", albedo: "#e4d8c4", albedo2: "#d2c4ac" },
+    "lantern.iron": { pattern: "metal", albedo: "#1e2230", line: { as: "rod", r: 0.025 } },
+    lantern: { pattern: "glow", albedo: "#ffb65c", glow: 1.6, noShadow: true },
+  },
+  light: {
+    // the key is the hall's light, coming out through the doorway toward the lens
+    sun: [0, 0.35, 1],
+    sunColor: [1.2, 0.92, 0.6],
+    shade: [0.8, 0.84, 1.0],
+    sky: [0.3, 0.34, 0.5],
+    bounce: [0.2, 0.2, 0.28],
+    haze: [0.2, 0.22, 0.34],
+    shafts: 0,
+  },
+  haze: { color: "#1e2238", distance: 60 },
+  sky: { ...NIGHT_SKY, stars: 0.6, clouds: 0.3 },
+  lights: {
+    hall: { color: "#ffd9a0", intensity: 2.8, radius: 14 },
+    doorway: { color: "#ffd9a0", intensity: 1.2, radius: 6 },
+    lantern: { color: "#ffb65c", intensity: 2.2, radius: 5, halo: 0.8 },
+  },
+  shadowHalf: 30,
+  floorAo: 0.3,
+};
+
 /** A set with no table of its own: each tone a plain paint of its own hue, a soft day light. */
 export const GENERIC: SetRig = {
   materials: {},
@@ -117,6 +364,11 @@ export const GENERIC: SetRig = {
 
 const RIGS: Record<string, SetRig> = {
   "alley-rain": ALLEY,
+  crossing: CROSSING,
+  truck: TRUCK,
+  "town-street": TOWN_STREET,
+  white: WHITE,
+  doors: DOORS,
 };
 
 export const rigFor = (location: string): SetRig => RIGS[location] ?? GENERIC;

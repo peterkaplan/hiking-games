@@ -42,7 +42,7 @@ import { LAYER, type Lighting, renderSet, renderShadow, type Timing } from "./to
 export const toThree = (v: V3): Vector3 => new Vector3(-v[0], v[1], v[2]);
 
 /** How a captured line is built: a rod (a pole, a wire), a strip laid on the face it lies on (a beam, a joint), or nothing. */
-export type LineAs = { as: "rod"; r?: number } | { as: "strip"; w?: number; relief?: number } | { as: "skip" };
+export type LineAs = { as: "rod"; r?: number; k?: number } | { as: "strip"; w?: number; relief?: number } | { as: "skip" };
 
 /** One material of a set's table: the painted material, and what to do with lines and the like in its scope. */
 export type MatEntry = MatSpec & {
@@ -59,7 +59,15 @@ export type MatEntry = MatSpec & {
 export type ScopeEntry = MatEntry | Partial<Record<ToneName | "default", MatEntry>>;
 
 /** How a kind of light shines: colour (linear-ish 0..1, times intensity), reach in metres, and the halo round its bulb. */
-export type LightKind = { color: string; intensity: number; radius: number; halo?: number; lift?: number };
+export type LightKind = {
+  color: string;
+  intensity: number;
+  radius: number;
+  halo?: number;
+  lift?: number;
+  /** a lamp that shines one way (a headlight): toward where, in town.ts axes, and its cone's half angle in degrees */
+  spot?: { dir: [number, number, number]; angle: number };
+};
 
 /** Everything a set needs beyond its geometry: its materials, its light, its air, its sky. */
 export type SetRig = {
@@ -67,7 +75,8 @@ export type SetRig = {
   /** the key (sun or moon), the shade and bounce, in town.ts axes; toon.ts's Lighting without the shadow box */
   light: Omit<Lighting, "centre" | "half" | "hazeDensity">;
   keyOn?: number;
-  haze: { color: string; distance: number };
+  /** the air: its colour, the distance it hides half of, and how much brighter than paper white it glows */
+  haze: { color: string; distance: number; gain?: number };
   sky: SkySpec;
   /** the kinds of the lights the set records, by kind */
   lights: Record<string, LightKind>;
@@ -95,7 +104,7 @@ type Face = {
 
 type Rod = { a: V3; b: V3; r: number; key: string; spec: MatEntry; seed: number; sides: number };
 
-export type PortLight = { at: Vector3; color: Vector3; radius: number; halo: number; kind: string };
+export type PortLight = { at: Vector3; color: Vector3; radius: number; halo: number; kind: string; dir: Vector3 | null; cos: number };
 
 export type PortedSet = {
   location: string;
@@ -341,7 +350,9 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       return;
     }
     const c = toVec3(k.color).multiplyScalar(k.intensity);
-    lights.push({ at: toThree([at[0], at[1] + (k.lift ?? 0), at[2]]), color: c, radius: k.radius * Math.sqrt(size), halo: (k.halo ?? 0) * size, kind });
+    const dir = k.spot ? toThree(k.spot.dir).normalize() : null;
+    const cos = k.spot ? Math.cos((k.spot.angle * Math.PI) / 180) : -2;
+    lights.push({ at: toThree([at[0], at[1] + (k.lift ?? 0), at[2]]), color: c, radius: k.radius * Math.sqrt(size), halo: (k.halo ?? 0) * size, kind, dir, cos });
   };
   // first the faces, so lines can find what they lie on
   const items = sink.items;
@@ -423,7 +434,8 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
           faces.push({ pts: [sub(a, side), add(a, side), add(b, side), sub(b, side)], key: spec.key, spec, seed: jitter(it.order), order: it.order, layered: true });
         }
       } else {
-        const r = how.as === "rod" ? (how.r ?? Math.max(0.006, it.px * 0.008)) : Math.max(0.006, it.px * 0.006);
+        const byPx = how.as === "rod" && how.k ? it.px * how.k : Math.max(0.006, it.px * 0.008);
+        const r = how.as === "rod" ? (how.r ?? byPx) : Math.max(0.006, it.px * 0.006);
         rods.push({ a: it.a, b: it.b, r, key: spec.key, spec, seed: jitter(it.order), sides: r > 0.05 ? 8 : 5 });
       }
     } else if (it.k === "wire") {
@@ -760,9 +772,12 @@ const chooseLights = (set: PortedSet, cam: PerspectiveCamera) => {
     if (e) {
       u.uPoints.value[i]?.set(e.l.at.x, e.l.at.y, e.l.at.z, e.l.radius);
       u.uPointCol.value[i]?.copy(e.l.color);
+      const d = e.l.dir;
+      u.uPointDir.value[i]?.set(d?.x ?? 0, d?.y ?? -1, d?.z ?? 0, e.l.cos);
     } else {
       u.uPoints.value[i]?.set(0, -100, 0, 0.001);
       u.uPointCol.value[i]?.set(0, 0, 0);
+      u.uPointDir.value[i]?.set(0, -1, 0, -2);
     }
   }
   u.uNumPoints.value = scored.length;
@@ -804,7 +819,7 @@ export const printPorted = (set: PortedSet, cam: PerspectiveCamera, out: CanvasR
   set.sky.updateMatrixWorld();
   const used = chooseLights(set, cam);
   const u = PORT_SHARED;
-  u.uHazeCol.value.copy(toVec3(rig.haze.color));
+  u.uHazeCol.value.copy(toVec3(rig.haze.color)).multiplyScalar(rig.haze.gain ?? 1);
   u.uHazeDen.value = rig.haze.distance > 0 ? 1 / rig.haze.distance : 0;
   u.uSkyZenith.value.copy(toVec3(rig.sky.zenith));
   u.uSkyHorizon.value.copy(toVec3(rig.sky.horizon));
@@ -834,7 +849,9 @@ const halos = (set: PortedSet, cam: PerspectiveCamera, out: CanvasRenderingConte
   out.globalCompositeOperation = "lighter";
   const focal = H / 2 / Math.tan((cam.fov * Math.PI) / 360);
   for (const l of set.lights) {
-    if (l.halo <= 0) {
+    // a lamp that shines one way glows only for a lens inside its beam
+    const toLens = cam.position.clone().sub(l.at).normalize();
+    if (l.halo <= 0 || (l.dir && toLens.dot(l.dir) < l.cos)) {
       continue;
     }
     const q = l.at.clone().project(cam);
@@ -847,22 +864,28 @@ const halos = (set: PortedSet, cam: PerspectiveCamera, out: CanvasRenderingConte
       continue;
     }
     const dist = l.at.distanceTo(cam.position);
-    // only a lamp whose bulb is in sight: the picture there is as bright as a light
+    const r = (l.halo * focal * sx) / Math.max(dist, 0.5);
+    // only a lamp whose bulb is in sight: somewhere close round the light the picture is as bright as a light
     if (x >= 0 && y >= 0 && x < width && y < height) {
-      const px = out.getImageData(Math.floor(x), Math.floor(y), 1, 1).data;
-      const lum = ((px[0] ?? 0) * 0.3 + (px[1] ?? 0) * 0.59 + (px[2] ?? 0) * 0.11) / 255;
+      const k = Math.round(Math.min(12, Math.max(2, r * 0.06)));
+      const x0 = Math.max(0, Math.floor(x) - k);
+      const y0 = Math.max(0, Math.floor(y) - k);
+      const px = out.getImageData(x0, y0, Math.min(width - x0, k * 2 + 1), Math.min(height - y0, k * 2 + 1)).data;
+      let lum = 0;
+      for (let i = 0; i + 2 < px.length; i += 4) {
+        lum = Math.max(lum, ((px[i] ?? 0) * 0.3 + (px[i + 1] ?? 0) * 0.59 + (px[i + 2] ?? 0) * 0.11) / 255);
+      }
       if (lum < 0.62) {
         continue;
       }
     }
-    const r = (l.halo * focal * sx) / Math.max(dist, 0.5);
     const c = l.color.clone().multiplyScalar(1 / Math.max(l.color.x, l.color.y, l.color.z, 1e-3));
     const rgb = `${Math.round(c.x * 255)},${Math.round(c.y * 255)},${Math.round(c.z * 255)}`;
     const g = out.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${rgb},0.85)`);
-    g.addColorStop(0.08, `rgba(${rgb},0.55)`);
-    g.addColorStop(0.3, `rgba(${rgb},0.2)`);
-    g.addColorStop(0.6, `rgba(${rgb},0.06)`);
+    g.addColorStop(0, `rgba(${rgb},1)`);
+    g.addColorStop(0.06, `rgba(${rgb},0.8)`);
+    g.addColorStop(0.2, `rgba(${rgb},0.34)`);
+    g.addColorStop(0.45, `rgba(${rgb},0.12)`);
     g.addColorStop(1, `rgba(${rgb},0)`);
     out.fillStyle = g;
     out.fillRect(x - r, y - r, r * 2, r * 2);

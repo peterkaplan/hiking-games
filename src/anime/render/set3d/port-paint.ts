@@ -89,6 +89,8 @@ export type MatSpec = {
   albedo2?: string;
   /** the pattern's size against its natural one */
   scale?: number;
+  /** the pattern turned a quarter (planks that run up a door, not across it) */
+  turn?: boolean;
   /** it gives light: a lit window, a lamp, a sign (1 = as bright as white paper in the sun) */
   glow?: number;
   /** wet: darker, the sky and the lamps in it (0 to 1) */
@@ -109,6 +111,8 @@ export const MAX_POINTS = 24;
 export const PORT_SHARED = {
   uPoints: { value: Array.from({ length: MAX_POINTS }, () => new Vector4(0, -100, 0, 0.001)) },
   uPointCol: { value: Array.from({ length: MAX_POINTS }, () => new Vector3()) },
+  /** a lamp's direction and the cosine of its cone's half angle; a w under -1.5 shines every way */
+  uPointDir: { value: Array.from({ length: MAX_POINTS }, () => new Vector4(0, -1, 0, -2)) },
   uNumPoints: { value: 0 },
   uHazeCol: { value: new Vector3(1, 1, 1) },
   uHazeDen: { value: 0 },
@@ -209,6 +213,7 @@ uniform vec3 cameraPos;
 uniform vec3 uAlbedo;
 uniform vec3 uAlbedo2;
 uniform int uPattern;
+uniform int uTurn;
 uniform float uScale;
 uniform float uGlow;
 uniform float uWet;
@@ -225,6 +230,7 @@ uniform vec3 uBounce;
 uniform float uTexel;
 uniform vec4 uPoints[${MAX_POINTS}];
 uniform vec3 uPointCol[${MAX_POINTS}];
+uniform vec4 uPointDir[${MAX_POINTS}];
 uniform int uNumPoints;
 uniform vec3 uHazeCol;
 uniform float uHazeDen;
@@ -297,7 +303,7 @@ void main() {
     n0 = -n0;
   }
   vec3 n = n0;
-  vec2 p = vUv / uScale;
+  vec2 p = (uTurn == 1 ? vUv.yx : vUv) / uScale;
   vec3 alb = uAlbedo;
   // standing water (mirror), a joint or groove (shaded, holds water), the shine
   float water = 0.0;
@@ -331,8 +337,8 @@ void main() {
     vec3 c = cells(vec2(p.x / 0.17, p.y / 0.13));
     float edge = c.y - c.x;
     float stone = smoothstep(0.05, 0.2, edge);
-    alb = alb * (0.7 + 0.55 * c.z) * (0.92 + 0.16 * vnoise(p * 23.0));
-    alb *= 0.88 + 0.2 * (1.0 - smoothstep(0.0, 0.6, c.x));
+    alb = alb * (0.8 + 0.34 * c.z) * (0.94 + 0.12 * vnoise(p * 23.0));
+    alb *= 0.9 + 0.16 * (1.0 - smoothstep(0.0, 0.6, c.x));
     alb = mix(uAlbedo2, alb, stone);
     joint = 1.0 - stone;
     // puddles where the stones sink: soft-edged, the stones showing through their shallows
@@ -343,8 +349,8 @@ void main() {
     vec3 b = blocks(p, vec2(0.9, 0.6));
     alb *= 0.88 + 0.2 * b.x;
     alb *= 0.95 + 0.1 * vnoise(p * 6.0);
-    joint = 1.0 - smoothstep(0.006, 0.02, b.y);
-    alb = mix(alb, uAlbedo2, joint);
+    joint = 1.0 - smoothstep(0.004, 0.014, b.y);
+    alb = mix(alb, uAlbedo2, joint * 0.8);
     water = joint * 0.6 + smoothstep(0.62, 0.7, fbm(vW.xz * 0.35 + 9.0));
   } else if (uPattern == ${PATTERN.planks}) {
     vec3 b = blocks(vec2(p.x, p.y), vec2(2.4, 0.16));
@@ -422,14 +428,15 @@ void main() {
     water = 1.0;
   } else if (uPattern == ${PATTERN.marking}) {
     // road paint, worn through to the road here and there
-    float wear = smoothstep(0.55, 0.75, fbm(p * 2.5));
-    alb = mix(alb, uAlbedo2, wear * 0.6);
+    float wear = smoothstep(0.6, 0.8, fbm(p * 2.5));
+    alb = mix(alb, uAlbedo2, wear * 0.3);
   } else if (uPattern == ${PATTERN.stripes}) {
     float s = step(0.5, fract(p.x / 0.3));
     alb = mix(uAlbedo, uAlbedo2, s * 0.6);
   } else if (uPattern == ${PATTERN.marble}) {
+    // veins of the second colour (none when it is the first)
     float vein = smoothstep(0.86, 1.0, abs(sin((p.y * 0.7 + fbm(p * 1.3) * 4.0) * 3.1416)));
-    alb *= 1.0 - vein * 0.08;
+    alb = mix(alb, uAlbedo2, vein * 0.5);
     shine = max(shine, 0.4);
   } else if (uPattern == ${PATTERN.gold}) {
     shine = max(shine, 1.0);
@@ -473,10 +480,13 @@ void main() {
   }
   float wet = clamp(uWet, 0.0, 1.0);
   water *= wet;
-  // rain on the ground: the surface shivers, except where water stands still
+  // rain on the ground: the surface shivers, except where water stands still; the shiver breaks the lamps'
+  // streaks up (nr), and only tilts the sky it mirrors a little (n)
+  vec3 nr = n0;
   if (wet > 0.0 && n0.y > 0.7) {
-    vec2 r = vec2(vnoise(vW.xz * 7.0), vnoise(vW.xz * 7.0 + 7.0)) - 0.5;
-    n = normalize(n0 + vec3(r.x, 0.0, r.y) * 0.18 * (1.0 - water * 0.8));
+    vec2 r = vec2(vnoise(vW.xz * 5.0), vnoise(vW.xz * 5.0 + 7.0)) - 0.5;
+    nr = normalize(n0 + vec3(r.x, 0.0, r.y) * 0.1 * (1.0 - water * 0.8));
+    n = normalize(n0 + vec3(r.x, 0.0, r.y) * 0.04);
   }
   // the key: two tones, the cut wavering as a brush edge does
   float ndl = dot(n0, uSun);
@@ -495,18 +505,20 @@ void main() {
   // wet things are darker, and full of the sky; standing water is mostly sky
   bool ground = n0.y > 0.7;
   vec3 rr = reflect(-toEye, n);
+  vec3 rs = reflect(-toEye, nr);
   if (wet > 0.0) {
     col *= 1.0 - wet * 0.3 - water * 0.3;
     float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, toEye), 0.0), 5.0);
     vec3 skyR = mix(uSkyHorizon, uSkyZenith, clamp(rr.y * 1.6, 0.0, 1.0));
-    col += skyR * wet * (fr * 0.35 + water * (0.25 + 0.6 * fr));
+    col += skyR * wet * (fr * 0.22 + water * (0.25 + 0.6 * fr));
   }
   // the lamps: each lights what is near it; on wet ground each lays a long broken streak toward the lens,
-  // as a wet street at night does, and polished things take a highlight
+  // as a wet street at night does, and polished things take a highlight. A lamp with a direction (a
+  // headlight) lights only inside its cone.
   vec3 spec = vec3(0.0);
-  float streakOn = ground ? wet * (0.35 + 1.4 * water) : 0.0;
-  float sh = mix(0.07, 0.022, water);
-  float sv = mix(0.3, 0.55, water);
+  float streakOn = ground ? wet * (0.16 + 1.4 * water) : 0.0;
+  float sh = mix(0.045, 0.022, water);
+  float sv = mix(0.22, 0.5, water);
   for (int i = 0; i < ${MAX_POINTS}; i++) {
     if (i >= uNumPoints) {
       break;
@@ -515,17 +527,19 @@ void main() {
     float d = length(lv);
     vec3 l = lv / max(d, 1e-3);
     float r = uPoints[i].w;
+    vec4 sd = uPointDir[i];
+    float cone = sd.w < -1.5 ? 1.0 : smoothstep(sd.w, sd.w + 0.12, dot(-l, sd.xyz));
     float a = clamp(1.0 - d / r, 0.0, 1.0);
-    a *= a;
+    a *= a * cone;
     if (a > 0.0) {
       float wrap = max(0.0, (dot(n0, l) + 0.3) / 1.3);
       col += alb * uPointCol[i] * a * wrap * mix(0.7, 1.0, ao);
     }
-    float reach = 1.0 / (1.0 + d * d / (r * r * 2.5));
+    float reach = cone / (1.0 + d * d / (r * r * 1.5));
     if (streakOn > 0.0) {
-      float az = atan(l.x, l.z) - atan(rr.x, rr.z);
+      float az = atan(l.x, l.z) - atan(rs.x, rs.z);
       az = mod(az + 3.14159, 6.28318) - 3.14159;
-      float el = asin(clamp(l.y, -1.0, 1.0)) - asin(clamp(rr.y, -1.0, 1.0));
+      float el = asin(clamp(l.y, -1.0, 1.0)) - asin(clamp(rs.y, -1.0, 1.0));
       float s = exp(-(az * az) / (sh * sh) - (el * el) / (sv * sv));
       spec += uPointCol[i] * s * reach * streakOn;
     }
@@ -569,6 +583,7 @@ export const portMaterial = (spec: MatSpec, picture?: Texture): RawShaderMateria
       uAlbedo2: { value: hex(spec.albedo2 ?? spec.albedo) },
       uPattern: { value: PATTERN[spec.pattern] },
       uScale: { value: spec.scale ?? 1 },
+      uTurn: { value: spec.turn ? 1 : 0 },
       uGlow: { value: spec.glow ?? 0 },
       uWet: { value: spec.wet ?? 0 },
       uGloss: { value: spec.gloss ?? 0 },
@@ -614,6 +629,7 @@ uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform float uStars;
 uniform float uCloudHeight;
+uniform float uGain;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
@@ -647,7 +663,7 @@ void main() {
     float star = step(0.997, h) * smoothstep(0.3, 0.0, length(fract(q) - 0.5));
     c += vec3(star) * uStars * smoothstep(0.05, 0.4, el);
   }
-  oCol = vec4(c, 1.0);
+  oCol = vec4(c * uGain, 1.0);
   // far away, facing the lens, a piece of its own
   oInfo = vec4(0.5, 0.5, 63.0 / 64.0, -vV.z);
 }
@@ -663,6 +679,8 @@ export type SkySpec = {
   sunDir: [number, number, number];
   sunGlow: string;
   sunSize?: number;
+  /** how much brighter than paper white the dome is (a luminous void is) */
+  gain?: number;
   /** cover, 0 clear to 1 overcast */
   clouds?: number;
   cloudLit?: string;
@@ -689,6 +707,7 @@ export const skyMaterial = (s: SkySpec) =>
       uCloudShade: { value: hex(s.cloudShade ?? "#d9d2ea") },
       uStars: { value: s.stars ?? 0 },
       uCloudHeight: { value: 900 },
+      uGain: { value: s.gain ?? 1 },
     },
   });
 
