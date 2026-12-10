@@ -101,7 +101,19 @@ export const viewOf = (turn: number, flags: readonly string[], back: boolean, le
   // a three-quarter view turns the body well round, so the near shoulder hides some of the chest
   const atLeast = flags.includes("three-quarter") ? Math.max(least, THREE_QUARTER) : least;
   const turned = flags.includes("front") ? yawFor(turn) : Math.max(yawFor(turn), atLeast);
-  return { yaw: profile ? PROFILE : turned, back, pitch, persp: high || low ? LOW_HIGH.persp : 0 };
+  // a lens placed in a 3D set says exactly how far above or below it is, and how near (set3d/)
+  const exact = (key: string) => {
+    const f = flags.find((x) => x.startsWith(`${key}:`));
+    return f === undefined ? null : Number(f.slice(key.length + 1));
+  };
+  const setPitch = exact("pitch");
+  const setPersp = exact("persp");
+  return {
+    yaw: profile ? PROFILE : turned,
+    back,
+    pitch: setPitch ?? pitch,
+    persp: setPersp ?? (high || low ? LOW_HIGH.persp : 0),
+  };
 };
 
 /** A lens above or below tips the figure about its hips, so the head and the feet go opposite ways in depth. */

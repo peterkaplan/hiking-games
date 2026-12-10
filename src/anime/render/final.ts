@@ -436,7 +436,7 @@ let glowCanvas: HTMLCanvasElement | null = null;
  * The soft diffusion that makes cel art read as anime: the picture, blurred,
  * screened back over itself, then a warm-to-cool grade.
  */
-const drawGlow = (ctx: Ctx2D, shot: Shot) => {
+export const drawGlow = (ctx: Ctx2D, shot: Shot) => {
   const { width, height } = ctx.canvas;
   if (!glowCanvas) {
     glowCanvas = document.createElement("canvas");
@@ -786,7 +786,8 @@ export const drawCast = (
       ctx.fill();
       ctx.restore();
     }
-    if (!(isLying(place) || silhouette || armsOnly || past || late)) {
+    // a figure in a 3D set has its shadow laid on the floor by the set (set3d/shot.ts)
+    if (!(isLying(place) || silhouette || armsOnly || past || late || place.subject.flags.includes("set3d"))) {
       // a contact shadow pins the figure to the floor
       const feet = place.y + place.u * (lookFor(episode, place.subject.id).male ? 15.4 : 14.4);
       ctx.fillStyle = cel ? "rgba(84,60,130,0.26)" : "rgba(40,30,50,0.2)";
