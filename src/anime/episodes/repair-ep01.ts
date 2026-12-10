@@ -14,14 +14,14 @@
  * `SYSTEM (sign):` (a plain board with no title plaque), and the page's truck
  * on `crossing` (`truck(lights, mid, @0.62)`). The CRASH insert stays on the
  * video's `truck` set: its lights filling the frame.
- * Names written here that the engine is being given alongside this script:
- * the looks `servant` (16.1) and `guard` (12.5, 13.1, 13.3);
- * `drops-sword-broken@t`, read whole (the servant's, 16.1); the object inserts
- * `object=helmet` and `object=helmet-split` on the junk (20.4, 21.2); `offer`
- * as an open palm that keeps a held sword in frame (5.2, 21.4); a
- * `silhouette` on `doors` seen pushing them (13.3); and the mix leaving out
- * its own DING in a shot that cues a sound of its own, so Kaito's F-rank
- * window (10.1) has only the page's blip and the YES (18.1) only its tap.
+ * Also drawn on video for this episode: the looks `servant` (16.1) and
+ * `guard` (12.5, 13.1, 13.3); hyphenated props read whole, so the servant
+ * `drops-sword-broken` (16.1) and Kaito `takes-sword-broken` (16.3); the
+ * object inserts `object=helmet` and `object=helmet-split` on the junk (20.4,
+ * 21.2); `offer` as an open palm that keeps a held sword in frame (5.2,
+ * 21.4); the `silhouette` on `doors` whose hands ride the leaves shut (13.3);
+ * and no automatic DING in a shot that cues a sound of its own, so Kaito's
+ * F-rank window (10.1) has only the page's blip and the YES (18.1) its tap.
  * Every sound cued here has an entry in scripts/voice.cjs.
  *
  * Logline: Office worker Kaito Mizuno is killed by a goddess's mistake and
@@ -98,9 +98,6 @@
  *   (14.3 is a close-up), and the slam (13.3) is over his standing shoulder.
  * - The phone and the list are inserts seen `view=low`: seen from above they
  *   fill the frame and their first rows sit under the title band.
- * - `takes-sword-broken` is read by stage.ts as taking a plain `sword` (it
- *   splits the name at its first hyphen), so the broken sword is already in
- *   his hand at the cut of 16.3.
  * - The house limits (three named characters, one location) give way to the
  *   producer's "re-create that exactly".
  *
@@ -299,7 +296,7 @@ SND: crash +0.3
 > alley-rain | CU | | object=sword-broken on=junk time=night | 0.8
 SND: clatter
 
-> alley-rain | MS kai(terror>focus@0.3>squint@0.65, shield>hold@0.3, sword-broken, kneeling, right) | | 1.0
+> alley-rain | MS kai(terror>focus@0.3>squint@0.65, shield>hold@0.3, takes-sword-broken@0.3, kneeling, right) | | 1.0
 SND: slam +0.1
 
 > crossing | CU | flashback | object=phone:thread:cracked on=road view=low time=night | 1.2
