@@ -2076,7 +2076,7 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
   }
   if (styleNow() === "manga" && isInkedSet(shot.location)) {
     // the truck, the cab and the road as the printed page inks them
-    drawInkedSet(ctx, shot.location, { x0: X0, x1: X1, y0: Y0, y1: Y1 }, p);
+    drawInkedSet(ctx, shot.location, { x0: X0, x1: X1, y0: Y0, y1: Y1 }, p, shot.fx);
     return;
   }
   switch (shot.location) {

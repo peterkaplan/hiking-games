@@ -3,6 +3,7 @@ import { type Build, FEMALE, headOf, stillStride } from "../engine/rig";
 import { type PropAt, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Framing, Shot, Subject } from "../engine/types";
 import { clamp } from "../engine/util";
+import { isCabIn } from "./cabin";
 import type { PanelSpec } from "./types";
 
 /** The part of the 1080-wide world a panel shows, in world pixels. */
@@ -361,8 +362,51 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
   if (room?.gutter) {
     view = clearGutter(view, cast, room.gutter);
   }
-  view = keepInWorld(view);
+  // (the cab's inside is built round the driver, so it runs on wherever he sits; a driver sat low in a close-up would
+  // otherwise be pushed into the panel's foot)
+  if (!isCabIn(shot.location)) {
+    view = keepInWorld(view);
+  }
+  const placed = pastInCorner(staged, view, spec, castOf);
+  if (placed !== staged) {
+    return { shot, t, staged: placed, figures: placed.map((s) => figureOf(s, castOf)), view, props };
+  }
   return { shot, t, staged, figures, view, props };
+};
+
+/**
+ * A figure seen past (`fg`) is a shoulder in the near corner of whatever the
+ * frame holds. The slot it is given is the wide one's, so a frame fitted to
+ * someone else (a tall panel, a wide shot) can leave it outside: then it is
+ * brought into the corner on its side, at a size the panel can hold. The
+ * driver seen from his own seat (`fg` at the `wheel`, through the
+ * `windscreen` or in the `cab`) always sits there, in the right-hand corner,
+ * since the wheel is on the right, unless he is marked `@l`.
+ */
+const pastInCorner = (staged: Staged[], view: View, spec: PanelSpec, castOf: CastOf): Staged[] => {
+  let moved = false;
+  const out = staged.map((s) => {
+    if (!s.subject.flags.includes("fg")) {
+      return s;
+    }
+    const seat = s.subject.pose === "wheel" && (spec.windscreen || spec.shot.location === "cab");
+    const f = figureOf(s, castOf);
+    const inside = f.face.x > view.x && f.face.x < view.x + view.w && f.face.y > view.y && f.face.y < view.y + view.h;
+    if (inside && !seat) {
+      return s;
+    }
+    moved = true;
+    let side = Math.sign(f.face.x - (view.x + view.w / 2)) || 1;
+    if (seat) {
+      side = s.subject.flags.includes("@l") ? -1 : 1;
+    }
+    const u = (seat ? 0.12 : 0.13) * Math.min(view.w, view.h * 1.1);
+    const want = { x: view.x + view.w * (0.5 + side * (seat ? 0.33 : 0.36)), y: view.y + view.h * (seat ? 0.64 : 0.82) };
+    const sized = { ...s, u };
+    const g = figureOf(sized, castOf);
+    return { ...sized, x: sized.x + want.x - g.face.x, y: sized.y + want.y - g.face.y };
+  });
+  return moved ? out : staged;
 };
 
 /**

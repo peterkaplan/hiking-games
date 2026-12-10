@@ -361,6 +361,17 @@ const seatMesh = (seat: Seat, b: Build): Mesh => {
   return m;
 };
 
+let withCab = true;
+
+/**
+ * Whether a body at the wheel brings its own car seat and wheel. On by
+ * default; the printed page turns it off while it draws a driver in a cab set
+ * that has its seat and wheel drawn round him (`cab-in`).
+ */
+export const cabParts = (on: boolean) => {
+  withCab = on;
+};
+
 /** A steering wheel: the rim, two spokes, the boss, and the column going away into the dash. */
 const wheelMesh = (w: NonNullable<Body["wheel"]>): Mesh => {
   const m = newMesh();
@@ -423,12 +434,12 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     { geo: armL, matrix: toLens, late: arms || left.late },
     { geo: armR, matrix: toLens, late: arms || right.late }
   );
-  if (body.seat && (body.seat.kind === "kerb" || body.seat.kind === "car")) {
+  if (body.seat && (body.seat.kind === "kerb" || (body.seat.kind === "car" && withCab))) {
     const seat = geometryOf(seatMesh(body.seat, sk.build));
     fresh.push(seat);
     parts.push({ geo: seat, matrix: toLens, late: false });
   }
-  if (body.wheel) {
+  if (body.wheel && withCab) {
     const wheel = geometryOf(wheelMesh(body.wheel));
     fresh.push(wheel);
     parts.push({ geo: wheel, matrix: toLens, late: false });

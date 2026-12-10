@@ -3139,11 +3139,19 @@ const truckFront = (ctx: Ctx2D, x: number, z: number) => {
  * lit window here and there, lamps down both pavements, the wet road black
  * with the beams and the lights laid on it, and rain.
  */
+/**
+ * The `truck` set's own truck, `p` of the way through its shot: how far off
+ * its front is and where its windscreen is on it, in metres, seen through the
+ * set's lens (the lens at 540, square on). The page seats a driver behind
+ * that glass.
+ */
+export const truckSetCab = (p: number) => ({ z: 11 - 4 * easeOutCubic(p), screen: { w: 2.08, y0: 1.48, y1: 2.52 } });
+
 const truckStreet = (ctx: Ctx2D, span: Span, p: number) => {
   lens(540);
   I = inksOf(NIGHT_HUE, 0.5);
   fillAll(ctx, span, I.ink);
-  const z = 11 - 4 * easeOutCubic(p);
+  const { z } = truckSetCab(p);
   const zFar = 300;
   // a glow of the town low in the sky, the ground
   ctx.fillStyle = I.dark;
@@ -3244,7 +3252,7 @@ const truckStreet = (ctx: Ctx2D, span: Span, p: number) => {
  * dash with its two dials, the clock, the receipt printer and the phone in
  * its cradle, the mirror and the little tree hanging from it, the wheel's rim.
  */
-const inkedCab = (ctx: Ctx2D, span: Span) => {
+const inkedCab = (ctx: Ctx2D, span: Span, wheel = true) => {
   I = inksOf(NIGHT_HUE, 0.5);
   fillAll(ctx, span, I.ink);
   const top = 150;
@@ -3502,7 +3510,10 @@ const inkedCab = (ctx: Ctx2D, span: Span) => {
   ctx.stroke();
   ctx.fillStyle = I.mid;
   ctx.fillRect(fx - 36, bottom - 176, 72, 140);
-  // the wheel's rim rising out of the bottom of the frame
+  // the wheel's rim rising out of the bottom of the frame (unless the driver is in the shot, with his own in his hands)
+  if (!wheel) {
+    return;
+  }
   ctx.strokeStyle = I.ink;
   ctx.lineWidth = 54;
   ctx.beginPath();
@@ -3780,9 +3791,9 @@ const FRONTS: Record<string, (ctx: Ctx2D) => void> = {
 };
 
 /** Sets of the older episodes that the printed page draws in ink and flat tone of its own: the video keeps its painted ones. */
-const INKED: Record<string, (ctx: Ctx2D, span: Span, p: number) => void> = {
+const INKED: Record<string, (ctx: Ctx2D, span: Span, p: number, fx: string[]) => void> = {
   truck: (ctx, span, p) => truckStreet(ctx, span, p),
-  cab: (ctx, span) => inkedCab(ctx, span),
+  cab: (ctx, span, _p, fx) => inkedCab(ctx, span, !fx.includes("nowheel")),
   road: (ctx, span) => inkedRoad(ctx, span),
 };
 
@@ -3791,8 +3802,8 @@ export const isTownSet = (location: string) => location in SETS;
 /** Does the printed page draw this set in ink of its own? */
 export const isInkedSet = (location: string) => location in INKED;
 
-export const drawInkedSet = (ctx: Ctx2D, location: string, span: Span, p: number) => {
-  INKED[location]?.(ctx, span, p);
+export const drawInkedSet = (ctx: Ctx2D, location: string, span: Span, p: number, fx: string[] = []) => {
+  INKED[location]?.(ctx, span, p, fx);
 };
 
 /** Paint one of the one-shot's sets over `span`. `p` is how far through its shot the still or frame is (0 to 1). */

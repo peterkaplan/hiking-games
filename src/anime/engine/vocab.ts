@@ -392,6 +392,10 @@ export const LOCATIONS: Record<string, string> = {
   road: "a country road at night from its verge: moon and hills, a guard rail, poles and wires, one street lamp",
   truck: "night street, headlights coming",
   cab: "the truck's cab at night: windscreen onto a wet road in the headlights, dash glow, the wheel's rim, a tree air freshener",
+  // printed pages only (src/anime/page/cabin.ts): on video they are a plain backdrop
+  "cab-in":
+    "inside the truck's cab at night, the lens on the dash looking back at the driver: the seat and headrest behind him, his side window with the street going by, the roof; the wheel's rim, his gloves on it and the dash with the order printer in front of him",
+  "cab-in-dawn": "the same cab from the dash at dawn: a pale street going by in the side window",
   ballroom: "royal ballroom, chandeliers",
   doors: "the great doors of the ballroom",
   classroom: "an academy classroom in the afternoon: the blackboard at the left, tall windows at the right, desks along the wall",

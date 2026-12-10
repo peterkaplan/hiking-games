@@ -1,22 +1,24 @@
 import { type V3, toRig } from "../engine/body";
 import { placeSubjects, setViewOf } from "../engine/layout";
-import { FEMALE, MALE, type Skeleton, skeleton } from "../engine/rig";
-import { type PropAt, propsAt, type Staged } from "../engine/stage";
+import { FEMALE, headOf, MALE, type Skeleton, skeleton } from "../engine/rig";
+import { type PropAt, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
-import { hash, TAU } from "../engine/util";
+import { clamp, hash, TAU } from "../engine/util";
 import { EXPRESSIONS } from "../engine/vocab";
 import { drawBackground, drawCrowd, drawSetFront, resetSetSpan, setHasFront, setSetSpan } from "../render/backgrounds";
 import { bodyMode } from "../render/body-mode";
-import { modelled } from "../render/body3d/index";
+import { cabParts, modelled } from "../render/body3d/index";
 import { drawCast } from "../render/final";
 import { LOOK_TABLE } from "../render/looks";
 import { type Mood, stampHalo, toneSheet, treatFigure, treatPlate } from "../render/style";
+import { truckSetCab } from "../render/town";
+import { anchorOf, cabInFront, drawCabIn, drawWindscreen, isCabIn, rimFromBehind } from "./cabin";
 import { DRESSING_EXTENT, drawDressing, floorUnit, keepClear, onWall, type Pen } from "./dressing";
 import { betaFlash, focusLines, gloomLines, sparkles, speedLines } from "./effects";
-import type { Figure, Plan } from "./frame";
+import type { Figure, Plan, View } from "./frame";
 import { beamRays, beamsUnder, castShadow, glare, pourThrough, type Source, shadeOver, sourceOf } from "./light";
 import type { Dressing, PanelSpec, Vehicle } from "./types";
-import { drawVehicle } from "./vehicle";
+import { type DriverSeat, drawVehicle, glassGlare, seatOf } from "./vehicle";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -155,6 +157,44 @@ const paintFront = (ctx: Ctx2D, shot: Shot, lens: () => void) => {
   ctx.restore();
 };
 
+let paintCanvas: HTMLCanvasElement | null = null;
+
+/** A piece of the set in front of the cast, on a layer of its own under `lens`, printed as the set is and laid over the panel. */
+const paintLayer = (target: Ctx2D, mood: Mood, lens: () => DOMMatrix, draw: (lctx: Ctx2D) => void) => {
+  paintCanvas = sized(paintCanvas, target.canvas);
+  const lctx = paintCanvas.getContext("2d");
+  if (!lctx) {
+    return;
+  }
+  lctx.setTransform(lens());
+  draw(lctx);
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  treatPlate(lctx, mood);
+  target.save();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.drawImage(paintCanvas, 0, 0);
+  target.restore();
+};
+
+/** The stretch of the world a panel's set must cover: its view and a margin. */
+const spanOf = (view: View) => {
+  const pad = Math.max(view.w, view.h) * 0.3;
+  return { x0: view.x - pad, x1: view.x + view.w + pad, y0: view.y - pad, y1: view.y + view.h + pad };
+};
+
+/**
+ * Seen from the driver's seat (`windscreen`, or the `cab` with a `fg` figure
+ * at the wheel): the figures in the near corner, drawn over the cab round the
+ * glass. Everyone else is out beyond it.
+ */
+const driversFromBehind = (plan: Plan, spec: PanelSpec) => {
+  const fg = plan.staged.filter((x) => x.subject.flags.includes("fg"));
+  if (spec.windscreen) {
+    return fg;
+  }
+  return plan.shot.location === "cab" ? fg.filter((x) => x.subject.pose === "wheel") : [];
+};
+
 /** Screentone dots this far apart on the page, in page pixels (as render.ts prints them). */
 const DOT_PITCH = 4.4;
 
@@ -280,6 +320,100 @@ let layerCanvas: HTMLCanvasElement | null = null;
 let castCanvas: HTMLCanvasElement | null = null;
 let vehicleCanvas: HTMLCanvasElement | null = null;
 let soloCanvas: HTMLCanvasElement | null = null;
+let driverCanvas: HTMLCanvasElement | null = null;
+
+/** Which way a driver's head can be turned; without one he looks straight out through the glass at us. */
+const DRIVER_VIEWS = new Set(["left", "right", "front", "three-quarter", "profile"]);
+
+/** A driver behind a windscreen: who, with what face, sat at the wheel with his head at `head` and of head radius `u` (canvas pixels). */
+type Seated = { shot: Shot; place: Staged };
+
+/**
+ * The driver as a figure of the cast, sat at the wheel (`wheel`), staged on
+ * his own so the panel's framing never counts him: his head is put where the
+ * seat behind the glass is, at the size the cab's distance gives it.
+ */
+const seatedDriver = (episode: Episode, plan: Plan, v: Vehicle, head: { x: number; y: number }, u: number): Seated | null => {
+  const id = v.driver;
+  if (!id) {
+    return null;
+  }
+  const expr = v.driverWords.find((w) => w in EXPRESSIONS) ?? "neutral";
+  const flags = v.driverWords.filter((w) => !(w in EXPRESSIONS));
+  if (!flags.some((f) => DRIVER_VIEWS.has(f))) {
+    flags.push("front");
+  }
+  const shot: Shot = { ...plan.shot, framing: "MS", subjects: [{ id, expr, pose: "wheel", flags }], lines: [], fx: [] };
+  const first = stageAt(shot, plan.t)[0];
+  if (!first) {
+    return null;
+  }
+  const place: Staged = { ...first, u, hidden: false, vx: 0 };
+  const h = headOf(place, buildOf(episode, id), { modelled: modelledOf(episode, id) });
+  return { shot, place: { ...place, x: place.x + head.x - h.x, y: place.y + head.y - h.y } };
+};
+
+/** A driver's seat from the lens a truck was drawn in to the canvas. */
+const seatOnCanvas = (seat: DriverSeat, lens: DOMMatrix): DriverSeat => {
+  const p = (q: { x: number; y: number }) => {
+    const r = lens.transformPoint(new DOMPoint(q.x, q.y));
+    return { x: r.x, y: r.y };
+  };
+  return { screen: seat.screen.map(p), head: p(seat.head), u: seat.u * Math.hypot(lens.a, lens.b) };
+};
+
+const glassPath = (ctx: Ctx2D, screen: { x: number; y: number }[]) => {
+  ctx.beginPath();
+  for (const [i, q] of screen.entries()) {
+    if (i === 0) {
+      ctx.moveTo(q.x, q.y);
+    } else {
+      ctx.lineTo(q.x, q.y);
+    }
+  }
+  ctx.closePath();
+};
+
+/**
+ * Whoever drives a truck, seen through its windscreen: drawn as the cast are,
+ * at the wheel with his gloves on its rim, cut to the glass, with a streak of
+ * glare across the glass beside him. In canvas pixels.
+ */
+const drawDriver = (ctx: Ctx2D, episode: Episode, plan: Plan, v: Vehicle, seat: DriverSeat, time: number, k: number, mode: PictureMode) => {
+  const seated = seatedDriver(episode, plan, v, seat.head, seat.u);
+  if (!seated) {
+    return;
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  glassPath(ctx, seat.screen);
+  ctx.clip();
+  // the glass is dark round him: the cab behind him is unlit, and whatever glints the set had are wiped for his own
+  ctx.fillStyle = mode === "name" ? "#fdfcf8" : "#0e0e12";
+  ctx.fill();
+  if (mode === "name") {
+    roughFigure(ctx, episode, seated.place, k);
+    ctx.restore();
+    return;
+  }
+  driverCanvas = sized(driverCanvas, ctx.canvas);
+  const dctx = driverCanvas.getContext("2d");
+  if (!dctx) {
+    ctx.restore();
+    return;
+  }
+  drawCast(dctx, episode, seated.shot, [seated.place], plan.t, time, plan.t);
+  ctx.drawImage(driverCanvas, 0, 0);
+  glassGlare(ctx, seat.screen, seat.head, seat.u, "#ffffff");
+  ctx.restore();
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  glassPath(ctx, seat.screen);
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = Math.max(1.6 * k, seat.u * 0.06);
+  ctx.stroke();
+  ctx.restore();
+};
 
 const sized = (canvas: HTMLCanvasElement | null, like: HTMLCanvasElement) => {
   const c = canvas ?? document.createElement("canvas");
@@ -354,6 +488,9 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
   const sources: Source[] = [];
   let lamps: { x: number; y: number }[] = [];
   let lampR = 0;
+  const seats: { v: Vehicle; seat: DriverSeat }[] = [];
+  const inCab = isCabIn(shot.location);
+  const driverBack = driversFromBehind(plan, spec);
   if (backdrop === "focus") {
     focusLines(ctx, canvas.width, canvas.height, aim, aim.r * 1.6, seed, k);
   } else if (backdrop === "speed") {
@@ -363,12 +500,18 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
   } else if (backdrop === "gloom") {
     // gloom hangs from the top of a bare panel: on a dark set it would not show
     gloomLines(ctx, canvas.width, canvas.height, seed, k);
+  } else if (inCab) {
+    // the cab's inside is built round the driver, not painted in the room's lens
+    world();
+    drawCabIn(ctx, spanOf(view), anchorOf(plan.figures), platePen(mood, px), shot.location.endsWith("-dawn"), seed);
+    treatPlate(ctx, mood);
   } else {
     world();
     roomLens(ctx, shot);
     const pad = Math.max(view.w, view.h) * 0.3;
     setSetSpan(view.x - pad, view.x + view.w + pad, view.y - pad, view.y + view.h + pad);
-    drawBackground(ctx, shot, t, time);
+    // seen over the driver's shoulder the cab's own wheel is the one in his hands
+    drawBackground(ctx, driverBack.length > 0 && shot.location === "cab" ? { ...shot, fx: [...shot.fx, "nowheel"] } : shot, t, time);
     if (shot.subjects.some((x) => x.id === "crowd")) {
       drawCrowd(ctx, shot, time);
     }
@@ -380,7 +523,9 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
     const close = shot.framing !== "WS" || spec.insert !== undefined;
     const lampsAt = close ? lens.inverse().transformPoint(new DOMPoint(canvas.width / 2, canvas.height * 0.74)).y : undefined;
     let vehicles: HTMLCanvasElement | null = null;
-    if (spec.vehicles.length > 0) {
+    // on the `truck` set a truck written in the shot is the set's own: its driver sits in it, and no second truck is drawn
+    const own = shot.location === "truck";
+    if (spec.vehicles.length > 0 && !own) {
       vehicleCanvas = sized(vehicleCanvas, canvas);
       vehicles = vehicleCanvas;
     }
@@ -394,6 +539,15 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
           lamps = [...lamps, ...lit.lamps.map((p) => lens.transformPoint(new DOMPoint(p.x, p.y)))];
           lampR = Math.max(lampR, lit.r * Math.hypot(lens.a, lens.b));
         }
+        if (v.driver) {
+          seats.push({ v, seat: seatOnCanvas(lit.seat, lens) });
+        }
+      }
+    }
+    if (own) {
+      const cab = truckSetCab(clamp(t / Math.max(shot.duration, 0.001)));
+      for (const v of spec.vehicles.filter((x) => x.driver)) {
+        seats.push({ v, seat: seatOnCanvas(seatOf(cab.z, 0, cab.screen), lens) });
       }
     }
     world();
@@ -452,6 +606,10 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
     if (light?.beam && sources.length > 0) {
       beamRays(ctx, sources, seed, k);
     }
+    // whoever drives sits behind the printed glass, drawn as the cast are
+    for (const { v, seat } of seats) {
+      drawDriver(ctx, episode, plan, v, seat, time, k, "final");
+    }
   }
   if (fade && backdrop) {
     fadeEdges(ctx, canvas.width, canvas.height);
@@ -471,8 +629,12 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
   }
   const castWorld = () => target.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
   castWorld();
+  // the driver seen from behind from his own seat is nearer than the cab round the glass, and drawn after it
+  const outside = staged.filter((x) => !driverBack.includes(x));
   // whoever stands back behind a counter is drawn first, and the counter over them
-  const behind = backdrop === null && setHasFront(shot) ? staged.filter((x) => x.subject.flags.includes("far")) : [];
+  const behind = backdrop === null && setHasFront(shot) ? outside.filter((x) => x.subject.flags.includes("far")) : [];
+  // in the cab the set draws the seat and the wheel round the driver, so his body brings neither
+  cabParts(!inCab);
   if (behind.length > 0) {
     drawCast(target, episode, shot, behind, t, time, t);
     paintFront(target, shot, () => {
@@ -484,13 +646,41 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
       target,
       episode,
       shot,
-      staged.filter((x) => !behind.includes(x)),
+      outside.filter((x) => !behind.includes(x)),
       t,
       time,
       t
     );
   } else {
-    drawCast(target, episode, shot, staged, t, time, t);
+    drawCast(target, episode, shot, outside, t, time, t);
+  }
+  cabParts(true);
+  if (inCab) {
+    // the rim, his gloves on it and the dash are in front of him, whatever stands in for the set
+    paintLayer(target, mood, () => {
+      castWorld();
+      return target.getTransform();
+    }, (lctx) => cabInFront(lctx, spanOf(view), anchorOf(plan.figures), platePen(mood, px), shot.location.endsWith("-dawn")));
+  }
+  if (spec.windscreen) {
+    const side = driverBack[0] ? Math.sign(driverBack[0].x - (view.x + view.w / 2)) || 1 : 1;
+    paintLayer(target, mood, () => new DOMMatrix(), (lctx) => drawWindscreen(lctx, canvas.width, canvas.height, platePen(mood, k), side));
+  }
+  if (driverBack.length > 0) {
+    for (const who of driverBack) {
+      const f = plan.figures.find((g) => g.staged === who);
+      if (!f) {
+        continue;
+      }
+      const head = toCanvas(f.face.x, f.face.y);
+      const side = Math.sign(f.face.x - (view.x + view.w / 2)) || 1;
+      paintLayer(target, mood, () => new DOMMatrix(), (lctx) => rimFromBehind(lctx, head, (f.face.r / 1.32) * s, side, platePen(mood, k)));
+    }
+    // from behind, his seat would stand between him and the lens, and his own wheel is drawn above
+    cabParts(false);
+    castWorld();
+    drawCast(target, episode, shot, driverBack, t, time, t);
+    cabParts(true);
   }
   if (castCanvas && target !== ctx) {
     target.setTransform(1, 0, 0, 1, 0, 0);

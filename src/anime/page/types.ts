@@ -10,9 +10,10 @@ export type Corner = "tl" | "tr" | "bl" | "br";
  * balloons with a tail or a trail to whoever says them; `off` is speech from
  * someone outside the panel; narration is a box in a corner; a tag is a name
  * card; a system line is a window or a phone; SFX and BIG are lettered into
- * the art.
+ * the art. `free` is a thought in bold free lettering: no balloon, set on the
+ * art beside the thinker's face.
  */
-export type LetterKind = "speech" | "thought" | "shout" | "whisper" | "narr" | "tag" | "system" | "sfx" | "big";
+export type LetterKind = "speech" | "thought" | "free" | "shout" | "whisper" | "narr" | "tag" | "system" | "sfx" | "big";
 
 export type LetterSpec = {
   kind: LetterKind;
@@ -75,6 +76,12 @@ export type Vehicle = {
   behind?: string;
   /** stood at a fraction across the panel, whatever the framing: `@0.8` */
   across?: number;
+  /** who sits at the wheel, seen through the windscreen: a cast id (`driver=hamada`) */
+  driver?: string;
+  /** the driver's face and how the head is turned: the words in the truck's brackets that a figure knows and a truck does not (`shock`, `chin-down`, `left`) */
+  driverWords: string[];
+  /** the driver's door stands open: on our left as we face the truck, since the wheel is on the right in Japan */
+  door: boolean;
 };
 
 /** Where an aimed light comes from: off a side of the panel, from far behind the scene toward the lens, or a point of the panel. */
@@ -124,6 +131,12 @@ export type PanelSpec = {
   vehicles: Vehicle[];
   /** light aimed across the panel */
   light?: Light;
+  /**
+   * Seen from the driver's seat (`windscreen`): the cab's roof, pillar and
+   * dash are laid round the panel, everyone else is out beyond the glass, and
+   * a `fg` figure posed `wheel` is the driver from behind.
+   */
+  windscreen: boolean;
   letters: LetterSpec[];
   src: number;
 };

@@ -1,6 +1,6 @@
 import { parseScript } from "../engine/parse";
 import type { Diagnostic, Line, Shot } from "../engine/types";
-import { SPECIAL_SPEAKERS } from "../engine/vocab";
+import { EXPRESSIONS, SPECIAL_SPEAKERS } from "../engine/vocab";
 import { DRESSING_KINDS, frontByDefault } from "./dressing";
 import type { Book, Corner, LetterKind, LetterSpec, Light, PageSpec, PanelSpec, RowSpec, Side, Vehicle } from "./types";
 
@@ -45,6 +45,9 @@ const VEHICLE_RE = /^(truck)\s*(?:\(([^)]*)\))?$/i;
 const SUBJECT_SPLIT_RE = /[+,](?![^(]*\))/;
 const LIST_RE = /[,\s]+/;
 const AT_X_RE = /^@(\d*\.?\d+)$/;
+const DRIVER_RE = /^driver=([a-z]\w*)$/;
+/** What a driver behind the glass can be told besides a face: which way the head is turned and tipped, and the cap off. */
+const DRIVER_FLAGS = new Set(["left", "right", "front", "three-quarter", "profile", "chin-up", "chin-down", "nocap"]);
 
 /** Named spots for a letter, as fractions of the panel's box. */
 const SPOTS: Record<string, { x: number; y: number }> = {
@@ -60,6 +63,8 @@ const SPOTS: Record<string, { x: number; y: number }> = {
 };
 
 const THOUGHT_WORDS = new Set(["thought", "th", "think", "thinks", "inner", "vo", "v.o"]);
+/** a thought lettered free on the art, with no cloud: `HAMADA (free): ...` */
+const FREE_WORDS = new Set(["free", "mind"]);
 const SCALES: Record<string, number> = { small: 0.7, big: 1.35, huge: 1.75 };
 
 const isDressing = (w: string) => {
@@ -81,6 +86,7 @@ const isPanelWord = (w: string) =>
   isDressing(w) ||
   isLightWord(w) ||
   w === "borderless" ||
+  w === "windscreen" ||
   w === "under";
 
 const newPanel = (src: number): Omit<PanelSpec, "shot"> => ({
@@ -90,6 +96,7 @@ const newPanel = (src: number): Omit<PanelSpec, "shot"> => ({
   borderless: false,
   dressing: [],
   vehicles: [],
+  windscreen: false,
   letters: [],
   src,
 });
@@ -213,6 +220,8 @@ const readPanelWord = (panel: Omit<PanelSpec, "shot">, w: string) => {
   }
   if (w === "borderless") {
     panel.borderless = true;
+  } else if (w === "windscreen") {
+    panel.windscreen = true;
   } else if (w === "under") {
     panel.under = true;
   }
@@ -220,13 +229,27 @@ const readPanelWord = (panel: Omit<PanelSpec, "shot">, w: string) => {
 
 const MARK_X: Record<string, number> = { "@l": 250 / 1080, "@c": 0.5, "@r": 830 / 1080 };
 
-/** `truck(lights, near, low, @r)`: a vehicle set down in the scene as a figure is; `@kyoko` stands it behind her. */
+/**
+ * `truck(lights, near, low, @r)`: a vehicle set down in the scene as a figure
+ * is; `@kyoko` stands it behind her. `driver=hamada` seats him at the wheel
+ * behind the glass, and a face or a turn of the head among its words is his
+ * (`shock`, `chin-down`, `left`); `door` opens the driver's door.
+ */
 const readVehicle = (kind: string, words: string, cast: Set<string>, warn: (m: string) => void): Vehicle => {
-  const v: Vehicle = { kind: kind.toLowerCase() as Vehicle["kind"], lights: false, depth: "mid", low: false, x: 0.5 };
+  const v: Vehicle = { kind: kind.toLowerCase() as Vehicle["kind"], lights: false, depth: "mid", low: false, x: 0.5, driverWords: [], door: false };
   for (const raw of words.split(LIST_RE).filter(Boolean)) {
     const w = raw.toLowerCase();
     const x = AT_X_RE.exec(w);
-    if (w === "lights" || w === "on") {
+    const driver = DRIVER_RE.exec(w);
+    if (driver && cast.has(driver[1] ?? "")) {
+      v.driver = driver[1];
+    } else if (driver) {
+      warn(`"${raw}": there is no CAST ${driver[1]} to drive the ${kind}. It will be ignored.`);
+    } else if (w === "door") {
+      v.door = true;
+    } else if (w in EXPRESSIONS || DRIVER_FLAGS.has(w)) {
+      v.driverWords.push(w);
+    } else if (w === "lights" || w === "on") {
       v.lights = true;
     } else if (w === "dark" || w === "off") {
       v.lights = false;
@@ -241,8 +264,13 @@ const readVehicle = (kind: string, words: string, cast: Set<string>, warn: (m: s
     } else if (w.startsWith("@") && cast.has(w.slice(1))) {
       v.behind = w.slice(1);
     } else {
-      warn(`"${raw}" is not a word I know for a ${kind} (lights or dark, near, mid or far, low, @l @c @r, @0.3 or @name). It will be ignored.`);
+      warn(
+        `"${raw}" is not a word I know for a ${kind} (lights or dark, near, mid or far, low, @l @c @r, @0.3 or @name, driver=name with a face or a turn of the head for him, door). It will be ignored.`
+      );
     }
+  }
+  if (v.driverWords.length > 0 && !v.driver) {
+    warn(`"${v.driverWords.join(", ")}" is for a driver, and the ${kind} has none (driver=name). It will be ignored.`);
   }
   return v;
 };
@@ -294,7 +322,7 @@ const splitHeader = (text: string, panel: Omit<PanelSpec, "shot">, cast: Set<str
         readPanelWord(panel, w);
       } else {
         warn(
-          `"${w}" is not a panel word I know (sizes like 40%, bleed, borderless, inset-br, under, zoom=1.3, focus=name, at=1.2, insert, can@0.5,0.7, light=r, beam, glare, shadow=name, shade=name, through=name). It will be ignored.`
+          `"${w}" is not a panel word I know (sizes like 40%, bleed, borderless, inset-br, under, zoom=1.3, focus=name, at=1.2, insert, windscreen, can@0.5,0.7, light=r, beam, glare, shadow=name, shade=name, through=name). It will be ignored.`
         );
       }
     }
@@ -324,9 +352,12 @@ const readLine = (m: RegExpExecArray, src: number): { text: string; letter: Pend
     const w = raw.toLowerCase();
     const off = OFF_RE.exec(w);
     const spot = SPOT_RE.exec(w);
-    if (THOUGHT_WORDS.has(w)) {
+    if (FREE_WORDS.has(w)) {
       thought = true;
-      letter.kind = "thought";
+      letter.kind = "free";
+    } else if (THOUGHT_WORDS.has(w)) {
+      thought = true;
+      letter.kind = letter.kind === "free" ? "free" : "thought";
     } else if (w === "shout" || w === "yell") {
       letter.kind = "shout";
     } else if (w === "whisper") {
