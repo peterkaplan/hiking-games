@@ -1777,10 +1777,29 @@ const drawBeard = (ctx: Ctx2D, look: Look, f: FaceDef) => {
   ctx.beginPath();
   trace(ctx, BEARD);
   ctx.closePath();
-  // the mouth stays clear: the lower lip shows under it
-  ctx.ellipse(mx, my + 0.035, 0.12, 0.05, 0, 0, TAU);
+  // the mouth stays clear: under its line, a crescent of lower lip (an oval
+  // round the line read as a mouth hanging open)
+  const lip = (c: CanvasPath) => {
+    c.moveTo(mx - 0.11, my + 0.004);
+    c.quadraticCurveTo(mx, my - 0.008, mx + 0.11, my + 0.004);
+    c.quadraticCurveTo(mx + 0.02, my + 0.1, mx - 0.11, my + 0.004);
+    c.closePath();
+  };
+  lip(ctx);
   ctx.fillStyle = look.hair;
   ctx.fill("evenodd");
+  ctx.save();
+  ctx.beginPath();
+  lip(ctx);
+  ctx.clip();
+  // the moustache's shadow lies across the top of the lip
+  ctx.fillStyle = look.skinShade;
+  ctx.fillRect(mx - 0.2, my - 0.05, 0.4, 0.075);
+  ctx.restore();
+  ctx.beginPath();
+  trace(ctx, BEARD);
+  ctx.closePath();
+  lip(ctx);
   ctx.clip("evenodd");
   const top = 0.15;
   const bottom = 1.42;
