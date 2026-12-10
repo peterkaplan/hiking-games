@@ -1243,7 +1243,8 @@ export const lidOf = (state: FaceState): number => {
     start = next;
   }
   const since = state.time - start;
-  if (since < 0 || (state.kick ?? 9) - since < 0.8) {
+  // only on a timeline: a model sheet or a still with no cut to count from keeps its eyes open
+  if (state.kick === undefined || since < 0 || state.kick - since < 0.8) {
     return 0;
   }
   return BLINK[Math.floor(since * 24 + 1e-6)] ?? 0;
