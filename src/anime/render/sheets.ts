@@ -421,14 +421,19 @@ const TUFTS: Clump[] = [
 const SOFT_TUFTS: Clump[] = [tuft(DOME, 0.1, 0.07, 0.2), tuft(DOME, 0.22, 0.05, 0.2), tuft(DOME, 0.82, 0.06, 0.18), tuft(DOME, 0.93, 0.05, 0.16)];
 
 /**
- * A man's temples: locks hanging in front of the ear and down the cheek, so
- * the side of the face is framed instead of bare. On the near side two, which
- * split the side mass into two clumps; on the far side, foreshortened, one.
+ * A man's temples: on each side two locks hanging from high in the mass, in
+ * front of the ear and down the cheek, so the side of the face is framed
+ * instead of bare. Each is one curved lock that tapers from a point at its
+ * root (so no cut edge shows where it leaves the mass) to a tip that flips
+ * out, away from the face, by about a tenth.
  */
 const MEN_TEMPLE: Clump[] = [
-  { l: [[-1.04, -0.85], [-1.12, -0.3], [-1.06, 0.15], [-0.9, 0.58]], r: [[-0.9, 0.58], [-0.9, 0.16], [-0.92, -0.3], [-0.86, -0.85]], wl: 0.016, wr: 0.014 },
-  { l: [[-1.22, -0.6], [-1.3, -0.15], [-1.22, 0.38]], r: [[-1.22, 0.38], [-1.08, 0.05], [-1.04, -0.6]], wl: 0.016, wr: 0.014 },
-  { l: [[0.8, -0.95], [0.9, -0.42], [0.94, 0.04], [0.88, 0.48]], r: [[0.88, 0.48], [1.06, 0.08], [1.1, -0.4], [1.02, -0.92]], wl: 0.014, wr: 0.012 },
+  // near side: the lock behind, then the front one over the ear, drawn over it
+  { l: [[-1.0, -1.2], [-1.26, -0.84], [-1.36, -0.32], [-1.32, 0.06], [-1.4, 0.3]], r: [[-1.4, 0.3], [-1.22, 0.14], [-1.14, -0.3], [-1.06, -0.8], [-0.95, -1.16]], wl: 0.016, wr: 0.014 },
+  { l: [[-0.68, -1.2], [-0.98, -0.86], [-1.1, -0.3], [-1.06, 0.2], [-1.13, 0.52]], r: [[-1.13, 0.52], [-0.98, 0.32], [-0.9, -0.06], [-0.88, -0.5], [-0.74, -0.96], [-0.64, -1.18]], wl: 0.016, wr: 0.014 },
+  // far side, foreshortened: the one behind, then the one along the far cheek
+  { l: [[0.86, -1.12], [0.97, -0.78], [1.03, -0.3], [1.02, 0.05], [1.12, 0.26]], r: [[1.12, 0.26], [0.98, 0.1], [0.97, -0.3], [0.92, -0.76], [0.82, -1.1]], wl: 0.014, wr: 0.012 },
+  { l: [[0.58, -1.24], [0.8, -0.96], [0.94, -0.44], [0.97, 0.06], [1.04, 0.44]], r: [[1.04, 0.44], [0.9, 0.2], [0.86, -0.2], [0.78, -0.66], [0.54, -1.2]], wl: 0.014, wr: 0.012 },
 ];
 
 for (const name of ["duke", "prince"]) {
@@ -485,16 +490,27 @@ const bigger = (e: SheetEye, k: number): SheetEye => {
  * in the cast, a filled clump standing up off the crown.
  */
 const KAITO_DOME: P[] = [[-1.2, 0.22], [-1.42, -0.5], [-1.2, -1.32], [-0.55, -1.78], [0.15, -1.8], [0.76, -1.5], [1.06, -0.88], [1.08, -0.3]];
+/** Where Kaito's locks part, a little toward the far side. */
+const KW: P = [0.25, -1.62];
 SHEETS.kaito = {
   ...PRINCE,
   near: openEye(TRACED.prince.near, 1.6),
   far: openEye(TRACED.prince.far, 1.6),
   // more of it than the prince has, uncut: it sticks out at the nape and over the ears
   dome: KAITO_DOME,
+  // six locks of uneven width, the tips bent off their line: one swept to the
+  // far side, two either side of the middle overlapping, a long one to the near
+  // side, and a thin strand across the near eye
+  fringe: [
+    { l: [KW, [0.42, -1.1], [0.52, -0.62], [0.58, -0.28], [0.68, -0.08]], r: [[0.68, -0.08], [0.76, -0.42], [0.78, -0.86], [0.62, -1.26], KW], wl: 0.016, wr: 0.014 },
+    { l: [KW, [0.2, -1.05], [0.22, -0.56], [0.32, -0.16]], r: [[0.32, -0.16], [0.4, -0.52], [0.44, -1.0], KW], wl: 0.012, wr: 0.012 },
+    { l: [KW, [-0.04, -1.1], [-0.16, -0.62], [-0.14, -0.24], [-0.04, 0.02]], r: [[-0.04, 0.02], [0.08, -0.36], [0.18, -0.76], [0.24, -1.15], KW], wl: 0.018, wr: 0.016 },
+    { l: [KW, [-0.2, -1.2], [-0.42, -0.72], [-0.46, -0.32], [-0.38, -0.02]], r: [[-0.38, -0.02], [-0.26, -0.4], [-0.12, -0.86], [0.06, -1.26], KW], wl: 0.016, wr: 0.014 },
+    { l: [KW, [-0.36, -1.36], [-0.74, -0.86], [-0.84, -0.36], [-0.76, 0.1]], r: [[-0.76, 0.1], [-0.64, -0.3], [-0.52, -0.72], [-0.2, -1.16], KW], wl: 0.018, wr: 0.016 },
+    { l: [KW, [-0.18, -0.96], [-0.46, -0.46], [-0.56, 0.06]], r: [[-0.56, 0.06], [-0.48, -0.42], [-0.12, -0.98], KW], wl: 0.01, wr: 0.01 },
+  ],
   crown: [
     { l: [[-0.05, -1.68], [-0.01, -2.03], [0.23, -2.27], [0.5, -2.17]], r: [[0.5, -2.17], [0.26, -2.12], [0.12, -1.91], [0.14, -1.66]], wl: 0.02, wr: 0.016 },
-    tuft(KAITO_DOME, 0.02, 0.2, 0.22),
-    tuft(KAITO_DOME, 0.1, 0.16, 0.22),
     tuft(KAITO_DOME, 0.22, 0.12, 0.22),
     tuft(KAITO_DOME, 0.36, 0.1, 0.22),
     tuft(KAITO_DOME, 0.72, 0.09),
@@ -503,6 +519,12 @@ SHEETS.kaito = {
   ],
   temple: MEN_TEMPLE,
   shade: [FAR_SIDE],
+  // the flow from the whorl over the crown, out to both sides
+  strands: [
+    [KW, [-0.2, -1.56], [-0.7, -1.34], [-1.04, -0.92]],
+    [KW, [-0.06, -1.44], [-0.4, -1.16], [-0.58, -0.86]],
+    [KW, [0.56, -1.5], [0.84, -1.2], [0.98, -0.82]],
+  ],
   loose: [],
 };
 
@@ -513,7 +535,10 @@ SHEETS.kaito = {
 const spike = (l: P[], r: P[]): Clump => ({ l, r, wl: 0.022, wr: 0.018 });
 SHEETS.hero = {
   ...PRINCE,
-  fringe: PRINCE.fringe.slice(2, 5),
+  fringe: [
+    ...PRINCE.fringe.slice(2, 5),
+    { l: [N, [0.14, -1.02], [0.1, -0.52], [0.2, -0.16]], r: [[0.2, -0.16], [0.34, -0.54], [0.38, -1.02], N], wl: 0.014, wr: 0.012 },
+  ],
   crown: [
     spike([[-0.95, -1.3], [-1.3, -1.42], [-1.66, -1.36]], [[-1.66, -1.36], [-1.42, -1.0], [-1.18, -0.62]]),
     spike([[-0.62, -1.58], [-0.98, -1.95], [-1.28, -2.2]], [[-1.28, -2.2], [-1.06, -1.72], [-0.96, -1.25]]),
@@ -544,10 +569,13 @@ SHEETS.king = {
     [[-0.44, -0.86], [-0.86, -0.82], [-1.2, -0.46], [-1.3, -0.1]],
   ],
   crown: [tuft(DOME, 0.3, 0.07, 0.2), tuft(DOME, 0.44, 0.06, 0.22)],
-  // the full side over the ear, split into two clumps where it ends
+  // the full side over the ear: two locks a side, each from a point high in the
+  // mass to a tip that flips out, the front one over the other
   temple: [
-    { l: [[-1.5, -0.5], [-1.64, -0.1], [-1.5, 0.4]], r: [[-1.5, 0.4], [-1.3, 0.06], [-1.24, -0.4]], wl: 0.016, wr: 0.014 },
-    { l: [[1.12, -0.6], [1.24, -0.2], [1.16, 0.22]], r: [[1.16, 0.22], [1.06, -0.12], [1.02, -0.5]], wl: 0.014, wr: 0.012 },
+    { l: [[-1.18, -1.0], [-1.48, -0.62], [-1.6, -0.12], [-1.56, 0.22], [-1.66, 0.42]], r: [[-1.66, 0.42], [-1.44, 0.22], [-1.36, -0.2], [-1.26, -0.62], [-1.12, -0.96]], wl: 0.016, wr: 0.014 },
+    { l: [[-0.86, -0.86], [-1.16, -0.56], [-1.32, -0.1], [-1.28, 0.22], [-1.38, 0.44]], r: [[-1.38, 0.44], [-1.16, 0.2], [-1.08, -0.16], [-0.98, -0.56], [-0.82, -0.84]], wl: 0.016, wr: 0.014 },
+    { l: [[0.9, -1.0], [1.16, -0.66], [1.3, -0.2], [1.26, 0.1], [1.36, 0.3]], r: [[1.36, 0.3], [1.16, 0.1], [1.12, -0.22], [1.04, -0.64], [0.86, -0.96]], wl: 0.014, wr: 0.012 },
+    { l: [[0.66, -1.08], [0.94, -0.76], [1.08, -0.3], [1.06, 0.06], [1.14, 0.32]], r: [[1.14, 0.32], [0.98, 0.12], [0.96, -0.28], [0.86, -0.7], [0.62, -1.04]], wl: 0.014, wr: 0.012 },
   ],
   shade: [FAR_SIDE],
   strands: [],

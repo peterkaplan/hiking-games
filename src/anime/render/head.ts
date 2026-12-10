@@ -841,16 +841,36 @@ const clumpGeo = (c: Clump, sway: number, crop = false): ClumpGeo => {
   return { L, R, poly: [...L, ...R] };
 };
 
-/** Hair is lit from above: pale at the crown, its own colour through the middle, deeper toward the tips. */
-const hairTone = (ctx: Ctx2D, look: Look, y0: number, y1: number) =>
-  vGrad(ctx, y0, y1, [
-    [0, mixColor(look.hair, look.hairLight, 0.15)],
-    [0.45, look.hair],
-    [1, mixColor(look.hair, look.hairShade, 0.75)],
-  ]);
+/**
+ * The colours a head of hair is painted in: where it is lit, its one shade
+ * tone, and its ring of light. On black hair a shade one step darker than the
+ * hair is lost on a phone (7 L* apart), so black hair is painted a blue-grey
+ * where the light falls, its shade halfway from its own colour to its shadow
+ * colour (14 L* below the lit tone, about the step fair hair has), and it
+ * keeps a broken ring of light in a pale blue.
+ */
+type HairPaint = { lit: string; shade: string; ring: string; ringAlpha: number; dark: boolean };
 
-/** Hair is inked in its own shade tone taken darker, never in black. */
-const hairInk = (look: Look) => mixColor(look.hairShade, lum(look.hairShade) < 0.2 ? "#5a5870" : "#2a1420", lum(look.hairShade) < 0.2 ? 0.3 : 0.38);
+const paintOf = (look: Look): HairPaint => {
+  if (lum(look.hair) < 0.2) {
+    return { lit: mixColor(look.hair, "#5c6080", 0.42), shade: mixColor(look.hair, look.hairShade, 0.5), ring: mixColor(look.hair, "#8890b8", 0.6), ringAlpha: 0.85, dark: true };
+  }
+  return { lit: look.hair, shade: look.hairShade, ring: mixColor(look.hair, mixColor(look.hairLight, "#ffffff", 0.25), lum(look.hair) < 0.3 ? 0.4 : 0.72), ringAlpha: 1, dark: false };
+};
+
+/** Hair is lit from above: pale at the crown, its own colour through the middle, deeper toward the tips. */
+const hairTone = (ctx: Ctx2D, look: Look, y0: number, y1: number) => {
+  const paint = paintOf(look);
+  return vGrad(ctx, y0, y1, [
+    [0, mixColor(paint.lit, look.hairLight, 0.15)],
+    [0.45, paint.lit],
+    [1, mixColor(paint.lit, paint.shade, 0.75)],
+  ]);
+};
+
+/** Hair is inked in its own shade tone taken darker, never in black; black hair a little darker than its own colour. */
+const hairInk = (look: Look) =>
+  lum(look.hair) < 0.2 ? mixColor(look.hairShade, look.hairLine, 0.3) : mixColor(look.hairShade, lum(look.hairShade) < 0.2 ? "#5a5870" : "#2a1420", lum(look.hairShade) < 0.2 ? 0.3 : 0.38);
 
 /** The colour of a line drawn inside a mass of hair: darker than the shade tone, lighter than the outline. */
 const strandOf = (look: Look) => mixColor(look.hairShade, look.hairLine, 0.35);
@@ -873,23 +893,37 @@ const lockShade = (ctx: Ctx2D, poly: P[], color: string, band: number) => {
  * The ring of light across the crown: a band that follows the curve of the
  * skull, smooth above and broken into teeth below where it catches each lock.
  */
+/** On black hair the ring is broken where the locks part: these stretches of it, from the near end to the far. */
+const RING_PIECES: [number, number][] = [
+  [0.05, 0.27],
+  [0.33, 0.6],
+  [0.66, 0.9],
+];
+
 const drawHalo = (ctx: Ctx2D, look: Look, lift = 0) => {
+  const paint = paintOf(look);
   const steps = 22;
-  const top: P[] = [];
-  const bottom: P[] = [];
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const x = -1.0 + t * 1.78;
-    const dx = x + 0.08;
-    const y = -1.02 + dx * dx * 0.46 + lift;
-    // widest ahead of the parting, gone at both ends
-    const body = Math.sin(Math.PI * t) ** 0.7;
-    const tooth = [1, 0.35, 0.8, 0.3, 0.95, 0.5, 0.7, 0.25, 0.9, 0.4, 0.6][i % 11] ?? 0.5;
-    top.push([x, y - 0.035 * body]);
-    bottom.push([x + 0.02, y + (0.04 + 0.12 * tooth) * body]);
+  const pieces = paint.dark ? RING_PIECES : [[0, 1] as [number, number]];
+  ctx.save();
+  ctx.globalAlpha = paint.ringAlpha;
+  for (const [t0, t1] of pieces) {
+    const top: P[] = [];
+    const bottom: P[] = [];
+    for (let i = 0; i <= steps; i += 1) {
+      const t = t0 + ((t1 - t0) * i) / steps;
+      const x = -1.0 + t * 1.78;
+      const dx = x + 0.08;
+      const y = -1.02 + dx * dx * 0.46 + lift;
+      // widest ahead of the parting, gone at both ends (and at both ends of each piece)
+      const body = Math.sin(Math.PI * t) ** 0.7 * (pieces.length > 1 ? Math.sin((Math.PI * i) / steps) ** 0.5 : 1);
+      const tooth = [1, 0.35, 0.8, 0.3, 0.95, 0.5, 0.7, 0.25, 0.9, 0.4, 0.6][Math.round(t * steps) % 11] ?? 0.5;
+      top.push([x, y - 0.035 * body]);
+      bottom.push([x + 0.02, y + (0.04 + 0.12 * tooth) * body]);
+    }
+    // an opaque lighter tone of the hair, laid under the lines
+    flat(ctx, [...top, ...bottom.reverse()], paint.ring);
   }
-  // an opaque lighter tone of the hair, laid under the lines
-  flat(ctx, [...top, ...bottom.reverse()], mixColor(look.hair, mixColor(look.hairLight, "#ffffff", 0.25), lum(look.hair) < 0.3 ? 0.4 : 0.72));
+  ctx.restore();
 };
 
 /**
@@ -1028,6 +1062,107 @@ const browLine = (sheet: Sheet): P[] =>
     return inner ? [x, y + (y < -0.8 ? 0.4 : 0.14)] : [x, y];
   });
 
+/** How far above the higher of its two tips each gap between fringe locks runs, near side to far. */
+const GAP_DEPTH = [0.22, 0.17, 0.27, 0.2, 0.25, 0.18, 0.29];
+
+/** A lock hanging lower than this is a side lock: the edge of the mass meets it here, not at its tip. */
+const GAP_FLOOR = 0.1;
+
+/** The point down the middle of a lock at height y (or its tip, if it ends above y). */
+const lockAt = (c: ClumpGeo, y: number): P => {
+  const tip = c.L.at(-1) ?? [0, 0];
+  if (tip[1] <= y) {
+    return tip;
+  }
+  const n = c.L.length;
+  const m = c.R.length;
+  for (let i = n - 1; i > 0; i -= 1) {
+    const a = c.L[i] ?? tip;
+    if (a[1] <= y) {
+      const b = c.R[Math.min(m - 1, Math.round(((n - 1 - i) / (n - 1)) * (m - 1)))] ?? a;
+      return [(a[0] + b[0]) / 2, y];
+    }
+  }
+  return tip;
+};
+
+/** Where a path running from root to tip crosses height y: the first crossing from its tip end, or its nearer end. */
+const xAtY = (pts: P[], y: number): number => {
+  for (let i = pts.length - 1; i > 0; i -= 1) {
+    const a = pts[i - 1] ?? [0, 0];
+    const b = pts[i] ?? a;
+    if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) {
+      return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
+    }
+  }
+  const first = pts.at(0) ?? [0, 0];
+  const last = pts.at(-1) ?? first;
+  return Math.abs(first[1] - y) < Math.abs(last[1] - y) ? first[0] : last[0];
+};
+
+/** The stretch of a root-to-tip path lying between heights y and floor, in order down toward the tip. */
+const below = (pts: P[], y: number, floor: number): P[] => pts.filter((p) => p[1] > y && p[1] < floor);
+
+/** A lock's two edges as paths from root to tip, the one on the near side (smaller x) first. */
+const edgesOf = (c: ClumpGeo, y: number): [P[], P[]] => {
+  const a = c.L;
+  const b = c.R.slice().reverse();
+  return xAtY(a, y) <= xAtY(b, y) ? [a, b] : [b, a];
+};
+
+/** How tall the point closing each gap between two locks is. */
+const CUSP = 0.06;
+
+/**
+ * The lower edge of the hair mass behind a fringe, far side to near. It runs
+ * down the edge of each lock to its tip (or, for a side lock, to its middle at
+ * the level of the others' tips, where the lock hides it), and up the edge of
+ * the next lock to a point 0.15 to 0.3 above the higher of the two tips: the
+ * skin shows between the locks in gaps bounded by the locks' own edges and
+ * closed in a cusp, never under a straight cut.
+ */
+const capEdge = (sheet: Sheet, fringe: ClumpGeo[]): P[] => {
+  const start = sheet.hairline[0] ?? [0.8, -0.7];
+  const end = sheet.hairline.at(-1) ?? [-1.14, 0.1];
+  const locks = fringe
+    .map((c) => {
+      const anchor = lockAt(c, GAP_FLOOR);
+      const [near, far] = edgesOf(c, anchor[1] - 0.15);
+      return { anchor, near, far };
+    })
+    .sort((a, b) => b.anchor[0] - a.anchor[0]);
+  if (locks.length === 0) {
+    return spline(browLine(sheet), false, 10);
+  }
+  const edge: P[] = [start];
+  for (const [i, k] of locks.entries()) {
+    edge.push(k.anchor);
+    const next = locks[i + 1];
+    if (!next) {
+      break;
+    }
+    const depth = GAP_DEPTH[i % GAP_DEPTH.length] ?? 0.2;
+    const apexY = Math.max(-0.78, Math.min(k.anchor[1], next.anchor[1]) - depth);
+    const shoulder = apexY + CUSP;
+    const xa = xAtY(k.near, shoulder);
+    const xb = xAtY(next.far, shoulder);
+    // up this lock's near edge to the shoulder of the gap
+    edge.push([xAtY(k.near, k.anchor[1] - 0.001), k.anchor[1]]);
+    edge.push(...below(k.near, shoulder, k.anchor[1]).reverse());
+    edge.push([xa, shoulder]);
+    if (xa - xb > 0.02) {
+      // the gap closes in a point
+      edge.push([(xa + xb) / 2, apexY]);
+    }
+    edge.push([xb, shoulder]);
+    // and down the next lock's far edge to its tip
+    edge.push(...below(next.far, shoulder, next.anchor[1]));
+    edge.push([xAtY(next.far, next.anchor[1] - 0.001), next.anchor[1]]);
+  }
+  edge.push(end);
+  return edge;
+};
+
 /** True if the point lies inside the closed outline. */
 const within = (pt: P, poly: P[]) => {
   let inside = false;
@@ -1063,11 +1198,69 @@ const underLayer = (drop = 0): P[] => {
 /** Face units per head radius: a lock's shadow falls a tenth of a head radius from it. */
 const DROP = 0.1 / FACE_SCALE;
 
-/** The lower 65% of a lock, which is what lies over other hair and throws a shadow on it. */
-const lowerPart = (c: ClumpGeo): P[] => {
+/** How far down a lock (0 root, 1 tip) its shadows begin. */
+const SHADE_FROM = 0.3;
+
+/** The part of a lock below SHADE_FROM, to which its shadows are cut: above it, where all the locks meet, they would trace every edge in a hairline. */
+const lowerOf = (c: ClumpGeo): P[] => slid(c, 0, 0, SHADE_FROM);
+
+/** How much of a lock's shadow there is along it: none at the root, where all the locks meet, all of it from a little past halfway. */
+const ramp = (t: number) => {
+  const k = Math.min(1, Math.max(0, (t - SHADE_FROM) / 0.36));
+  return k * k * (3 - 2 * k);
+};
+
+/**
+ * The lock moved by (dx, dy) at its tip and not at all at its root, so a
+ * shadow cut with it fades out toward the crown; only the part of it from
+ * `from` (0 root, 1 tip) down.
+ */
+const slid = (c: ClumpGeo, dx: number, dy: number, from = 0): P[] => {
   const n = c.L.length;
   const m = c.R.length;
-  return [...c.L.slice(Math.floor(n * 0.35)), ...c.R.slice(0, Math.ceil(m * 0.65))];
+  const out: P[] = [];
+  for (const [i, [x, y]] of c.L.entries()) {
+    const t = i / (n - 1);
+    if (t >= from) {
+      const k = ramp(t);
+      out.push([x + dx * k, y + dy * k]);
+    }
+  }
+  for (const [j, [x, y]] of c.R.entries()) {
+    const t = 1 - j / (m - 1);
+    if (t >= from) {
+      const k = ramp(t);
+      out.push([x + dx * k, y + dy * k]);
+    }
+  }
+  return out;
+};
+
+/** The hair in front of the face as shapes: the mass (its lower edge cut by the gaps between the locks), the locks over it, and the tufts on its outline. */
+type FrontHair = { cap: P[]; locks: ClumpGeo[]; tufts: ClumpGeo[] };
+
+const frontHair = (sheet: Sheet, sway: number, crop: boolean): FrontHair => {
+  const locks = [...(sheet.temple ?? []), ...sheet.fringe].map((c) => clumpGeo(c, sway, crop));
+  const tufts = (sheet.crown ?? []).map((c) => clumpGeo(c, sway * 0.4, false));
+  const dome = spline(sheet.dome, false, 12);
+  const brow = sheet.bare ? spline(sheet.hairline, false, 10) : capEdge(sheet, locks);
+  return { cap: [...dome, ...brow], locks, tufts };
+};
+
+/** A path with its first `skip` face units cut off: a line that starts clear of the whorl instead of in it. */
+const trimStart = (pts: P[], skip: number): P[] => {
+  let run = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1] ?? [0, 0];
+    const b = pts[i] ?? a;
+    const step = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (run + step >= skip) {
+      const k = (skip - run) / (step || 1);
+      return [[a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], ...pts.slice(i)];
+    }
+    run += step;
+  }
+  return pts.slice(-2);
 };
 
 /** A lock that hangs darkens over its last quarter toward its tip. */
@@ -1079,17 +1272,33 @@ const tipGrade = (ctx: Ctx2D, look: Look, c: ClumpGeo) => {
   }
   const from: P = [root[0] + (tip[0] - root[0]) * 0.75, root[1] + (tip[1] - root[1]) * 0.75];
   const g = ctx.createLinearGradient(from[0], from[1], tip[0], tip[1]);
-  const deep = mixColor(look.hair, look.hairShade, 0.35);
+  const paint = paintOf(look);
+  const deep = mixColor(paint.lit, paint.shade, 0.35);
   g.addColorStop(0, alphaOf(deep, 0));
   g.addColorStop(1, deep);
   flat(ctx, c.poly, g);
 };
 
-/** One path of several closed outlines, to clip to their union. */
+/** Twice the signed area of a closed outline: its sign is the way round it runs. */
+const area2 = (pts: P[]) => {
+  let a = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+    const p = pts[i] ?? [0, 0];
+    const q = pts[j] ?? [0, 0];
+    a += (q[0] - p[0]) * (q[1] + p[1]);
+  }
+  return a;
+};
+
+/**
+ * One path of several closed outlines, to clip to their union. Each is traced
+ * the same way round: under the non-zero rule two outlines running opposite
+ * ways cancel where they overlap, and the clip would have holes there.
+ */
 const union = (ctx: Ctx2D, shapes: P[][]) => {
   ctx.beginPath();
   for (const s of shapes) {
-    trace(ctx, s);
+    trace(ctx, area2(s) < 0 ? s.slice().reverse() : s);
     ctx.closePath();
   }
 };
@@ -1106,11 +1315,8 @@ const HATS = new Set(["helmet", "servcap"]);
  * outline is broken by clumps at the crown and over the ears.
  */
 const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key: P) => {
-  const dome = spline(sheet.dome, false, 12);
-  const brow = spline(sheet.bare ? sheet.hairline : browLine(sheet), false, 10);
-  const cap = [...dome, ...brow];
-  const locks = [...(sheet.temple ?? []), ...sheet.fringe].map((c) => clumpGeo(c, sway, look.male));
-  const tufts = (sheet.crown ?? []).map((c) => clumpGeo(c, sway * 0.4, false));
+  const { cap, locks, tufts } = frontHair(sheet, sway, look.male);
+  const paint = paintOf(look);
   const all = [...tufts, ...locks];
   const shapes = [cap, ...all.map((c) => c.poly)];
   const ys = shapes.flat().map((p) => p[1]);
@@ -1137,7 +1343,7 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key:
   ctx.save();
   union(ctx, [cap, ...tufts.map((c) => c.poly)]);
   ctx.clip();
-  flat(ctx, underLayer(sheet.bare ? 0.3 : 0), look.hairShade);
+  flat(ctx, underLayer(sheet.bare ? 0.3 : 0), paint.shade);
   ctx.restore();
   for (const c of locks) {
     flat(ctx, c.poly, tone);
@@ -1148,35 +1354,36 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key:
   ctx.clip();
   // each lock's shadow, thrown away from the key light: on the hair under
   // it, and on its own side turned from the light (the lock less itself
-  // moved toward the light)
+  // moved toward the light); both fade out toward the root
   const [dx, dy] = [-key[0] * DROP, -key[1] * DROP];
   for (const c of locks) {
+    const low = lowerOf(c);
     ctx.save();
     ctx.beginPath();
     ctx.rect(-60, -60, 120, 120);
     trace(ctx, c.poly);
     ctx.closePath();
     ctx.clip("evenodd");
-    flat(ctx, lowerPart(c).map(([x, y]): P => [x + dx, y + dy]), look.hairShade);
+    // the lock's lower part moved, and nothing above it
+    flat(ctx, slid(c, dx, dy, SHADE_FROM), paint.shade);
     ctx.restore();
     ctx.save();
-    pathOf(ctx, c.poly);
+    pathOf(ctx, low);
     ctx.clip();
     ctx.beginPath();
     ctx.rect(-60, -60, 120, 120);
-    trace(ctx, c.poly.map(([x, y]): P => [x - dx, y - dy]));
+    trace(ctx, slid(c, -dx, -dy));
     ctx.closePath();
-    ctx.fillStyle = look.hairShade;
+    ctx.fillStyle = paint.shade;
     ctx.fill("evenodd");
     ctx.restore();
   }
   // the far side of the head, and any shape the sheet designs
   for (const shape of sheet.shade) {
-    flat(ctx, shape, look.hairShade);
+    flat(ctx, shape, paint.shade);
   }
-  // black hair takes no ring of light: on it, light reads as grey chips; nor does
-  // hair under a cap or helmet, where the crown it rings is covered and only flecks show
-  if (lum(look.hair) >= 0.2 && !look.extras.some((x) => HATS.has(x))) {
+  // no ring of light under a cap or helmet, where the crown it rings is covered and only flecks show
+  if (!look.extras.some((x) => HATS.has(x))) {
     drawHalo(ctx, look);
   }
   // a line from each lock's tip back up into the mass, fading before the root
@@ -1187,12 +1394,13 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key:
     brush(ctx, c.R.slice(0, Math.ceil(m * 0.65)), { w: [0.008, 0.02, 0.016, 0], color: line });
   }
   // combed lines: ink on fair hair; on dark hair, where ink would not show, the light catching the ridges
-  const comb = lum(look.hair) < 0.2 ? mixColor(look.hair, look.hairLight, 0.55) : line;
+  const comb = paint.dark ? paint.ring : line;
   for (const strand of sheet.combed ?? []) {
     brush(ctx, spline(strand, false, 12), { w: [0.006, 0.018, 0.016, 0.004], color: comb });
   }
+  // the flow over the crown: curved lines that start clear of the whorl and taper at both ends
   for (const strand of sheet.strands) {
-    brush(ctx, spline(strand, false, 12), { w: [0, 0, 0.01, 0.011, 0], color: strandOf(look), alpha: 0.45 });
+    brush(ctx, trimStart(spline(strand, false, 12), 0.2), { w: [0, 0.012, 0.016, 0.012, 0], color: line });
   }
   ctx.restore();
   for (const hair of sheet.loose) {
@@ -1684,23 +1892,78 @@ const drawThrob = (ctx: Ctx2D, look: Look, amount: number) => {
 const eyesOf = (look: Look, sheet: Sheet): { near: SheetEye; far: SheetEye } =>
   look.male && look.extras.includes("aged") && !headName(look) ? ELDER_EYES : sheet;
 
+/** The top of the higher upper lid of a sheet's two eyes, as drawn on the face. */
+const lashTop = (look: Look, sheet: Sheet) => {
+  const eyes = eyesOf(look, sheet);
+  const sy = (look.male ? EYE_UP * 1.24 : EYE_UP) * (look.face?.eyeH ?? 1);
+  return Math.min(...[...eyes.near.upper, ...eyes.far.upper].map((p) => p[1])) * sy + 0.02;
+};
+
+/**
+ * The far cheek turned from the light: a crescent along the far side of the
+ * face from below the far eye to the jaw, 0.14 deep at its widest, thinning
+ * to nothing at both ends.
+ */
+const farCheek = (f: FaceDef): P[] => {
+  const line = smooth(f.contour);
+  let chin = 0;
+  for (const [i, p] of line.entries()) {
+    if (p[1] > (line[chin] ?? p)[1]) {
+      chin = i;
+    }
+  }
+  const run = line.slice(0, chin + 1).filter((p) => p[1] >= -0.05 && p[1] <= 0.5);
+  if (run.length < 3) {
+    return [];
+  }
+  const outer: P[] = [];
+  const inner: P[] = [];
+  const n = run.length;
+  for (const [i, [x, y]] of run.entries()) {
+    const a = run[Math.max(0, i - 1)] ?? [x, y];
+    const b = run[Math.min(n - 1, i + 1)] ?? [x, y];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    // the normal pointing into the face (toward smaller x)
+    let nx = -(b[1] - a[1]) / len;
+    let ny = (b[0] - a[0]) / len;
+    if (nx > 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const w = 0.14 * Math.sin((Math.PI * i) / (n - 1)) ** 0.7;
+    outer.push([x - nx * 0.12, y - ny * 0.12]);
+    inner.push([x + nx * w, y + ny * w]);
+  }
+  return [...outer, ...inner.reverse()];
+};
+
 /**
  * The shadow the hair throws on the face, and the far cheek turned from the
- * light, in one flat tone. Drawn inside the skin.
+ * light, in one flat tone. Drawn inside the skin. The hair's shadow is the
+ * mass and its locks dropped a little down and away from the light: a band
+ * under the edge of the hair that follows the gaps between the locks, and
+ * stops above the lash.
  */
 const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: number) => {
+  const f = faceOf(look);
   ctx.save();
+  // at the brow, or just above the lash where the lash sits lower than that (a girl's brows ride high)
+  const stop = Math.max(f.browY + 0.06, sheet ? lashTop(look, sheet) - 0.02 : -4);
+  ctx.beginPath();
+  ctx.rect(-3, -4, 6, 4 + stop);
+  ctx.clip();
   if (look.male) {
     // the hair is not seated with the face: undo the seat so its shadow lies under it
     ctx.scale(1 / SEAT, 1 / SEAT);
     ctx.translate(-SEAT_X, 0);
   }
-  ctx.translate(-0.1, 0.16);
+  ctx.translate(-0.06, 0.09);
   if (sheet) {
-    for (const c of [...(sheet.temple ?? []), ...sheet.fringe]) {
-      flat(ctx, clumpGeo(c, sway, look.male).poly, look.skinShade);
+    const hair = frontHair(sheet, sway, look.male);
+    flat(ctx, hair.cap, look.skinShade);
+    for (const c of hair.locks) {
+      flat(ctx, c.poly, look.skinShade);
     }
-    flat(ctx, [...spline(sheet.bare ? sheet.hairline : browLine(sheet), false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
   } else {
     for (const lock of STYLE[look.bangs].fringe) {
       const g = lockGeo(rooted(lock), sway * 0.5);
@@ -1709,8 +1972,10 @@ const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: 
     flat(ctx, [...spline(HAIRLINE.map(press), false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
   }
   ctx.restore();
-  // the far cheek, its edge broken where the cheekbone turns
-  flat(ctx, [[0.62, -0.2], [0.7, 0.04], [0.64, 0.2], [0.74, 0.32], [0.85, 0.45], [1.3, 0.45], [1.3, -0.2]], look.skinShade);
+  const cheek = farCheek(f);
+  if (cheek.length > 0) {
+    flat(ctx, cheek, look.skinShade);
+  }
 };
 
 /**
