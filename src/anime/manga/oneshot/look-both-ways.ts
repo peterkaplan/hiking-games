@@ -22,23 +22,36 @@
  * and on p. 25 gone from the side street and low in the near lane behind her.
  * Wherever someone looks into its lights they are seen from behind, with the
  * lights in front of them. The `truck` set (headlights at the lens, behind
- * whoever stands there) is kept for the title splash. The goddess's texts are
+ * whoever stands there) is kept for the title splash. On p. 12 it stands
+ * still while Kyoko walks One Beer across in front of it, so nobody is seen
+ * walking into its lights but her (p. 7) and him (p. 23).
+ *
+ * The goddess is Head Office: on p. 3 she thumbs a phone as she greets the
+ * salaryman, and every text is signed "Head Office (Goddess)". Her texts are
  * always a phone on `black`, in a panel of their own beside the face that
- * reads them.
+ * reads them. The rule of the miss is hers and is stated once, on p. 9: if
+ * they SEE it coming, it can't take them.
+ *
+ * The cab set's own dash clock always reads 02:14, so every cab close-up that
+ * shows it lays a `dashclock=` over it with the hour of the scene. The spot
+ * and size are measured from the panel's view (the built clock sits at world
+ * x W*0.56, y 1224 and is 160 x 64): re-measure them if a cab panel's size or
+ * words change. Cab shots through the windscreen hide it behind him.
  *
  * The page turns after every odd page. The pulls that end the odd pages:
  * 1 headlights, 3 the shop at 02:14, 5 the printer, 7 her back to us, facing
- * the lights, 9 her eyes on his face, 11 him alone in the road, 13 him
- * watching her, 15 "...Mr Salmon.", 17 "...I said that?", 19 his smile
- * stopping, 21 her order on top of the pile, 23 the headlights behind him,
- * 25 "Watch my back." over his shut eyes, 27 the spread, 29 the buzz, 31 the
- * card.
+ * the lights, 9 her eyes on his face, 11 her walking away from him ("I waited
+ * three months for it."), 13 him watching her, wincing, 15 "...Mr Salmon.",
+ * 17 "...I said that?", 19 his smile stopping, 21 her order on top of the
+ * pile, 23 the headlights behind him, 25 his shut eyes beside her "Watch my
+ * back.", 27 the spread, 29 the buzz, 31 the card.
  *
  * The pp. 26-27 spread is two reverse over-the-shoulder shots that meet at the
- * gutter. P. 26: past her shoulder (bottom left, her fist on his lapel), him
- * lit, eyes open, looking over her at the truck. P. 27: past his shoulder
- * (bottom right), her face, with the truck's grille and lights low behind her
- * and the light pouring through them both.
+ * gutter, both eyelines crossing it. P. 26: past his shoulder (his back bottom
+ * right, by the gutter), her face, facing right, with the truck's grille and
+ * lights low behind her. P. 27: past her shoulder (her back bottom left, by
+ * the gutter), him facing left, eyes open, in the beta flash, the light
+ * pouring through them both.
  */
 export const LOOK_BOTH_WAYS = `TITLE: Look Both Ways
 EPISODE: One-shot
@@ -64,7 +77,7 @@ NARR (@tr): Somebody has to drive it.
 > crossing | WS salaryman(tired, text, phone, right, walk, @l) + truck(lights, far, @0.7) | | bleed-t
 NARR: Sakuragi. Monday, 1:50 a.m.
 --- 30%
-> cab | CU hamada(tired, wheel, front) | | 55%
+> cab | CU hamada(tired, wheel, front) | | 55% dashclock=01:50@0.462,0.231*0.18
 TAG: Hamada Tetsuo, 48. Driver.
 SFX (small): PIPPO PIPPO
 > crossing | MS salaryman(neutral, text, phone, right) | | 45%
@@ -78,13 +91,13 @@ SFX: FWOOM
 > crossing | MS hamada(bowed, deep-bow, cap, nocap, left) | | 58%
 HAMADA: Sorry for the trouble.
 --- 22%
-> waiting-room | MS salaryman(shock, idle, right, @l) + goddess(happy, raise, left, @r) | sparkle | borderless
+> waiting-room | MS salaryman(shock, idle, right, @l) + goddess(happy, text, phone, left, @r) | sparkle | borderless
 GODDESS: Welcome, Chosen One!
 --- 34%
 > cab | CU hamada(tired, text, phone, front) | | 36%
 SND: buzz
 > black | | | 64%
-SYSTEM: From: Head Office / That's 1,040 for 1,040!! / You never even LOOK at them. / That's why you're my best!
+SYSTEM: From: Head Office (Goddess) / That's 1,040 for 1,040!! / You never even LOOK at them. / That's why you're my best!
 --- 16%
 > konbini-out | WS
 NARR: 2:14 a.m.
@@ -99,15 +112,15 @@ TAG: Tanabe Kyoko, 34. Night clerk.
 HAMADA: No bag.
 --- 34%
 > konbini | MS hamada(tired, away, walk, fg) + kyoko(ache, cheek, left)
-KYOKO (whisper, small): ...I want to go somewhere it doesn't hurt.
-SFX (big, over): PIN-PON
+KYOKO (whisper, small, @0.24,0.22): ...I want to go somewhere it doesn't hurt.
+SFX (over, @0.25,0.245): PIN-PON
 
 === PAGE 5
 --- 34%
 > konbini-out | WS | | bleed-t
 --- 30%
 > cab | MS hamada(tired, eat, onigiri, front) | | 55%
-> cab | CU hamada(squint, eat, onigiri, front) | | 45%
+> cab | CU hamada(squint, cheek, onigiri, front) | | 45%
 SFX (small): KRK
 --- 36%
 > cab | CU hamada(neutral, hold, paper, front) | | dashclock=03:00@0.8,0.9
@@ -131,7 +144,7 @@ NARR: 5:40 a.m.
 > crossing-dawn | MS kyoko(neutral, coat, bag, right, three-quarter) | | 50%
 > crossing-dawn | MS kyoko(neutral, coat, bag, left, three-quarter) | | 50%
 --- 30%
-> cab | CU hamada(focus, wheel, front) | | 60%
+> cab | CU hamada(focus, wheel, front) | | 60% dashclock=05:40@0.465,0.231*0.18
 SFX (small): PIPPO PIPPO
 > cab | ECU hamada(focus, front) | | 40%
 SFX: KACHI
@@ -145,7 +158,7 @@ SFX (@tr): VRRRM
 --- 20%
 > crossing-dawn | WS kyoko(shock, coat, bag, front, @l)
 --- 24%
-> cab | CU hamada(shock, wheel, front) | | 60%
+> cab | CU hamada(shock, wheel, front) | | 60% dashclock=05:41@0.472,0.231*0.18
 > cab | ECU hamada(dead, front) | | 40%
 
 === PAGE 9
@@ -153,26 +166,26 @@ SFX (@tr): VRRRM
 > cab | CU hamada(shock, text, phone, front) | | 36%
 SND: buzz
 > black | | | 64%
-SYSTEM: From: Head Office / MISSED?? / Miss Friday and at midnight the truck comes for YOU! / From wherever you're not looking! / Nobody ever sees it coming. / (Anyone in its way goes too!)
+SYSTEM: From: Head Office (Goddess) / MISSED?? / If they SEE it coming, it can't take them! / Miss Friday and at midnight the truck comes for YOU! / From wherever you're not looking! / Nobody ever sees it coming. / (Anyone in its way goes too!)
 --- 24%
 > cab | ECU hamada(dead, text, phone, front) | | 35%
-> crossing-dawn | WS kyoko(shock, coat, bag, right, @l) + hamada(tired, cap, nocap, left, walk, @r) | | 65%
+> crossing-dawn | WS kyoko(shock, coat, bag, right, @l) + hamada(tired, left, walk, @r) | | 65%
 --- 32%
 > crossing-dawn | ECU kyoko(shock, coat, right) | | bleed-rb
 
 === PAGE 10
 --- 42%
-> crossing-dawn | MS kyoko(neutral, coat, bag, right) + hamada(neutral, cap, nocap, left, fg) | | bleed-t
+> crossing-dawn | MS kyoko(neutral, coat, bag, right) + hamada(neutral, left, fg) | | bleed-t
 KYOKO: ...Salmon onigiri. Hot green tea. No bag?
 --- 24%
-> crossing-dawn | CU hamada(shock, cap, nocap, front) | | 40%
+> crossing-dawn | CU hamada(shock, front) | | 40%
 > crossing-dawn | CU kyoko(neutral, coat, right) | | 60%
 KYOKO: Every night. Two-fourteen. Eight years.
 --- 34%
-> crossing-dawn | MS hamada(neutral, cap, nocap, front) | | 30% insert=chest zoom=1.8
+> crossing-dawn | MS hamada(neutral, front) | | 30% insert=chest zoom=1.8
 > crossing-dawn | CU kyoko(neutral, coat, right, three-quarter) | | 35%
 KYOKO: Is that... the isekai truck?
-> crossing-dawn | CU hamada(tired, cap, nocap, left) | | 35%
+> crossing-dawn | MS hamada(bowed, bow, left) | | 35%
 HAMADA: ...Yes. Sorry for the trouble.
 
 === PAGE 11
@@ -187,21 +200,20 @@ SYSTEM: Reborn as: HERO
 > crossing-dawn | CU kyoko(neutral, coat, right) | | 50%
 KYOKO: I have a dentist appointment.
 KYOKO: Saturday. Ten o'clock.
-> crossing-dawn | CU hamada(tired, cap, nocap, left) | | 50%
+> crossing-dawn | CU hamada(tired, left) | | 50%
 HAMADA: It's due Friday.
-KYOKO (off-l): I waited three months for it.
 --- 24%
-> crossing-dawn | WS hamada(tired, cap, nocap, hold, folded, right, three-quarter, @c, near) + kyoko(neutral, coat, bag, right, walk, far, @r) | | bleed-b
+> crossing-dawn | WS hamada(tired, hold, folded, right, three-quarter, @c, near) + kyoko(neutral, coat, bag, right, walk, far, @r) | | bleed-b
+KYOKO: I waited three months for it.
 
 === PAGE 12
---- 30%
-> konbini | MS hamada(tired, right, @l) + kyoko(ache, cheek, left, @r) | | 40%
+--- 24%
+> konbini | CU kyoko(ache, cheek, front) | | 45% bleed-t
 NARR: Tuesday, 2:14 a.m.
-> konbini | CU kyoko(neutral, left) | | 30%
 KYOKO: No bag?
-> konbini | CU hamada(tired, right) | | 30%
+> konbini | CU hamada(tired, front) | | 55% bleed-t
 HAMADA: ...No bag.
---- 32%
+--- 28%
 > konbini | MS onebeer(tired, idle, right, @l) + kyoko(neutral, left, @r) | | 55% can@0.49,0.99*1.2 can@0.56,1*1.2
 NARR: 3:00 a.m.
 TAG: One Beer. One can, every night.
@@ -209,22 +221,25 @@ SFX (small): KON
 > konbini | CU kyoko(shock, left) | | 45%
 SFX (small, @tl): ...KON
 KYOKO (@tr): ...Welcome.
---- 38%
-> crossing | WS kyoko(neutral, away, @l) + onebeer(tired, away, @c) + truck(lights, mid, @0.72) | | beam glare
-> cab | CU hamada(tired, wheel, front) | | inset-br 34%
+--- 26%
+> crossing | WS kyoko(neutral, collar, right, three-quarter, walk, @l) + onebeer(tired, right, walk, @c) + truck(lights, mid, @0.8) | | bleed-lr
+--- 22%
+> crossing | MS kyoko(neutral, collar, front) + onebeer(tired, front) | | 58%
+> cab | CU hamada(tired, wheel, front) | | 42% dashclock=03:00@0.464,0.231*0.18
 SFX (small): DORORORO
 
 === PAGE 13
 --- 30%
 > crossing-dawn | MS kyoko(smile, coat, kneeling, left) | | 45% cat@0.22,1*1.3
 SFX (small): mew
-> crossing-dawn | WS kyoko(smile, coat, bag, reach, right, @l) + truck(dark, far, @r) | | 55%
+> crossing-dawn | WS kyoko(smile, coat, raise, right, @l) + truck(dark, far, @r) | | 55%
 NARR: 5:40 a.m.
+KYOKO (@0.42,0.86): Morning!
 --- 40%
 > footbridge | WS kyoko(ache, coat, cup, tea, right, @c) | | bleed-lr
 --- 30%
-> cab | MS hamada(tired, eat, onigiri, front) | | 55%
-> cab | CU hamada(neutral, eat, onigiri, front) | | 45%
+> cab | CU hamada(ache, cheek, onigiri, front) | | bleed-b
+SFX (small): KRK
 
 === PAGE 14
 --- 24%
@@ -239,37 +254,41 @@ HAMADA: They all said it out loud. Nobody answered.
 > konbini-out | MS kyoko(neutral, coat, reach, right) + hamada(tired, hold, folded, left) | | 45%
 HAMADA: The bottom half isn't the driver's business.
 > black | | | 55%
-SYSTEM: From: Head Office / Miss Friday and at midnight the truck comes for YOU! / From wherever you're not looking! / Nobody ever sees it coming.
+SYSTEM: From: Head Office (Goddess) / Miss Friday and at midnight the truck comes for YOU! / From wherever you're not looking! / Nobody ever sees it coming.
 --- 16%
 > konbini-out | MS kyoko(neutral, coat, text, phone, right, three-quarter) | | 50%
 > konbini-out | MS kyoko(smile, coat, text, phone, left, three-quarter) | | 50%
 KYOKO: I do.
 
 === PAGE 15
---- 30%
+--- 28%
 > konbini-out | MS kyoko(neutral, coat, cup, tea, right) + hamada(tired, left) | | 62%
 KYOKO: If it's so nice over there, why haven't you gone?
 > konbini-out | CU hamada(tired, cheek, left) | | 38%
---- 30%
+--- 26%
 > konbini-out | CU kyoko(cold, coat, cup, tea, three-quarter, left) | | 50%
 KYOKO: What people do isn't my business.
 > konbini-out | CU hamada(neutral, left) | | 50%
 HAMADA: ...What's good about it? Here.
---- 40%
-> lift | WS young(tired, floor, front) | | borderless 28%
-> konbini-out | MS kyoko(smile, coat, count, right) | | 34%
+--- 22%
+> lift | WS young(tired, floor, front) | | borderless 36%
+> konbini-out | MS kyoko(smile, coat, count, right) | | 64%
+KYOKO: ...My regulars.
 KYOKO: Gum Taxi. One Beer.
+> konbini | CU onebeer(smile, idle, right) | | inset-tr 28%
+--- 24%
+> konbini-out | MS kyoko(smile, coat, count, right) | | 45%
 KYOKO: Exam Girl. The cat.
-> konbini-out | MS kyoko(smile, coat, count, right) | | 38% bleed-rb zoom=0.8
+> konbini-out | MS kyoko(smile, coat, count, right) | | 55% bleed-rb zoom=0.8
 KYOKO: ...Mr Salmon.
 
 === PAGE 16
 --- 36%
-> cab | MS hamada(neutral, show, onigiri, front) | | bleed-t
---- 30%
-> konbini | MS hamada(neutral, right, @l) + kyoko(ache, cheek, left, @r) | | 50%
+> konbini | MS hamada(neutral, right, @l) + kyoko(ache, cheek, left, @r) | | bleed-t
 NARR: Thursday, 2:14 a.m.
-> konbini | MS kyoko(neutral, front) | | 50% insert=chest
+--- 30%
+> konbini | MS kyoko(neutral, front) | | 45% insert=chest
+> konbini | CU kyoko(ache, cheek, left) | | 55%
 --- 34%
 > konbini | CU hamada(neutral, right) | | 50%
 HAMADA: ...Good evening, Tanabe-san.
@@ -336,7 +355,7 @@ KYOKO (shout): It was just a TOOTH!
 
 === PAGE 21
 --- 24%
-> flat | WS hamada(tired, nocap, seiza, hold, paper, right, @l) | | bleed-t calendar=2019@0.78,0.3 shoebox=open@hamada papers=24@0.62,0.97
+> flat | WS hamada(tired, nocap, seiza, hold, paper, right, @l) | | bleed-t shoebox=open@hamada papers=24@0.62,0.97
 NARR: Friday. Dawn.
 --- 22%
 > flat | MS hamada(tired, nocap, seiza, hold, paper, right) | | 34% insert papers=60@0.5,1
@@ -384,7 +403,7 @@ SYSTEM: Answered by: —
 > white | | | under
 SYSTEM: Answered by: —
 --- 26%
-> flat | WS hamada(sad, nocap, floor, cheek, right, @c) | | bleed-b papers=160@hamada calendar=2019@0.84,0.28
+> flat | WS hamada(sad, nocap, floor, cheek, right, @c) | | bleed-b papers=160@hamada
 SYSTEM: I want to go somewhere it doesn't hurt. / Answered by: —
 
 === PAGE 22
@@ -411,7 +430,7 @@ HAMADA: After ten tomorrow, it won't.
 === PAGE 23
 --- 24%
 > konbini | MS hamada(neutral, deep-bow, cap, nocap, right) | | 50%
-> konbini | MS kyoko(neutral, hold, onigiri, left) | | 50%
+> konbini | CU kyoko(neutral, show, onigiri, left) | | 50%
 --- 36%
 > crossing | WS hamada(tired, left, @c) + truck(dark, far, @r) | | bleed-lr
 HAMADA (thought): Somewhere it doesn't hurt.
@@ -429,34 +448,35 @@ SFX: KACHIN
 > cab | WS | | bleed-t dashclock=00:00@0.535,0.925*2.2
 SFX: DRRRN
 --- 30%
-> konbini-out | WS hamada(tired, cheek, away, fg) + kyoko(shock, hold, onigiri, far) | | light=b beam shadow=hamada shade=kyoko
+> konbini-out | WS hamada(tired, away, fg) + kyoko(shock, hold, onigiri, front, far) | | light=b beam glare shadow=hamada
 --- 20%
 > crossing | CU hamada(squint, shade, left) | | light=l glare
 --- 28%
-> konbini | WS kyoko(panic, hold, onigiri, right, run) | | 50% light=far shade=kyoko
+> konbini | WS kyoko(panic, onigiri, right, three-quarter, run) | | 50%
 > konbini | | | 50%
 SFX (huge): PIN-PON
 
 === PAGE 25
 --- 22%
-> crossing | MS kyoko(focus, collar, right) + hamada(squint, left)
+> crossing | MS kyoko(focus, collar, right, profile) + hamada(squint, left, profile)
 --- 24%
-> crossing | MS kyoko(fg) + hamada(squint, front) + truck(lights, far, @0.72) | | 30% light=far beam glare
+> crossing | MS kyoko(fg) + hamada(squint, front) + truck(lights, far, @0.85) | | 30% light=far beam glare
 > crossing | MS kyoko(fg) + hamada(squint, front) | dark | 30%
-> crossing | MS kyoko(focus, collar, right) + hamada(fg) + truck(lights, near, low, @0.38) | | 40% beam glare shade=hamada
+> crossing | MS kyoko(focus, collar, right, three-quarter) + hamada(fg) + truck(lights, near, low, @kyoko) | | 40% beam glare
 --- 28%
 > crossing | CU kyoko(focus, collar, right) | | 40%
 KYOKO: Hamada-san.
 > crossing | CU hamada(squint, left) | | 60% shade=hamada
 HAMADA: Go back, Tanabe-san. ...It's not your business.
 --- 26%
-> crossing | ECU hamada(squint, left) | dark | bleed-rb shade=hamada
-KYOKO (off-l): Watch my back.
+> crossing | ECU kyoko(focus, right) | | 40%
+KYOKO: Watch my back.
+> crossing | ECU hamada(squint, left) | dark | 60% bleed-rb shade=hamada
 
 === SPREAD 26-27
 --- 100%
-> crossing | MS kyoko(focus, collar, right, fg) + hamada(focus, left, three-quarter) | beta | 50% bleed
-> crossing | MS kyoko(focus, collar, right, three-quarter) + hamada(fg) + truck(lights, near, low, @kyoko) | | 50% bleed beam glare through
+> crossing | MS kyoko(focus, collar, right, three-quarter) + hamada(fg) + truck(lights, near, low, @kyoko) | | 50% bleed beam glare
+> crossing | MS kyoko(focus, right, fg) + hamada(focus, left, three-quarter) | beta | 50% bleed through
 
 === PAGE 28
 --- 40%
@@ -472,7 +492,7 @@ KYOKO: ...Mm.
 
 === PAGE 29
 --- 40%
-> konbini-out | WS kyoko(neutral, offer, onigiri, kerb, right, @l) + hamada(tired, rest, kerb, left, @r) | | bleed-t
+> konbini-out | WS kyoko(neutral, offer, onigiri, right, @l) + hamada(tired, rest, kerb, left, @r) | | bleed-t
 KYOKO: You left this.
 --- 28%
 > konbini-out | CU hamada(squint, eat, onigiri, left)
@@ -485,7 +505,7 @@ SFX: BZZT
 === PAGE 30
 --- 44%
 > black | | | 62% bleed-t
-SYSTEM: From: Head Office / You LOOKED?? / A driver who looks is no use to me. / No wish on file for you, so: retired! / Thanks for 20 yrs! / (Pension paid in your next life!)
+SYSTEM: From: Head Office (Goddess) / You LOOKED at her?? / A driver who looks is no use to me. / No wish on file for you, so: retired! / Thanks for 20 yrs! / (Pension paid in your next life!)
 > konbini-out | CU hamada(shock, text, phone, left) | | 38% bleed-t
 --- 22%
 > konbini-out | MS kyoko(neutral, rest, kerb, right) + hamada(dead, text, phone, kerb, left)
@@ -512,21 +532,21 @@ SYSTEM: Next available: / March 3, 10:00
 
 === PAGE 32
 --- 28%
-> crossing-dawn | WS kyoko(smile, coat, cup, tea, right, @l) + hamada(neutral, nocap, vest, coat, cup, tea, right, three-quarter, @c) | nosign | bleed-t
+> crossing-dawn | WS kyoko(smile, coat, cup, tea, right, @l) + hamada(neutral, nocap, vest, cup, tea, right, three-quarter, @c) | nosign | bleed-t
 NARR: Monday, 5:40 a.m.
 --- 16%
-> crossing-dawn | MS hamada(neutral, nocap, vest, coat, front) | | 34% insert=chest
+> crossing-dawn | MS hamada(neutral, nocap, vest, front) | | 34% insert=chest
 SYSTEM: HAMADA (TRAINEE)
 > crossing-dawn | CU kyoko(neutral, coat, right, three-quarter) | | 33%
 > crossing-dawn | CU kyoko(neutral, coat, left, three-quarter) | | 33%
 --- 14%
-> crossing-dawn | CU hamada(focus, nocap, vest, coat, right, three-quarter) | | 25%
-> crossing-dawn | CU hamada(focus, nocap, vest, coat, left, three-quarter) | | 25%
-> crossing-dawn | CU hamada(focus, nocap, vest, coat, right, three-quarter) | | 25%
-> crossing-dawn | CU hamada(focus, nocap, vest, coat, left, three-quarter) | | 25%
+> crossing-dawn | CU hamada(focus, nocap, vest, right, three-quarter) | | 25%
+> crossing-dawn | CU hamada(focus, nocap, vest, left, three-quarter) | | 25%
+> crossing-dawn | CU hamada(focus, nocap, vest, right, three-quarter) | | 25%
+> crossing-dawn | CU hamada(focus, nocap, vest, left, three-quarter) | | 25%
 --- 18%
 > crossing-dawn | MS kyoko(smile, coat, right, look-back, walk) | nosign
 KYOKO: Hamada-san. It's green.
 --- 24%
-> crossing-dawn | WS hamada(smile, nocap, vest, coat, walk, right, @l) + kyoko(smile, coat, walk, right, @c) | nosign | bleed-lb zoom=0.7
+> crossing-dawn | WS hamada(smile, nocap, vest, walk, right, @l) + kyoko(smile, coat, walk, right, @c) | nosign | bleed-lb zoom=0.7
 `;
