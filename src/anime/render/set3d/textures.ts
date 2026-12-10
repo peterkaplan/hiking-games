@@ -837,7 +837,7 @@ export const texture = (key: string, paint: () => HTMLCanvasElement, o: TexOpts 
   t.generateMipmaps = mip;
   t.minFilter = mip ? LinearMipmapLinearFilter : LinearFilter;
   t.magFilter = LinearFilter;
-  t.anisotropy = 4;
+  t.anisotropy = 1;
   t.flipY = o.flipY ?? true;
   CACHE.set(key, t);
   return t;

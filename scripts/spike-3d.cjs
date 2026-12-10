@@ -18,6 +18,7 @@
  * uploading them and compiling the shaders, apart.
  */
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const esbuild = require("esbuild");
 const { chromium } = require("playwright");
@@ -146,10 +147,14 @@ const main = async () => {
       }
       return out;
     };
-    const setOnly = mean(plates.map((t) => ({ ...t, set: t.paint + t.air + t.finish + t.read + (t.reflect ?? 0) + (t.dof ?? 0) })));
-    report[name] = { first: { ...first.timing, shadow: Math.round(first.shadow) }, moving: mean(moving), holding: mean(holding), set: setOnly };
+    const totals = plates.map((t) => t.paint + t.air + t.finish + t.read + (t.reflect ?? 0) + (t.dof ?? 0));
+    const setOnly = mean(plates.map((t, i) => ({ ...t, set: totals[i] })));
+    // the machine is shared: the median and the best frame say more than the mean when another job runs
+    const sorted = [...totals].sort((x, y) => x - y);
+    const spread = { median: Math.round(sorted[Math.floor(sorted.length / 2)] ?? 0), best: Math.round(sorted[0] ?? 0), worst: Math.round(sorted.at(-1) ?? 0), load: os.loadavg().map((v) => Number(v.toFixed(2))) };
+    report[name] = { first: { ...first.timing, shadow: Math.round(first.shadow) }, moving: mean(moving), holding: mean(holding), set: setOnly, setSpread: spread };
     process.stdout.write(
-      `${file}\n  first ${JSON.stringify(report[name].first)}\n  moving ${JSON.stringify(report[name].moving)}\n  holding ${JSON.stringify(report[name].holding)}\n  set alone ${JSON.stringify(setOnly)}\n`,
+      `${file}\n  first ${JSON.stringify(report[name].first)}\n  moving ${JSON.stringify(report[name].moving)}\n  holding ${JSON.stringify(report[name].holding)}\n  set alone ${JSON.stringify(setOnly)}\n  set alone per frame ${JSON.stringify(spread)}\n`,
     );
   }
   fs.writeFileSync(path.join(OUT, `timing${scale === 1 ? "" : `-s${scale}`}.json`), JSON.stringify(report, null, 2));

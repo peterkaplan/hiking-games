@@ -1,5 +1,5 @@
 import "../../fonts.css";
-import { PerspectiveCamera, Vector3 } from "three";
+import { type Mesh, PerspectiveCamera, Vector3 } from "three";
 import { H, W } from "../../engine/layout";
 import { parseScript } from "../../engine/parse";
 import { EPISODES } from "../../episodes/index";
@@ -48,7 +48,7 @@ const lensOf = (lens: Lens) => {
 };
 
 type FrameOpts = DrawOpts & { png?: boolean; debug?: number; plate?: boolean };
-type Prep = { build: number; painted: number; textures: number; upload: number; compile: number };
+type Prep = { build: number; painted: number; textures: number; upload: number; compile: number; fills: number; meshes: number; triangles: number };
 
 type Api = {
   names: () => string[];
@@ -68,7 +68,16 @@ const ready = async (name: string) => {
   let prep: Prep | null = null;
   if (!prepared) {
     const p = prepareSet(scene, lensOf(setup.lens), THRONE_LIGHT);
-    prepared = { build, painted: Math.round(PAINTED.ms), textures: PAINTED.count, upload: Math.round(p.upload), compile: Math.round(p.compile) };
+    let meshes = 0;
+    let triangles = 0;
+    scene.traverse((o) => {
+      const g = (o as Mesh).geometry;
+      if ((o as Mesh).isMesh && g) {
+        meshes += 1;
+        triangles += (g.index ? g.index.count : (g.attributes.position?.count ?? 0)) / 3;
+      }
+    });
+    prepared = { build, painted: Math.round(PAINTED.ms), textures: PAINTED.count, upload: Math.round(p.upload), compile: Math.round(p.compile), fills: Math.round(p.fills), meshes, triangles: Math.round(triangles) };
     prep = prepared;
   }
   let shadow = 0;

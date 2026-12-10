@@ -57,8 +57,8 @@ export const THRONE_LIGHT: Lighting = {
   sun: SUN,
   sunColor: [1.0, 0.95, 0.85],
   shade: [0.78, 0.7, 0.86],
-  sky: [0.98, 1.0, 1.1],
-  bounce: [1.1, 0.92, 0.84],
+  sky: [0.96, 1.0, 1.08],
+  bounce: [1.05, 0.98, 0.92],
   haze: [0xea / 255, 0xdf / 255, 0xcf / 255],
   hazeDensity: 1 / 80,
   hazeDistance: 80,
@@ -66,8 +66,9 @@ export const THRONE_LIGHT: Lighting = {
   shaftTop: 11,
   centre: [0, 6, 12],
   half: 17,
-  sunStrength: 0.62,
-  ambient: 0.95,
+  sunStrength: 0.42,
+  ambient: 1.0,
+  shadeChroma: 0.35,
   rise: { from: 3, to: 16, amount: 0.3 },
   points: [
     ...HALL.windows.map((z) => windowLight(1, z)),
@@ -84,7 +85,9 @@ const STONE = "#e9ddc9";
 const MORTAR = "#f6efe2";
 const MARBLE = "#f2eee6";
 const VEIN = "#cdbfb8";
-const ROSE = "#b9897b";
+// the border marble: a slate blue-grey that sits with the royal blue, and keeps the cream from going pink in the shade
+const SLATE = "#76819a";
+const ROSSO = "#9a4c4a";
 const GOLD = "#d4ad5a";
 const CRIMSON = "#b23f4b";
 const ROYAL = "#3d5a9e";
@@ -657,7 +660,7 @@ const dadoPicture = () =>
       const W = 512;
       const H = 416;
       const cream = rgbOf("#ece2d2");
-      const rose = rgbOf(ROSE);
+      const rose = rgbOf(SLATE);
       c.fillStyle = ink(cream);
       c.fillRect(0, 0, W, H);
       painting.wash(c, W, H, cream, r, 14, 80, 0.04);
@@ -827,9 +830,9 @@ const inlayPicture = () =>
     (c, r) => {
       const R = 256;
       c.translate(R, R);
-      const rose = rgbOf(ROSE);
+      const rose = rgbOf(ROSSO);
       const cream = rgbOf("#f1e9dc");
-      const grey = rgbOf("#9c8e86");
+      const grey = rgbOf(SLATE);
       c.fillStyle = ink(rose);
       c.beginPath();
       c.arc(0, 0, R - 2, 0, Math.PI * 2);
@@ -1145,7 +1148,7 @@ export const throneRoom = (): Scene => {
   // THE FLOOR: polished flags laid on the diagonal down the nave, a rose marble border, straight flags in the aisles, inlays between the pillars
   const nave: Paint = { kind: "floor", albedo: "#e6dccb", albedo2: "#cbb9a4", reflect: 0.3 };
   const aisle: Paint = { kind: "stone", albedo: "#e8dfd0", albedo2: "#d6c8b6", scale: [2.4, 2.4], reflect: 0.25 };
-  const rose: Paint = { kind: "marble", albedo: ROSE, albedo2: "#d9b5a8", scale: [1.2, 1.2], reflect: 0.3, gloss: 40, spec: 0.2 };
+  const rose: Paint = { kind: "marble", albedo: SLATE, albedo2: "#aab2c4", scale: [1.2, 1.2], reflect: 0.3, gloss: 40, spec: 0.2 };
   const flat = (w: number, d: number, x: number, z: number, p: Paint) => put(scene, at(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), x, 0, z), p, LAYER.mirror);
   flat(7.1, HALL.back, 0, HALL.back / 2, nave);
   for (const s of [-1, 1]) {
