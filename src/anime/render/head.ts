@@ -2505,6 +2505,42 @@ const NAPE: P[] = [
 const WHORL: P = [0.1, -1.3];
 
 /**
+ * The shade at the nape seen from behind, cut by the locks of the top layer
+ * hanging over it: its upper edge is their tips (pointing down) and the
+ * notches where two of them meet (pointing up), so it reads as hair over hair
+ * and not as a band across the head.
+ */
+const NAPE_TIPS: P[] = [
+  [-1.3, 0.02],
+  [-1.02, 0.5],
+  [-0.8, 0.14],
+  [-0.56, 0.6],
+  [-0.32, 0.18],
+  [-0.06, 0.66],
+  [0.2, 0.16],
+  [0.46, 0.6],
+  [0.7, 0.12],
+  [0.96, 0.5],
+  [1.26, 0.02],
+];
+
+const napeShade = (sway: number): P[] => {
+  const edge: P[] = [];
+  for (const [i, [x, y]] of NAPE_TIPS.entries()) {
+    edge.push([x + sway * 0.08, y]);
+    const next = NAPE_TIPS[i + 1];
+    if (next) {
+      // the belly of each lock bulges out and down between its root and its tip
+      const tipFirst = y > next[1];
+      const [tx, ty] = tipFirst ? [x, y] : next;
+      const [nx, ny] = tipFirst ? next : [x, y];
+      edge.push([nx + (tx - nx) * 0.55 + sway * 0.08 + (tx > nx ? -0.03 : 0.03), ny + (ty - ny) * 0.55 + 0.05]);
+    }
+  }
+  return [...edge, [1.6, 2.2], [-1.6, 2.2]];
+};
+
+/**
  * A head seen from behind, or over its shoulder in the foreground: the ears,
  * the hair in clumps from the crown to points at the nape, one shade tone at
  * the nape and on the far side, a line up from each point; long hair falls
@@ -2545,19 +2581,23 @@ const drawBackOfHead = (ctx: Ctx2D, look: Look, sway: number, key: P) => {
   ctx.save();
   union(ctx, shapes);
   ctx.clip();
-  // the hair under the top layer shows at the nape, between the points
-  flat(ctx, underLayer(1.15), look.hairShade);
+  // the hair under the top layer shows at the nape, under the tips of the locks hanging over it
+  flat(ctx, napeShade(sway), look.hairShade);
   // the far side, turned from the light
   const far = key[0] >= 0 ? -1 : 1;
   flat(ctx, [[far * 0.5, -1.9], [far * 0.34, -1.3], [far * 0.52, -1.12], [far * 0.34, -0.6], [far * 0.5, -0.4], [far * 0.36, 0.2], [far * 0.5, 0.5], [far * 0.4, 1.6], [far * 1.6, 1.6], [far * 1.6, -1.9]], look.hairShade);
   if (lum(look.hair) >= 0.2 && !look.extras.some((x) => HATS.has(x))) {
     drawHalo(ctx, look, -0.1);
   }
-  // a line from each point at the nape up toward the crown, fading before it
+  // where two locks meet, a line up toward the crown, fading before it
+  for (const [x, y] of NAPE_TIPS.filter((_, i) => i % 2 === 0 && i > 0 && i < NAPE_TIPS.length - 1)) {
+    const tip: P = [x + sway * 0.08, y];
+    const up: P = [tip[0] + (WHORL[0] - tip[0]) * 0.6, tip[1] + (WHORL[1] - tip[1]) * 0.6];
+    brush(ctx, spline([tip, [(tip[0] + up[0]) / 2 + 0.05 * Math.sign(tip[0] - WHORL[0]), (tip[1] + up[1]) / 2], up], false, 8), { w: [0.018, 0.016, 0.01, 0], color: line });
+  }
+  // and a short line up from each point at the nape, inside the shade
   for (const [x, y] of NAPE.filter((_, i) => i % 2 === 0)) {
-    const tip: P = [x + sway * 0.1, y];
-    const up: P = [tip[0] + (WHORL[0] - tip[0]) * 0.65, tip[1] + (WHORL[1] - tip[1]) * 0.65];
-    brush(ctx, spline([tip, [(tip[0] + up[0]) / 2 + 0.06 * Math.sign(tip[0] - WHORL[0]), (tip[1] + up[1]) / 2], up], false, 8), { w: [0.006, 0.02, 0.016, 0], color: line });
+    brush(ctx, [[x + sway * 0.1, y], [x + sway * 0.1 + (WHORL[0] - x) * 0.12, y - 0.32]], { w: [0.006, 0.014, 0], color: line });
   }
   for (const [x, y] of [[-1.2, -0.3], [-1.0, -1.1], [1.14, -0.5], [0.9, -1.2]] as const) {
     brush(ctx, [[x, y], [x + (WHORL[0] - x) * 0.5, y + (WHORL[1] - y) * 0.5]], { w: [0.006, 0.016, 0], color: line });
