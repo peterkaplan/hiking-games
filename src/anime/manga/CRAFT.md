@@ -34,6 +34,21 @@ These rules come from two published pages the producer gave as the standard. Bot
 10. **The test is a glance.** Look at each page once at phone size and say who, where and what. If you can't, the page is broken, whatever a careful reader could work out.
 11. **If it isn't on the page, it doesn't exist.** The reader has only the pages, so the plot, the proposal, the script and the notes count for nothing. A reason that was cut is gone, so cut every line that leans on it too, or move the reason somewhere else. Whoever wrote the book or read its plot can't check whether it makes sense: they fill the gaps without noticing.
 
+## Dialogue economy
+
+Use the fewest words that carry the most story, subtext and feeling, and let the art carry the weight. The producer set this standard.
+
+12. **Let the art speak first.** Cut every line that only describes an action, a feeling or a place the panel already shows: "I picked up the sword" over a picture of him picking it up, or "I was shocked" over white eyes.
+13. **The balloon budget.** At most 3 balloons in a panel, and at most about 15 words in a balloon or caption. No text walls, and no balloons overlapping.
+14. **Leave dead space.** Compose each panel with an empty area planned for its balloons, so they never cover a face, a hand or the thing the panel is about.
+15. **Use silence for pacing.** Replace explanation with a reaction shot, a place, or a beat with no words. At least a fifth of a chapter's panels carry no words at all; sound effects don't count as words.
+16. **Subtext over statement.** Characters talk around what they feel, and their face and body say the true thing. "It's not like I'm grateful!" beside a blush says more than "Thank you."
+17. **Split across panels.** An explanation that needs more than one balloon is broken over several panels, a beat each, never piled into one frame.
+
+**This rule and the ledger work together.** When the ledger finds a gap, close it with a picture first: a reaction, an insert of an object, an establishing shot. Use words only where no picture can do it. A gap closed with a caption that explains is a second defect.
+
+`node scripts/lint-pages.cjs <book.ts>` checks the countable parts: balloons per panel, words per balloon and per page, and the share of wordless panels. Clear every warning, or say why it stays. Whether a line only restates the art is the editor's call.
+
 ## The reader ledger pass
 
 Run this pass on every book, and again after every cut or rewrite, before the producer sees it. It is not the editor's job and not the writer's. The checker opens only the rendered page images, in order, and no other file about the story.
