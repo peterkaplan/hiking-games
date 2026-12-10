@@ -461,6 +461,14 @@ export const LOCATIONS: Record<string, string> = {
   lift: "the lift on the 31st floor, seen from the lobby through its open doors: brushed steel, a handrail, the floor display at 31",
   dentist: "a dentist's reception by day: the counter (a `far` figure stands behind it), a row of chairs, a tooth poster, the clock at 10:00",
   "waiting-room": "the goddess's waiting room: endless white, rows of waiting chairs, a NOW SERVING board, a soft radiance",
+  // the fantasy series "My Skill Is Only [Repair]?!" (src/anime/manga/harem/plan.md), drawn in src/anime/render/fantasy.ts
+  "throne-room": "a long royal hall: pillars down both sides with banners, a red carpet up to a throne on three steps, open floor at the sides for the court",
+  "alley-rain": "a narrow medieval alley at night in the rain: timber walls, wet cobbles, a lantern, a junk heap of barrels and broken swords against the right wall",
+  "town-street": "a frontier town street by day: timber-framed houses both sides, a tavern sign, a cobbled road, a well, the palisade gate at the far end",
+  "guild-hall": "the adventurers' guild: the reception counter at the right under the big sign (a `far` figure stands behind it), the quest board papered over at the left, tables with tankards",
+  "mansion-ruin": "the cursed mansion from its gate under a grey sky: broken and boarded windows, a hole in the roof, the door off its hinge, cracks and ivy, a dead tree, the iron fence fallen in places",
+  mansion: "the same mansion restored: glazed windows with shutters, the roof whole, the door shut, hedges and flowers, the fence upright, a clear sky",
+  "forest-road": "a dirt road through a tall forest, the canopy dark overhead, a covered wagon on the road (`nowagon` leaves it out)",
 };
 
 /**
@@ -496,6 +504,12 @@ export const FX: Record<string, string> = {
   speed: "manga page: parallel speed lines on white along the way the figure moves",
   beta: "manga page: beta flash, a white burst with sharp rays on solid black",
   gloomlines: "manga page: gloom lines hanging from the top of the panel",
+  "magic-circle": "manga page: a glowing ring of runes on the floor under the lead figure (the middle of the panel if nobody is in it), light rising from its rim",
+  "magic-circle-air": "manga page: a glowing ring of runes standing in the air behind the lead figure's face",
+  repair: "manga page: the [Repair] flash: rays blazing out of the thing in the lead's hand (or the hand, or the middle), a dark tone round it, a ring of light and sparkles over it",
+  slash: "manga page: a sword's white crescent across the panel with trails and sparks",
+  "red-sky": "manga page: the sky above the horizon of an outdoor set turned blood red (a dark tone in print), torn bands of cloud across it",
+  nowagon: "the `forest-road` set without its wagon",
   impact: "impact frame on the cut",
   flash: "white flash on the cut",
   fade: "fade in from black",

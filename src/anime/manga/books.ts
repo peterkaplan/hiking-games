@@ -1,3 +1,4 @@
+import { FANTASY_SETS } from "./fantasy-sets";
 import { FANTASY_SHEET } from "./fantasy-sheet";
 import { FIGURE_SHEET } from "./figure-sheet";
 import { HANDS_SHEET } from "./hands-sheet";
@@ -17,4 +18,5 @@ export const BOOKS: Record<string, string> = {
   "look-both-ways-short": LOOK_BOTH_WAYS_SHORT,
   "set-sheet": SET_SHEET,
   "object-sheet": OBJECT_SHEET,
+  "fantasy-sets": FANTASY_SETS,
 };

@@ -62,6 +62,32 @@ Effects that only the page knows: `focus` or `speedlines` (focus lines),
 `speed` (speed lines), `beta` or `flash` (beta flash), `gloomlines`,
 `sparkle`. They take the place of the set, except sparkle.
 
+**Fantasy sets and effects** (for "My Skill Is Only [Repair]?!",
+`src/anime/render/fantasy.ts` and `src/anime/page/magic.ts`; the test book is
+`node scripts/manga-pages.cjs fantasy-sets`). The sets, inked like the
+one-shot's, in the same lens:
+
+| set | what says where we are |
+|---|---|
+| `throne-room` | pillars with banners down both sides, the dark carpet up three steps to a pointed throne, a crowned hanging behind it; open floor at the sides for a court |
+| `alley-rain` | a narrow timber alley at night in rain, wet cobbles, a lantern; the junk heap of barrels, a shield and broken blades against the right wall (about x 1.1, z 5) |
+| `town-street` | timber-framed gables down both sides, a tavern sign, cobbles, the well just right of the middle, the palisade gate at the far end |
+| `guild-hall` | the counter at the right under the ADVENTURERS' GUILD sign (`far` stands behind it), the QUEST BOARD papered over at the left, tables with tankards |
+| `mansion-ruin` | the cursed manor from its gate: broken and boarded windows, a hole in the roof, the door off its hinge, cracks and ivy, a dead tree, railings fallen |
+| `mansion` | the same manor restored, from the same spot: glazed windows with shutters, the roof whole, hedges and flowers, the fence upright, a clear sky; cut from one to the other with `repair` between |
+| `forest-road` | big trunks, the canopy dark overhead, a dirt road with ruts, a covered wagon across it (`nowagon` leaves it out) |
+
+Effects, written in the fx field, drawn over the set and under or over the
+cast:
+
+| fx | what it draws |
+|---|---|
+| `magic-circle` | a ring of runes with a six-pointed star lying on the floor round the lead's feet (the middle of the panel if nobody is in it), a dark tone under it, white blades of light rising from its rim: the summoning circle |
+| `magic-circle-air` | the same circle standing upright behind the lead's face |
+| `repair` | the [Repair] flash: the panel goes dark tone and white rays blaze out of the thing in the lead's hand (else the hand reaching furthest out, else the middle), with a ring of light, sparkles and rising motes over it in front of the figure |
+| `slash` | a sword's white crescent across the panel, trails inside it, sparks at its tip |
+| `red-sky` | above the horizon of an outdoor set, darkened to blood red (a dark tone on the page) with torn bands of cloud |
+
 **Introductions float.** `borderless` on the `white` set is a figure on the
 paper with no frame and no set, the CRAFT.md mark of a summary or an
 introduction; its narration box is set beside the figure's face, on the
@@ -315,6 +341,8 @@ TAG: Goro, 42. Night driver.       name card by the person
 SYSTEM: From: Goddess / Text       a phone thread (with From:), else a window; / breaks lines; (big) or (huge) sets it larger
 SYSTEM (ground): From: Home / ...  the phone thread lying on the ground: turned a little, a shadow under it, buzzing; pin it (@0.4,0.5)
 SYSTEM (sheet): Title / Name / Label: value / ...
+SYSTEM (status): Status / Name: Kaito Mizuno / Skill: [Repair] Rank F
+                                   a game's status window: the first row in white on a black title bar, the rest set left under it, a hard shadow and corner brackets
                                    a printed page over the whole panel (see below)
 SFX: HONK HONK!!                   a sound word in the art, may break the frame; (small) (big) (huge)
 SND: buzz                          video only: not lettered

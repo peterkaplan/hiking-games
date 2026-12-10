@@ -415,6 +415,8 @@ const readLine = (m: RegExpExecArray, src: number): { text: string; letter: Pend
       letter.form = "sheet";
     } else if (w === "ground" || w === "dropped") {
       letter.form = "ground";
+    } else if (w === "status") {
+      letter.form = "status";
     }
   }
   const direction = m[3] ? ` [${m[3]}]` : "";

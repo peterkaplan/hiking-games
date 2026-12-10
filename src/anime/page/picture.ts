@@ -15,6 +15,7 @@ import { truckSetCab } from "../render/town";
 import { anchorOf, cabInFront, drawCabIn, drawWindscreen, isCabIn, rimFromBehind } from "./cabin";
 import { DRESSING_EXTENT, drawDressing, floorUnit, keepClear, onWall, type Pen } from "./dressing";
 import { betaFlash, focusLines, gloomLines, sparkles, speedLines } from "./effects";
+import { magicCircle, redSky, repairBurst, repairGlints, slash } from "./magic";
 import type { Figure, Plan, View } from "./frame";
 import { beamRays, beamsUnder, castShadow, glare, pourThrough, type Source, shadeOver, sourceOf } from "./light";
 import type { Dressing, PanelSpec, Vehicle } from "./types";
@@ -512,6 +513,10 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
     setSetSpan(view.x - pad, view.x + view.w + pad, view.y - pad, view.y + view.h + pad);
     // seen over the driver's shoulder the cab's own wheel is the one in his hands
     drawBackground(ctx, driverBack.length > 0 && shot.location === "cab" ? { ...shot, fx: [...shot.fx, "nowheel"] } : shot, t, time);
+    if (shot.fx.includes("red-sky")) {
+      // over the set's own sky, before it is printed: the set is drawn with its horizon at 930
+      redSky(ctx, view.x - pad * 8, view.x + view.w + pad * 8, view.y - pad * 8, 930, seed);
+    }
     if (shot.subjects.some((x) => x.id === "crowd")) {
       drawCrowd(ctx, shot, time);
     }
@@ -618,6 +623,22 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (shot.location === "gloom" && backdrop !== "gloom") {
     gloomLines(ctx, canvas.width, canvas.height, seed, k);
+  }
+  // the fantasy effects that go under the cast: a magic circle, the blaze of the [Repair] flash
+  const lead = plan.figures.find((f) => !f.fg);
+  const magicTone = () => toneSheet(ctx, 0.62, DOT_PITCH * k) ?? "rgba(0,0,0,0.6)";
+  if (shot.fx.includes("magic-circle")) {
+    const feet = lead ? toCanvas(lead.staged.x, lead.feet) : { x: canvas.width / 2, y: canvas.height * 0.8 };
+    const tall = lead ? (lead.feet - (lead.face.y - lead.face.r)) * s : canvas.height * 0.5;
+    magicCircle(ctx, feet, Math.min(tall * 0.95, canvas.width * 0.46), 0.3, seed, k, magicTone());
+  }
+  if (shot.fx.includes("magic-circle-air")) {
+    const at = lead ? toCanvas(lead.face.x, lead.face.y) : { x: canvas.width / 2, y: canvas.height * 0.45 };
+    magicCircle(ctx, at, Math.min(canvas.width, canvas.height) * 0.4, 1, seed, k, magicTone());
+  }
+  const repair = shot.fx.includes("repair") ? repairSpot(plan, toCanvas, s, canvas.width, canvas.height) : null;
+  if (repair) {
+    repairBurst(ctx, canvas.width, canvas.height, repair.at, repair.r, seed, k, magicTone());
   }
   // figures a shadow falls across, or the light pours through, are printed on a layer of the cast's own
   const shaded = light ? named(light.shade, plan) : [];
@@ -733,9 +754,30 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
       glare(ctx, p, size, `${seed}:${i}`, k);
     }
   }
+  if (repair) {
+    repairGlints(ctx, repair.at, repair.r, seed, k);
+  }
+  if (shot.fx.includes("slash")) {
+    slash(ctx, canvas.width, canvas.height, seed, k);
+  }
   if (shot.fx.includes("sparkle")) {
     sparkles(ctx, canvas.width, canvas.height, facesOf(plan, s), seed, k);
   }
+};
+
+/** Where the [Repair] flash blazes, in canvas pixels: the thing in the lead's hand, else the hand, else the middle of the panel. */
+const repairSpot = (plan: Plan, toCanvas: (x: number, y: number) => { x: number; y: number }, s: number, w: number, h: number) => {
+  const lead = plan.figures.find((f) => !f.fg);
+  const prop = plan.props[0];
+  if (prop) {
+    return { at: toCanvas(prop.x, prop.y), r: Math.max(prop.u * 1.5 * s, Math.min(w, h) * 0.1) };
+  }
+  // the hand held furthest out from the body and highest: the one reaching for the thing
+  const hand = lead ? [...lead.hands].sort((a, b) => Math.abs(b.x - lead.face.x) - b.y * 0.5 - (Math.abs(a.x - lead.face.x) - a.y * 0.5))[0] : undefined;
+  if (lead && hand) {
+    return { at: toCanvas(hand.x, hand.y), r: Math.max(lead.face.r * 1.2 * s, Math.min(w, h) * 0.1) };
+  }
+  return { at: { x: w / 2, y: h * 0.5 }, r: Math.min(w, h) * 0.16 };
 };
 
 // ---------------------------------------------------------------- the name: a rough

@@ -3845,3 +3845,40 @@ export const hasSetFront = (location: string) => location in FRONTS;
 export const drawTownFront = (ctx: Ctx2D, location: string) => {
   FRONTS[location]?.(ctx);
 };
+
+// ---------------------------------------------------------------- for the fantasy sets (fantasy.ts)
+
+/** Ink the sets that follow with the sheets of this hue; returns them. */
+export const useInks = (hue: Rgb, amount = 0.5): Inks => {
+  I = inksOf(hue, amount);
+  return I;
+};
+
+export type { Ctx2D as SetCtx, Inks, Rgb, V3 };
+export {
+  across,
+  ahead,
+  box3,
+  cloud,
+  disc,
+  fill3,
+  fillAll,
+  flash,
+  glow2,
+  ground,
+  HZ,
+  lampLight,
+  lens,
+  letter,
+  NEAR,
+  onFace,
+  P,
+  pen,
+  penAt,
+  rays,
+  scaleAt,
+  seg,
+  sideOn,
+  trace3,
+  upright,
+};

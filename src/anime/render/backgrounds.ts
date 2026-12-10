@@ -5,6 +5,7 @@ import { type Look, LOOK_TABLE } from "./looks";
 import { H, W } from "../engine/layout";
 import type { Shot } from "../engine/types";
 import { clamp, easeOutCubic, fxTime, hash, noise, rng, TAU } from "../engine/util";
+import { drawFantasyFront, drawFantasySet, hasFantasyFront, isFantasySet } from "./fantasy";
 import { drawInkedSet, drawTownFront, drawTownSet, hasSetFront, isInkedSet, isTownSet } from "./town";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -2074,6 +2075,11 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
     drawTownSet(ctx, shot.location, { x0: X0, x1: X1, y0: Y0, y1: Y1 }, shot.fx, p);
     return;
   }
+  if (isFantasySet(shot.location)) {
+    // the fantasy series' sets, inked the same way, in fantasy.ts
+    drawFantasySet(ctx, shot.location, { x0: X0, x1: X1, y0: Y0, y1: Y1 }, shot.fx, p);
+    return;
+  }
   if (styleNow() === "manga" && isInkedSet(shot.location)) {
     // the truck, the cab and the road as the printed page inks them
     drawInkedSet(ctx, shot.location, { x0: X0, x1: X1, y0: Y0, y1: Y1 }, p, shot.fx);
@@ -2156,11 +2162,12 @@ export const drawBackground = (ctx: Ctx2D, shot: Shot, localT: number, time: num
 };
 
 /** Does the set have a counter that someone standing back (`far`) is behind? */
-export const setHasFront = (shot: Shot) => hasSetFront(shot.location);
+export const setHasFront = (shot: Shot) => hasSetFront(shot.location) || hasFantasyFront(shot.location);
 
 /** The counter of such a set, to be painted again over whoever stands behind it, under the same lens as the set. */
 export const drawSetFront = (ctx: Ctx2D, shot: Shot) => {
   drawTownFront(ctx, shot.location);
+  drawFantasyFront(ctx, shot.location);
 };
 
 /** A gasping crowd of nobles for reaction shots. */
