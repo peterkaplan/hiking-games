@@ -46,6 +46,106 @@ const lens = (cx: number, yaw = 0, ox = 0, oz = 0, eye = EYE) => {
   L.ox = ox;
   L.oz = oz;
   L.eye = eye;
+  if (SINK) {
+    SINK.lens = { ...L };
+  }
+};
+
+// ---------------------------------------------------------------- capture, for the 3D port
+
+/**
+ * Every set here is built in metres, so it can be captured as 3D geometry
+ * instead of drawn: src/anime/render/set3d/port.ts installs a sink, runs the
+ * set, and turns what was recorded into a three.js scene. While a sink is
+ * installed each world primitive records what it is, where, in which material
+ * scope (`setMat`) and with which tone sheet, and draws nothing; the
+ * screen-space bits that stand for world things (a lamp's rings of tone, a
+ * sky) are recorded as a light or a backdrop, or skipped. With no sink
+ * installed nothing here changes what is drawn.
+ */
+export type ToneName = "paper" | "light" | "mid" | "dark" | "ink" | "other" | "none";
+
+type CapturedBase = { mat: string; order: number };
+export type CapturedItem =
+  /** a flat polygon of the set: a wall, a floor, a sign's board */
+  | (CapturedBase & { k: "poly"; pts: V3[]; tone: ToneName; fill: string })
+  /** a line between two points: a pole, a beam, a joint, a wire */
+  | (CapturedBase & { k: "line"; a: V3; b: V3; px: number; tone: ToneName })
+  /** a box standing in the set, every face, with the tone each face was given */
+  | (CapturedBase & { k: "box"; x: [number, number]; y: [number, number]; z: [number, number]; tones: Record<"front" | "top" | "side" | "bottom", ToneName> })
+  /** a drawing laid on a face (a sign, a poster, a clock): painted once into its own canvas */
+  | (CapturedBase & { k: "decal"; o: V3; u: V3; v: V3; canvas: HTMLCanvasElement })
+  /** an upright drum (a barrel, a well), or one lying along `axis` */
+  | (CapturedBase & { k: "drum"; x: number; z: number; rad: number; y0: number; y1: number; tone: ToneName; top: ToneName; hoops: number[]; bulge: number; lying?: boolean })
+  /** a light: a lamp, a lantern, a lit window, a sign */
+  | (CapturedBase & { k: "light"; at: V3; kind: string; size: number })
+  /** what fills the frame behind everything: the sky or the dark */
+  | (CapturedBase & { k: "backdrop"; tone: ToneName; fill: string })
+  /** a hanging wire through these points */
+  | (CapturedBase & { k: "wire"; pts: V3[]; px: number });
+
+/** Where the set's own lens stood when it was captured: the 3D port's default camera. */
+export type CapturedLens = { cx: number; yaw: number; ox: number; oz: number; eye: number };
+
+export type CaptureSink = { items: CapturedItem[]; lens: CapturedLens | null };
+
+let SINK: CaptureSink | null = null;
+let MAT = "";
+
+/**
+ * Name what the primitives that follow are made of (a material scope the 3D
+ * port maps to a painted material); returns the scope it replaces, so a
+ * helper can put it back. Changes nothing that is drawn.
+ */
+export const setMat = (name: string) => {
+  const was = MAT;
+  MAT = name;
+  return was;
+};
+
+/** Is a capture running? Screen-space drawing of world things branches on it. */
+export const capturing = () => SINK !== null;
+
+type Unplaced<T> = T extends CapturedItem ? Omit<T, "mat" | "order"> & { mat?: string } : never;
+
+/** Record an item of the set (only while capturing). */
+export const captureItem = (item: Unplaced<CapturedItem>) => {
+  if (SINK) {
+    SINK.items.push({ ...item, mat: item.mat ?? MAT, order: SINK.items.length } as CapturedItem);
+  }
+};
+
+/** Record a light at a point of the set (only while capturing): what the 2D set draws as rings of tone round a white heart. */
+export const light3 = (at: V3, kind: string, size = 1) => {
+  captureItem({ k: "light", at, kind, size });
+};
+
+/** Run `draw` with a sink installed: what it builds is recorded, not drawn. */
+export const captureSet = (draw: () => void): CaptureSink => {
+  const sink: CaptureSink = { items: [], lens: null };
+  const was = SINK;
+  const wasMat = MAT;
+  SINK = sink;
+  MAT = "";
+  try {
+    draw();
+  } finally {
+    SINK = was;
+    MAT = wasMat;
+  }
+  return sink;
+};
+
+const toneOf = (fill: string | null | undefined): ToneName => {
+  if (fill === null || fill === undefined) {
+    return "none";
+  }
+  for (const k of ["paper", "light", "mid", "dark", "ink"] as const) {
+    if (fill === I[k]) {
+      return k;
+    }
+  }
+  return "other";
 };
 
 /** A point of the set in the lens's own frame: x right, y up, z ahead. */
@@ -163,6 +263,13 @@ const pen = (ctx: Ctx2D, px: number) => {
 const penAt = (ctx: Ctx2D, px: number, z: number) => pen(ctx, px * clamp(5 / Math.max(z, 0.5), 0.4, 1.35));
 
 const fill3 = (ctx: Ctx2D, pts: V3[], fill: string | null, line = 0, color = I.ink) => {
+  if (SINK) {
+    // an outline with no fill is a panel's groove: the 3D finish lines its own edges
+    if (fill) {
+      captureItem({ k: "poly", pts: [...pts], tone: toneOf(fill), fill });
+    }
+    return;
+  }
   if (!trace3(ctx, pts)) {
     return;
   }
@@ -180,6 +287,10 @@ const fill3 = (ctx: Ctx2D, pts: V3[], fill: string | null, line = 0, color = I.i
 
 /** A line between two points of the set, clipped at the lens. */
 const seg = (ctx: Ctx2D, a: V3, b: V3, px: number, color = I.ink) => {
+  if (SINK) {
+    captureItem({ k: "line", a, b, px, tone: toneOf(color) });
+    return;
+  }
   let ca = toCam(a);
   let cb = toCam(b);
   if (ca[2] < NEAR && cb[2] < NEAR) {
@@ -214,6 +325,22 @@ const box3 = (
   line = 2,
   color = I.ink
 ) => {
+  if (SINK) {
+    // every face, not only the ones this lens sees; a face the 2D set never shows takes a neighbour's tone
+    const front = toneOf(fills.front);
+    const side = toneOf(fills.side);
+    const top = toneOf(fills.top);
+    const bottom = toneOf(fills.bottom);
+    const or = (...t: ToneName[]) => t.find((x) => x !== "none") ?? "mid";
+    captureItem({
+      k: "box",
+      x: [x0, x1],
+      y: [y0, y1],
+      z: [z0, z1],
+      tones: { front: or(front, side, top), side: or(side, front, top), top: or(top, front, side), bottom: or(bottom, side, front) },
+    });
+    return;
+  }
   const front: V3[] = [
     [x0, y0, z0],
     [x1, y0, z0],
@@ -250,6 +377,10 @@ const box3 = (
 
 /** Rings of tone round a white heart: how a light glows on a printed page. `rings` go from the outside in. */
 const glow2 = (ctx: Ctx2D, x: number, y: number, r: number, rings: string[], squash = 1) => {
+  if (SINK) {
+    // a printed light: in 3D the light itself is recorded where it hangs (light3)
+    return;
+  }
   const n = rings.length;
   for (const [i, color] of rings.entries()) {
     const k = 1 - i / n;
@@ -262,6 +393,9 @@ const glow2 = (ctx: Ctx2D, x: number, y: number, r: number, rings: string[], squ
 
 /** Fine white rays out of a light, scratched through the dark round it. */
 const rays = (ctx: Ctx2D, x: number, y: number, r0: number, r1: number, n: number, seed: string, px = 1) => {
+  if (SINK) {
+    return;
+  }
   const r = rng(seed);
   ctx.strokeStyle = I.paper;
   pen(ctx, px);
@@ -281,6 +415,9 @@ const rays = (ctx: Ctx2D, x: number, y: number, r0: number, r1: number, n: numbe
  * dark round it instead of ending in a ring.
  */
 const flash = (ctx: Ctx2D, x: number, y: number, r: number, n: number, seed: string) => {
+  if (SINK) {
+    return;
+  }
   const r0 = rng(seed);
   const step = TAU / n;
   const rim = r * 0.8;
@@ -314,6 +451,23 @@ const flash = (ctx: Ctx2D, x: number, y: number, r: number, n: number, seed: str
  * works in a box `w` by `h` units over it.
  */
 const onFace = (ctx: Ctx2D, o: V3, u: V3, v: V3, w: number, h: number, draw: () => void) => {
+  if (SINK) {
+    // painted once, flat, into a canvas of its own at about 360 texels a metre: the 3D set lays it on the face as a decal
+    const tw = Math.round(clamp(Math.hypot(...u) * 360, 24, 1024));
+    const th = Math.round(clamp(Math.hypot(...v) * 360, 24, 1024));
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, tw + 2, th + 2);
+    ctx.setTransform(tw / w, 0, 0, th / h, 0, 0);
+    draw();
+    ctx.restore();
+    const canvas = document.createElement("canvas");
+    canvas.width = tw;
+    canvas.height = th;
+    canvas.getContext("2d")?.drawImage(ctx.canvas, 0, 0, tw, th, 0, 0, tw, th);
+    captureItem({ k: "decal", o, u, v, canvas });
+    return;
+  }
   if (ahead(o[0], o[2]) < NEAR * 2) {
     return;
   }
@@ -327,6 +481,10 @@ const onFace = (ctx: Ctx2D, o: V3, u: V3, v: V3, w: number, h: number, draw: () 
 };
 
 const fillAll = (ctx: Ctx2D, span: Span, color: string) => {
+  if (SINK) {
+    captureItem({ k: "backdrop", tone: toneOf(color), fill: color });
+    return;
+  }
   ctx.fillStyle = color;
   ctx.fillRect(span.x0, span.y0, span.x1 - span.x0, span.y1 - span.y0);
 };
@@ -486,6 +644,11 @@ const sideOn = (ctx: Ctx2D, x: number, y0: number, y1: number, z0: number, z1: n
 
 /** A street lamp's light: the glow round its head, and the pool and broken reflection it lays on a wet road. */
 const lampLight = (ctx: Ctx2D, x: number, y: number, z: number, size = 1, pool = true) => {
+  if (SINK) {
+    // the lamp's light itself: the pool and the glow come from the light in 3D
+    light3([x, y, z], pool ? "lamp" : "lamp-small", size);
+    return;
+  }
   if (ahead(x, z) < 1.5) {
     return;
   }
@@ -511,7 +674,8 @@ const lampLight = (ctx: Ctx2D, x: number, y: number, z: number, size = 1, pool =
 
 /** A wet road's reflection of a light at height y: white streaks straight down from its foot toward its mirror image, ragged at the ends. */
 const reflection = (ctx: Ctx2D, x: number, y: number, z: number, width = 0.25, tone = I.paper) => {
-  if (ahead(x, z) < 1) {
+  if (SINK || ahead(x, z) < 1) {
+    // in 3D the wet road reflects the lights itself
     return;
   }
   const [fx, fy] = P(x, 0, z);
@@ -1031,6 +1195,10 @@ const konbini = (ctx: Ctx2D, span: Span, sign: boolean) => {
 
 /** A dawn cloud as a manga background draws one: a long low streak, gently humped on top, flat beneath, inked round, its underside in the light sheet. */
 const cloud = (ctx: Ctx2D, cx: number, cy: number, w: number, seed: string) => {
+  if (SINK) {
+    // the 3D sky paints its own clouds (set3d/sky.ts)
+    return;
+  }
   const r = rng(seed);
   const h = w * (0.07 + r() * 0.05);
   const x0 = cx - w / 2;
@@ -1059,6 +1227,9 @@ const cloud = (ctx: Ctx2D, cx: number, cy: number, w: number, seed: string) => {
 
 /** A pale dawn sky: paper, a band of light tone overhead, a few clouds. */
 const paleSky = (ctx: Ctx2D, span: Span, seed: string, top = 200) => {
+  if (SINK) {
+    return;
+  }
   ctx.fillStyle = I.light;
   ctx.fillRect(span.x0, span.y0, span.x1 - span.x0, Math.max(0, top - span.y0));
   const cr = rng(seed);
@@ -1072,6 +1243,9 @@ const paleSky = (ctx: Ctx2D, span: Span, seed: string, top = 200) => {
 
 /** The sun just up: a white disc in an inked ring, a ring of light tone round its glare, fine rays. */
 const lowSun = (ctx: Ctx2D, x: number, y: number, size: number) => {
+  if (SINK) {
+    return;
+  }
   glow2(ctx, x, y, 190 * size, [I.light, I.paper]);
   ctx.strokeStyle = I.ink;
   pen(ctx, 1.2);
