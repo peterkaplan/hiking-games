@@ -142,4 +142,6 @@ export type RenderOptions = {
   guides: boolean;
   /** print in this finish instead of the episode's own */
   style?: string;
+  /** photograph the cel finish on the GPU (render/photo/) instead of with the 2D passes */
+  photo?: boolean;
 };
