@@ -498,7 +498,7 @@ export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, m
       const shot = box.spec.shot;
       const rows = box.spec.letters.filter((l) => l.kind === "system").flatMap((l) => l.line.text.split(ROW_SPLIT));
       const night = shot.fx.includes("dark") || !(shot.location.endsWith("-dawn") || shot.location.includes("dentist"));
-      for (const note of drawObjectPanel(picture, box.spec.object, shot.location, night, rows, k)) {
+      for (const note of drawObjectPanel(picture, box.spec.object, shot.location, night, rows, k, shot.fx)) {
         diagnostics.push({ level: "warn", message: `${where}: ${note}` });
       }
     } else {

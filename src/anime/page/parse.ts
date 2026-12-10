@@ -37,8 +37,8 @@ const INSERT_RE = /^insert(?:=([a-z]\w*)(?::(hands|chest))?)?$/i;
 /** `can@0.6,0.7`, `clock=02:14@0.8,0.2*1.5`, `cat@kyoko`, `can@0.6,0.7:front` */
 const DRESS_RE = /^([a-z][a-z-]*)(?:=([^@\s]+))?@(?:(-?\d*\.?\d+),(-?\d*\.?\d+)|([a-z]\w*))(?:\*(\d*\.?\d+))?(?::(front|back))?$/i;
 /** `object=phone:ring:cracked`, `on=zebra`, `view=low`, `time=dawn` */
-const OBJECT_RE = /^object=([a-z]+)((?::[a-z]+)*)$/;
-const SURFACE_RE = /^on=(road|zebra|counter|table|floor|bed)$/;
+const OBJECT_RE = /^object=([a-z]+(?:-[a-z]+)*)((?::[a-z]+)*)$/;
+const SURFACE_RE = /^on=(road|zebra|counter|table|floor|bed|junk|ground)$/;
 const VIEW_RE = /^view=(top|low)$/;
 const TIME_RE = /^time=(night|day|dawn)$/;
 const isObjectWord = (w: string) => OBJECT_RE.test(w) || SURFACE_RE.test(w) || VIEW_RE.test(w) || TIME_RE.test(w);

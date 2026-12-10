@@ -116,8 +116,23 @@ surface that says where we are, its words readable on a page 540 px wide:
 
 | word | what it does |
 |---|---|
-| `object=kind[:state...]` | `phone` (`ring` call screen, `thread` text thread (the default), `off` dark screen, `cracked` over any of them), `sheet` / `paper` / `order` (`:photo` clips a photo on), `photo`, `frame`, `onigiri`, `cup`, `can`, `keys`, `umbrella`, `cap` |
-| `on=surface` | `zebra` (the crossing's bars), `road`, `counter` (its front edge, the till and coin tray), `table` (boards), `floor` (tiles), `bed` (a sheet in folds); without it, from the set (`crossing` is the zebra, `konbini` the counter) |
+| `object=kind[:state...]` | `phone` (`ring` call screen, `thread` text thread (the default), `off` dark screen, `cracked` over any of them), `sheet` / `paper` / `order` (`:photo` clips a photo on), `photo`, `frame`, `onigiri`, `cup`, `can`, `keys`, `umbrella`, `cap`, `sword-broken` / `sword` / `sword-legendary` (Gram, below) |
+| `on=surface` | `zebra` (the crossing's bars), `road`, `counter` (its front edge, the till and coin tray), `table` (boards), `floor` (tiles), `bed` (a sheet in folds), `junk` (wet cobbles, a heap of split crates, spear shafts, a shield and broken blades round the edges, rain over it all), `ground` (pale worn cobbles); without it, from the set (`crossing` is the zebra, `konbini` the counter, an `alley` set the junk, a sword elsewhere the ground) |
+
+**Gram, the sword** (`src/anime/render/sword.ts`), as an insert, lies along
+the panel's diagonal, point to the top right, big enough to hold a full page.
+`object=sword-broken` alone is framed close on what is left of it (the break,
+the wing guard, the grip coming unwound); `sword` and `sword-legendary` are
+framed on the whole sword. With `repair` in the panel's effects, the insert is
+framed on the whole sword whatever its state, the flash is centred on the
+break, and light pours along the blade from it: over `sword-broken` the
+missing two thirds stand in white light, outlined, so the pair reads as
+before and after:
+
+    > alley-rain | CU | | 50% object=sword-broken on=junk time=night
+    > alley-rain | CU | repair | 50% object=sword-broken on=junk time=night
+
+`node scripts/manga-pages.cjs sword-sheet` prints Gram's model sheet.
 | `view=top` / `view=low` | straight down on it (the default), or low and three-quarter: the surface runs to a horizon, with the street, the sky or a wall above it |
 | `time=night` / `day` / `dawn` | night sinks the surface and a lit phone throws a pool of glow; dawn slants light and a long shadow; without it, from the set (`-dawn`) or night |
 
@@ -322,8 +337,9 @@ look's trim colour), `cloak` (brown, to the calf), `capelet` (short),
 `bigcape` (black, to the floor and wide), `quiver`, `hammer` (a belt with a
 hammer), `small` (drawn at four fifths), `slime` (the blob in place of a body).
 
-Held things (`PROPS`): `sword-broken`, `sword`, `sword-legendary` (glowing,
-with rays), `longbow` (not `bow`, which is a bow from the waist), `daggers`,
+Held things (`PROPS`): `sword-broken`, `sword`, `sword-legendary` (Gram, the
+same drawing as its insert: snapped and rusted, clean steel, or with its runes
+lit in a halo of rays; `repair` centres on the break), `longbow` (not `bow`, which is a bow from the waist), `daggers`,
 `crystal`, `crystal-cracked`, `pouch`, `coins` (three on the palm), `crown`,
 `crown-cracked`, `bucket`, `club`. Use `hold` to bring the hand up with it.
 

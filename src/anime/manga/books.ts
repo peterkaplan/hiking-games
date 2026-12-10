@@ -7,6 +7,7 @@ import { LOOK_BOTH_WAYS } from "./oneshot/look-both-ways";
 import { LOOK_BOTH_WAYS_SHORT } from "./oneshot/look-both-ways-short";
 import { OBJECT_SHEET } from "./object-sheet";
 import { SET_SHEET } from "./set-sheet";
+import { SWORD_SHEET } from "./sword-sheet";
 import { TRUCK_PAGES } from "./truck-pages";
 
 /** Page scripts by name, for `node scripts/manga-pages.cjs <name>`. The format is in PAGES.md. */
@@ -21,4 +22,5 @@ export const BOOKS: Record<string, string> = {
   "object-sheet": OBJECT_SHEET,
   "fantasy-sets": FANTASY_SETS,
   "repair-ch01": REPAIR_CH01,
+  "sword-sheet": SWORD_SHEET,
 };
