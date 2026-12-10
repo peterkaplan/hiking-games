@@ -51,8 +51,8 @@ Layout:
 - **Who:** the truck, head-on, its headlights blazing. Kaito is small on the zebra in its beam, a briefcase in one hand and a lit phone in the other, frozen mid-step with his head turned into the light.
 - **About:** Truck-kun.
 - **Lettering:**
-  - SFX (huge): PAAAAAAN
-  - SFX: KIIIIII
+  - SFX (huge): HONNNK
+  - SFX: SKREEEE
 - **Words:** 0
 
 **1.2**
@@ -69,7 +69,7 @@ Layout:
 - **About:** the hit, and what had him out at 2 a.m.
 - **Lettering:**
   - SYSTEM (phone thread): 02:07 / From: Chief / Copier's jammed again. Fix it before the 7:00 meeting.
-  - SFX (huge): DOGOOON
+  - SFX (huge): CRASH
 - **Words:** 12
 
 **Page total: 17 words.**
@@ -91,7 +91,7 @@ Layout:
 - **Who:** Kaito sits bolt upright and pats his chest and face, white-eyed.
 - **About:** he is in one piece.
 - **Lettering:**
-  - SFX: GABA!
+  - SFX: GASP!
 - **Words:** 0
 
 **2.3**
@@ -131,7 +131,7 @@ Layout:
 - **Set:** the void. **Framing:** MS.
 - **Who:** Aria, her smile frozen, lifts the scroll to her nose.
 - **Lettering:**
-  - SFX: PERA
+  - SFX (small): FLIP
 - **Words:** 0
 
 **3.3**
@@ -146,7 +146,7 @@ Layout:
 - **Who:** Aria peeks over the scroll at him, white-eyed, sweat flying.
 - **About:** she has the wrong one. This panel turns the page.
 - **Lettering:**
-  - SFX: GIKU!!
+  - SFX (huge): GULP!!
 - **Words:** 0
 
 **Page total: 8 words.**
@@ -163,7 +163,6 @@ Layout:
 - **About:** the airhead goddess's mistake.
 - **Lettering:**
   - ARIA: Oopsie!
-  - SFX: KOTSUN
 - **Words:** 1
 
 **4.2**
@@ -171,7 +170,7 @@ Layout:
 - **Who:** Kaito, on the left, lunges in and shakes her by the shoulders in fury. Aria, on the right, is terrified.
 - **Lettering:**
   - KAITO: OOPSIE?!
-  - SFX: GAKU GAKU
+  - SFX: SHAKE SHAKE
 - **Words:** 1
 
 **4.3**
@@ -186,7 +185,7 @@ Layout:
 - **Who:** her glowing fingertip comes in from the right onto his forehead, with sparkles. He is in shock.
 - **About:** she gives him something.
 - **Lettering:**
-  - SFX: PING
+  - SFX: DING
 - **Words:** 0
 
 **Page total: 6 words.**
@@ -213,11 +212,9 @@ Layout:
   - KAITO: Can I get that in writing—
 - **Words:** 6
 
-**5.3** · WORDLESS (SFX)
+**5.3** · WORDLESS (silent)
 - **Set:** the void. **Framing:** low, at floor level.
 - **Who:** a magic circle blazes open under Kaito's shoes.
-- **Lettering:**
-  - SFX: GOGOGOGO
 - **Words:** 0
 
 **5.4** · the page's biggest panel
@@ -226,34 +223,34 @@ Layout:
 - **About:** she gets rid of him. This panel turns the page.
 - **Lettering:**
   - ARIA: Perfect timing! Bye-bye!
-  - SFX: FWOOOOM
+  - SFX (huge): FWOOOM
 - **Words:** 3
 
 **Page total: 17 words.**
 
 ## Pages 6-7 · spread · turn after
 Layout:
-- Row 1 (62%): 6-7.1, one picture across both pages and through the spine.
-- Row 2 (38%): 6.2 (all of p. 6) | 7.2 (all of p. 7).
+- Row 1 (60%): 6-7.1, one picture across both pages and through the spine.
+- Row 2 (40%): 6.2 (all of p. 6) | 7.2 (all of p. 7).
 
 **6-7.1**
-- **Set:** the throne room, with columns, a red carpet and the dais on the right. **Framing:** wide.
-- **Who:**
-  - On p. 6, a magic circle on the floor still glows, with hooded mages around it. In it Kaito is sprawled on the floor. On his right a spiky-haired boy in school uniform stands with his fist punched up, laughing.
-  - On p. 7, nobles and knights stare from either side of the carpet, and the king leans forward on his throne.
-- **About:** they have been summoned.
+- **Set:** the throne room, with columns, the carpet and the throne at the back. **Framing:** wide.
+- **Who:** a glowing magic circle on the floor and a pillar of light pouring down into it. In it Kaito (suit) and a spiky-haired boy in school uniform appear side by side, both white-eyed, washed pale by the light. The court stands staring behind and around the circle; the king, crowned, by the carpet.
+- **About:** both men were summoned together.
+- **Lettering:**
+  - NARR: I wasn't the only one summoned.
+  - SFX (small, by the court): murmur murmur
+- **Words:** 6
+
+**6.2**
+- **Set:** the circle, the court pressing in round it. **Framing:** MS, two-shot.
+- **Who:** Kaito (left, facing right) and the boy (right, facing left) look at each other. Kaito is white-eyed; the boy laughs, fist up. Courtiers stare.
 - **Lettering:**
   - TAKERU: No way... ISEKAI!!
-  - SFX: ZAWA ZAWA
 - **Words:** 3
 
-**6.2** · WORDLESS (silent)
-- **Set:** the circle. **Framing:** CU.
-- **Who:** Kaito on the floor, white-eyed, looking around.
-- **Words:** 0
-
 **7.2**
-- **Set:** the dais. **Framing:** MS.
+- **Set:** the dais, the throne behind him. **Framing:** MS.
 - **Who:** the king, white-eyed, holds two fingers up toward the circle.
 - **About:** he summoned one hero and two arrived.
 - **Lettering:**
@@ -261,7 +258,7 @@ Layout:
   - KING: ...Two?
 - **Words:** 5
 
-**Spread total: 8 words.**
+**Spread total: 14 words.**
 
 ## Page 8 · left-hand
 Layout:
@@ -281,7 +278,6 @@ Layout:
 - **Who:** the boy thrusts his palm out at the air, laughing. Kaito is behind him on the floor.
 - **Lettering:**
   - TAKERU: Status, OPEN!
-  - SFX: PIRON
 - **Words:** 2
 
 **8.3** · the page's biggest panel
@@ -289,14 +285,14 @@ Layout:
 - **Who:** the boy grins up at a huge status window beside his face.
 - **Lettering:**
   - SYSTEM (status, huge): Takeru Kurogane, 17 / [Hero] / Rank: S
+  - SFX: DING
 - **Words:** 6
 
 **8.4** · WORDLESS (SFX)
 - **Set:** the circle, in a beta flash. **Framing:** MS.
 - **Who:** shining armor and a cape lock onto Takeru, his hair blown back, and he laughs.
 - **Lettering:**
-  - SFX: KIRAAAN
-  - SFX: GASHIN
+  - SFX: SHIIINE
 - **Words:** 0
 
 **Page total: 14 words.**
@@ -311,7 +307,7 @@ Layout:
 - **Set:** the throne room. **Framing:** wide.
 - **Who:** the court cheers, nobles throwing hats and knights raising their swords.
 - **Lettering:**
-  - SFX: WOOOOOOH!!
+  - SFX (huge): HOORAY!!
 - **Words:** 0
 
 **9.2** · WORDLESS (silent)
@@ -332,7 +328,6 @@ Layout:
 - **About:** this panel turns the page.
 - **Lettering:**
   - KAITO: ...Status... open?
-  - SFX (small): pirori
 - **Words:** 2
 
 **Page total: 6 words.**
@@ -348,13 +343,12 @@ Layout:
 - **Who:** Kaito with a small status window, half the size of Takeru's.
 - **Lettering:**
   - SYSTEM (status, small): Kaito Mizuno, 28 / [Repair] / Rank: F
+  - SFX (small): blip
 - **Words:** 6
 
-**10.2** · WORDLESS (SFX)
+**10.2** · WORDLESS (silent)
 - **Set:** the throne room. **Framing:** wide.
 - **Who:** the court is frozen mid-cheer, every face on him.
-- **Lettering:**
-  - SFX: SHIIIIN
 - **Words:** 0
 
 **10.3** · WORDLESS (silent)
@@ -366,7 +360,7 @@ Layout:
 - **Set:** the circle. **Framing:** MS.
 - **Who:** Takeru, a gauntlet over his mouth, shaking.
 - **Lettering:**
-  - SFX: PFFT—
+  - SFX: SNICKER
 - **Words:** 0
 
 **Page total: 6 words.**
@@ -383,14 +377,14 @@ Layout:
 - **Lettering:**
   - NOBLE (left): A tinker!
   - NOBLE (right): Fix my chamber pot!
-  - SFX: BWAHAHAHA
+  - SFX (big): HAHAHAHA
 - **Words:** 6
 
 **11.2** · WORDLESS (SFX)
 - **Set:** the dais. **Framing:** MS.
 - **Who:** the king laughs till he cries, slapping the arm of his throne.
 - **Lettering:**
-  - SFX: BAN BAN
+  - SFX: BAM BAM
 - **Words:** 0
 
 **11.3** · WORDLESS (silent)
@@ -421,18 +415,16 @@ Layout:
   - KAITO: ...Is there severance pay?
 - **Words:** 4
 
-**12.2** · WORDLESS (SFX)
+**12.2** · WORDLESS (silent)
 - **Set:** the dais. **Framing:** MS.
 - **Who:** the king, grinning, flicks coins off his thumb.
-- **Lettering:**
-  - SFX: PIN
 - **Words:** 0
 
 **12.3** · WORDLESS (SFX)
 - **Framing:** insert.
 - **Who:** three copper coins drop into Kaito's palm, or onto the marble.
 - **Lettering:**
-  - SFX: CHARIN CHARIN CHARIN
+  - SFX: CLINK CLINK CLINK
 - **Words:** 0
 
 **12.4**
@@ -446,7 +438,7 @@ Layout:
 - **Set:** the throne room. **Framing:** MS.
 - **Who:** two guards haul Kaito off his feet, his legs kicking.
 - **Lettering:**
-  - SFX: GASHI
+  - SFX: CLANK
 - **Words:** 0
 
 **Page total: 10 words.**
@@ -461,8 +453,8 @@ Layout:
 - **Set:** outside the castle doors, at night, in rain. **Framing:** wide.
 - **Who:** the guards fling Kaito down the steps.
 - **Lettering:**
-  - SFX: ZAAAAA
-  - SFX: DOSA
+  - SFX: PITTER PATTER
+  - SFX: THUD
 - **Words:** 0
 
 **13.2**
@@ -477,7 +469,7 @@ Layout:
 - **Who:** the doors slam shut on the last strip of light.
 - **About:** this panel turns the page.
 - **Lettering:**
-  - SFX (huge): BAAAAN!!
+  - SFX (huge): SLAM!!
 - **Words:** 0
 
 **Page total: 1 word.**
@@ -492,7 +484,7 @@ Layout:
 - **Set:** the castle at night, in rain, its windows lit gold. **Framing:** extreme wide.
 - **Who:** Kaito, small, at the doors.
 - **Lettering:**
-  - SFX: ZAAAAA
+  - SFX: PITTER PATTER
 - **Words:** 0
 
 **14.2**
@@ -531,14 +523,12 @@ Layout:
 - **Framing:** MS.
 - **Who:** Kaito, a hand on his belly, wincing.
 - **Lettering:**
-  - SFX: GURURURU
+  - SFX: GRRRUMBLE
 - **Words:** 0
 
-**15.4** · WORDLESS (SFX)
+**15.4** · WORDLESS (silent)
 - **Set:** an alley under the castle wall, with a junk heap on the right. **Framing:** wide.
 - **Who:** Kaito slumped on a crate.
-- **Lettering:**
-  - SFX: ZAAAA
 - **Words:** 0
 
 **15.5** · WORDLESS (SFX)
@@ -546,7 +536,7 @@ Layout:
 - **Who:** a door opens above the heap and light spills down. Kaito looks up.
 - **About:** this panel turns the page.
 - **Lettering:**
-  - SFX: GIIII
+  - SFX (at the top, where the light comes from): CREAK
 - **Words:** 0
 
 **Page total: 3 words.**
@@ -561,21 +551,21 @@ Layout:
 - **Set:** the alley. **Framing:** wide.
 - **Who:** a servant tips a crate of broken weapons onto the heap. Kaito, below, covers his head.
 - **Lettering:**
-  - SFX: GASHAAAN
+  - SFX (by the heap): CRASH
 - **Words:** 0
 
 **16.2** · WORDLESS (SFX)
 - **Framing:** insert.
 - **Who:** a broken, rusted sword lies at his shoes.
 - **Lettering:**
-  - SFX: KARAN
+  - SFX: CLATTER
 - **Words:** 0
 
 **16.3** · WORDLESS (SFX)
 - **Set:** the alley. **Framing:** MS.
 - **Who:** the door above shuts. Kaito, on one knee, picks up the hilt.
 - **Lettering:**
-  - SFX: BATAN
+  - SFX (small, top right, toward the door): SLAM
 - **Words:** 0
 
 **16.4** · WORDLESS (silent)
@@ -608,7 +598,7 @@ Layout:
 - **About:** this panel turns the page.
 - **Lettering:**
   - SYSTEM (status): Broken sword (junk) / [Repair]? YES / NO
-  - SFX: PIRON
+  - SFX: DING
 - **Words:** 6
 
 **Page total: 6 words.**
@@ -623,7 +613,7 @@ Layout:
 - **Who:** his fingertip presses YES.
 - **Lettering:**
   - SYSTEM (status): YES
-  - SFX: PI
+  - SFX: TAP
 - **Words:** 1
 
 **19.1** · WORDLESS (silent)
@@ -636,7 +626,7 @@ Layout:
 - **Who:** Kaito, on one knee with his arms up, at the heart of a pillar of light. The two halves fly together, the rust flakes off in sparks, and the blade runs whole and long.
 - **About:** [Repair].
 - **Lettering:**
-  - SFX (giant): KYUIIIIIN
+  - SFX (huge): VWOOOOM
 - **Words:** 0
 
 **Spread total: 1 word.**
@@ -647,11 +637,9 @@ Layout:
 - Row 2 (24%): 20.2, full width.
 - Row 3 (30%): 20.3 (50%) | 20.4 (50%).
 
-**20.1** · WORDLESS (SFX)
+**20.1** · WORDLESS (silent)
 - **Set:** the alley. **Framing:** MS.
 - **Who:** Kaito holds up the sword, whole and gleaming, with runes and a glowing pommel stone.
-- **Lettering:**
-  - SFX: SHUUUU
 - **Words:** 0
 
 **20.2**
@@ -682,14 +670,14 @@ Layout:
 - **Framing:** MS.
 - **Who:** Kaito taps the helmet lightly with the edge.
 - **Lettering:**
-  - SFX (small): chin
+  - SFX (small): tink
 - **Words:** 0
 
 **21.2** · WORDLESS (SFX) · the page's biggest panel
 - **Framing:** MS.
 - **Who:** the helmet and the crate fall apart in clean halves.
 - **Lettering:**
-  - SFX (huge): SUPAAAN
+  - SFX (huge): SHING!!
 - **Words:** 0
 
 **21.3** · WORDLESS (silent)
@@ -703,7 +691,6 @@ Layout:
 - **About:** this panel turns the page.
 - **Lettering:**
   - KAITO: ...Status, open.
-  - SFX: PIRON
 - **Words:** 2
 
 **Page total: 2 words.**
@@ -719,6 +706,7 @@ Layout:
 - **Who:** his fingertip taps [Repair] in his window.
 - **Lettering:**
   - SYSTEM (status): [Repair] / Rank: F
+  - SFX: DING
 - **Words:** 3
 
 **22.2** · the page's biggest panel
@@ -772,7 +760,7 @@ Layout:
 
 ## Totals
 
-24 pages, 79 panels, 45 wordless (18 of them with no lettering at all), about 149 words.
+24 pages, 79 panels, 44 wordless (22 of them with no lettering at all), about 158 words.
 
 ## 1. Tropes the reader is assumed to know
 

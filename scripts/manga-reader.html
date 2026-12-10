@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Isekai Manga Reader</title>
-<meta name="claude:search" content="A manga reader for printed black-and-white manga, among them the one-shot Look Both Ways, and comedy isekai series __TITLES__. Pick a series and chapter, then scroll the panels top to bottom like a webtoon on a phone; or open a printed book and read it a page at a time on a phone, or in two-page spreads left to right on a wide screen. Speech balloons, sound words and screentone.">
+<meta name="claude:search" content="A manga reader for printed black-and-white manga, among them the one-shot Look Both Ways, and comedy isekai series __TITLES__. Pick a series and chapter, then scroll the panels top to bottom like a webtoon on a phone; or open a printed book and read it a page at a time on a phone, or in two-page spreads left to right on a wide screen. Speech balloons, sound words and screentone. Readers can pin a comment to any spot on a page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
@@ -38,6 +38,8 @@ h2{font-size:clamp(30px,4.5vw,40px)}
 @media(min-width:900px){.bar{position:sticky;top:0;z-index:2}}
 .bar a{text-decoration:none;color:var(--dim);font-weight:600;min-height:44px;display:flex;align-items:center}
 .bar a:hover,.bar a:focus-visible{color:var(--ink)}
+.cmt{display:none;margin-left:auto}.can-comment .cmt{display:inline-flex}.picking .cmt{outline:2px solid var(--ink)}
+.picking .spread img,.commenting .spread img{cursor:crosshair}
 .bar .where{margin-left:auto;color:var(--dim);font-size:14px;text-align:right}
 .reader{max-width:540px;margin:0 auto;padding:24px 12px 40px}
 .head{text-align:center;padding:12px 0 24px}
@@ -180,16 +182,16 @@ const book = (b, mode, page) => {
   const other = mode === "name" ? (b.pages.length ? `<a href="#read/${esc(b.id)}/${first + 1}">Finished pages</a>` : "") : (b.name.length ? `<a href="#name/${esc(b.id)}/${first + 1}">The name</a>` : "");
   document.title = `${b.title}, page ${shown.join("–")}`;
   const label = spreadAt ? `Pages ${shown.join("–")}, one picture across both` : `Pages ${shown.join(" and ")}`;
-  let view = unit.map((x) => (x === null ? '<div class="blank" aria-hidden="true"></div>' : `<img src="${esc(pages[x])}" alt="Page ${x + 1}" decoding="async">`)).join("");
+  let view = unit.map((x) => (x === null ? '<div class="blank" aria-hidden="true"></div>' : `<img src="${esc(pages[x])}" alt="Page ${x + 1}" decoding="async" data-at="${esc(b.id)}/${mode}/p${x + 1}">`)).join("");
   let kind = unit.length === 2 ? " two" : "";
   if (spreadAt) {
-    const img = `<img src="${esc(spreadAt)}" alt="Pages ${shown.join(" and ")}: a double-page spread" decoding="async">`;
+    const img = `<img src="${esc(spreadAt)}" alt="Pages ${shown.join(" and ")}: a double-page spread" decoding="async" data-at="${esc(b.id)}/${mode}/s${shown.join("-")}">`;
     view = panned ? `<div class="pan-in">${img}<span class="snap"></span><span class="snap r"></span></div>` : img;
     kind = panned ? " pan" : " whole";
   }
   const at = (n) => (shown.length > 1 && n === undefined ? `Pages ${shown.join("–")}` : `Page ${n ?? shown[0]}`);
   app.innerHTML = `
-    <nav class="bar"><a href="#">← Library</a>${other}<span class="where">${esc(b.title)}${mode === "name" ? " · name" : ""}</span></nav>
+    <nav class="bar"><a href="#">← Library</a>${other}<button type="button" class="btn cmt" id="cmt">Comment</button><span class="where">${esc(b.title)}${mode === "name" ? " · name" : ""}</span></nav>
     <div class="viewer">
       <div class="spread${kind}" role="group" aria-label="${label}">${view}</div>
       <div class="pager">
@@ -212,9 +214,22 @@ const book = (b, mode, page) => {
       const n = shown[onRight() ? 1 : 0];
       app.querySelector(".at").textContent = `${at(n)} of ${pages.length}`;
       history.replaceState(null, "", `#${mode}/${b.id}/${n}`);
+      place();
     }, { passive: true });
   }
+  document.getElementById("cmt").addEventListener("click", () => {
+    CM.pick = !CM.pick;
+    document.body.classList.toggle("picking", CM.pick);
+    app.querySelector(".hint").textContent = CM.pick ? "Tap the spot on the page you want to comment on." : "";
+  });
   spread.addEventListener("click", (e) => {
+    const img = e.target.closest && e.target.closest("img[data-at]");
+    if ((CM.pick || CM.on) && img && CM.ca) {
+      CM.pick = false;
+      document.body.classList.remove("picking");
+      compose(img, e);
+      return;
+    }
     const r = spread.getBoundingClientRect();
     if (e.clientX > r.left + r.width / 2) {
       turn.next();
@@ -284,6 +299,81 @@ const chapter = (s, i) => {
     </div>`;
 };
 
+// Comments: a pin is named "<book>/<mode>/p<page>@<x>,<y>" (or s<a>-<b> for a spread), x and y
+// as fractions of the page picture, so it stays on its spot across re-renders and republishes.
+const CM = { ca: null, on: false, pick: false, threads: [] };
+const AT_RE = /^([a-z0-9-]+)\/(read|name)\/(p\d+|s\d+-\d+)@([\d.]+),([\d.]+)$/;
+const where = (at) => {
+  const m = /^([a-z0-9-]+)\/(read|name)\/([ps])([\d-]+)$/.exec(at);
+  const b = m && BOOKS.find((x) => x.id === m[1]);
+  return m ? `${b ? b.title : m[1]}${m[2] === "name" ? " (rough)" : ""}, ${m[3] === "s" ? "pages" : "page"} ${m[4]}` : at;
+};
+const compose = (img, e) => {
+  const r = img.getBoundingClientRect();
+  const fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  const fy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  const anchor = `${img.dataset.at}@${fx.toFixed(3)},${fy.toFixed(3)}`;
+  const detail = `${Math.round(fx * 100)}% across and ${Math.round(fy * 100)}% down the ${img.dataset.at.includes("/s") ? "two-page spread" : "page"}`;
+  CM.ca.compose(anchor, { x: e.pageX, y: e.pageY }, { label: where(img.dataset.at), detail }).catch(() => {});
+};
+const place = () => {
+  if (!CM.ca) {
+    return;
+  }
+  const map = {};
+  for (const t of CM.threads) {
+    const m = AT_RE.exec(t.anchor);
+    const img = m && [...app.querySelectorAll("img[data-at]")].find((i) => i.dataset.at === `${m[1]}/${m[2]}/${m[3]}`);
+    if (img) {
+      const r = img.getBoundingClientRect();
+      map[t.id] = { x: r.left + window.scrollX + Number(m[4]) * r.width, y: r.top + window.scrollY + Number(m[5]) * r.height };
+    } else {
+      map[t.id] = null;
+    }
+  }
+  CM.ca.placed(map);
+};
+const reveal = (id) => {
+  const t = CM.threads.find((x) => x.id === id);
+  const m = t && AT_RE.exec(t.anchor);
+  if (m) {
+    const n = Number(/\d+/.exec(m[3])[0]);
+    const to = `#${m[2]}/${m[1]}/${n}`;
+    if (location.hash === to) {
+      place();
+    } else {
+      location.hash = to;
+    }
+  }
+};
+(async () => {
+  try {
+    const cm = window.claude && (await window.claude.use("comments"));
+    if (!cm) {
+      return;
+    }
+    CM.ca = await cm.customAnchors({
+      mode: (on) => {
+        CM.on = on;
+        document.body.classList.toggle("commenting", on);
+        if (!on) {
+          CM.threads = [];
+        }
+        place();
+      },
+      threads: (list) => {
+        CM.threads = list;
+        place();
+      },
+      reveal,
+    });
+    document.body.classList.add("can-comment");
+  } catch {
+    // no comments in this view: the reader works the same without them
+  }
+})();
+window.addEventListener("resize", place);
+
 const route = () => {
   turn = null;
   const p = /^#(read|name)\/([a-z0-9-]+)\/(\d+)$/.exec(location.hash);
@@ -291,6 +381,10 @@ const route = () => {
   if (b && (p[1] === "name" ? b.name : b.pages).length) {
     book(b, p[1], Number(p[3]));
     window.scrollTo(0, 0);
+    for (const img of app.querySelectorAll("img[data-at]")) {
+      img.addEventListener("load", place, { once: true });
+    }
+    place();
     return;
   }
   const m = /^#([a-z0-9-]+)-(\d+)$/.exec(location.hash);

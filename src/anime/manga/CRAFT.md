@@ -44,6 +44,7 @@ Use the fewest words that carry the most story, subtext and feeling, and let the
 15. **Use silence for pacing.** Replace explanation with a reaction shot, a place, or a beat with no words. At least a fifth of a chapter's panels carry no words at all; sound effects don't count as words.
 16. **Subtext over statement.** Characters talk around what they feel, and their face and body say the true thing. "It's not like I'm grateful!" beside a blush says more than "Thank you."
 17. **Split across panels.** An explanation that needs more than one balloon is broken over several panels, a beat each, never piled into one frame.
+18. **Sound effects in English.** Every sound effect is an English word for a real sound the reader can name at once, placed at its source. Never romanized Japanese. Cut one the picture makes plain.
 
 **This rule and the ledger work together.** When the ledger finds a gap, close it with a picture first: a reaction, an insert of an object, an establishing shot. Use words only where no picture can do it. A gap closed with a caption that explains is a second defect.
 
