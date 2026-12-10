@@ -62,3 +62,30 @@ Five consultants were asked; two reported. The adaptation supervisor, character 
 - Move the last line to face the castle (a source change, also for the manga's page 24)?
 - Take the plan changes for chapters 2–8 (items 6 to 11)?
 - Change gate 5 as in item 15?
+
+## Round 2: 10 December 2026, "Is the engine what limits us?"
+
+Asked after the arm fix. Simulated consultation (in the manner of the Slime team; not the company's own words).
+
+### Agreed by both who reported
+1. The engine limits the picture, but it is not what holds episode 1 back most. The adaptation supervisor puts it at about 40% engine and 60% adaptation.
+2. The script asks the engine for what it does worst. 61 of 74 shots are medium or wide shots of whole figures, and 24 shots are 0.8 s or shorter, too short for a gesture to read: the king's pound is on screen for 0.7 s.
+3. Stop hand-coding gestures. Each new one buys less, and the arm session fixed broken drawing rather than acting.
+4. Move toward limited animation, the way TV anime spend a budget: dialogue on held close-ups and inserts, camera moves, impact frames, sound words on screen, and real movement saved for a few beats.
+5. Not now: rigged VRM models with recorded movement. A large build that fixes neither camera angles nor timing. Decide later, and only for the shots that still fail.
+6. Keep the scripts, the gates, the voices, the mix, the windows and effects, and the manga engine.
+
+### Franchise producer
+- Restage episode 1 as limited animation in the engine as it is, with no new gesture code. Every dialogue shot becomes a held CU, MCU or insert. Whole figures appear in at most ten shots, each with one big pose. Tighten toward 90 s with the takes already recorded (the voiced cut runs 112 s against a storyboard timed at 89.6 s).
+- Get two quotes for a hand-animated [Repair] moment of 3 to 4 s. A human animator is the only option that raises the ceiling.
+- AI image-to-video: at most a shot of a place, never of a person.
+
+### Adaptation supervisor
+- Teach the page renderer to output each panel at 9:16, in layers (set, figures, effects, balloons, sound words), and cut a motion-manga of chapter 1 from them. Balloons come on in reading order and are held long enough to read.
+- Keep the 3D engine for five action beats: the collar grab, the guards dragging him, the shove, the servant dropping the sword, and the cut through the helmet.
+- Before any work on recorded movement, add three things to the engine: camera height and angle on figure shots, close-ups of hands, and sitting and kneeling. (Page 1 looks up at the truck, page 6 down on the circle; the screen can't do either.)
+- Show both cuts to three cold readers and five simulated viewers, and pick by their rankings.
+
+### Open decisions for the producer
+- Which cut to make: the restage in the current engine, the motion-manga from the pages, or both, then let the viewers choose?
+- Get quotes for a hand-animated [Repair] moment?
