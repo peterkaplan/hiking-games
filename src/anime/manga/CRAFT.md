@@ -32,3 +32,30 @@ These rules come from two published pages the producer gave as the standard. Bot
 8. **Feeling lives in big faces.** Turning points get close-ups: shadowed eyes for dread, white eyes for shock, sweat for strain. The biggest panel on a page is its most important beat.
 9. **Few words per panel, one idea per panel.** A page can carry 90 words if every caption sits beside the picture it explains. It can't carry 20 words that explain nothing in the picture.
 10. **The test is a glance.** Look at each page once at phone size and say who, where and what. If you can't, the page is broken, whatever a careful reader could work out.
+11. **If it isn't on the page, it doesn't exist.** The reader has only the pages, so the plot, the proposal, the script and the notes count for nothing. A reason that was cut is gone, so cut every line that leans on it too, or move the reason somewhere else. Whoever wrote the book or read its plot can't check whether it makes sense: they fill the gaps without noticing.
+
+## The reader ledger pass
+
+Run this pass on every book, and again after every cut or rewrite, before the producer sees it. It is not the editor's job and not the writer's. The checker opens only the rendered page images, in order, and no other file about the story.
+
+**What the reader brings: genre tropes and manga grammar, nothing else.** Name each trope the moment you lean on it. For example:
+- A truck hitting someone sends them to another world.
+- A goddess greets the arrivals.
+- They are reborn as a hero or "Chosen One".
+- A boss can fire you.
+- Boxes are narration, ovals are speech, and bold free lettering is thought.
+- White eyes mean shock, and sweat means strain.
+- Black gutters and a darker tone mean the past.
+
+Anything that is not a named trope has to be drawn or lettered.
+
+**Walk the book panel by panel and keep four lists**, citing page.panel for every entry:
+- **KNOWS:** each new fact, stated as literally as the panel shows it. "A man in a cap sits at a truck's wheel; the box says he is Hamada and drives the isekai truck (2.1)." Never "he feels guilty" unless a panel shows or says it.
+- **ASKS:** each question a panel raises, such as "why does he never look at their faces? (3.2)". It stays open until a later panel answers it, and then you mark the panel that did.
+- **GUESSED:** anything you had to infer that is neither shown nor a named trope. Each one is a defect.
+- **CONTRADICTS:** each place where a picture says one thing and the words say another. Each one is a defect.
+
+**Pass condition:**
+- GUESSED and CONTRADICTS are both empty.
+- Every ASKS is answered by the last page, except the ones the writer marks as left open on purpose.
+- At each turning point, the KNOWS list holds every fact the turn needs. The writer lists those facts before the pass, so the ledger can be checked against them.
