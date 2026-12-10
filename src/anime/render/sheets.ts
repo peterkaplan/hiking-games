@@ -611,6 +611,9 @@ SHEETS.goddess = {
   },
 };
 
+/** An old man's eyes: the duke's, opened less, under a heavier lid. */
+export const ELDER_EYES = { near: openEye(TRACED.duke.near, 1.3), far: openEye(TRACED.duke.far, 1.3) };
+
 /**
  * The head each named character is drawn with, by the look's name in
  * looks.ts: the leads have heads of their own. (A look that names one of

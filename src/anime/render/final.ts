@@ -21,6 +21,7 @@ import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleL
 import { bodyMode } from "./body-mode";
 import { modelled } from "./body3d/index";
 import { drawCharacter } from "./character";
+import { drawsBackOfHead } from "./head";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
 import { turningHeads } from "./turnhead";
@@ -851,7 +852,7 @@ export const drawCast = (
         armsOnly,
       });
     }
-    if ((past || place.away) && !place.subject.flags.includes("look-back") && !turningHeads()) {
+    if ((past || place.away) && !place.subject.flags.includes("look-back") && !turningHeads() && !drawsBackOfHead(lookFor(episode, place.subject.id))) {
       // seen from behind: where the face would be there is hair, with the light caught across the crown
       const look = lookFor(episode, place.subject.id);
       const toCentre = place.x < W / 2 ? 1 : -1;
