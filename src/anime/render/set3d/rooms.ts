@@ -1,5 +1,7 @@
 import { TAU } from "../../engine/util";
-import { captureItem, lens, light3, type SetCtx, setMat, type ToneName, type V3 } from "../town";
+import { lens, light3, type SetCtx, setMat, type V3 } from "../town";
+import { box, column, flatDisc, poly, type Room, rod } from "./room-kit";
+import { MORE_ROOMS } from "./rooms-more";
 
 /**
  * The 3D versions of the sets backgrounds.ts paints in screen space (the
@@ -11,49 +13,6 @@ import { captureItem, lens, light3, type SetCtx, setMat, type ToneName, type V3 
  *
  * Material scopes name what each piece is made of; port-sets.ts paints them.
  */
-
-type Room = (fx: string[], p: number) => void;
-
-// ---------------------------------------------------------------- pieces
-
-const poly = (pts: V3[], tone: ToneName = "mid", mat?: string) => {
-  captureItem({ k: "poly", pts, tone, fill: "", mat });
-};
-
-const box = (x: [number, number], y: [number, number], z: [number, number], tone: ToneName = "mid", mat?: string) => {
-  captureItem({ k: "box", x, y, z, tones: { front: tone, top: tone, side: tone, bottom: tone }, mat });
-};
-
-const rod = (a: V3, b: V3, px = 2, mat?: string) => {
-  captureItem({ k: "line", a, b, px, tone: "ink", mat });
-};
-
-const column = (x: number, z: number, rad: number, h: number, mat: string) => {
-  captureItem({ k: "drum", x, z, rad, y0: 0.4, y1: h - 0.5, tone: "light", top: "light", hoops: [], bulge: 0, mat });
-  box([x - rad * 1.35, x + rad * 1.35], [0, 0.4], [z - rad * 1.35, z + rad * 1.35], "light", `${mat}.base`);
-  box([x - rad * 1.45, x + rad * 1.45], [h - 0.5, h], [z - rad * 1.45, z + rad * 1.45], "light", `${mat}.base`);
-};
-
-/** A flat ring in the plane y, round (x, z), as quads. */
-const ring = (x: number, y: number, z: number, r0: number, r1: number, mat: string, n = 64) => {
-  for (let i = 0; i < n; i += 1) {
-    const a0 = (i / n) * TAU;
-    const a1 = ((i + 1) / n) * TAU;
-    poly(
-      [
-        [x + Math.cos(a0) * r0, y, z + Math.sin(a0) * r0],
-        [x + Math.cos(a1) * r0, y, z + Math.sin(a1) * r0],
-        [x + Math.cos(a1) * r1, y, z + Math.sin(a1) * r1],
-        [x + Math.cos(a0) * r1, y, z + Math.sin(a0) * r1],
-      ],
-      "light",
-      mat
-    );
-  }
-};
-
-/** A disc lying in the plane y. */
-const flatDisc = (x: number, y: number, z: number, r: number, n = 48): V3[] => Array.from({ length: n }, (_, i): V3 => [x + Math.cos((i / n) * TAU) * r, y, z + Math.sin((i / n) * TAU) * r]);
 
 // ---------------------------------------------------------------- the god's white space
 
@@ -347,6 +306,7 @@ const doors: Room = (fx) => {
 const ROOMS: Record<string, Room> = {
   white,
   doors,
+  ...MORE_ROOMS,
 };
 
 export const isRoom = (location: string) => location in ROOMS;

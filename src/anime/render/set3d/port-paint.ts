@@ -47,7 +47,8 @@ export type Pattern =
   | "carpet"
   | "shutter"
   | "glow"
-  | "board";
+  | "board"
+  | "checker";
 
 const PATTERN: Record<Pattern, number> = {
   plain: 0,
@@ -78,6 +79,7 @@ const PATTERN: Record<Pattern, number> = {
   shutter: 25,
   glow: 26,
   board: 27,
+  checker: 28,
 };
 
 /** A painted material: what it is, its own colour, and how it takes the light. */
@@ -447,6 +449,18 @@ void main() {
     float rib = fract(p.y / 0.1);
     alb *= 0.86 + 0.18 * smoothstep(0.0, 0.5, rib) * smoothstep(1.0, 0.6, rib);
     shine = max(shine, 0.25);
+  } else if (uPattern == ${PATTERN.checker}) {
+    // polished slabs, alternately the first colour and the second, a fine joint between, a vein or two
+    vec2 cell = floor(p);
+    vec2 f = fract(p);
+    float odd = mod(cell.x + cell.y, 2.0);
+    alb = mix(uAlbedo, uAlbedo2, odd);
+    alb *= 0.96 + 0.08 * hash12(cell + 3.1);
+    float vein = smoothstep(0.9, 1.0, abs(sin((p.y * 0.9 + fbm(p * 1.7) * 3.0) * 3.1416)));
+    alb *= 1.0 - vein * 0.05;
+    vec2 e = min(f, 1.0 - f);
+    joint = 1.0 - smoothstep(0.004, 0.012, min(e.x, e.y));
+    alb *= 1.0 - joint * 0.25;
   } else if (uPattern == ${PATTERN.board}) {
     // a painted board: a rim of the second colour
     vec2 f = fract(p);

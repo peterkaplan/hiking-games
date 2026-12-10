@@ -1,4 +1,5 @@
 import type { SetRig } from "./port";
+import { ROOM_RIGS } from "./port-sets-rooms";
 
 /**
  * What each ported set is made of and how it is lit: a material for each of
@@ -369,6 +370,7 @@ const RIGS: Record<string, SetRig> = {
   "town-street": TOWN_STREET,
   white: WHITE,
   doors: DOORS,
+  ...ROOM_RIGS,
 };
 
 export const rigFor = (location: string): SetRig => RIGS[location] ?? GENERIC;
