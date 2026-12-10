@@ -279,7 +279,6 @@ uniform vec4 uRise;
 uniform highp sampler3D tFill;
 uniform vec3 uFillMin;
 uniform vec3 uFillSize;
-uniform int uFillOn;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
@@ -353,8 +352,9 @@ void main() {
     albedo *= vec3(1.0 + (h2 - 0.5) * 0.05, 1.0, 1.0 - (h2 - 0.5) * 0.06);
   }
   // pigment pooled broadly across a big surface: value and warmth drift together
-  vec4 nz = texture(tNoise, fc * 0.035 + vec2(uId * 0.137, uId * 0.071));
-  float broad = nz.x;
+  // (read from the light grid's fourth channel, with the soft lights)
+  vec4 grid = texture(tFill, (vW - uFillMin) / uFillSize);
+  float broad = grid.a;
   float drift = (broad - 0.5) * 2.0 * uResp.w;
   albedo *= vec3(1.0 + drift * 1.25, 1.0 + drift, 1.0 + drift * 0.7);
   // grime low on walls and posts
@@ -427,7 +427,7 @@ void main() {
   float rise = 1.0 - uRise.z * smoothstep(uRise.x, uRise.y, vW.y);
   vec3 amb = uShade * hemi * uAmbK * rise;
   // the soft lights (windows, lamps, candles), gathered ahead into a grid round the room: one read
-  vec3 fill = uFillOn == 1 ? texture(tFill, (vW - uFillMin) / uFillSize).rgb : vec3(0.0);
+  vec3 fill = grid.rgb;
   vec3 key = uSunColor * uSunK * (0.8 + 0.2 * ndl) * lit * through;
   vec3 col = albedo * (amb + fill * rise + key);
   float ndv = max(dot(n, toEye), 0.0);
@@ -1023,7 +1023,6 @@ const SHARED = {
   tFill: { value: null as Texture | null },
   uFillMin: { value: new Vector3() },
   uFillSize: { value: new Vector3(1, 1, 1) },
-  uFillOn: { value: 0 },
   uPass: { value: 0 },
 };
 
@@ -1195,27 +1194,40 @@ const FILL_MAX = 64;
 /** a soft light falls on a surface from every side at once, on average: half the turn toward it */
 const FILL_FACING = 0.65;
 
+/** A smooth 3D value noise from a fixed seed, 0..1, for the drift laid into the grid. */
+const noise3 = (x: number, y: number, z: number) => {
+  const h = (i: number, j: number, k: number) => {
+    const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43_758.545_3;
+    return v - Math.floor(v);
+  };
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const s = (t: number) => t * t * (3 - 2 * t);
+  const fx = s(x - xi);
+  const fy = s(y - yi);
+  const fz = s(z - zi);
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  const plane = (k: number) => lerp(lerp(h(xi, yi, k), h(xi + 1, yi, k), fx), lerp(h(xi, yi + 1, k), h(xi + 1, yi + 1, k), fx), fy);
+  return lerp(plane(zi), plane(zi + 1), fz);
+};
+
 /**
- * The soft lights summed ahead into a grid over the room (a cell about 0.4 m):
- * a surface then reads one texel instead of adding up every lamp. Made again
- * only when the lights change.
+ * The soft lights summed ahead into a grid over the set (the box the key
+ * covers; a cell about 0.4 to 0.6 m): a surface then reads one texel instead
+ * of adding up every lamp. Its fourth channel is the broad drift of the paint
+ * (value and warmth pooling across a big surface), so that costs nothing more.
+ * Made again only when the lights or the box change.
  */
-const fillOf = (points: PointLight[]): Fill | null => {
+const fillOf = (points: PointLight[], centre: [number, number, number], halfSize: number): Fill => {
   const pts = points.slice(0, MAXP);
-  if (pts.length === 0) {
-    return null;
-  }
-  const key = JSON.stringify(pts);
+  const key = JSON.stringify({ pts, centre, halfSize });
   if (fillCache?.key === key) {
     return fillCache;
   }
   const t0 = now();
-  const lo = new Vector3(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
-  const hi = new Vector3(Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY);
-  for (const p of pts) {
-    lo.min(new Vector3(p.pos[0] - p.radius, p.pos[1] - p.radius, p.pos[2] - p.radius));
-    hi.max(new Vector3(p.pos[0] + p.radius, p.pos[1] + p.radius, p.pos[2] + p.radius));
-  }
+  const lo = new Vector3(centre[0] - halfSize, Math.max(centre[1] - halfSize, -2), centre[2] - halfSize);
+  const hi = new Vector3(centre[0] + halfSize, centre[1] + halfSize, centre[2] + halfSize);
   const size = hi.clone().sub(lo);
   const nx = Math.min(FILL_MAX, Math.max(2, Math.ceil(size.x / FILL_CELL)));
   const ny = Math.min(FILL_MAX, Math.max(2, Math.ceil(size.y / FILL_CELL)));
@@ -1240,11 +1252,13 @@ const fillOf = (points: PointLight[]): Fill | null => {
           g += p.color[1] * f * f;
           b += p.color[2] * f * f;
         }
+        // the drift: pools a few metres across, with a smaller ripple in them
+        const drift = noise3(x / 5.5, y / 5.5, z / 5.5) * 0.68 + noise3(x / 2.1 + 7.3, y / 2.1, z / 2.1) * 0.32;
         const o = ((k * ny + j) * nx + i) * 4;
         irr[o] = half(r * FILL_FACING);
         irr[o + 1] = half(g * FILL_FACING);
         irr[o + 2] = half(b * FILL_FACING);
-        irr[o + 3] = half(1);
+        irr[o + 3] = half(Math.min(1, Math.max(0, (drift - 0.5) * 1.6 + 0.5)));
       }
     }
   }
@@ -1274,13 +1288,10 @@ const setLight = (light: Lighting) => {
   SHARED.uAmbK.value = light.ambient ?? 1;
   const rise = light.rise ?? { from: 0, to: 1, amount: 0 };
   SHARED.uRise.value.set(rise.from, rise.to, rise.amount, 0);
-  const fill = fillOf(light.points ?? []);
-  SHARED.tFill.value = fill?.irr ?? null;
-  SHARED.uFillOn.value = fill ? 1 : 0;
-  if (fill) {
-    SHARED.uFillMin.value.copy(fill.min);
-    SHARED.uFillSize.value.copy(fill.size);
-  }
+  const fill = fillOf(light.points ?? [], light.centre, light.half);
+  SHARED.tFill.value = fill.irr;
+  SHARED.uFillMin.value.copy(fill.min);
+  SHARED.uFillSize.value.copy(fill.size);
 };
 
 /** Upload every texture and compile every shader ahead, so the first frame's cost is reported apart. */
