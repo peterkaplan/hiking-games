@@ -1,6 +1,7 @@
 import { BufferAttribute, type BufferGeometry, Matrix4, Vector3 } from "three";
 import { type Body, PITCH_PIVOT, pitched, perspAt, restOf, type Seat, toView, type View } from "../../engine/body";
 import type { Build, Skeleton } from "../../engine/rig";
+import { setScreenKey } from "../cel";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
 import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type HeadProxy, type Part, type PrintOpts, printParts } from "./gl";
@@ -29,10 +30,32 @@ export type FigureLight = { screenKey: readonly [number, number, number]; rim?: 
 
 let figureLight: FigureLight | null = null;
 
-/** Light the next prints by the shot's light; `null` goes back to each figure's own key (ahead of it, above it). */
+/**
+ * Light the next prints by the shot's light; `null` goes back to each figure's own key (ahead of it, above it).
+ * The drawn pieces (cel.ts: hands, a drawn body) take the same key.
+ */
 export const setFigureLight = (light: FigureLight | null) => {
   figureLight = light;
+  setScreenKey(light ? [light.screenKey[0], light.screenKey[1]] : null);
 };
+
+/**
+ * Where each set's key is, seen from the lens, three-quarters in front of the figures as a key is drawn: the windows
+ * of the throne room up to the left, the hall beyond the
+ * doors behind the figures (a backlit set, so its warm light is caught inside the line), the truck's lamps at the
+ * crossing, the alley's lamp up to the right. A set not here keeps each figure's own key.
+ */
+const SET_LIGHT: Record<string, FigureLight> = {
+  "throne-room": { screenKey: [-0.5, 0.6, 0.65] },
+  white: { screenKey: [-0.45, 0.6, 0.65] },
+  "town-street": { screenKey: [-0.5, 0.6, 0.65] },
+  "alley-rain": { screenKey: [0.5, 0.55, 0.65] },
+  doors: { screenKey: [0.45, 0.55, -0.7], rim: { color: "rgba(255,196,124,1)", width: 3 } },
+  crossing: { screenKey: [0.75, 0.3, -0.45], rim: { color: "rgba(255,232,186,1)", width: 3 } },
+};
+
+/** The light the figures stand in on a set (see SET_LIGHT), or null for their own. */
+export const figureLightOf = (location: string): FigureLight | null => SET_LIGHT[location] ?? null;
 
 /** The shot's light, if one is set. */
 export const figureLightNow = () => figureLight;

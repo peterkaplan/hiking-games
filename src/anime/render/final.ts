@@ -19,7 +19,7 @@ import { DOOR_FLOOR, doorGap, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { bodyMode } from "./body-mode";
-import { modelled } from "./body3d/index";
+import { figureLightOf, modelled, setFigureLight } from "./body3d/index";
 import { drawCharacter } from "./character";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
@@ -741,6 +741,8 @@ export const drawCast = (
   const cel = style === "cel";
   // a manga page prints a figure once everything that tints it is on, so it comes out in ink and sheets, never grey
   const late = style === "manga";
+  // everyone in the shot lit from the set's side of the picture (body3d/index.ts); a manga page keeps its own
+  setFigureLight(late ? null : figureLightOf(shot.location));
   const base = ctx.getTransform();
   const pixel = Math.hypot(base.a, base.b);
   // draw the far side first so the lead overlaps
@@ -932,7 +934,8 @@ export const drawCast = (
     if (late && !silhouette) {
       treatFigure(layer, time, moodOf(shot, localT));
     }
-    if (cel && !(silhouette || armsOnly || planes)) {
+    // (a set with its own key lights the figures in their print, body3d/index.ts, rim and all)
+    if (cel && !(silhouette || armsOnly || planes || figureLightOf(shot.location))) {
       const side = place.turn < 0 ? -1 : 1;
       // a thin band whatever the framing: in a close-up it must not grow into a halo
       const reach = Math.min(place.u * 0.05, 5) * pixel;

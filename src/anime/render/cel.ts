@@ -13,6 +13,32 @@ type Ctx2D = CanvasRenderingContext2D;
 /** Unit vector toward the key light: ahead of the figure and above it. */
 export const KEY: P = [0.6, -0.8];
 
+/** The shot's key on the screen (x right, y up), when the shot sets one (body3d/index.ts setFigureLight). */
+let screenKey: readonly [number, number] | null = null;
+
+export const setScreenKey = (key: readonly [number, number] | null) => {
+  screenKey = key;
+};
+
+/**
+ * The key in the drawing's own units: the figure's (KEY), or the shot's carried back through the transform, so a
+ * figure drawn mirrored is still lit from the same side of the picture as everyone else.
+ */
+export const keyIn = (ctx: Ctx2D): P => {
+  if (!screenKey) {
+    return KEY;
+  }
+  const m = ctx.getTransform();
+  const det = m.a * m.d - m.b * m.c || 1;
+  // the screen's y runs down the canvas
+  const sx = screenKey[0];
+  const sy = -screenKey[1];
+  const x = (m.d * sx - m.c * sy) / det;
+  const y = (-m.b * sx + m.a * sy) / det;
+  const l = Math.hypot(x, y) || 1;
+  return [x / l, y / l];
+};
+
 type Rgb = [number, number, number];
 
 const HEX3 = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i;
@@ -126,6 +152,7 @@ export const inkRing = (ctx: Ctx2D, pts: P[], color: string, weight = 1) => {
     return;
   }
   const s = signedArea(pts) > 0 ? 1 : -1;
+  const key = keyIn(ctx);
   let least = 0;
   if (floor > 0) {
     const m = ctx.getTransform();
@@ -143,7 +170,7 @@ export const inkRing = (ctx: Ctx2D, pts: P[], color: string, weight = 1) => {
     const len = Math.hypot(dx, dy) || 1;
     const nx = (s * dy) / len;
     const ny = (-s * dx) / len;
-    const away = Math.min(1, Math.max(0, 0.25 - (nx * KEY[0] + ny * KEY[1])));
+    const away = Math.min(1, Math.max(0, 0.25 - (nx * key[0] + ny * key[1])));
     const w = Math.max(least, LINE * weight * (0.5 + 0.95 * away));
     outer.push([here[0] + nx * w * 0.6, here[1] + ny * w * 0.6]);
     inner.push([here[0] - nx * w * 0.4, here[1] - ny * w * 0.4]);
@@ -181,6 +208,7 @@ export const cel = (ctx: Ctx2D, pts: P[], o: CelOpts) => {
   ctx.fill();
   const band = o.shade ?? 0;
   if (band > 0) {
+    const key = keyIn(ctx);
     ctx.save();
     pathOf(ctx, pts);
     ctx.clip();
@@ -196,7 +224,7 @@ export const cel = (ctx: Ctx2D, pts: P[], o: CelOpts) => {
       bottom = Math.max(bottom, y);
       mid += x / pts.length;
     }
-    const swing = (-KEY[0] * band) / Math.max(bottom - top, band * 4);
+    const swing = (-key[0] * band) / Math.max(bottom - top, band * 4);
     const cos = Math.cos(swing);
     const sin = Math.sin(swing);
     ctx.beginPath();
@@ -206,7 +234,7 @@ export const cel = (ctx: Ctx2D, pts: P[], o: CelOpts) => {
       pts.map(([x, y]): P => {
         const dx = x - mid;
         const dy = y - top;
-        return [mid + dx * cos - dy * sin + KEY[0] * band * 0.3, top + dx * sin + dy * cos + KEY[1] * band * 0.6];
+        return [mid + dx * cos - dy * sin + key[0] * band * 0.3, top + dx * sin + dy * cos + key[1] * band * 0.6];
       })
     );
     ctx.closePath();
