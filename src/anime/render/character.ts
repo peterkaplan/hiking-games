@@ -357,7 +357,7 @@ const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
     ctx.closePath();
     ink(ctx, look.eye, look.trim, 0.012);
   }
-  if (look.extras.includes("fur")) {
+  if (look.extras.includes("fur") && !(bodyMode() === "3d" && modelled(look) && look.extras.includes("kit:king"))) {
     drawFur(ctx, sk);
   }
 };
@@ -467,10 +467,12 @@ export const drawCharacter = (
   if (look.extras.includes("glow")) {
     drawGlow(ctx, sk, state.time, state.seed);
   }
-  if (look.extras.includes("fur")) {
+  // a look in a modelled kit wears its cape, plate, belt and fur in the model (body3d/costume.ts), not drawn over it
+  const kitted = solid && (modelled(look) || sk.body !== undefined) && look.extras.some((e) => e.startsWith("kit:"));
+  const ex = kitted ? look.extras.filter((e) => !["fur", "cape", "bigcape", "cloak", "capelet", "plate", "hammer"].includes(e)) : look.extras;
+  if (ex.includes("fur")) {
     drawCape(ctx, sk, sway);
   }
-  const ex = look.extras;
   if (ex.includes("tail")) {
     drawTailOf(ctx, sk, look, state.time);
   }

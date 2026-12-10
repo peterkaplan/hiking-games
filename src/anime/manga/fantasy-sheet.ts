@@ -134,4 +134,14 @@ NARR: goblin
 --- 25%
 > white | WS dm1(angry, idle, front) + dm2(angry, idle, right) + dm3(angry, idle, left) + dm4(angry, idle, front) | |
 NARR: demon
+
+=== PAGE
+--- 50%
+> white | WS kai(neutral, raise, front) + kad(neutral, raise, right, three-quarter) + tak(smirk, raise, front) | | 34%
+> white | WS kng(neutral, raise, right, three-quarter) + elo(neutral, raise, front) + mim(happy, raise, right, three-quarter) | | 33%
+> white | WS len(neutral, raise, front) + lil(neutral, raise, right, three-quarter) + sar(neutral, raise, front) | | 33%
+--- 50%
+> white | WS tak(smirk, idle, left, back) + len(neutral, idle, left, back) + kng(neutral, idle, left, back) | | 50%
+NARR: striding
+> white | WS lil(neutral, idle, left, back) + kad(neutral, idle, left, back) + elo(neutral, idle, left, back) | | 50%
 `;

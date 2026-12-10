@@ -6,7 +6,8 @@ import { styleNow } from "../style";
 import { type Card, cardGeometry, geometryOf, type Part, printParts } from "./gl";
 import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
 import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3, yawed } from "./math";
-import { clothPaint, type Garments, garmentsFor, ID, MODELLED } from "./outfit";
+import { garmentsFor } from "./costume";
+import { clothPaint, type Garments, ID, MODELLED } from "./outfit";
 import { type Mesh, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
 import { type Pose3, poseOf } from "./pose";
 

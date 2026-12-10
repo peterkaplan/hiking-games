@@ -56,6 +56,45 @@ export const ID = {
   wheel: 35,
   hub: 36,
   seat: 37,
+  // costumes (costume.ts): armour, capes, belts, boots
+  breastplate: 38,
+  backplate: 39,
+  fauld: 40,
+  fauld2: 41,
+  tasset: 42,
+  tasset2: 43,
+  pauldronL: 44,
+  pauldronR: 45,
+  pauldron2L: 46,
+  pauldron2R: 47,
+  gauntletL: 48,
+  gauntletR: 49,
+  greaveL: 50,
+  greaveR: 51,
+  kneeL: 52,
+  kneeR: 53,
+  gorget: 54,
+  cape: 55,
+  capeLining: 56,
+  capeCollar: 57,
+  clasp: 58,
+  ermine: 59,
+  belt: 60,
+  buckle: 61,
+  pouch: 62,
+  hammerHead: 63,
+  hammerHaft: 64,
+  tunic: 65,
+  bootL: 66,
+  bootR: 67,
+  vest: 68,
+  bracerL: 69,
+  bracerR: 70,
+  jacket: 71,
+  sash: 72,
+  bodice: 73,
+  trim: 74,
+  breastplate2: 75,
 } as const;
 
 /**
@@ -77,15 +116,15 @@ export const GROUPS: Record<number, number> = {
 export const clothPaint = (fill: string, id: number): Paint => ({ fill, shade: shadeOf(fill), ink: inkOf(fill), id });
 export const skinPaint = (look: Look, id: number): Paint => ({ fill: look.skin, shade: look.skinShade, ink: look.skinLine, id });
 /** The neck is flat colour, unlit: its only shadow is the chin's, a shape in its own tone on the same piece. */
-const neckOf = (look: Look) => ({
+export const neckOf = (look: Look) => ({
   skin: { fill: look.skin, shade: look.skin, ink: look.skinLine, id: ID.neck },
   shadow: { fill: look.skinShade, shade: look.skinShade, ink: look.skinLine, id: ID.neck },
 });
 
-type Pair = [Paint, Paint];
+export type Pair = [Paint, Paint];
 
 /** The drawn body's fold colour for a cloth: deeper on dark cloth, the ink on pale. */
-const creaseOf = (fill: string) => (lum(fill) < 0.36 ? mixColor(fill, "#000010", 0.45) : inkOf(fill));
+export const creaseOf = (fill: string) => (lum(fill) < 0.36 ? mixColor(fill, "#000010", 0.45) : inkOf(fill));
 
 export type Skirt = {
   mesh: Mesh;
@@ -117,6 +156,10 @@ export type Garments = {
     shirtCuff: Pair | null;
     /** the colour of the folds drawn at the elbow and the armpit */
     crease: string;
+    /** a pauldron over the shoulder: lames stacked like scales, following the upper arm */
+    pauldron?: Pauldron;
+    /** a gauntlet's cuff or a bracer over the forearm: a hard shell flaring toward the elbow */
+    bracer?: Bracer;
   };
   leg: {
     skin: Pair;
@@ -127,11 +170,17 @@ export type Garments = {
     shoe: Pair;
     /** the hem above the legs (rig y) and the shadow it lays on them */
     hem: { y: number; shadow: string } | null;
+    /** a boot or a greave over the shin, with a knee cop if it is plate */
+    boot?: Boot;
   };
 };
 
+export type Pauldron = { pair: Pair; lame: Pair; size: number; lames: number; flare: number; trim: Pair | null; fin: boolean };
+export type Bracer = { pair: Pair; length: number; flare: number };
+export type Boot = { pair: Pair; top: number; flare: number; knee: Pair | null };
+
 /** Piecewise straight through [height, value] pairs. */
-const through = (pts: [number, number][]) => (y: number) => {
+export const through = (pts: [number, number][]) => (y: number) => {
   const first = pts[0] ?? [0, 0];
   if (y <= first[0]) {
     return first[1];
@@ -147,10 +196,10 @@ const through = (pts: [number, number][]) => (y: number) => {
 };
 
 /** Shoes: dark, but a tone and not solid black, so a sole turned up in a kneel reads as a shoe. */
-const SHOE = "#5a5664";
+export const SHOE = "#5a5664";
 
 /** Push a point straight out from a section's middle line. */
-const outward = (p: V3, cz: number, by: number): V3 => {
+export const outward = (p: V3, cz: number, by: number): V3 => {
   const d = norm([p[0], 0, p[2] - cz]);
   return [p[0] + d[0] * by, p[1], p[2] + d[2] * by];
 };
@@ -160,7 +209,7 @@ const outward = (p: V3, cz: number, by: number): V3 => {
  * is its mirror), rows from `y0` to `y1`. `roll` lifts the inner edge, the
  * way a lapel stands off the coat along its fold.
  */
-const strip = (
+export const strip = (
   m: Mesh,
   surface: (y: number) => Section,
   y0: number,
@@ -189,7 +238,7 @@ const strip = (
   }
 };
 
-type SkirtCut = {
+export type SkirtCut = {
   top: number;
   hem: number;
   hemRx: number;
@@ -203,7 +252,7 @@ type SkirtCut = {
 };
 
 /** The skirt's section at a height: round the hips from the waist, then flaring straight to the hem. */
-const skirtSection = (st: Section[], b: Build, cut: SkirtCut) => {
+export const skirtSection = (st: Section[], b: Build, cut: SkirtCut) => {
   const seat = b.hipY + 0.15;
   const more = cut.ease ?? 0;
   const hip = eased(sectionAt(st, seat), 0.14 + more);
@@ -224,7 +273,7 @@ const skirtSection = (st: Section[], b: Build, cut: SkirtCut) => {
   };
 };
 
-const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint): Skirt => {
+export const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint): Skirt => {
   const m = newMesh();
   const under: Paint = { ...paint, fill: paint.shade, shade: shadeOf(paint.shade), id: ID.skirtFold };
   const sec = skirtSection(st, b, cut);
@@ -268,7 +317,7 @@ const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint): Skirt
 };
 
 /** A small badge or flap following the surface under it. */
-const badge = (m: Mesh, surface: (y: number) => Section, off: number, y0: number, y1: number, x: (y: number) => [number, number], paint: Paint) => {
+export const badge = (m: Mesh, surface: (y: number) => Section, off: number, y0: number, y1: number, x: (y: number) => [number, number], paint: Paint) => {
   const rows = heights(y0, y1, 0.04).map((y) => {
     const s = eased(surface(y), off);
     const [a, c] = x(y);
@@ -278,7 +327,7 @@ const badge = (m: Mesh, surface: (y: number) => Section, off: number, y0: number
 };
 
 /** A round button sitting on the surface. */
-const stud = (m: Mesh, surface: (y: number) => Section, off: number, x: number, y: number, r: number, paint: Paint) => {
+export const stud = (m: Mesh, surface: (y: number) => Section, off: number, x: number, y: number, r: number, paint: Paint) => {
   const s = eased(surface(y), off);
   const p = onSection(s, phiAt(s, x));
   ellipsoid(m, p, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [r, r, r * 0.45], paint, 6);
@@ -286,7 +335,7 @@ const stud = (m: Mesh, surface: (y: number) => Section, off: number, x: number, 
 
 // ---------------------------------------------------------------- the academy uniform
 
-const school = (look: Look, b: Build, st: Section[], suit = false): Garments => {
+export const school = (look: Look, b: Build, st: Section[], suit = false): Garments => {
   const male = look.male;
   const m = newMesh();
   const sy = b.shoulderY;
@@ -473,24 +522,39 @@ const school = (look: Look, b: Build, st: Section[], suit = false): Garments => 
   };
   if (male) {
     const tie = clothPaint(look.trim, ID.ribbon);
+    // a tie loosened at the end of a long day: the knot pulled down and to one side, the blade hanging after it
+    const loose = look.extras.includes("loosetie");
+    const knotY = loose ? sy + 0.22 : sy - 0.3;
+    const knotX = loose ? 0.2 : 0;
+    const dx = (y: number) => (loose ? knotX * (1 - 0.65 * smoothstep(knotY, yButton, y)) : 0);
+    const blade = through([
+      [knotY + 0.22, 0.09],
+      [yButton - 0.32, 0.15],
+      [yButton - 0.02, 0.01],
+    ]);
     strip(
       m,
       (y) => eased(body(y), 0.075),
-      sy - 0.08,
+      knotY + 0.22,
       yButton - 0.02,
-      () => 0,
-      through([
-        [sy - 0.08, 0.09],
-        [yButton - 0.32, 0.15],
-        [yButton - 0.02, 0.01],
-      ]),
+      (y) => dx(y) - blade(y),
+      (y) => dx(y) + blade(y),
       tie,
-      [-1, 1],
+      [1],
       0,
       0.08
     );
+    if (loose) {
+      // the collar left open above it: the shirt's own shadow in the V of the open neck
+      const v = spread(0, 1, 5).map((t) => spread(-0.35, 0.35, 6).map((phi) => onSection(eased(body(sy - 0.3 + t * 0.5 * (1 - Math.abs(phi) * 2.4)), 0.07), phi)));
+      sheet(m, v, markPaint(look.skinShade), false);
+    }
+    const kf = (y: number, off: number): V3 => {
+      const p = front(y, off);
+      return [p[0] + knotX, p[1], p[2] - (loose ? 0.03 : 0)];
+    };
     // the knot: a wedge, wide at the top and narrowing into the blade
-    tubeAlong(m, [front(sy - 0.3, 0.17), front(sy - 0.08, 0.15)], [0.14, 0.085], clothPaint(look.trim, ID.knot), {
+    tubeAlong(m, [kf(knotY, 0.17), kf(knotY + 0.22, 0.15)], [0.14, 0.085], clothPaint(look.trim, ID.knot), {
       sides: 10,
       aspect: 0.45,
       up: [0, 0, 1],
@@ -554,7 +618,7 @@ const school = (look: Look, b: Build, st: Section[], suit = false): Garments => 
 
 // ---------------------------------------------------------------- everyday clothes
 
-const plain = (look: Look, b: Build, st: Section[]): Garments => {
+export const plain = (look: Look, b: Build, st: Section[]): Garments => {
   const male = look.male;
   // plate (`plate`) and `trousers` put anyone in trousers; `boots` draws the legs into knee boots
   const trousered = male || look.extras.includes("plate") || look.extras.includes("trousers");
@@ -649,7 +713,7 @@ const plain = (look: Look, b: Build, st: Section[]): Garments => {
  * lanyard with a pass on it. In print the blouse is paper white: only its
  * edges and the shadows laid where something stands over it are drawn.
  */
-const blouse = (look: Look, b: Build, st: Section[]): Garments => {
+export const blouse = (look: Look, b: Build, st: Section[]): Garments => {
   const male = look.male;
   const m = newMesh();
   const sy = b.shoulderY;
@@ -799,7 +863,7 @@ const blouse = (look: Look, b: Build, st: Section[]): Garments => {
 // ---------------------------------------------------------------- work clothes for Look Both Ways
 
 /** A garment's shell over the torso: let out by `ease`, hanging from the chest by `fit` (0 straight down, 1 close). */
-const hangingFrom = (st: Section[], b: Build, ease: number, fit: number, below?: (y: number) => Section) => {
+export const hangingFrom = (st: Section[], b: Build, ease: number, fit: number, below?: (y: number) => Section) => {
   const body = (y: number) => sectionAt(st, y);
   const chestY = b.shoulderY + 1.3;
   return (y: number): Section => {
@@ -826,7 +890,7 @@ const hangingFrom = (st: Section[], b: Build, ease: number, fit: number, below?:
 };
 
 /** Rows all the way round a surface, for a closed shell. */
-const around = (at: (y: number) => Section, y0: number, y1: number, step: number, n = 44) =>
+export const around = (at: (y: number) => Section, y0: number, y1: number, step: number, n = 44) =>
   heights(y0, y1, step).map((y) => {
     const s = at(y);
     return spread(-Math.PI, Math.PI, n)
@@ -835,7 +899,7 @@ const around = (at: (y: number) => Section, y0: number, y1: number, step: number
   });
 
 /** Two halves of a front-opening garment, from `open` (the x where the front edge is, per height) round to the back seam. */
-const halves = (m: Mesh, at: (y: number) => Section, y0: number, y1: number, open: (y: number) => number, paint: Paint, step = 0.1) => {
+export const halves = (m: Mesh, at: (y: number) => Section, y0: number, y1: number, open: (y: number) => number, paint: Paint, step = 0.1) => {
   for (const side of [1, -1]) {
     const rows = heights(y0, y1, step).map((y) => {
       const s = at(y);
@@ -857,7 +921,7 @@ const labelOn = (at: (y: number) => Section, off: number, x: number, y: number, 
 const nameOf = (look: Look) => look.extras.find((e) => e.startsWith("name:"))?.slice(5);
 
 /** The shirt under a vest or a cardigan: white, its collar points turned down. */
-const shirtUnder = (m: Mesh, st: Section[], b: Build, male: boolean, tuck: number) => {
+export const shirtUnder = (m: Mesh, st: Section[], b: Build, male: boolean, tuck: number) => {
   const sy = b.shoulderY;
   const body = (y: number) => sectionAt(st, y);
   const at = hangingFrom(st, b, 0.05, 0.62);
@@ -891,7 +955,7 @@ const shirtUnder = (m: Mesh, st: Section[], b: Build, male: boolean, tuck: numbe
 };
 
 /** A man's (or a working woman's) trouser seat under a top. */
-const trouserSeat = (m: Mesh, st: Section[], b: Build, from: number, color: string) => {
+export const trouserSeat = (m: Mesh, st: Section[], b: Build, from: number, color: string) => {
   sheet(m, around((y) => eased(sectionAt(st, y), 0.1), from, b.hipY + 0.55, 0.12, 36), clothPaint(color, ID.trousers), true);
 };
 
@@ -1094,7 +1158,7 @@ const cardigan = (look: Look, b: Build, st: Section[]): Garments => {
 };
 
 /** A goddess's robe: white to the floor in soft folds, a sash at the waist, wide sleeves. */
-const robe = (look: Look, b: Build, st: Section[]): Garments => {
+export const robe = (look: Look, b: Build, st: Section[]): Garments => {
   const male = look.male;
   const m = newMesh();
   const sy = b.shoulderY;
