@@ -14,6 +14,8 @@
  * - `beta` (Takeru's armor, 8.4) and `gloomlines` (2.3, 11.3): read by the
  *   parser, drawn only on the page.
  * - `godrays` (the last shot): drawn on video only on the `cathedral` set.
+ * - The page's bakery board (15.1, a plain `SYSTEM:` on the set): video
+ *   draws a plain window and plaques it "Status" by its rows.
  * - The page's truck is a vehicle on `crossing` (`truck(lights, mid, @0.62)`),
  *   which video cannot place; the hook uses the video's `truck` set, whose
  *   truck comes down the lane at the lens.
@@ -61,10 +63,12 @@
  * cue; only seven are also lettered, where a viewer with the sound off would
  * miss the event without it: HONNNK (the hook's first words), CRASH, GULP!!,
  * HAHAHAHA, GRRRUMBLE, VWOOOOM and SHING!!. Silent panels are silent shots.
+ * The CRASH is its own half-second shot on the truck's lights before the
+ * phone: lettered over the insert it covered the boss's message.
  * Time is compressed as anime adaptations do it: panels that follow on in one
  * place are played as one shot, the action carried by chains of faces and
- * gestures. Merged this way: 1.1 and 1.2 (a punch-in on the turn); 2.1 and
- * 2.2; 3.1 and 3.2 (a two-shot, the scroll lifted as he speaks); 4.3 and 4.4
+ * gestures. Merged this way: 1.1 and 1.2 (a punch-in on the turn); 2.2 and
+ * 2.3; 3.1 and 3.2 (a two-shot, the scroll lifted as he speaks); 4.3 and 4.4
  * (a two-shot: her fingertip is seen giving the skill, a house rule); 7.2 and
  * 8.1 (both the king's lines); 13.1 and 13.2; 15.1 and 15.2 (the coins in his
  * hand under the bakery's board); 15.4 and 15.5; 16.3 and 16.4; 20.3 and 20.4.
@@ -81,6 +85,12 @@
  * - There is no hand insert on video: the coins are held in a hand in medium
  *   shot (12.3, 15.2, 23.1), and so are the sword's hand panels (17.2, 18.1,
  *   23.2).
+ * - A seated or crouched figure (`floor`, `seat`, and `hug`, which crouches)
+ *   drops out of a medium shot on video, and a kneeling `fg` figure out of
+ *   the frame: the medium shots of 2.3, 9.3, 14.3, 21.4 and 22.2 stand him
+ *   (14.3 is a close-up), and the slam (13.3) is over his standing shoulder.
+ * - The phone and the list are inserts seen `view=low`: seen from above they
+ *   fill the frame and their first rows sit under the title band.
  * - `takes-sword-broken` is read by stage.ts as taking a plain `sword` (it
  *   splits the name at its first hyphen), so the broken sword is already in
  *   his hand at the cut of 16.3.
@@ -116,17 +126,19 @@ SND: brakes +0.6
 SFX: HONNNK
 KAI (v.o.) [flat; weary]: I'm Kaito Mizuno. Office worker.
 
-> crossing | CU | impact, shake | object=phone:thread:cracked on=road view=top time=night | 2.6
+> truck | CU | flash, impact, shake | 0.5
 SND: crash
 SFX: CRASH
+
+> crossing | CU | shake | object=phone:thread:cracked on=road view=low time=night | 2.4
 SYSTEM: From: Chief / 02:07
 SYSTEM: Copier's jammed again. Fix it before the 7:00 meeting.
 
 ## PRESSURE
-> white | WS kai(out>shock@0.4, hug>clutch@0.45, floor, right, @l, hop@0.4) | zoom-in | 1.0
+> white | WS kai(out>shock@0.4, floor, right, @l, hop@0.4) | zoom-in | 1.0
 SND: gasp-man +0.4
 
-> white | MS kai(shock>grief@0.3, clutch>hug@0.3, floor, chin-down, right) | gloomlines | 2.0
+> white | MS kai(shock>grief@0.5, clutch>idle@0.5, chin-down, right) | gloomlines | 2.0
 KAI (thought) [mumbling; deadpan]: ...I'll be late for the meeting.
 
 > white | MS ari(smile>laugh@0.3, idle>raise@0.3, left, @r, hop@0.3) + kai(neutral, fg, @l) | sparkle | 2.4
@@ -137,7 +149,7 @@ ARI [bubbly; beaming]: Welcome, Grandpa! What a long, full life!
 SND: flip +0.85
 KAI [flat; deadpan]: ...I'm 28.
 
-> white | CU | | object=sheet on=floor view=top | 1.8
+> white | CU | | object=sheet on=floor view=low | 1.8
 SYSTEM: Souls Due Today / Kaito Mizuno, 82 / Cause: old age
 
 > white | CU ari(smile>dead@0.1, read, paper, left, hop@0.1) | snap-zoom@0.1 | 0.9
@@ -173,7 +185,7 @@ ARI [cheery; relieved]: Perfect timing! Bye-bye!
 SND: murmur
 KAI (v.o.) [dry; flat]: I wasn't the only one summoned.
 
-> throne-room | MS kai(shock, right, @l) + tkb(shock>laugh@0.2, idle>strike@0.3, left, @r, hop@0.3) + crowd(shock) | magic-circle | 1.3
+> throne-room | MS kai(shock, right, @l) + tkb(shock>laugh@0.2, idle>pump@0.3, left, @r, hop@0.3) + crowd(shock) | magic-circle | 1.3
 TKB [ecstatic; shouting | No way... ISEKAI!!!]: No way... ISEKAI!!
 
 > throne-room | MS kng(shock>laugh@0.85, idle>count@0.2>point@0.85, left) | | 2.8
@@ -196,7 +208,7 @@ SND: cheer
 
 > throne-room | MS kng(laugh, idle>cup@0.1, left) | | 0.6
 
-> throne-room | MS kai(sad, floor, right, @l) + tak(smirk, idle>point@0.3, left, @r) | | 1.5
+> throne-room | MS kai(sad, right, @l) + tak(smirk, idle>point@0.3, left, @r) | | 1.5
 TAK [smug; mocking]: Your turn, old man.
 
 > throne-room | MS kai(sad>panic@0.1, idle>raise@0.3, right) | | 1.1
@@ -248,7 +260,7 @@ SND: rain
 SND: shove +0.1
 KAI [shouting; desperate]: W-wait—!
 
-> doors | WS kai(terror, reach, kneeling, fg, @l) + grd(cold, push, front, silhouette) | shut@0.4, shake@0.4 | 1.1
+> doors | WS kai(terror, reach, fg, @l) + grd(cold, push, front, silhouette) | shut@0.4, shake@0.4 | 1.1
 SND: slam +0.4
 
 > doors | WS kai(terror>grief@0.3, reach>hug@0.3, floor, @c) | closed, zoom-out | 0.9
@@ -257,7 +269,7 @@ SND: slam +0.4
 SND: cheer
 NOB [toasting; roaring]: To the HERO!
 
-> doors | MS kai(sad>grief@0.3, hug, floor, chin-down) | closed | 0.7
+> doors | CU kai(sad>grief@0.3, chin-down) | closed | 0.7
 
 > town-street | MS kai(tired>sad@0.4, idle>hold@0.5, coins, right) | | 1.6
 SYSTEM: Bakery / BREAD — 5 copper
@@ -314,17 +326,17 @@ SFX: SHING!!
 
 > alley-rain | MS kai(shock>terror@0.1, idle>offer@0.1, sword-legendary, right, back, tremble) | | 0.7
 
-> alley-rain | MS kai(terror>tired@0.2, idle>raise@0.3, seat, right) | | 1.1
+> alley-rain | MS kai(terror>tired@0.2, idle>raise@0.3, right) | | 1.1
 KAI [weary; flat]: ...Status, open.
 
 ## CLIFFHANGER
 > alley-rain | MS kai(tired>focus@0.1, raise>point@0.2, right) | | 1.3
 SYSTEM (status): Status / [Repair] Rank F
 
-> alley-rain | MS kai(focus>dead@0.4, seat, sword-legendary, chin-up, right) | snap-zoom@0.4 | 2.2
+> alley-rain | MS kai(focus>dead@0.4, sword-legendary, chin-up, right) | snap-zoom@0.4 | 2.2
 SYSTEM (status): [Repair] / Restores ANYTHING to its original state.
 
-> alley-rain | WS kai(shock, seat, fg, @l) | zoom-out | 0.9
+> alley-rain | WS kai(shock, fg, @l) | zoom-out | 0.9
 
 > alley-rain | MS kai(neutral>determined@0.2, hold>clutch@0.2, coins, right) | | 0.6
 
