@@ -284,7 +284,52 @@ const drawGlow = (ctx: Ctx2D, sk: Skeleton, time: number, seed: string) => {
 
 // ---------------------------------------------------------------- accessories
 
+/**
+ * Headwear on the drawn head (the round head has its own, turnhead.ts HATS): `helmet`, a guard's iron kettle
+ * helmet down to the brow with a stiff brim and a ridge; `servcap`, a servant's soft cap pulled flat over the hair.
+ */
+const drawHeadwear = (ctx: Ctx2D, look: Look) => {
+  if (look.extras.includes("helmet")) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-1.14, -0.4);
+    ctx.bezierCurveTo(-1.2, -1.62, 1.2, -1.62, 1.14, -0.4);
+    ctx.closePath();
+    ink(ctx, vGrad(ctx, -1.45, -0.4, [[0, "#c9d0dc"], [0.55, "#7c8698"], [1, "#4a5266"]]), "#1c2030");
+    // the ridge over the crown, front to back
+    ctx.strokeStyle = "#1c2030";
+    ctx.lineWidth = 0.05;
+    ctx.beginPath();
+    ctx.moveTo(0.42, -0.5);
+    ctx.quadraticCurveTo(0.3, -1.3, -0.35, -1.3);
+    ctx.stroke();
+    // the brim, standing out all round at the brow
+    ctx.beginPath();
+    ctx.ellipse(0.04, -0.42, 1.36, 0.15, 0, 0, TAU);
+    ink(ctx, "#6c7588", "#1c2030");
+    ctx.restore();
+  }
+  if (look.extras.includes("servcap")) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-1.12, -0.6);
+    ctx.bezierCurveTo(-1.3, -1.5, 1.0, -1.62, 1.2, -0.72);
+    ctx.quadraticCurveTo(0.1, -0.5, -1.12, -0.6);
+    ctx.closePath();
+    ink(ctx, vGrad(ctx, -1.5, -0.55, [[0, "#efe6d2"], [1, "#b8aa8c"]]), "#5a4c34");
+    // the band round its foot
+    ctx.strokeStyle = "#5a4c34";
+    ctx.lineWidth = 0.07;
+    ctx.beginPath();
+    ctx.moveTo(-1.1, -0.72);
+    ctx.quadraticCurveTo(0.1, -0.64, 1.16, -0.82);
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+
 const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
+  drawHeadwear(ctx, look);
   if (look.extras.includes("crown")) {
     ctx.save();
     ctx.translate(-0.2, -1.17);
@@ -437,10 +482,11 @@ export const drawCharacter = (
     ctx.rotate(-Math.PI / 2);
   }
   ctx.scale(place.u * facing * (place.squash ?? 1), place.u);
-  if (look.extras.includes("small")) {
-    // a child-sized figure (`small`): the same body drawn smaller, standing on the same floor
+  if (look.extras.includes("small") || look.extras.includes("short")) {
+    // a child-sized figure (`small`), or a short man (`short`): the same body drawn smaller, standing on the same floor
+    const k = look.extras.includes("small") ? 0.78 : 0.9;
     ctx.translate(0, sk.build.floorY);
-    ctx.scale(0.78, 0.78);
+    ctx.scale(k, k);
     ctx.translate(0, -sk.build.floorY);
   }
   if (look.extras.includes("slime")) {

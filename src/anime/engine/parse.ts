@@ -18,8 +18,7 @@ import {
   LOCATIONS,
   MOVES,
   POSES,
-  PROP_VERBS,
-  PROPS,
+  propOfMove,
   SPECIAL_SPEAKERS,
   SUBJECT_FLAGS,
 } from "./vocab";
@@ -32,6 +31,7 @@ const SOUND_AT_RE = /\s([+-]\d+(?:\.\d+)?)$/;
 const DURATION_RE = /^(\d+(?:\.\d+)?)\s*s?$/i;
 const SUBJECT_RE = /^(\w+)\s*(?:\(([^)]*)\))?$/;
 const THOUGHT_RE = /th|inner|v\.?o/i;
+const FREE_THOUGHT_RE = /thought|think|inner|free/i;
 const SUBJECT_SPLIT_RE = /[+,](?![^(]*\))/;
 const LIST_SPLIT_RE = /[,\s]+/;
 /** An object insert's words, as the manga page reads them: `object=sword-broken`, `on=junk`, `view=low`, `time=night` */
@@ -68,11 +68,7 @@ const timed = (word: string): Beat => {
 
 /** Is this a move, or a prop held, taken, lost or dropped? */
 const isMove = (name: string) => {
-  if (name in MOVES || name in PROPS) {
-    return true;
-  }
-  const [verb = "", thing = ""] = name.split("-");
-  return PROP_VERBS.includes(verb) && thing in PROPS;
+  return name in MOVES || propOfMove(name) !== null;
 };
 
 /** `shock>cold>cry@2.1`: each face or gesture takes over from the one before. */
@@ -337,6 +333,10 @@ const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
   }
   const speakerId = special ? null : resolveSpeaker(speaker, ctx.cast);
   const line: Line = { kind, speaker, speakerId, text, start: 0, end: 0, src };
+  // a thought (`thought`, `think`, `inner`, `free`) is lettered free; a voice-over (`v.o.`) keeps its narration box
+  if (kind === "think" && FREE_THOUGHT_RE.test(paren)) {
+    line.free = true;
+  }
   const form = paren.trim().toLowerCase();
   if (kind === "system" && form === "status") {
     line.form = "status";

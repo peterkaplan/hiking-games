@@ -286,10 +286,11 @@ void main() {
   if (mat == ${MAT.skin}) {
     col = lit ? vFill : vShade;
   } else if (mat == ${MAT.metal}) {
-    // the sword's treatment: the lit side near paper, a dark band where the horizon is mirrored,
-    // the far side in the deep tone, a hard white glint and a bright edge along the rim
+    // the sword's treatment: the lit side a step up from the metal's own tone (not paper, or plate prints as
+    // bare skin), a dark band where the horizon is mirrored, the far side in the deep tone, a hard white glint
+    // and a bright edge along the rim
     float horizon = r.y;
-    vec3 bright = mix(vFill, vec3(1.0), 0.6);
+    vec3 bright = mix(vFill, vec3(1.0), 0.25);
     vec3 dark = mix(vShade, vInk, 0.55);
     col = lit ? bright : mix(vShade, vInk, 0.25);
     if (horizon > -0.22 && horizon < 0.04 && !inside) {

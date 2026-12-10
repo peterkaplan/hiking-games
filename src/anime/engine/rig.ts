@@ -19,7 +19,7 @@ import {
   viewOf,
 } from "./body";
 import type { Placement } from "./layout";
-import { type ArmPose, POSES, PROPS } from "./vocab";
+import { type ArmPose, POSES, propOfMove } from "./vocab";
 
 /**
  * Joint positions for a figure, in head-radius units with the head centre at
@@ -170,7 +170,7 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
   const leadSide = place.turn >= 0 ? 1 : -1;
   const lead = pose?.lead ?? { upper: 0.1, lower: 0.05, short: 1 };
   const rear = pose?.rear ?? lead;
-  const held = (place.subject.moves ?? []).map((m) => m.verb.split("-").at(-1) ?? "").find((v) => v in PROPS);
+  const held = (place.subject.moves ?? []).map((m) => propOfMove(m.verb)?.thing).find((v) => v !== undefined);
   const flat: Skeleton = {
     ...(held ? { holds: held } : {}),
     build,

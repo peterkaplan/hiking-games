@@ -633,6 +633,60 @@ const drawGrip = (ctx: Ctx2D, shot: Shot, place: Placement, edge: number, localT
   ctx.restore();
 };
 
+/**
+ * Doors slammed from behind (`shut@t` with someone in `silhouette` in the gap): a hand on each leaf, flat at
+ * chest height, the fingers wrapped round its meeting edge onto the face we see, riding the edge in as it swings
+ * shut. They are gone once the leaves meet.
+ */
+/** The silhouette's arm as silhouette.ts draws it, in the man's heights: its shoulder's offset, its length, its widest throw. */
+const PUSH_ARM = { out: 0.124, down: 0.185, len: 0.375, wide: 1.2 };
+
+/**
+ * A man in the gap of doors being shut (`shut@t`): how far his arms are thrown out to keep his hands on the leaves
+ * as they swing in, and the height of his hands. Null while the leaves are still out of his reach, or have met.
+ */
+const pushReach = (place: Placement, gap: number) => {
+  const h = place.u * 17.4;
+  const k = (gap - PUSH_ARM.out * h) / (PUSH_ARM.len * h);
+  if (gap < 2 || k > Math.sin(PUSH_ARM.wide)) {
+    return null;
+  }
+  const a = Math.asin(clamp(k));
+  const top = place.y + place.u * 15.3 - h;
+  return { spread: a / PUSH_ARM.wide, y: top + (PUSH_ARM.down + Math.cos(a) * PUSH_ARM.len) * h };
+};
+
+const drawPush = (ctx: Ctx2D, place: Placement, gap: number) => {
+  const reach = pushReach(place, gap);
+  if (!reach) {
+    return;
+  }
+  const u = place.u;
+  ctx.save();
+  ctx.fillStyle = "#0a0614";
+  for (const side of [-1, 1]) {
+    const edge = W / 2 + side * gap;
+    const y0 = reach.y - u * 0.9;
+    // the heel of the palm in the gap, against the leaf's back
+    ctx.beginPath();
+    ctx.roundRect(side > 0 ? edge - u * 0.42 : edge - u * 0.06, y0 - u * 0.1, u * 0.48, u * 1.2, u * 0.2);
+    ctx.fill();
+    // four fingers over the edge, spread up the leaf, the longest in the middle
+    for (let i = 0; i < 4; i += 1) {
+      const y = y0 + u * i * 0.28;
+      const reach = u * (0.62 - Math.abs(i - 1.3) * 0.1);
+      ctx.beginPath();
+      ctx.roundRect(side > 0 ? edge - u * 0.05 : edge - reach, y, reach + u * 0.05, u * 0.22, u * 0.11);
+      ctx.fill();
+    }
+    // the thumb, lower, along the edge
+    ctx.beginPath();
+    ctx.roundRect(side > 0 ? edge - u * 0.02 : edge - u * 0.3, y0 + u * 1.25, u * 0.32, u * 0.2, u * 0.1);
+    ctx.fill();
+  }
+  ctx.restore();
+};
+
 /** Ink streaks behind a body that is moving fast: where it has just been. */
 const drawSpeed = (ctx: Ctx2D, place: Staged) => {
   const dir = Math.sign(place.vx);
@@ -763,7 +817,9 @@ export const drawCast = (
     if (silhouette && !cel && lookFor(episode, place.subject.id).male) {
       // against the light a man is one drawn shape, at a grown man's proportions; the rig's big head reads as a boy
       // ...whose arms follow the rig's when they are thrown wide
-      const spread = clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75);
+      // ...or reach out to the leaves he is pushing shut
+      const pushing = gap !== null && shot.fx.includes("shut") ? (pushReach(place, gap)?.spread ?? 0) : 0;
+      const spread = Math.max(pushing, clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75));
       drawStandingMan(lctx, place.x + peekOf(shot, place), place.y + place.u * 15.3, place.u * 17.4, spread);
     } else {
       drawCharacter(lctx, place, lookFor(episode, place.subject.id, place.subject.flags), {
@@ -932,6 +988,9 @@ export const drawCast = (
     ctx.restore();
     if (gap !== null && shot.fx.includes("ajar")) {
       drawGrip(ctx, shot, place, W / 2 + gap, localT);
+    }
+    if (gap !== null && shot.fx.includes("shut")) {
+      drawPush(ctx, place, gap);
     }
   }
   // what the hands hold goes on top of the hands, printed in the same inks

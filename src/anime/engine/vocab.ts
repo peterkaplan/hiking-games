@@ -260,7 +260,8 @@ export const POSES: Record<string, PoseSpec> = {
   wave: { lead: arm(112, 158, 0.85), rear: arm(7, 3), lean: -0.02 },
   // holding something up beside the face for the lens to see
   show: { lead: arm(52, -150, 0.8), rear: arm(8, 10) },
-  // holding something out at arm's length to the other
+  // a hand held out to the other, palm open and forward (coins lie on it, a sword is gripped); modelled, it is placed
+  // in front of the chest (body.ts REACH.offer), so it and what it holds stay in a medium shot
   offer: { lead: arm(62, 92), rear: arm(8, 10), lean: 0.04 },
   // a thing held out on a bent arm, close enough to stay in a medium shot
   proffer: { lead: arm(80, -70, 0.9), rear: arm(8, 10), lean: 0.04 },
@@ -383,6 +384,21 @@ export const MOVES_ON_TURN = new Set(["exit-l", "exit-r", "lunge", "recoil", "st
 
 /** `takes-phone`, `loses-ring`, `drops-paper`: the verb and the thing. */
 export const PROP_VERBS = ["takes", "loses", "drops"];
+
+/**
+ * What a move does with which thing: `sword-broken` holds it, `drops-sword-broken@0.3`
+ * drops it. The verb is cut off at its first hyphen only, so a thing whose
+ * name has a hyphen in it keeps its whole name. Null when the move names no thing.
+ */
+export const propOfMove = (move: string): { verb: string; thing: string } | null => {
+  if (move in PROPS) {
+    return { verb: "holds", thing: move };
+  }
+  const cut = move.indexOf("-");
+  const verb = move.slice(0, cut);
+  const thing = move.slice(cut + 1);
+  return cut > 0 && PROP_VERBS.includes(verb) && thing in PROPS ? { verb, thing } : null;
+};
 
 /**
  * `left`, `right`, `front`: which way the figure faces. `near`, `far`: its

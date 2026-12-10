@@ -673,10 +673,14 @@ type Hat = { color: string; shade: string; band: [number, number]; peak: number;
 const HATS: Record<string, Hat> = {
   workcap: { color: "#6f7d92", shade: "#2e3644", band: [-0.62, -0.34], peak: 0.66, droop: 0.2, flat: false },
   flatcap: { color: "#a39886", shade: "#4a4236", band: [-0.62, -0.42], peak: 0.3, droop: 0.3, flat: true },
+  // a guard's iron kettle helmet: down to the brow all round, a short stiff brim
+  helmet: { color: "#7c8698", shade: "#323a4c", band: [-0.5, -0.4], peak: 0.28, droop: 0.02, flat: false },
+  // a servant's soft cloth cap, pulled down flat over the hair
+  servcap: { color: "#d9cdb4", shade: "#7a6c52", band: [-0.66, -0.5], peak: 0, droop: 0.3, flat: true },
 };
 
 const hatOf = (look: Look): Hat | undefined => {
-  for (const name of ["workcap", "flatcap"]) {
+  for (const name of ["workcap", "flatcap", "helmet", "servcap"]) {
     if (look.extras.includes(name)) {
       return HATS[name];
     }

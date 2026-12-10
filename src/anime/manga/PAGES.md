@@ -116,7 +116,7 @@ surface that says where we are, its words readable on a page 540 px wide:
 
 | word | what it does |
 |---|---|
-| `object=kind[:state...]` | `phone` (`ring` call screen, `thread` text thread (the default), `off` dark screen, `cracked` over any of them), `sheet` / `paper` / `order` (`:photo` clips a photo on), `photo`, `frame`, `onigiri`, `cup`, `can`, `keys`, `umbrella`, `cap`, `sword-broken` / `sword` / `sword-legendary` (Gram, below) |
+| `object=kind[:state...]` | `phone` (`ring` call screen, `thread` text thread (the default), `off` dark screen, `cracked` over any of them), `sheet` / `paper` / `order` (`:photo` clips a photo on), `photo`, `frame`, `onigiri`, `cup`, `can`, `keys`, `umbrella`, `cap`, `helmet` (an iron kettle helmet), `helmet-split` (the same helmet cut clean in two, the halves fallen apart), `sword-broken` / `sword` / `sword-legendary` (Gram, below) |
 | `on=surface` | `zebra` (the crossing's bars), `road`, `counter` (its front edge, the till and coin tray), `table` (boards), `floor` (tiles), `bed` (a sheet in folds), `junk` (wet cobbles, a heap of split crates, spear shafts, a shield and broken blades round the edges, rain over it all), `ground` (pale worn cobbles); without it, from the set (`crossing` is the zebra, `konbini` the counter, an `alley` set the junk, a sword elsewhere the ground) |
 
 **Gram, the sword** (`src/anime/render/sword.ts`), as an insert, lies along

@@ -280,6 +280,8 @@ type Plate = {
   /** how far round from the front the plate reaches at the top, between the arms */
   armhole: number;
   cape: CapeCut | null;
+  /** how thick the breastplate's rolled edges are, in head radii (0.05 unless given) */
+  rim?: number;
 };
 
 /** A suit of plate over a padded doublet and hose. */
@@ -329,13 +331,14 @@ const plate = (look: Look, b: Build, st: Section[], p: Plate): Garments => {
   // the breastplate's rolled edges: at the neck and round each arm, in the trim
   const rim = p.trim ?? mixColor(p.metal, p.dark, 0.3);
   const neckRow = spread(-arm(sy - 0.25), arm(sy - 0.25), 16).map((phi) => outward(onSection(cuirass(sy - 0.25), phi), 0, ridge(phi, sy - 0.25) + 0.02));
-  tubeAlong(m, neckRow, neckRow.map(() => 0.05), clothPaint(rim, ID.trim), { sides: 6 });
+  const rimW = p.rim ?? 0.05;
+  tubeAlong(m, neckRow, neckRow.map(() => rimW), clothPaint(rim, ID.trim), { sides: 6 });
   for (const side of [-1, 1]) {
     const edge = spread(sy - 0.25, sy + 1.0, 10).map((y) => outward(onSection(cuirass(y), side * arm(y)), 0, 0.02));
-    tubeAlong(m, edge, edge.map(() => 0.05), clothPaint(rim, ID.trim), { sides: 6 });
+    tubeAlong(m, edge, edge.map(() => rimW), clothPaint(rim, ID.trim), { sides: 6 });
   }
   const waistRow = anglesThrough0(-1.75, 1.75, 30).map((phi) => outward(onSection(cuirass(wy + 0.1), phi), 0, ridge(phi, wy + 0.1) + 0.02));
-  tubeAlong(m, waistRow, waistRow.map(() => 0.05), clothPaint(rim, ID.trim), { sides: 6 });
+  tubeAlong(m, waistRow, waistRow.map(() => rimW), clothPaint(rim, ID.trim), { sides: 6 });
   if (p.gorget) {
     // a gorget: three bands round the neck, each standing out over the next
     for (let k = 0; k < 3; k += 1) {
@@ -378,11 +381,14 @@ const plate = (look: Look, b: Build, st: Section[], p: Plate): Garments => {
 
 // ---------------------------------------------------------------- the kits
 
+// the plate is the look's own cloth (looks.ts `takeru`): a mid steel that prints in the figure's indigo, not the
+// cream of skin; its rolled edges are thick and gold, so the plate's edge reads against the doublet
 const hero = (look: Look, b: Build, st: Section[]) =>
   plate(look, b, st, {
-    metal: "#eef1f8",
-    dark: "#6a7490",
+    metal: look.cloth,
+    dark: look.clothShade,
     trim: "#e0b850",
+    rim: 0.085,
     box: 2.3,
     ridge: 0.14,
     bulk: 0.16,

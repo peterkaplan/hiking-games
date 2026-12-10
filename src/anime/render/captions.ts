@@ -176,7 +176,47 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
 };
 
 /** Inner voice has no balloon: staggered lines floating on a strip of shade. */
+/**
+ * A thought lettered free (`KAI (thought):`), as the page letters one: hand
+ * lettering straight on the picture, no box and no plate, set a little
+ * crooked, each line drifting in. Only a soft dark edge keeps it off the set.
+ */
+const drawFreeThought = (ctx: Ctx2D, line: Line, age: number) => {
+  const font = `italic 700 SIZEpx ${FONT_COMIC}`;
+  const body = letter(ctx, line.text, 60, 660, font);
+  const top = CAPTION_BOTTOM - body.height - 40;
+  ctx.save();
+  ctx.translate(CX, top + body.height / 2);
+  ctx.rotate(-0.05);
+  ctx.translate(-CX, -(top + body.height / 2));
+  ctx.textAlign = "left";
+  ctx.lineJoin = "round";
+  for (const [li, l] of body.lines.entries()) {
+    const a = clamp((age - li * 0.2) * 3);
+    if (a <= 0) {
+      continue;
+    }
+    const x = CX - l.width / 2 + (li % 2 === 0 ? -18 : 18);
+    const y = top + (li + 1) * body.lh - body.size * 0.22 - (1 - easeOutCubic(a)) * 10;
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = "rgba(20,10,30,0.8)";
+    ctx.lineWidth = 10;
+    for (const word of l.words) {
+      ctx.strokeText(word.text, x + word.x, y);
+    }
+    ctx.fillStyle = "#fffaf4";
+    for (const word of l.words) {
+      ctx.fillText(word.text, x + word.x, y);
+    }
+  }
+  ctx.restore();
+  return top - 60;
+};
+
 const drawThought = (ctx: Ctx2D, episode: Episode, line: Line, age: number) => {
+  if (line.free) {
+    return drawFreeThought(ctx, line, age);
+  }
   const font = `italic 800 SIZEpx ${FONT_SERIF}`;
   const body = letter(ctx, line.text, 58, 700, font);
   const step = 34;
@@ -480,7 +520,7 @@ const drawStatus = (ctx: Ctx2D, line: Line, age: number, bottom: number, faces: 
  * first row the heading, the rest under a rule, with no title plaque and no
  * typing. It fades in rather than popping: it was there all along.
  */
-const drawSign = (ctx: Ctx2D, line: Line, age: number, bottom: number) => {
+const drawSign = (ctx: Ctx2D, line: Line, age: number, bottom: number, figures: { x: number; y: number; u: number }[]) => {
   const [head = "", ...rows] = line.text.split(" / ");
   const big = 64;
   const size = 50;
@@ -491,10 +531,25 @@ const drawSign = (ctx: Ctx2D, line: Line, age: number, bottom: number) => {
   const headW = ctx.measureText(head).width;
   ctx.font = `italic 800 ${size}px ${FONT_SERIF}`;
   const widest = Math.max(headW, ...rows.map((r) => ctx.measureText(r).width));
-  const bw = Math.min(W - SAFE.left - SAFE.right - 40, Math.max(520, widest + pad * 2));
   const bh = pad * 1.6 + big * 1.1 + (rows.length > 0 ? 24 + rows.length * lh : 0);
-  const x = CX - bw / 2;
-  const y = bottom - bh - 30;
+  // a board on the set hangs high in the open side of the frame, beside the head and clear of the face, well above
+  // the hands (coins held low or up); the app's buttons are only at the foot of the frame, so it may go to the edge.
+  // With nobody in the shot, two or more, or no room beside the head, it sits low in the middle as a window does
+  let bw = Math.min(W - SAFE.left - SAFE.right - 40, Math.max(520, widest + pad * 2));
+  let x = CX - bw / 2;
+  let y = bottom - bh - 30;
+  const lead = figures.at(0);
+  if (lead && figures.length === 1) {
+    const right = lead.x < CX;
+    const side = Math.min(440, Math.max(320, widest + pad * 2));
+    const sx = right ? W - 36 - side : 36;
+    const clear = right ? sx > lead.x + lead.u * 1.3 : sx + side < lead.x - lead.u * 1.3;
+    if (clear) {
+      bw = side;
+      x = sx;
+      y = Math.max(CONTENT_TOP + 40, lead.y - lead.u * 1.2);
+    }
+  }
   ctx.globalAlpha = clamp(age / 0.2);
   ctx.fillStyle = INK;
   ctx.fillRect(x + 10, y + 10, bw, bh);
@@ -511,7 +566,7 @@ const drawSign = (ctx: Ctx2D, line: Line, age: number, bottom: number) => {
   const fitHead = Math.min(1, (bw - pad * 2) / Math.max(1, headW));
   ctx.font = `italic 800 ${big * fitHead}px ${FONT_SERIF}`;
   const headY = y + pad * 0.8 + big * 0.55;
-  ctx.fillText(head, CX, headY);
+  ctx.fillText(head, x + bw / 2, headY);
   if (rows.length > 0) {
     const ruleY = headY + big * 0.55 + 12;
     ctx.lineWidth = 2.4;
@@ -523,7 +578,7 @@ const drawSign = (ctx: Ctx2D, line: Line, age: number, bottom: number) => {
       ctx.font = `italic 800 ${size}px ${FONT_SERIF}`;
       const fit = Math.min(1, (bw - pad * 2) / Math.max(1, ctx.measureText(row).width));
       ctx.font = `italic 800 ${size * fit}px ${FONT_SERIF}`;
-      ctx.fillText(row, CX, ruleY + 12 + lh * (i + 0.5));
+      ctx.fillText(row, x + bw / 2, ruleY + 12 + lh * (i + 0.5));
     }
   }
   ctx.restore();
@@ -830,7 +885,7 @@ export const drawLines = (
       const faces = places.map((p) => ({ y: headOf(p, LOOK_TABLE[episode.cast[p.subject.id]?.look ?? ""]?.male ? MALE : FEMALE).y, u: p.u }));
       drawStatus(ctx, line, age, infoBottom, faces);
     } else if (line.kind === "system" && line.form === "sign") {
-      drawSign(ctx, line, age, infoBottom);
+      drawSign(ctx, line, age, infoBottom, places.filter((p) => !p.subject.flags.includes("fg")));
     } else if (line.kind === "system") {
       drawSystem(ctx, line, age, time, infoBottom);
     } else if (line.kind === "big") {

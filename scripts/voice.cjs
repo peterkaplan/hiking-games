@@ -693,8 +693,10 @@ const cueSheet = (episode) => {
         marks.push({ name, at: shot.start + line.start });
       }
     }
-    // a game's status window pops in with its DING, unless the script cues one there itself
-    for (const line of shot.lines.filter((l) => l.kind === "system" && l.form === "status")) {
+    // a game's status window pops in with its DING, unless the script cues one there itself,
+    // or cues any sound of its own in that shot (`SND: blip` under Kaito's F rank): the shot's own sound is the window's
+    const ownSound = shot.lines.some((l) => l.kind === "snd" && l.text.trim().toLowerCase() !== "quiet");
+    for (const line of shot.lines.filter((l) => l.kind === "system" && l.form === "status" && !ownSound)) {
       const at = shot.start + line.start + 0.1;
       if (!marks.some((m) => m.name === "ding" && Math.abs(m.at - at) < 0.3)) {
         marks.push({ name: "ding", at });

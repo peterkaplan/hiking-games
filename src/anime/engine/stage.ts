@@ -5,7 +5,7 @@ import { REACH } from "./body";
 import { type Build, type Skeleton, skeleton } from "./rig";
 import type { Shot, Subject } from "./types";
 import { clamp, easeOutBack, easeOutCubic, easeOutExpo, fxTime, lerp, noise, smooth, TAU } from "./util";
-import { type ArmPose, MOVES_ON_TURN, type PoseSpec, PROPS } from "./vocab";
+import { type ArmPose, MOVES_ON_TURN, type PoseSpec, PROPS, propOfMove } from "./vocab";
 
 /**
  * Staging in time. `placeSubjects` says where everyone stands; this says where
@@ -326,7 +326,7 @@ const gestureAt = (shot: Shot, subject: Subject, t: number) => {
 const AT_REST = 0.3;
 const STILL_FLAGS = ["fg", "lying", "silhouette"];
 
-const holdsSomething = (subject: Subject) => (subject.moves ?? []).some((move) => (move.verb.split("-").at(-1) ?? "") in PROPS);
+const holdsSomething = (subject: Subject) => (subject.moves ?? []).some((move) => propOfMove(move.verb) !== null);
 
 const swing = (armPose: ArmPose, upper: number, lower = 0): ArmPose => ({
   ...armPose,
@@ -553,8 +553,8 @@ const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Po
   const sk: Skeleton = skeleton({ ...p, turn: 1 }, build, { turn: p.turn, back: p.away, modelled });
   // an umbrella goes in the other hand when the leading hand has something else
   const busy = (p.subject.moves ?? []).some((m) => {
-    const thing = m.verb.split("-").at(-1) ?? "";
-    return thing !== "umbrella" && thing in PROPS;
+    const thing = propOfMove(m.verb)?.thing;
+    return thing !== undefined && thing !== "umbrella";
   });
   // a phone at the ear is in the near hand, at the ear the lens sees (body.ts REACH.call)
   const atEar = kind === "phone" && modelled && (p.gesture ?? p.subject.pose) === "call";
@@ -632,11 +632,10 @@ const usesOf = (shot: Shot, staged: Staged[], kind: string): Use[] => {
   const out: Use[] = [];
   for (const who of staged) {
     for (const move of who.subject.moves ?? []) {
-      const [verb = "", thing = ""] = move.verb.split("-");
-      if (move.verb === kind) {
-        out.push({ who, how: "holds", at: 0 });
-      } else if (thing === kind) {
-        out.push({ who, how: verb, at: move.at ?? turnTime(shot) });
+      // `drops-sword-broken` is the sword-broken: the verb is cut off at the first hyphen only
+      const used = propOfMove(move.verb);
+      if (used?.thing === kind) {
+        out.push(used.verb === "holds" ? { who, how: "holds", at: 0 } : { who, how: used.verb, at: move.at ?? turnTime(shot) });
       }
     }
   }

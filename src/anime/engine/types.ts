@@ -41,6 +41,8 @@ export type Line = {
   direction?: string;
   /** `SYSTEM (status):` a game's status window, popped in with a DING, not the otome menu; `SYSTEM (sign):` (or `board`) a plain sign or board, with no title plaque */
   form?: "status" | "sign";
+  /** `KAI (thought):` a thought lettered free, with no box, as the page letters it; `(v.o.)` stays a narration box */
+  free?: boolean;
   voice?: number;
   /** mouth track of the recording, one character per 1/20s: 0-9 open, a-i open and rounded */
   mouth?: string;

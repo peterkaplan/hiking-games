@@ -988,6 +988,101 @@ const cap = (ctx: Ctx2D, look: Look, u: number): Drawn => {
   return { words: label(look, 0, r * 0.55, r * 1.2, r * 0.36), extent: { w: r * 2, h: r * 2.4 } };
 };
 
+/** An iron kettle helmet seen from the side and a little above: a dome with a ridge over a stiff brim, rivets round its band. */
+const helmetShape = (ctx: Ctx2D, r: number) => {
+  // the brim, its far side seen over the top
+  ctx.fillStyle = "#6c7588";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.35, r * 1.35, r * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // the dome
+  const dome = ctx.createLinearGradient(-r, -r, r, r * 0.4);
+  dome.addColorStop(0, "#d4dae4");
+  dome.addColorStop(0.45, "#8a93a6");
+  dome.addColorStop(1, "#444c60");
+  ctx.fillStyle = dome;
+  ctx.beginPath();
+  ctx.moveTo(-r, r * 0.35);
+  ctx.bezierCurveTo(-r * 1.04, -r * 1.05, r * 1.04, -r * 1.05, r, r * 0.35);
+  ctx.ellipse(0, r * 0.35, r, r * 0.26, 0, 0, Math.PI);
+  ctx.fill();
+  ctx.stroke();
+  // the ridge over the crown, and a hard glint beside it
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.12, -r * 0.62);
+  ctx.quadraticCurveTo(-r * 0.04, -r * 0.1, -r * 0.02, r * 0.6);
+  ctx.stroke();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = r * 0.06;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.55, -r * 0.3);
+  ctx.quadraticCurveTo(-r * 0.45, -r * 0.55, -r * 0.24, -r * 0.62);
+  ctx.stroke();
+  // rivets round the band
+  ctx.fillStyle = INK;
+  for (let i = 1; i < 8; i += 1) {
+    const a = Math.PI * (i / 8);
+    ctx.beginPath();
+    ctx.arc(-Math.cos(a) * r * 0.92, r * 0.35 + Math.sin(a) * r * 0.22 - r * 0.08, r * 0.035, 0, Math.PI * 2);
+    ctx.fill();
+  }
+};
+
+/** `helmet`: an iron helmet lying on its brim. */
+const helmet = (ctx: Ctx2D, look: Look, u: number): Drawn => {
+  const r = u * 0.38;
+  shadowOf(ctx, look, () => {
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.35, r * 1.35, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  helmetShape(ctx, r);
+  return { extent: { w: r * 2.7, h: r * 2 } };
+};
+
+/** `helmet-split`: the same helmet cut clean in two down the ridge, the halves fallen apart, the cut edges bright. */
+const helmetSplit = (ctx: Ctx2D, look: Look, u: number): Drawn => {
+  const r = u * 0.38;
+  const cut = 0.12;
+  const gap = r * 0.32;
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * gap, side * gap * 0.25);
+    ctx.rotate(side * 0.1);
+    // the half on this side of the cut, a line through the ridge leaning a little
+    ctx.beginPath();
+    const far = r * 3;
+    ctx.moveTo(Math.sin(cut) * -far, -far);
+    ctx.lineTo(Math.sin(cut) * far, far);
+    ctx.lineTo(side * far, far);
+    ctx.lineTo(side * far, -far);
+    ctx.closePath();
+    ctx.clip();
+    shadowOf(ctx, look, () => {
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.35, r * 1.35, r * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    helmetShape(ctx, r);
+    // the cut face: a bright clean edge along the line
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = r * 0.07;
+    ctx.beginPath();
+    ctx.moveTo(Math.sin(cut) * -r * 0.75, -r * 0.75);
+    ctx.lineTo(Math.sin(cut) * r * 0.78, r * 0.78);
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+  return { extent: { w: r * 3.4, h: r * 2 } };
+};
+
 const SWORD_STATES: Record<string, SwordState> = { sword: "whole", "sword-broken": "broken", "sword-legendary": "legendary" };
 
 /**
@@ -1040,6 +1135,8 @@ const OBJECTS: Record<string, (ctx: Ctx2D, look: Look, u: number) => Drawn> = {
   keys,
   umbrella,
   cap,
+  helmet,
+  "helmet-split": helmetSplit,
 };
 
 export const OBJECT_KINDS = new Set(Object.keys(OBJECTS));

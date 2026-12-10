@@ -462,8 +462,15 @@ const CAST: Record<string, Look> = {
   kaito: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), age: 0.6, back: "short", bangs: "messy", sides: "none", outfit: "suit", cloth: "#4a4e5c", clothShade: "#30333e", trim: "#8a2a3a", accent: "#9fc0ff", extras: ["tired", "loosetie"] }),
   // the same man in the other world: a plain tunic, a travelling cloak, a belt with a hammer at the hip
   adventurer: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), age: 0.6, back: "short", bangs: "messy", sides: "none", outfit: "plain", cloth: "#8a7458", clothShade: "#5e4c38", trim: "#e8dcc4", accent: "#9fc0ff", extras: ["cloak", "hammer", "boots", "kit:adventurer"] }),
-  // Takeru Kurogane, 17, the Hero: spiky light hair, shining plate, a red cape
-  takeru: derive("prince", { ...hair(BLONDE), ...eyes(GOLD_EYES), age: 0.1, back: "short", bangs: "messy", sides: "none", outfit: "plain", cloth: "#d8dde8", clothShade: "#9aa2b4", trim: "#c0283a", accent: "#ffd24d", extras: ["plate", "cape", "kit:hero"] }),
+  // Takeru Kurogane, 17, the Hero: spiky light hair, plate, a red cape. The plate is a mid steel (its cloth: the kit
+  // plates in it, costume.ts) so it prints in the figures' indigo, darker than Kaito's suit (style.ts styleLook maps
+  // a cloth's luma ~64 to a mid tone); pale, it printed cream like skin, and he read as a shirtless boy
+  takeru: derive("prince", { ...hair(BLONDE), ...eyes(GOLD_EYES), age: 0.1, back: "short", bangs: "messy", sides: "none", outfit: "plain", cloth: "#394050", clothShade: "#232836", trim: "#c0283a", accent: "#ffd24d", extras: ["plate", "cape", "kit:hero"] }),
+  // the castle's servant: shorter than the cast, ash-grey hair under a cloth cap, stubble, a brown tunic; never Kaito
+  servant: derive("duke", { ...hair(["#a49e94", "#6e685e", "#d6d0c6", "#2a2620"]), ...eyes(BROWN_EYES), age: 0.7, back: "short", bangs: "parted", sides: "none", outfit: "plain", cloth: "#5e4e3a", clothShade: "#3e3224", trim: "#d8ccb0", accent: "#c8b088", extras: ["servcap", "short", "stubble"] }),
+  // a castle guard: an iron kettle helmet over chestnut hair (it prints grey, not Kaito's black), a dark blue livery
+  // tunic; three of them are three guards, not three Kaitos
+  guard: derive("knight", { ...hair(CHESTNUT), ...eyes(GREY_EYES), age: 0.5, back: "short", bangs: "parted", sides: "none", outfit: "plain", cloth: "#2e3a56", clothShade: "#1c2438", trim: "#b8324a", accent: "#c4d0e4", extras: ["helmet"] }),
   // King Albrecht III: crown, grey beard, red robe under an ermine mantle
   king: derive("priest", { ...hair(["#a8a4a0", "#7a7670", "#dcd8d2", "#3a3630"]), ...eyes(GREY_EYES), age: 1, back: "short", bangs: "parted", outfit: "robe", cloth: "#9a2030", clothShade: "#661420", trim: "#e0b850", accent: "#ffd24d", extras: ["crown", "beard", "fur", "aged", "kit:king"] }),
   // Elowen, the elf archer: long straight pale hair, pointed ears, a short green cape, a quiver

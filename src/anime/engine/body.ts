@@ -440,6 +440,15 @@ export const REACH: Record<string, Reacher> = {
     const b = x.b;
     return { hand: x.chest([side * 0.66, -(b.shoulderY + 2.05), 1.8]), pole: [side * 0.8, -1, -0.3], grip: "pinch", aim: -1.2 };
   },
+  // the lead hand held out in front of the chest to the other, palm open and forward (coins lie on it); the elbow
+  // stays bent and down, so the hand, and a sword in it, stays in a medium shot instead of swinging off its edge
+  offer: (x, side) => {
+    const b = x.b;
+    if (side < 0) {
+      return null;
+    }
+    return { hand: x.chest([0.95, -(b.shoulderY + 1.95), 2.15]), pole: [0.5, -1, -0.35], grip: "open" };
+  },
   // a paper held up at the side of the chest for the other to read, the elbow down by the waist
   hold: (x, side) => {
     const b = x.b;
