@@ -112,7 +112,7 @@ export type Light = {
 };
 
 /** What an object insert can lie on (object.ts). */
-export type Surface = "road" | "zebra" | "counter" | "table" | "floor" | "bed";
+export type Surface = "road" | "zebra" | "counter" | "table" | "floor" | "bed" | "junk" | "ground";
 
 /**
  * An object insert (`object=phone:ring on=zebra view=low time=night`): one

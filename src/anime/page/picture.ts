@@ -15,6 +15,7 @@ import { truckSetCab } from "../render/town";
 import { anchorOf, cabInFront, drawCabIn, drawWindscreen, isCabIn, rimFromBehind } from "./cabin";
 import { DRESSING_EXTENT, drawDressing, floorUnit, keepClear, onWall, type Pen } from "./dressing";
 import { betaFlash, focusLines, gloomLines, sparkles, speedLines } from "./effects";
+import { GRAM } from "../render/sword";
 import { magicCircle, redSky, repairBurst, repairGlints, slash } from "./magic";
 import type { Figure, Plan, View } from "./frame";
 import { beamRays, beamsUnder, castShadow, glare, pourThrough, type Source, shadeOver, sourceOf } from "./light";
@@ -769,6 +770,12 @@ const drawFinal = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
 const repairSpot = (plan: Plan, toCanvas: (x: number, y: number) => { x: number; y: number }, s: number, w: number, h: number) => {
   const lead = plan.figures.find((f) => !f.fg);
   const prop = plan.props[0];
+  if (prop?.kind.startsWith("sword")) {
+    // a sword: on the blade where it broke, as drawProp places and scales it
+    const size = prop.u * (prop.u < 80 ? 1.35 : 1);
+    const at = toCanvas(prop.x - Math.sin(prop.angle) * GRAM.snap * size, prop.y + Math.cos(prop.angle) * GRAM.snap * size);
+    return { at, r: Math.max(prop.u * 1.8 * s, Math.min(w, h) * 0.1) };
+  }
   if (prop) {
     return { at: toCanvas(prop.x, prop.y), r: Math.max(prop.u * 1.5 * s, Math.min(w, h) * 0.1) };
   }

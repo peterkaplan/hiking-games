@@ -6,7 +6,9 @@
  * lettered last, crisp, never smaller than MIN_TEXT page pixels, which is what
  * reads at a 540 px wide page.
  */
-import { type Mood, treatFigure, treatPlate } from "../render/style";
+import { type Mood, toneSheet, treatFigure, treatPlate } from "../render/style";
+import { drawSword, drawSwordMend, GRAM, GRAM_LENGTH, type SwordState, swordShadow } from "../render/sword";
+import { repairBurst, repairGlints } from "./magic";
 import type { ObjectShot, Surface } from "./types";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -21,7 +23,7 @@ const INK = "#111111";
 const PAPER = "#ffffff";
 
 type Time = "night" | "day" | "dawn";
-type Look = { obj: ObjectShot; on: Surface; time: Time; rows: string[]; w: number; h: number; seed: number };
+type Look = { obj: ObjectShot; on: Surface; time: Time; rows: string[]; w: number; h: number; seed: number; mend: boolean };
 
 const rand = (seed: number) => {
   let s = seed % 2_147_483_647 || 1;
@@ -47,6 +49,12 @@ export const surfaceOf = (location: string, kind: string): Surface => {
   if (location.startsWith("konbini") && !location.includes("out")) {
     return "counter";
   }
+  if (location.includes("alley")) {
+    return "junk";
+  }
+  if (kind.startsWith("sword")) {
+    return "ground";
+  }
   if (location.includes("room") || location.includes("flat") || location.includes("home")) {
     return kind === "phone" ? "bed" : "table";
   }
@@ -64,6 +72,8 @@ const SURFACE_TONE: Record<Surface, string> = {
   table: "#a98c6a",
   floor: "#c9c1b2",
   bed: "#eeeeee",
+  junk: "#4a4a4a",
+  ground: "#b0aa9e",
 };
 
 /** The ground plane, in page px: straight down, or low with a horizon a third of the way down. */
@@ -189,6 +199,11 @@ const plane = (ctx: Ctx2D, look: Look, low: boolean) => {
     }
   } else if (on === "counter") {
     counter(ctx, look, low, top);
+  } else if (on === "junk" || on === "ground") {
+    cobbles(ctx, look, top);
+    if (on === "junk") {
+      junk(ctx, look, top);
+    }
   }
   if (low) {
     horizon(ctx, look, top);
@@ -231,11 +246,188 @@ const counter = (ctx: Ctx2D, look: Look, low: boolean, top: number) => {
   ctx.fill();
 };
 
+/** Wet cobbles (`junk`) or worn stone (`ground`): rounded setts in rows, dark seams, puddles that catch the light. */
+const cobbles = (ctx: Ctx2D, look: Look, top: number) => {
+  const { w, h } = look;
+  const r = rand(look.seed + 11);
+  const size = Math.max(w, h) * 0.06;
+  ctx.lineWidth = 2;
+  for (let y = top; y < h + size; y += size * 0.8) {
+    const shift = (Math.round((y - top) / (size * 0.8)) % 2) * size * 0.5;
+    for (let x = -size + shift; x < w + size; x += size) {
+      ctx.beginPath();
+      ctx.ellipse(x + (r() - 0.5) * size * 0.12, y, size * 0.44, size * 0.34, (r() - 0.5) * 0.3, 0, Math.PI * 2);
+      const dark = r() < 0.5;
+      if (look.on === "junk") {
+        ctx.fillStyle = dark ? "#3e3e3e" : "#444444";
+      } else {
+        ctx.fillStyle = dark ? "#c4beb2" : "#ccc6ba";
+      }
+      ctx.fill();
+      ctx.strokeStyle = look.on === "junk" ? "rgba(0,0,0,0.6)" : "rgba(0,0,0,0.3)";
+      ctx.stroke();
+      // a wet glint on its top edge
+      ctx.beginPath();
+      ctx.ellipse(x - size * 0.08, y - size * 0.14, size * 0.2, size * 0.06, -0.2, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.3)";
+      ctx.fill();
+    }
+  }
+  if (look.on === "junk") {
+    // puddles with rain rings in them
+    for (let i = 0; i < 4; i += 1) {
+      const px = r() * w;
+      const py = top + r() * (h - top);
+      const pr = Math.max(w, h) * (0.06 + r() * 0.08);
+      ctx.beginPath();
+      ctx.ellipse(px, py, pr, pr * 0.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#808080";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.lineWidth = 1.5;
+      for (let j = 0; j < 3; j += 1) {
+        ctx.beginPath();
+        ctx.ellipse(px + (r() - 0.5) * pr, py + (r() - 0.5) * pr * 0.4, pr * 0.18, pr * 0.07, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+};
+
+/** Is a point on the panel's diagonal, where the sword lies? Junk keeps off it so the sword reads. */
+const onDiagonal = (look: Look, x: number, y: number, pad: number) => {
+  const { w, h } = look;
+  const d = Math.hypot(w, h);
+  // the line from the bottom left to the top right, through the middle
+  return Math.abs((x - w / 2) * (h / d) + (y - h / 2) * (w / d)) < pad;
+};
+
+const crate = (ctx: Ctx2D, s: number) => {
+  // a split crate: boards, one broken off short
+  ctx.fillStyle = "#a09078";
+  ctx.fillRect(-s / 2, -s / 2, s, s);
+  ctx.strokeRect(-s / 2, -s / 2, s, s);
+  ctx.lineWidth = 2;
+  for (let b = 1; b < 4; b += 1) {
+    ctx.beginPath();
+    ctx.moveTo(-s / 2, -s / 2 + (b * s) / 4);
+    ctx.lineTo(s / 2, -s / 2 + (b * s) / 4);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#2a2622";
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.1, -s / 2);
+  ctx.lineTo(s * 0.35, -s / 2);
+  ctx.lineTo(s * 0.2, -s * 0.2);
+  ctx.lineTo(s * 0.05, -s * 0.32);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+};
+
+const shield = (ctx: Ctx2D, s: number) => {
+  // a dented round shield, its boss and rim
+  ctx.fillStyle = "#8e8e8e";
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.42, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = "#9a9a9a";
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(s * 0.1, -s * 0.4);
+  ctx.lineTo(s * 0.2, -s * 0.2);
+  ctx.lineTo(s * 0.12, -s * 0.05);
+  ctx.stroke();
+};
+
+/** A snapped spear shaft (`wood`) or a rusted broken blade with no hilt. */
+const shard = (ctx: Ctx2D, s: number, wood: boolean) => {
+  ctx.fillStyle = wood ? "#a88e6c" : "#aaa6a0";
+  ctx.beginPath();
+  ctx.moveTo(-s, -s * 0.06);
+  ctx.lineTo(s * 0.5, -s * 0.06);
+  ctx.lineTo(s * 0.6, -s * 0.13);
+  ctx.lineTo(s * 0.56, 0);
+  ctx.lineTo(s * 0.68, s * 0.06);
+  ctx.lineTo(-s, s * 0.06);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  if (!wood) {
+    ctx.fillStyle = "#4a3a2e";
+    ctx.fillRect(-s * 0.3, -s * 0.03, s * 0.14, s * 0.07);
+  }
+};
+
+/** A heap of junk round the edges of the panel, kept off the sword's diagonal: split crates, spear shafts, a shield, broken blades. */
+const junk = (ctx: Ctx2D, look: Look, top: number) => {
+  const { w, h } = look;
+  const r = rand(look.seed + 29);
+  const m = Math.min(w, h);
+  const spots: { x: number; y: number }[] = [];
+  for (let i = 0; i < 80 && spots.length < 14; i += 1) {
+    const x = r() * w;
+    const y = top + r() * (h - top);
+    if (!onDiagonal(look, x, y, m * 0.24) && spots.every((p) => Math.hypot(p.x - x, p.y - y) > m * 0.15)) {
+      spots.push({ x, y });
+    }
+  }
+  ctx.lineJoin = "miter";
+  for (const [i, p] of spots.entries()) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate((r() - 0.5) * 1.6);
+    const s = m * (0.16 + r() * 0.12);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    const kind = i % 4;
+    if (kind === 0) {
+      crate(ctx, s);
+    } else if (kind === 2) {
+      shield(ctx, s);
+    } else {
+      shard(ctx, s, kind === 1);
+    }
+    ctx.restore();
+  }
+};
+
+/** Rain over the whole panel: long slanting streaks, white in an ink hairline. */
+const rain = (ctx: Ctx2D, look: Look) => {
+  const { w, h } = look;
+  const r = rand(look.seed + 41);
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let i = 0; i < (w * h) / 5000; i += 1) {
+    const x = r() * w * 1.2;
+    const y = r() * h;
+    const len = 30 + r() * 60;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - len * 0.25, y + len);
+    ctx.strokeStyle = "rgba(0,0,0,0.5)";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+  ctx.restore();
+};
+
 /** Above the horizon of a low view: the street at night, the sky at dawn, a wall indoors. */
 const horizon = (ctx: Ctx2D, look: Look, top: number) => {
   const { w, on, time } = look;
   const r = rand(look.seed + 3);
-  const outdoor = on === "road" || on === "zebra";
+  const outdoor = on === "road" || on === "zebra" || on === "junk" || on === "ground";
   const g = ctx.createLinearGradient(0, 0, 0, top);
   if (time === "night") {
     g.addColorStop(0, "#151515");
@@ -796,7 +988,45 @@ const cap = (ctx: Ctx2D, look: Look, u: number): Drawn => {
   return { words: label(look, 0, r * 0.55, r * 1.2, r * 0.36), extent: { w: r * 2, h: r * 2.4 } };
 };
 
+const SWORD_STATES: Record<string, SwordState> = { sword: "whole", "sword-broken": "broken", "sword-legendary": "legendary" };
+
+/**
+ * From the insert's frame (centred, u page px long) into Gram's own units. The
+ * whole sword's middle sits on the origin, so a before and after line up; the
+ * broken sword on its own (`close`) is framed on what is left of it, larger.
+ */
+const swordFrame = (ctx: Ctx2D, u: number, close: boolean) => {
+  const sc = close ? (u * 0.84) / (GRAM.end - GRAM.snap + 0.4) : u / GRAM_LENGTH;
+  ctx.scale(sc, sc);
+  ctx.translate(0, close ? -(GRAM.snap + GRAM.end) / 2 : -(GRAM.tip + GRAM.end) / 2);
+  return sc;
+};
+
+/** Its outline in the sword's units at scale `sc`: firm enough for a full page. */
+const swordLine = (u: number, sc: number) => Math.max(2.6, u * 0.0032) / sc;
+
+const isClose = (look: Look) => look.obj.kind === "sword-broken" && !look.mend;
+
+/** Gram lying along the panel's diagonal, point to the top right (sword.ts). */
+const sword = (ctx: Ctx2D, look: Look, u: number): Drawn => {
+  const state = SWORD_STATES[look.obj.kind] ?? "whole";
+  shadowOf(ctx, look, () => {
+    ctx.save();
+    swordFrame(ctx, u, isClose(look));
+    swordShadow(ctx, state);
+    ctx.restore();
+  });
+  ctx.save();
+  const sc = swordFrame(ctx, u, isClose(look));
+  drawSword(ctx, state, 0, swordLine(u, sc));
+  ctx.restore();
+  return { extent: { w: u * 0.45, h: u } };
+};
+
 const OBJECTS: Record<string, (ctx: Ctx2D, look: Look, u: number) => Drawn> = {
+  sword,
+  "sword-broken": sword,
+  "sword-legendary": sword,
   phone,
   sheet,
   paper: sheet,
@@ -817,6 +1047,10 @@ export const OBJECT_KINDS = new Set(Object.keys(OBJECTS));
 const sizeFor = (kind: string, w: number, h: number, low: boolean) => {
   const tall = kind === "phone" || kind === "sheet" || kind === "paper" || kind === "order";
   const fill = low ? 0.62 : 0.84;
+  if (kind.startsWith("sword")) {
+    // along the panel's diagonal, the pommel and the point near its corners
+    return Math.hypot(w, h) * (low ? 0.7 : 0.8);
+  }
   if (tall) {
     // the long side along the panel's height, unless the panel is very wide
     return Math.min(h * fill, w * fill * (kind === "phone" ? 1.9 : 1.3));
@@ -845,7 +1079,7 @@ const placeOf = (obj: ObjectShot, w: number, h: number) => {
  * px). Returns warnings: words that could not be fitted at the smallest
  * readable size.
  */
-export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, location: string, night: boolean, rows: string[], k: number): string[] => {
+export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, location: string, night: boolean, rows: string[], k: number, fx: string[] = []): string[] => {
   const ctx = canvas.getContext("2d");
   const notes: string[] = [];
   if (!ctx) {
@@ -858,20 +1092,40 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
     time = "dawn";
   }
   time = obj.time ?? time;
-  const look: Look = { obj, on: obj.on ?? surfaceOf(location, obj.kind), time, rows, w, h, seed: hash(`${obj.kind}${location}${rows.join()}`) };
+  const look: Look = { obj, on: obj.on ?? surfaceOf(location, obj.kind), time, rows, w, h, seed: hash(`${obj.kind}${location}${rows.join()}`), mend: fx.includes("repair") };
   const low = obj.view === "low";
   const draw = OBJECTS[obj.kind];
   if (!draw) {
     notes.push(`object=${obj.kind} is not an object I can draw (${[...OBJECT_KINDS].join(", ")}).`);
   }
   const { u, cx, cy, squash } = placeOf(obj, w, h);
-  const turn = (look.seed % 2 === 0 ? 1 : -1) * (obj.kind === "phone" || obj.kind === "sheet" ? 0.12 : 0.35);
+  const isSword = obj.kind.startsWith("sword");
+  // a sword lies along the diagonal, point to the top right; anything else turned a little
+  const turn = isSword ? Math.atan2(w, h * squash) : (look.seed % 2 === 0 ? 1 : -1) * (obj.kind === "phone" || obj.kind === "sheet" ? 0.12 : 0.35);
   ctx.setTransform(k, 0, 0, k, 0, 0);
   plane(ctx, look, low);
   const screenOn = obj.kind === "phone" && !obj.states.includes("off");
   lightOver(ctx, look, screenOn ? { x: cx, y: cy, r: u * 0.8 } : null);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   treatPlate(ctx, moodOf(time));
+  const swordState = SWORD_STATES[obj.kind];
+  // the [Repair] flash on a sword: centred on the break, the panel dark tone, rays out of it
+  const mending = swordState && fx.includes("repair");
+  const snapAt = () => {
+    ctx.save();
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.translate(cx, cy);
+    ctx.scale(1, squash);
+    ctx.rotate(turn);
+    swordFrame(ctx, u, false);
+    const p = ctx.getTransform().transformPoint(new DOMPoint(0, GRAM.snap));
+    ctx.restore();
+    return { x: p.x, y: p.y };
+  };
+  if (mending) {
+    const tone = toneSheet(ctx, 0.62, 4.4 * k) ?? "rgba(0,0,0,0.6)";
+    repairBurst(ctx, canvas.width, canvas.height, snapAt(), u * 0.16 * k, look.seed.toString(), k, tone);
+  }
   // the object on a layer of its own, printed as a figure is
   const layer = document.createElement("canvas");
   layer.width = canvas.width;
@@ -888,17 +1142,34 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
   };
   place(lctx);
   const drawn = draw(lctx, look, u);
-  if (time === "night" && !screenOn) {
-    // the object picks up only what light there is
+  if (time === "night" && !screenOn && !mending && swordState !== "legendary") {
+    // the object picks up only what light there is (a sword, the hero of its panel, a little more)
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = "source-atop";
-    lctx.fillStyle = "rgba(0,0,20,0.35)";
+    lctx.fillStyle = swordState ? "rgba(0,0,20,0.12)" : "rgba(0,0,20,0.35)";
     lctx.fillRect(0, 0, layer.width, layer.height);
     lctx.globalCompositeOperation = "source-over";
+  }
+  if (mending && swordState) {
+    // light pouring along the blade from the break to the point
+    lctx.save();
+    place(lctx);
+    const sc = swordFrame(lctx, u, false);
+    drawSwordMend(lctx, swordState, swordLine(u, sc));
+    lctx.restore();
   }
   treatFigure(layer, 0, moodOf(time));
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(layer, 0, 0);
+  if (mending) {
+    repairGlints(ctx, snapAt(), u * 0.16 * k, look.seed.toString(), k);
+  }
+  if (look.on === "junk") {
+    ctx.save();
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    rain(ctx, look);
+    ctx.restore();
+  }
   if (drawn.words) {
     ctx.save();
     place(ctx);
@@ -932,5 +1203,6 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
 /** Where an object insert's object is, as a circle in the panel's page px, for keeping balloons off it. */
 export const objectKeep = (obj: ObjectShot, w: number, h: number) => {
   const { u, cx, cy } = placeOf(obj, w, h);
-  return { x: cx, y: cy, r: u * 0.5 };
+  // a sword is long and thin: keep only round its middle
+  return { x: cx, y: cy, r: u * (obj.kind.startsWith("sword") ? 0.22 : 0.5) };
 };

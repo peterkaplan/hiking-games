@@ -1,5 +1,6 @@
 import type { PropAt } from "../engine/stage";
 import { clamp, TAU } from "../engine/util";
+import { drawSword } from "./sword";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -828,48 +829,9 @@ const shape = (ctx: Ctx2D, pts: [number, number][], fill: string, line = INK, w 
   ctx.stroke();
 };
 
-/** A sword held point up: `sword-broken` snapped a third of the way up, `sword`, `sword-legendary` with a glow and rays. */
+/** Gram held point up (sword.ts): `sword-broken` snapped a third of the way up, `sword`, `sword-legendary` lit. */
 const swordOf = (state: "broken" | "whole" | "legendary") => (ctx: Ctx2D, _prop: PropAt, time: number) => {
-  ctx.lineJoin = "miter";
-  const tip = state === "broken" ? -1.3 : -3.6;
-  if (state === "legendary") {
-    ctx.save();
-    ctx.globalAlpha = 0.55 + Math.sin(time * 4) * 0.1;
-    ctx.fillStyle = "#fff6b0";
-    ctx.beginPath();
-    ctx.ellipse(0, -1.9, 0.75, 2.4, 0, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = "#e0b830";
-    ctx.lineWidth = 0.05;
-    for (let i = 0; i < 10; i += 1) {
-      const a = (i / 10) * TAU;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 0.9, -1.9 + Math.sin(a) * 2.4);
-      ctx.lineTo(Math.cos(a) * 1.4, -1.9 + Math.sin(a) * 3.0);
-      ctx.stroke();
-    }
-  }
-  const blade = state === "legendary" ? "#ffffff" : "#d8dde8";
-  if (state === "broken") {
-    shape(ctx, [[-0.16, -0.45], [-0.16, tip + 0.1], [-0.04, tip - 0.08], [0.06, tip + 0.06], [0.16, tip - 0.12], [0.16, -0.45]], blade);
-  } else {
-    shape(ctx, [[-0.16, -0.45], [-0.16, tip + 0.4], [0, tip], [0.16, tip + 0.4], [0.16, -0.45]], blade);
-    ctx.beginPath();
-    ctx.moveTo(0, -0.5);
-    ctx.lineTo(0, tip + 0.35);
-    ctx.lineWidth = 0.03;
-    ctx.strokeStyle = "#8a92a6";
-    ctx.stroke();
-  }
-  // the guard, the grip in the fist, the pommel
-  shape(ctx, [[-0.62, -0.5], [0.62, -0.5], [0.62, -0.32], [-0.62, -0.32]], state === "legendary" ? "#f0c840" : "#8a7044");
-  shape(ctx, [[-0.1, -0.32], [0.1, -0.32], [0.1, 0.5], [-0.1, 0.5]], "#4a2c1a");
-  ctx.beginPath();
-  ctx.arc(0, 0.6, 0.15, 0, TAU);
-  ctx.fillStyle = state === "legendary" ? "#c0263c" : "#8a7044";
-  ctx.fill();
-  ctx.stroke();
+  drawSword(ctx, state, time, 0.05, true);
 };
 
 /** A longbow held upright by its grip, the string drawn straight. */
@@ -1152,6 +1114,9 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
     const edge = { folded: 0.89, order: ORDER_H / 2 }[prop.kind as "folded"] ?? 0.62;
     thumb(ctx, clamp(gx, -0.7, 0.7), gy >= 0, hand, edge);
   }
+  if (prop.kind.startsWith("sword") && prop.grip && prop.shown >= 1) {
+    swordFist(ctx, hand);
+  }
   if (prop.kind === "onigiri" && prop.grip && prop.shown >= 1) {
     // pinched at its base: the thumb up its face from below, two fingertips round its far corner
     const dir = prop.holder.turn < 0 ? 1 : -1;
@@ -1179,6 +1144,28 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
     }
   }
   ctx.restore();
+};
+
+/** A fist round Gram's grip (sword.ts units): four fingers wrapped across it, the thumb over the top one, the pommel showing below. */
+const swordFist = (ctx: Ctx2D, hand: HandSkin) => {
+  const piece = (x: number, y: number, w: number, h: number) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, h * 0.45);
+    ctx.fillStyle = hand.skin;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = hand.shade;
+    ctx.fillRect(x, y + h * 0.62, w, h);
+    ctx.restore();
+    ctx.lineWidth = 0.026;
+    ctx.strokeStyle = hand.line;
+    ctx.stroke();
+  };
+  for (let i = 0; i < 4; i += 1) {
+    piece(-0.17, -0.1 + i * 0.13, 0.33, 0.14);
+  }
+  piece(-0.21, -0.19, 0.27, 0.11);
 };
 
 /** A fingertip laid over the edge of a held thing, from `x` reaching in to `tipX`: rounded, a nail at its end, its lower side in shadow. */
