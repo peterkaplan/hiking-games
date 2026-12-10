@@ -1,4 +1,4 @@
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type Texture } from "three";
+import { CanvasTexture, LinearFilter, LinearMipmapNearestFilter, RepeatWrapping, type Texture } from "three";
 
 /**
  * Painted textures, made by code once per set with the 2D context, the way a
@@ -835,7 +835,7 @@ export const texture = (key: string, paint: () => HTMLCanvasElement, o: TexOpts 
   }
   const mip = o.mip !== false;
   t.generateMipmaps = mip;
-  t.minFilter = mip ? LinearMipmapLinearFilter : LinearFilter;
+  t.minFilter = mip ? LinearMipmapNearestFilter : LinearFilter;
   t.magFilter = LinearFilter;
   t.anisotropy = 1;
   t.flipY = o.flipY ?? true;

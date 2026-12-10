@@ -9,6 +9,7 @@
  *   node scripts/spike-3d.cjs --repeat         check that painting a frame twice gives the same bytes
  *   node scripts/spike-3d.cjs --sheet          a sheet: frames, plates, the baseline, the references
  *   node scripts/spike-3d.cjs --debug=N        a buffer instead (1 shafts, 2 depth, 3 occlusion, 4 mirror, 5 line)
+ *   node scripts/spike-3d.cjs --project="x,y,z;x,y,z"   where world points fall in each frame
  *   OUT=dir node scripts/spike-3d.cjs          where to write (default out/spike-3d)
  *
  * Each set-up is drawn once to look at, then `frames` times with the set
@@ -111,6 +112,12 @@ const main = async () => {
     if (first.prep) {
       process.stdout.write(`first frame of the run: ${JSON.stringify(first.prep)} (ms; painted = texture painting, compile = shaders)\n`);
       report.prep = first.prep;
+    }
+    const project = arg("project", "");
+    if (project) {
+      const pts = project.split(";").map((p) => p.split(",").map(Number));
+      const px = await page.evaluate(([n, q]) => window.spike.project(n, q), [name, pts]);
+      process.stdout.write(`  ${name}: ${pts.map((p, i) => `(${p.join(", ")}) at ${px[i].join(", ")}`).join("; ")}\n`);
     }
     if (debug) {
       png(path.join(OUT, `${name}-debug${debug}.png`), first.png);

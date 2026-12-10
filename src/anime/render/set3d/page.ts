@@ -54,6 +54,8 @@ type Api = {
   names: () => string[];
   frame: (name: string, opts: FrameOpts) => Promise<{ png: string; timing: FrameTiming | Timing; shadow: number; prep: Prep | null }>;
   repeat: (name: string) => Promise<{ same: boolean; a: number; b: number }>;
+  /** where world points fall in a set-up's frame (pixels), to check by eye where a shadow or a pool should be */
+  project: (name: string, points: [number, number, number][]) => [number, number][];
 };
 
 let lastShadow = "";
@@ -128,6 +130,17 @@ const api: Api = {
     renderSet(scene, lensOf(setup.lens), THRONE_LIGHT, ctx, 1, setup.shot);
     const b = hashOf(ctx);
     return { same: a === b, a, b };
+  },
+  project: (name, points) => {
+    const setup = SETUPS.find((s) => s.name === name) ?? SETUPS[0];
+    if (!setup) {
+      return [];
+    }
+    const cam = lensOf(setup.lens);
+    return points.map((p) => {
+      const v = new Vector3(...p).project(cam);
+      return [Math.round(((v.x + 1) / 2) * W), Math.round(((1 - v.y) / 2) * H)];
+    });
   },
 };
 

@@ -1,8 +1,10 @@
 import {
+  Box3,
   BufferAttribute,
   BufferGeometry,
   Camera,
   CanvasTexture,
+  Color,
   Data3DTexture,
   DataTexture,
   DataUtils,
@@ -152,6 +154,8 @@ export type Lighting = {
   reflect?: number;
   /** air density low and high (shafts thin toward the roof) */
   shaftTop?: number;
+  /** what lies wholly above this height (m) is left out of the floor's reflection (default 7.5) */
+  mirrorTop?: number;
   /**
    * how much of the shade's hue a painted surface takes (default 0.55): a
    * background painter keeps the shade's value and leans it cool, rather than
@@ -273,21 +277,25 @@ uniform float uAmbK;
 uniform float uTexel;
 uniform vec4 uRise;
 uniform highp sampler3D tFill;
-uniform highp sampler3D tFillDir;
 uniform vec3 uFillMin;
 uniform vec3 uFillSize;
 uniform int uFillOn;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
-float sunAt(vec4 s, vec3 n, vec4 nz) {
+float sunAt(vec4 s, vec3 n) {
   vec3 p = s.xyz / s.w * 0.5 + 0.5;
   if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) {
     return 1.0;
   }
   float z = p.z - 0.0012 - 0.002 * (1.0 - abs(dot(n, uSun)));
+  if (uPass == 2) {
+    // in the floor's reflection one tap is plenty
+    return texture(tShadow, vec3(p.xy, z));
+  }
   // the edge of a cast shadow wavers a little, as a brush edge does; each tap compares four texels and blends them
-  vec2 c = p.xy + (nz.zw - 0.5) * uTexel * 1.6;
+  vec2 jit = texture(tNoise, vW.xz * 0.41 + vW.y * 0.23).zw;
+  vec2 c = p.xy + (jit - 0.5) * uTexel * 1.6;
   float u = uTexel * 1.1;
   float lit = texture(tShadow, vec3(c + vec2(-u, -u), z));
   lit += texture(tShadow, vec3(c + vec2(u, -u), z));
@@ -343,12 +351,11 @@ void main() {
     float col = floor((q.x - off) / uBlock.x);
     float h = hash12(vec2(col, row) + uId * 0.37);
     float h2 = hash12(vec2(row * 1.7, col * 3.1) + 3.1);
-    albedo *= 0.955 + 0.09 * h;
-    albedo *= vec3(1.0 + (h2 - 0.5) * 0.06, 1.0, 1.0 - (h2 - 0.5) * 0.08);
+    albedo *= 0.968 + 0.064 * h;
+    albedo *= vec3(1.0 + (h2 - 0.5) * 0.05, 1.0, 1.0 - (h2 - 0.5) * 0.06);
   }
   // pigment pooled broadly across a big surface: value and warmth drift together
   vec4 nz = texture(tNoise, fc * 0.035 + vec2(uId * 0.137, uId * 0.071));
-  vec4 nzFine = texture(tNoise, vW.xz * 0.41 + vW.y * 0.23);
   float broad = nz.x;
   float drift = (broad - 0.5) * 2.0 * uResp.w;
   albedo *= vec3(1.0 + drift * 1.25, 1.0 + drift, 1.0 + drift * 0.7);
@@ -387,7 +394,7 @@ void main() {
     }
     // brighter toward the top of a tall window, where it sees more sky
     c *= uGlow * (0.92 + 0.12 * smoothstep(2.0, 9.0, vW.y));
-    oCol = vec4(c, uPass == 2 ? vW.y : 1.0);
+    oCol = vec4(c, uPass == 2 ? vW.y + 1.0 : 1.0);
     oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, -vV.z);
     return;
   }
@@ -396,7 +403,7 @@ void main() {
     if (uKind == ${SHADER.flame}) {
       c = mix(c, vec3(1.0, 0.98, 0.9), smoothstep(0.55, 1.0, dot(n, toEye)));
     }
-    oCol = vec4(c, uPass == 2 ? vW.y : 1.0);
+    oCol = vec4(c, uPass == 2 ? vW.y + 1.0 : 1.0);
     oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, -vV.z);
     return;
   }
@@ -413,7 +420,7 @@ void main() {
   float ndl = dot(n, uSun);
   // a painted terminator: the turn into shade is a short soft gradient, not a cut
   float facing = smoothstep(-0.04, 0.32, ndl);
-  float vis = facing > 0.0 ? sunAt(vS, n, nzFine) : 0.0;
+  float vis = facing > 0.0 ? sunAt(vS, n) : 0.0;
   float lit = facing * vis;
   vec3 through = lit > 0.0 ? glassAt(vS) : vec3(1.0);
   // the sky and the bounce lean the shade's hue; the shade keeps its value
@@ -421,16 +428,8 @@ void main() {
   hemi /= max(luma(hemi), 0.05);
   float rise = 1.0 - uRise.z * smoothstep(uRise.x, uRise.y, vW.y);
   vec3 amb = uShade * hemi * uAmbK * rise;
-  // the soft lights (windows, lamps, candles), gathered ahead into a grid: their sum and the way they lean
-  vec3 fill = vec3(0.0);
-  if (uFillOn == 1) {
-    vec3 g = (vW - uFillMin) / uFillSize;
-    vec3 irr = texture(tFill, g).rgb;
-    vec3 lean = texture(tFillDir, g).xyz;
-    float len = length(lean);
-    float dir = len > 1e-3 ? max(dot(n, lean / len), 0.0) : 0.5;
-    fill = irr * (0.3 + 0.7 * mix(0.5, dir, clamp(len, 0.0, 1.0)));
-  }
+  // the soft lights (windows, lamps, candles), gathered ahead into a grid round the room: one read
+  vec3 fill = uFillOn == 1 ? texture(tFill, (vW - uFillMin) / uFillSize).rgb : vec3(0.0);
   vec3 key = uSunColor * uSunK * (0.8 + 0.2 * ndl) * lit * through;
   vec3 col = albedo * (amb + fill * rise + key);
   float ndv = max(dot(n, toEye), 0.0);
@@ -459,7 +458,8 @@ void main() {
   }
   col += albedo * uGlow;
   if (uPass == 2) {
-    oCol = vec4(col, vW.y);
+    // in the floor's reflection alpha is the height above the floor plus one (zero: nothing there)
+    oCol = vec4(col, vW.y + 1.0);
     oInfo = vec4(0.0);
     return;
   }
@@ -539,7 +539,7 @@ void main() {
   float len = min(depth / max(-dir.z, 1e-3), uFar);
   vec3 o = (uViewInv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec3 d = normalize((uViewInv * vec4(dir, 0.0)).xyz);
-  const int N = 16;
+  const int N = 12;
   float jitter = hash12(gl_FragCoord.xy + uSeed);
   vec3 sum = vec3(0.0);
   for (int i = 0; i < N; i++) {
@@ -672,7 +672,8 @@ void main() {
     vec4 vv = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
     vec3 v = normalize(vv.xyz / vv.w);
     float graze = pow(1.0 - abs(dot(n0, v)), 2.0);
-    float k = m0.g * uReflect * mix(0.35, 1.0, graze) * exp(-max(r.a, 0.0) / 3.5);
+    // alpha is the reflected thing's height plus one; below one, partly or wholly nothing
+    float k = m0.g * uReflect * mix(0.35, 1.0, graze) * exp(-max(r.a - 1.0, 0.0) / 3.5) * smoothstep(0.3, 1.0, r.a);
     c = mix(c, r.rgb, clamp(k, 0.0, 0.85));
   }
   // the room's air between the lens and the surface
@@ -736,7 +737,7 @@ void main() {
   float coc = cocAt(vUv);
   vec3 sum = vec3(0.0);
   float wsum = 0.0;
-  const int K = 16;
+  const int K = 12;
   float rot = hash12(gl_FragCoord.xy) * 6.2832;
   for (int k = 0; k < K; k++) {
     float fk = float(k) + 0.5;
@@ -814,7 +815,8 @@ const setup = (): Gl => {
   const canvas = document.createElement("canvas");
   canvas.width = 4;
   canvas.height = 4;
-  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true });
+  // not premultiplied: a clear colour keeps its colour whatever its alpha (the floor's mirror is cleared to the haze, alpha 0)
+  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.autoClear = false;
   // nearest first, whatever the material, so the depth test spares the far walls' painting
@@ -1005,7 +1007,6 @@ const SHARED = {
   uTexel: { value: 1 / SHADOW_SIZE },
   uRise: { value: new Vector4(0, 1, 0, 0) },
   tFill: { value: null as Texture | null },
-  tFillDir: { value: null as Texture | null },
   uFillMin: { value: new Vector3() },
   uFillSize: { value: new Vector3(1, 1, 1) },
   uFillOn: { value: 0 },
@@ -1173,15 +1174,17 @@ export const setLens = (opts: SetOpts) => {
   lensDefault = { ...opts };
 };
 
-type Fill = { key: string; irr: Data3DTexture; dir: Data3DTexture; min: Vector3; size: Vector3; ms: number };
+type Fill = { key: string; irr: Data3DTexture; min: Vector3; size: Vector3; ms: number };
 let fillCache: Fill | null = null;
 const FILL_CELL = 0.4;
 const FILL_MAX = 64;
+/** a soft light falls on a surface from every side at once, on average: half the turn toward it */
+const FILL_FACING = 0.65;
 
 /**
- * The soft lights summed ahead into a grid over the room (a cell about 0.4 m),
- * with the way their light leans: a surface then reads two texels instead of
- * adding up every lamp. Made again only when the lights change.
+ * The soft lights summed ahead into a grid over the room (a cell about 0.4 m):
+ * a surface then reads one texel instead of adding up every lamp. Made again
+ * only when the lights change.
  */
 const fillOf = (points: PointLight[]): Fill | null => {
   const pts = points.slice(0, MAXP);
@@ -1204,7 +1207,6 @@ const fillOf = (points: PointLight[]): Fill | null => {
   const ny = Math.min(FILL_MAX, Math.max(2, Math.ceil(size.y / FILL_CELL)));
   const nz = Math.min(FILL_MAX, Math.max(2, Math.ceil(size.z / FILL_CELL)));
   const irr = new Uint16Array(nx * ny * nz * 4);
-  const dir = new Uint16Array(nx * ny * nz * 4);
   const half = DataUtils.toHalfFloat;
   for (let k = 0; k < nz; k++) {
     const z = lo.z + ((k + 0.5) / nz) * size.z;
@@ -1215,56 +1217,32 @@ const fillOf = (points: PointLight[]): Fill | null => {
         let r = 0;
         let g = 0;
         let b = 0;
-        let dx = 0;
-        let dy = 0;
-        let dz = 0;
-        let w = 0;
         for (const p of pts) {
           const ex = p.pos[0] - x;
           const ey = p.pos[1] - y;
           const ez = p.pos[2] - z;
-          const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
-          const f = Math.max(0, 1 - d / p.radius);
-          if (f <= 0) {
-            continue;
-          }
-          const f2 = f * f;
-          r += p.color[0] * f2;
-          g += p.color[1] * f2;
-          b += p.color[2] * f2;
-          const lw = (p.color[0] * 0.2126 + p.color[1] * 0.7152 + p.color[2] * 0.0722) * f2;
-          const inv = 1 / Math.max(d, 1e-3);
-          dx += ex * inv * lw;
-          dy += ey * inv * lw;
-          dz += ez * inv * lw;
-          w += lw;
+          const f = Math.max(0, 1 - Math.sqrt(ex * ex + ey * ey + ez * ez) / p.radius);
+          r += p.color[0] * f * f;
+          g += p.color[1] * f * f;
+          b += p.color[2] * f * f;
         }
         const o = ((k * ny + j) * nx + i) * 4;
-        irr[o] = half(r);
-        irr[o + 1] = half(g);
-        irr[o + 2] = half(b);
+        irr[o] = half(r * FILL_FACING);
+        irr[o + 1] = half(g * FILL_FACING);
+        irr[o + 2] = half(b * FILL_FACING);
         irr[o + 3] = half(1);
-        const iw = w > 0 ? 1 / w : 0;
-        dir[o] = half(dx * iw);
-        dir[o + 1] = half(dy * iw);
-        dir[o + 2] = half(dz * iw);
-        dir[o + 3] = half(1);
       }
     }
   }
-  const tex = (data: Uint16Array) => {
-    const t = new Data3DTexture(data, nx, ny, nz);
-    t.format = RGBAFormat;
-    t.type = HalfFloatType;
-    t.minFilter = LinearFilter;
-    t.magFilter = LinearFilter;
-    t.unpackAlignment = 1;
-    t.needsUpdate = true;
-    return t;
-  };
+  const t = new Data3DTexture(irr, nx, ny, nz);
+  t.format = RGBAFormat;
+  t.type = HalfFloatType;
+  t.minFilter = LinearFilter;
+  t.magFilter = LinearFilter;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
   fillCache?.irr.dispose();
-  fillCache?.dir.dispose();
-  fillCache = { key, irr: tex(irr), dir: tex(dir), min: lo, size, ms: now() - t0 };
+  fillCache = { key, irr: t, min: lo, size, ms: now() - t0 };
   return fillCache;
 };
 
@@ -1284,7 +1262,6 @@ const setLight = (light: Lighting) => {
   SHARED.uRise.value.set(rise.from, rise.to, rise.amount, 0);
   const fill = fillOf(light.points ?? []);
   SHARED.tFill.value = fill?.irr ?? null;
-  SHARED.tFillDir.value = fill?.dir ?? null;
   SHARED.uFillOn.value = fill ? 1 : 0;
   if (fill) {
     SHARED.uFillMin.value.copy(fill.min);
@@ -1315,6 +1292,24 @@ export const prepareSet = (scene: Scene, camera: PerspectiveCamera, light: Light
     g.renderer.compile(g.quad, g.quadCam);
   }
   return { upload, compile: now() - t1, painted: PAINTED.ms, textures: PAINTED.count, fills: fillCache?.ms ?? 0 };
+};
+
+/** Above this height (m) a thing is left out of the floor's reflection, whose strength falls as exp(−height / 3.5). */
+const MIRROR_TOP = 7.5;
+const LOWEST = new WeakMap<Mesh, number>();
+const lowestOf = (m: Mesh) => {
+  const had = LOWEST.get(m);
+  if (had !== undefined) {
+    return had;
+  }
+  m.updateWorldMatrix(true, false);
+  const g = m.geometry;
+  if (!g.boundingBox) {
+    g.computeBoundingBox();
+  }
+  const box = (g.boundingBox ?? new Box3()).clone().applyMatrix4(m.matrixWorld);
+  LOWEST.set(m, box.min.y);
+  return box.min.y;
 };
 
 /** Glows round points that ask for one, as the lens sees them: frame pixels, radius, depth. */
@@ -1364,6 +1359,8 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   camera.updateMatrixWorld();
   const eyes: Vector3[] = [];
   const cut: Mesh[] = [];
+  const high: Mesh[] = [];
+  const top = light.mirrorTop ?? MIRROR_TOP;
   scene.traverse((o) => {
     const m = (o as Mesh).material as RawShaderMaterial | undefined;
     if (m?.uniforms?.cameraPos) {
@@ -1371,6 +1368,9 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
     }
     if (m?.defines?.ALPHA_TEST && o.visible) {
       cut.push(o as Mesh);
+    }
+    if ((o as Mesh).isMesh && o.visible && lowestOf(o as Mesh) > top) {
+      high.push(o as Mesh);
     }
   });
   const setEye = (p: Vector3) => {
@@ -1428,9 +1428,17 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   setEye(camera.position.clone().setY(-camera.position.y));
   SHARED.uPass.value = 2;
   g.renderer.setRenderTarget(g.refl);
-  g.renderer.setClearColor(0x000000, 0);
+  // where the polish sees nothing: the haze's colour, so an edge fading into it does not darken
+  g.renderer.setClearColor(new Color(hz.x, hz.y, hz.z), 0);
   g.renderer.clear(true, true, false);
+  // what hangs high is too faint in the polish to be worth painting there
+  for (const m of high) {
+    m.visible = false;
+  }
   g.renderer.render(scene, mc);
+  for (const m of high) {
+    m.visible = true;
+  }
   SHARED.uPass.value = 0;
   setEye(camera.position);
   sync(g.refl);

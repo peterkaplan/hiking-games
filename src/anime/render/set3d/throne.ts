@@ -42,7 +42,12 @@ import { LAYER, type Lighting, type Paint, type PointLight, paint } from "./toon
  * to the back wall (24).
  */
 
-export const HALL = { half: 6.5, back: 24, wall: 9.5, pillarX: 4.4, pillars: [4, 8, 12, 16, 20], windows: [2, 6, 10, 14, 18, 22], dais: 0.84 };
+/**
+ * The pillars stand half a metre further from the doors than the round 4 m
+ * bays: so the sun through the third window falls on Kaito's mark clear of the
+ * pillar beside it and of the mullion's shadow, and his own shadow lies in the pool.
+ */
+export const HALL = { half: 6.5, back: 24, wall: 9.5, pillarX: 4.4, pillars: [4.5, 8.5, 12.5, 16.5, 20.5], windows: [2, 6, 10, 14, 18, 22], dais: 0.84 };
 
 /** Toward the sun: the scene-light table's throne-room key (−0.62, 0.70, −0.35) in town.ts's frame, x flipped into this one. */
 const SUN: [number, number, number] = [0.62, 0.7, -0.35];
@@ -909,10 +914,8 @@ const THICK = 0.8;
 
 /** Many small pieces of one material as one mesh. */
 const merged = (scene: Scene, geos: BufferGeometry[], p: Put, layer: number = LAYER.solid) => {
-  const g = mergeGeometries(geos.map((x) => x.toNonIndexed()));
-  if (g) {
-    put(scene, g, p, layer);
-  }
+  const g = mergeGeometries(geos.map((x) => (x.index ? x.toNonIndexed() : x)));
+  return g ? put(scene, g, p, layer) : null;
 };
 
 /** Turn a piece built facing +z with x across into a wall's frame: its face toward the hall on side `side`, at z. */
@@ -955,9 +958,9 @@ const sideWall = (scene: Scene, side: number) => {
     frames.push(ontoSideWall(new ExtrudeGeometry(frame, { depth: 0.09, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 20 }), side, x - side * 0.08, z));
     const bead = archBand(WINDOW.half - 0.02, WINDOW.half + 0.02, WINDOW.sill - 0.04, WINDOW.spring);
     beads.push(ontoSideWall(new ExtrudeGeometry(bead, { depth: 0.14, bevelEnabled: false, curveSegments: 20 }), side, x - side * 0.1, z));
-    // tracery in the opening: a mullion, a transom, a ring in the head; they print on the floor with the light
+    // tracery in the opening: a transom and a ring in the head (with the leads, they print on the floor with the
+    // light); no mullion, whose line on the floor would run beside a figure's own shadow and read as one
     const mid = side * (HALL.half + THICK * 0.6);
-    tracery.push(new BoxGeometry(0.12, WINDOW.spring - WINDOW.sill, 0.08).translate(mid, (WINDOW.sill + WINDOW.spring) / 2, z));
     tracery.push(new BoxGeometry(0.12, 0.08, WINDOW.half * 2).translate(mid, 5.0, z));
     tracery.push(new TorusGeometry(0.42, 0.04, 6, 28).rotateY(Math.PI / 2).translate(mid, WINDOW.spring + 0.05, z));
     // the sill: a moulded marble shelf
@@ -1157,7 +1160,7 @@ export const throneRoom = (): Scene => {
   }
   flat(7.1, 0.4, 0, 19.6, rose);
   flat(7.1, 0.4, 0, 0.4, rose);
-  for (const z of [2, 6, 10, 14, 18]) {
+  for (const z of HALL.pillars.map((p) => p - 2)) {
     for (const s of [-1, 1]) {
       put(scene, at(new CircleGeometry(0.62, 40).rotateX(-Math.PI / 2), s * 2.45, 0.004, z), { kind: "picture", albedo: "#ffffff", picture: inlayPicture(), reflect: 0.3, gloss: 40, spec: 0.2, line: 0.4 }, LAYER.mirror);
     }
@@ -1219,12 +1222,12 @@ export const throneRoom = (): Scene => {
     put(scene, at(new BoxGeometry(1.0, 0.1, HALL.back + 0.8), side * HALL.pillarX, 9.42, HALL.back / 2), P.gold);
   }
   const rods: BufferGeometry[] = [];
-  for (const z of HALL.pillars) {
+  for (const [bay, z] of HALL.pillars.entries()) {
     for (const side of [-1, 1]) {
       const x = side * HALL.pillarX;
       const banner = fitUv(clothGeo(0.84, 4.7, 3, 0.05, 24, 4));
       banner.rotateY(side < 0 ? Math.PI / 2 : -Math.PI / 2);
-      put(scene, at(banner, x - side * 0.5, 7.68, z), { kind: "picture", albedo: ROYAL, picture: bannerPicture(z % 8 === 0 ? "crown" : "lion"), alphaTest: true, sheen: 0.2, line: 0.8 });
+      put(scene, at(banner, x - side * 0.5, 7.68, z), { kind: "picture", albedo: ROYAL, picture: bannerPicture(bay % 2 === 1 ? "crown" : "lion"), alphaTest: true, sheen: 0.2, line: 0.8 });
       rods.push(new CylinderGeometry(0.035, 0.035, 1.05, 8).rotateX(Math.PI / 2).translate(x - side * 0.5, 7.72, z));
       for (const e of [-0.52, 0.52]) {
         rods.push(new SphereGeometry(0.05, 8, 6).translate(x - side * 0.5, 7.72, z + e));
@@ -1280,7 +1283,17 @@ export const throneRoom = (): Scene => {
 
 /** A stand-in for a drawn figure: it casts the figure's shadow into the set, and is never painted. */
 export const standIn = (scene: Scene, x: number, y: number, z: number, height: number) => {
-  const geo = new CylinderGeometry(0.2, 0.17, height, 12).translate(x, y + height / 2, z);
-  return put(scene, geo, { kind: "plain", albedo: "#000000" }, LAYER.caster);
+  // a person's shape, so the shadow on the floor reads as one: legs, a body with its arms, shoulders, a head
+  const k = height / 1.62;
+  const parts = [
+    new CylinderGeometry(0.075, 0.06, 0.8, 8).translate(-0.1, 0.4, 0),
+    new CylinderGeometry(0.075, 0.06, 0.8, 8).translate(0.1, 0.4, 0),
+    new CylinderGeometry(0.2, 0.16, 0.62, 10).translate(0, 1.08, 0),
+    new CylinderGeometry(0.05, 0.045, 0.62, 6).translate(-0.25, 1.06, 0),
+    new CylinderGeometry(0.05, 0.045, 0.62, 6).translate(0.25, 1.06, 0),
+    new SphereGeometry(0.2, 10, 6).scale(1.15, 0.4, 0.7).translate(0, 1.36, 0),
+    new SphereGeometry(0.115, 10, 8).scale(1, 1.15, 1).translate(0, 1.5, 0),
+  ].map((g) => g.scale(k, k, k).translate(x, y, z));
+  return merged(scene, parts, { kind: "plain", albedo: "#000000" }, LAYER.caster) ?? put(scene, new CylinderGeometry(0.2, 0.17, height, 12).translate(x, y + height / 2, z), { kind: "plain", albedo: "#000000" }, LAYER.caster);
 };
 
