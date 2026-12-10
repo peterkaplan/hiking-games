@@ -20,6 +20,8 @@ export const setScreenKey = (key: readonly [number, number] | null) => {
   screenKey = key;
 };
 
+export const screenKeyNow = () => screenKey;
+
 /**
  * The key in the drawing's own units: the figure's (KEY), or the shot's carried back through the transform, so a
  * figure drawn mirrored is still lit from the same side of the picture as everyone else.
@@ -215,15 +217,43 @@ const ringWidth = (ctx: Ctx2D, weight: number): ((away: number) => number) => {
 /** The full width of a line of this weight where it turns `away` (0..1) from the light, in the drawing's units. */
 export const lineWidthOf = (ctx: Ctx2D, weight = 1, away = 1) => ringWidth(ctx, weight)(away);
 
-type OneShape = { fill: string; shade: string; line: string; width: number; shift: number };
+type OneShape = {
+  fill: string;
+  shade: string;
+  line: string;
+  width: number;
+  shift: number;
+  /** the lit part grown by this much (drawing units) over the shadow, so a shadow thinner than it is not drawn at all */
+  erode?: number;
+  /**
+   * Thin pieces (a finger) that keep their lit side whatever the whole's shadow does: the shadow crosses no more of
+   * one than `shift` from its far edge (0 keeps it all lit), so a finger held out alone is not a dark finger.
+   */
+  keep?: { piece: (c: Ctx2D) => void; shift: number }[];
+};
 
 /**
  * Pieces laid down as one shape, the way a hand is drawn: each piece stroked at twice the line's width, then each
  * filled, so only the outside of the whole keeps its line; then one shadow, the whole shape less itself pushed
- * `shift` toward the light. Each piece adds one closed subpath, all turning the same way, so where they overlap
- * they add up rather than cancel.
+ * `shift` toward the light, less `erode` more: a shadow is a shape, never a sliver along an edge. Each piece adds
+ * one closed subpath, all turning the same way, so where they overlap they add up rather than cancel.
  */
 export const oneShape = (ctx: Ctx2D, pieces: ((c: Ctx2D) => void)[], o: OneShape) => {
+  const grow = (o.erode ?? 0) * 2;
+  /** the lit copy: the pieces filled where they are now, and grown by stroking each (the union grown is each grown) */
+  const lit = (list: ((c: Ctx2D) => void)[]) => {
+    ctx.fillStyle = o.fill;
+    ctx.strokeStyle = o.fill;
+    ctx.lineWidth = grow;
+    for (const piece of list) {
+      ctx.beginPath();
+      piece(ctx);
+      ctx.fill();
+      if (grow > 0) {
+        ctx.stroke();
+      }
+    }
+  };
   const union = () => {
     ctx.beginPath();
     for (const piece of pieces) {
@@ -251,33 +281,69 @@ export const oneShape = (ctx: Ctx2D, pieces: ((c: Ctx2D) => void)[], o: OneShape
   union();
   ctx.fillStyle = o.shade;
   ctx.fill();
+  ctx.save();
   ctx.translate(kx * o.shift, ky * o.shift);
-  union();
-  ctx.fillStyle = o.fill;
-  ctx.fill();
+  lit(pieces);
+  ctx.restore();
+  for (const k of o.keep ?? []) {
+    // a thin piece's own lit side: itself, less a band `shift` wide along its far edge
+    ctx.save();
+    ctx.beginPath();
+    k.piece(ctx);
+    ctx.clip();
+    ctx.translate(kx * k.shift, ky * k.shift);
+    lit([k.piece]);
+    ctx.restore();
+  }
   ctx.restore();
 };
 
+/** The fingers round a grip, index to little: how far each comes round from the knuckles, and how deep it is. */
+const GRIP_FINGERS = [
+  [0.33, 0.14],
+  [0.31, 0.14],
+  [0.28, 0.135],
+  [0.24, 0.125],
+] as const;
+
 /**
  * A fist round a sword's grip (sword.ts units, the grip running down the middle): four fingers across it and the
- * thumb over the top one, laid down as one shape, the fingers parted by open strokes from their ends. On a page
- * the line keeps the page's weight.
+ * thumb over the top one, laid down as one shape, the fingers parted by open strokes from their ends. The back of
+ * the hand is on the side the wrist is (`wrist`, in the same units; the left without one). On a page the line
+ * keeps the page's weight.
  */
-export const fistOnGrip = (ctx: Ctx2D, skin: string, shade: string, line: string) => {
+export const fistOnGrip = (ctx: Ctx2D, skin: string, shade: string, line: string, wrist?: readonly [number, number]) => {
+  ctx.save();
+  if (wrist && wrist[0] > 0) {
+    ctx.scale(-1, 1);
+  }
   const width = screenPx(ctx) === null ? 0.013 : lineWidthOf(ctx, 1.15, 0.6);
-  const fingers = [0, 1, 2, 3].map((i) => (c: Ctx2D) => c.roundRect(-0.17, -0.1 + i * 0.13, 0.33, 0.14, 0.063));
+  // the knuckles line up on the hand's side (-x); the fingers' ends come round the grip, each shorter than the one above
+  const knuckle = -0.17;
+  const fingers = GRIP_FINGERS.map(([w, h], i) => (c: Ctx2D) => c.roundRect(knuckle, -0.1 + i * 0.13, w, h, 0.03));
   const thumb = (c: Ctx2D) => c.roundRect(-0.21, -0.19, 0.27, 0.11, 0.05);
-  oneShape(ctx, [...fingers, thumb], { fill: skin, shade, line, width, shift: 0.035 });
-  // where each finger meets the one above it (the top one, the thumb), from the fingers' ends three fifths across
+  // the back of the hand, from the knuckles back toward the wrist: the fist is a hand's, not a stack on the grip
+  const back = (c: Ctx2D) => {
+    // turning the way roundRect does, so the pieces add up where they overlap
+    c.moveTo(knuckle + 0.06, -0.14);
+    c.lineTo(knuckle + 0.06, 0.38);
+    c.lineTo(knuckle - 0.11, 0.4);
+    c.quadraticCurveTo(knuckle - 0.17, 0.18, knuckle - 0.12, -0.04);
+    c.closePath();
+  };
+  oneShape(ctx, [back, ...fingers, thumb], { fill: skin, shade, line, width, shift: 0.05, erode: width * 1.5 });
+  // where each finger meets the one above it (the top one, the thumb), from the lower one's end three fifths across
   for (let i = 0; i < 4; i += 1) {
     const y = i === 0 ? -0.085 : -0.095 + i * 0.13;
-    const from = i === 0 ? 0.05 : 0.15;
+    const from = i === 0 ? 0.05 : knuckle + (GRIP_FINGERS[i]?.[0] ?? 0.3) - 0.012;
+    const reach = i === 0 ? 0.2 : (GRIP_FINGERS[i]?.[0] ?? 0.3) * 0.6;
     brush(ctx, [
       [from, y],
-      [from - 0.1, y + 0.002],
-      [from - 0.2, y + 0.006],
+      [from - reach / 2, y + 0.002],
+      [from - reach, y + 0.006],
     ], { w: [0, 0.024, 0.014, 0], color: line });
   }
+  ctx.restore();
 };
 
 /**

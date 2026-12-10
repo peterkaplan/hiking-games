@@ -1154,7 +1154,7 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
     thumb(ctx, clamp(gx, -0.7, 0.7), gy >= 0, hand, edge);
   }
   if ((prop.kind.startsWith("sword") || prop.kind === "goblet") && prop.grip && prop.shown >= 1) {
-    swordFist(ctx, hand);
+    swordFist(ctx, hand, prop.grip ? local(prop.grip) : undefined);
   }
   if (prop.kind === "onigiri" && prop.grip && prop.shown >= 1) {
     // pinched at its base: the thumb up its face from below, two fingertips round its far corner
@@ -1186,7 +1186,7 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
 };
 
 /** A fist round Gram's grip (sword.ts units): four fingers wrapped across it, the thumb over the top one, the pommel showing below; one shape (cel.ts). */
-const swordFist = (ctx: Ctx2D, hand: HandSkin) => fistOnGrip(ctx, hand.skin, hand.shade, hand.line);
+const swordFist = (ctx: Ctx2D, hand: HandSkin, wrist?: [number, number]) => fistOnGrip(ctx, hand.skin, hand.shade, hand.line, wrist);
 
 /** A fingertip laid over the edge of a held thing, from `x` reaching in to `tipX`: rounded, a nail at its end, its lower side in shadow. */
 const fingertip = (ctx: Ctx2D, x: number, y: number, tipX: number, hand: HandSkin) => {

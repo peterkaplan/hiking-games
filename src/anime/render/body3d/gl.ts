@@ -24,7 +24,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
-import { lineFloor, toRgb } from "../cel";
+import { lineFloor, screenKeyNow, setScreenKey, toRgb } from "../cel";
 import { LINE as HOUSE_LINE, setFramePx } from "../pen";
 import { type Mesh as Built, CARD, normalsOf, PAINT } from "./mesh";
 import { type Material, MATERIALS, materialOf } from "./material";
@@ -1348,14 +1348,20 @@ const fineness = (rw: number, rh: number) => Math.min(Math.max(FLOOR, Math.min(S
  * Paint a card's piece onto its canvas at the print's own resolution. `frameUnit` is pixels of a 1080-wide frame per
  * unit, so the pen draws the card's lines at the screen's weight, not the card's.
  */
-const paintCard = (g: Gl, i: number, card: Card, perUnit: number, frameUnit: number) => {
+const paintCard = (g: Gl, i: number, card: Card, perUnit: number, frameUnit: number, key: readonly [number, number] | null) => {
   const slot = cardSlot(g, i, 2 * card.reach * perUnit);
   const k = slot.canvas.width / (2 * card.reach);
   slot.ctx.setTransform(1, 0, 0, 1, 0, 0);
   slot.ctx.clearRect(0, 0, slot.canvas.width, slot.canvas.height);
   slot.ctx.setTransform(k, 0, 0, k, -(card.x - card.reach) * k, -(card.y - card.reach) * k);
   setFramePx(k / frameUnit);
+  // the card is laid in the figure's own transform (mirrored, leaning): its drawing takes the shot's key as seen there
+  const shot = screenKeyNow();
+  if (shot && key) {
+    setScreenKey(key);
+  }
   card.paint(slot.ctx);
+  setScreenKey(shot);
   setFramePx(null);
   slot.texture.needsUpdate = true;
   return slot.material;
@@ -1601,6 +1607,17 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
       mu.uBias.value = SHADOW_BIAS * Math.hypot(lens.elements[2] ?? 0, lens.elements[6] ?? 0, lens.elements[10] ?? 0) * 0.5;
     }
   }
+  // the shot's key carried into the rig's units (y down) under this transform, as a card's own unmirrored
+  // drawing reads it (cel.ts keyIn)
+  const shotKey = screenKeyNow();
+  let cardKey: [number, number] | null = null;
+  if (shotKey) {
+    const det = m.a * m.d - m.b * m.c || 1;
+    const kx = (m.d * shotKey[0] + m.c * shotKey[1]) / det;
+    const ky = (-m.b * shotKey[0] - m.a * shotKey[1]) / det;
+    const l = Math.hypot(kx, ky) || 1;
+    cardKey = [kx / l, -ky / l];
+  }
   // the scene: pooled meshes, one per part
   g.scene.clear();
   let used = 0;
@@ -1623,7 +1640,7 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     mesh.matrix.copy(part.matrix);
     mesh.matrixWorld.copy(part.matrix);
     if (part.card) {
-      mesh.material = paintCard(g, cards, part.card, scale * ss, (scale * 1080) / ctx.canvas.width);
+      mesh.material = paintCard(g, cards, part.card, scale * ss, (scale * 1080) / ctx.canvas.width, cardKey);
       cards += 1;
     } else {
       mesh.material = hidden ? g.depth : g.cel;
