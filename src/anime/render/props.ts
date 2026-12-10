@@ -13,34 +13,138 @@ const ROSE = "#d8324f";
 const CREAM = "#f6f0dc";
 const GOLD = "#f6e7b0";
 
-const phone = (ctx: Ctx2D, prop: PropAt) => {
+/** A phone's size in head radii: about a palm long, half that wide, and thin. */
+const PHONE_W = 0.52;
+const PHONE_H = 1.04;
+const PHONE_T = 0.075;
+
+/** The lit screen and a thread on it: one bubble in the spot colour when a text has just landed. */
+const phoneScreen = (ctx: Ctx2D, prop: PropAt, w: number) => {
+  const k = w / PHONE_W;
   ctx.fillStyle = INK;
   ctx.beginPath();
-  ctx.roundRect(-0.33, -0.62, 0.66, 1.24, 0.11);
+  ctx.roundRect(-w / 2, -PHONE_H / 2, w, PHONE_H, 0.09 * k);
   ctx.fill();
   ctx.fillStyle = prop.buzz > 0 ? "#fffdf2" : CREAM;
   ctx.beginPath();
-  ctx.roundRect(-0.26, -0.53, 0.52, 1.06, 0.05);
+  ctx.roundRect(-w / 2 + 0.04 * k, -PHONE_H / 2 + 0.07, w - 0.08 * k, PHONE_H - 0.14, 0.04 * k);
   ctx.fill();
-  // a thread on the screen: one bubble in the spot colour when a text has just landed
   ctx.fillStyle = prop.buzz > 0 ? ROSE : "#b9b1a0";
   ctx.beginPath();
-  ctx.roundRect(-0.2, -0.36, 0.34, 0.17, 0.06);
+  ctx.roundRect(-0.18 * k, -0.34, 0.3 * k, 0.15, 0.05 * k);
   ctx.fill();
   ctx.fillStyle = "#cfc8b6";
   ctx.beginPath();
-  ctx.roundRect(-0.2, -0.12, 0.26, 0.12, 0.05);
+  ctx.roundRect(-0.12 * k, -0.12, 0.26 * k, 0.11, 0.04 * k);
   ctx.fill();
+};
+
+/** The back: a dark case, a sheen across it and the camera in its top corner, so it reads as a phone turned round. */
+const phoneBack = (ctx: Ctx2D, w: number, dir: number) => {
+  const k = w / PHONE_W;
+  ctx.fillStyle = "#3b3744";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.035;
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -PHONE_H / 2, w, PHONE_H, 0.09 * k);
+  ctx.fill();
+  ctx.stroke();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = "#6a6475";
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, -0.1);
+  ctx.lineTo(w / 2, -0.38);
+  ctx.lineTo(w / 2, -0.26);
+  ctx.lineTo(-w / 2, 0.02);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // the camera: a raised block with two lenses, at the top on the side away from the hand
+  const cx = -dir * (w / 2 - 0.15 * k);
+  ctx.fillStyle = "#24212b";
+  ctx.beginPath();
+  ctx.roundRect(cx - 0.11 * k, -PHONE_H / 2 + 0.06, 0.22 * k, 0.3, 0.05 * k);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#8f8aa0";
+  for (const y of [-PHONE_H / 2 + 0.14, -PHONE_H / 2 + 0.27]) {
+    ctx.beginPath();
+    ctx.ellipse(cx, y, 0.045 * k, 0.045, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+  }
+};
+
+/**
+ * A phone in a hand. `prop.face` says which side is to the lens: the screen (+1), the back (-1), or between,
+ * seen along its edge (0); its thickness shows as a band down one side. The hand's fingers are drawn round it:
+ * from the back they lie across the case, from the front the thumb is on the screen and the fingertips come
+ * round the far edge.
+ */
+const phone = (ctx: Ctx2D, prop: PropAt, hand: HandSkin) => {
+  const f = prop.face ?? 1;
+  const a = Math.abs(f);
+  const dir = prop.holder.turn < 0 ? -1 : 1;
+  // the face narrows as it turns from the lens, never to nothing
+  const w = PHONE_W * Math.max(0.16, a);
+  // its edge, as thick as it is, on the side it turns toward
+  const band = PHONE_T * (0.45 + 1.4 * Math.sqrt(1 - a * a));
+  const side = f >= 0 ? dir : -dir;
+  if (prop.glow) {
+    // read in the dark, the screen's light falls up over the hand and the face above it
+    const g = ctx.createRadialGradient(dir * 0.2, -1.3, 0.2, dir * 0.2, -1.3, 2.6);
+    g.addColorStop(0, "rgba(226, 240, 255, 0.2)");
+    g.addColorStop(0.5, "rgba(226, 240, 255, 0.08)");
+    g.addColorStop(1, "rgba(226, 240, 255, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(dir * 0.2, -1.3, 2.6, 0, TAU);
+    ctx.fill();
+  }
+  ctx.lineWidth = 0.035;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = "#77717f";
+  ctx.beginPath();
+  ctx.roundRect(side > 0 ? w / 2 - 0.06 : -w / 2 - band, -PHONE_H / 2 + 0.02, band + 0.06, PHONE_H - 0.04, 0.06);
+  ctx.fill();
+  ctx.stroke();
+  if (f > 0) {
+    phoneScreen(ctx, prop, w);
+  } else {
+    phoneBack(ctx, w, dir);
+  }
+  if (prop.grip && prop.shown >= 1) {
+    const near = -side * (w / 2);
+    const far = side * (w / 2 + band);
+    if (f > 0) {
+      // the thumb along the screen from the near edge; the fingertips round the far one
+      ctx.save();
+      ctx.translate(near - side * 0.04, 0.32);
+      ctx.rotate(-side * 0.5);
+      fingertip(ctx, 0, 0, side * Math.max(0.2, Math.min(0.42, w * 0.85)), hand);
+      ctx.restore();
+      for (const [i, y] of [0.06, 0.2, 0.34].entries()) {
+        fingertip(ctx, far + side * 0.02, y, far - side * (0.1 - i * 0.015), hand);
+      }
+    } else {
+      // the fingers wrapped round from the near edge across the back, the little one lowest and shortest
+      for (const [i, y] of [0.02, 0.17, 0.32, 0.46].entries()) {
+        const reach = Math.max(0.12, (w + band) * (0.8 - i * 0.12));
+        fingertip(ctx, near - side * 0.05, y, near - side * 0.05 + side * reach, hand);
+      }
+    }
+  }
   if (prop.buzz > 0) {
     // it shakes in the hand: short arcs either side
     ctx.strokeStyle = INK;
     ctx.lineCap = "round";
     ctx.lineWidth = 0.06;
     ctx.globalAlpha = prop.buzz;
-    for (const side of [-1, 1]) {
+    for (const s of [-1, 1]) {
       for (const r of [0.56, 0.76]) {
         ctx.beginPath();
-        ctx.arc(0, 0, r, side > 0 ? -0.5 : Math.PI - 0.5, side > 0 ? 0.5 : Math.PI + 0.5);
+        ctx.arc(0, 0, r, s > 0 ? -0.5 : Math.PI - 0.5, s > 0 ? 0.5 : Math.PI + 0.5);
         ctx.stroke();
       }
     }
@@ -710,7 +814,8 @@ const umbrella = (ctx: Ctx2D, prop: PropAt, _time: number, k = 1, grip: [number,
 };
 
 const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
-  phone,
+  // drawn with the hand round it in drawProp
+  phone: () => undefined,
   ring,
   paper,
   page,
@@ -801,22 +906,34 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
   const hung = { bag, cap, umbrella }[prop.kind as "bag"];
   if (prop.kind === "torn") {
     tornSheet(ctx, (prop.grips ?? []).map(local), hand);
+  } else if (prop.kind === "phone") {
+    phone(ctx, prop, hand);
   } else if (hung && prop.grip) {
     // hung from the fist: drawn from where the fist is, so the handles go up into it
     hung(ctx, prop, time, k, local(prop.grip));
   } else {
     draw(ctx, prop, time);
   }
-  if ((prop.kind === "letter" || prop.kind === "folded" || prop.kind === "order") && prop.grip && prop.shown >= 1) {
+  if ((prop.kind === "letter" || prop.kind === "folded" || prop.kind === "order") && prop.grip && !prop.grips && prop.shown >= 1) {
     // a thumb over the edge where the hand is, so the letter is held and not stuck on
     const [gx, gy] = local(prop.grip);
     const edge = { folded: 0.89, order: ORDER_H / 2 }[prop.kind as "folded"] ?? 0.62;
     thumb(ctx, clamp(gx, -0.7, 0.7), gy >= 0, hand, edge);
   }
   if (prop.kind === "onigiri" && prop.grip && prop.shown >= 1) {
-    // finger and thumb either side of its base
-    for (const side of [-1, 1]) {
-      fingertip(ctx, side * 0.46, -0.3, side * 0.2, hand);
+    // pinched at its base: the thumb up its face from below, two fingertips round its far corner
+    const dir = prop.holder.turn < 0 ? 1 : -1;
+    thumb(ctx, dir * 0.14, false, hand, 0.5);
+    for (const [i, y] of [-0.36, -0.2].entries()) {
+      fingertip(ctx, -dir * (0.6 - i * 0.06), y, -dir * (0.36 - i * 0.04), hand);
+    }
+  }
+  if ((prop.kind === "order" || prop.kind === "paper" || prop.kind === "letter" || prop.kind === "folded") && prop.grips && prop.shown >= 1) {
+    // held in both hands: a thumb over the lower edge at each
+    const edge = { folded: 0.89, order: ORDER_H / 2 }[prop.kind as "folded"] ?? 0.62;
+    for (const g of prop.grips) {
+      const [gx] = local(g);
+      thumb(ctx, clamp(gx, -0.8, 0.8), true, hand, edge);
     }
   }
   if (prop.kind === "tea" && prop.grips && prop.shown >= 1) {
