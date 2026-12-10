@@ -2,7 +2,7 @@ import { parseScript } from "../engine/parse";
 import type { Diagnostic, Line, Shot } from "../engine/types";
 import { EXPRESSIONS, SPECIAL_SPEAKERS } from "../engine/vocab";
 import { DRESSING_KINDS, frontByDefault } from "./dressing";
-import type { Book, Corner, LetterKind, LetterSpec, Light, PageSpec, PanelSpec, RowSpec, Side, Vehicle } from "./types";
+import type { Book, Corner, LetterKind, LetterSpec, Light, PageSpec, PanelSpec, RowSpec, Side, Surface, Vehicle } from "./types";
 
 /**
  * Page scripts: the shot script with page breaks, rows and panel layout.
@@ -36,6 +36,12 @@ const OFF_RE = /^off(?:-([tblr]))?$/;
 const INSERT_RE = /^insert(?:=([a-z]\w*)(?::(hands|chest))?)?$/i;
 /** `can@0.6,0.7`, `clock=02:14@0.8,0.2*1.5`, `cat@kyoko`, `can@0.6,0.7:front` */
 const DRESS_RE = /^([a-z][a-z-]*)(?:=([^@\s]+))?@(?:(-?\d*\.?\d+),(-?\d*\.?\d+)|([a-z]\w*))(?:\*(\d*\.?\d+))?(?::(front|back))?$/i;
+/** `object=phone:ring:cracked`, `on=zebra`, `view=low`, `time=dawn` */
+const OBJECT_RE = /^object=([a-z]+)((?::[a-z]+)*)$/;
+const SURFACE_RE = /^on=(road|zebra|counter|table|floor|bed)$/;
+const VIEW_RE = /^view=(top|low)$/;
+const TIME_RE = /^time=(night|day|dawn)$/;
+const isObjectWord = (w: string) => OBJECT_RE.test(w) || SURFACE_RE.test(w) || VIEW_RE.test(w) || TIME_RE.test(w);
 const LIGHT_RE = /^light=(?:([tblr]|far)|(-?\d*\.?\d+),(-?\d*\.?\d+))$/;
 const GLARE_RE = /^glare(?:=(-?\d*\.?\d+),(-?\d*\.?\d+))?$/;
 const CAST_LIST_RE = /^(shadow|shade|through)(?:=([\w,]+))?$/;
@@ -83,6 +89,7 @@ const isPanelWord = (w: string) =>
   FOCUS_RE.test(w) ||
   AT_RE.test(w) ||
   INSERT_RE.test(w) ||
+  isObjectWord(w) ||
   isDressing(w) ||
   isLightWord(w) ||
   w === "borderless" ||
@@ -147,7 +154,33 @@ const readDressing = (panel: Omit<PanelSpec, "shot">, w: string) => {
 };
 
 /** Read one panel word into the panel. */
+const readObjectWord = (panel: Omit<PanelSpec, "shot">, w: string) => {
+  const obj = panel.object ?? { kind: "phone", states: [], view: "top" };
+  const o = OBJECT_RE.exec(w);
+  if (o) {
+    obj.kind = o[1] ?? "phone";
+    obj.states = (o[2] ?? "").split(":").filter(Boolean);
+  }
+  const on = SURFACE_RE.exec(w);
+  if (on) {
+    obj.on = on[1] as Surface;
+  }
+  const view = VIEW_RE.exec(w);
+  if (view) {
+    obj.view = view[1] as "top" | "low";
+  }
+  const time = TIME_RE.exec(w);
+  if (time) {
+    obj.time = time[1] as "night" | "day" | "dawn";
+  }
+  panel.object = obj;
+};
+
 const readPanelWord = (panel: Omit<PanelSpec, "shot">, w: string) => {
+  if (isObjectWord(w)) {
+    readObjectWord(panel, w);
+    return;
+  }
   const pct = PERCENT_RE.exec(w);
   if (pct) {
     const v = Number(pct[1]) / 100;

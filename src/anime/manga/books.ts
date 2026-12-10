@@ -2,6 +2,7 @@ import { FIGURE_SHEET } from "./figure-sheet";
 import { HANDS_SHEET } from "./hands-sheet";
 import { LOOK_BOTH_WAYS } from "./oneshot/look-both-ways";
 import { LOOK_BOTH_WAYS_SHORT } from "./oneshot/look-both-ways-short";
+import { OBJECT_SHEET } from "./object-sheet";
 import { SET_SHEET } from "./set-sheet";
 import { TRUCK_PAGES } from "./truck-pages";
 
@@ -13,4 +14,5 @@ export const BOOKS: Record<string, string> = {
   "look-both-ways": LOOK_BOTH_WAYS,
   "look-both-ways-short": LOOK_BOTH_WAYS_SHORT,
   "set-sheet": SET_SHEET,
+  "object-sheet": OBJECT_SHEET,
 };
