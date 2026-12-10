@@ -453,6 +453,8 @@ export const LOCATIONS: Record<string, string> = {
   "alley-rain": "a narrow medieval alley at night in the rain: timber walls, wet cobbles, a lantern, a junk heap of barrels and broken swords against the right wall",
   "town-street": "a frontier town street by day: timber-framed houses both sides, a tavern sign, a cobbled road, a well, the palisade gate at the far end",
   "guild-hall": "the adventurers' guild: the reception counter at the right under the big sign (a `far` figure stands behind it), the quest board papered over at the left, tables with tankards",
+  "mansion-ruin": "the cursed mansion from its gate under a grey sky: broken and boarded windows, a hole in the roof, the door off its hinge, cracks and ivy, a dead tree, the iron fence fallen in places",
+  mansion: "the same mansion restored: glazed windows with shutters, the roof whole, the door shut, hedges and flowers, the fence upright, a clear sky",
   "forest-road": "a dirt road through a tall forest, the canopy dark overhead, a covered wagon on the road (`nowagon` leaves it out)",
 };
 

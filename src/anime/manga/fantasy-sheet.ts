@@ -69,4 +69,15 @@ TAG: magic-circle-air
 --- 33%
 > alley-rain | MS kaito(shock, right, @l) | | 100%
 SYSTEM (status): Status / Name: Kaito Mizuno / Skill: [Repair] Rank F / Lv. 1   HP 12   MP 3
+
+=== PAGE 5
+--- 30%
+> mansion-ruin | WS | | 100% zoom=0.45
+TAG: mansion-ruin
+--- 30%
+> mansion | WS | | 100% zoom=0.45
+TAG: mansion
+--- 40%
+> mansion-ruin | WS kaito(focus, reach, right, @l) | repair | 55%
+> mansion | MS kaito(happy, right, @l) | sparkle | 45%
 `;

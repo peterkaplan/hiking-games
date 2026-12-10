@@ -73,6 +73,8 @@ one-shot's, in the same lens:
 | `alley-rain` | a narrow timber alley at night in rain, wet cobbles, a lantern; the junk heap of barrels, a shield and broken blades against the right wall (about x 1.1, z 5) |
 | `town-street` | timber-framed gables down both sides, a tavern sign, cobbles, the well just right of the middle, the palisade gate at the far end |
 | `guild-hall` | the counter at the right under the ADVENTURERS' GUILD sign (`far` stands behind it), the QUEST BOARD papered over at the left, tables with tankards |
+| `mansion-ruin` | the cursed manor from its gate: broken and boarded windows, a hole in the roof, the door off its hinge, cracks and ivy, a dead tree, railings fallen |
+| `mansion` | the same manor restored, from the same spot: glazed windows with shutters, the roof whole, hedges and flowers, the fence upright, a clear sky; cut from one to the other with `repair` between |
 | `forest-road` | big trunks, the canopy dark overhead, a dirt road with ruts, a covered wagon across it (`nowagon` leaves it out) |
 
 Effects, written in the fx field, drawn over the set and under or over the

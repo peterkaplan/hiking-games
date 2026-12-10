@@ -1047,6 +1047,276 @@ const forestRoad = (ctx: Ctx2D, span: Span, withWagon: boolean) => {
   }
 };
 
+// ---------------------------------------------------------------- the mansion, ruined and restored
+
+const RUIN_HUE: Rgb = [120, 115, 140];
+const MANOR_HUE: Rgb = [215, 195, 160];
+const MANOR = { z: 26, half: 7, wall: 5.0, roof: 2.4 };
+
+/** One window of the manor's front: glazed with shutters, or broken black with shards, or boarded over. */
+const manorWindow = (ctx: Ctx2D, x: number, y: number, z: number, ruined: boolean, r: () => number) => {
+  const w = 0.55;
+  const h = 1.3;
+  if (!ruined) {
+    upright(ctx, x - w - 0.35, x - w, y, y + h, z - 0.01, I.dark, 1);
+    upright(ctx, x + w, x + w + 0.35, y, y + h, z - 0.01, I.dark, 1);
+    upright(ctx, x - w, x + w, y, y + h, z - 0.01, I.paper, 1.4);
+    seg(ctx, [x, y, z - 0.02], [x, y + h, z - 0.02], 1);
+    seg(ctx, [x - w, y + h * 0.5, z - 0.02], [x + w, y + h * 0.5, z - 0.02], 1);
+    box3(ctx, [x - w - 0.1, x + w + 0.1], [y - 0.12, y], [z - 0.2, z], { front: I.light, top: I.paper }, 1);
+    return;
+  }
+  upright(ctx, x - w, x + w, y, y + h, z - 0.01, I.ink, 1.4);
+  if (r() < 0.35) {
+    // boarded over
+    for (const [a, b] of [
+      [0.15, 0.7],
+      [0.55, 0.25],
+    ] as const) {
+      fill3(
+        ctx,
+        [
+          [x - w - 0.1, y + h * a, z - 0.03],
+          [x + w + 0.1, y + h * b, z - 0.03],
+          [x + w + 0.1, y + h * b + 0.18, z - 0.03],
+          [x - w - 0.1, y + h * a + 0.18, z - 0.03],
+        ],
+        I.mid,
+        1
+      );
+    }
+    return;
+  }
+  // shards of glass left in the frame
+  for (let i = 0; i < 3; i += 1) {
+    const cx = x - w + 0.15 + r() * (2 * w - 0.3);
+    const top = r() < 0.5;
+    const yy = top ? y + h : y;
+    fill3(
+      ctx,
+      [
+        [cx - 0.15, yy, z - 0.02],
+        [cx + 0.15, yy, z - 0.02],
+        [cx + (r() - 0.5) * 0.1, yy + (top ? -1 : 1) * (0.2 + r() * 0.35), z - 0.02],
+      ],
+      I.light,
+      0.8
+    );
+  }
+};
+
+/** A bare dead tree: a crooked trunk and forked branches against the sky. */
+const deadTree = (ctx: Ctx2D, x: number, z: number, h: number, seed: string) => {
+  const r = rng(seed);
+  const limb = (a: V3, ang: number, len: number, depth: number, px: number) => {
+    const b: V3 = [a[0] + Math.sin(ang) * len, a[1] + Math.cos(ang) * len, a[2]];
+    seg(ctx, a, b, px);
+    if (depth > 0) {
+      limb(b, ang - 0.4 - r() * 0.3, len * 0.65, depth - 1, px * 0.6);
+      limb(b, ang + 0.35 + r() * 0.3, len * 0.6, depth - 1, px * 0.6);
+    }
+  };
+  limb([x, 0, z], (r() - 0.5) * 0.2, h * 0.45, 4, 7);
+};
+
+/** Cracks down a wall at depth z from (x, y), and ivy over it. */
+const decay = (ctx: Ctx2D, z: number, wall: number, r: () => number) => {
+  for (const [x, y] of [
+    [-3.2, wall],
+    [3.0, wall * 0.7],
+    [-6.6, wall * 0.5],
+  ] as const) {
+    let p: V3 = [x, y, z - 0.02];
+    for (let i = 0; i < 6; i += 1) {
+      const q: V3 = [p[0] + (r() - 0.5) * 0.5, p[1] - 0.4 - r() * 0.3, p[2]];
+      seg(ctx, p, q, 1.4);
+      p = q;
+    }
+  }
+  ctx.fillStyle = I.ink;
+  for (const x of [-6.8, -2.6, 6.6]) {
+    for (let i = 0; i < 14; i += 1) {
+      const [lx, ly] = P(x + (r() - 0.5) * 1.2, r() * wall * 0.8, z - 0.03);
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, 14 + r() * 14, 9 + r() * 8, r(), 0, TAU);
+      ctx.fill();
+    }
+  }
+};
+
+/** The iron fence across the front of the yard at depth fz, its gate open in the middle; some railings gone and leaning in the ruin. */
+const ironFence = (ctx: Ctx2D, span: Span, fz: number, ruined: boolean, r: () => number) => {
+  const [f0, f1] = across(span, fz, 0);
+  for (let x = Math.floor(f0 / 0.35) * 0.35; x < f1; x += 0.35) {
+    if (Math.abs(x) < 1.3 || (ruined && r() < 0.25)) {
+      continue;
+    }
+    const lean = ruined ? (r() - 0.5) * 0.4 : 0;
+    seg(ctx, [x, 0, fz], [x + lean, 1.4, fz], 1.6);
+    seg(ctx, [x + lean, 1.4, fz], [x + lean, 1.55, fz], 3);
+  }
+  for (const y of [0.3, 1.25]) {
+    seg(ctx, [f0, y, fz], [-1.3, y, fz], 1.6);
+    seg(ctx, [1.3, y, fz], [f1, y, fz], 1.6);
+  }
+  for (const s of [-1, 1]) {
+    box3(ctx, [s * 1.3 - 0.15, s * 1.3 + 0.15], [0, 1.9], [fz - 0.15, fz + 0.15], { front: I.light, top: I.paper, side: I.mid }, 1.4);
+  }
+};
+
+const mansion = (ctx: Ctx2D, span: Span, ruined: boolean) => {
+  lens(540);
+  inks(ruined ? RUIN_HUE : MANOR_HUE, 0.5);
+  const r = rng(ruined ? "ruin" : "manor");
+  const { z, half, wall, roof } = MANOR;
+  // the sky: grey and torn over the ruin, clear with a few clouds over the restored house
+  fillAll(ctx, span, ruined ? I.mid : I.paper);
+  if (ruined) {
+    ctx.fillStyle = I.dark;
+    for (let i = 0; i < 6; i += 1) {
+      const y = span.y0 + (HZ - span.y0) * (0.15 + i * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(span.x0, y);
+      for (let x = span.x0; x <= span.x1; x += 80) {
+        ctx.lineTo(x, y + Math.sin(x / 150 + i) * 18 - r() * 10);
+      }
+      ctx.lineTo(span.x1, y + 26);
+      ctx.lineTo(span.x0, y + 26);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else {
+    for (let i = 0; i < Math.round((span.x1 - span.x0) / 400); i += 1) {
+      cloud(ctx, span.x0 + r() * (span.x1 - span.x0), 120 + r() * 260, 200 + r() * 240, `manor-cloud${i}`);
+    }
+  }
+  // the yard, the path to the door
+  const [g0, g1] = across(span, 40, 20);
+  ground(ctx, g0, g1, NEAR, 80, ruined ? I.dark : I.light);
+  ground(ctx, -0.9, 0.9, NEAR, z - 0.8, I.paper, 1);
+  if (!ruined) {
+    paving(ctx, -0.9, 0.9, 1, z - 0.8, 0.6, 0.6, 0.5);
+  }
+  // the roof: a dark slope rising back from the top of the wall, two chimneys
+  fill3(
+    ctx,
+    [
+      [-half - 0.3, wall, z - 0.3],
+      [half + 0.3, wall, z - 0.3],
+      [half - 1.2, wall + roof, z + roof],
+      [-half + 1.2, wall + roof, z + roof],
+    ],
+    I.dark,
+    1.6
+  );
+  for (let t = 0.2; t < 1; t += 0.2) {
+    seg(ctx, [-half - 0.3 + 1.5 * t, wall + roof * t, z - 0.3 + (roof + 0.3) * t], [half + 0.3 - 1.5 * t, wall + roof * t, z - 0.3 + (roof + 0.3) * t], 0.6);
+  }
+  for (const x of [-4.6, 4.6]) {
+    box3(ctx, [x - 0.4, x + 0.4], [wall + 0.8, wall + 3.0], [z + 1.2, z + 1.8], { front: I.light, top: I.dark, side: I.mid }, 1.4);
+  }
+  if (ruined) {
+    // a hole fallen through the roof, rafters showing
+    fill3(
+      ctx,
+      [
+        [2.2, wall + 0.4, z + 0.2],
+        [4.0, wall + 0.7, z + 0.5],
+        [3.6, wall + 1.9, z + 1.7],
+        [2.6, wall + 1.6, z + 1.4],
+      ],
+      I.ink
+    );
+    for (const x of [2.6, 3.1, 3.6]) {
+      seg(ctx, [x, wall + 0.3, z + 0.1], [x - 0.1, wall + 1.9, z + 1.7], 1.6, I.light);
+    }
+  }
+  // the front wall, the porch block with its pediment
+  upright(ctx, -half, half, 0, wall, z, ruined ? I.mid : I.paper, 1.8);
+  for (let y = 0.5; y < wall; y += 0.5) {
+    seg(ctx, [-half, y, z - 0.005], [half, y, z - 0.005], 0.3);
+  }
+  box3(ctx, [-2.2, 2.2], [0, wall + 0.6], [z - 0.9, z], { front: ruined ? I.light : I.paper, side: I.light }, 1.8);
+  fill3(
+    ctx,
+    [
+      [-2.5, wall + 0.6, z - 0.92],
+      [2.5, wall + 0.6, z - 0.92],
+      [0, wall + 2.0, z - 0.92],
+    ],
+    ruined ? I.mid : I.light,
+    1.8
+  );
+  seg(ctx, [-2.5, wall + 0.6, z - 0.93], [2.5, wall + 0.6, z - 0.93], 3);
+  // the windows, two floors of them, and two over the door
+  for (const y of [1.0, 3.2]) {
+    for (const x of [-5.8, -4.1, 4.1, 5.8]) {
+      manorWindow(ctx, x, y, z, ruined, r);
+    }
+  }
+  manorWindow(ctx, -1.1, 3.2, z - 0.9, ruined, r);
+  manorWindow(ctx, 1.1, 3.2, z - 0.9, ruined, r);
+  // the door up its steps
+  box3(ctx, [-1.6, 1.6], [0, 0.3], [z - 1.7, z - 0.9], { front: I.light, top: I.paper, side: I.mid }, 1.4);
+  box3(ctx, [-1.3, 1.3], [0.3, 0.55], [z - 1.3, z - 0.9], { front: I.light, top: I.paper, side: I.mid }, 1.4);
+  const dz = z - 0.92;
+  const door: V3[] = [
+    [-0.75, 0.55, dz],
+    [0.75, 0.55, dz],
+    [0.75, 2.6, dz],
+  ];
+  for (let i = 1; i < 10; i += 1) {
+    const a = (i / 10) * Math.PI;
+    door.push([Math.cos(a) * 0.75, 2.6 + Math.sin(a) * 0.6, dz]);
+  }
+  door.push([-0.75, 2.6, dz]);
+  fill3(ctx, door, ruined ? I.ink : I.dark, 1.8);
+  if (ruined) {
+    // one leaf hanging off its hinge, a plank nailed across
+    fill3(
+      ctx,
+      [
+        [0.05, 0.6, dz - 0.02],
+        [0.75, 0.75, dz - 0.02],
+        [0.65, 2.7, dz - 0.02],
+        [-0.05, 2.5, dz - 0.02],
+      ],
+      I.dark,
+      1.2
+    );
+    fill3(
+      ctx,
+      [
+        [-1.0, 1.4, dz - 0.04],
+        [1.0, 1.9, dz - 0.04],
+        [1.0, 2.1, dz - 0.04],
+        [-1.0, 1.6, dz - 0.04],
+      ],
+      I.light,
+      1
+    );
+    decay(ctx, z, wall, r);
+    deadTree(ctx, -5.5, 11, 8, "ruin-tree");
+  } else {
+    // hedges along the front, flowers in pots by the steps
+    for (const s of [-1, 1]) {
+      box3(ctx, s < 0 ? [-half, -2.6] : [2.6, half], [0, 0.9], [z - 1.6, z - 0.6], { front: I.mid, top: I.light, side: I.mid }, 1.4);
+      drum(ctx, s * 1.9, z - 2.0, 0.25, 0, 0.5, I.light, I.dark);
+      const [fx, fy] = P(s * 1.9, 0.62, z - 2.0);
+      for (let i = 0; i < 5; i += 1) {
+        ctx.beginPath();
+        ctx.arc(fx + (i - 2) * 6, fy - (i % 2) * 6, 5, 0, TAU);
+        ctx.fillStyle = I.paper;
+        ctx.fill();
+        ctx.strokeStyle = I.ink;
+        pen(ctx, 0.8);
+        ctx.stroke();
+      }
+    }
+  }
+  ironFence(ctx, span, 9, ruined, r);
+};
+
 // ---------------------------------------------------------------- the registry
 
 type FantasySet = (ctx: Ctx2D, span: Span, fx: string[], p: number) => void;
@@ -1057,6 +1327,8 @@ const SETS: Record<string, FantasySet> = {
   "town-street": (ctx, span) => townStreet(ctx, span),
   "guild-hall": (ctx, span) => guildHall(ctx, span),
   "forest-road": (ctx, span, fx) => forestRoad(ctx, span, !fx.includes("nowagon")),
+  "mansion-ruin": (ctx, span) => mansion(ctx, span, true),
+  mansion: (ctx, span) => mansion(ctx, span, false),
 };
 
 /** The parts of a set that stand in front of anyone behind them (`far`). */
