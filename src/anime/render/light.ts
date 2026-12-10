@@ -1,0 +1,218 @@
+import { toRgb } from "./cel";
+import type { Look } from "./looks";
+
+/**
+ * One light per scene, shared by the set, the figures and the photography:
+ * which way the key comes from, what colour it is, what colour the shadows
+ * go, and how the frame is graded. Video only: the print and manga finishes
+ * keep their own inks.
+ *
+ * `key.dir` is in the world (y up, z away from the default lens), the
+ * direction toward the light. `screenKey` is the same light for the figures,
+ * in screen space (x right, y up, z toward the lens), so every figure in a
+ * shot is lit from the same side of the picture whichever way it faces.
+ * Colours are 0-1 multipliers.
+ */
+
+export type Rgb01 = readonly [number, number, number];
+export type V3 = readonly [number, number, number];
+
+export type SceneLight = {
+  night: boolean;
+  key: { dir: V3; color: Rgb01 };
+  screenKey: V3;
+  sky: Rgb01;
+  ground: Rgb01;
+  keyMul: Rgb01;
+  shadeMul: Rgb01;
+  lineTint: Rgb01;
+  rim?: { color: string; width: number };
+  haze: { color: Rgb01; dist: number };
+  /** points of light in the set (lamps, lanterns), world metres */
+  points: { pos: V3; color: Rgb01; radius: number }[];
+  gobo?: "lattice" | "leaves";
+  /** a glossy floor that mirrors the figures, at this strength */
+  reflect?: number;
+  grade: { median: number };
+};
+
+const hex = (h: string): Rgb01 => {
+  const [r, g, b] = toRgb(h);
+  return [r / 255, g / 255, b / 255];
+};
+
+const norm = (v: V3): V3 => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+
+/** A plain day: the house light, neutral. */
+const NEUTRAL: SceneLight = {
+  night: false,
+  key: { dir: norm([0.4, 0.8, -0.3]), color: [1, 1, 1] },
+  screenKey: norm([0.6, 0.8, 0.55]),
+  sky: [0.86, 0.88, 0.94],
+  ground: [0.8, 0.76, 0.72],
+  keyMul: [1, 1, 1],
+  shadeMul: [0.84, 0.82, 0.92],
+  lineTint: [0.25, 0.2, 0.25],
+  haze: { color: [0.9, 0.9, 0.92], dist: 80 },
+  points: [],
+  grade: { median: 0.6 },
+};
+
+const ALLEY: SceneLight = {
+  night: true,
+  key: { dir: norm([0.2, 0.9, 0.3]), color: [0.55, 0.62, 0.85] },
+  screenKey: norm([0.3, 0.8, 0.5]),
+  sky: [0.3, 0.36, 0.52],
+  ground: [0.2, 0.22, 0.3],
+  keyMul: [0.72, 0.8, 1.0],
+  shadeMul: [0.48, 0.54, 0.8],
+  lineTint: [0.12, 0.14, 0.28],
+  // the lantern on its bracket on the left wall (fantasy.ts alleyRain)
+  points: [{ pos: [-1.45, 2.5, 7], color: [1.0, 0.71, 0.36], radius: 4 }],
+  haze: { color: [0.24, 0.29, 0.4], dist: 12 },
+  grade: { median: 0.42 },
+};
+
+const LIGHTS: Record<string, SceneLight> = {
+  "throne-room": {
+    night: false,
+    key: { dir: norm([-0.62, 0.7, -0.35]), color: [1.0, 0.95, 0.85] },
+    screenKey: norm([-0.5, 0.75, 0.45]),
+    sky: [0.82, 0.84, 0.94],
+    ground: [0.8, 0.55, 0.5],
+    keyMul: [1.0, 0.96, 0.88],
+    shadeMul: [0.78, 0.7, 0.86],
+    lineTint: [0.35, 0.2, 0.22],
+    haze: { color: hex("#EADFCF"), dist: 80 },
+    points: [],
+    gobo: "lattice",
+    grade: { median: 0.62 },
+  },
+  "alley-rain": ALLEY,
+  crossing: {
+    ...ALLEY,
+    // the street lamps over the crossing (town.ts), and the truck's lights behind
+    points: [],
+    rim: { color: "#e8f0ff", width: 2.5 },
+  },
+  doors: {
+    night: true,
+    key: { dir: norm([0, 0.4, 1]), color: [1.0, 0.82, 0.6] },
+    screenKey: norm([0, 0.4, -1]),
+    sky: [0.3, 0.3, 0.45],
+    ground: [0.25, 0.22, 0.3],
+    keyMul: [0.75, 0.78, 0.95],
+    shadeMul: [0.45, 0.45, 0.7],
+    lineTint: [0.12, 0.1, 0.2],
+    rim: { color: "#ffc88c", width: 2.5 },
+    haze: { color: [0.3, 0.26, 0.32], dist: 30 },
+    points: [],
+    grade: { median: 0.42 },
+  },
+  white: {
+    night: false,
+    key: { dir: norm([0.3, 0.9, 0.3]), color: [1, 1, 1] },
+    screenKey: norm([0.3, 0.9, 0.3]),
+    sky: [1, 1, 1],
+    ground: [0.95, 0.95, 0.97],
+    keyMul: [1, 1, 1],
+    shadeMul: [0.86, 0.84, 0.95],
+    lineTint: [0.3, 0.26, 0.36],
+    haze: { color: [1, 1, 1], dist: 200 },
+    points: [],
+    reflect: 0.22,
+    grade: { median: 0.8 },
+  },
+  "town-street": {
+    night: false,
+    key: { dir: norm([0.5, 0.8, -0.3]), color: [1.0, 0.97, 0.9] },
+    screenKey: norm([0.5, 0.8, 0.4]),
+    sky: [0.83, 0.9, 0.97],
+    ground: [0.78, 0.72, 0.62],
+    keyMul: [1.0, 0.97, 0.9],
+    shadeMul: [0.75, 0.76, 0.9],
+    lineTint: [0.3, 0.22, 0.2],
+    haze: { color: hex("#D3EAF8"), dist: 35 },
+    points: [],
+    grade: { median: 0.62 },
+  },
+  truck: { ...NEUTRAL, grade: { median: 0.5 } },
+};
+
+/** The scene's light for a set, as the shot's effects change it (`godrays` turns a day street's key gold). */
+export const sceneLightOf = (location: string, fx: readonly string[] = []): SceneLight => {
+  const base = LIGHTS[location] ?? NEUTRAL;
+  if (fx.includes("godrays") && !base.night) {
+    return { ...base, key: { ...base.key, color: [1.0, 0.88, 0.7] }, keyMul: [1.0, 0.9, 0.76] };
+  }
+  return base;
+};
+
+const clamp255 = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+
+const toHex = (c: readonly number[]) => `#${c.map((v) => clamp255(v).toString(16).padStart(2, "0")).join("")}`;
+
+const times = (color: string, k: Rgb01) => {
+  const [r, g, b] = toRgb(color);
+  return toHex([r * k[0], g * k[1], b * k[2]]);
+};
+
+const toward = (color: string, tint: Rgb01, t: number) => {
+  const [r, g, b] = toRgb(color);
+  return toHex([r + (tint[0] * 255 - r) * t, g + (tint[1] * 255 - g) * t, b + (tint[2] * 255 - b) * t]);
+};
+
+const lit = new WeakMap<Look, Map<SceneLight, Look>>();
+
+/**
+ * A look in the scene's light: every fill (skin, hair, cloth, trim, eye) times
+ * the key's colour, every shade (skin, hair, cloth) times the shadow colour,
+ * and the lines pulled 15% toward the scene's line tint. Component-wise in
+ * sRGB, clamped. The body, the drawn head, the hands and what they hold then
+ * all stand in one light.
+ */
+export const sceneLook = (look: Look, light: SceneLight): Look => {
+  let byLight = lit.get(look);
+  if (!byLight) {
+    byLight = new Map();
+    lit.set(look, byLight);
+  }
+  const done = byLight.get(light);
+  if (done) {
+    return done;
+  }
+  const k = light.keyMul;
+  const s = light.shadeMul;
+  const out: Look = {
+    ...look,
+    skin: times(look.skin, k),
+    hair: times(look.hair, k),
+    hairLight: times(look.hairLight, k),
+    cloth: times(look.cloth, k),
+    trim: times(look.trim, k),
+    eye: times(look.eye, k),
+    skinShade: times(look.skinShade, s),
+    hairShade: times(look.hairShade, s),
+    clothShade: times(look.clothShade, s),
+    skinLine: toward(look.skinLine, light.lineTint, 0.15),
+    hairLine: toward(look.hairLine, light.lineTint, 0.15),
+  };
+  byLight.set(light, out);
+  return out;
+};
+
+/**
+ * Where a point of a set lands on the set canvas through the default lens
+ * (town.ts: focal 2380 px, the eye 1.08 m up, the horizon at 930, centre
+ * 540), in set pixels before any longer lens or camera move. Null behind the
+ * lens. The camera stream's `project` replaces this once sets have a camera.
+ */
+export const projectDefault = (p: V3): { x: number; y: number } | null => {
+  if (p[2] <= 0.25) {
+    return null;
+  }
+  return { x: 540 + (2380 * p[0]) / p[2], y: 930 + (2380 * (1.08 - p[1])) / p[2] };
+};

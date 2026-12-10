@@ -1494,12 +1494,16 @@ const drawFinalPhoto = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number
   drawChrome(ctx, episode, time);
 };
 
+/** Which frame of the render this is, when the caller knows: for what is drawn fresh every frame (rain, dither). */
+export type FinalOpts = { frame?: number; fps?: number };
+
 export const drawFinal = (
   ctx: Ctx2D,
   episode: Episode,
   shot: Shot,
   localT: number,
-  time: number
+  time: number,
+  _opts?: FinalOpts
 ) => {
   if (photoOn() && styleNow() === "cel" && !shot.object) {
     drawFinalPhoto(ctx, episode, shot, localT, time);
