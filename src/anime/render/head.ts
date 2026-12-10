@@ -1772,8 +1772,8 @@ const drawBeard = (ctx: Ctx2D, look: Look, f: FaceDef) => {
   ctx.beginPath();
   trace(ctx, BEARD);
   ctx.closePath();
-  // the mouth stays clear
-  ctx.ellipse(mx, my + 0.01, 0.17, 0.07, 0, 0, TAU);
+  // the mouth stays clear: the lower lip shows under it
+  ctx.ellipse(mx, my + 0.035, 0.12, 0.05, 0, 0, TAU);
   ctx.fillStyle = look.hair;
   ctx.fill("evenodd");
   ctx.clip("evenodd");
@@ -2020,7 +2020,8 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, lid: number, kind: Eye
       pen(ctx, spline([[e.x - e.a * 0.7, y - 0.03], [e.x, y + 0.02], [e.x + e.a * 0.6, y - 0.02]]), { w: 0.014, color: look.skinLine, alpha: 0.65, in: 0.3, out: 0.3 });
     }
     const [mx, my] = f.mouth;
-    for (const [s, reach] of [[-1, 0.3], [1, 0.2]] as const) {
+    // the folds beside the mouth, unless a beard covers them
+    for (const [s, reach] of look.extras.includes("beard") ? [] : ([[-1, 0.3], [1, 0.2]] as const)) {
       pen(ctx, spline([[mx + s * reach * 0.7, my - 0.21], [mx + s * reach, my - 0.07], [mx + s * reach * 0.9, my + 0.06]]), { w: 0.016, color: look.skinLine, alpha: 0.7, in: 0.3, out: 0.3 });
     }
   }
