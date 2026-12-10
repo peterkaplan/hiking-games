@@ -207,6 +207,7 @@ uniform float uDepthScale;
 uniform sampler2D tMat;
 uniform vec2 uDrape;
 uniform float uFoldHalf;
+uniform float uVideo;
 in vec3 vP;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
@@ -243,11 +244,18 @@ float drapeFolds(vec3 p, float px) {
 }
 void main() {
   vec3 n = normalize(vN);
-  // the inside of a skirt or a cuff, seen past its edge, is in shadow: which side of the
-  // surface is seen comes from the surface itself, whatever way its triangles wind
-  vec3 face = cross(dFdx(vW), dFdy(vW));
+  // the inside of a skirt or a cuff, seen past its edge, is in shadow: a triangle seen from its back (a mirrored
+  // drawing turns every triangle over), decided once for the whole triangle, so it never flickers pixel by pixel
+  // where the surface turns edge on
+  bool back = gl_FrontFacing == (uMirror < 0.0);
+  // a cape and its lining lie a hair apart: each is drawn only from its own side (the lining's triangles face in),
+  // so where the cape turns edge on they never fight pixel by pixel over which is nearer
+  bool lining = abs(vId - ${ID.capeLining}.0) < 0.5;
+  if (back && (lining || abs(vId - ${ID.cape}.0) < 0.5 || abs(vId - ${ID.capeCollar}.0) < 0.5)) {
+    discard;
+  }
   // and a cape's lining is its inside, wherever it is seen
-  bool inside = face.z * uMirror < 0.0 || abs(vId - ${ID.capeLining}.0) < 0.5;
+  bool inside = back || lining;
   // the normal as seen: always toward the lens (a rim's normal can tip a little past it)
   n.z = abs(n.z);
   vec3 seen = normalize(vec3(n.x, n.y * uFlatten, n.z));
@@ -261,8 +269,15 @@ void main() {
   float spec = dot(n, normalize(uLight + vec3(0.0, 0.0, 1.0)));
   bool gloss = false;
   if (mat == ${MAT.metal}) {
-    // one streak down each plate, three tenths of the way across from its lit edge, only where the key reaches
-    gloss = !inside && !dark && vPlate >= 0.0 && abs(vPlate - 0.3) < 0.06 && spec > 0.85;
+    // on video a plate is lighter than the cloth under it, so it reads as metal and its edge as an edge
+    lit = mix(vFill, vec3(1.0), 0.28 * uVideo);
+    // one streak down each plate, three tenths of the way across from its lit edge, only where the key reaches,
+    // widest where the glance is brightest and running out to points; not on the narrow lames (pauldrons, faulds,
+    // tassets, a gorget), whose few facets would step it
+    int id = int(round(vId));
+    bool lame = (id >= ${ID.fauld} && id <= ${ID.pauldron2R}) || id == ${ID.gorget};
+    float halfWidth = 0.06 * smoothstep(0.85, 0.97, spec);
+    gloss = !lame && !inside && !dark && vPlate >= 0.0 && abs(vPlate - 0.3) < halfWidth;
   } else if (mat == ${MAT.leather}) {
     // darker than cloth, with a sheen and a stitch line set in from the edge
     lit = mix(vFill, vShade, 0.45);
@@ -486,6 +501,12 @@ void main() {
   float gloss = mod(code, ${DARK_BIT}.0) >= ${GLOSS_BIT}.0 ? 1.0 : 0.0;
   float z0 = depthAt(p);
   vec3 n0 = normalOf(info);
+  // what the figure sits on or holds (a kerb, a car seat, a wheel) is a set piece, not cloth: no shadow falls on
+  // it from the figure and no crevice is found against it, only the face turned from the key is in shadow
+  if (id == ${ID.seat} || id == ${ID.wheel} || id == ${ID.hub}) {
+    oMask = vec4(dark, float(g + 1) / 255.0, gloss, 1.0);
+    return;
+  }
   if (dark < 1.0 && uShadowOn > 0.5) {
     // what the key cannot see: the point in figure space, carried into the key's depth map
     vec2 w = ((vec2(p) + 0.5) / uSize * 2.0 - 1.0 - uT) * (1.0 - uPersp * z0);
@@ -689,7 +710,11 @@ void main() {
       float ya = valley(p + ivec2(0, 1), id0, size);
       float yb = valley(p - ivec2(0, 1), id0, size);
       bool across = 2.0 * v0 - xa - xb >= 2.0 * v0 - ya - yb;
-      if (across ? v0 >= max(xa, xb) : v0 >= max(ya, yb)) {
+      // and a crest of a narrow valley: across a broad one the valley hardly changes, and the highest pixel is
+      // wherever the normals' rounding puts it, a scatter of dots down the middle of the cloth
+      ivec2 off = across ? ivec2(int(uFoldReach), 0) : ivec2(0, int(uFoldReach));
+      float wide = max(valley(p + off, id0, size), valley(p - off, id0, size));
+      if ((across ? v0 >= max(xa, xb) : v0 >= max(ya, yb)) && wide < v0 * 0.7) {
         w = max(w, uWeight.z * smoothstep(1.6, 3.2, v0));
       }
     }
@@ -949,6 +974,7 @@ const setup = (): Gl => {
       uDepthScale: depthScale,
       uDrape: { value: new Vector2() },
       uFoldHalf: { value: (HOUSE_LINE * WEIGHT.fold) / 2 },
+      uVideo: { value: 1 },
     },
     side: DoubleSide,
   });
@@ -1550,6 +1576,9 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const px = ctx.canvas.width / 1080;
   const outline = video ? clamp(HALF * scale, PEN.outline[0], PEN.outline[1]) * px : Math.max(HALF * scale, lineFloor() * 0.8);
   const inner = video ? clamp(HALF * scale * 0.69, PEN.inner[0], PEN.inner[1]) * px : outline;
+  if (g.cel.uniforms.uVideo) {
+    g.cel.uniforms.uVideo.value = video ? 1 : 0;
+  }
   // a fold is a fine line, but never finer than the page's floor under the line
   loadFolds(g, o.folds, video ? (PEN.fold * px) / scale : Math.max((HOUSE_LINE * WEIGHT.fold * 1.45) / 2, (lineFloor() * 0.6) / scale));
   const w = Math.max(1, Math.round(rw * ss));
