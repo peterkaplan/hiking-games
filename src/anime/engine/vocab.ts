@@ -233,6 +233,26 @@ export const POSES: Record<string, PoseSpec> = {
   idle: { lead: arm(7, 3), rear: arm(7, 3) },
   // the elbow stays bent: a locked-straight arm is a plank, not a gesture
   point: { lead: arm(56, 100), rear: arm(10, 20), lean: 0.05 },
+  // a lazy flick of the back of the hand, out and down, over and over: shoo, be gone (body.ts REACH.shoo flicks it)
+  shoo: { lead: arm(34, 72), rear: arm(8, 6), lean: -0.03 },
+  // a fist brought down hard on something at the hip, again and again (body.ts REACH.pound): an armrest, a table
+  pound: { lead: arm(22, 34), rear: arm(10, 14), lean: 0.06 },
+  // one hand put up politely, as in a meeting, palm forward, the elbow bent: may I ask
+  ask: { lead: arm(140, 176, 0.9), rear: arm(8, 10) },
+  // a palm thrust out straight at the air in front, fingers up: a command, a spell cast
+  thrust: { lead: arm(84, 96), rear: arm(14, 22), lean: 0.06 },
+  // the same palm held out half-heartedly, low and bent, not expecting much
+  tentative: { lead: arm(36, 62, 0.85), rear: arm(8, 10), lean: -0.02 },
+  // a cup raised high and forward: a toast
+  toast: { lead: arm(128, 160, 0.85), rear: arm(12, 18), lean: -0.04 },
+  // a hand laid on the belly: hungry, sick
+  belly: { lead: arm(18, -70, 0.7), rear: arm(8, 10), lean: 0.04 },
+  // a blade raised over the lead shoulder, ready to cut
+  brandish: { lead: arm(138, 168, 0.9), rear: arm(14, 24), lean: -0.06 },
+  // the cut followed through: the blade swept down and across, the arm low in front of the body
+  cut: { lead: arm(26, -28, 0.85), rear: arm(16, 30), lean: 0.12 },
+  // one fist punched up, the elbow bent: yes!
+  "fist-pump": { lead: arm(118, 172, 0.9), rear: arm(16, -40), lean: -0.04 },
   ohoho: { lead: arm(30, -143, 0.5), rear: arm(8, 14) },
   reach: { lead: arm(48, 72), rear: arm(6, 6), lean: 0.06 },
   strike: { lead: arm(150, 120), rear: arm(10, 20), lean: -0.04 },
@@ -332,6 +352,7 @@ export const PROPS: Record<string, string> = {
   bag: "a shopping bag hanging from the hand by its handles",
   onigiri: "a rice ball in its strip of seaweed",
   tea: "a cup of tea, steam rising off it",
+  goblet: "a gold goblet of red wine, held by its stem (with `toast`, raised)",
   umbrella: "a furled umbrella hanging from the hand by its crook (the other hand when this one holds something)",
   "sword-broken": "a sword snapped a third of the way up the blade, held point up",
   sword: "a plain sword, held point up",

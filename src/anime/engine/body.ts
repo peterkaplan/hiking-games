@@ -163,10 +163,12 @@ export type Leg = Limb & {
 };
 
 /** What a hand is doing, which picks the drawn hand's shape. */
-export type Grip = "relaxed" | "limp" | "fist" | "open" | "point" | "flat" | "grip" | "wrap" | "count" | "pinch" | "cradle" | "cup" | "wave" | "none";
+export type Grip = "relaxed" | "limp" | "fist" | "open" | "point" | "flat" | "grip" | "wrap" | "count" | "pinch" | "cradle" | "cup" | "wave" | "flick" | "none";
 
 export type Hand = Limb & {
   grip: Grip;
+  /** placed from a flat gesture's two angles: the drawn hand is that gesture's own, not `grip` */
+  flat?: boolean;
   /** which way the drawn hand points, in the picture (0 the way the figure faces, a quarter turn straight down), when not on along the forearm */
   aim?: number;
 };
@@ -366,14 +368,39 @@ export type Posed = {
   ankles: [V3, V3];
   hips: [V3, V3];
   wheel: Wheel | null;
-  /** another figure's face, in the lens's terms from this one's head: for hands that hold it */
+  /** another figure's face, in the lens's terms from this one's head: for hands that hold it, point at it or reach for it */
   other: { x: number; y: number } | null;
+  /** where an arm hangs from (side 1 the lead arm), posed */
+  shoulder: (side: number) => V3;
+  /** the upper arm and forearm, head radii */
+  arm: { upper: number; fore: number };
+  /** seconds into the shot; none for a still picture, which a repeating gesture shows at its key moment */
+  clock: number | undefined;
 };
 
 export type Reach = { hand: V3; pole: V3; grip: Grip; aim?: number };
 
 /** Where a gesture puts one hand (side 1 is the lead arm, on the side the figure faces), or null to leave the rig's arm. */
 export type Reacher = (x: Posed, side: number) => Reach | null;
+
+/**
+ * A lead hand sent toward the other figure: at `drop` head radii below their head's centre, as far as `most` of
+ * the arm's length reaches, at least `least` of it, and never nearer them than `stop` head radii. With nobody to
+ * aim at, the hand goes where `alone` says.
+ */
+const aimed = (x: Posed, most: number, drop: number, least: number, stop: number, alone: Reach, grip: Grip, dx = 0): Reach => {
+  const o = x.other;
+  if (!o || o.x < 1.5) {
+    return alone;
+  }
+  const from = x.shoulder(1);
+  const at = x.face(o.x + dx, o.y + drop, 0.35);
+  const d = sub(at, from);
+  const span = x.arm.upper + x.arm.fore;
+  const far = clamp(len(d) - stop, least * span, most * span);
+  // the elbow drops and stays a little out from the body, behind the hand
+  return { hand: madd(from, norm(d), far), pole: [0.45, -1, -0.5], grip };
+};
 
 const sideIndex = (side: number) => (side < 0 ? 0 : 1);
 
@@ -392,6 +419,101 @@ const FACE = {
  * view), side -1 the near one.
  */
 export const REACH: Record<string, Reacher> = {
+  // a finger pointed at the other: the arm goes toward their face, the elbow bent and down, and the hand stops
+  // short of them. Nobody in front: pointed out ahead of the chest, toward the lens's side of the room
+  point: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    const o = x.other;
+    if (o && o.x < 2.6) {
+      // someone right beside: the finger jabbed at them from in front of the chest, the elbow bent, so the hand
+      // stays in front of this body instead of going behind theirs
+      // (placed in the lens's terms: a hand out along a three-quarter body's front would be hidden behind them)
+      return { hand: x.face(0.8, -3.0, 1.9), pole: [0.6, -1, -0.3], grip: "point", aim: 0.12 };
+    }
+    return aimed(x, 0.8, -2.0, 0.42, 3.2, { hand: x.chest([2.6, -(x.b.shoulderY + 0.15), 3.3]), pole: [0.55, -1, -0.45], grip: "point" }, "point");
+  },
+  // a hand shot out for what the other holds at their chest
+  grab: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    return aimed(x, 0.94, -2.6, 0.6, 1.5, { hand: x.chest([0.8, -(x.b.shoulderY + 1.2), 3.2]), pole: [0.5, -1, -0.4], grip: "open" }, "open");
+  },
+  // a fist beaten down on the arm of a chair beside the hip, three times a second: the elbow stays back and
+  // low, the forearm comes up to the chest and the fist is driven down
+  pound: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    const up = x.clock === undefined ? 0 : Math.abs(Math.sin(x.clock * Math.PI * 3)) ** 0.6;
+    const down: V3 = [x.b.shoulderW * 1.35, -(x.b.hipY - 0.4), 1.0];
+    const high: V3 = [x.b.shoulderW * 1.15, -(x.b.shoulderY + 1.2), 1.7];
+    return { hand: x.chest(mix(down, high, up)), pole: [0.5, -0.2, -1], grip: "fist" };
+  },
+  // one hand up beside the head, palm forward and fingers up, the elbow bent and out: may I ask
+  ask: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    return { hand: x.chest([x.b.shoulderW * 1.25, 0.45, 1.1]), pole: [1, -0.5, -0.4], grip: "flat", aim: -Math.PI / 2 + 0.12 };
+  },
+  // the palm shoved out at the air in front at shoulder height, fingers up: the arm all but straight
+  thrust: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    // (swung out to the side as much as forward, so a three-quarter body shows the arm's length, not its end)
+    return { hand: x.chest([x.b.shoulderW * 0.86 + 1.5, -(x.b.shoulderY + 0.35), 3.4]), pole: [0.4, -1, -0.4], grip: "open", aim: -1.15 };
+  },
+  // the same palm held out low and close, the elbow bent at the side: not expecting much
+  tentative: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    return { hand: x.chest([x.b.shoulderW * 1.1, -(x.b.shoulderY + 2.5), 2.6]), pole: [0.5, -1, -0.4], grip: "open", aim: -0.3 };
+  },
+  // a cup raised up and forward over the head's height: a toast
+  toast: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    return { hand: x.chest([x.b.shoulderW * 0.95, 0.25, 2.2]), pole: [0.8, -0.6, -0.4], grip: "fist" };
+  },
+  // a hand laid flat on the belly, its fingers across it
+  belly: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    return { hand: x.chest([x.b.shoulderW * 0.3, -(x.b.hipY - 1.7), 1.25]), pole: [0.6, -0.4, -0.6], grip: "flat", aim: Math.PI - 0.3 };
+  },
+  // the back of the hand flicked out at someone, over and over: be gone. The wrist snaps the fingers from
+  // hanging to pointing away, quickly, and they fall back slower
+  shoo: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    const phase = ((x.clock ?? 0) * 2.4) % 1;
+    const out = x.clock === undefined ? 1 : phase < 0.28 ? Math.sin(((phase / 0.28) * Math.PI) / 2) : 0.5 + 0.5 * Math.cos(((phase - 0.28) / 0.72) * Math.PI);
+    const cocked: V3 = [x.b.shoulderW * 1.2, -(x.b.shoulderY + 1.75), 1.9];
+    const flung: V3 = [x.b.shoulderW * 1.55, -(x.b.shoulderY + 2.1), 2.5];
+    return { hand: x.chest(mix(cocked, flung, out)), pole: [0.7, -0.7, -0.4], grip: "flick", aim: 1.45 - 1.2 * out };
+  },
+  // a fist closed on the other's nearer shoulder, the elbow bent and down
+  collar: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    return aimed(x, 0.96, -1.9, 0.35, 0.2, { hand: x.chest([1.6, -(x.b.shoulderY + 0.6), 3.0]), pole: [0.5, -1, -0.3], grip: "fist" }, "fist", -1.05);
+  },
+  // a thing held out on a bent arm toward the other, close enough to stay in a medium shot
+  proffer: (x, side) => {
+    if (side < 0) {
+      return null;
+    }
+    return { hand: x.chest([0.9, -(x.b.shoulderY + 1.55), 2.45]), pole: [0.5, -1, -0.4], grip: "grip" };
+  },
   // the near hand pressed flat over the cheek, fingers up to the temple
   cheek: (x, side) => {
     if (side > 0) {
@@ -546,11 +668,31 @@ export type BodyInput = {
   gait: Gait | null;
   /** extra lowering of the hips for a standing gesture that drops (the old `drop`), head radii */
   crouch: number;
+  /** a forward lean taken at the hips, in radians of the trunk: the hips go back and the lead foot steps out */
+  bend?: number;
   /** another figure's face, for `cradle` */
   other: { x: number; y: number } | null;
   /** which of the rig's arms (side -1, side 1) are hanging free: they swing with a gait and rest on the knees when sat */
   free: [boolean, boolean];
+  /**
+   * The rig's two angles for each arm at this instant (side -1, side 1; side 1 the lead), already mixed between
+   * gestures and moving with speech. Given, every arm is placed in depth from them with its bones kept their
+   * length; left out, an arm with no gesture placed in depth is the rig's own, lifted (the flat costumes).
+   */
+  angles?: [ArmAngles, ArmAngles];
+  /** the gesture the hands are leaving, its flat angles, and how far they have got (0 to 1, past 1 as they overshoot) */
+  from?: { gesture: string; angles: [ArmAngles, ArmAngles] | null; blend: number };
+  /** -1 to 1: a slow breath, which a held arm rises and falls with */
+  breath?: number;
+  /** seconds into the shot, for a gesture that repeats */
+  clock?: number;
 };
+
+/** One arm as the flat rig poses it: the upper arm and the forearm swung out from hanging, and the upper arm's foreshortening. */
+export type ArmAngles = { upper: number; lower: number; short: number };
+
+/** Gestures whose hands are on something: they stay put through a breath. */
+const PLANTED = new Set(["cradle", "wheel", "hug", "rest", "deep-bow", "pockets", "cheek", "call", "eat", "cup", "belly"]);
 
 /** The arm swing of a walk or a run, for a side whose leg is at `phase`. */
 const swingArm = (shoulder: V3, side: number, phase: number, kind: "walk" | "run", l: ReturnType<typeof lengths>, lean: number): Hand => {
@@ -699,8 +841,13 @@ export const solveBody = (o: BodyInput): Body => {
         }) as [Leg, Leg];
       } else {
         // standing; a gesture that crouches lowers the hips and bends the knees
-        hips = add(hips, [0, -o.crouch, -o.crouch * 0.25]);
-        legs = [-1, 1].map((side) => planted(side, ankleRest(side), [0, 0, 1], footDir(0, 0.12, side))) as [Leg, Leg];
+        const bend = clamp(o.bend ?? 0, 0, 0.9);
+        hips = add(hips, [0, -o.crouch - bend * 0.35, -o.crouch * 0.25 - bend * 0.5]);
+        chest += bend;
+        pelvis += bend * 0.4;
+        // leaning in, the lead foot steps out ahead and the other pushes from behind
+        const step = (side: number): V3 => add(ankleRest(side), [0, 0, side > 0 ? bend * 2.4 : -bend * 1.3]);
+        legs = [-1, 1].map((side) => planted(side, step(side), [0, 0, 1], footDir(0, 0.12, side))) as [Leg, Leg];
       }
     }
   }
@@ -743,6 +890,9 @@ export const solveBody = (o: BodyInput): Body => {
     hips: [legs[0].root, legs[1].root],
     wheel,
     other: o.other,
+    shoulder: (side: number) => chestAt(rest.socket(side)),
+    arm: { upper: l.upper, fore: l.fore },
+    clock: o.clock,
   };
   const reacher = REACH[o.gesture];
   const shoulder = (side: number) => chestAt(rest.socket(side));
@@ -763,12 +913,88 @@ export const solveBody = (o: BodyInput): Body => {
     }
     return toward(side, chestAt([side * (b.hipW + 0.25), -(b.hipY + 0.9), 0.35]), [side * 0.3, 0, -1], "relaxed", 1.5);
   };
+  // ---- arms placed in depth from the flat rig's angles, with their bones kept their length
+  /** Out in front of the trunk, a hand or a forearm must not go into it: it lies on the cloth instead. */
+  const clearOfBody = (p: V3): V3 => {
+    const y = -p[1];
+    if (Math.abs(p[0]) < b.shoulderW * 0.95 && y > b.shoulderY - 0.25 && y < b.hipY + 0.9) {
+      return [p[0], p[1], Math.max(p[2], 1.0 + b.armW * 0.55)];
+    }
+    if (y <= b.shoulderY - 0.25 && Math.abs(p[0]) < 1.25) {
+      // up at the face: in front of it
+      return [p[0], p[1], Math.max(p[2], 1.25 + b.armW * 0.4)];
+    }
+    return p;
+  };
+  /** A hand going toward the figure in front stops at their body instead of going into it or past it. */
+  const shortOfOther = (p: V3): V3 => {
+    const other = o.other;
+    if (!other || other.x < 1.2) {
+      return p;
+    }
+    const from = posed.shoulder(1);
+    const them = posed.face(other.x, other.y - 2.0, 0);
+    const toward = norm(sub(them, from));
+    const along = dot(sub(p, from), toward);
+    const most = len(sub(them, from)) - 1.7;
+    return along > most ? madd(p, toward, most - along) : p;
+  };
+  /**
+   * A flat arm (the wireframe's two angles) as a hand placed in the body's own space, so it turns with the
+   * body: the upper arm swung out and foreshortened toward the lens by `short`, the forearm from the elbow,
+   * the hand kept out of the trunk; the elbow bends the way the flat drawing bends it, and a little back.
+   */
+  const fromAngles = (side: number, a: ArmAngles): Reach & { flat: true } => {
+    const s0 = rest.socket(side);
+    const short = clamp(a.short, 0.2, 1);
+    const elbow: V3 = [side * Math.sin(a.upper) * l.upper * short, -Math.cos(a.upper) * l.upper * short, Math.sqrt(1 - short * short) * l.upper];
+    const reach: V3 = add(elbow, [side * Math.sin(a.lower) * l.fore, -Math.cos(a.lower) * l.fore, 0]);
+    const hand = clearOfBody(add(s0, reach));
+    const line = norm(sub(hand, s0));
+    let pole = sub(elbow, mul(line, dot(elbow, line)));
+    pole = len(pole) < 0.35 ? [side * 0.35, -0.55, -0.75] : add(norm(pole), [0, 0, -0.3]);
+    return { hand: shortOfOther(chestAt(hand)), pole, grip: "relaxed", flat: true };
+  };
+  const angled = (set: [ArmAngles, ArmAngles] | null | undefined, side: number) => {
+    const a = set?.[sideIndex(side)];
+    return a ? fromAngles(side, a) : null;
+  };
+  /** What a gesture wants of this hand: its placed hand, else its flat angles in depth. */
+  const wantOf = (gesture: string, side: number, set: [ArmAngles, ArmAngles] | null | undefined): (Reach & { flat?: boolean }) | null =>
+    REACH[gesture]?.(posed, side) ?? angled(set, side);
+  /**
+   * A hand on its way from one gesture to the next: it travels on a curve that swings out and forward round
+   * the body, rather than cutting through it, and arrives with the overshoot the gesture was struck with.
+   */
+  const travel = (side: number, a: Reach & { flat?: boolean }, z: Reach & { flat?: boolean }, k: number): Hand => {
+    const kk = clamp(k, 0, 1.15);
+    const gone = clamp(k, 0, 1);
+    let at = mix(a.hand, z.hand, kk);
+    const bulge = Math.sin(Math.PI * gone) * Math.min(0.9, 0.22 * len(sub(z.hand, a.hand)));
+    at = clearOfBody(madd(at, norm([side * 0.75, 0.15, 0.75]), bulge));
+    const pole = norm(mix(a.pole, z.pole, gone));
+    const to = gone < 0.5 ? a : z;
+    const hand = toward(side, at, pole, to.grip, to.aim);
+    return to.flat ? { ...hand, flat: true } : hand;
+  };
+  /** A held arm rises and falls a little with the breath; a hand that is on something stays on it. */
+  const breathe = (p: V3) => (o.breath === undefined || PLANTED.has(o.gesture) ? p : add(p, [0, o.breath * 0.06, o.breath * 0.025]));
   const arms = [-1, 1].map((side): Hand | null => {
     const want = reacher?.(posed, side);
-    if (want) {
-      return toward(side, want.hand, want.pole, want.grip, want.aim);
-    }
     const free = o.free[sideIndex(side)] || reacher !== undefined;
+    const from = o.from;
+    if (from && o.angles && !(o.gait && free) && (from.gesture in REACH || o.gesture in REACH)) {
+      // the hands travel between a placed gesture and another gesture
+      const a = wantOf(from.gesture, side, from.angles) ?? angled(o.angles, side);
+      const z = want ?? angled(o.angles, side);
+      if (a && z) {
+        const moving = travel(side, { ...a, hand: breathe(a.hand) }, { ...z, hand: breathe(z.hand) }, from.blend);
+        return moving;
+      }
+    }
+    if (want) {
+      return toward(side, breathe(want.hand), want.pole, want.grip, want.aim);
+    }
     if (o.gait && free) {
       // an arm doing nothing else swings with a walk and pumps in a run
       const phase = o.gait.phase + (side > 0 ? Math.PI : 0);
@@ -778,6 +1004,11 @@ export const solveBody = (o: BodyInput): Body => {
     // (and under a lens above or below, whose tip the flat rig's arms know nothing of)
     if (free && (reacher !== undefined || o.posture !== "stand" || Math.abs(o.view.yaw) > 0.9 || o.view.pitch !== 0)) {
       return atRest(side);
+    }
+    const flat = angled(o.angles, side);
+    if (flat) {
+      // the rig's own gesture, placed in depth: it turns with the body and its arm keeps its length
+      return { ...toward(side, breathe(flat.hand), flat.pole, flat.grip), flat: true };
     }
     return null;
   });

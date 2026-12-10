@@ -57,8 +57,15 @@ export type Placement = {
   gait?: "walk" | "run";
   /** the gesture being made at this instant, by name, when it is not the subject's own (it picks where the hands go) */
   gesture?: string;
-  /** another figure's face, for hands that hold it (`cradle`): in this figure's head radii from its head, x the way it faces, y down */
+  /** another figure's face, for hands that hold it (`cradle`) or reach, point or hand something to it: in this figure's head radii from its head, x the way it faces, y down */
   other?: { x: number; y: number };
+  /** while the hands go from one gesture to the next: the one they are leaving, and how far they have got (0 to 1, a little past as they overshoot) */
+  gestureFrom?: string;
+  blend?: number;
+  /** -1 to 1: the slow rise and fall of breathing, which a held arm moves with */
+  breath?: number;
+  /** seconds into the shot: a gesture that repeats (a fist pounding) keeps time by it */
+  clock?: number;
 };
 
 type Slot = { u: number; y: number; xs: number[] };

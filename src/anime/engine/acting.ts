@@ -62,6 +62,10 @@ export type Act = {
   settle: number;
   /** the gesture being made at this instant, by name: it picks the hands */
   poseName: string;
+  /** while one gesture turns into the next: the gesture it is leaving, by name */
+  from?: string;
+  /** how far from `from` to `poseName` the hands have got: 0 there, 1 arrived (a little past 1 as they overshoot) */
+  blend?: number;
 };
 
 /**
@@ -115,8 +119,15 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
   const holding = (subject.moves ?? []).some((move) => !move.verb.startsWith("takes-") && propOfMove(move.verb) !== null);
   // ...and so must a gesture carried over from the shot before, written `raise@0`
   const carried = poses[0]?.at === 0;
-  let pose = subject.pose === "idle" || holding || carried ? first : mixPose(rest, first, 0.35 + 0.65 * strike);
+  const struck = subject.pose === "idle" || holding || carried;
+  // a gesture held from the cut is caught nearly struck and settles into it: swung up from rest, its first
+  // frame would be the in-between (arms flung out in a T on the way to a raise)
+  const caught = 0.85 + 0.15 * strike;
+  let pose = struck ? first : mixPose(rest, first, caught);
   let poseName = subject.pose;
+  // where the hands are coming from, for hands placed in depth (body.ts): they travel, they do not jump
+  let from: string | undefined = struck || still ? undefined : "idle";
+  let blend = struck || still ? 1 : caught;
   // a slap is a move, not a pose: wind up, then the arm whips across and the body follows
   let sinceStrike = subject.pose === "strike" && poses.length === 1 ? localT : -1;
   for (const [i, beat] of poses.entries()) {
@@ -125,8 +136,11 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
     if (i === 0 || !next || still) {
       continue;
     }
-    pose = mixPose(pose, next, easeOutBack(clamp((localT - at + 0.1) / 0.4)));
+    const k = easeOutBack(clamp((localT - at + 0.1) / 0.4));
+    pose = mixPose(pose, next, k);
     if (localT >= at - 0.1) {
+      from = poseName;
+      blend = k;
       poseName = beat.name;
     }
     if (beat.name === "strike") {
@@ -142,6 +156,7 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
     const flat: ArmPose = { upper: -0.07, lower: -0.1, short: 1 };
     pose = { lead: flat, rear: flat };
   }
+  const travel = from !== undefined && from !== poseName && Math.abs(blend - 1) > 0.001 ? { from, blend } : {};
   const exprs = exprChain(subject);
   const exprAt = beatTimes(shot, exprs);
   let spec = EXPRESSIONS[subject.expr] ?? (EXPRESSIONS.neutral as ExprSpec);
@@ -168,9 +183,10 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
       pose: { ...pose, lean: (pose.lean ?? 0) - 0.09 * hit * held },
       settle,
       poseName,
+      ...travel,
     };
   }
-  return { spec, pose, settle, poseName };
+  return { spec, pose, settle, poseName, ...travel };
 };
 
 /** A placement with its acting applied at this instant. */

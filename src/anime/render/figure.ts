@@ -103,6 +103,16 @@ export type HandKind = Grip;
 const HAND_OF: Record<string, [HandKind, HandKind]> = {
   idle: ["relaxed", "relaxed"],
   point: ["point", "fist"],
+  shoo: ["flick", "relaxed"],
+  pound: ["fist", "relaxed"],
+  ask: ["flat", "relaxed"],
+  thrust: ["open", "relaxed"],
+  tentative: ["open", "relaxed"],
+  toast: ["fist", "relaxed"],
+  belly: ["flat", "relaxed"],
+  brandish: ["fist", "relaxed"],
+  cut: ["fist", "relaxed"],
+  "fist-pump": ["fist", "fist"],
   ohoho: ["open", "relaxed"],
   reach: ["open", "relaxed"],
   strike: ["open", "fist"],
@@ -135,7 +145,7 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
 };
 
 /** The shape a hand takes round what it holds, where it is not the gesture's own. */
-const GRIP_ON: Record<string, Grip> = { bag: "grip", cap: "grip", onigiri: "pinch", tea: "wrap", folded: "pinch", order: "pinch", torn: "grip", sword: "fist", "sword-broken": "fist", "sword-legendary": "fist" };
+const GRIP_ON: Record<string, Grip> = { bag: "grip", cap: "grip", onigiri: "pinch", tea: "wrap", folded: "pinch", order: "pinch", torn: "grip", sword: "fist", "sword-broken": "fist", "sword-legendary": "fist", goblet: "fist" };
 
 /** Which hand each arm makes: [lead, rear]. */
 export const handsFor = (pose: string): [HandKind, HandKind] => HAND_OF[pose] ?? ["relaxed", "relaxed"];
@@ -178,6 +188,8 @@ const HAND_SPECS: Record<Exclude<Grip, "none">, HandSpec> = {
   cup: { view: 0.32, curl: [0.14, 0.17, 0.21, 0.26], fan: 0.03, thumb: { out: 0.28, curl: 0.1 } },
   // a wave: the palm square to the lens, fingers straight and spread, with the swing marked beside it
   wave: { view: 1, curl: [0.02, 0.02, 0.04, 0.07], fan: 0.15, thumb: { out: 1, curl: 0 } },
+  // shooing someone off: the back of the hand to them, fingers together and nearly straight, the thumb under
+  flick: { view: 0.7, curl: [0.08, 0.1, 0.13, 0.18], fan: 0.04, thumb: { out: 0.1, curl: 0.3 } },
 };
 
 /** Two arcs either side of the fingertips of a waving hand: the swing a still picture cannot show. */
@@ -333,7 +345,8 @@ const drawHand = (ctx: Ctx2D, arm: Arm, side: number, kind: HandKind, size: numb
   const ang = arm.aim ?? Math.atan2(dy, dx);
   // the thumb sits ahead of a hanging hand, on top of a level one, and toward the head of a raised one
   const raisedUp = arm.aim === undefined ? arm.raised && dy < -Math.abs(dx) : Math.sin(ang) < -0.7;
-  const want: P = raisedUp ? [-side, 0] : [0.55, -0.83];
+  // a hand flicked away shows its back, so its thumb goes under
+  const want: P = raisedUp ? [-side, 0] : kind === "flick" ? [-0.55, 0.83] : [0.55, -0.83];
   const flip = -Math.sin(ang) * want[0] + Math.cos(ang) * want[1] >= 0 ? 1 : -1;
   ctx.save();
   ctx.translate(arm.hand.x - Math.cos(ang) * 0.04, arm.hand.y - Math.sin(ang) * 0.04);

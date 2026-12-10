@@ -5,7 +5,7 @@ import {
   type Grip,
   LEAST_YAW,
   keyPhase,
-  needsBody,
+
   POSTURE_FLAGS,
   type Posture,
   perspAt,
@@ -164,6 +164,8 @@ const gaitOf = (place: Placement): Gait | null => {
 };
 
 const NO_HEAD = { x: 0, y: 1.2, roll: 0, k: 1 };
+/** How far a modelled figure tips over whole from its feet; a lean past this bends it at the hips. */
+const STIFF_LEAN = 0.07;
 
 export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}): Skeleton => {
   const pose = place.pose ?? POSES[place.subject.pose] ?? POSES.idle;
@@ -199,7 +201,8 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
     posture === "kerb" ||
     posture === "seat" ||
     posedMoves(place);
-  const wanted = fresh || (opts.modelled === true && needsBody(posture, gesture, gait, view));
+  // a modelled figure is always posed in depth: its arms turn with its body and keep their length
+  const wanted = fresh || opts.modelled === true;
   if (!wanted) {
     return flat;
   }
@@ -207,7 +210,13 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
   const free: [boolean, boolean] = [idleArm(named?.rear ?? rear), idleArm(named?.lead ?? lead)];
   // a standing gesture that drops (an old kneel on a flat costume aside) bends the knees instead
   const crouch = posture === "stand" ? Math.min(1.2, pose?.drop ?? 0) : 0;
+  // a modelled figure leaning hard forward (a shove, a lunge) bends at the hips and steps into it, rather than
+  // tipping over stiff from the ankles like a plank
+  const forward = pose?.lean ?? 0;
+  const bend = opts.modelled === true && posture === "stand" && !gait && forward > STIFF_LEAN ? (forward - STIFF_LEAN) * 1.8 : 0;
   const other = place.other ? { x: place.other.x, y: -place.other.y } : null;
+  const leaving = place.gestureFrom === undefined || place.blend === undefined ? null : place.gestureFrom;
+  const leftPose = leaving ? POSES[leaving] : undefined;
   const body = solveBody({
     build,
     view,
@@ -215,8 +224,16 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
     gesture,
     gait: gait ? { kind: gait.kind, phase: gait.phase } : null,
     crouch,
+    ...(bend > 0 ? { bend } : {}),
     other,
     free,
+    // the modelled body places every arm in depth from the rig's angles; the flat costumes keep the rig's arms
+    ...(opts.modelled === true ? { angles: [rear, lead] as [ArmPose, ArmPose] } : {}),
+    ...(leaving && place.blend !== undefined
+      ? { from: { gesture: leaving, angles: leftPose ? ([leftPose.rear ?? leftPose.lead, leftPose.lead] as [ArmPose, ArmPose]) : null, blend: place.blend } }
+      : {}),
+    ...(opts.modelled === true && place.breath !== undefined ? { breath: place.breath } : {}),
+    ...(place.clock === undefined ? {} : { clock: place.clock }),
   });
   const O: V3 = [0, 0, 0];
   const proj = (p: V3): { x: number; y: number } => {
@@ -233,7 +250,8 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
       const end = proj(hand.end);
       // the aim is in the facing-right picture: mirrored with it
       const aim = hand.aim === undefined ? undefined : leadSide > 0 ? hand.aim : Math.PI - hand.aim;
-      return { shoulder, elbow, hand: end, raised: end.y < elbow.y - 0.3, grip: hand.grip, ...(aim === undefined ? {} : { aim }) };
+      // an arm placed from the rig's angles draws its gesture's own hand
+      return { shoulder, elbow, hand: end, raised: end.y < elbow.y - 0.3, ...(hand.flat ? {} : { grip: hand.grip }), ...(aim === undefined ? {} : { aim }) };
     }
     // the rig's own arm, carried to where the posed shoulder is
     const s0 = proj(body.restShoulders[i] as V3);
@@ -251,7 +269,7 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
     ...flat,
     left: armFor(-1, flat.left),
     right: armFor(1, flat.right),
-    lean: standing ? flat.lean : 0,
+    lean: standing ? (bend > 0 ? STIFF_LEAN * leadSide : flat.lean) : 0,
     drop: 0,
     head: { x: neck.x, y: neck.y, roll: rollOf(body.chest + body.nod, view) * leadSide, k: perspAt(headZ, view) },
     body,

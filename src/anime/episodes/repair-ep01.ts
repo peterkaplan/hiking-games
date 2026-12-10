@@ -193,7 +193,7 @@ ARI [cheery; relieved]: Perfect timing! Bye-bye! @2.19~0029960560028854570654300
 SND: murmur
 KAI (v.o.) [dry; flat]: I wasn't the only one summoned. @1.80~03577i84873799i8754d33200d00d4320000
 
-> throne-room | MS kai(shock, right, @l) + tkb(shock>laugh@0.2, idle>pump@0.3, left, @r, hop@0.3) + crowd(shock) | magic-circle | 1.2
+> throne-room | MS kai(shock, right, @l) + tkb(shock>laugh@0.2, idle>fist-pump@0.3, left, @r, hop@0.3) + crowd(shock) | magic-circle | 1.2
 TKB [ecstatic; shouting | No way... ISEKAI!!!]: No way... ISEKAI!! @2.14~5g8658iih777565300002047700980699887652000
 
 > throne-room | MS kng(shock, idle>count@0.2, left) | | 1.3
@@ -204,33 +204,33 @@ KNG [baffled; slow]: ...Two? @0.81~03667hiigfg00000
 KNG [booming; greedy]: Well? Which of you is my hero? @2.98~0033ef6667779600000000e899348i677i9994899064348985554cb00000
 
 ## TURN: APPRAISAL
-> throne-room | MS tkb(laugh, idle>raise@0.3, right) | | 1.0
+> throne-room | MS tkb(laugh, idle>thrust@0.3, right) | | 1.0
 TKB [cocky; shouting]: Status, OPEN! @1.36~069895400000000079id0083000
 
-> throne-room | MS tkb(laugh>happy@0.4, raise, right) | sparkle | 1.6
+> throne-room | MS tkb(laugh>happy@0.4, thrust, right) | sparkle | 1.6
 SYSTEM (status): Status / Takeru Kurogane, 17 / [Hero] Rank S
 
 > throne-room | MS tak(happy>laugh@0.2, idle>raise@0.2, front, hop@0.2) | beta, sparkle, flash | 0.8
 SND: shine
 
-> throne-room | WS nob(happy, idle>raise@0.1, @l) + tak(laugh, idle>strike@0.1, @c) + lady(happy, idle>wave@0.1, @r) | | 0.8
+> throne-room | WS nob(happy, idle>raise@0.1, @l) + tak(laugh, idle>fist-pump@0.1, @c) + lady(happy, idle>wave@0.1, @r) | | 0.8
 SND: cheer
 
 > throne-room | MS kng(laugh, idle>cup@0.1, left) | | 0.6
 
-> throne-room | MS kai(sad, right, @l) + tak(smirk, idle>point@0.3, left, @r) | | 1.5
+> throne-room | MS kai(sad, right, @l, far) + tak(smirk, idle>point@0.3, left, @r, near) | | 1.5
 TAK [smug; mocking]: Your turn, old man. @1.96~046345iii9327i7543206ge4234400333333000
 
-> throne-room | MS kai(sad>panic@0.1, idle>raise@0.3, right) | | 1.0
+> throne-room | MS kai(sad>panic@0.1, idle>tentative@0.3, right) | | 1.0
 KAI [hesitant; awkward]: ...Status... open? @1.91~08776994000000002323333589900i05530000
 
-> throne-room | MS kai(panic>neutral@0.3, raise, right) | | 1.6
+> throne-room | MS kai(panic>neutral@0.3, tentative, right) | | 1.6
 SND: blip
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
 
 > throne-room | WS nob(happy>shock@0.15, @l) + kng(laugh>shock@0.15, left, @c) + lady(happy>shock@0.15, @r) | | 0.6
 
-> throne-room | MS kai(neutral>dead@0.2, raise>show@0.2, front) | | 0.6
+> throne-room | MS kai(neutral>dead@0.2, tentative>show@0.2, front) | | 0.6
 
 > throne-room | MS tak(smirk>laugh@0.1, idle>muffle@0.1, left, tremble) | | 0.6
 SND: snicker
@@ -242,16 +242,16 @@ SFX: HAHAHAHA
 NOB [jeering; loud]: A tinker! @2.46~0025980079600687000003529882000008774328976553000
 LADY [shrill; mocking]: Fix my chamber pot! @1.59~09400020050000460008950000hgc000
 
-> throne-room | MS kng(laugh, idle>strike@0.1, left) | shake@0.2 | 0.7
+> throne-room | MS kng(laugh, idle>pound@0.1, left) | shake@0.2 | 0.7
 SND: thump
 
 > throne-room | CU kai(dead>grief@0.2, chin-down, right) | gloomlines | 0.7
 
-> throne-room | MS kng(laugh>smirk@0.2, strike>wave@0.3, left) | | 1.2
+> throne-room | MS kng(laugh>smirk@0.2, idle>shoo@0.3, left) | | 1.2
 SND: dread
 KNG [lazy; dismissive]: Throw him out. @1.20~0006hi9976055eeecb332000
 
-> throne-room | MS kai(grief>neutral@0.2, idle>raise@0.3, right) | | 1.5
+> throne-room | MS kai(grief>neutral@0.2, idle>ask@0.3, right) | | 1.5
 KAI [polite; deadpan]: ...Is there severance pay? @1.91~09954899776330029849960000865300000003
 
 > throne-room | MS kng(smirk>laugh@0.2, idle>offer@0.15, drops-coins@0.45, left) | | 0.7
@@ -276,7 +276,7 @@ SND: slam +0.4
 
 > doors | WS kai(terror>grief@0.3, reach>hug@0.3, floor, @c) | closed, zoom-out | 0.9
 
-> throne-room | WS nob(happy>laugh@0.1, idle>raise@0.1, @l) + tak(laugh, idle>raise@0.1, @c) + lady(happy>laugh@0.1, idle>raise@0.1, @r) | | 1.3
+> throne-room | WS nob(happy>laugh@0.1, idle>toast@0.1, goblet, @l) + tak(laugh, idle>toast@0.1, goblet, @c) + lady(happy>laugh@0.1, idle>toast@0.1, goblet, @r) | | 1.3
 SND: cheer
 NOB [toasting; roaring]: To the HERO! @2.30~0046899987654320000000008h55874598788fedc00000
 
@@ -285,7 +285,7 @@ NOB [toasting; roaring]: To the HERO! @2.30~0046899987654320000000008h5587459878
 > town-street | MS kai(tired>sad@0.4, coins, right) | | 2.2
 SYSTEM (sign): Bakery / BREAD — 5 copper
 
-> town-street | MS kai(sad>wince@0.15, idle>clutch@0.15, right, tremble@0.2) | shake@0.15 | 0.9
+> town-street | MS kai(sad>wince@0.15, idle>belly@0.15, right, tremble@0.2) | shake@0.15 | 0.9
 SND: stomach
 SFX: GRRRUMBLE
 
@@ -332,10 +332,10 @@ SYSTEM (status): Repair complete. / Dragonslayer Gram / Rank: LEGENDARY
 
 > alley-rain | CU | | object=helmet on=junk time=night | 0.7
 
-> alley-rain | WS kai(focus, hold>strike@0.2, sword-legendary, right, @l) | slash@0.25 | 0.7
+> alley-rain | WS kai(focus, hold>brandish@0.08>cut@0.26, sword-legendary, right, @l) | slash@0.25 | 0.7
 SND: tink +0.3
 
-> alley-rain | WS kai(focus>shock@0.3, strike>idle@0.05, sword-legendary, right, @l, recoil@0.3) | slash@0.05, impact, shake | 1.0
+> alley-rain | WS kai(focus>shock@0.3, cut>hold@0.3, sword-legendary, right, @l, recoil@0.3) | slash@0.05, impact, shake | 1.0
 SND: sword
 SFX: SHING!!
 

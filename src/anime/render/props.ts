@@ -942,6 +942,43 @@ const coins = (ctx: Ctx2D) => {
   }
 };
 
+/** A gold goblet of red wine, its stem in the fist at the origin: the bowl above, the foot below. */
+const goblet = (ctx: Ctx2D) => {
+  const gold = "#e8c050";
+  const line = "#5a3a08";
+  ctx.lineWidth = 0.035;
+  ctx.lineJoin = "round";
+  // the foot, below the fist
+  ctx.beginPath();
+  ctx.ellipse(0, 0.5, 0.24, 0.07, 0, 0, TAU);
+  ctx.fillStyle = gold;
+  ctx.fill();
+  ctx.strokeStyle = line;
+  ctx.stroke();
+  // the stem
+  shape(ctx, [[-0.045, 0.48], [-0.045, -0.24], [0.045, -0.24], [0.045, 0.48]], gold, line);
+  // the bowl: a deep cup on the stem, a band of shine down one side
+  shape(ctx, [[-0.32, -0.86], [-0.3, -0.5], [-0.12, -0.27], [0.12, -0.27], [0.3, -0.5], [0.32, -0.86]], gold, line);
+  ctx.beginPath();
+  ctx.moveTo(-0.2, -0.8);
+  ctx.quadraticCurveTo(-0.2, -0.46, -0.08, -0.36);
+  ctx.lineWidth = 0.05;
+  ctx.strokeStyle = "#fff3c4";
+  ctx.stroke();
+  // the rim and the wine in it
+  ctx.beginPath();
+  ctx.ellipse(0, -0.86, 0.32, 0.08, 0, 0, TAU);
+  ctx.fillStyle = gold;
+  ctx.fill();
+  ctx.lineWidth = 0.035;
+  ctx.strokeStyle = line;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, -0.855, 0.26, 0.055, 0, 0, TAU);
+  ctx.fillStyle = "#7a1428";
+  ctx.fill();
+};
+
 /** A gold crown held in the hand: `crown`, or `crown-cracked`, split down the front. */
 const crownOf = (cracked: boolean) => (ctx: Ctx2D) => {
   shape(ctx, [[-0.7, 0], [-0.8, -0.8], [-0.4, -0.35], [0, -0.95], [0.4, -0.35], [0.8, -0.8], [0.7, 0]], "#e8c050", "#6a4a10");
@@ -1022,6 +1059,7 @@ const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
   bag,
   onigiri,
   tea,
+  goblet,
   umbrella,
 };
 
@@ -1114,7 +1152,7 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
     const edge = { folded: 0.89, order: ORDER_H / 2 }[prop.kind as "folded"] ?? 0.62;
     thumb(ctx, clamp(gx, -0.7, 0.7), gy >= 0, hand, edge);
   }
-  if (prop.kind.startsWith("sword") && prop.grip && prop.shown >= 1) {
+  if ((prop.kind.startsWith("sword") || prop.kind === "goblet") && prop.grip && prop.shown >= 1) {
     swordFist(ctx, hand);
   }
   if (prop.kind === "onigiri" && prop.grip && prop.shown >= 1) {

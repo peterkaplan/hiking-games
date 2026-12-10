@@ -357,6 +357,15 @@ const liveArms = (shot: Shot, place: Placement, act: Act, m: Motion, t: number):
   return { ...act, pose, poseName };
 };
 
+/** A slow breath, about one every three seconds, out of step from one figure to the next. */
+const breathOf = (id: string, t: number) => {
+  let phase = 0;
+  for (const ch of id) {
+    phase = (phase * 31 + ch.charCodeAt(0)) % 997;
+  }
+  return Math.sin(t * Math.PI * 2 * 0.32 + phase);
+};
+
 const stageOne = (shot: Shot, place: Placement, t: number): Staged => {
   const m = motionAt(shot, place, t);
   const act = liveArms(shot, place, actAt(shot, place.subject, t), m, t);
@@ -378,6 +387,9 @@ const stageOne = (shot: Shot, place: Placement, t: number): Staged => {
     ...(m.stride === null ? {} : { stride: m.stride }),
     ...(m.gait === null ? {} : { gait: m.gait }),
     gesture: act.poseName,
+    ...(act.from === undefined || act.blend === undefined ? {} : { gestureFrom: act.from, blend: act.blend }),
+    breath: breathOf(place.subject.id, t),
+    clock: t,
     pose,
     act: { ...act, spec, pose },
     vx: 0,
@@ -409,10 +421,16 @@ const CRADLE_GAP = 3.1;
  */
 const reachOthers = (staged: Staged[]): Staged[] =>
   staged.map((s) => {
-    if (s.hidden || s.gesture !== "cradle") {
+    if (s.hidden) {
       return s;
     }
     const others = staged.filter((o) => o !== s && !o.hidden && !o.subject.flags.includes("fg"));
+    const facing = s.turn >= 0 ? 1 : -1;
+    if (s.gesture !== "cradle") {
+      // a hand that points, reaches or hands something over goes toward the nearest figure it faces
+      const ahead = others.filter((o) => (o.x - s.x) * facing > 0).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0];
+      return ahead ? { ...s, other: { x: ((ahead.x - s.x) * facing) / s.u, y: (ahead.y - s.y) / s.u } } : s;
+    }
     const other = others.sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0];
     if (!other) {
       return s;
@@ -589,6 +607,11 @@ const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Po
     const a = palm(sk.right, 0.3);
     const b = palm(sk.left, 0.3);
     return { ...at((a.x + b.x) / 2, (a.y + b.y) / 2), grip, angle: 0, grips: [at(a.x, a.y), at(b.x, b.y)] };
+  }
+  if (kind === "goblet") {
+    // gripped round its stem: the bowl stands up out of the fist
+    const h = palm(arm, 0.2);
+    return { ...at(h.x, h.y), grip, angle: 0 };
   }
   if (kind === "tea" && sk.body) {
     // between the two hands, which are round it
