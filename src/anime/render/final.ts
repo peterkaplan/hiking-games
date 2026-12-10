@@ -14,15 +14,18 @@ import { FEMALE, headOf, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, fxTime, hash, rng } from "../engine/util";
-import { EXPRESSIONS } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { bodyMode } from "./body-mode";
-import { modelled } from "./body3d/index";
+import { setKeyLight } from "./body3d/gl";
+import { modelled, setFigureLight } from "./body3d/index";
 import { drawCharacter } from "./character";
+import { projectDefault, type SceneLight, sceneLightOf, sceneLook } from "./light";
+import { drawWeather, setWeatherLive } from "./weather";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
+import { setSwordLight } from "./sword";
 import { turningHeads } from "./turnhead";
 import { drawStandingMan } from "./silhouette";
 import {
@@ -38,9 +41,11 @@ import {
   REPAIR_DONE,
   summoned,
 } from "./spell";
-import { photograph } from "./photo/compositor";
-import { lookOf, setLightOf } from "./photo/light";
+import { type PhotoLayers, photograph } from "./photo/compositor";
+import { photograph2d } from "./photo/flat";
+import { lookOf, setMeanOf } from "./photo/light";
 import { photoOn } from "./photo/mode";
+import { castShadow, contactShadow, groundOf, reflection } from "./photo/shadow";
 import { redSky } from "../page/magic";
 import type { Pen } from "../page/dressing";
 import { betaFlash, gloomLines } from "../page/effects";
@@ -61,30 +66,33 @@ type Ctx2D = CanvasRenderingContext2D;
 
 /**
  * Where the cast goes when the GPU photographs the frame (photo/): each figure
- * onto its depth plane as drawn, with none of the 2D light passes (the rim
- * and the wrap are the shaders' now; the halo and the soft dark contour are
- * gone, the body's own ink line parts it from the set). `near` is the
- * foreground, seen past and out of focus.
+ * onto its depth plane as drawn, once, with no light passes of its own: the
+ * body's own ink line parts it from the set. `near` is the foreground, seen
+ * past and out of focus; `under` takes what lies on the floor under the cast
+ * (a reflection); `shade` (half the frame's size) the floor shadows, as
+ * coverage the shaders multiply in the scene's shade colour; `glow` light
+ * given off (a legendary blade), screened over the frame and bloomed.
  */
-export type CastPlanes = { mid: Ctx2D; near: Ctx2D; used: { near: boolean } };
-
-/** How each set lights the cast: a colour wash and a rim glow. */
-const LIGHT: Record<string, { wash?: string; rim: string }> = {
-  ballroom: { rim: "rgba(255,240,205,0.9)" },
-  classroom: { rim: "rgba(255,244,214,0.9)" },
-  courtyard: { rim: "rgba(255,250,232,0.9)" },
-  office: { wash: "rgba(50,90,190,0.26)", rim: "rgba(110,210,255,0.8)" },
-  cathedral: { rim: "rgba(255,246,220,0.85)" },
-  funeral: { wash: "rgba(64,56,120,0.1)", rim: "rgba(240,238,255,0.85)" },
-  coffin: { wash: "rgba(40,30,90,0.3)", rim: "rgba(255,214,150,0.8)" },
-  ward: { wash: "rgba(70,110,190,0.1)", rim: "rgba(220,244,255,0.85)" },
-  roses: { rim: "rgba(255,255,255,0.95)" },
-  gloom: { wash: "rgba(60,30,110,0.3)", rim: "rgba(170,140,255,0.7)" },
-  spotlight: { rim: "rgba(255,244,214,0.9)" },
-  doors: { wash: "rgba(30,20,60,0.25)", rim: "rgba(200,232,255,1)" },
-  sky: { rim: "rgba(255,255,255,0.95)" },
-  void: { rim: "rgba(240,220,255,0.95)" },
+export type CastPlanes = {
+  mid: Ctx2D;
+  near: Ctx2D;
+  under: Ctx2D;
+  shade: Ctx2D;
+  glow: Ctx2D;
+  used: { near: boolean; under: boolean; shade: boolean; glow: boolean };
 };
+
+/** The light of the shot being drawn, in the cel finish (video only: the printed finishes keep their inks). */
+let scene: SceneLight | null = null;
+
+let bare = false;
+/** Draw the picture alone, without captions, title or end card: for measuring what the photography made (lookdev --bare). */
+export const setBare = (on: boolean) => {
+  bare = on;
+};
+
+/** A backlit figure's glow in the cel finish (a silhouette in a doorway): the light behind it, round its edge. */
+const SILHOUETTE_GLOW = "rgba(200,232,255,1)";
 
 let scratch: HTMLCanvasElement | null = null;
 
@@ -98,42 +106,6 @@ const scratchFor = (ctx: Ctx2D) => {
     scratch.height = height;
   }
   return scratch;
-};
-
-let rimCanvas: HTMLCanvasElement | null = null;
-
-/**
- * The set's light catching the figure: a thin band along every edge that
- * faces the key, cut from the figure's own shape so it follows hair, shoulders
- * and sleeves alike.
- */
-const lightEdge = (layer: HTMLCanvasElement, color: string, dx: number, dy: number) => {
-  if (!rimCanvas) {
-    rimCanvas = document.createElement("canvas");
-  }
-  if (rimCanvas.width !== layer.width || rimCanvas.height !== layer.height) {
-    rimCanvas.width = layer.width;
-    rimCanvas.height = layer.height;
-  }
-  const rctx = rimCanvas.getContext("2d");
-  const lctx = layer.getContext("2d");
-  if (!(rctx && lctx)) {
-    return;
-  }
-  rctx.globalCompositeOperation = "copy";
-  rctx.drawImage(layer, 0, 0);
-  // what the figure covers that a copy pushed away from the light does not
-  rctx.globalCompositeOperation = "destination-out";
-  rctx.drawImage(layer, -dx, -dy);
-  rctx.globalCompositeOperation = "source-in";
-  rctx.fillStyle = color;
-  rctx.fillRect(0, 0, rimCanvas.width, rimCanvas.height);
-  lctx.save();
-  lctx.setTransform(1, 0, 0, 1, 0, 0);
-  lctx.globalCompositeOperation = "source-atop";
-  lctx.globalAlpha = 0.6;
-  lctx.drawImage(rimCanvas, 0, 0);
-  lctx.restore();
 };
 
 /** Margin drawn around the frame so camera moves never reveal an edge. */
@@ -180,8 +152,13 @@ const drawVehicles = (sctx: Ctx2D, shot: Shot, view: SetView | null) => {
   return lamps;
 };
 
-/** Headlights over the printed set: a hard white core in a wide glow, so they read as lights in any finish. */
-const drawLamps = (ctx: Ctx2D, cam: ReturnType<typeof cameraOf>) => {
+/**
+ * Headlights over the printed set: a hard white core in a wide glow, so they
+ * read as lights in any finish. With `streak` (the cel finish, over the
+ * figures) each also throws the lens's flare: a thin bar of light across the
+ * frame, 2 px tall and 600 px long.
+ */
+const drawLamps = (ctx: Ctx2D, cam: ReturnType<typeof cameraOf>, streak = false) => {
   if (setLamps.length === 0) {
     return;
   }
@@ -195,6 +172,14 @@ const drawLamps = (ctx: Ctx2D, cam: ReturnType<typeof cameraOf>) => {
     g.addColorStop(1, "rgba(255,246,214,0)");
     ctx.fillStyle = g;
     ctx.fillRect(lamp.x - lamp.r * 5, lamp.y - lamp.r * 5, lamp.r * 10, lamp.r * 10);
+    if (streak) {
+      const bar = ctx.createLinearGradient(lamp.x - 300, 0, lamp.x + 300, 0);
+      bar.addColorStop(0, "rgba(255,248,230,0)");
+      bar.addColorStop(0.5, "rgba(255,248,230,0.35)");
+      bar.addColorStop(1, "rgba(255,248,230,0)");
+      ctx.fillStyle = bar;
+      ctx.fillRect(lamp.x - 300, lamp.y - 1, 600, 2);
+    }
   }
   ctx.restore();
 };
@@ -229,22 +214,36 @@ const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetV
       sctx.scale(view.scale, view.scale);
       sctx.translate(-view.fromX, -view.fromY);
     }
+    const base = sctx.getTransform();
     drawBackground(sctx, shot, localT, alive ? time : shot.start);
     if (shot.fx.includes("red-sky")) {
       // the page's storm over the sky of an outdoor set, down to its horizon
-      redSky(sctx, -BLEED, W + BLEED, -BLEED, 930, `${shot.location}:${shot.index}`);
+      redSky(sctx, -BLEED, W + BLEED, -BLEED, horizonY(shot), `${shot.location}:${shot.index}`);
     }
-    // a truck written among the subjects stands on the set's floor, in its lens, before the set is printed
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    // the brushed finishes rework the set by hand; the cel finish keeps it as drawn, its texture is the set's own
+    if (styleNow() !== "cel") {
+      if (!alive) {
+        paintOver(sctx, w, h, `${shot.location}:${shot.index % 3}`);
+      }
+      washTexture(sctx, w, h, shot.location);
+    }
+    // (the painter's seam goes here: paintPlate(setCanvas, key) from paint.ts, once that lands)
+    // a truck written among the subjects stands on the set's floor, in its lens, after the treatment so it is never smeared
+    sctx.setTransform(base);
     setLamps = drawVehicles(sctx, shot, view);
     sctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!alive) {
-      paintOver(sctx, w, h, `${shot.location}:${shot.index % 3}`);
-    }
-    washTexture(sctx, w, h, shot.location);
   }
   setKey = moving ? "" : key;
   return setCanvas;
 };
+
+/**
+ * Where the sky of a set meets its ground, in set px: the town's lens puts
+ * the eye there (town.ts HZ). The painter's horizonY() replaces this once
+ * the sets are drawn through a camera.
+ */
+const horizonY = (_shot: Shot) => 930;
 
 let sampleCanvas: HTMLCanvasElement | null = null;
 let keepCanvas: HTMLCanvasElement | null = null;
@@ -526,9 +525,16 @@ const drawGrain = (ctx: Ctx2D, seed: number) => {
   ctx.restore();
 };
 
+/**
+ * A cast member's look as the finish prints it. In the cel finish the scene's
+ * light is on it (light.ts): fills under the key's colour, shades under the
+ * shade's, lines toward the scene's dark, so the GL body, the 2D head, the
+ * hands and what they hold all agree with the set.
+ */
 const lookFor = (episode: Episode, id: string, flags: readonly string[] = []): Look => {
   const look = episode.cast[id]?.look ?? "extra";
-  return styleLook(flaggedLook(LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look), flags));
+  const styled = styleLook(flaggedLook(LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look), flags));
+  return scene ? sceneLook(styled, scene) : styled;
 };
 
 /** What the set does to the scene in a printed style: night under `dark`, a flash of red on a blow. */
@@ -719,6 +725,68 @@ const drawSpeed = (ctx: Ctx2D, place: Staged) => {
   ctx.restore();
 };
 
+/** How soft the plane that is not speaking goes in a two-shot staged in depth, in px of a 1080-wide frame. */
+const FOCUS_PULL = 2.5;
+/** A focus pull takes this many drawn frames (the cast is drawn on twos: 12 a second). */
+const PULL_FRAMES = 6;
+
+const depthPlaneOf = (shot: Shot, id: string | null) => {
+  const subject = shot.subjects.find((s) => s.id === id);
+  if (subject?.flags.includes("near")) {
+    return "near";
+  }
+  return subject?.flags.includes("far") ? "far" : null;
+};
+
+/**
+ * Focus in a two-shot staged in depth (`near` and `far`): on the plane whose
+ * line it is, the other plane soft, pulled across over six drawn frames when
+ * the talk passes from one plane to the other. Px of a 1080-wide frame.
+ */
+const pullOf = (shot: Shot, place: Placement, drawnT: number) => {
+  const mine = depthPlaneOf(shot, place.subject.id);
+  if (!(mine && shot.subjects.some((s) => depthPlaneOf(shot, s.id) !== null && depthPlaneOf(shot, s.id) !== mine))) {
+    return 0;
+  }
+  const said = shot.lines.filter((l) => l.kind === "say" && depthPlaneOf(shot, l.speakerId) !== null).sort((a, b) => a.start - b.start);
+  const first = said[0];
+  if (!first) {
+    return 0;
+  }
+  // the plane in focus: the last line begun, or the first to come; the pull began where that plane's run of lines did
+  let focus = depthPlaneOf(shot, first.speakerId);
+  let from = Number.NEGATIVE_INFINITY;
+  for (const line of said) {
+    if (line.start > drawnT) {
+      break;
+    }
+    const plane = depthPlaneOf(shot, line.speakerId);
+    if (plane !== focus) {
+      focus = plane;
+      from = line.start;
+    }
+  }
+  const ramp = clamp(((drawnT - from) * 12) / PULL_FRAMES);
+  return FOCUS_PULL * (mine === focus ? 1 - ramp : ramp);
+};
+
+
+/** A blade made legendary gives off light: its own shape, blurred tight and wide, into the light layer the photography blooms. */
+const drawBladeLight = (glow: Ctx2D, layer: HTMLCanvasElement, pixel: number) => {
+  glow.save();
+  glow.setTransform(1, 0, 0, 1, 0, 0);
+  glow.globalCompositeOperation = "lighter";
+  for (const [r, a] of [
+    [6, 0.75],
+    [20, 0.55],
+  ] as const) {
+    glow.filter = `blur(${(r * pixel).toFixed(2)}px)`;
+    glow.globalAlpha = a;
+    glow.drawImage(layer, 0, 0);
+  }
+  glow.restore();
+};
+
 export const drawCast = (
   ctx: Ctx2D,
   episode: Episode,
@@ -734,15 +802,17 @@ export const drawCast = (
   if (!lctx) {
     return;
   }
-  // under the GPU's photography everything the cast puts down goes on the middle plane, in the same order
+  // under the photography everything the cast puts down goes on the middle plane, in the same order
   const floor = planes ? planes.mid : ctx;
-  const light = LIGHT[shot.location] ?? { rim: "rgba(255,255,255,0.7)" };
   const style = styleNow();
   const cel = style === "cel";
+  // the scene's one light, in the cel finish
+  const light = cel ? scene : null;
   // a manga page prints a figure once everything that tints it is on, so it comes out in ink and sheets, never grey
   const late = style === "manga";
   const base = ctx.getTransform();
   const pixel = Math.hypot(base.a, base.b);
+  const framePx = ctx.canvas.width / W;
   // draw the far side first so the lead overlaps
   // ...and whoever is lying down goes last, on a draped stone slab that hides the legs of anyone behind it
   const isLying = (pl: Placement) => pl.subject.flags.includes("lying");
@@ -775,6 +845,8 @@ export const drawCast = (
     // a foreground figure is someone the shot is seen past: their back, in the dress they wear
     const past = place.subject.flags.includes("fg");
     const silhouette = place.subject.flags.includes("silhouette");
+    // a figure in a 3D set has its shadow laid on the floor by the set (set3d/shot.ts)
+    const grounded = !(isLying(place) || silhouette || armsOnly || past || late || place.subject.flags.includes("set3d"));
     // someone waiting in the doorway is seen only through the gap between the leaves
     const gap = silhouette && shot.location === "doors" ? doorGap(shot, localT) : null;
     if (silhouette && !cel) {
@@ -801,11 +873,10 @@ export const drawCast = (
       ctx.fill();
       ctx.restore();
     }
-    // a figure in a 3D set has its shadow laid on the floor by the set (set3d/shot.ts)
-    if (!(isLying(place) || silhouette || armsOnly || past || late || place.subject.flags.includes("set3d"))) {
-      // a contact shadow pins the figure to the floor
+    // a contact shadow pins the figure to the floor (in the cel finish it is cut from the figure's own shape, below)
+    if (grounded && !cel) {
       const feet = place.y + place.u * (lookFor(episode, place.subject.id).male ? 15.4 : 14.4);
-      floor.fillStyle = cel ? "rgba(84,60,130,0.26)" : "rgba(40,30,50,0.2)";
+      floor.fillStyle = "rgba(40,30,50,0.2)";
       floor.beginPath();
       floor.ellipse(place.x, feet, place.u * 2.5, place.u * 0.5, 0, 0, Math.PI * 2);
       floor.fill();
@@ -830,6 +901,13 @@ export const drawCast = (
     if (fast) {
       drawSpeed(floor, place);
     }
+    if (light) {
+      // the scene's one key, from the same side of the picture whichever way the figure faces
+      const facing = place.turn < 0 ? -1 : 1;
+      setFigureLight({ screenKey: light.screenKey, ...(light.rim ? { rim: light.rim } : {}) });
+      setKeyLight([light.screenKey[0] * facing, light.screenKey[1], light.screenKey[2]]);
+      // (the cast seam's CharState.key, [screenKey.x * facing, screenKey.y] for the head and hands, goes here once it lands)
+    }
     if (silhouette && !cel && lookFor(episode, place.subject.id).male) {
       // against the light a man is one drawn shape, at a grown man's proportions; the rig's big head reads as a boy
       // ...whose arms follow the rig's when they are thrown wide
@@ -851,8 +929,9 @@ export const drawCast = (
         armsOnly,
       });
     }
-    if ((past || place.away) && !place.subject.flags.includes("look-back") && !turningHeads()) {
-      // seen from behind: where the face would be there is hair, with the light caught across the crown
+    // seen from behind: where the face would be there is hair, with the light caught across the crown
+    // (in the cel finish the back of the head is the head's own drawing)
+    if ((past || place.away) && !cel && !place.subject.flags.includes("look-back") && !turningHeads()) {
       const look = lookFor(episode, place.subject.id);
       const toCentre = place.x < W / 2 ? 1 : -1;
       // ...wherever the head has gone: a kneeling or bowing figure's is not where a standing one's is
@@ -877,30 +956,12 @@ export const drawCast = (
       lctx.globalCompositeOperation = "source-over";
     }
     lctx.setTransform(1, 0, 0, 1, 0, 0);
-    lctx.globalCompositeOperation = "source-atop";
     if (silhouette) {
+      lctx.globalCompositeOperation = "source-atop";
       lctx.fillStyle = "#0a0614";
       lctx.fillRect(0, 0, layer.width, layer.height);
-    } else if (cel) {
-      if (light.wash) {
-        lctx.fillStyle = light.wash;
-        lctx.fillRect(0, 0, layer.width, layer.height);
-      }
-      // cel light: the side turned from the key falls into one flat shadow tone with a hard edge
-      const cx = place.x * base.a + base.e;
-      const dir = place.turn < 0 ? -1 : 1;
-      const edge = cx - dir * place.u * 1.9 * pixel;
-      lctx.globalCompositeOperation = "source-atop";
-      lctx.fillStyle = "rgba(60,36,110,0.2)";
-      lctx.beginPath();
-      lctx.moveTo(edge, 0);
-      lctx.lineTo(edge - dir * place.u * 0.5 * pixel, layer.height);
-      lctx.lineTo(dir > 0 ? 0 : layer.width, layer.height);
-      lctx.lineTo(dir > 0 ? 0 : layer.width, 0);
-      lctx.closePath();
-      lctx.fill();
+      lctx.globalCompositeOperation = "source-over";
     }
-    lctx.globalCompositeOperation = "source-over";
     if (!(cel || silhouette || late)) {
       treatFigure(layer, time, moodOf(shot, localT));
     }
@@ -922,21 +983,16 @@ export const drawCast = (
       lctx.fillRect(0, 0, layer.width, layer.height);
       lctx.globalCompositeOperation = "source-over";
     }
-    if (past) {
+    if (past && !cel) {
       // nearest the lens and out of the light: one step down, so the eye goes past it
+      // (in the cel finish the photography takes it a little into the scene's shade and the set's colour)
       lctx.globalCompositeOperation = "source-atop";
-      lctx.fillStyle = cel ? "rgba(20,12,40,0.45)" : "rgba(30,22,62,0.34)";
+      lctx.fillStyle = "rgba(30,22,62,0.34)";
       lctx.fillRect(0, 0, layer.width, layer.height);
       lctx.globalCompositeOperation = "source-over";
     }
     if (late && !silhouette) {
       treatFigure(layer, time, moodOf(shot, localT));
-    }
-    if (cel && !(silhouette || armsOnly || planes)) {
-      const side = place.turn < 0 ? -1 : 1;
-      // a thin band whatever the framing: in a close-up it must not grow into a halo
-      const reach = Math.min(place.u * 0.05, 5) * pixel;
-      lightEdge(layer, light.rim, side * reach, -reach * 1.3);
     }
     if (silhouette && cel) {
       // two cold points of light where the eyes are
@@ -965,78 +1021,70 @@ export const drawCast = (
       lctx.shadowBlur = 0;
       lctx.setTransform(1, 0, 0, 1, 0, 0);
     }
-    if (planes) {
-      // laid on its plane as drawn: the shaders light it, wrap it and part it from the set
-      const dest = past ? planes.near : planes.mid;
-      planes.used.near = planes.used.near || past;
-      dest.save();
-      if (gap !== null) {
-        dest.beginPath();
-        dest.rect(W / 2 - gap, -400, gap * 2, H + 800);
-        dest.clip();
+    // the cel finish's floor: the figure's own shape thrown on it away from the key, dark under each foot, a reflection in a glossy floor
+    if (planes && light && grounded) {
+      const ground = groundOf(layer);
+      if (ground) {
+        const scale = planes.shade.canvas.width / layer.width;
+        castShadow(planes.shade, layer, ground, light.screenKey, scale, 0.5);
+        contactShadow(planes.shade, ground, place.u * pixel, scale, 0.85);
+        planes.used.shade = true;
+        if (light.reflect) {
+          reflection(planes.under, layer, ground, light.reflect, pixel);
+          planes.used.under = true;
+        }
       }
-      dest.setTransform(1, 0, 0, 1, 0, 0);
-      if (fast) {
-        const behind = (-place.vx / 12) * pixel;
-        dest.globalAlpha = 0.14;
-        dest.drawImage(layer, behind * 0.9, 0);
-        dest.globalAlpha = 0.28;
-        dest.drawImage(layer, behind * 0.45, 0);
-        dest.globalAlpha = 1;
-      }
-      dest.drawImage(layer, 0, 0);
-      dest.restore();
-      if (gap !== null && shot.fx.includes("ajar")) {
-        drawGrip(planes.mid, shot, place, W / 2 + gap, localT);
-      }
-      if (gap !== null && shot.fx.includes("shut")) {
-        drawPush(planes.mid, place, gap);
-      }
-      continue;
     }
-    ctx.save();
+    const dest = planes && past ? planes.near : (planes?.mid ?? ctx);
+    if (planes && past) {
+      planes.used.near = true;
+    }
+    dest.save();
     if (gap !== null) {
-      ctx.beginPath();
-      ctx.rect(W / 2 - gap, -400, gap * 2, H + 800);
-      ctx.clip();
+      dest.beginPath();
+      dest.rect(W / 2 - gap, -400, gap * 2, H + 800);
+      dest.clip();
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    dest.setTransform(1, 0, 0, 1, 0, 0);
     if (fast && !late) {
       // a smear: two fainter drawings of the figure where it was a moment ago
       const behind = (-place.vx / 12) * pixel;
-      ctx.globalAlpha = 0.14;
-      ctx.drawImage(layer, behind * 0.9, 0);
-      ctx.globalAlpha = 0.28;
-      ctx.drawImage(layer, behind * 0.45, 0);
-      ctx.globalAlpha = 1;
+      dest.globalAlpha = 0.14;
+      dest.drawImage(layer, behind * 0.9, 0);
+      dest.globalAlpha = 0.28;
+      dest.drawImage(layer, behind * 0.45, 0);
+      dest.globalAlpha = 1;
     }
     if (!(cel || silhouette)) {
-      stamp(ctx, layer);
-      ctx.restore();
-      continue;
+      stamp(dest, layer);
+    } else if (silhouette && cel) {
+      // a shape against the light: the light behind it wraps its edge
+      dest.shadowColor = SILHOUETTE_GLOW;
+      dest.shadowBlur = 60 * pixel;
+      dest.drawImage(layer, 0, 0);
+    } else if (silhouette) {
+      // a printed silhouette is a cut-out against the light: no halo
+      dest.drawImage(layer, 0, 0);
+    } else {
+      // the cel figure, once, as drawn: its own ink line parts it from the set
+      const pull = cel ? pullOf(shot, place, drawnT) * framePx : 0;
+      if (pull > 0.3) {
+        dest.filter = `blur(${pull.toFixed(2)}px)`;
+      }
+      dest.drawImage(layer, 0, 0);
+      dest.filter = "none";
     }
-    // the set's light wraps the figure, then a dark contour cuts it out of the set
-    ctx.shadowColor = light.rim;
-    // a printed silhouette is a cut-out against the light: no halo
-    let wrap = 3.5;
-    if (silhouette) {
-      wrap = cel ? 60 : 0;
-    }
-    ctx.shadowBlur = wrap * pixel;
-    ctx.drawImage(layer, 0, 0);
-    if (!silhouette) {
-      ctx.shadowColor = "rgba(58,30,52,0.95)";
-      ctx.shadowBlur = 1.6 * pixel;
-      ctx.drawImage(layer, 0, 0);
-      ctx.drawImage(layer, 0, 0);
-    }
-    ctx.restore();
+    dest.restore();
     if (gap !== null && shot.fx.includes("ajar")) {
-      drawGrip(ctx, shot, place, W / 2 + gap, localT);
+      drawGrip(planes?.mid ?? ctx, shot, place, W / 2 + gap, localT);
     }
     if (gap !== null && shot.fx.includes("shut")) {
-      drawPush(ctx, place, gap);
+      drawPush(planes?.mid ?? ctx, place, gap);
     }
+  }
+  if (light) {
+    setFigureLight(null);
+    setKeyLight(null);
   }
   // what the hands hold goes on top of the hands, printed in the same inks
   const held = propsAt(
@@ -1049,42 +1097,62 @@ export const drawCast = (
   if (held.length === 0) {
     return;
   }
-  lctx.setTransform(1, 0, 0, 1, 0, 0);
-  lctx.clearRect(0, 0, layer.width, layer.height);
-  lctx.setTransform(base);
   // someone standing behind the doors is seen only through the gap, and so is what they hold
   const gap = shot.location === "doors" ? doorGap(shot, localT) : null;
   const mended = ageOf(shot, "repair", localT, REPAIR_AT) >= REPAIR_DONE;
-  let behind = false;
-  for (const prop of held) {
-    const dark = prop.holder.subject.flags.includes("silhouette");
-    behind = behind || dark;
-    // a drawn silhouette has no rig hand: the thing is held at the chest, on the centre line
-    const at = prop.holder.x + peekOf(shot, prop.holder) + prop.u * 0.1;
-    const look = lookFor(episode, prop.holder.subject.id);
-    const hand = { skin: look.skin, shade: look.skinShade, line: look.skinLine };
-    // what the [Repair] has mended is drawn mended from the moment it comes whole
-    const kind = mended && prop.kind === "sword-broken" ? "sword-legendary" : prop.kind;
-    drawProp(lctx, dark ? { ...prop, kind, x: at, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : { ...prop, kind }, time, hand);
+  // under the photography a thing in a foreground hand is out of focus with the hand
+  const groups = planes
+    ? [
+        { dest: planes.mid, list: held.filter((p) => !p.holder.subject.flags.includes("fg")) },
+        { dest: planes.near, list: held.filter((p) => p.holder.subject.flags.includes("fg")) },
+      ]
+    : [{ dest: ctx, list: held }];
+  for (const { dest, list } of groups) {
+    if (list.length === 0) {
+      continue;
+    }
+    if (planes && dest === planes.near) {
+      planes.used.near = true;
+    }
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.clearRect(0, 0, layer.width, layer.height);
+    lctx.setTransform(base);
+    let behind = false;
+    let blade = false;
+    for (const prop of list) {
+      const dark = prop.holder.subject.flags.includes("silhouette");
+      behind = behind || dark;
+      // a drawn silhouette has no rig hand: the thing is held at the chest, on the centre line
+      const at = prop.holder.x + peekOf(shot, prop.holder) + prop.u * 0.1;
+      const look = lookFor(episode, prop.holder.subject.id);
+      const hand = { skin: look.skin, shade: look.skinShade, line: look.skinLine };
+      // what the [Repair] has mended is drawn mended from the moment it comes whole
+      const kind = mended && prop.kind === "sword-broken" ? "sword-legendary" : prop.kind;
+      blade = blade || kind === "sword-legendary";
+      drawProp(lctx, dark ? { ...prop, kind, x: at, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : { ...prop, kind }, time, hand);
+    }
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (!cel) {
+      treatFigure(layer, time, moodOf(shot, localT));
+    }
+    dest.save();
+    if (behind && gap !== null) {
+      dest.beginPath();
+      dest.rect(W / 2 - gap, -400, gap * 2, H + 800);
+      dest.clip();
+    }
+    dest.setTransform(1, 0, 0, 1, 0, 0);
+    if (cel) {
+      dest.drawImage(layer, 0, 0);
+    } else {
+      stamp(dest, layer);
+    }
+    dest.restore();
+    if (planes && blade) {
+      drawBladeLight(planes.glow, layer, pixel);
+      planes.used.glow = true;
+    }
   }
-  lctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (!cel) {
-    treatFigure(layer, time, moodOf(shot, localT));
-  }
-  const dest = planes ? planes.mid : ctx;
-  dest.save();
-  if (behind && gap !== null) {
-    dest.beginPath();
-    dest.rect(W / 2 - gap, -400, gap * 2, H + 800);
-    dest.clip();
-  }
-  dest.setTransform(1, 0, 0, 1, 0, 0);
-  if (planes) {
-    dest.drawImage(layer, 0, 0);
-  } else {
-    stamp(ctx, layer);
-  }
-  dest.restore();
 };
 
 /** A gilt wall mirror around the figure: everything outside the glass is wall. */
@@ -1341,20 +1409,24 @@ const drawMemory = (ctx: Ctx2D) => {
   ctx.restore();
 };
 
-type PlaneName = "under" | "mid" | "near" | "fx";
+type PlaneName = "under" | "mid" | "near" | "fx" | "glow" | "shade";
 const planeCanvases: Partial<Record<PlaneName, HTMLCanvasElement>> = {};
+const PLANES = ["under", "mid", "near", "fx", "glow", "shade"] as const;
 
-/** The four layer canvases the GPU photographs, the frame's size, cleared, at the frame's base transform. */
+/** The layer canvases the photography takes, cleared, at the frame's base transform: the frame's size, the shade half of it. */
 const photoPlanes = (ctx: Ctx2D) => {
   const { width, height } = ctx.canvas;
   const base = ctx.getTransform();
   const out = {} as Record<PlaneName, Ctx2D>;
-  for (const name of ["under", "mid", "near", "fx"] as const) {
+  for (const name of PLANES) {
+    const k = name === "shade" ? 0.5 : 1;
+    const w = Math.round(width * k);
+    const h = Math.round(height * k);
     const canvas = planeCanvases[name] ?? document.createElement("canvas");
     planeCanvases[name] = canvas;
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
     }
     const pctx = canvas.getContext("2d");
     if (!pctx) {
@@ -1363,48 +1435,100 @@ const photoPlanes = (ctx: Ctx2D) => {
     pctx.setTransform(1, 0, 0, 1, 0, 0);
     pctx.globalAlpha = 1;
     pctx.globalCompositeOperation = "source-over";
-    pctx.clearRect(0, 0, width, height);
-    pctx.setTransform(base);
+    pctx.filter = "none";
+    pctx.clearRect(0, 0, w, h);
+    pctx.setTransform(base.a * k, base.b * k, base.c * k, base.d * k, base.e * k, base.f * k);
     out[name] = pctx;
   }
   return out;
 };
 
 const FX_OVER = ["mirror", "roses", "petals", "hearts", "sparkle", "dark", "slash", "magic-circle"];
-const FX_UNDER = ["bokeh", "beta", "gloomlines", "godrays", "speedlines", "snap-zoom", "magic-circle", "magic-circle-air"];
+const FX_UNDER = ["bokeh", "beta", "gloomlines", "speedlines", "snap-zoom", "magic-circle", "magic-circle-air"];
+
+/** Frame uv to set uv, for a set canvas `sw` x `sh` (bleed included) seen through `lens` (set px, bleed excluded, to canvas px). */
+const setMatrixOf = (lens: DOMMatrix, width: number, height: number, sw: number, sh: number, bleed: number) => {
+  const inv = lens.inverse();
+  return [(inv.a * width) / sw, (inv.b * width) / sh, (inv.c * height) / sw, (inv.d * height) / sh, (inv.e + bleed) / sw, (inv.f + bleed) / sh] as const;
+};
+
+/** The scene's first point of light (a lantern) in px of a 1080-wide frame, through the set's view and the lens; null if it has none. */
+const lampOf = (light: SceneLight, view: SetView | null, lens: DOMMatrix, pixel: number) => {
+  const first = light.points[0];
+  const at = first ? projectDefault(first.pos) : null;
+  if (!at) {
+    return null;
+  }
+  const inView = view ? { x: view.toX + (at.x - view.fromX) * view.scale, y: view.toY + (at.y - view.fromY) * view.scale } : at;
+  const p = lens.transformPoint(new DOMPoint(inView.x, inView.y));
+  return [p.x / pixel, p.y / pixel] as const;
+};
+
+let insertCanvas: HTMLCanvasElement | null = null;
+
+/** An object insert in the cel finish: the page's drawing of the thing, photographed as a set with nobody in front of it. */
+const drawInsertPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number, time: number, light: SceneLight) => {
+  const { width, height } = ctx.canvas;
+  insertCanvas = insertCanvas ?? document.createElement("canvas");
+  if (insertCanvas.width !== width || insertCanvas.height !== height) {
+    insertCanvas.width = width;
+    insertCanvas.height = height;
+  }
+  const ictx = insertCanvas.getContext("2d");
+  if (!ictx) {
+    return;
+  }
+  ictx.setTransform(1, 0, 0, 1, 0, 0);
+  ictx.clearRect(0, 0, width, height);
+  ictx.setTransform(ctx.getTransform());
+  setSwordLight(true);
+  drawObjectShot(ictx, shot, localT, time);
+  setSwordLight(false);
+  drawSlash(ictx, shot, localT);
+  const layers: PhotoLayers = { set: insertCanvas, setKey: "", setMatrix: [1, 0, 0, 1, 0, 0], under: null, mid: null, near: null, fx: null, glow: null, shade: null };
+  const look = lookOf(shot, light, setMeanOf(insertCanvas, ""), { figures: false, seed: Math.round(time * 30), lamp: null });
+  if (photoOn()) {
+    photograph(ctx, layers, look);
+  } else {
+    photograph2d(ctx, layers, look);
+  }
+  drawTransitions(ctx, shot, localT);
+  if (bare) {
+    return;
+  }
+  drawLines(ctx, episode, shot, localT, time, []);
+  drawChrome(ctx, episode, time);
+};
 
 /**
- * The cel finish photographed on the GPU (photo/): the set, what lies on it,
- * the figures by depth and the effects are drawn as before but each onto its
- * own layer, and the shaders put them together: depth of field, the cast
- * matched to the set's light, rim, wrap, diffusion, bloom, para and grade.
- * Returns false (having drawn nothing) when the frame is not one it takes.
+ * The cel finish: the set, what lies on it, the figures by depth, the light
+ * and the effects are each drawn onto their own layer, and the photography
+ * (photo/: the GPU, or Canvas 2D under PHOTO=2d) puts them together under
+ * the scene's one light: depth of field, floor shadows, light gradient,
+ * bloom and the grade. Captions go on after, never graded.
  */
-const drawFinalPhoto = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number, time: number) => {
+const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number, time: number, light: SceneLight) => {
   const places = placeSubjects(shot);
   const cam = cameraOf(shot, localT);
   const drawnT = shot.fx.includes("freeze") ? localT : Math.floor(localT * 12) / 12;
   const { width, height } = ctx.canvas;
+  const pixel = width / W;
   const has = (name: string) => shot.fx.includes(name);
-  const set = setFor(ctx, shot, localT, time, setViewOf(shot, places));
-  // frame uv to set uv: the inverse of the lens the set is drawn through
+  const view = setViewOf(shot, places);
+  setWeatherLive(true);
+  const set = setFor(ctx, shot, localT, time, view);
+  setWeatherLive(false);
+  // the set's lens: set px to canvas px, the camera's parallax at half depth
   ctx.save();
   applyCamera(ctx, cam, 0.5);
-  const inv = ctx.getTransform().inverse();
+  const lens = ctx.getTransform();
   ctx.restore();
-  const sw = W + BLEED * 2;
-  const sh = H + BLEED * 2;
-  const setMatrix = [
-    (inv.a * width) / sw,
-    (inv.b * width) / sh,
-    (inv.c * height) / sw,
-    (inv.d * height) / sh,
-    (inv.e + BLEED) / sw,
-    (inv.f + BLEED) / sh,
-  ] as const;
+  const setMatrix = setMatrixOf(lens, width, height, W + BLEED * 2, H + BLEED * 2, BLEED);
   const planes = photoPlanes(ctx);
-  const { under, mid, near, fx } = planes;
+  const { under, mid, near, fx, glow, shade } = planes;
+  const used = { under: false, near: false, shade: false, glow: false };
 
+  // on the set, under the cast: a crowd, bokeh, the page's backdrops, focus lines, a circle's back, the far rain
   const crowded = shot.subjects.some((s) => s.id === "crowd");
   if (crowded) {
     under.save();
@@ -1416,10 +1540,6 @@ const drawFinalPhoto = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number
     drawBokeh(under, shot.index, time, "#fff0c8");
   }
   drawMangaBackdrop(under, shot, places);
-  drawLamps(under, cam);
-  if (has("godrays")) {
-    drawGodrays(under, shot, localT);
-  }
   if (has("speedlines") || has("snap-zoom")) {
     const first = focusOf(places);
     const dark = shot.location === "roses" || shot.location === "sky" || shot.location === "black";
@@ -1434,22 +1554,44 @@ const drawFinalPhoto = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number
     drawCircleAir(under, shot, { x: lead.x, y: lead.y + lead.u * 0.4 }, lead.u * 2.8, localT, time);
   }
   under.restore();
+  const rain = drawWeather(under, shot, localT, "far");
 
-  const used = { near: false };
+  // the cast, each figure on its plane, its shadow under it
+  const castUsed = { near: false, under: false, shade: false, glow: false };
   mid.save();
   near.save();
   applyCamera(mid, cam);
   applyCamera(near, cam);
+  under.save();
+  applyCamera(under, cam);
   const staged = stageAt(shot, drawnT);
   const being = summoned(shot, localT);
+  // a legendary blade's light is the photography's: bloomed, not inked
+  setSwordLight(true);
   if (being >= 1) {
-    drawCast(mid, episode, shot, staged, localT, time, drawnT, { mid, near, used });
+    drawCast(mid, episode, shot, staged, localT, time, drawnT, { mid, near, under, shade, glow, used: castUsed });
   } else if (being > 0) {
     drawSummoned(mid, episode, shot, staged, localT, time, drawnT, being);
   }
+  setSwordLight(false);
+  under.restore();
   mid.restore();
   near.restore();
+  used.near = castUsed.near;
+  used.shade = castUsed.shade;
+  used.glow = castUsed.glow;
 
+  // light over the figures: headlights with their flare, shafts of sun
+  if (setLamps.length > 0) {
+    drawLamps(glow, cam, true);
+    used.glow = true;
+  }
+  if (has("godrays")) {
+    drawGodrays(glow, shot, localT);
+    used.glow = true;
+  }
+
+  // over everything: a circle's front, the [Repair], overlays, the slash, the near rain
   fx.save();
   applyCamera(fx, cam);
   drawCircleFront(fx, shot, spot, localT, time);
@@ -1460,24 +1602,28 @@ const drawFinalPhoto = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number
   fx.restore();
   drawOverlays(fx, shot, places, localT, time);
   drawSlash(fx, shot, localT);
+  drawWeather(fx, shot, localT, "near");
 
   const figures = places.length > 0 && being > 0;
-  const underUsed = crowded || shot.location === "ballroom" || setLamps.length > 0 || FX_UNDER.some(has);
-  const fxUsed = repairAge > -90 || FX_OVER.some(has);
-  const light = setLightOf(set, setKey);
-  photograph(
-    ctx,
-    {
-      set,
-      setKey,
-      setMatrix,
-      under: underUsed ? (planeCanvases.under ?? null) : null,
-      mid: figures ? (planeCanvases.mid ?? null) : null,
-      near: used.near ? (planeCanvases.near ?? null) : null,
-      fx: fxUsed ? (planeCanvases.fx ?? null) : null,
-    },
-    lookOf(shot, light, setMatrix, { w: width, h: height }, Math.round(time * 30), figures)
-  );
+  const underUsed = rain || castUsed.under || crowded || shot.location === "ballroom" || FX_UNDER.some(has);
+  const fxUsed = rain || repairAge > -90 || FX_OVER.some(has);
+  const layers: PhotoLayers = {
+    set,
+    setKey,
+    setMatrix,
+    under: underUsed ? (planeCanvases.under ?? null) : null,
+    mid: figures ? (planeCanvases.mid ?? null) : null,
+    near: used.near ? (planeCanvases.near ?? null) : null,
+    fx: fxUsed ? (planeCanvases.fx ?? null) : null,
+    glow: used.glow ? (planeCanvases.glow ?? null) : null,
+    shade: used.shade ? (planeCanvases.shade ?? null) : null,
+  };
+  const look = lookOf(shot, light, setMeanOf(set, setKey), { figures, seed: Math.round(time * 30), lamp: lampOf(light, view, lens, pixel) });
+  if (photoOn()) {
+    photograph(ctx, layers, look);
+  } else {
+    photograph2d(ctx, layers, look);
+  }
 
   if (has("freeze")) {
     drawFreeze(ctx, localT);
@@ -1486,6 +1632,9 @@ const drawFinalPhoto = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number
     drawMemory(ctx);
   }
   drawTransitions(ctx, shot, localT);
+  if (bare) {
+    return;
+  }
   if (has("end")) {
     drawEndCard(ctx, episode, localT);
     return;
@@ -1505,8 +1654,15 @@ export const drawFinal = (
   time: number,
   _opts?: FinalOpts
 ) => {
-  if (photoOn() && styleNow() === "cel" && !shot.object) {
-    drawFinalPhoto(ctx, episode, shot, localT, time);
+  const style = styleNow();
+  // the cel finish is photographed under the scene's light; the printed finishes keep their inks
+  scene = style === "cel" ? sceneLightOf(shot.location, shot.fx) : null;
+  if (scene) {
+    if (shot.object) {
+      drawInsertPhotographed(ctx, episode, shot, localT, time, scene);
+    } else {
+      drawPhotographed(ctx, episode, shot, localT, time, scene);
+    }
     return;
   }
   const places = placeSubjects(shot);
@@ -1538,24 +1694,14 @@ export const drawFinal = (
   ctx.filter = "none";
   ctx.restore();
 
-  const style = styleNow();
   const crowded = shot.subjects.some((s) => s.id === "crowd");
-  if (crowded && style === "cel") {
-    ctx.save();
-    applyCamera(ctx, cam, 0.85);
-    drawCrowd(ctx, shot, time);
-    ctx.restore();
-  }
-  if (style === "cel" && (shot.fx.includes("bokeh") || shot.location === "ballroom")) {
-    drawBokeh(ctx, shot.index, time, "#fff0c8");
-  }
   drawMangaBackdrop(ctx, shot, places);
   treatPlate(ctx, moodOf(shot, localT));
   drawLamps(ctx, cam);
   if (shot.fx.includes("godrays")) {
     drawGodrays(ctx, shot, localT);
   }
-  if (crowded && style !== "cel") {
+  if (crowded) {
     ctx.save();
     applyCamera(ctx, cam, 0.85);
     drawCrowdLayer(ctx, shot, time);
@@ -1601,13 +1747,8 @@ export const drawFinal = (
 
   drawOverlays(ctx, shot, places, localT, time);
   drawSlash(ctx, shot, localT);
-  if (style === "cel") {
-    drawGlow(ctx, shot);
-    drawVignette(ctx, 0.3);
-  } else {
-    drawGrain(ctx, shot.index);
-    drawVignette(ctx, 0.16);
-  }
+  drawGrain(ctx, shot.index);
+  drawVignette(ctx, 0.16);
   if (shot.fx.includes("freeze")) {
     drawFreeze(ctx, localT);
   }

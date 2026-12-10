@@ -123,8 +123,14 @@ const strokeIt = (ctx: Ctx2D, width: number, color = INK) => {
   ctx.stroke();
 };
 
+let photographed = false;
+/** Whether the blade's light is photographed (the cel finish on video, where it blooms): its rays and sparkles are then light, not shapes edged in ink. */
+export const setSwordLight = (on: boolean) => {
+  photographed = on;
+};
+
 /** A four-pointed sparkle, white edged in ink. */
-export const sparkle = (ctx: Ctx2D, x: number, y: number, s: number, line: number) => {
+export const sparkle = (ctx: Ctx2D, x: number, y: number, s: number, line: number, edge = INK) => {
   ctx.beginPath();
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * TAU - Math.PI / 2;
@@ -134,7 +140,7 @@ export const sparkle = (ctx: Ctx2D, x: number, y: number, s: number, line: numbe
   ctx.closePath();
   ctx.fillStyle = PAPER;
   ctx.fill();
-  strokeIt(ctx, line);
+  strokeIt(ctx, line, edge);
 };
 
 /** One rune: two or three strokes on a small grid, from a seed. */
@@ -614,8 +620,8 @@ const aura = (ctx: Ctx2D, line: number, time: number, held: boolean) => {
   const g = ctx.createRadialGradient(0, 0, len * 0.2, 0, 0, len * 1.45);
   g.addColorStop(0, "rgba(255,255,255,1)");
   g.addColorStop(0.42, "rgba(255,255,255,1)");
-  g.addColorStop(0.6, "rgba(150,150,160,0.75)");
-  g.addColorStop(1, "rgba(150,150,160,0)");
+  g.addColorStop(0.6, photographed ? "rgba(255,255,255,0.4)" : "rgba(150,150,160,0.75)");
+  g.addColorStop(1, photographed ? "rgba(255,255,255,0)" : "rgba(150,150,160,0)");
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(0, 0, len * 1.45, 0, TAU);
@@ -640,14 +646,15 @@ const aura = (ctx: Ctx2D, line: number, time: number, held: boolean) => {
     ctx.closePath();
     ctx.fillStyle = PAPER;
     ctx.fill();
-    strokeIt(ctx, line * 0.22);
+    strokeIt(ctx, line * 0.22, photographed ? PAPER : INK);
   }
   // sparkles about it, the biggest at the point
-  sparkle(ctx, 0, GRAM.tip - 0.05, 0.5 + Math.sin(time * 4) * 0.04, line * 0.4);
+  const edge = photographed ? PAPER : INK;
+  sparkle(ctx, 0, GRAM.tip - 0.05, 0.5 + Math.sin(time * 4) * 0.04, line * 0.4, edge);
   for (let i = 0; i < 9; i += 1) {
     const y = GRAM.tip + 0.3 + r() * (GRAM.base - GRAM.tip);
     const x = (r() < 0.5 ? -1 : 1) * (0.35 + r() * 0.6) * spread;
-    sparkle(ctx, x, y, 0.07 + r() * 0.12, line * 0.3);
+    sparkle(ctx, x, y, 0.07 + r() * 0.12, line * 0.3, edge);
   }
 };
 

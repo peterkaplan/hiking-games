@@ -1,4 +1,5 @@
-import { BLUR, DOWN, FINAL, LIGHT, SMALL, VERTEX } from "./shaders";
+import { gammaFor, LUT_N, lutFor, medianOf } from "./grade";
+import { BLOOM, BLUR, DOWN, FINAL, SMALL, VERTEX } from "./shaders";
 
 /**
  * The photography stage on the GPU (WebGL2): the frame's layers go up as
@@ -15,84 +16,117 @@ type Tex = { tex: WebGLTexture; w: number; h: number };
 type Target = Tex & { fb: WebGLFramebuffer };
 type Rgb = readonly [number, number, number];
 
-/** Layers of one frame, each a canvas the size of the frame (the set is bigger). */
+/** Layers of one frame, each a canvas the size of the frame (the set is bigger, the shade half the size). */
 export type PhotoLayers = {
-  /** the painted set, with its bleed; uploaded and blurred again only when `setKey` changes */
+  /**
+   * The set, with its bleed: painted in 2D, or rendered elsewhere (a 3D set). Uploaded and blurred again only
+   * when `setKey` (or the blur asked for) changes; "" means every frame.
+   */
   set: HTMLCanvasElement;
   setKey: string;
   /** frame uv (0..1, y down) to set uv: [a, b, c, d, e, f] for u' = a u + c v + e, v' = b u + d v + f */
   setMatrix: readonly [number, number, number, number, number, number];
+  /**
+   * The set's depth, when it has one (a set rendered in 3D): the set's size, red = near / z (1 at the near
+   * plane, 0 at infinity), so the blur, which goes as |1/z - 1/focus|, is linear in it. With it the depth of
+   * field comes from `look.coc` pixel by pixel instead of the framing's one blur.
+   */
+  setDepth?: HTMLCanvasElement | null;
+  /** what lies on the set, under the cast (a crowd, a magic circle's back, focus lines) */
   under: HTMLCanvasElement | null;
+  /** the cast as drawn */
   mid: HTMLCanvasElement | null;
+  /** the foreground the shot is seen past: defocused here */
   near: HTMLCanvasElement | null;
+  /** effects over everything (a circle's front, the [Repair] flash, a slash, overlays, rain in front) */
   fx: HTMLCanvasElement | null;
+  /** light screened over everything and bloomed whatever its level (lamps, shafts of light, a blade's glow) */
+  glow: HTMLCanvasElement | null;
+  /** floor shadows at half the frame's size: alpha is how far into the scene's shade colour */
+  shade: HTMLCanvasElement | null;
 };
 
 /** How the frame is photographed. Lengths are in pixels of a 1080-wide frame. */
 export type PhotoLook = {
-  /** depth of field on the set: the Gaussian's sigma */
+  /** the set's depth of field from the framing: a Gaussian's sigma */
   bgBlur: number;
-  /** the defocused foreground's sigma */
+  /** with a depth layer: sigma per unit of inverse depth (near / z) off the focus, and the focus's own */
+  coc: { k: number; focus: number } | null;
+  /** the foreground's sigma */
   nearBlur: number;
-  /** where the key light is, in frame pixels (may be off the frame) */
-  keyPx: readonly [number, number];
-  keyCol: Rgb;
-  /** the set's average light, normalised to luminance 1 */
-  ambient: Rgb;
-  /** the colour shadows go to on this set, as a multiplier */
-  shade: Rgb;
-  rim: number;
-  rimR: number;
-  wrap: number;
-  tint: number;
-  shadeK: number;
-  diffusion: number;
-  bloom: number;
+  /** how far the foreground goes toward the set's mean colour, and into the shade */
+  nearMix: number;
+  nearShade: number;
+  setMean: Rgb;
+  keyMul: Rgb;
+  shadeMul: Rgb;
+  /** bloom: from luma over this, a tight one (6 px) and a wide one (24 px), tinted by the key */
   bloomThreshold: number;
-  para: number;
-  paraR: number;
-  /** light in the air on the key's side, screened (lifts blacks, unlike para) */
-  haze: number;
-  lift: number;
-  saturation: number;
-  contrast: number;
+  bloomTight: number;
+  bloomWide: number;
+  /** the light gradient: screened from `gradAt` (frame px) out to `gradR`, and the far side into the shade */
+  gradAt: readonly [number, number];
+  gradR: number;
+  gradCol: Rgb;
+  gradK: number;
+  farK: number;
+  /** where the grade puts the frame's median luma; null keeps the mid curve straight */
+  median: number | null;
+  black: number;
+  /** a neutral vignette (night sets only) */
   vignette: number;
-  grain: number;
+  /** +-half this, in 0-1, of noise over the finished frame so gradients do not band */
+  dither: number;
   seed: number;
 };
 
-/** Sigma of each blurred copy of the set, roughly, in full-size pixels (from the kernels in prepareSet). */
-const SET_LEVELS = [0, 2, 12, 26] as const;
+/** What the last frame measured and chose, for checking. */
+export type PhotoMeter = { median: number; gamma: number };
+
+const TEXEL = { tight: 6, wide: 24 } as const;
+
+type SetState = {
+  sharp: Tex;
+  sw: number;
+  sh: number;
+  key: string;
+  /** the set at the framing's blur, or the sharp set itself */
+  soft: Tex;
+  /** for a set with depth: blurred copies at two sigmas, and the depth */
+  deep: { l1: Target; l2: Target; depth: Tex; s1: number; s2: number } | null;
+  /** targets by size, kept */
+  pool: Map<string, Target>;
+};
 
 type State = {
   gl: GL;
-  canvas: HTMLCanvasElement;
   w: number;
   h: number;
-  progs: Record<"down" | "blur" | "small" | "light" | "final", WebGLProgram>;
+  progs: Record<"down" | "blur" | "small" | "bloom" | "final", WebGLProgram>;
   uniforms: Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>;
-  vao: WebGLVertexArrayObject;
-  layer: Record<"under" | "mid" | "near" | "fx", Tex>;
-  set: { sharp: Tex; levels: Target[]; tmp: Target[]; key: string; sw: number; sh: number } | null;
+  layer: Record<"under" | "mid" | "near" | "fx" | "glow", Tex>;
+  shade: Tex;
+  set: SetState | null;
   nearQ: Target;
   nearTmp: Target;
   small: Target;
-  /** the small picture's second output: only what may glow */
-  smallGlow: Target;
+  bright: Target;
   smallTmp: Target;
-  diff: Target;
-  /** diffusion and bloom together, with the soft figure matte in alpha */
-  light: Target;
-  eighth: Target;
-  eighthTmp: Target;
+  meter: Target;
+  meterPx: Uint8Array;
+  tight: Target;
+  wide: Target;
+  wideTmp: Target;
   bloom: Target;
+  lut: WebGLTexture;
+  lutKey: string;
   out: Target;
   pixels: ImageData;
 };
 
 let state: State | null = null;
 /** The look of the last frame photographed, for checking. */
-export let photoLast: PhotoLook | null = null;
+export let photoLast: (PhotoLook & PhotoMeter) | null = null;
 /** Time spent in each step of the last frame, in ms, for measuring. */
 export const photoTimes: Record<string, number> = {};
 let profiling = false;
@@ -165,7 +199,7 @@ const setup = (w: number, h: number): State => {
   if (!gl) {
     throw new Error("photo: WebGL2 is not available");
   }
-  const progs = { down: compile(gl, DOWN), blur: compile(gl, BLUR), small: compile(gl, SMALL), light: compile(gl, LIGHT), final: compile(gl, FINAL) };
+  const progs = { down: compile(gl, DOWN), blur: compile(gl, BLUR), small: compile(gl, SMALL), bloom: compile(gl, BLOOM), final: compile(gl, FINAL) };
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const buf = gl.createBuffer();
@@ -178,27 +212,38 @@ const setup = (w: number, h: number): State => {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   const q = (k: number) => [w / k, h / k] as const;
-  const [small, smallGlow] = pair(gl, ...q(4));
+  const [small, bright] = pair(gl, ...q(4));
+  const meter = target(gl, ...q(8));
+  const lut = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_3D, lut);
+  gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, LUT_N, LUT_N, LUT_N);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
   return {
     gl,
-    canvas,
     w,
     h,
     progs,
     uniforms: new Map(),
-    vao,
-    layer: { under: texture(gl, w, h), mid: texture(gl, w, h), near: texture(gl, w, h), fx: texture(gl, w, h) },
+    layer: { under: texture(gl, w, h), mid: texture(gl, w, h), near: texture(gl, w, h), fx: texture(gl, w, h), glow: texture(gl, w, h) },
+    shade: texture(gl, Math.round(w / 2), Math.round(h / 2)),
     set: null,
     nearQ: target(gl, ...q(4)),
     nearTmp: target(gl, ...q(4)),
     small,
-    smallGlow,
+    bright,
     smallTmp: target(gl, ...q(4)),
-    diff: target(gl, ...q(4)),
-    light: target(gl, ...q(4)),
-    eighth: target(gl, ...q(8)),
-    eighthTmp: target(gl, ...q(8)),
-    bloom: target(gl, ...q(8)),
+    meter,
+    meterPx: new Uint8Array(meter.w * meter.h * 4),
+    tight: target(gl, ...q(4)),
+    wide: target(gl, ...q(8)),
+    wideTmp: target(gl, ...q(8)),
+    bloom: target(gl, ...q(4)),
+    lut,
+    lutKey: "",
     out: target(gl, w, h),
     pixels: new ImageData(w, h),
   };
@@ -219,13 +264,17 @@ const loc = (s: State, prog: WebGLProgram, name: string) => {
 type Uniform = number | readonly number[] | { mat3: readonly number[] };
 
 /** One full-screen pass: `textures` bound to units in order, `values` set, drawn into `into`. */
-const pass = (s: State, prog: WebGLProgram, into: Target, textures: Record<string, Tex>, values: Record<string, Uniform>) => {
+const pass = (s: State, prog: WebGLProgram, into: Target, textures: Record<string, Tex | { tex3d: WebGLTexture }>, values: Record<string, Uniform>) => {
   const { gl } = s;
   gl.useProgram(prog);
   let unit = 0;
   for (const [name, t] of Object.entries(textures)) {
     gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    if ("tex3d" in t) {
+      gl.bindTexture(gl.TEXTURE_3D, t.tex3d);
+    } else {
+      gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    }
     gl.uniform1i(loc(s, prog, name), unit);
     unit += 1;
   }
@@ -237,8 +286,10 @@ const pass = (s: State, prog: WebGLProgram, into: Target, textures: Record<strin
       gl.uniformMatrix3fv(at, false, v.mat3);
     } else if (v.length === 2) {
       gl.uniform2f(at, v[0] ?? 0, v[1] ?? 0);
-    } else {
+    } else if (v.length === 3) {
       gl.uniform3f(at, v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
+    } else {
+      gl.uniform4f(at, v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0);
     }
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
@@ -246,12 +297,19 @@ const pass = (s: State, prog: WebGLProgram, into: Target, textures: Record<strin
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 };
 
-const down = (s: State, from: Tex, into: Target, thr = 0) => pass(s, s.progs.down, into, { src: from }, { texel: [1 / from.w, 1 / from.h], thr });
+const down = (s: State, from: Tex, into: Target) => pass(s, s.progs.down, into, { src: from }, { texel: [1 / from.w, 1 / from.h] });
 
-/** A separable Gaussian, `spread` texels per tap step: sigma is about 1.4 x spread texels of `t`. */
-const blur = (s: State, t: Target, tmp: Target, spread: number) => {
-  pass(s, s.progs.blur, tmp, { src: t }, { dir: [spread / t.w, 0] });
-  pass(s, s.progs.blur, t, { src: tmp }, { dir: [0, spread / t.h] });
+/** A separable Gaussian of `sigma` texels of `t`, in as many 9-tap passes as keep the taps close. */
+const blur = (s: State, t: Target, tmp: Target, sigma: number) => {
+  if (sigma < 0.2) {
+    return;
+  }
+  const passes = Math.max(1, Math.ceil(sigma / 1.5));
+  const spread = sigma / Math.sqrt(passes) / 1.4;
+  for (let i = 0; i < passes; i += 1) {
+    pass(s, s.progs.blur, tmp, { src: t }, { dir: [spread / t.w, 0] });
+    pass(s, s.progs.blur, t, { src: tmp }, { dir: [0, spread / t.h] });
+  }
 };
 
 const upload = (s: State, t: Tex, from: HTMLCanvasElement) => {
@@ -260,39 +318,80 @@ const upload = (s: State, t: Tex, from: HTMLCanvasElement) => {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, from);
 };
 
+const pooled = (s: State, set: SetState, w: number, h: number, tag: string) => {
+  const key = `${tag}:${Math.round(w)}x${Math.round(h)}`;
+  let t = set.pool.get(key);
+  if (!t) {
+    t = target(s.gl, w, h);
+    set.pool.set(key, t);
+  }
+  return t;
+};
+
+/** How soft a copy taken down by `f` already is, in full-size pixels (the tent filters down, bilinear back up). */
+const baseSigma = (f: number) => 0.55 * f;
+
+/** The set taken down by `f` (2, 4, 8) and blurred on to `sigma` full-size pixels, into a pooled target. */
+const softCopy = (s: State, set: SetState, sigma: number, tag: string) => {
+  let f = 2;
+  for (const k of [4, 8]) {
+    if (baseSigma(k) <= sigma * 0.9) {
+      f = k;
+    }
+  }
+  let from: Tex = set.sharp;
+  let size = 1;
+  let into: Target | null = null;
+  while (size < f) {
+    size *= 2;
+    into = pooled(s, set, set.sw / size, set.sh / size, `${tag}${size}`);
+    down(s, from, into);
+    from = into;
+  }
+  const soft = into as Target;
+  const extra = Math.sqrt(Math.max(0, sigma * sigma - baseSigma(f) ** 2)) / f;
+  blur(s, soft, pooled(s, set, set.sw / f, set.sh / f, `${tag}tmp${f}`), extra);
+  return { soft, sigma: Math.max(sigma, baseSigma(f)) };
+};
+
 /**
  * The set, once a shot (every frame for a set that moves): uploaded, then
- * taken down to three softer copies at half, a quarter and an eighth of its
- * size. The half copy is only filtered down, not blurred: a blur at that size
- * costs more than the rest of the frame's passes together.
+ * softened to the framing's depth of field, or, for a set with depth, two
+ * blurred copies for the per-pixel blur.
  */
-const prepareSet = (s: State, layers: PhotoLayers) => {
+const prepareSet = (s: State, layers: PhotoLayers, sigma: number) => {
   const { gl } = s;
   const sw = layers.set.width;
   const sh = layers.set.height;
   if (!s.set || s.set.sw !== sw || s.set.sh !== sh) {
-    s.set = {
-      sharp: texture(gl, sw, sh),
-      levels: [target(gl, sw / 2, sh / 2), target(gl, sw / 4, sh / 4), target(gl, sw / 8, sh / 8)],
-      tmp: [target(gl, sw / 4, sh / 4), target(gl, sw / 8, sh / 8)],
-      key: "",
-      sw,
-      sh,
-    };
+    const sharp = texture(gl, sw, sh);
+    s.set = { sharp, sw, sh, key: "", soft: sharp, deep: null, pool: new Map() };
   }
   const set = s.set;
-  if (layers.setKey !== "" && set.key === layers.setKey) {
+  const depth = layers.setDepth ?? null;
+  const key = `${layers.setKey}|${sigma.toFixed(2)}|${depth ? "d" : ""}`;
+  if (layers.setKey !== "" && set.key === key) {
     return set;
   }
   upload(s, set.sharp, layers.set);
-  const [l1, l2, l3] = set.levels as [Target, Target, Target];
-  const [t2, t3] = set.tmp as [Target, Target];
-  down(s, set.sharp, l1);
-  down(s, l1, l2);
-  blur(s, l2, t2, 2.2);
-  down(s, l2, l3);
-  blur(s, l3, t3, 1.6);
-  set.key = layers.setKey;
+  set.soft = set.sharp;
+  set.deep = null;
+  if (depth) {
+    const one = softCopy(s, set, 5, "d1");
+    const two = softCopy(s, set, 14, "d2");
+    const dt = set.pool.get("depth") ?? target(gl, sw, sh);
+    set.pool.set("depth", dt);
+    upload(s, dt, depth);
+    set.deep = { l1: one.soft, l2: two.soft, depth: dt, s1: one.sigma, s2: two.sigma };
+  } else if (sigma >= 1.6) {
+    set.soft = softCopy(s, set, sigma, "s").soft;
+  } else if (sigma >= 0.5) {
+    // under 1.6 px the half-size copy filtered back up is soft enough on its own
+    const half = pooled(s, set, sw / 2, sh / 2, "s2");
+    down(s, set.sharp, half);
+    set.soft = half;
+  }
+  set.key = layers.setKey === "" ? "" : key;
   return set;
 };
 
@@ -300,8 +399,7 @@ const stamp = () => performance.now();
 
 /**
  * Photograph the layers into `ctx` (its whole canvas, which must be the size
- * the layers were drawn at). Throws if WebGL2 is missing; the caller falls
- * back to the 2D passes.
+ * the layers were drawn at). Throws if WebGL2 is missing.
  */
 export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, look: PhotoLook) => {
   const { width: w, height: h } = ctx.canvas;
@@ -321,88 +419,122 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
     t0 = t;
   };
   const px = w / 1080;
-  photoLast = look;
-  const set = prepareSet(s, layers);
+  const set = prepareSet(s, layers, look.bgBlur * px);
   lap("set");
-  const has = { under: Boolean(layers.under), mid: Boolean(layers.mid), near: Boolean(layers.near), fx: Boolean(layers.fx) };
-  for (const name of ["under", "mid", "near", "fx"] as const) {
+  const has = {
+    under: Boolean(layers.under),
+    mid: Boolean(layers.mid),
+    near: Boolean(layers.near),
+    fx: Boolean(layers.fx),
+    glow: Boolean(layers.glow),
+    shade: Boolean(layers.shade),
+  };
+  for (const name of ["under", "mid", "near", "fx", "glow"] as const) {
     const from = layers[name];
     if (from) {
       upload(s, s.layer[name], from);
     }
   }
+  if (layers.shade) {
+    upload(s, s.shade, layers.shade);
+  }
   lap("upload");
   const [a, b, c, d, e, f] = layers.setMatrix;
   const cam = { mat3: [a, b, 0, c, d, 0, e, f, 1] };
-  const flags = { hasUnder: Number(has.under), hasMid: Number(has.mid), hasNear: Number(has.near), hasFx: Number(has.fx) };
+  const flags = {
+    hasUnder: Number(has.under),
+    hasMid: Number(has.mid),
+    hasNear: Number(has.near),
+    hasFx: Number(has.fx),
+    hasGlow: Number(has.glow),
+    hasShade: Number(has.shade),
+  };
+  const gradient = {
+    gradAt: [look.gradAt[0] * px, look.gradAt[1] * px],
+    gradR: look.gradR * px,
+    gradCol: look.gradCol,
+    gradK: look.gradK,
+    farK: look.farK,
+    shadeMul: look.shadeMul,
+  };
   if (has.near) {
     // the foreground out of focus: taken down to a quarter in one step (four bilinear taps cover each 4x4 block), blurred there, laid back in big
     down(s, s.layer.near, s.nearQ);
-    blur(s, s.nearQ, s.nearTmp, Math.max(0.5, (look.nearBlur * px) / 4 / 1.4));
+    blur(s, s.nearQ, s.nearTmp, Math.max(0.3, Math.sqrt(Math.max(0, (look.nearBlur * px) ** 2 - baseSigma(4) ** 2)) / 4));
   }
-  const [l1, l2, l3] = set.levels as [Target, Target, Target];
-  pass(s, s.progs.small, s.small, { bg: l2, under: s.layer.under, mid: s.layer.mid, nearT: s.nearQ, fx: s.layer.fx }, { ...flags, cam, texel: [1 / w, 1 / h] });
-  // diffusion at a quarter: about 12 px of soft
-  pass(s, s.progs.blur, s.smallTmp, { src: s.small }, { dir: [2.2 / s.small.w, 0] });
-  pass(s, s.progs.blur, s.diff, { src: s.smallTmp }, { dir: [0, 2.2 / s.small.h] });
-  // bloom at an eighth: only the brights, about 40 px wide
-  down(s, s.smallGlow, s.eighth, look.bloomThreshold);
-  pass(s, s.progs.blur, s.eighthTmp, { src: s.eighth }, { dir: [3 / s.eighth.w, 0] });
-  pass(s, s.progs.blur, s.bloom, { src: s.eighthTmp }, { dir: [0, 3 / s.eighth.h] });
-  pass(s, s.progs.light, s.light, { diff: s.diff, bloom: s.bloom }, { diffK: look.diffusion, bloomK: look.bloom });
+  // the small picture: the set at the softness of the frame's own, all the layers, the light gradient
+  const small = set.deep ? set.deep.l1 : set.soft;
+  pass(
+    s,
+    s.progs.small,
+    s.small,
+    { bg: small, under: s.layer.under, shade: s.shade, mid: s.layer.mid, nearT: s.nearQ, fx: s.layer.fx, glow: s.layer.glow },
+    { ...flags, ...gradient, cam, texel: [1 / w, 1 / h], size: [w, h], thr: look.bloomThreshold }
+  );
   lap("small");
-  // the set's depth of field: the two blurred copies either side of the sigma asked for
-  const levels: Tex[] = [set.sharp, l1, l2, l3];
-  const sigma = Math.max(0, look.bgBlur * px);
-  let lo = 0;
-  while (lo < SET_LEVELS.length - 2 && sigma > (SET_LEVELS[lo + 1] ?? 0)) {
-    lo += 1;
+  // the meter: the frame's median below the title band, from an eighth-size copy, sets the grade's mid curve
+  down(s, s.small, s.meter);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, s.meter.fb);
+  gl.readPixels(0, 0, s.meter.w, s.meter.h, gl.RGBA, gl.UNSIGNED_BYTE, s.meterPx);
+  const median = medianOf(s.meterPx, s.meter.w, s.meter.h, Math.ceil((420 / 1920) * s.meter.h));
+  const gamma = look.median === null ? 1 : gammaFor(median, look.median, look.black);
+  const lut = lutFor({ gamma, shadeMul: look.shadeMul, keyMul: look.keyMul, black: look.black });
+  if (lut.key !== s.lutKey) {
+    gl.bindTexture(gl.TEXTURE_3D, s.lut);
+    // (a 3D upload takes no unpacking options: the layers' premultiply is off for it)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUT_N, LUT_N, LUT_N, gl.RGBA, gl.UNSIGNED_BYTE, lut.data);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    s.lutKey = lut.key;
   }
-  const span = (SET_LEVELS[lo + 1] ?? 1) - (SET_LEVELS[lo] ?? 0);
-  let bgT = Math.min(1, Math.max(0, (sigma - (SET_LEVELS[lo] ?? 0)) / span));
-  // within a tenth of a level, take that level alone: a full-size tap saved
-  if (bgT > 0.9) {
-    lo += 1;
-    bgT = 0;
-  } else if (bgT < 0.1) {
-    bgT = 0;
+  lap("meter");
+  // bloom: the brights blurred tight at a quarter and wide at an eighth
+  const bloomOn = look.bloomTight > 0 || look.bloomWide > 0;
+  if (bloomOn) {
+    pass(s, s.progs.down, s.tight, { src: s.bright }, { texel: [0.25 / s.bright.w, 0.25 / s.bright.h] });
+    blur(s, s.tight, s.smallTmp, (TEXEL.tight * px) / 4);
+    down(s, s.bright, s.wide);
+    blur(s, s.wide, s.wideTmp, Math.sqrt((TEXEL.wide * px) ** 2 - baseSigma(8) ** 2) / 8);
+    pass(s, s.progs.bloom, s.bloom, { tight: s.tight, wide: s.wide }, { tightK: look.bloomTight, wideK: look.bloomWide, tint: look.keyMul });
   }
+  lap("bloom");
+  const deep = set.deep;
+  const sharpOrSoft = deep ? set.sharp : set.soft;
   pass(
     s,
     s.progs.final,
     s.out,
     {
-      bgLo: levels[lo] as Tex,
-      bgHi: levels[Math.min(lo + 1, levels.length - 1)] as Tex,
-      bgWrap: l3,
+      bgLo: sharpOrSoft,
+      bgHi: sharpOrSoft,
+      bgDepth: deep ? deep.depth : sharpOrSoft,
+      bgL1: deep ? deep.l1 : sharpOrSoft,
+      bgL2: deep ? deep.l2 : sharpOrSoft,
       under: s.layer.under,
+      shade: s.shade,
       mid: s.layer.mid,
       nearT: s.nearQ,
       fx: s.layer.fx,
-      light: s.light,
+      glow: s.layer.glow,
+      bloom: s.bloom,
+      lut: { tex3d: s.lut },
     },
     {
       ...flags,
+      ...gradient,
+      hasBloom: Number(bloomOn),
+      thr: look.bloomThreshold,
+      bloomK: look.bloomTight + look.bloomWide,
+      tint: look.keyMul,
+      hasDepth: Number(Boolean(deep && look.coc)),
+      coc: deep && look.coc ? [look.coc.k * px, look.coc.focus, deep.s1, deep.s2] : [0, 0, 1, 2],
       size: [w, h],
       cam,
-      bgT,
-      keyPx: [look.keyPx[0] * px, look.keyPx[1] * px],
-      keyCol: look.keyCol,
-      ambient: look.ambient,
-      shade: look.shade,
-      rimK: look.rim,
-      rimR: look.rimR * px,
-      wrapK: look.wrap,
-      tintK: look.tint,
-      shadeK: look.shadeK,
-      paraK: look.para,
-      paraR: look.paraR * px,
-      hazeK: look.haze,
-      liftK: look.lift,
-      satK: look.saturation,
-      contrastK: look.contrast,
+      setMean: look.setMean,
+      nearMix: look.nearMix,
+      nearShade: look.nearShade,
       vigK: look.vignette,
-      grainK: look.grain,
+      dither: look.dither,
       seed: look.seed,
     }
   );
@@ -412,4 +544,5 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
   lap("read");
   ctx.putImageData(s.pixels, 0, 0);
   lap("put");
+  photoLast = { ...look, median, gamma };
 };

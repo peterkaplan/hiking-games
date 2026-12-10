@@ -152,6 +152,15 @@ const main = async () => {
     process.stdout.write(`${JSON.stringify(results, null, 1)}\n`);
     return;
   }
+  if (args.includes("--table")) {
+    // one line a file, for comparing many frames at once
+    process.stdout.write("file                         p1     p5     median mean   sat90  hue-sd flat   R-B<.3  R-B>.7\n");
+    for (const r of results) {
+      const name = r.file.split("/").slice(-2).join("/").padEnd(28).slice(0, 28);
+      process.stdout.write(`${name} ${[r.p1, r.p5, r.median, r.mean, r.satP90, r.hueSd].map(f2).join("  ")}  ${r.flat.toFixed(2).padStart(5)}  ${f2(r.darkRB)}  ${f2(r.lightRB)}\n`);
+    }
+    return;
+  }
   for (const r of results) {
     process.stdout.write(
       `${r.file}\n  luma p1 ${f2(r.p1)}  p5 ${f2(r.p5)}  median ${f2(r.median)}  mean ${f2(r.mean)}   sat p90 ${f2(r.satP90)}   hue sd ${f2(r.hueSd)} rad   flat ${r.flat.toFixed(2)}   R-B dark ${f2(r.darkRB)} (${(r.darkShare * 100).toFixed(0)}%) light ${f2(r.lightRB)} (${(r.lightShare * 100).toFixed(0)}%)\n`

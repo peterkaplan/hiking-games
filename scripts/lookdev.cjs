@@ -4,6 +4,8 @@
  *
  *   npm run lookdev                 one shot per set and framing
  *   npm run lookdev -- --shots=1,3  chosen shots (numbered from 1)
+ *   npm run lookdev -- --bare       the pictures alone, no captions (to measure the picture), into lookdev-bare/
+ *   npm run lookdev -- --time=12    time the drawing of 12 frames a shot instead
  *
  * Writes out/lookdev.png (our frames in the top row, every image found in
  * out/refs/ in the bottom row) and out/lookdev/shot-N.png at 1080x1920 for
@@ -21,7 +23,9 @@ const NAME = process.env.EPISODE || "ep01";
 const BODY = process.env.BODY || "3d";
 const DIR = NAME === "ep01" ? path.join(root, "out") : path.join(root, "out", NAME);
 const REFS = path.join(root, "out", "refs");
-const OUT = path.join(DIR, "lookdev");
+// --bare: the picture without its captions and title, for measuring what the photography made
+const BARE = process.argv.includes("--bare");
+const OUT = path.join(DIR, BARE ? "lookdev-bare" : "lookdev");
 const MAX = 6;
 const ROW = 960;
 
@@ -31,6 +35,7 @@ import { parseScript } from "./src/anime/engine/parse";
 import { EPISODES } from "./src/anime/episodes/index";
 import { setBodyMode } from "./src/anime/render/body-mode";
 import { drawFrame, loadFonts } from "./src/anime/render/index";
+import { setBare } from "./src/anime/render/final";
 const ep = parseScript(EPISODES[__EPISODE__]);
 setBodyMode(__BODY__);
 window.pick = (max) => {
@@ -46,14 +51,35 @@ window.pick = (max) => {
   const step = Math.max(1, Math.ceil(out.length / max));
   return out.filter((_, i) => i % step === 0).slice(0, max);
 };
-window.frame = async (n) => {
+window.frame = async (n, bare) => {
   await loadFonts();
+  setBare(Boolean(bare));
   const s = ep.shots[n - 1];
   const c = document.createElement("canvas");
   c.width = 1080;
   c.height = 1920;
   drawFrame(c.getContext("2d"), ep, s.start + Math.min(s.duration * 0.7, s.duration - 0.05), { mode: "final" });
   return c.toDataURL("image/png");
+};
+// --time=N: draw N consecutive frames (at 30 fps) ending at the lookdev frame, after one untimed frame, and time each
+window.time = async (n, frames) => {
+  await loadFonts();
+  const s = ep.shots[n - 1];
+  const c = document.createElement("canvas");
+  c.width = 1080;
+  c.height = 1920;
+  const ctx = c.getContext("2d");
+  const end = s.start + Math.min(s.duration * 0.7, s.duration - 0.05);
+  const from = Math.max(s.start, end - frames / 30);
+  drawFrame(ctx, ep, from, { mode: "final" });
+  const ms = [];
+  for (let i = 1; i <= frames; i += 1) {
+    const a = performance.now();
+    drawFrame(ctx, ep, Math.min(s.start + s.duration - 0.01, from + i / 30), { mode: "final" });
+    ctx.getImageData(0, 0, 1, 1);
+    ms.push(performance.now() - a);
+  }
+  return ms;
 };
 window.sheet = async (frames, refs, row) => {
   const load = (src) => new Promise((done, fail) => {
@@ -105,6 +131,13 @@ const main = async () => {
   const css = built.outputFiles.find((f) => f.path.endsWith(".css"))?.text ?? "";
   const browser = await chromium.launch();
   const page = await browser.newPage();
+  // what goes wrong in the page is said here, not swallowed
+  page.on("pageerror", (error) => process.stderr.write(`page error: ${error.message}\n`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error" || msg.type() === "warning") {
+      process.stderr.write(`page ${msg.type()}: ${msg.text()}\n`);
+    }
+  });
   await page.setContent("<html><body></body></html>");
   if (css) {
     await page.addStyleTag({ content: css });
@@ -112,12 +145,27 @@ const main = async () => {
   await page.addScriptTag({ content: js });
   const asked = process.argv.find((a) => a.startsWith("--shots="));
   const shots = asked ? asked.slice(8).split(",").map(Number) : await page.evaluate((max) => window.pick(max), MAX);
+  const timing = process.argv.find((a) => a.startsWith("--time="));
+  if (timing) {
+    // time the drawing only: no stills, no sheet
+    const frames = Number(timing.slice(7)) || 8;
+    for (const n of shots) {
+      // biome-ignore lint/performance/noAwaitInLoops: sequential by design
+      const ms = await page.evaluate(([k, f]) => window.time(k, f), [n, frames]);
+      const sorted = [...ms].sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)];
+      const mean = ms.reduce((a, b) => a + b, 0) / ms.length;
+      process.stdout.write(`shot ${n}: median ${median.toFixed(0)} ms, mean ${mean.toFixed(0)} ms over ${ms.length} frames  [${ms.map((v) => v.toFixed(0)).join(" ")}]\n`);
+    }
+    await browser.close();
+    return;
+  }
   fs.mkdirSync(OUT, { recursive: true });
   const frames = [];
   for (const n of shots) {
     // one frame at a time: they share the page's canvases
     // biome-ignore lint/performance/noAwaitInLoops: sequential by design
-    const url = await page.evaluate((k) => window.frame(k), n);
+    const url = await page.evaluate(([k, b]) => window.frame(k, b), [n, BARE]);
     frames.push(url);
     const file = path.join(OUT, `shot-${n}.png`);
     fs.writeFileSync(file, Buffer.from(url.split(",")[1], "base64"));
@@ -127,7 +175,7 @@ const main = async () => {
     ? fs.readdirSync(REFS).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort().map((f) => dataUrl(path.join(REFS, f)))
     : [];
   const sheet = await page.evaluate(([a, b, row]) => window.sheet(a, b, row), [frames, refs, ROW]);
-  const file = path.join(DIR, "lookdev.png");
+  const file = path.join(DIR, BARE ? "lookdev-bare.png" : "lookdev.png");
   fs.writeFileSync(file, Buffer.from(sheet.split(",")[1], "base64"));
   process.stdout.write(`${file}  (${shots.length} frames, ${refs.length} references)\n`);
   await browser.close();

@@ -1,5 +1,6 @@
 import { rng, TAU } from "../engine/util";
 import { FONT_CAPTION, FONT_IMPACT } from "./text";
+import { weatherLive } from "./weather";
 import {
   across,
   ahead,
@@ -495,9 +496,11 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
   ctx.fill();
   ctx.stroke();
   seg(ctx, [jx - 1.1, 0.05, jz - 0.9], [jx + 0.4, 1.3, jz + 0.4], 2.4);
-  // the rain over all of it, the splashes on the stones
-  splashes(ctx, -w, w, 1.2, 14, 70, "alley-splash");
-  rain(ctx, span, "alley-rain");
+  // the rain over all of it, the splashes on the stones (on video in the cel finish the rain falls over the set instead: weather.ts)
+  if (!weatherLive()) {
+    splashes(ctx, -w, w, 1.2, 14, 70, "alley-splash");
+    rain(ctx, span, "alley-rain");
+  }
 };
 
 // ---------------------------------------------------------------- the frontier town street
