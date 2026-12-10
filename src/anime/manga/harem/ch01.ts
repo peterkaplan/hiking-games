@@ -150,7 +150,7 @@ SFX: BAM BAM
 > throne-room | CU kai(grief, chin-down, right) | gloomlines | 50%
 --- 26%
 > throne-room | MS kng(smirk, wave, left) | |
-KNG: Throw it out.
+KNG: Throw him out.
 
 === PAGE 12
 --- 30%

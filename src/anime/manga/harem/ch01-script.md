@@ -397,7 +397,7 @@ Layout:
 - **Who:** the king wipes away a tear and flicks the back of his hand at Kaito.
 - **About:** to the king he is junk. This panel turns the page.
 - **Lettering:**
-  - KING: Throw it out.
+  - KING: Throw him out.
 - **Words:** 3
 
 **Page total: 9 words.**
@@ -798,7 +798,7 @@ Layout:
   - the court goes silent, then laughs (10.2, 11.1);
   - the king calls him "it" (11.4).
 - **That he was thrown out:**
-  - the king says "Throw it out." (11.4);
+  - the king says "Throw him out." (11.4);
   - three coppers drop into his palm (12.3);
   - guards throw him out and the doors slam (12.5, 13.1-13.3);
   - bread costs five copper (15.1, 15.2).
