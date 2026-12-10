@@ -1,5 +1,6 @@
 import type { PropAt } from "../engine/stage";
 import { clamp, TAU } from "../engine/util";
+import { fistOnGrip } from "./cel";
 import { drawSword } from "./sword";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -1184,27 +1185,8 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
   ctx.restore();
 };
 
-/** A fist round Gram's grip (sword.ts units): four fingers wrapped across it, the thumb over the top one, the pommel showing below. */
-const swordFist = (ctx: Ctx2D, hand: HandSkin) => {
-  const piece = (x: number, y: number, w: number, h: number) => {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, h * 0.45);
-    ctx.fillStyle = hand.skin;
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = hand.shade;
-    ctx.fillRect(x, y + h * 0.62, w, h);
-    ctx.restore();
-    ctx.lineWidth = 0.026;
-    ctx.strokeStyle = hand.line;
-    ctx.stroke();
-  };
-  for (let i = 0; i < 4; i += 1) {
-    piece(-0.17, -0.1 + i * 0.13, 0.33, 0.14);
-  }
-  piece(-0.21, -0.19, 0.27, 0.11);
-};
+/** A fist round Gram's grip (sword.ts units): four fingers wrapped across it, the thumb over the top one, the pommel showing below; one shape (cel.ts). */
+const swordFist = (ctx: Ctx2D, hand: HandSkin) => fistOnGrip(ctx, hand.skin, hand.shade, hand.line);
 
 /** A fingertip laid over the edge of a held thing, from `x` reaching in to `tipX`: rounded, a nail at its end, its lower side in shadow. */
 const fingertip = (ctx: Ctx2D, x: number, y: number, tipX: number, hand: HandSkin) => {

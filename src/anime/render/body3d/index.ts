@@ -83,8 +83,8 @@ export type Body3dOpts = {
 /** Which way a label at a point faces, out of the torso. */
 const labelNormal = (g: Garments, p: V3): V3 => (g.labels ?? []).find((l) => l.at === p)?.normal ?? [0, 0, 1];
 
-/** How far round its hand point a drawn hand may reach, in head radii. */
-const HAND_REACH = 1.4;
+/** How far round its hand point a drawn hand may reach, in head radii (figure.ts draws hands 1.35 times the rig's size). */
+const HAND_REACH = 1.9;
 
 /** The drawn head's radius in the rig's units (character.ts's HEAD): its stand-in in the key's view is this big. */
 const HEAD_R = 1.27;

@@ -1,4 +1,4 @@
-import { LINE, type P, pxPerUnit, SCREEN_LINE, screenPx, setScreenPen, smooth, trace } from "./pen";
+import { brush, LINE, type P, pxPerUnit, SCREEN_LINE, screenPx, setScreenPen, smooth, trace } from "./pen";
 
 /**
  * Cel drawing: every piece of a figure is one closed shape that is filled
@@ -210,6 +210,74 @@ const ringWidth = (ctx: Ctx2D, weight: number): ((away: number) => number) => {
   // a faint line stays faint: it is only held up to the floor when it is meant as a line of its own
   const full = Math.min(hi * px, Math.max(weight >= 0.6 ? lo * px : 0, natural));
   return (away) => (full * (0.7 + 0.3 * away)) / per;
+};
+
+/** The full width of a line of this weight where it turns `away` (0..1) from the light, in the drawing's units. */
+export const lineWidthOf = (ctx: Ctx2D, weight = 1, away = 1) => ringWidth(ctx, weight)(away);
+
+type OneShape = { fill: string; shade: string; line: string; width: number; shift: number };
+
+/**
+ * Pieces laid down as one shape, the way a hand is drawn: each piece stroked at twice the line's width, then each
+ * filled, so only the outside of the whole keeps its line; then one shadow, the whole shape less itself pushed
+ * `shift` toward the light. Each piece adds one closed subpath, all turning the same way, so where they overlap
+ * they add up rather than cancel.
+ */
+export const oneShape = (ctx: Ctx2D, pieces: ((c: Ctx2D) => void)[], o: OneShape) => {
+  const union = () => {
+    ctx.beginPath();
+    for (const piece of pieces) {
+      piece(ctx);
+    }
+  };
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = o.line;
+  ctx.lineWidth = o.width * 2;
+  for (const piece of pieces) {
+    ctx.beginPath();
+    piece(ctx);
+    ctx.stroke();
+  }
+  ctx.fillStyle = o.fill;
+  for (const piece of pieces) {
+    ctx.beginPath();
+    piece(ctx);
+    ctx.fill();
+  }
+  const [kx, ky] = keyIn(ctx);
+  union();
+  ctx.clip();
+  union();
+  ctx.fillStyle = o.shade;
+  ctx.fill();
+  ctx.translate(kx * o.shift, ky * o.shift);
+  union();
+  ctx.fillStyle = o.fill;
+  ctx.fill();
+  ctx.restore();
+};
+
+/**
+ * A fist round a sword's grip (sword.ts units, the grip running down the middle): four fingers across it and the
+ * thumb over the top one, laid down as one shape, the fingers parted by open strokes from their ends. On a page
+ * the line keeps the page's weight.
+ */
+export const fistOnGrip = (ctx: Ctx2D, skin: string, shade: string, line: string) => {
+  const width = screenPx(ctx) === null ? 0.013 : lineWidthOf(ctx, 1.15, 0.6);
+  const fingers = [0, 1, 2, 3].map((i) => (c: Ctx2D) => c.roundRect(-0.17, -0.1 + i * 0.13, 0.33, 0.14, 0.063));
+  const thumb = (c: Ctx2D) => c.roundRect(-0.21, -0.19, 0.27, 0.11, 0.05);
+  oneShape(ctx, [...fingers, thumb], { fill: skin, shade, line, width, shift: 0.035 });
+  // where each finger meets the one above it (the top one, the thumb), from the fingers' ends three fifths across
+  for (let i = 0; i < 4; i += 1) {
+    const y = i === 0 ? -0.085 : -0.095 + i * 0.13;
+    const from = i === 0 ? 0.05 : 0.15;
+    brush(ctx, [
+      [from, y],
+      [from - 0.1, y + 0.002],
+      [from - 0.2, y + 0.006],
+    ], { w: [0, 0.024, 0.014, 0], color: line });
+  }
 };
 
 /**
