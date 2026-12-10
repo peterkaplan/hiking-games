@@ -1,0 +1,54 @@
+# Consultants' recommendations
+
+Simulated consultation (in the manner of the Slime team; not the company's own words). The agents and their rules are in `.claude/agents/` and `src/anime/consult/playbook.md`.
+
+## Round 1: 10 December 2026, "My Skill Is Only [Repair]?!" chapter 1 and episode 1
+
+Five consultants were asked; two reported. The adaptation supervisor, character designer and lore keeper stopped at the account's weekly usage limit (it resets at 04:00 UTC). Resume them then: their work so far is saved.
+
+### Agreed by both who reported
+
+1. **Lead with a short of about 25 s, built only from existing shots.**
+   - Why: the first [Repair] flash lands at 72 s of 89.6 s, and "Restores ANYTHING" at 83 s. Our earlier Reels lost half their strangers by 14 s.
+   - The short runs: S-rank window, F-rank window under the laughter, "Throw him out.", coins, slam, rain, the sword falls, YES, VWOOOOM by about 6 s, LEGENDARY, SHING!!, the ANYTHING window, "...Anything?".
+   - Record its 7 or so lines (about 250 credits) first. Post the full episode unchanged only once the short earns it.
+   - "Each step adapted a version that had already found its readers."
+2. **A hook line that sells the twist, not the truck.** "Killed by Mistake…" promises the most familiar opening in the genre. Instead, the producer: "They laughed at my Rank F skill. It fixes ANYTHING."; the composer: "POV: they threw me out for a USELESS skill". The title stays.
+3. **[Repair]'s window is the recurring voice.** Fix its wording ("Repair? YES / NO", "Repair complete.") and its sound, make it once, and reuse it in every episode, so viewers learn to wait for it.
+4. **Spin-off shorts between episodes.** A goddess "Oopsie" short is cheap: the `white` set and her lines already exist.
+
+### Series composer
+
+5. **Put the castle in the last image.**
+   - The editor raised the same point (round 1, D3).
+   - No set draws a castle, so "...Anything?" points at an empty street, and the obvious answer is yes. Said toward the castle's lit feast window, it is a threat.
+   - This changes the source, so it is the producer's decision.
+6. **Plant "original state" in chapter 4.** The mansion's curse is removed: "Curse: not original. Removed." Chapter 6's armor turning to plain iron is then the second use and chapter 7's crown the third. As planned, chapters 6 and 7 win by a trick nothing has set up.
+7. **Keep chapter 7's reveal for chapter 7.** Chapter 6's "Her crown is broken" gives away that the Demon Lord is a girl. Use "The crown... is broken." over a black shard.
+8. **One royal hook, not two.** Chapters 3 and 4 end on the same hook. End chapter 3 on a cracked crown pulsing on a huge shadow, no face.
+9. **Chapter 2 is a plateau** after a legendary sword. Cut the brawl. Open on the crystal ball cracking (the castle ranked him wrong). End on Takeru's holy sword cracking, which sets up chapter 5.
+10. **Chapter 7 ends with everything settled.** End on a reversal instead: bells proclaim that the HERO slew the Demon Lord. Takeru takes the credit, and chapter 8 strips it from him.
+11. **One short per chapter**, each opening on something breaking. Cut the hot spring and all but one move of the duel. Move Pururu to chapter 4, since chapter 3 already brings in Mimi.
+
+### Franchise producer
+
+12. **Where viewers swipe away in the full cut.**
+    - 0–6 s: a name and job in narration, then a phone text to read.
+    - 14–27 s: the white void, with no skill seen yet.
+    - 54–70 s: doors, toast, bakery, alley and flashback all say the same thing.
+
+    The manga stays word for word; the video may reorder.
+13. **A numbered ladder.** End each post on the next broken thing (the crystal ball cracking in the `guild-hall` set) and number the hooks: "Repair #2".
+14. **Stop** building sets, monsters and looks for chapters 3–8 until one short is posted.
+15. **Gate 5 (three cold readers) costs the most and finds the least.**
+    - It needs three fresh readers each round, and a trope-built story passes the retell easily. `src/anime/manga/LIMITS.md` records readers passing a book the producer found unintelligible.
+    - Use one reader at real speed, marking the second they'd leave.
+    - Add a lint warning when the payoff starts more than 5 s in.
+    - Log each posted retention curve in `src/anime/STORY.md`.
+
+## Open decisions for the producer
+
+- Short first: make `repair-ep01-short` and record it (about 250 credits) before the full episode (about 1,100)?
+- Move the last line to face the castle (a source change, also for the manga's page 24)?
+- Take the plan changes for chapters 2–8 (items 6 to 11)?
+- Change gate 5 as in item 15?
