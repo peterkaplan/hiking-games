@@ -456,6 +456,44 @@ const CAST: Record<string, Look> = {
     extras: ["glow"],
     face: { eyeH: 1.12, eyeW: 1.06, iris: 1.12, slant: -0.12, brow: 0.7, browTilt: -0.05, browUp: 0.04, nose: 0.85, jaw: 0.97, chin: 0.94, mouth: 0.85, lines: 0 },
   }),
+  // ---- My Skill Is Only [Repair]?! (harem/plan.md). Told apart by outline first: ears, tail, horns, a crown,
+  // capes of four lengths, plate on the shoulders, a belt with a hammer. The parts are extras any look can take.
+  // Kaito Mizuno, 28: messy black hair, a tired office suit (the tie is the house tie: see LIMITS.md)
+  kaito: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), age: 0.6, back: "short", bangs: "messy", sides: "none", outfit: "suit", cloth: "#4a4e5c", clothShade: "#30333e", trim: "#8a2a3a", accent: "#9fc0ff", extras: ["tired"] }),
+  // the same man in the other world: a plain tunic, a travelling cloak, a belt with a hammer at the hip
+  adventurer: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), age: 0.6, back: "short", bangs: "messy", sides: "none", outfit: "plain", cloth: "#8a7458", clothShade: "#5e4c38", trim: "#e8dcc4", accent: "#9fc0ff", extras: ["cloak", "hammer", "boots"] }),
+  // Takeru Kurogane, 17, the Hero: spiky light hair, shining plate, a red cape
+  takeru: derive("prince", { ...hair(BLONDE), ...eyes(GOLD_EYES), age: 0.1, back: "short", bangs: "messy", sides: "none", outfit: "plain", cloth: "#d8dde8", clothShade: "#9aa2b4", trim: "#c0283a", accent: "#ffd24d", extras: ["plate", "cape"] }),
+  // King Albrecht III: crown, grey beard, red robe under an ermine mantle
+  king: derive("priest", { ...hair(["#a8a4a0", "#7a7670", "#dcd8d2", "#3a3630"]), ...eyes(GREY_EYES), age: 1, back: "short", bangs: "parted", outfit: "robe", cloth: "#9a2030", clothShade: "#661420", trim: "#e0b850", accent: "#ffd24d", extras: ["crown", "beard", "fur", "aged"] }),
+  // Elowen, the elf archer: long straight pale hair, pointed ears, a short green cape, a quiver
+  elowen: derive("saintess", { ...hair(["#eef0e0", "#c4caa8", "#ffffff", "#5a6440"]), ...eyes(["#3f9c5a", "#134a24", "#a8e6b8"]), cut: "flowing", outfit: "plain", cloth: "#4a7a44", clothShade: "#2e5a2c", trim: "#2e5a3a", accent: "#9be0a0", extras: ["elf-ears", "capelet", "quiver", "boots"] }),
+  // Mimi, the beastkin: short dark hair, cat ears, a tail
+  mimi: derive("heroine", { ...hair(["#4a3a4a", "#2c2030", "#8a7a90", "#100810"]), ...eyes(GOLD_EYES), back: "short", bangs: "messy", sides: "none", outfit: "plain", cloth: "#c06a3a", clothShade: "#8a4420", trim: "#f4e0c0", accent: "#ffb26b", extras: ["cat-ears", "tail", "boots"] }),
+  // Princess Lenore, the princess knight: a long blonde ponytail, full plate
+  lenore: derive("saintess", { ...hair(BLONDE), ...eyes(["#4a78b4", "#1e3558", "#a9c8e2"]), cut: "pony", outfit: "plain", cloth: "#d8dde8", clothShade: "#9aa2b4", trim: "#2a4a9a", accent: "#7fb2ff", extras: ["plate", "cape"] }),
+  // Lilith, the Demon Lord: small, long black hair, horns, a cape far too big for her
+  lilith: derive("heroine", { ...hair(BLACK), ...eyes(RED_EYES), age: 0, back: "long", bangs: "hime", sides: "none", outfit: "robe", cloth: "#2a2234", clothShade: "#1a1420", trim: "#b8203a", accent: "#ff5c7a", extras: ["horns", "bigcape", "small"] }),
+  // Miss Sarah, the guild receptionist: glasses, a bob, a blouse and waistcoat
+  sarah: derive("officelady", { ...hair(CHESTNUT), ...eyes(BROWN_EYES), age: 0.3, back: "bob", bangs: "hime", sides: "none", outfit: "blouse", cloth: "#f5f7fc", clothShade: "#cbd3e6", trim: "#2a5a4a", accent: "#7fe0b0", extras: ["glasses"] }),
+  // Pururu the slime: no body, a blue blob with two dot eyes (drawn in character.ts from the hair colours)
+  slime: derive("extra", { ...hair(["#7ac0f0", "#3a80c8", "#dff2ff", "#1a3a6a"]), extras: ["slime"] }),
+  // a goblin: small, green-skinned, pointed ears, ragged brown clothes; give it `club`. An extra, so a crowd keeps it pale
+  goblin: derive("duke", {
+    ...hair(["#3a3a2a", "#22221a", "#6a6a4a", "#0a0a06"]),
+    ...eyes(["#e8d040", "#6a5a10", "#fff4a0"]),
+    skin: "#8ab05a",
+    skinShade: "#5e8a3a",
+    skinLine: "#1e3410",
+    back: "short",
+    bangs: "messy",
+    outfit: "plain",
+    cloth: "#6a5038",
+    clothShade: "#46341f",
+    trim: "#3a2a1a",
+    accent: "#9be05a",
+    extras: ["elf-ears", "small"],
+  }),
 };
 
 /** The Hello Mart vest, its stripe, and what the trainee's badge says. */

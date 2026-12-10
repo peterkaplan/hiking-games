@@ -332,6 +332,19 @@ export const PROPS: Record<string, string> = {
   onigiri: "a rice ball in its strip of seaweed",
   tea: "a cup of tea, steam rising off it",
   umbrella: "a furled umbrella hanging from the hand by its crook (the other hand when this one holds something)",
+  "sword-broken": "a sword snapped a third of the way up the blade, held point up",
+  sword: "a plain sword, held point up",
+  "sword-legendary": "the same sword repaired past new: a white blade in a glow, rays round it, a red pommel stone",
+  longbow: "a longbow held upright by its grip",
+  daggers: "twin daggers, one crossed behind the other",
+  crystal: "the guild's crystal ball on its stand, lit from inside",
+  "crystal-cracked": "the crystal ball gone dull and split across",
+  pouch: "a leather coin pouch on a drawstring",
+  coins: "three copper coins on the palm",
+  crown: "a gold crown with a red stone, held in the hand",
+  "crown-cracked": "the crown split down the front",
+  bucket: "a wooden bucket hanging from its handle",
+  club: "a goblin's crude club, thick at the far end",
 };
 
 /**

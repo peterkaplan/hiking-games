@@ -813,7 +813,239 @@ const umbrella = (ctx: Ctx2D, prop: PropAt, _time: number, k = 1, grip: [number,
   ctx.stroke();
 };
 
+// ---------------------------------------------------------------- fantasy things (harem/plan.md)
+
+const shape = (ctx: Ctx2D, pts: [number, number][], fill: string, line = INK, w = 0.05) => {
+  ctx.beginPath();
+  for (const [x, y] of pts) {
+    ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = w;
+  ctx.strokeStyle = line;
+  ctx.stroke();
+};
+
+/** A sword held point up: `sword-broken` snapped a third of the way up, `sword`, `sword-legendary` with a glow and rays. */
+const swordOf = (state: "broken" | "whole" | "legendary") => (ctx: Ctx2D, _prop: PropAt, time: number) => {
+  ctx.lineJoin = "miter";
+  const tip = state === "broken" ? -1.3 : -3.6;
+  if (state === "legendary") {
+    ctx.save();
+    ctx.globalAlpha = 0.55 + Math.sin(time * 4) * 0.1;
+    ctx.fillStyle = "#fff6b0";
+    ctx.beginPath();
+    ctx.ellipse(0, -1.9, 0.75, 2.4, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = "#e0b830";
+    ctx.lineWidth = 0.05;
+    for (let i = 0; i < 10; i += 1) {
+      const a = (i / 10) * TAU;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 0.9, -1.9 + Math.sin(a) * 2.4);
+      ctx.lineTo(Math.cos(a) * 1.4, -1.9 + Math.sin(a) * 3.0);
+      ctx.stroke();
+    }
+  }
+  const blade = state === "legendary" ? "#ffffff" : "#d8dde8";
+  if (state === "broken") {
+    shape(ctx, [[-0.16, -0.45], [-0.16, tip + 0.1], [-0.04, tip - 0.08], [0.06, tip + 0.06], [0.16, tip - 0.12], [0.16, -0.45]], blade);
+  } else {
+    shape(ctx, [[-0.16, -0.45], [-0.16, tip + 0.4], [0, tip], [0.16, tip + 0.4], [0.16, -0.45]], blade);
+    ctx.beginPath();
+    ctx.moveTo(0, -0.5);
+    ctx.lineTo(0, tip + 0.35);
+    ctx.lineWidth = 0.03;
+    ctx.strokeStyle = "#8a92a6";
+    ctx.stroke();
+  }
+  // the guard, the grip in the fist, the pommel
+  shape(ctx, [[-0.62, -0.5], [0.62, -0.5], [0.62, -0.32], [-0.62, -0.32]], state === "legendary" ? "#f0c840" : "#8a7044");
+  shape(ctx, [[-0.1, -0.32], [0.1, -0.32], [0.1, 0.5], [-0.1, 0.5]], "#4a2c1a");
+  ctx.beginPath();
+  ctx.arc(0, 0.6, 0.15, 0, TAU);
+  ctx.fillStyle = state === "legendary" ? "#c0263c" : "#8a7044";
+  ctx.fill();
+  ctx.stroke();
+};
+
+/** A longbow held upright by its grip, the string drawn straight. */
+const longbow = (ctx: Ctx2D) => {
+  ctx.beginPath();
+  ctx.moveTo(0.3, -2.6);
+  ctx.quadraticCurveTo(-0.7, 0, 0.3, 2.6);
+  ctx.lineWidth = 0.2;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.lineWidth = 0.12;
+  ctx.strokeStyle = "#8a5a2a";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0.3, -2.6);
+  ctx.lineTo(0.3, 2.6);
+  ctx.lineWidth = 0.025;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+};
+
+/** Twin daggers: one in the fist point up, its twin crossed behind it. */
+const daggers = (ctx: Ctx2D) => {
+  for (const a of [0.6, 0]) {
+    ctx.save();
+    ctx.rotate(a);
+    shape(ctx, [[-0.12, -0.35], [-0.1, -1.5], [0, -1.8], [0.1, -1.5], [0.12, -0.35]], "#e4e8f0");
+    shape(ctx, [[-0.36, -0.4], [0.36, -0.4], [0.36, -0.28], [-0.36, -0.28]], "#5a4a3a");
+    shape(ctx, [[-0.08, -0.28], [0.08, -0.28], [0.08, 0.35], [-0.08, 0.35]], "#2a1a14");
+    ctx.restore();
+  }
+};
+
+/** The guild's crystal ball on its stand, held up in the palm: `crystal`, or `crystal-cracked` split across. */
+const crystalOf = (cracked: boolean) => (ctx: Ctx2D, _prop: PropAt, time: number) => {
+  shape(ctx, [[-0.5, 0.1], [0.5, 0.1], [0.36, -0.25], [-0.36, -0.25]], "#7a5a34");
+  ctx.beginPath();
+  ctx.arc(0, -0.95, 0.75, 0, TAU);
+  const g = ctx.createRadialGradient(-0.25, -1.25, 0.05, 0, -0.95, 0.75);
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(0.5, cracked ? "#9ab0c8" : "#a8d8ff");
+  g.addColorStop(1, cracked ? "#4a5a70" : "#3a78c8");
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = 0.05;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  if (cracked) {
+    ctx.beginPath();
+    ctx.moveTo(-0.6, -1.3);
+    ctx.lineTo(-0.2, -1.0);
+    ctx.lineTo(-0.3, -0.75);
+    ctx.lineTo(0.15, -0.6);
+    ctx.lineTo(0.1, -0.35);
+    ctx.moveTo(-0.2, -1.0);
+    ctx.lineTo(0.3, -1.45);
+    ctx.lineWidth = 0.05;
+    ctx.stroke();
+  } else {
+    ctx.globalAlpha = 0.4 + Math.sin(time * 3) * 0.15;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0.1, -0.9, 0.25, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+};
+
+/** A leather coin pouch hanging from its drawstring. */
+const pouch = (ctx: Ctx2D) => {
+  ctx.beginPath();
+  ctx.moveTo(-0.15, 0.1);
+  ctx.quadraticCurveTo(-0.75, 0.6, -0.55, 1.1);
+  ctx.quadraticCurveTo(0, 1.4, 0.55, 1.1);
+  ctx.quadraticCurveTo(0.75, 0.6, 0.15, 0.1);
+  ctx.closePath();
+  ctx.fillStyle = "#9a6a3a";
+  ctx.fill();
+  ctx.lineWidth = 0.05;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-0.22, 0.25);
+  ctx.lineTo(0.22, 0.25);
+  ctx.lineWidth = 0.06;
+  ctx.strokeStyle = "#e0c070";
+  ctx.stroke();
+};
+
+/** Three copper coins on an open palm, large enough to count. */
+const coins = (ctx: Ctx2D) => {
+  for (const [x, y] of [
+    [-0.32, -0.15],
+    [0.3, -0.18],
+    [0, -0.42],
+  ] as const) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, 0.24, 0.17, 0, 0, TAU);
+    ctx.fillStyle = "#c87a3a";
+    ctx.fill();
+    ctx.lineWidth = 0.04;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x, y, 0.12, 0.08, 0, 0, TAU);
+    ctx.strokeStyle = "#8a4a1a";
+    ctx.stroke();
+  }
+};
+
+/** A gold crown held in the hand: `crown`, or `crown-cracked`, split down the front. */
+const crownOf = (cracked: boolean) => (ctx: Ctx2D) => {
+  shape(ctx, [[-0.7, 0], [-0.8, -0.8], [-0.4, -0.35], [0, -0.95], [0.4, -0.35], [0.8, -0.8], [0.7, 0]], "#e8c050", "#6a4a10");
+  ctx.beginPath();
+  ctx.arc(0, -0.2, 0.1, 0, TAU);
+  ctx.fillStyle = "#c0263c";
+  ctx.fill();
+  if (cracked) {
+    ctx.beginPath();
+    ctx.moveTo(0, -0.95);
+    ctx.lineTo(0.08, -0.6);
+    ctx.lineTo(-0.06, -0.35);
+    ctx.lineTo(0.05, 0);
+    ctx.lineWidth = 0.06;
+    ctx.strokeStyle = "#2a1a08";
+    ctx.stroke();
+  }
+};
+
+/** A wooden bucket hanging from its handle. */
+const bucket = (ctx: Ctx2D) => {
+  ctx.beginPath();
+  ctx.moveTo(-0.7, 0.7);
+  ctx.quadraticCurveTo(0, -0.4, 0.7, 0.7);
+  ctx.lineWidth = 0.06;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  shape(ctx, [[-0.75, 0.7], [0.75, 0.7], [0.6, 1.9], [-0.6, 1.9]], "#a87a4a");
+  for (const y of [0.95, 1.65]) {
+    ctx.beginPath();
+    ctx.moveTo(-0.72, y);
+    ctx.lineTo(0.72, y);
+    ctx.lineWidth = 0.07;
+    ctx.strokeStyle = "#4a4a54";
+    ctx.stroke();
+  }
+};
+
+/** A goblin's club: a crude knotted stick, thick at the far end. */
+const club = (ctx: Ctx2D) => {
+  shape(ctx, [[-0.12, 0.4], [-0.14, -0.6], [-0.38, -1.7], [-0.2, -2.1], [0.25, -2.05], [0.4, -1.6], [0.14, -0.6], [0.12, 0.4]], "#8a6a42");
+  for (const [x, y] of [
+    [-0.1, -1.6],
+    [0.15, -1.2],
+  ] as const) {
+    ctx.beginPath();
+    ctx.arc(x, y, 0.07, 0, TAU);
+    ctx.fillStyle = INK;
+    ctx.fill();
+  }
+};
+
 const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
+  club,
+  "sword-broken": swordOf("broken"),
+  sword: swordOf("whole"),
+  "sword-legendary": swordOf("legendary"),
+  longbow,
+  daggers,
+  crystal: crystalOf(false),
+  "crystal-cracked": crystalOf(true),
+  pouch,
+  coins,
+  crown: crownOf(false),
+  "crown-cracked": crownOf(true),
+  bucket,
   // drawn with the hand round it in drawProp
   phone: () => undefined,
   ring,

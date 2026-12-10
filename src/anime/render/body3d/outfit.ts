@@ -556,6 +556,9 @@ const school = (look: Look, b: Build, st: Section[], suit = false): Garments => 
 
 const plain = (look: Look, b: Build, st: Section[]): Garments => {
   const male = look.male;
+  // plate (`plate`) and `trousers` put anyone in trousers; `boots` draws the legs into knee boots
+  const trousered = male || look.extras.includes("plate") || look.extras.includes("trousers");
+  const boots = look.extras.includes("boots");
   const m = newMesh();
   const sy = b.shoulderY;
   const wy = b.waistY;
@@ -563,9 +566,9 @@ const plain = (look: Look, b: Build, st: Section[]): Garments => {
   const chestY = sy + 1.3;
   const body = (y: number) => sectionAt(st, y);
   const cut: SkirtCut = { top: wy - 0.1, hem: hy + 4.6, hemRx: 2.05, hemZf: 1.55, hemZb: 1.6, pleats: 7, depth: 0.16, soft: true };
-  const skirt = male ? null : buildSkirt(st, b, cut, clothPaint(look.clothShade, ID.skirt));
-  const below = male ? (y: number) => eased(body(y), 0.12) : skirtSection(st, b, cut);
-  const hem = male ? hy + 0.5 : hy + 0.1;
+  const skirt = trousered ? null : buildSkirt(st, b, cut, clothPaint(look.clothShade, ID.skirt));
+  const below = trousered ? (y: number) => eased(body(y), 0.12) : skirtSection(st, b, cut);
+  const hem = trousered ? hy + 0.5 : hy + 0.1;
   const topAt = (y: number): Section => {
     const own = eased(body(y), 0.07);
     if (y <= chestY) {
@@ -603,7 +606,7 @@ const plain = (look: Look, b: Build, st: Section[]): Garments => {
       .map((phi) => onSection(s, phi));
   });
   sheet(m, rib, clothPaint(shadeOf(look.cloth), ID.rib), true);
-  if (male) {
+  if (trousered) {
     const seat = heights(wy - 0.2, hy + 0.55, 0.12).map((y) => {
       const s = eased(body(y), 0.1);
       return spread(-Math.PI, Math.PI, 36)
@@ -629,11 +632,11 @@ const plain = (look: Look, b: Build, st: Section[]): Garments => {
     },
     leg: {
       skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
-      sock: null,
-      sockTop: 0,
-      trousers: male ? [clothPaint(look.clothShade, ID.trouserL), clothPaint(look.clothShade, ID.trouserR)] : null,
+      sock: boots ? [clothPaint("#4a3424", ID.sockL), clothPaint("#4a3424", ID.sockR)] : null,
+      sockTop: boots ? 0.85 : 0,
+      trousers: trousered ? [clothPaint(look.clothShade, ID.trouserL), clothPaint(look.clothShade, ID.trouserR)] : null,
       shoe: [clothPaint(SHOE, ID.shoeL), clothPaint(SHOE, ID.shoeR)],
-      hem: male ? { y: hem, shadow: shadeOf(look.clothShade) } : { y: cut.hem, shadow: look.skinShade },
+      hem: trousered ? { y: hem, shadow: shadeOf(look.clothShade) } : { y: cut.hem, shadow: look.skinShade },
     },
   };
 };

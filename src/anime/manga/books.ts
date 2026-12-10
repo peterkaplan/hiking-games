@@ -1,3 +1,4 @@
+import { FANTASY_SHEET } from "./fantasy-sheet";
 import { FIGURE_SHEET } from "./figure-sheet";
 import { HANDS_SHEET } from "./hands-sheet";
 import { LOOK_BOTH_WAYS } from "./oneshot/look-both-ways";
@@ -10,6 +11,7 @@ import { TRUCK_PAGES } from "./truck-pages";
 export const BOOKS: Record<string, string> = {
   "truck-test": TRUCK_PAGES,
   "figure-sheet": FIGURE_SHEET,
+  "fantasy-sheet": FANTASY_SHEET,
   "hands-sheet": HANDS_SHEET,
   "look-both-ways": LOOK_BOTH_WAYS,
   "look-both-ways-short": LOOK_BOTH_WAYS_SHORT,
