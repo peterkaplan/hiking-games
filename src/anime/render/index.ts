@@ -24,6 +24,10 @@ export const loadFonts = async () => {
  * the time, so frames can be rendered in any order, scrubbed, or re-rendered
  * and always come out identical.
  */
+// `STYLE=cel npm run lookdev` (also flip, storyboard, render) prints an episode in another finish without editing it
+declare const __STYLE_ENV__: string | undefined;
+const STYLE_ENV = typeof __STYLE_ENV__ === "string" ? __STYLE_ENV__ : "";
+
 export const drawFrame = (
   ctx: CanvasRenderingContext2D,
   episode: Episode,
@@ -31,7 +35,7 @@ export const drawFrame = (
   options: RenderOptions
 ) => {
   const { width, height } = ctx.canvas;
-  setStyle(options.style ?? episode.style);
+  setStyle(options.style ?? (STYLE_ENV || undefined) ?? episode.style);
   ctx.setTransform(width / W, 0, 0, height / H, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
