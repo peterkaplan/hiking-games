@@ -5,6 +5,7 @@ import {
   CircleGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
+  type Material,
   Matrix4,
   Mesh,
   Path,
@@ -15,15 +16,27 @@ import {
   SphereGeometry,
   TorusGeometry,
 } from "three";
-import { LAYER, type Lighting, type Paint, paint, picture } from "./toon";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { css, painting, pictureTexture, type Rgb, rgbOf, shadeOf, tone, vary } from "./textures";
+import { LAYER, type Lighting, type Paint, type PointLight, paint } from "./toon";
 
 /**
  * The throne room of "My Skill Is Only [Repair]?!" built in metres, the same
  * hall the 2D set draws (fantasy.ts, HALL): 13 m across, 24 m from the doors
  * to the back wall, pillars every 4 m down both sides 4.4 m out, a crimson
  * carpet up the middle to a dais of three steps and the throne. Built for a
- * lens that can stand anywhere: the far end has the great doors, the side
- * walls arched windows the sun comes in by, the roof a painted vault.
+ * lens that can stand anywhere: the near end has the great doors under the
+ * kingdom's arms, the side walls tall arched windows with tracery and a border
+ * of stained glass that the sun comes in by, the roof a coffered vault.
+ *
+ * Painted as an anime background is: every surface in its own material and
+ * colour from the library (ashlar walls over a panelled marble dado, polished
+ * flags with a rose border and inlays, white fluted marble with gilded
+ * capitals, a woven runner, royal blue banners and hanging with gold crests,
+ * folds and fringe, a carved gilt throne in tufted velvet under a canopy), and
+ * lit by design: the sun through the windows in warm pools carrying the
+ * tracery and the glass's colours, a cool lilac shade, daylight from every
+ * window falling off into the corners, darker up into the vault, candles.
  *
  * x runs across the hall (+x is the sunny side), y up, z from the doors (0)
  * to the back wall (24).
@@ -31,28 +44,56 @@ import { LAYER, type Lighting, type Paint, paint, picture } from "./toon";
 
 export const HALL = { half: 6.5, back: 24, wall: 9.5, pillarX: 4.4, pillars: [4, 8, 12, 16, 20], windows: [2, 6, 10, 14, 18, 22], dais: 0.84 };
 
+/** Toward the sun: the scene-light table's throne-room key (−0.62, 0.70, −0.35) in town.ts's frame, x flipped into this one. */
+const SUN: [number, number, number] = [0.62, 0.7, -0.35];
+
+const windowLight = (side: number, z: number): PointLight => ({
+  pos: [side * (HALL.half - 0.5), 5.4, z],
+  color: side > 0 ? [0.2, 0.18, 0.15] : [0.13, 0.14, 0.18],
+  radius: 6.5,
+});
+
 export const THRONE_LIGHT: Lighting = {
-  sun: [1.0, 0.52, -0.3],
-  sunColor: [1.12, 1.0, 0.84],
-  shade: [0.76, 0.8, 0.92],
-  sky: [0.95, 0.97, 1.04],
-  bounce: [1.06, 0.96, 0.86],
-  haze: [0.97, 0.93, 0.86],
-  hazeDensity: 0.012,
-  shafts: 0.04,
+  sun: SUN,
+  sunColor: [1.0, 0.95, 0.85],
+  shade: [0.78, 0.7, 0.86],
+  sky: [0.98, 1.0, 1.1],
+  bounce: [1.1, 0.92, 0.84],
+  haze: [0xea / 255, 0xdf / 255, 0xcf / 255],
+  hazeDensity: 1 / 80,
+  hazeDistance: 80,
+  shafts: 0.05,
+  shaftTop: 11,
   centre: [0, 6, 12],
   half: 17,
+  sunStrength: 0.62,
+  ambient: 0.95,
+  rise: { from: 3, to: 16, amount: 0.3 },
+  points: [
+    ...HALL.windows.map((z) => windowLight(1, z)),
+    ...HALL.windows.map((z) => windowLight(-1, z)),
+    { pos: [2.9, 2.62, 20.6], color: [0.75, 0.45, 0.2], radius: 3.4, glow: 0.22 },
+    { pos: [-2.9, 2.62, 20.6], color: [0.75, 0.45, 0.2], radius: 3.4, glow: 0.22 },
+    { pos: [0, 6.9, 6], color: [0.4, 0.26, 0.12], radius: 5, glow: 0.55 },
+    { pos: [0, 6.9, 14], color: [0.4, 0.26, 0.12], radius: 5, glow: 0.55 },
+  ],
 };
 
-const IVORY = "#efe3cb";
-const DADO = "#41597d";
-const MARBLE = "#f3ece2";
-const CRIMSON = "#b3243a";
-const GOLD = "#d6a64a";
-const VAULT = "#33476b";
+// the hall's palette: what each thing really is
+const STONE = "#e9ddc9";
+const MORTAR = "#f6efe2";
+const MARBLE = "#f2eee6";
+const VEIN = "#cdbfb8";
+const ROSE = "#b9897b";
+const GOLD = "#d4ad5a";
+const CRIMSON = "#b23f4b";
+const ROYAL = "#3d5a9e";
+const OAK = "#7a5236";
 
-const put = (scene: Scene, geo: BufferGeometry, p: Paint | ReturnType<typeof paint>, layer: number = LAYER.solid) => {
-  const m = new Mesh(geo, "uniforms" in p ? p : paint(p));
+type Put = Paint | Material;
+
+const put = (scene: Scene, geo: BufferGeometry, p: Put, layer: number = LAYER.solid) => {
+  const m = new Mesh(geo, "isMaterial" in p ? p : paint(p));
   m.layers.set(layer);
   m.matrixAutoUpdate = false;
   scene.add(m);
@@ -71,11 +112,819 @@ const archPath = <T extends Path>(path: T, cx: number, half: number, y0: number,
   return path;
 };
 
-const WINDOW = { half: 0.9, sill: 3.0, spring: 6.7 };
+/** A band round an arched opening: from the outer arch (half width `outer`) in to the inner (`inner`), standing on y0. */
+const archBand = (inner: number, outer: number, y0: number, spring: number) => {
+  const s = new Shape();
+  s.moveTo(-outer, y0);
+  s.lineTo(-inner, y0);
+  s.lineTo(-inner, spring);
+  s.absarc(0, spring, inner, Math.PI, 0, true);
+  s.lineTo(inner, y0);
+  s.lineTo(outer, y0);
+  s.lineTo(outer, spring);
+  s.absarc(0, spring, outer, 0, Math.PI, false);
+  s.lineTo(-outer, y0);
+  return s;
+};
+
+/** A shape's own coordinates as its texture's, across its bounds. */
+const fitUv = (geo: BufferGeometry) => {
+  geo.computeBoundingBox();
+  const b = geo.boundingBox;
+  const pos = geo.getAttribute("position");
+  if (!b) {
+    return geo;
+  }
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i += 1) {
+    uv[i * 2] = (pos.getX(i) - b.min.x) / (b.max.x - b.min.x);
+    uv[i * 2 + 1] = (pos.getY(i) - b.min.y) / (b.max.y - b.min.y);
+  }
+  geo.setAttribute("uv", new BufferAttribute(uv, 2));
+  return geo;
+};
+
+/** A cloth hung from its top edge, in folds that deepen toward its foot. Built in x (across) and y (down from 0), facing +z. */
+const clothGeo = (w: number, h: number, folds: number, depth: number, segX = 48, segY = 8) => {
+  const g = new PlaneGeometry(w, h, segX, segY);
+  g.translate(0, -h / 2, 0);
+  const pos = g.getAttribute("position");
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const deep = 0.45 + 0.55 * (-y / h);
+    const u = (x / w + 0.5) * folds * Math.PI * 2;
+    pos.setZ(i, (Math.sin(u) * 0.5 + Math.sin(u * 2.1 + 1.3) * 0.18) * depth * deep);
+  }
+  g.computeVertexNormals();
+  return g;
+};
+
+// ------------------------------------------------------------------ pictures
+
+const ink = (c: Rgb, a = 1) => css(c, a);
+
+/** A window's glass: clear quarries in lead, a border of coloured panes, the crown in a roundel at the head. */
+const windowPicture = (seed: number) =>
+  pictureTexture(
+    256,
+    680,
+    (c, r) => {
+      const W = 256;
+      const H = 680;
+      // the opening is 1.8 m by 4.8 m: 142 px a metre
+      const k = W / 1.8;
+      const sky: Rgb = [214, 232, 246];
+      const g = c.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, ink([236, 244, 250]));
+      g.addColorStop(1, ink(sky));
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      // quarries, each its own pale tint
+      const q = 0.26 * k;
+      for (let y = -1; y < H / (q / 2) + 1; y += 1) {
+        for (let x = -1; x < W / q + 1; x += 1) {
+          const cx = (x + (y % 2 === 0 ? 0 : 0.5)) * q;
+          const cy = (y * q) / 2;
+          c.fillStyle = ink(vary(sky, (r() - 0.5) * 0.08, (r() - 0.5) * 0.14), 0.7);
+          c.beginPath();
+          c.moveTo(cx, cy - q / 2);
+          c.lineTo(cx + q / 2, cy);
+          c.lineTo(cx, cy + q / 2);
+          c.lineTo(cx - q / 2, cy);
+          c.closePath();
+          c.fill();
+        }
+      }
+      const lead: Rgb = [92, 102, 122];
+      c.strokeStyle = ink(lead);
+      c.lineWidth = 2.2;
+      for (let i = -12; i < 12; i += 1) {
+        c.beginPath();
+        c.moveTo(i * q, 0);
+        c.lineTo(i * q + H, H);
+        c.moveTo(i * q + W, 0);
+        c.lineTo(i * q + W - H, H);
+        c.stroke();
+      }
+      // the border: coloured panes all round, 0.13 m wide
+      const b = 0.13 * k;
+      const colours: Rgb[] = [
+        [64, 104, 196],
+        [196, 58, 74],
+        [226, 180, 82],
+        [74, 150, 108],
+      ];
+      const pane = 0.3 * k;
+      let i = seed;
+      for (let y = H; y > -pane; y -= pane) {
+        for (const x of [0, W - b]) {
+          c.fillStyle = ink(colours[i % 4] ?? [64, 104, 196]);
+          c.fillRect(x, y - pane, b, pane);
+          i += 1;
+        }
+      }
+      // across the arch head the border follows the round
+      const spring = H - (6.9 - 3.0) * k;
+      c.save();
+      c.beginPath();
+      c.arc(W / 2, spring, W / 2, Math.PI, 0);
+      c.arc(W / 2, spring, W / 2 - b, 0, Math.PI, true);
+      c.closePath();
+      c.clip();
+      for (let a = 0; a < 10; a += 1) {
+        c.fillStyle = ink(colours[(a + seed) % 4] ?? [64, 104, 196]);
+        c.beginPath();
+        c.moveTo(W / 2, spring);
+        c.arc(W / 2, spring, W, Math.PI + (a * Math.PI) / 10, Math.PI + ((a + 1) * Math.PI) / 10);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+      c.strokeStyle = ink(lead);
+      c.lineWidth = 2.5;
+      c.strokeRect(b, -10, W - 2 * b, H + 20);
+      for (let y = H; y > 0; y -= pane) {
+        c.beginPath();
+        c.moveTo(0, y);
+        c.lineTo(b, y);
+        c.moveTo(W - b, y);
+        c.lineTo(W, y);
+        c.stroke();
+      }
+      // the roundel in the head: the crown on blue
+      const ry = spring;
+      c.fillStyle = ink([58, 92, 178]);
+      c.beginPath();
+      c.arc(W / 2, ry, 0.36 * k, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = ink([238, 196, 96]);
+      c.beginPath();
+      const s = 0.2 * k;
+      c.moveTo(W / 2 - s, ry + s * 0.6);
+      c.lineTo(W / 2 - s, ry - s * 0.4);
+      c.lineTo(W / 2 - s * 0.5, ry);
+      c.lineTo(W / 2, ry - s * 0.8);
+      c.lineTo(W / 2 + s * 0.5, ry);
+      c.lineTo(W / 2 + s, ry - s * 0.4);
+      c.lineTo(W / 2 + s, ry + s * 0.6);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = ink(lead);
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(W / 2, ry, 0.36 * k, 0, Math.PI * 2);
+      c.stroke();
+    },
+    `throne:window:${seed}`,
+    seed,
+  );
+
+/** The rose window: petals of blue, ruby and gold glass in lead round a golden heart. */
+const rosePicture = () =>
+  pictureTexture(
+    1024,
+    1024,
+    (c) => {
+      const R = 512;
+      c.translate(R, R);
+      const lead = ink([70, 74, 96]);
+      const rings: [number, Rgb][] = [
+        [1.0, [62, 98, 186]],
+        [0.8, [190, 58, 76]],
+        [0.55, [70, 130, 196]],
+        [0.3, [232, 186, 88]],
+      ];
+      for (const [f, col] of rings) {
+        c.fillStyle = ink(col);
+        c.beginPath();
+        c.arc(0, 0, R * f, 0, Math.PI * 2);
+        c.fill();
+      }
+      // petals
+      for (let i = 0; i < 12; i += 1) {
+        c.save();
+        c.rotate((i * Math.PI) / 6);
+        c.fillStyle = ink(i % 2 === 0 ? [238, 200, 110] : [120, 176, 120]);
+        c.beginPath();
+        c.ellipse(0, -R * 0.62, R * 0.09, R * 0.22, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = ink([238, 238, 240], 0.85);
+        c.beginPath();
+        c.arc(0, -R * 0.9, R * 0.06, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+      c.strokeStyle = lead;
+      c.lineWidth = 9;
+      for (const f of [1.0, 0.8, 0.55, 0.3, 0.12]) {
+        c.beginPath();
+        c.arc(0, 0, R * f - 4, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.lineWidth = 7;
+      for (let i = 0; i < 24; i += 1) {
+        const a = (i * Math.PI) / 12;
+        c.beginPath();
+        c.moveTo(Math.cos(a) * R * 0.12, Math.sin(a) * R * 0.12);
+        c.lineTo(Math.cos(a) * R, Math.sin(a) * R);
+        c.stroke();
+      }
+    },
+    "throne:rose",
+  );
+
+/** A banner: royal blue, a gold border, the crest, gold lozenges, a swallowtail foot with a gold fringe (cut out where clear). */
+const bannerPicture = (crest: "crown" | "lion") =>
+  pictureTexture(
+    256,
+    1400,
+    (c, r) => {
+      const W = 256;
+      const H = 1400;
+      const royal = rgbOf(ROYAL);
+      const gold = rgbOf(GOLD);
+      const foot = H - 150;
+      // the cloth, its swallowtail cut, painted in vertical strokes of the weave
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(W, 0);
+      c.lineTo(W, foot);
+      c.lineTo(W / 2, foot - 90);
+      c.lineTo(0, foot);
+      c.closePath();
+      c.save();
+      c.clip();
+      const g = c.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0, ink(tone(royal, 0.9)));
+      g.addColorStop(0.5, ink(tone(royal, 1.05)));
+      g.addColorStop(1, ink(tone(royal, 0.9)));
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      painting.wash(c, W, H, royal, r, 30, 90, 0.05);
+      for (let i = 0; i < 60; i += 1) {
+        const x = r() * W;
+        painting.stroke(c, x, r() * H * 0.3, x + (r() - 0.5) * 6, H * (0.4 + r() * 0.6), 2 + r() * 3, vary(royal, (r() - 0.5) * 0.12), 0.2);
+      }
+      // border: a gold band and a fine gold line inside it
+      c.strokeStyle = ink(gold);
+      c.lineWidth = 12;
+      c.beginPath();
+      c.moveTo(14, 0);
+      c.lineTo(14, foot - 6);
+      c.lineTo(W / 2, foot - 84);
+      c.lineTo(W - 14, foot - 6);
+      c.lineTo(W - 14, 0);
+      c.stroke();
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(32, 30);
+      c.lineTo(32, foot - 30);
+      c.lineTo(W / 2, foot - 100);
+      c.lineTo(W - 32, foot - 30);
+      c.lineTo(W - 32, 30);
+      c.closePath();
+      c.stroke();
+      // the crest
+      c.save();
+      c.translate(W / 2, 420);
+      c.fillStyle = ink(tone(gold, 1.05));
+      c.strokeStyle = ink(shadeOf(gold, 0.6));
+      c.lineWidth = 4;
+      if (crest === "crown") {
+        c.beginPath();
+        c.moveTo(-72, 50);
+        c.lineTo(-72, -36);
+        c.lineTo(-36, 6);
+        c.lineTo(0, -66);
+        c.lineTo(36, 6);
+        c.lineTo(72, -36);
+        c.lineTo(72, 50);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillRect(-78, 62, 156, 22);
+        c.strokeRect(-78, 62, 156, 22);
+        for (const x of [-72, 0, 72]) {
+          c.beginPath();
+          c.arc(x, x === 0 ? -76 : -46, 12, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+        }
+        c.fillStyle = ink([196, 58, 74]);
+        c.beginPath();
+        c.arc(0, 20, 12, 0, Math.PI * 2);
+        c.fill();
+      } else {
+        // a shield with a lion rampant in silhouette
+        c.beginPath();
+        c.moveTo(-80, -90);
+        c.lineTo(80, -90);
+        c.lineTo(80, 10);
+        c.quadraticCurveTo(80, 80, 0, 110);
+        c.quadraticCurveTo(-80, 80, -80, 10);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillStyle = ink([196, 58, 74]);
+        c.beginPath();
+        c.moveTo(-30, 70);
+        c.lineTo(-18, 10);
+        c.lineTo(-40, -20);
+        c.lineTo(-20, -60);
+        c.lineTo(10, -50);
+        c.lineTo(20, -70);
+        c.lineTo(34, -40);
+        c.lineTo(18, -10);
+        c.lineTo(40, 20);
+        c.lineTo(26, 70);
+        c.lineTo(8, 30);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+      // gold lozenges in a band toward the foot
+      c.fillStyle = ink(gold);
+      for (let i = 0; i < 4; i += 1) {
+        const x = 52 + i * 50;
+        c.beginPath();
+        c.moveTo(x - 18, 920);
+        c.lineTo(x, 896);
+        c.lineTo(x + 18, 920);
+        c.lineTo(x, 944);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+      // the fringe: gold strands hanging from the cut foot
+      for (let x = 2; x < W; x += 5) {
+        const top = x < W / 2 ? foot - (x / (W / 2)) * 90 : foot - ((W - x) / (W / 2)) * 90;
+        const len = 46 + r() * 10;
+        c.strokeStyle = ink(vary(gold, (r() - 0.5) * 0.2));
+        c.lineWidth = 3.2;
+        c.beginPath();
+        c.moveTo(x, top - 2);
+        c.lineTo(x + (r() - 0.5) * 3, top + len);
+        c.stroke();
+      }
+    },
+    `throne:banner:${crest}`,
+  );
+
+/** The great hanging behind the throne: royal blue tapestry, a broad gold border, the kingdom's crown over its shield, a field of fleurs, a fringe. */
+const hangingPicture = () =>
+  pictureTexture(
+    640,
+    840,
+    (c, r) => {
+      const W = 640;
+      const H = 840;
+      const royal = rgbOf("#34508f");
+      const gold = rgbOf(GOLD);
+      const foot = H - 46;
+      c.fillStyle = ink(royal);
+      c.fillRect(0, 0, W, foot);
+      painting.wash(c, W, foot, royal, r, 50, 120, 0.06);
+      // the woven field: fleurs in a half-drop
+      c.fillStyle = ink(gold, 0.85);
+      for (let y = 140; y < foot - 60; y += 64) {
+        for (let x = 90; x < W - 60; x += 72) {
+          const xx = x + ((y / 64) % 2 === 0 ? 0 : 36);
+          if (xx > W - 80) {
+            continue;
+          }
+          c.beginPath();
+          c.ellipse(xx, y, 5, 11, 0, 0, Math.PI * 2);
+          c.ellipse(xx - 8, y + 4, 4, 7, -0.8, 0, Math.PI * 2);
+          c.ellipse(xx + 8, y + 4, 4, 7, 0.8, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      // the arms in the middle: a shield, the crown over it
+      c.save();
+      c.translate(W / 2, 400);
+      c.fillStyle = ink(rgbOf("#b23f4b"));
+      c.strokeStyle = ink(gold);
+      c.lineWidth = 10;
+      c.beginPath();
+      c.moveTo(-120, -110);
+      c.lineTo(120, -110);
+      c.lineTo(120, 20);
+      c.quadraticCurveTo(120, 120, 0, 170);
+      c.quadraticCurveTo(-120, 120, -120, 20);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = ink(gold);
+      c.fillRect(-12, -100, 24, 250);
+      c.fillRect(-110, -20, 220, 24);
+      c.beginPath();
+      c.moveTo(-110, -150);
+      c.lineTo(-110, -230);
+      c.lineTo(-55, -185);
+      c.lineTo(0, -270);
+      c.lineTo(55, -185);
+      c.lineTo(110, -230);
+      c.lineTo(110, -150);
+      c.closePath();
+      c.fill();
+      c.fillRect(-118, -146, 236, 26);
+      c.restore();
+      // the border: gold band, a deep blue meander in it, a fine gold line inside
+      c.strokeStyle = ink(gold);
+      c.lineWidth = 36;
+      c.strokeRect(18, 18, W - 36, foot - 18);
+      c.strokeStyle = ink(shadeOf(royal, 0.7));
+      c.lineWidth = 4;
+      for (let x = 30; x < W - 30; x += 24) {
+        for (const y of [18, foot]) {
+          c.beginPath();
+          c.moveTo(x, y - 8);
+          c.lineTo(x + 12, y - 8);
+          c.lineTo(x + 12, y + 8);
+          c.lineTo(x + 24, y + 8);
+          c.stroke();
+        }
+      }
+      c.strokeStyle = ink(gold);
+      c.lineWidth = 4;
+      c.strokeRect(54, 54, W - 108, foot - 90);
+      // fringe
+      for (let x = 2; x < W; x += 5) {
+        c.strokeStyle = ink(vary(gold, (r() - 0.5) * 0.2));
+        c.lineWidth = 3.4;
+        c.beginPath();
+        c.moveTo(x, foot - 2);
+        c.lineTo(x + (r() - 0.5) * 3, foot + 40 + r() * 6);
+        c.stroke();
+      }
+    },
+    "throne:hanging",
+  );
+
+/** The kingdom's arms over the doors: a quartered shield, a crown, laurel. */
+const armsPicture = () =>
+  pictureTexture(
+    512,
+    600,
+    (c) => {
+      const gold = rgbOf(GOLD);
+      c.translate(256, 330);
+      // laurel
+      c.strokeStyle = ink([96, 140, 90]);
+      c.fillStyle = ink([110, 156, 100]);
+      c.lineWidth = 6;
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.arc(0, 30, 200, Math.PI * (s < 0 ? 0.62 : 0.38), Math.PI * (s < 0 ? 1.05 : -0.05), s > 0);
+        c.stroke();
+        for (let i = 0; i < 9; i += 1) {
+          const a = Math.PI * (s < 0 ? 0.65 + i * 0.045 : 0.35 - i * 0.045);
+          const x = Math.cos(a) * 200;
+          const y = 30 + Math.sin(a) * 200;
+          c.beginPath();
+          c.ellipse(x, y, 10, 24, a + (s < 0 ? 0.6 : -0.6), 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      // shield, quartered blue and crimson, a gold cross
+      c.save();
+      c.beginPath();
+      c.moveTo(-140, -120);
+      c.lineTo(140, -120);
+      c.lineTo(140, 20);
+      c.quadraticCurveTo(140, 130, 0, 200);
+      c.quadraticCurveTo(-140, 130, -140, 20);
+      c.closePath();
+      c.clip();
+      c.fillStyle = ink(rgbOf(ROYAL));
+      c.fillRect(-140, -120, 140, 160);
+      c.fillRect(0, 40, 140, 160);
+      c.fillStyle = ink(rgbOf(CRIMSON));
+      c.fillRect(0, -120, 140, 160);
+      c.fillRect(-140, 40, 140, 160);
+      c.fillStyle = ink(gold);
+      c.fillRect(-14, -120, 28, 320);
+      c.fillRect(-140, 26, 280, 28);
+      c.restore();
+      c.strokeStyle = ink(gold);
+      c.lineWidth = 14;
+      c.beginPath();
+      c.moveTo(-140, -120);
+      c.lineTo(140, -120);
+      c.lineTo(140, 20);
+      c.quadraticCurveTo(140, 130, 0, 200);
+      c.quadraticCurveTo(-140, 130, -140, 20);
+      c.closePath();
+      c.stroke();
+      // the crown
+      c.fillStyle = ink(tone(gold, 1.06));
+      c.strokeStyle = ink(shadeOf(gold, 0.6));
+      c.lineWidth = 4;
+      c.beginPath();
+      c.moveTo(-110, -150);
+      c.lineTo(-110, -230);
+      c.lineTo(-55, -185);
+      c.lineTo(0, -280);
+      c.lineTo(55, -185);
+      c.lineTo(110, -230);
+      c.lineTo(110, -150);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillRect(-118, -150, 236, 26);
+      c.strokeRect(-118, -150, 236, 26);
+      for (const [x, col] of [
+        [-60, [196, 58, 74]],
+        [0, [64, 104, 196]],
+        [60, [196, 58, 74]],
+      ] as [number, Rgb][]) {
+        c.fillStyle = ink(col);
+        c.beginPath();
+        c.arc(x, -137, 8, 0, Math.PI * 2);
+        c.fill();
+      }
+    },
+    "throne:arms",
+  );
+
+/** The dado: panels of rose marble in cream frames, a fine gold line round each. Tile: 1.6 m along, 1.3 m high. */
+const dadoPicture = () =>
+  pictureTexture(
+    512,
+    416,
+    (c, r) => {
+      const W = 512;
+      const H = 416;
+      const cream = rgbOf("#ece2d2");
+      const rose = rgbOf(ROSE);
+      c.fillStyle = ink(cream);
+      c.fillRect(0, 0, W, H);
+      painting.wash(c, W, H, cream, r, 14, 80, 0.04);
+      const x0 = 34;
+      const y0 = 60;
+      const pw = W - 68;
+      const ph = H - 110;
+      c.fillStyle = ink(rose);
+      c.fillRect(x0, y0, pw, ph);
+      c.save();
+      c.beginPath();
+      c.rect(x0, y0, pw, ph);
+      c.clip();
+      painting.wash(c, W, H, rose, r, 20, 70, 0.08);
+      for (let i = 0; i < 6; i += 1) {
+        c.save();
+        c.translate(x0, y0);
+        painting.vein(c, pw, ph, r, tone(rose, 1.25), 0.3, 1.2 + r() * 1.5, 16, 22);
+        c.restore();
+      }
+      c.restore();
+      // the moulding round the panel: a lit upper edge, a shaded lower one, a gold bead
+      c.strokeStyle = ink(shadeOf(cream, 0.8));
+      c.lineWidth = 6;
+      c.strokeRect(x0 - 6, y0 - 6, pw + 12, ph + 12);
+      c.strokeStyle = ink(tone(cream, 1.06));
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(x0 - 9, y0 + ph + 9);
+      c.lineTo(x0 - 9, y0 - 9);
+      c.lineTo(x0 + pw + 9, y0 - 9);
+      c.stroke();
+      c.strokeStyle = ink(rgbOf(GOLD));
+      c.lineWidth = 3;
+      c.strokeRect(x0 + 6, y0 + 6, pw - 12, ph - 12);
+      // a plinth at the foot, a little darker
+      c.fillStyle = ink(shadeOf(cream, 0.9));
+      c.fillRect(0, H - 26, W, 26);
+    },
+    "throne:dado",
+    1,
+    true,
+  );
+
+/** One coffer of the vault: a stepped cream frame round a soft blue panel, a gilt rosette in it. */
+const cofferPicture = () =>
+  pictureTexture(
+    256,
+    256,
+    (c, r) => {
+      const S = 256;
+      const cream = rgbOf("#efe6d6");
+      const blue = rgbOf("#9aaed4");
+      c.fillStyle = ink(cream);
+      c.fillRect(0, 0, S, S);
+      painting.wash(c, S, S, cream, r, 8, 60, 0.03);
+      // two steps down into the coffer: the upper and left faces lit, the lower and right in shade
+      const steps: [number, Rgb][] = [
+        [26, tone(cream, 0.93)],
+        [44, tone(cream, 0.86)],
+      ];
+      for (const [inset, col] of steps) {
+        c.fillStyle = ink(col);
+        c.fillRect(inset, inset, S - inset * 2, S - inset * 2);
+        c.fillStyle = ink(tone(cream, 1.03));
+        c.beginPath();
+        c.moveTo(inset, inset);
+        c.lineTo(S - inset, inset);
+        c.lineTo(S - inset - 10, inset + 10);
+        c.lineTo(inset + 10, inset + 10);
+        c.lineTo(inset + 10, S - inset - 10);
+        c.lineTo(inset, S - inset);
+        c.closePath();
+        c.fill();
+      }
+      c.fillStyle = ink(blue);
+      c.fillRect(62, 62, S - 124, S - 124);
+      painting.wash(c, S, S, blue, r, 6, 40, 0.05);
+      c.strokeStyle = ink(rgbOf(GOLD));
+      c.lineWidth = 3;
+      c.strokeRect(68, 68, S - 136, S - 136);
+      // the rosette
+      c.translate(S / 2, S / 2);
+      c.fillStyle = ink(rgbOf(GOLD));
+      for (let i = 0; i < 8; i += 1) {
+        c.rotate(Math.PI / 4);
+        c.beginPath();
+        c.ellipse(0, -18, 7, 16, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = ink(tone(rgbOf(GOLD), 1.15));
+      c.beginPath();
+      c.arc(0, 0, 9, 0, Math.PI * 2);
+      c.fill();
+    },
+    "throne:coffer",
+    1,
+    true,
+  );
+
+/** The great doors: two leaves of oak planks, iron straps and gold studs. Picture of the whole doorway, 3.4 by 6.1 m. */
+const doorPicture = () =>
+  pictureTexture(
+    512,
+    920,
+    (c, r) => {
+      const W = 512;
+      const H = 920;
+      const oak = rgbOf(OAK);
+      const planks = 8;
+      const pw = W / planks;
+      for (let i = 0; i < planks; i += 1) {
+        const col = vary(oak, (r() - 0.5) * 0.12, (r() - 0.5) * 0.08);
+        c.fillStyle = ink(col);
+        c.fillRect(i * pw, 0, pw, H);
+        for (let k = 0; k < 16; k += 1) {
+          const x = i * pw + r() * pw;
+          painting.stroke(c, x, r() * H, x + (r() - 0.5) * 8, r() * H, 1.5 + r() * 2, vary(col, (r() - 0.6) * 0.25), 0.4);
+        }
+        c.fillStyle = ink(shadeOf(col, 0.6));
+        c.fillRect(i * pw, 0, 2.5, H);
+      }
+      // the meeting of the leaves
+      c.fillStyle = ink(shadeOf(oak, 0.45));
+      c.fillRect(W / 2 - 3, 0, 6, H);
+      // iron straps with gold studs
+      const iron = rgbOf("#4c5466");
+      for (const y of [0.16, 0.5, 0.82]) {
+        const yy = H * y;
+        c.fillStyle = ink(iron);
+        c.fillRect(10, yy - 12, W / 2 - 24, 24);
+        c.fillRect(W / 2 + 14, yy - 12, W / 2 - 24, 24);
+        c.fillStyle = ink(tone(iron, 1.3));
+        c.fillRect(10, yy - 12, W / 2 - 24, 4);
+        c.fillRect(W / 2 + 14, yy - 12, W / 2 - 24, 4);
+        for (let x = 24; x < W - 10; x += 34) {
+          if (Math.abs(x - W / 2) < 18) {
+            continue;
+          }
+          c.fillStyle = ink(rgbOf(GOLD));
+          c.beginPath();
+          c.arc(x, yy, 6, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = ink([255, 240, 200], 0.8);
+          c.beginPath();
+          c.arc(x - 2, yy - 2, 2, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      // ring handles
+      c.strokeStyle = ink(rgbOf(GOLD));
+      c.lineWidth = 7;
+      for (const x of [W / 2 - 40, W / 2 + 40]) {
+        c.beginPath();
+        c.arc(x, H * 0.62, 22, 0, Math.PI * 2);
+        c.stroke();
+      }
+    },
+    "throne:doors",
+  );
+
+/** An inlay set in the floor: an eight-pointed star of rose and cream marble in a ring. Cut out round it. */
+const inlayPicture = () =>
+  pictureTexture(
+    512,
+    512,
+    (c, r) => {
+      const R = 256;
+      c.translate(R, R);
+      const rose = rgbOf(ROSE);
+      const cream = rgbOf("#f1e9dc");
+      const grey = rgbOf("#9c8e86");
+      c.fillStyle = ink(rose);
+      c.beginPath();
+      c.arc(0, 0, R - 2, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = ink(cream);
+      c.beginPath();
+      c.arc(0, 0, R - 26, 0, Math.PI * 2);
+      c.fill();
+      for (const [rad, col, rot] of [
+        [R - 40, rose, 0],
+        [R - 80, grey, Math.PI / 8],
+      ] as [number, Rgb, number][]) {
+        c.fillStyle = ink(col);
+        c.beginPath();
+        for (let i = 0; i < 16; i += 1) {
+          const a = rot + (i * Math.PI) / 8;
+          const rr = i % 2 === 0 ? rad : rad * 0.42;
+          c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        c.closePath();
+        c.fill();
+      }
+      c.fillStyle = ink(rgbOf(GOLD));
+      c.beginPath();
+      c.arc(0, 0, 26, 0, Math.PI * 2);
+      c.fill();
+      c.globalAlpha = 0.5;
+      for (let i = 0; i < 5; i += 1) {
+        painting.vein(c, R, R, r, tone(cream, 1.08), 0.3, 1.5, 10, 20);
+      }
+      c.globalAlpha = 1;
+    },
+    "throne:inlay",
+  );
+
+/** The canopy's valance: crimson velvet scallops with a gold fringe, cut out below. */
+const valancePicture = () =>
+  pictureTexture(
+    512,
+    128,
+    (c, r) => {
+      const crimson = rgbOf(CRIMSON);
+      const gold = rgbOf(GOLD);
+      c.fillStyle = ink(crimson);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(512, 0);
+      c.lineTo(512, 70);
+      for (let i = 8; i >= 0; i -= 1) {
+        c.quadraticCurveTo(i * 64 + 32, 104, i * 64, 70);
+      }
+      c.closePath();
+      c.fill();
+      c.fillStyle = ink(gold);
+      c.fillRect(0, 8, 512, 10);
+      for (let x = 0; x < 512; x += 4) {
+        const p = (x % 64) / 64;
+        const top = 70 + Math.sin(p * Math.PI) * 26;
+        c.strokeStyle = ink(vary(gold, (r() - 0.5) * 0.2));
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.moveTo(x, top - 3);
+        c.lineTo(x, top + 18 + r() * 4);
+        c.stroke();
+      }
+    },
+    "throne:valance",
+  );
+
+// ------------------------------------------------------------------ the hall
+
+const WINDOW = { half: 0.9, sill: 3.0, spring: 6.9 };
 const THICK = 0.8;
 
-/** A side wall with its windows cut through, extruded outward from the inside face at x = side * half. */
-const sideWall = (scene: Scene, side: number, ivory: ReturnType<typeof paint>, glass: ReturnType<typeof paint>) => {
+/** Many small pieces of one material as one mesh. */
+const merged = (scene: Scene, geos: BufferGeometry[], p: Put, layer: number = LAYER.solid) => {
+  const g = mergeGeometries(geos.map((x) => x.toNonIndexed()));
+  if (g) {
+    put(scene, g, p, layer);
+  }
+};
+
+/** Turn a piece built facing +z with x across into a wall's frame: its face toward the hall on side `side`, at z. */
+const ontoSideWall = (geo: BufferGeometry, side: number, x: number, z: number) =>
+  geo.applyMatrix4(new Matrix4().makeRotationY(side > 0 ? -Math.PI / 2 : Math.PI / 2)).translate(x, 0, z);
+
+const P = {
+  ashlar: { kind: "ashlar", albedo: STONE, albedo2: MORTAR } as Paint,
+  marble: { kind: "marble", albedo: MARBLE, albedo2: VEIN } as Paint,
+  gold: { kind: "gold", albedo: GOLD } as Paint,
+  plainGold: { kind: "gold", albedo: GOLD, scale: [0.3, 0.3] } as Paint,
+};
+
+/** A side wall with its windows cut through, extruded outward from the inside face at x = side * half, and everything on it. */
+const sideWall = (scene: Scene, side: number) => {
   const s = new Shape();
   s.moveTo(-0.4, 0);
   s.lineTo(HALL.back + 0.4, 0);
@@ -88,22 +937,56 @@ const sideWall = (scene: Scene, side: number, ivory: ReturnType<typeof paint>, g
   const geo = new ExtrudeGeometry(s, { depth: THICK, bevelEnabled: false, curveSegments: 16 });
   // shape (z, y), extrusion outward across x
   geo.applyMatrix4(new Matrix4().set(0, 0, side, side * HALL.half, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1));
-  put(scene, geo, ivory);
-  // the glass, set back in the wall
-  for (const z of HALL.windows) {
-    const pane = new ShapeGeometry(archPath(new Shape(), 0, WINDOW.half, WINDOW.sill, WINDOW.spring), 16);
-    pane.applyMatrix4(new Matrix4().set(0, 0, side, side * (HALL.half + THICK * 0.75), 0, 1, 0, 0, 1, 0, 0, z, 0, 0, 0, 1));
-    put(scene, pane, glass, LAYER.glass);
+  put(scene, geo, P.ashlar);
+  const x = side * HALL.half;
+  const frames: BufferGeometry[] = [];
+  const beads: BufferGeometry[] = [];
+  const tracery: BufferGeometry[] = [];
+  for (const [i, z] of HALL.windows.entries()) {
+    // the glass, set back in the wall
+    const pane = fitUv(new ShapeGeometry(archPath(new Shape(), 0, WINDOW.half, WINDOW.sill, WINDOW.spring), 16));
+    pane.applyMatrix4(new Matrix4().set(0, 0, side, side * (HALL.half + THICK * 0.72), 0, 1, 0, 0, 1, 0, 0, z, 0, 0, 0, 1));
+    put(scene, pane, { kind: "stained", albedo: "#e4eef6", picture: windowPicture(i % 3), glow: 1.0, line: 0.5 }, LAYER.glass);
+    // the moulded frame round the opening, proud of the wall, and a gold bead inside it
+    const frame = archBand(WINDOW.half, WINDOW.half + 0.2, WINDOW.sill - 0.05, WINDOW.spring);
+    frames.push(ontoSideWall(new ExtrudeGeometry(frame, { depth: 0.09, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 20 }), side, x - side * 0.08, z));
+    const bead = archBand(WINDOW.half - 0.02, WINDOW.half + 0.02, WINDOW.sill - 0.04, WINDOW.spring);
+    beads.push(ontoSideWall(new ExtrudeGeometry(bead, { depth: 0.14, bevelEnabled: false, curveSegments: 20 }), side, x - side * 0.1, z));
+    // tracery in the opening: a mullion, a transom, a ring in the head; they print on the floor with the light
+    const mid = side * (HALL.half + THICK * 0.6);
+    tracery.push(new BoxGeometry(0.12, WINDOW.spring - WINDOW.sill, 0.08).translate(mid, (WINDOW.sill + WINDOW.spring) / 2, z));
+    tracery.push(new BoxGeometry(0.12, 0.08, WINDOW.half * 2).translate(mid, 5.0, z));
+    tracery.push(new TorusGeometry(0.42, 0.04, 6, 28).rotateY(Math.PI / 2).translate(mid, WINDOW.spring + 0.05, z));
+    // the sill: a moulded marble shelf
+    put(scene, at(new BoxGeometry(0.34, 0.12, WINDOW.half * 2 + 0.5), x - side * 0.12, WINDOW.sill - 0.11, z), P.marble);
   }
-  // a moulded sill under each window, and the cornice the vault springs from
-  for (const z of HALL.windows) {
-    put(scene, at(new BoxGeometry(0.3, 0.14, WINDOW.half * 2 + 0.3), side * (HALL.half - 0.1), WINDOW.sill - 0.07, z), { kind: "marble", albedo: MARBLE });
+  merged(scene, frames, P.marble);
+  merged(scene, beads, P.plainGold);
+  merged(scene, tracery, { kind: "metal", albedo: "#8d93a3", line: 0.6 });
+  // pilasters between the windows, opposite the pillars
+  for (const z of HALL.pillars) {
+    put(scene, at(new BoxGeometry(0.16, 7.4, 0.72), x - side * 0.08, 1.35 + 3.7, z), { ...P.marble, flute: 0 });
+    put(scene, at(new BoxGeometry(0.22, 0.32, 0.84), x - side * 0.11, 8.9, z), P.gold);
+    put(scene, at(new BoxGeometry(0.22, 0.18, 0.84), x - side * 0.11, 1.42, z), P.marble);
   }
-  put(scene, at(new BoxGeometry(0.4, 0.34, HALL.back + 0.8), side * (HALL.half - 0.15), HALL.wall - 0.17, HALL.back / 2), { kind: "gold", albedo: GOLD });
+  // the dado: rose marble panels in cream frames, a gold rail along its top
+  const dado = new BoxGeometry(0.06, 1.3, HALL.back);
+  put(scene, at(dado, x - side * 0.03, 0.65, HALL.back / 2), { kind: "marble", albedo: "#ece2d2", texture: dadoPicture(), map: "world", scale: [1.6, 1.3], line: 0.7 });
+  put(scene, at(new BoxGeometry(0.11, 0.07, HALL.back), x - side * 0.06, 1.33, HALL.back / 2), P.gold);
+  // a string course under the sills
+  put(scene, at(new BoxGeometry(0.12, 0.16, HALL.back), x - side * 0.06, 2.72, HALL.back / 2), P.marble);
+  // the cornice the vault springs from: a marble moulding, a gold band, a row of dentils under it
+  put(scene, at(new BoxGeometry(0.42, 0.3, HALL.back + 0.8), x - side * 0.21, HALL.wall - 0.15, HALL.back / 2), P.marble);
+  put(scene, at(new BoxGeometry(0.5, 0.1, HALL.back + 0.8), x - side * 0.25, HALL.wall - 0.34, HALL.back / 2), P.gold);
+  const dentils: BufferGeometry[] = [];
+  for (let z = 0.1; z < HALL.back; z += 0.2) {
+    dentils.push(new BoxGeometry(0.14, 0.12, 0.1).translate(x - side * 0.07, HALL.wall - 0.46, z));
+  }
+  merged(scene, dentils, P.marble);
 };
 
 /** An end wall: the rectangle and the half round of the vault over it, with an opening cut through. */
-const endWall = (scene: Scene, z: number, out: number, hole: Path | null, door: boolean, ivory: ReturnType<typeof paint>) => {
+const endWall = (scene: Scene, z: number, out: number, hole: Path | null, door: boolean) => {
   const s = new Shape();
   const h = HALL.half + 0.4;
   if (door) {
@@ -125,251 +1008,266 @@ const endWall = (scene: Scene, z: number, out: number, hole: Path | null, door: 
   }
   const geo = new ExtrudeGeometry(s, { depth: THICK, bevelEnabled: false, curveSegments: 40 });
   geo.applyMatrix4(new Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, out, z, 0, 0, 0, 1));
-  put(scene, geo, ivory);
+  put(scene, geo, P.ashlar);
+  // dado and rail along it (in two runs either side of a door)
+  const face = z - out * 0.03;
+  const runs: [number, number][] = door
+    ? [
+        [-HALL.half, -2.05],
+        [2.05, HALL.half],
+      ]
+    : [[-HALL.half, HALL.half]];
+  for (const [x0, x1] of runs) {
+    put(scene, at(new BoxGeometry(x1 - x0, 1.3, 0.06), (x0 + x1) / 2, 0.65, face), { kind: "marble", albedo: "#ece2d2", texture: dadoPicture(), map: "world", scale: [1.6, 1.3], line: 0.7 });
+    put(scene, at(new BoxGeometry(x1 - x0, 0.07, 0.11), (x0 + x1) / 2, 1.33, z - out * 0.06), P.gold);
+  }
+  // pilasters at the corners and either side of the middle
+  for (const px of [-5.9, -2.9, 2.9, 5.9]) {
+    put(scene, at(new BoxGeometry(0.72, 7.4, 0.16), px, 1.35 + 3.7, z - out * 0.08), P.marble);
+    put(scene, at(new BoxGeometry(0.84, 0.32, 0.22), px, 8.9, z - out * 0.11), P.gold);
+  }
+  put(scene, at(new BoxGeometry(HALL.half * 2, 0.3, 0.42), 0, HALL.wall - 0.15, z - out * 0.21), P.marble);
+  put(scene, at(new BoxGeometry(HALL.half * 2, 0.1, 0.5), 0, HALL.wall - 0.34, z - out * 0.25), P.gold);
 };
 
-/** A banner: a long cloth with a swallowtail foot, the crest painted on it. */
-const bannerPicture = (crest: "crown" | "lion") =>
-  picture(200, 1100, (c) => {
-    const g = c.createLinearGradient(0, 0, 200, 0);
-    g.addColorStop(0, "#8e1a2e");
-    g.addColorStop(0.5, "#b8273f");
-    g.addColorStop(1, "#8e1a2e");
-    c.fillStyle = g;
-    c.fillRect(0, 0, 200, 1100);
-    c.strokeStyle = GOLD;
-    c.lineWidth = 10;
-    c.strokeRect(14, 14, 172, 1072);
-    c.lineWidth = 3;
-    c.strokeRect(28, 28, 144, 1044);
-    c.fillStyle = "#e2b65a";
-    c.save();
-    c.translate(100, 360);
-    if (crest === "crown") {
-      c.beginPath();
-      c.moveTo(-60, 40);
-      c.lineTo(-60, -30);
-      c.lineTo(-30, 5);
-      c.lineTo(0, -55);
-      c.lineTo(30, 5);
-      c.lineTo(60, -30);
-      c.lineTo(60, 40);
-      c.closePath();
-      c.fill();
-      c.fillRect(-64, 50, 128, 18);
-    } else {
-      c.beginPath();
-      c.moveTo(0, -80);
-      c.lineTo(62, -50);
-      c.lineTo(52, 40);
-      c.lineTo(0, 90);
-      c.lineTo(-52, 40);
-      c.lineTo(-62, -50);
-      c.closePath();
-      c.fill();
-      c.fillStyle = "#8e1a2e";
-      c.fillRect(-8, -50, 16, 110);
-      c.fillRect(-40, -10, 80, 16);
-    }
-    c.restore();
-    // a band of gold lozenges toward the foot
-    c.fillStyle = "#e2b65a";
-    for (let i = 0; i < 4; i += 1) {
-      c.beginPath();
-      c.moveTo(40 + i * 40, 760);
-      c.lineTo(60 + i * 40, 740);
-      c.lineTo(80 + i * 40, 760);
-      c.lineTo(60 + i * 40, 780);
-      c.closePath();
-      c.fill();
-    }
-  });
-
-/** The great hanging behind the throne: royal blue, a gold border and the crown. */
-const hangingPicture = () =>
-  picture(512, 640, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, 640);
-    g.addColorStop(0, "#22345e");
-    g.addColorStop(1, "#2d4378");
-    c.fillStyle = g;
-    c.fillRect(0, 0, 512, 640);
-    c.strokeStyle = "#e2b65a";
-    c.lineWidth = 18;
-    c.strokeRect(20, 20, 472, 600);
-    c.lineWidth = 4;
-    c.strokeRect(44, 44, 424, 552);
-    c.fillStyle = "#e7bc5e";
-    c.beginPath();
-    c.moveTo(140, 330);
-    c.lineTo(140, 200);
-    c.lineTo(198, 262);
-    c.lineTo(256, 150);
-    c.lineTo(314, 262);
-    c.lineTo(372, 200);
-    c.lineTo(372, 330);
-    c.closePath();
-    c.fill();
-    c.fillRect(132, 342, 248, 30);
-    for (const x of [140, 256, 372]) {
-      c.beginPath();
-      c.arc(x, x === 256 ? 140 : 192, 14, 0, Math.PI * 2);
-      c.fill();
-    }
-    // fleurs scattered over the field
-    for (let i = 0; i < 18; i += 1) {
-      const x = 80 + (i % 6) * 70;
-      const y = 440 + Math.floor(i / 6) * 50;
-      c.beginPath();
-      c.arc(x, y, 6, 0, Math.PI * 2);
-      c.fill();
-    }
-  });
-
-/** A shape's own coordinates as its texture's, across its bounds. */
-const fitUv = (geo: BufferGeometry) => {
-  geo.computeBoundingBox();
-  const b = geo.boundingBox;
-  const pos = geo.getAttribute("position");
-  if (!b) {
-    return geo;
-  }
-  const uv = new Float32Array(pos.count * 2);
-  for (let i = 0; i < pos.count; i += 1) {
-    uv[i * 2] = (pos.getX(i) - b.min.x) / (b.max.x - b.min.x);
-    uv[i * 2 + 1] = (pos.getY(i) - b.min.y) / (b.max.y - b.min.y);
-  }
-  geo.setAttribute("uv", new BufferAttribute(uv, 2));
-  return geo;
+/** A fluted column of white marble on a moulded base under a gilt capital and its abacus. */
+const pillar = (scene: Scene, x: number, z: number, parts: Record<string, BufferGeometry[]>) => {
+  parts.base?.push(new BoxGeometry(1.15, 0.42, 1.15).translate(x, 0.21, z));
+  parts.base?.push(new CylinderGeometry(0.56, 0.58, 0.12, 32).translate(x, 0.48, z));
+  parts.base?.push(new TorusGeometry(0.5, 0.07, 8, 32).rotateX(Math.PI / 2).translate(x, 0.6, z));
+  parts.base?.push(new CylinderGeometry(0.46, 0.48, 0.1, 32).translate(x, 0.7, z));
+  parts.shaft?.push(new CylinderGeometry(0.42, 0.45, 7.95, 40, 1, true).translate(x, 0.75 + 3.975, z));
+  parts.gilt?.push(new TorusGeometry(0.44, 0.045, 8, 32).rotateX(Math.PI / 2).translate(x, 8.72, z));
+  parts.gilt?.push(new CylinderGeometry(0.64, 0.44, 0.48, 32).translate(x, 9.0, z));
+  parts.gilt?.push(new TorusGeometry(0.62, 0.06, 8, 32).rotateX(Math.PI / 2).translate(x, 9.22, z));
+  parts.base?.push(new BoxGeometry(1.36, 0.22, 1.36).translate(x, 9.36, z));
 };
 
+/** The throne: a carved gilt frame with a tall pointed back, tufted crimson velvet, lion finials, the crown on its crest. */
 const throne = (scene: Scene) => {
   const y = HALL.dais;
   const z = 23.25;
-  const gold = paint({ kind: "gold", albedo: GOLD });
-  const velvet = paint({ kind: "plain", albedo: CRIMSON });
+  const gilt: Paint = { kind: "gold", albedo: GOLD, scale: [0.35, 0.35] };
+  const velvet: Paint = { kind: "velvet", albedo: CRIMSON, scale: [0.5, 0.5] };
   const back = new Shape();
-  back.moveTo(-0.78, 0);
-  back.lineTo(0.78, 0);
-  back.lineTo(0.78, 1.9);
-  back.lineTo(0.42, 2.3);
-  back.lineTo(0, 2.75);
-  back.lineTo(-0.42, 2.3);
-  back.lineTo(-0.78, 1.9);
-  back.lineTo(-0.78, 0);
-  put(scene, at(new ExtrudeGeometry(back, { depth: 0.22, bevelEnabled: false }), 0, y, z + 0.2), gold);
+  back.moveTo(-0.8, 0);
+  back.lineTo(0.8, 0);
+  back.lineTo(0.8, 1.95);
+  back.quadraticCurveTo(0.8, 2.3, 0.45, 2.42);
+  back.quadraticCurveTo(0.12, 2.5, 0, 2.85);
+  back.quadraticCurveTo(-0.12, 2.5, -0.45, 2.42);
+  back.quadraticCurveTo(-0.8, 2.3, -0.8, 1.95);
+  back.lineTo(-0.8, 0);
+  put(scene, at(new ExtrudeGeometry(back, { depth: 0.18, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2, curveSegments: 16 }), 0, y, z + 0.2), gilt);
   const panel = new Shape();
-  panel.moveTo(-0.55, 0.75);
-  panel.lineTo(0.55, 0.75);
-  panel.lineTo(0.55, 1.85);
-  panel.lineTo(0, 2.4);
-  panel.lineTo(-0.55, 1.85);
-  panel.lineTo(-0.55, 0.75);
-  put(scene, at(new ExtrudeGeometry(panel, { depth: 0.05, bevelEnabled: false }), 0, y, z + 0.16), velvet);
-  put(scene, at(new BoxGeometry(1.4, 0.55, 0.95), 0, y + 0.275, z - 0.28), gold);
-  put(scene, at(new BoxGeometry(1.2, 0.14, 0.85), 0, y + 0.62, z - 0.3), velvet);
+  panel.moveTo(-0.58, 0.72);
+  panel.lineTo(0.58, 0.72);
+  panel.lineTo(0.58, 1.9);
+  panel.quadraticCurveTo(0.58, 2.2, 0.3, 2.26);
+  panel.quadraticCurveTo(0.08, 2.3, 0, 2.5);
+  panel.quadraticCurveTo(-0.08, 2.3, -0.3, 2.26);
+  panel.quadraticCurveTo(-0.58, 2.2, -0.58, 1.9);
+  panel.lineTo(-0.58, 0.72);
+  put(scene, at(new ExtrudeGeometry(panel, { depth: 0.06, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 12 }), 0, y, z + 0.12), velvet);
+  // the seat: a gilt box, a velvet cushion, gilt arms ending in finials
+  put(scene, at(new BoxGeometry(1.5, 0.52, 0.95), 0, y + 0.26, z - 0.28), gilt);
+  put(scene, at(new BoxGeometry(1.3, 0.16, 0.86), 0, y + 0.6, z - 0.3), velvet);
   for (const s of [-1, 1]) {
-    put(scene, at(new BoxGeometry(0.17, 0.5, 0.95), s * 0.74, y + 0.8, z - 0.28), gold);
-    put(scene, at(new SphereGeometry(0.11, 16, 10), s * 0.74, y + 1.12, z - 0.72), gold);
+    put(scene, at(new BoxGeometry(0.16, 0.42, 0.92), s * 0.78, y + 0.84, z - 0.28), gilt);
+    put(scene, at(new BoxGeometry(0.22, 0.06, 1.0), s * 0.78, y + 1.06, z - 0.3), gilt);
+    put(scene, at(new SphereGeometry(0.11, 16, 10), s * 0.78, y + 1.16, z - 0.78), gilt);
+    put(scene, at(new SphereGeometry(0.1, 16, 10), s * 0.72, y + 2.05, z + 0.3), gilt);
+    // feet
+    put(scene, at(new SphereGeometry(0.09, 12, 8), s * 0.68, y + 0.07, z - 0.7), gilt);
   }
-  put(scene, at(new SphereGeometry(0.12, 16, 10), 0, y + 2.86, z + 0.31), gold);
+  // the crown on the crest
+  const crown = new Shape();
+  crown.moveTo(-0.2, 0);
+  crown.lineTo(0.2, 0);
+  crown.lineTo(0.2, 0.18);
+  crown.lineTo(0.1, 0.1);
+  crown.lineTo(0, 0.24);
+  crown.lineTo(-0.1, 0.1);
+  crown.lineTo(-0.2, 0.18);
+  crown.closePath();
+  put(scene, at(new ExtrudeGeometry(crown, { depth: 0.06, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }), 0, y + 2.86, z + 0.26), gilt);
+  put(scene, at(new SphereGeometry(0.05, 10, 8), 0, y + 3.14, z + 0.29), { kind: "plain", albedo: "#c23a4a", gloss: 30, spec: 0.5 });
 };
 
-/** Two tall candle stands either side of the dais, their flames the warmest light in the room. */
-const candles = (scene: Scene) => {
-  const gold = paint({ kind: "gold", albedo: GOLD });
-  const flame = paint({ kind: "plain", albedo: "#ffd98a", glow: 1.4 });
-  for (const s of [-1, 1]) {
-    const x = s * 2.9;
-    const z = 20.6;
-    put(scene, at(new CylinderGeometry(0.32, 0.4, 0.14, 20), x, 0.07, z), gold);
-    put(scene, at(new CylinderGeometry(0.05, 0.07, 2.0, 12), x, 1.1, z), gold);
-    put(scene, at(new CylinderGeometry(0.34, 0.12, 0.22, 20), x, 2.2, z), gold);
-    put(scene, at(new SphereGeometry(0.13, 12, 10).scale(1, 1.8, 1), x, 2.5, z), flame, LAYER.glass);
+/** A tall gilt candle stand: foot, knopped stem, a dish of three candles, flames. */
+const candleStand = (scene: Scene, x: number, z: number) => {
+  const geos: BufferGeometry[] = [
+    new CylinderGeometry(0.3, 0.38, 0.12, 24).translate(x, 0.06, z),
+    new CylinderGeometry(0.12, 0.26, 0.2, 24).translate(x, 0.22, z),
+    new CylinderGeometry(0.045, 0.06, 2.0, 12).translate(x, 1.3, z),
+    new SphereGeometry(0.1, 14, 10).translate(x, 0.9, z),
+    new SphereGeometry(0.08, 14, 10).translate(x, 1.6, z),
+    new CylinderGeometry(0.36, 0.1, 0.16, 24).translate(x, 2.34, z),
+  ];
+  merged(scene, geos, P.gold);
+  for (const [dx, dz] of [
+    [0, 0],
+    [0.22, 0],
+    [-0.22, 0],
+  ]) {
+    put(scene, at(new CylinderGeometry(0.035, 0.035, 0.2, 10), x + (dx ?? 0), 2.52, z + (dz ?? 0)), { kind: "plain", albedo: "#f4efe4" });
+    put(scene, at(new SphereGeometry(0.035, 10, 8).scale(1, 2, 1), x + (dx ?? 0), 2.68, z + (dz ?? 0)), { kind: "flame", albedo: "#ffcf7a", glow: 1.3 }, LAYER.glass);
+  }
+};
+
+/** A gilt chandelier hung on a chain from the vault: a ring of candles. */
+const chandelier = (scene: Scene, z: number) => {
+  const y = 6.9;
+  const geos: BufferGeometry[] = [
+    new TorusGeometry(0.85, 0.05, 8, 40).rotateX(Math.PI / 2).translate(0, y, z),
+    new TorusGeometry(0.5, 0.035, 8, 32).rotateX(Math.PI / 2).translate(0, y + 0.35, z),
+    new CylinderGeometry(0.03, 0.03, HALL.wall + HALL.half - y - 0.2, 6).translate(0, (y + HALL.wall + HALL.half - 0.2) / 2, z),
+    new SphereGeometry(0.14, 12, 10).translate(0, y - 0.1, z),
+  ];
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4;
+    geos.push(new CylinderGeometry(0.05, 0.03, 0.06, 10).translate(Math.cos(a) * 0.85, y + 0.05, z + Math.sin(a) * 0.85));
+  }
+  merged(scene, geos, P.gold);
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4;
+    const cx = Math.cos(a) * 0.85;
+    const cz = z + Math.sin(a) * 0.85;
+    put(scene, at(new CylinderGeometry(0.025, 0.025, 0.16, 8), cx, y + 0.16, cz), { kind: "plain", albedo: "#f4efe4" });
+    put(scene, at(new SphereGeometry(0.03, 8, 6).scale(1, 2, 1), cx, y + 0.3, cz), { kind: "flame", albedo: "#ffcf7a", glow: 1.3 }, LAYER.glass);
   }
 };
 
 /** Build the hall. */
 export const throneRoom = (): Scene => {
   const scene = new Scene();
-  const ivory = paint({ kind: "wall", albedo: IVORY, albedo2: DADO });
-  const marble = paint({ kind: "marble", albedo: MARBLE });
-  const fluted = paint({ kind: "marble", albedo: MARBLE, albedo2: "#010000" });
-  const gold = paint({ kind: "gold", albedo: GOLD });
-  const carpet = paint({ kind: "carpet", albedo: CRIMSON, albedo2: "#e0b04e" });
-  const glass = paint({ kind: "glass", albedo: "#dbe8f4", glow: 1.15 });
 
-  // the floor, flags of two marbles on the diagonal
-  const floor = new PlaneGeometry(HALL.half * 2 + 1, HALL.back + 1).rotateX(-Math.PI / 2);
-  put(scene, at(floor, 0, 0, HALL.back / 2), { kind: "floor", albedo: "#efe4d2", albedo2: "#d9c6a8" });
-  // the carpet up the middle
-  put(scene, at(new BoxGeometry(2.3, 0.02, 19.4), 0, 0.01, 10.3), carpet);
-
-  // walls, end walls, the vault and its ribs
-  for (const side of [-1, 1]) {
-    sideWall(scene, side, ivory, glass);
+  // THE FLOOR: polished flags laid on the diagonal down the nave, a rose marble border, straight flags in the aisles, inlays between the pillars
+  const nave: Paint = { kind: "floor", albedo: "#e6dccb", albedo2: "#cbb9a4", reflect: 0.3 };
+  const aisle: Paint = { kind: "stone", albedo: "#e8dfd0", albedo2: "#d6c8b6", scale: [2.4, 2.4], reflect: 0.25 };
+  const rose: Paint = { kind: "marble", albedo: ROSE, albedo2: "#d9b5a8", scale: [1.2, 1.2], reflect: 0.3, gloss: 40, spec: 0.2 };
+  const flat = (w: number, d: number, x: number, z: number, p: Paint) => put(scene, at(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), x, 0, z), p, LAYER.mirror);
+  flat(7.1, HALL.back, 0, HALL.back / 2, nave);
+  for (const s of [-1, 1]) {
+    flat(0.4, HALL.back, s * 3.75, HALL.back / 2, rose);
+    flat(2.55, HALL.back, s * 5.225, HALL.back / 2, aisle);
   }
-  const rose = new Path();
-  rose.absarc(0, 10.2, 1.7, 0, Math.PI * 2, false);
-  endWall(scene, HALL.back, 1, rose, false, ivory);
-  put(scene, at(new CircleGeometry(1.7, 48), 0, 10.2, HALL.back + THICK * 0.7), { kind: "rose", albedo: "#ffffff", glow: 1.1 }, LAYER.glass);
-  endWall(scene, 0, -1, null, true, ivory);
+  flat(7.1, 0.4, 0, 19.6, rose);
+  flat(7.1, 0.4, 0, 0.4, rose);
+  for (const z of [2, 6, 10, 14, 18]) {
+    for (const s of [-1, 1]) {
+      put(scene, at(new CircleGeometry(0.62, 40).rotateX(-Math.PI / 2), s * 2.45, 0.004, z), { kind: "picture", albedo: "#ffffff", picture: inlayPicture(), reflect: 0.3, gloss: 40, spec: 0.2, line: 0.4 }, LAYER.mirror);
+    }
+  }
+  // THE CARPET up the middle: a woven runner, lying in a few soft ripples, its ends fringed
+  const runLen = 19.2;
+  const run = new PlaneGeometry(2.3, runLen, 4, 160).rotateX(-Math.PI / 2);
+  const rp = run.getAttribute("position");
+  for (let i = 0; i < rp.count; i += 1) {
+    const zz = rp.getZ(i);
+    const ripple = Math.max(0, Math.sin(zz * 0.9 + 1.2)) ** 6 * 0.035 + Math.max(0, Math.sin(zz * 0.37 - 0.4)) ** 8 * 0.03;
+    const edge = Math.abs(rp.getX(i)) > 1.14 ? -0.01 : 0;
+    rp.setY(i, 0.018 + ripple + edge);
+  }
+  run.computeVertexNormals();
+  const carpet: Paint = { kind: "carpet", albedo: CRIMSON, albedo2: GOLD, scale: [1, runLen / 4.6] };
+  put(scene, at(run, 0, 0, 0.8 + runLen / 2), carpet, LAYER.mirror);
+
+  // WALLS, end walls, the vault and its ribs
+  for (const side of [-1, 1]) {
+    sideWall(scene, side);
+  }
+  const roseHole = new Path();
+  roseHole.absarc(0, 10.4, 1.7, 0, Math.PI * 2, false);
+  endWall(scene, HALL.back, 1, roseHole, false);
+  put(scene, fitUv(at(new CircleGeometry(1.7, 48), 0, 10.4, HALL.back + THICK * 0.7)), { kind: "stained", albedo: "#ffffff", picture: rosePicture(), glow: 0.95, line: 0.5 }, LAYER.glass);
+  put(scene, at(new TorusGeometry(1.78, 0.12, 10, 64), 0, 10.4, HALL.back - 0.04), P.gold);
+  put(scene, at(new TorusGeometry(2.0, 0.14, 10, 64), 0, 10.4, HALL.back - 0.02), P.marble);
+  endWall(scene, 0, -1, null, true);
+  // the great doors, set back in the opening, and their gilt frame; the kingdom's arms over them
   const doorShape = archPath(new Shape(), 0, 1.7, 0, 4.4);
-  put(scene, at(new ExtrudeGeometry(doorShape, { depth: 0.16, bevelEnabled: false, curveSegments: 20 }), 0, 0, -0.45), { kind: "wood", albedo: "#6e4329" });
-  // the doorway's gold frame
-  const frame = archPath(new Shape(), 0, 2.0, 0, 4.4);
-  frame.holes.push(archPath(new Path(), 0, 1.7, -0.01, 4.4));
-  put(scene, at(new ExtrudeGeometry(frame, { depth: 0.12, bevelEnabled: false, curveSegments: 20 }), 0, 0, 0.0), gold);
+  put(scene, fitUv(at(new ShapeGeometry(doorShape, 24), 0, 0, -0.42)), { kind: "picture", albedo: OAK, picture: doorPicture(), gloss: 16, spec: 0.08 });
+  const frame = archBand(1.7, 2.05, 0, 4.4);
+  put(scene, at(new ExtrudeGeometry(frame, { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 24 }), 0, 0, 0.0), P.gold);
+  put(scene, fitUv(at(new PlaneGeometry(2.6, 3.05), 0, 7.6, 0.06)), { kind: "picture", albedo: GOLD, picture: armsPicture(), alphaTest: true, line: 0.7 });
 
   const vault = new CylinderGeometry(HALL.half, HALL.half, HALL.back + 0.8, 64, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2);
-  put(scene, at(vault, 0, HALL.wall, HALL.back / 2), { kind: "vault", albedo: VAULT });
-  for (const z of HALL.pillars) {
-    put(scene, at(new TorusGeometry(HALL.half - 0.08, 0.17, 8, 48, Math.PI), 0, HALL.wall, z), gold);
+  put(scene, at(vault, 0, HALL.wall, HALL.back / 2), { kind: "vault", albedo: "#e9e1d2", picture: cofferPicture(), scale: [16, 20], line: 0.5 });
+  const ribs: BufferGeometry[] = [];
+  for (const z of [0.4, ...HALL.pillars, HALL.back - 0.4]) {
+    ribs.push(new TorusGeometry(HALL.half - 0.1, 0.16, 8, 64, Math.PI).translate(0, HALL.wall, z));
   }
+  merged(scene, ribs, P.gold);
 
-  // the pillars, an architrave along each row, a banner on each pillar's face toward the carpet
+  // THE PILLARS, the architrave along each row, a banner on each pillar's face toward the carpet
+  const parts: Record<string, BufferGeometry[]> = { base: [], shaft: [], gilt: [] };
+  for (const z of HALL.pillars) {
+    for (const side of [-1, 1]) {
+      pillar(scene, side * HALL.pillarX, z, parts);
+    }
+  }
+  merged(scene, parts.base ?? [], P.marble);
+  for (const g of parts.shaft ?? []) {
+    put(scene, g, { ...P.marble, flute: 18 });
+  }
+  merged(scene, parts.gilt ?? [], P.gold);
+  for (const side of [-1, 1]) {
+    put(scene, at(new BoxGeometry(0.95, 0.5, HALL.back + 0.8), side * HALL.pillarX, 9.72, HALL.back / 2), P.marble);
+    put(scene, at(new BoxGeometry(1.0, 0.1, HALL.back + 0.8), side * HALL.pillarX, 9.42, HALL.back / 2), P.gold);
+  }
+  const rods: BufferGeometry[] = [];
   for (const z of HALL.pillars) {
     for (const side of [-1, 1]) {
       const x = side * HALL.pillarX;
-      put(scene, at(new BoxGeometry(1.15, 0.42, 1.15), x, 0.21, z), marble);
-      put(scene, at(new CylinderGeometry(0.5, 0.5, 0.16, 32), x, 0.5, z), marble);
-      put(scene, at(new CylinderGeometry(0.42, 0.44, 8.1, 32), x, 0.58 + 4.05, z), fluted);
-      put(scene, at(new CylinderGeometry(0.62, 0.43, 0.42, 32), x, 8.9, z), gold);
-      put(scene, at(new BoxGeometry(1.3, 0.28, 1.3), x, 9.25, z), marble);
-      const cloth = new Shape();
-      cloth.moveTo(-0.42, 0);
-      cloth.lineTo(0, 0.5);
-      cloth.lineTo(0.42, 0);
-      cloth.lineTo(0.42, 4.6);
-      cloth.lineTo(-0.42, 4.6);
-      cloth.lineTo(-0.42, 0);
-      const banner = fitUv(new ShapeGeometry(cloth)).rotateY(side < 0 ? Math.PI / 2 : -Math.PI / 2);
-      put(scene, at(banner, x - side * 0.46, 3.1, z), { kind: "picture", albedo: CRIMSON, picture: bannerPicture(z % 8 === 0 ? "crown" : "lion") });
-      // the rod it hangs from
-      put(scene, at(new CylinderGeometry(0.035, 0.035, 1.0, 8).rotateX(Math.PI / 2), x - side * 0.48, 7.72, z), gold);
+      const banner = fitUv(clothGeo(0.84, 4.7, 3, 0.05, 24, 4));
+      banner.rotateY(side < 0 ? Math.PI / 2 : -Math.PI / 2);
+      put(scene, at(banner, x - side * 0.5, 7.68, z), { kind: "picture", albedo: ROYAL, picture: bannerPicture(z % 8 === 0 ? "crown" : "lion"), alphaTest: true, sheen: 0.2, line: 0.8 });
+      rods.push(new CylinderGeometry(0.035, 0.035, 1.05, 8).rotateX(Math.PI / 2).translate(x - side * 0.5, 7.72, z));
+      for (const e of [-0.52, 0.52]) {
+        rods.push(new SphereGeometry(0.05, 8, 6).translate(x - side * 0.5, 7.72, z + e));
+      }
     }
   }
-  for (const side of [-1, 1]) {
-    put(scene, at(new BoxGeometry(0.95, 0.5, HALL.back + 0.8), side * HALL.pillarX, 9.64, HALL.back / 2), marble);
-  }
+  merged(scene, rods, P.gold);
 
-  // the dais: three steps, the carpet running up them
+  // THE DAIS: three steps of marble, the carpet running up them, a gold nosing on each
   const steps: [number, number, number][] = [
     [7.2, 0, 20],
     [5.6, 0.28, 20.7],
     [4.0, 0.56, 21.4],
   ];
+  const stair = { ...carpet, scale: [1, 0.8] as [number, number] };
   for (const [w, y, z] of steps) {
     const d = HALL.back - z;
-    put(scene, at(new BoxGeometry(w, 0.28, d), 0, y + 0.14, z + d / 2), marble);
-    put(scene, at(new BoxGeometry(2.3, 0.02, d), 0, y + 0.29, z + d / 2), carpet);
-    put(scene, at(new BoxGeometry(2.3, 0.28, 0.02), 0, y + 0.14, z - 0.01), carpet);
-    put(scene, at(new BoxGeometry(w + 0.02, 0.04, 0.04), 0, y + 0.27, z - 0.02), gold);
+    put(scene, at(new BoxGeometry(w, 0.28, d), 0, y + 0.14, z + d / 2), P.marble);
+    put(scene, at(new BoxGeometry(2.3, 0.02, d), 0, y + 0.29, z + d / 2), stair);
+    put(scene, at(new BoxGeometry(2.3, 0.28, 0.02), 0, y + 0.14, z - 0.01), stair);
+    put(scene, at(new BoxGeometry(w + 0.02, 0.04, 0.05), 0, y + 0.27, z - 0.02), P.gold);
   }
-  // the great hanging behind the throne
-  put(scene, at(new PlaneGeometry(3.6, 4.6), 0, 4.3, HALL.back - 0.03), { kind: "picture", albedo: "#22345e", picture: hangingPicture() });
-  put(scene, at(new CylinderGeometry(0.05, 0.05, 4.1, 10).rotateZ(Math.PI / 2), 0, 6.62, HALL.back - 0.08), gold);
+  // THE GREAT HANGING behind the throne, in folds, on its gilt rod; the canopy over it
+  const hang = fitUv(clothGeo(3.6, 4.9, 5, 0.06, 40, 6)).rotateY(Math.PI);
+  put(scene, at(hang, 0, 6.82, HALL.back - 0.12), { kind: "picture", albedo: ROYAL, picture: hangingPicture(), alphaTest: true, sheen: 0.2, line: 0.8 });
+  put(scene, at(new CylinderGeometry(0.05, 0.05, 4.1, 10).rotateZ(Math.PI / 2), 0, 6.86, HALL.back - 0.14), P.gold);
+  for (const e of [-2.08, 2.08]) {
+    put(scene, at(new SphereGeometry(0.09, 10, 8), e, 6.86, HALL.back - 0.14), P.gold);
+  }
+  // canopy: a velvet tester projecting from the wall, a gilt cornice, a scalloped valance
+  put(scene, at(new BoxGeometry(4.2, 0.12, 1.4), 0, 7.6, HALL.back - 0.7), { kind: "velvet", albedo: CRIMSON, scale: [0.8, 0.8] });
+  put(scene, at(new BoxGeometry(4.3, 0.16, 0.08), 0, 7.72, HALL.back - 1.42), P.gold);
+  for (const s of [-1, 1]) {
+    put(scene, at(new BoxGeometry(0.08, 0.16, 1.45), s * 2.15, 7.72, HALL.back - 0.72), P.gold);
+  }
+  const valance = fitUv(new PlaneGeometry(4.3, 0.62)).rotateY(Math.PI);
+  put(scene, at(valance, 0, 7.32, HALL.back - 1.43), { kind: "picture", albedo: CRIMSON, picture: valancePicture(), alphaTest: true, sheen: 0.4, line: 0.6 });
+  for (const s of [-1, 1]) {
+    const side = fitUv(new PlaneGeometry(1.42, 0.62)).rotateY(Math.PI / 2);
+    put(scene, at(side, s * 2.16, 7.32, HALL.back - 0.72), { kind: "picture", albedo: CRIMSON, picture: valancePicture(), alphaTest: true, sheen: 0.4, line: 0.6 });
+  }
   throne(scene);
-  candles(scene);
+  candleStand(scene, 2.9, 20.6);
+  candleStand(scene, -2.9, 20.6);
+  chandelier(scene, 6);
+  chandelier(scene, 14);
   scene.traverse((o) => {
     o.updateMatrix();
     o.updateMatrixWorld();
@@ -382,3 +1280,4 @@ export const standIn = (scene: Scene, x: number, y: number, z: number, height: n
   const geo = new CylinderGeometry(0.2, 0.17, height, 12).translate(x, y + height / 2, z);
   return put(scene, geo, { kind: "plain", albedo: "#000000" }, LAYER.caster);
 };
+

@@ -1,9 +1,9 @@
-import { HALL } from "./throne";
 import type { Setup } from "./shot";
+import { HALL } from "./throne";
 
 /**
- * The four set-ups of the spike, all in the throne room, each taking its
- * acting, lines and timing from one of the episode's shots:
+ * The set-ups of the throne room, each taking its acting, lines and timing
+ * from one of the episode's shots:
  *
  *   eye-ms-kaito   shot 28 as the episode has it (an eye-level MS of Kaito,
  *                  turned 0.6 to screen right), but now a true reverse angle:
@@ -14,6 +14,12 @@ import type { Setup } from "./shot";
  *                  on the floor, the carpet and the sun on the flags round him.
  *   ots-two-shot   shot 27, "Your turn, old man.": over Takeru's shoulder (his back
  *                  in the foreground, out of focus) onto Kaito.
+ *   wide-hall      shot 30, the court's gasp: the establishing shot, from just
+ *                  inside the doors down the whole hall to the throne.
+ *
+ * The set is no longer smeared whole (`setBlur` 0): it is defocused by each
+ * pixel's distance from the figure in focus (DEFOCUS: blur in frame pixels of
+ * what is very far behind; a medium shot's hall ends up 2–3 px soft).
  */
 
 const KAITO: [number, number, number] = [1.8, 0, 13.0];
@@ -53,7 +59,7 @@ export const SETUPS: Setup[] = [
       frameAt: [416, 710],
     },
     cast: [{ id: "kai", at: KAITO, face: kaitoToKing }],
-    setBlur: 1.6,
+    setBlur: 0,
   },
   {
     name: "low-king",
@@ -66,7 +72,7 @@ export const SETUPS: Setup[] = [
       frameAt: [560, 980],
     },
     cast: [{ id: "kng", at: KING, face: Math.PI }],
-    setBlur: 0.8,
+    setBlur: 0,
   },
   {
     name: "high-kaito",
@@ -79,7 +85,7 @@ export const SETUPS: Setup[] = [
       frameAt: [540, 1080],
     },
     cast: [{ id: "kai", at: KAITO, face: kaitoToKing }],
-    setBlur: 0.6,
+    setBlur: 0,
   },
   {
     name: "ots-two-shot",
@@ -96,6 +102,42 @@ export const SETUPS: Setup[] = [
       { id: "kai", at: KAITO, face: kaitoToTak },
       { id: "tak", at: TAK, face: takToKaito, fg: true, blur: 9 },
     ],
-    setBlur: 2.2,
+    setBlur: 0,
+  },
+  {
+    name: "wide-hall",
+    shot: 30,
+    at: 0.1,
+    lens: {
+      from: [0.6, 1.75, 1.3],
+      to: [0, 2.6, 20],
+      fov: 58,
+      frameAt: [540, 1020],
+    },
+    cast: [
+      { id: "kng", at: KING, face: Math.PI },
+      { id: "nob", at: [-1.9, 0, 15.6], face: 2.2 },
+      { id: "lady", at: [2.0, 0, 16.3], face: -2.3 },
+    ],
+    setBlur: 0,
   },
 ];
+
+/** How soft the far hall is in each set-up: frame pixels of blur at a great distance behind the focus. */
+export const DEFOCUS: Record<string, number> = {
+  "eye-ms-kaito": 4,
+  "low-king": 2.5,
+  "high-kaito": 2,
+  "ots-two-shot": 5,
+  "wide-hall": 0,
+};
+
+/** The distance from the lens to the figure in focus (the first not seen past in the foreground), metres. */
+export const focusOf = (s: Setup) => {
+  const m = s.cast.find((c) => !c.fg) ?? s.cast[0];
+  if (!m) {
+    return 5;
+  }
+  const [x, y, z] = s.lens.from;
+  return Math.hypot(m.at[0] - x, m.at[1] + 1.0 - y, m.at[2] - z);
+};

@@ -3,8 +3,10 @@ import {
   BufferGeometry,
   Camera,
   CanvasTexture,
+  DataTexture,
   DepthTexture,
   DoubleSide,
+  FloatType,
   GLSL3,
   HalfFloatType,
   LinearFilter,
@@ -12,63 +14,154 @@ import {
   Mesh,
   NearestFilter,
   OrthographicCamera,
-  type PerspectiveCamera,
+  PerspectiveCamera,
   RawShaderMaterial,
+  RGBAFormat,
   type Scene,
   type Texture,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
+import { type Kind, KINDS, SHADER } from "./materials";
+import { PAINTED, texture, timed } from "./textures";
 
 /**
- * A set built in three dimensions and printed as an anime background is
- * painted, not as a lit model (spike B, `spike/3d-sets-toon`).
+ * THE SET PAINTER: every 3D set is printed through here as a painted TV-anime
+ * background (spike B's renderer, made the house library).
  *
- *   1. shadow: the sun's depth, seen along the sun from outside the hall, so
- *      light comes in only where the walls have windows.
- *   2. paint: every surface in two tones, lit or in shade, cut where it turns
- *      from the sun or the sun is blocked; the cut wavers like a brush edge.
- *      The shade is a cool tone, not black. Each surface carries its own
- *      painted pattern (tiles, carpet border, stone courses, marble, gold),
- *      broken by brush noise in world space. Alongside: the normal as the lens
- *      sees it, the piece's number and the distance from the lens.
- *   3. air: a quarter-size pass marching each pixel's line of sight through
- *      the sun's depth: the shafts of light through the windows, with the
- *      pillars' shadows cut out of them.
- *   4. finish: a thin line where depth, normal or piece change (coloured, not
- *      black, and fading with distance, as a background painter draws it),
- *      the haze of the room's air, the shafts added, and the paper's grain.
+ * PUBLIC API (stable; add to it, do not rename)
+ *   paint(p: Paint): Material        a painted surface of a library kind (materials.ts):
+ *                                    { kind, albedo, albedo2?, picture?, glow?, ...overrides }
+ *   picture(w, h, draw): Texture     a picture painted with the 2D context (crests, signs)
+ *   LAYER                            solid (painted, casts), glass (painted, lets light through,
+ *                                    tinting it), caster (casts only: figures' stand-ins),
+ *                                    mirror (painted, casts nothing, not seen in reflections:
+ *                                    the reflecting floor and what lies flat on it)
+ *   Lighting                         the set's light rig (sun or night key, shade, sky and
+ *                                    bounce, haze, shafts, points: lamps, candles, windows as
+ *                                    soft fills; rise: darker up into a vault)
+ *   renderShadow(scene, light)       the key's depth and the glass's colour seen from the key;
+ *                                    again only when the set or a stand-in moves
+ *   renderSet(scene, cam, light, out, scale?, seed?, opts?)
+ *                                    paint the set through `cam` into the 2D canvas `out`;
+ *                                    opts.focus/opts.blur defocus by distance
+ *   prepareSet(scene, cam, light)    upload textures and compile shaders ahead (first-frame cost)
+ *   setLens(opts)                    the defocus used when renderSet is given no opts
+ *   debugView(n)                     1 shafts, 2 depth, 3 occlusion, 4 reflection, 5 line
+ *
+ * Coordinates: three.js world, right-handed, y up, metres. A town.ts set is
+ * left-handed (x to the right of a lens looking down +z), so a direction or
+ * place from town.ts or from the scene-light table (light.ts) is (−x, y, z) here.
+ *
+ * THE PASSES
+ *   1. key (renderShadow): the sun's depth, and the colour of any glass the sun
+ *      passes on its way in (leaded panes, stained glass): the light that falls
+ *      through a window carries its tracery and its colours.
+ *   2. paint: each surface in its painted texture and local colour, per-block
+ *      and broad drift in value and warmth, lit by designed light: the key
+ *      through the shadow map and the glass, a painted (soft) terminator, a cool
+ *      shade lit by sky and warm bounce, soft fills (windows, candles), darker up
+ *      into the vault and low on the walls, a painted highlight on gold, polish
+ *      and metal, velvet's rim. Alongside: view normal, piece, distance.
+ *   3. mirror (quarter size): the room reflected in the floor, for the polish.
+ *   4. air (quarter size): the shafts, marched through the key's depth and the
+ *      glass's colour; and occlusion in corners and under ledges.
+ *   5. finish: the background's own line (a darker, cooler shade of each
+ *      surface's own colour, thin, only on silhouettes and major creases, fading
+ *      with distance; never black), occlusion, the floor's reflection, the haze
+ *      of the room's air, the shafts, the glow round lamps and flames, a soft
+ *      shoulder so nothing clips flat. No grain.
+ *   6. lens (quarter size, only when defocused): blur by distance from the
+ *      focus, then laid over the sharp picture by each pixel's own blur.
+ * Every buffer is a fixed size per frame size and fully cleared, so a repeat
+ * render matches byte for byte.
  */
 
-export type Kind = "plain" | "floor" | "carpet" | "wall" | "marble" | "gold" | "glass" | "picture" | "wood" | "vault" | "rose";
+export type { Kind } from "./materials";
 
-const KIND: Record<Kind, number> = { plain: 0, floor: 1, carpet: 2, wall: 3, marble: 4, gold: 5, glass: 6, picture: 7, wood: 8, vault: 9, rose: 10 };
+export type Paint = {
+  kind: Kind;
+  /** the local colour */
+  albedo: string;
+  /** a second colour (mortar, veins, border...) */
+  albedo2?: string;
+  /** a picture on the mesh's own uv (banners, crests, stained glass, a runner) */
+  picture?: Texture;
+  glow?: number;
+  /** lay this texture instead of the kind's painted one */
+  texture?: Texture;
+  /** metres a tile covers (world), or tiles per uv unit (uv) */
+  scale?: [number, number];
+  map?: "world" | "uv" | "none";
+  /** turn a world-laid texture on its face (a floor laid on the diagonal), radians */
+  rot?: number;
+  /** flutes round a column (its uv.x runs round it) */
+  flute?: number;
+  gloss?: number;
+  spec?: number;
+  sheen?: number;
+  drift?: number;
+  reflect?: number;
+  line?: number;
+  ao?: number;
+  grime?: number;
+  /** cut out where the picture is transparent */
+  alphaTest?: boolean;
+  /** which painting of the kind (each seed is painted once) */
+  seed?: number;
+};
 
-export type Paint = { kind: Kind; albedo: string; albedo2?: string; picture?: Texture; glow?: number };
+/** A lamp, a candle, a window's daylight: a soft light without shadow, and a glow round it when `glow` > 0. */
+export type PointLight = { pos: [number, number, number]; color: [number, number, number]; radius: number; glow?: number };
 
 /** The light of a set: where the sun is, its colour, the shade's colour, the air. */
 export type Lighting = {
-  /** toward the sun, world space */
+  /** toward the sun (or moon), world space */
   sun: [number, number, number];
   sunColor: [number, number, number];
   /** the shade's tone multiplies the albedo: what a background painter's shadow colour is */
   shade: [number, number, number];
-  /** sky light from above and bounce from below, added in the shade */
+  /** sky light from above and bounce from below, tinting the shade */
   sky: [number, number, number];
   bounce: [number, number, number];
   haze: [number, number, number];
-  /** haze per metre */
+  /** haze per metre (spike B); `hazeDistance` takes over when given */
   hazeDensity: number;
   /** shafts: brightness of the lit air */
   shafts: number;
   /** the box the sun's depth covers: centre and half size */
   centre: [number, number, number];
   half: number;
+  /** haze = 1 − exp(−d / hazeDistance), metres (80 m in a hall, 35 m outside by day, 12 m in night rain) */
+  hazeDistance?: number;
+  /** how strong the key and the shade are (default 0.6 and 1) */
+  sunStrength?: number;
+  ambient?: number;
+  /** soft lights: windows, lamps, candles (at most 16) */
+  points?: PointLight[];
+  /** darker up into the roof: from y0 to y1 the shade falls by `amount` */
+  rise?: { from: number; to: number; amount: number };
+  /** how much the polished floor reflects overall (default 1: as each material says) */
+  reflect?: number;
+  /** air density low and high (shafts thin toward the roof) */
+  shaftTop?: number;
+};
+
+export type SetOpts = {
+  /** metres from the lens to what is in focus */
+  focus?: number;
+  /** blur, frame pixels at 1080 wide, of what is very far behind the focus */
+  blur?: number;
 };
 
 const SHADOW_SIZE = 2048;
+const TRANS_SIZE = 1024;
+const MAXP = 16;
+const MAXG = 8;
+const MAX_IDS = 1024;
 
 const hex = (h: string): Vector3 => {
   const n = Number.parseInt(h.replace("#", ""), 16);
@@ -95,12 +188,15 @@ float vnoise(vec2 p) {
 float fbm(vec2 p) {
   float s = 0.0;
   float a = 0.5;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 3; i++) {
     s += a * vnoise(p);
     p = p * 2.03 + vec2(17.1, 9.2);
     a *= 0.5;
   }
-  return s;
+  return s / 0.875;
+}
+float luma(vec3 c) {
+  return dot(c, vec3(0.2126, 0.7152, 0.0722));
 }
 `;
 
@@ -139,19 +235,34 @@ in vec3 vV;
 in vec4 vS;
 uniform mat4 viewMatrix;
 uniform vec3 cameraPos;
+uniform int uKind;
 uniform vec3 uAlbedo;
 uniform vec3 uAlbedo2;
-uniform int uKind;
-uniform float uId;
+uniform sampler2D tTex;
+uniform int uMap;
+uniform vec2 uScale;
+uniform float uRot;
+uniform vec3 uBlock;
+uniform vec4 uResp;
+uniform float uGrime;
+uniform float uFlute;
 uniform float uGlow;
-uniform sampler2D tPicture;
+uniform float uId;
+uniform int uPass;
 uniform sampler2D tShadow;
+uniform sampler2D tTrans;
 uniform vec3 uSun;
 uniform vec3 uSunColor;
 uniform vec3 uShade;
 uniform vec3 uSky;
 uniform vec3 uBounce;
+uniform float uSunK;
+uniform float uAmbK;
 uniform float uTexel;
+uniform vec4 uRise;
+uniform vec4 uPointPos[${MAXP}];
+uniform vec4 uPointCol[${MAXP}];
+uniform int uPoints;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
@@ -160,103 +271,34 @@ float sunAt(vec4 s, vec3 n) {
   if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) {
     return 1.0;
   }
-  float bias = 0.0015 + 0.002 * (1.0 - abs(dot(n, uSun)));
+  float bias = 0.0012 + 0.002 * (1.0 - abs(dot(n, uSun)));
   // the edge of a cast shadow wavers a little, as a brush edge does
-  vec2 j = (vec2(vnoise(vW.xz * 3.0 + vW.y), vnoise(vW.zy * 3.0 + 7.0)) - 0.5) * uTexel * 3.0;
+  vec2 j = (vec2(vnoise(vW.xz * 2.5 + vW.y), vnoise(vW.zy * 2.5 + 7.0)) - 0.5) * uTexel * 2.5;
   float lit = 0.0;
-  lit += p.z - bias > texture(tShadow, p.xy + j + vec2(-0.5, -0.5) * uTexel).r ? 0.0 : 0.25;
-  lit += p.z - bias > texture(tShadow, p.xy + j + vec2(0.5, -0.5) * uTexel).r ? 0.0 : 0.25;
-  lit += p.z - bias > texture(tShadow, p.xy + j + vec2(-0.5, 0.5) * uTexel).r ? 0.0 : 0.25;
-  lit += p.z - bias > texture(tShadow, p.xy + j + vec2(0.5, 0.5) * uTexel).r ? 0.0 : 0.25;
-  return lit;
+  for (int x = -1; x <= 1; x++) {
+    for (int y = -1; y <= 1; y++) {
+      vec2 o = vec2(float(x), float(y)) * uTexel * 1.25;
+      lit += p.z - bias > texture(tShadow, p.xy + j + o).r ? 0.0 : 1.0;
+    }
+  }
+  return lit / 9.0;
 }
-/** The surface's own 2D coordinates: across a wall, across a floor. */
+/** The colour the key has after passing glass on its way in (white where it passed none). */
+vec3 glassAt(vec4 s) {
+  vec3 p = s.xyz / s.w * 0.5 + 0.5;
+  if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) {
+    return vec3(1.0);
+  }
+  vec4 t = texture(tTrans, p.xy);
+  return p.z - 0.003 > t.a ? t.rgb : vec3(1.0);
+}
+/** The surface's own 2D coordinates, metres: across a wall (along it, up it), across a floor. */
 vec2 faceCoords(vec3 n) {
   vec3 a = abs(n);
   if (a.y > a.x && a.y > a.z) {
-    return vW.xz;
+    return vec2(vW.x, -vW.z);
   }
-  return a.x > a.z ? vW.zy : vW.xy;
-}
-vec3 patternOf(vec3 n, out float sheen) {
-  sheen = 0.0;
-  vec3 c = uAlbedo;
-  if (uKind == ${KIND.floor}) {
-    // marble flags laid on the diagonal, two tones, a fine grout line
-    vec2 q = vec2(vW.x + vW.z, vW.x - vW.z) * (0.7071 / 1.2);
-    vec2 cell = floor(q);
-    vec2 f = fract(q);
-    float odd = mod(cell.x + cell.y, 2.0);
-    c = mix(uAlbedo, uAlbedo2, odd);
-    float grout = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-    c = mix(c * 0.78, c, smoothstep(0.006, 0.02, grout));
-    sheen = 1.0;
-  } else if (uKind == ${KIND.carpet}) {
-    // crimson runner: a gold band in from each edge, a darker field pattern
-    float x = abs(vW.x);
-    float edge = 1.15 - x;
-    c = uAlbedo;
-    float motif = step(0.55, vnoise(vec2(vW.x * 6.0, vW.z * 3.0)));
-    c *= 1.0 - motif * 0.06;
-    if (edge < 0.2 && edge > 0.08) {
-      c = uAlbedo2;
-    } else if (edge < 0.05) {
-      c = uAlbedo2 * 0.85;
-    }
-  } else if (uKind == ${KIND.wall}) {
-    // stone courses over a panelled dado with a gold rail
-    vec2 q = faceCoords(n);
-    float course = 0.55;
-    float row = floor(q.y / course);
-    float along = q.x + mod(row, 2.0) * 0.6;
-    float fy = fract(q.y / course);
-    float fx = fract(along / 1.2);
-    float joint = min(min(fy, 1.0 - fy) * course, min(fx, 1.0 - fx) * 1.2);
-    c = mix(c * 0.9, c, smoothstep(0.004, 0.018, joint));
-    c *= 0.97 + 0.06 * hash12(vec2(row, floor(along / 1.2)));
-    if (q.y < 1.25) {
-      c = uAlbedo2;
-      float px = fract(q.x / 1.6);
-      float panel = min(min(px, 1.0 - px) * 1.6, min(q.y - 0.12, 1.1 - q.y));
-      c *= panel > 0.08 ? 1.0 : 0.86;
-    }
-    if (abs(q.y - 1.25) < 0.04) {
-      c = vec3(0.86, 0.68, 0.32);
-      sheen = 1.0;
-    }
-  } else if (uKind == ${KIND.marble}) {
-    // white marble, fluted round a pillar (its uv runs round it)
-    float vein = smoothstep(0.86, 1.0, abs(sin((vW.y * 0.7 + fbm(vW.xz * 1.3 + vW.y * 0.4) * 4.0) * 3.1416)));
-    c *= 1.0 - vein * 0.07;
-    if (uAlbedo2.r > 0.0) {
-      float flute = 0.5 + 0.5 * cos(vUv.x * 6.2832 * 16.0);
-      c *= 1.0 - 0.09 * smoothstep(0.6, 1.0, flute);
-    }
-    sheen = 0.6;
-  } else if (uKind == ${KIND.gold}) {
-    sheen = 2.0;
-  } else if (uKind == ${KIND.wood}) {
-    // dark doors: planks, and gold studs in rows
-    vec2 q = faceCoords(n);
-    float plank = fract(q.x / 0.32);
-    c *= 0.92 + 0.08 * vnoise(vec2(floor(q.x / 0.32) * 7.0, q.y * 0.6));
-    c *= plank < 0.04 ? 0.7 : 1.0;
-    vec2 g = fract(q / vec2(0.32, 0.6)) - 0.5;
-    if (length(g * vec2(0.32, 0.6)) < 0.03) {
-      c = vec3(0.85, 0.66, 0.3);
-      sheen = 2.0;
-    }
-  } else if (uKind == ${KIND.vault}) {
-    // a painted vault: deep blue, gold stars scattered over it
-    vec2 q = vec2(atan(vW.y - 9.5, vW.x) * 6.5, vW.z);
-    vec2 cell = floor(q / 0.9);
-    vec2 f = fract(q / 0.9) - 0.5;
-    float h = hash12(cell);
-    if (h > 0.6 && length(f) < 0.07) {
-      c = vec3(0.9, 0.75, 0.42);
-    }
-  }
-  return c;
+  return a.x > a.z ? vec2(vW.z * sign(n.x), vW.y) : vec2(-vW.x * sign(n.z), vW.y);
 }
 void main() {
   vec3 n = normalize(vN);
@@ -265,29 +307,52 @@ void main() {
   if (dot(n, toEye) < 0.0) {
     n = -n;
   }
-  float sheen;
-  vec3 albedo = patternOf(n, sheen);
-  if (uKind == ${KIND.picture}) {
-    vec4 t = texture(tPicture, vUv);
-    if (t.a < 0.5) {
-      discard;
-    }
-    albedo = t.rgb;
-  }
-  // the brush: broad unevenness, and strokes running along the surface
   vec2 fc = faceCoords(n);
-  // pigment pooling in big soft blotches, a finer mottle, and strokes laid along the surface
-  float broad = fbm(fc * 0.35 + vec2(uId * 3.1, 0.0));
-  float mottle = fbm(fc * 1.9 + vec2(11.0, uId));
-  bool upright = abs(n.y) < 0.5;
-  float stroke = upright ? vnoise(vec2(fc.x * 7.0, fc.y * 0.55)) : vnoise(vec2(fc.x * 0.6, fc.y * 7.0));
-  albedo *= 0.86 + 0.22 * broad + 0.07 * (mottle - 0.5) + 0.08 * (stroke - 0.5);
-  // ...and the hue drifts warm and cool across it, as mixed paint does
-  albedo = mix(albedo, albedo * vec3(1.05, 0.98, 0.92), clamp((broad - 0.35) * 2.0, -1.0, 1.0) * 0.5);
-  if (uKind == ${KIND.glass} || uKind == ${KIND.rose}) {
-    // a window seen from inside is the brightest thing in the room: leaded panes over a pale sky
-    vec3 c = uAlbedo;
-    if (uKind == ${KIND.rose}) {
+  vec2 q = fc;
+  vec4 tex = vec4(uAlbedo, 1.0);
+  if (uMap == 1) {
+    float c = cos(uRot);
+    float s = sin(uRot);
+    q = vec2(c * fc.x - s * fc.y, s * fc.x + c * fc.y);
+    tex = texture(tTex, q / uScale);
+  } else if (uMap == 2) {
+    tex = texture(tTex, vUv * uScale);
+  }
+#ifdef ALPHA_TEST
+  if (tex.a < 0.5) {
+    discard;
+  }
+#endif
+  vec3 albedo = tex.rgb;
+  // each block its own mix, on a longer repeat than the texture's
+  if (uBlock.x > 0.0) {
+    float row = floor(q.y / uBlock.y);
+    float off = mod(row + 1.0, 2.0) * uBlock.z * uBlock.x;
+    float col = floor((q.x - off) / uBlock.x);
+    float h = hash12(vec2(col, row) + uId * 0.37);
+    float h2 = hash12(vec2(row * 1.7, col * 3.1) + 3.1);
+    albedo *= 0.955 + 0.09 * h;
+    albedo *= vec3(1.0 + (h2 - 0.5) * 0.06, 1.0, 1.0 - (h2 - 0.5) * 0.08);
+  }
+  // pigment pooled broadly across a big surface: value and warmth drift together
+  float broad = fbm(fc * 0.21 + vec2(uId * 1.37, uId * 0.71));
+  float drift = (broad - 0.5) * 2.0 * uResp.w;
+  albedo *= vec3(1.0 + drift * 1.25, 1.0 + drift, 1.0 + drift * 0.7);
+  // grime low on walls and posts
+  float upright = 1.0 - abs(n.y);
+  albedo *= 1.0 - uGrime * upright * (1.0 - smoothstep(0.0, 1.9, vW.y));
+  // flutes round a column: each catches the light on one side
+  if (uFlute > 0.0) {
+    float a = vUv.x * 6.2832 * uFlute;
+    vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4));
+    n = normalize(n + t * sin(a) * 0.55);
+    albedo *= 0.95 + 0.05 * cos(a);
+  }
+  vec3 viewN = (viewMatrix * vec4(n, 0.0)).xyz;
+  // glass, sky and flame give light rather than take it
+  if (uKind == ${SHADER.glass} || uKind == ${SHADER.rose}) {
+    vec3 c = albedo;
+    if (uKind == ${SHADER.rose}) {
       vec2 d = vW.xy - vec2(0.0, 10.2);
       float r = length(d);
       float a = atan(d.y, d.x);
@@ -296,46 +361,94 @@ void main() {
       c = mix(c, vec3(1.0, 0.97, 0.9), 0.35);
       float lead = min(abs(fract(r / 0.38) - 0.5), abs(fract(a * 12.0 / 6.2832) - 0.5) * r);
       c *= smoothstep(0.0, 0.05, lead) * 0.5 + 0.5;
-    } else {
-      vec2 q = faceCoords(n) / 0.3;
-      vec2 dq = vec2(q.x + q.y, q.x - q.y);
-      vec2 f = abs(fract(dq) - 0.5);
-      float lead = min(f.x, f.y);
-      c = mix(c, vec3(1.0), smoothstep(5.0, 9.0, vW.y) * 0.4);
-      c *= mix(0.72, 1.0, smoothstep(0.02, 0.06, lead));
     }
-    oCol = vec4(c * uGlow, 1.0);
-    oInfo = vec4((viewMatrix * vec4(n, 0.0)).xy * 0.5 + 0.5, uId / 64.0, -vV.z);
+    if (uPass == 1) {
+      // what the key becomes through it: the pane's colour, the lead nearly black
+      float m = max(max(uAlbedo.r, uAlbedo.g), max(uAlbedo.b, 0.3));
+      vec3 t = clamp(c / m, 0.0, 1.0);
+      oCol = vec4(t * t * 1.15, gl_FragCoord.z);
+      oInfo = vec4(0.0);
+      return;
+    }
+    // brighter toward the top of a tall window, where it sees more sky
+    c *= uGlow * (0.92 + 0.12 * smoothstep(2.0, 9.0, vW.y));
+    oCol = vec4(c, uPass == 2 ? vW.y : 1.0);
+    oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, -vV.z);
     return;
   }
-  // two tones: in the sun or in the shade, the cut wavering as a brush edge does
+  if (uKind == ${SHADER.sky} || uKind == ${SHADER.flame}) {
+    vec3 c = albedo * max(uGlow, 1.0);
+    if (uKind == ${SHADER.flame}) {
+      c = mix(c, vec3(1.0, 0.98, 0.9), smoothstep(0.55, 1.0, dot(n, toEye)));
+    }
+    oCol = vec4(c, uPass == 2 ? vW.y : 1.0);
+    oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, -vV.z);
+    return;
+  }
+  if (uKind == ${SHADER.vault} && uMap == 0) {
+    // a painted vault without a picture: gold stars over its colour
+    vec2 qq = vec2(atan(vW.y - 9.5, vW.x) * 6.5, vW.z);
+    vec2 cell = floor(qq / 0.9);
+    vec2 f = fract(qq / 0.9) - 0.5;
+    if (hash12(cell) > 0.6 && length(f) < 0.07) {
+      albedo = vec3(0.9, 0.75, 0.42);
+    }
+  }
+  // THE LIGHT
   float ndl = dot(n, uSun);
-  float edge = 0.08 + (broad - 0.5) * 0.18;
-  float facing = smoothstep(edge - 0.03, edge + 0.03, ndl);
-  float lit = facing * sunAt(vS, n);
-  // the shade is lit by the sky and the bounce off the floor, and by the room's own air
-  vec3 ambient = mix(uBounce, uSky, n.y * 0.5 + 0.5);
-  // higher up the walls and into the vault the room falls darker, as a painter grades it
-  float rise = smoothstep(1.0, 14.0, vW.y);
-  // ...and low down the shade is warmed by the light thrown back off the floor
-  float low = 1.0 - smoothstep(0.0, 3.5, vW.y);
-  vec3 shade = albedo * uShade * ambient * (1.0 - 0.35 * rise) * (1.0 + 0.1 * low * vec3(1.0, 0.85, 0.7));
-  vec3 sun = albedo * uSunColor * (0.82 + 0.18 * ndl);
-  vec3 col = mix(shade, sun, lit);
-  // polished surfaces: the sun's bright band
-  if (sheen > 0.0) {
+  // a painted terminator: the turn into shade is a short soft gradient, not a cut
+  float facing = smoothstep(-0.04, 0.32, ndl);
+  float vis = facing > 0.0 ? sunAt(vS, n) : 0.0;
+  float lit = facing * vis;
+  vec3 through = lit > 0.0 ? glassAt(vS) : vec3(1.0);
+  vec3 hemi = mix(uBounce, uSky, n.y * 0.5 + 0.5);
+  float rise = 1.0 - uRise.z * smoothstep(uRise.x, uRise.y, vW.y);
+  vec3 amb = uShade * hemi * uAmbK * rise;
+  vec3 fill = vec3(0.0);
+  for (int i = 0; i < ${MAXP}; i++) {
+    if (i >= uPoints) {
+      break;
+    }
+    vec3 d = uPointPos[i].xyz - vW;
+    float dist = length(d);
+    float f = clamp(1.0 - dist / uPointPos[i].w, 0.0, 1.0);
+    float lam = 0.3 + 0.7 * max(dot(n, d / max(dist, 1e-3)), 0.0);
+    fill += uPointCol[i].rgb * f * f * lam;
+  }
+  vec3 key = uSunColor * uSunK * (0.8 + 0.2 * ndl) * lit * through;
+  vec3 col = albedo * (amb + fill * rise + key);
+  float ndv = max(dot(n, toEye), 0.0);
+  // velvet and cloth: light gathers along the rim
+  if (uResp.z > 0.0) {
+    float rim = pow(1.0 - ndv, 2.2) * uResp.z;
+    col += albedo * rim * (amb + key * 0.8 + vec3(0.25, 0.2, 0.2));
+    col *= 1.0 - 0.25 * uResp.z * ndv * ndv;
+  }
+  if (uKind == ${SHADER.foliage}) {
+    col += albedo * uSunColor * max(-ndl, 0.0) * 0.35 * vis;
+  }
+  // a painted highlight: a band with a hard edge where the key glints, laid on, not rendered
+  if (uResp.y > 0.0) {
     vec3 h = normalize(uSun + toEye);
-    float s = pow(max(dot(n, h), 0.0), sheen > 1.5 ? 24.0 : 60.0);
-    float band = smoothstep(0.35, 0.45, s);
-    col += uSunColor * band * (sheen > 1.5 ? 0.55 : 0.18) * max(lit, sheen > 1.5 ? 0.35 : 0.0);
-    // gold in shade still glints dully
-    if (sheen > 1.5) {
-      col = mix(col, albedo * 0.55, (1.0 - lit) * smoothstep(0.1, -0.3, dot(n, toEye) - 0.5));
+    float s = pow(max(dot(n, h), 0.0), uResp.x);
+    float band = smoothstep(0.42, 0.5, s) + 0.35 * s;
+    col += uSunColor * band * uResp.y * (0.25 + 0.75 * lit) * through;
+    if (uKind == ${SHADER.gold} || uKind == ${SHADER.metal}) {
+      // metal shows the bright room above it and the darker floor below
+      vec3 r = reflect(-toEye, n);
+      float env = smoothstep(-0.15, 0.5, r.y);
+      col = mix(col, col * 0.72, (1.0 - env) * 0.5);
+      col += mix(albedo, vec3(1.0, 0.96, 0.86), 0.45) * env * uResp.y * 0.28;
     }
   }
   col += albedo * uGlow;
-  oCol = vec4(col, 1.0);
-  oInfo = vec4((viewMatrix * vec4(n, 0.0)).xy * 0.5 + 0.5, uId / 64.0, -vV.z);
+  if (uPass == 2) {
+    oCol = vec4(col, vW.y);
+    oInfo = vec4(0.0);
+    return;
+  }
+  oCol = vec4(col, lit);
+  oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, -vV.z);
 }
 `;
 
@@ -368,32 +481,47 @@ void main() {
 }
 `;
 
-/** The shafts: march the line of sight through the sun's depth, at a quarter of the size. */
+/** The shafts, marched through the key's depth and the glass's colour; and the occlusion in corners. Quarter size. */
 const AIR_FRAG = `
 precision highp float;
 in vec2 vUv;
 uniform sampler2D tInfo;
 uniform sampler2D tShadow;
+uniform sampler2D tTrans;
+uniform mat4 uProj;
 uniform mat4 uProjInv;
 uniform mat4 uViewInv;
 uniform mat4 uShadowVP;
 uniform vec3 uSun;
 uniform float uFar;
 uniform float uSeed;
+uniform vec2 uFull;
+uniform float uTop;
+uniform float uAoRadius;
 out vec4 oAir;
 ${NOISE}
+vec3 viewAt(vec2 uv, float depth) {
+  vec4 v = uProjInv * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+  vec3 dir = v.xyz / v.w;
+  return dir * (depth / max(-dir.z, 1e-4));
+}
+float depthAt(vec2 uv) {
+  ivec2 p = clamp(ivec2(uv * uFull), ivec2(0), ivec2(uFull) - 1);
+  float d = texelFetch(tInfo, p, 0).a;
+  return d > 0.0 ? d : uFar;
+}
 void main() {
-  vec4 info = texture(tInfo, vUv);
+  ivec2 fp = clamp(ivec2(vUv * uFull), ivec2(0), ivec2(uFull) - 1);
+  vec4 info = texelFetch(tInfo, fp, 0);
   float depth = info.a > 0.0 ? info.a : uFar;
   vec4 v = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
   vec3 dir = normalize(v.xyz / v.w);
-  // view-space depth to distance along the ray
   float len = min(depth / max(-dir.z, 1e-3), uFar);
   vec3 o = (uViewInv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec3 d = normalize((uViewInv * vec4(dir, 0.0)).xyz);
-  const int N = 28;
+  const int N = 24;
   float jitter = hash12(gl_FragCoord.xy + uSeed);
-  float sum = 0.0;
+  vec3 sum = vec3(0.0);
   for (int i = 0; i < N; i++) {
     float t = (float(i) + jitter) / float(N) * len;
     vec3 p = o + d * t;
@@ -402,30 +530,73 @@ void main() {
     if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) {
       continue;
     }
-    float lit = q.z - 0.002 > texture(tShadow, q.xy).r ? 0.0 : 1.0;
-    // the dust is thicker low in the room and thins toward the vault
-    sum += lit * (1.0 - smoothstep(2.0, 13.0, p.y) * 0.6);
+    if (q.z - 0.002 > texture(tShadow, q.xy).r) {
+      continue;
+    }
+    vec4 g = texture(tTrans, q.xy);
+    vec3 through = q.z - 0.003 > g.a ? g.rgb : vec3(1.0);
+    // the dust is thicker low in the room and thins toward the roof
+    sum += through * (1.0 - smoothstep(1.5, uTop, p.y) * 0.7);
   }
-  float amount = sum / float(N) * len;
+  vec3 amount = sum / float(N) * len;
   // more light scattered toward the lens when looking into the sun
-  float phase = 0.55 + 1.2 * pow(max(dot(d, uSun), 0.0), 3.0);
-  oAir = vec4(vec3(amount * phase), 1.0);
+  float phase = 0.5 + 1.3 * pow(max(dot(d, uSun), 0.0), 3.0);
+  // occlusion: how much of the hemisphere over the surface the room closes in
+  float ao = 1.0;
+  if (info.a > 0.0) {
+    vec3 P = viewAt(vUv, depth);
+    vec2 nxy = info.xy * 2.0 - 1.0;
+    vec3 N3 = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
+    vec3 T = normalize(abs(N3.y) < 0.9 ? cross(N3, vec3(0.0, 1.0, 0.0)) : cross(N3, vec3(1.0, 0.0, 0.0)));
+    vec3 B = cross(N3, T);
+    float rot = hash12(gl_FragCoord.xy * 1.3 + 0.7) * 6.2832;
+    float occ = 0.0;
+    const int K = 10;
+    for (int k = 0; k < K; k++) {
+      float fk = float(k);
+      float a = rot + fk * 2.39996;
+      float r = (fk + 0.5) / float(K);
+      float h = sqrt(1.0 - r * r);
+      vec3 dirK = T * cos(a) * r + B * sin(a) * r + N3 * h;
+      float rad = uAoRadius * (0.25 + 0.75 * r * r + 0.15);
+      vec3 S = P + dirK * rad;
+      vec4 c = uProj * vec4(S, 1.0);
+      vec2 suv = c.xy / c.w * 0.5 + 0.5;
+      if (suv.x < 0.0 || suv.y < 0.0 || suv.x > 1.0 || suv.y > 1.0) {
+        continue;
+      }
+      float sd = depthAt(suv);
+      float diff = -S.z - sd;
+      // something stands in front of the sample, close enough to shade
+      occ += step(0.03, diff) * (1.0 - smoothstep(uAoRadius * 0.6, uAoRadius * 2.0, diff));
+    }
+    ao = 1.0 - occ / float(K);
+  }
+  oAir = vec4(amount * phase, ao);
 }
 `;
 
-/** The finish: the painter's line, the air, the shafts, the grain. */
+/** The finish: the background's line, occlusion, the floor's reflection, the air, the shafts, the glows. */
 const FINISH_FRAG = `
 precision highp float;
 in vec2 vUv;
 uniform sampler2D tCol;
 uniform sampler2D tInfo;
 uniform sampler2D tAir;
+uniform sampler2D tRefl;
+uniform sampler2D tMat;
 uniform vec2 uSize;
 uniform vec3 uHaze;
-uniform float uHazeDensity;
+uniform float uHazeDist;
 uniform vec3 uSunColor;
+uniform vec3 uShade;
 uniform float uShafts;
 uniform float uLine;
+uniform float uReflect;
+uniform mat4 uProjInv;
+uniform vec4 uGlowAt[${MAXG}];
+uniform vec4 uGlowCol[${MAXG}];
+uniform int uGlows;
 uniform int uDebug;
 out vec4 oColor;
 ${NOISE}
@@ -433,50 +604,151 @@ vec3 normalOf(vec4 i) {
   vec2 xy = i.xy * 2.0 - 1.0;
   return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
 }
+vec4 matOf(float id) {
+  return texelFetch(tMat, ivec2(int(id + 0.5), 0), 0);
+}
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   ivec2 size = ivec2(uSize);
-  vec3 c = texelFetch(tCol, p, 0).rgb;
+  vec4 c0 = texelFetch(tCol, p, 0);
+  vec3 c = c0.rgb;
   vec4 i0 = texelFetch(tInfo, p, 0);
-  float d0 = i0.a;
+  float d0 = i0.a > 0.0 ? i0.a : 200.0;
   vec3 n0 = normalOf(i0);
+  vec4 m0 = matOf(i0.b);
+  // THE LINE: where the nearer side of a step in depth, a sharp crease, or the meeting of two pieces is
   float edge = 0.0;
-  // the four neighbours, a pixel and a half out at full size, a pixel at less
+  float far = 0.0;
   const ivec2 NEXT[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
   for (int k = 0; k < 4; k++) {
     ivec2 q = clamp(p + NEXT[k] * int(uLine), ivec2(0), size - 1);
     vec4 i1 = texelFetch(tInfo, q, 0);
-    float d1 = i1.a;
-    // only the nearer side of a step in depth carries the line
-    float step = (d1 - d0) / max(d0, 0.1);
-    edge = max(edge, smoothstep(0.03, 0.09, step));
-    edge = max(edge, smoothstep(0.75, 0.45, dot(n0, normalOf(i1))) * 0.7);
-    if (abs(i1.b - i0.b) > 0.5 / 64.0 && d1 >= d0 - 0.05) {
-      edge = max(edge, 0.55);
+    float d1 = i1.a > 0.0 ? i1.a : 200.0;
+    float st = (d1 - d0) / max(d0, 0.1);
+    edge = max(edge, smoothstep(0.05, 0.14, st));
+    edge = max(edge, smoothstep(0.55, 0.25, dot(n0, normalOf(i1))) * 0.75);
+    if (abs(i1.b - i0.b) > 0.5 && d1 >= d0 - 0.05) {
+      edge = max(edge, 0.6 * min(m0.r, matOf(i1.b).r));
     }
   }
-  // a background painter's line: the surface's own colour, darker and cooler, and finer far off
-  float far = smoothstep(6.0, 30.0, d0);
-  vec3 ink = c * vec3(0.42, 0.37, 0.5);
-  c = mix(c, ink, edge * mix(0.9, 0.4, far));
+  // the line's weight is the material's, and it thins away into the distance
+  edge *= m0.r * mix(1.0, 0.25, smoothstep(5.0, 28.0, d0));
+  if (uDebug == 5) {
+    oColor = vec4(vec3(1.0 - edge), 1.0);
+    return;
+  }
+  // a darker, cooler shade of the surface's own colour, never black
+  vec3 ink = c * vec3(0.6, 0.56, 0.68);
+  c = mix(c, ink, clamp(edge, 0.0, 1.0) * 0.85);
+  // occlusion in corners and under ledges, cooler where the key does not reach
+  vec4 air = texture(tAir, vUv);
+  float ao = mix(1.0, air.a, m0.b);
+  c *= mix(vec3(1.0), uShade * 0.92, (1.0 - ao) * (1.0 - 0.6 * c0.a) * 0.85);
+  // the polished floor: the room reflected, softly, strongest at a grazing look
+  if (m0.g > 0.0) {
+    vec4 r = texture(tRefl, vUv);
+    vec4 vv = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 v = normalize(vv.xyz / vv.w);
+    float graze = pow(1.0 - abs(dot(n0, v)), 2.0);
+    float k = m0.g * uReflect * mix(0.35, 1.0, graze) * exp(-max(r.a, 0.0) / 3.5);
+    c = mix(c, r.rgb, clamp(k, 0.0, 0.85));
+  }
   // the room's air between the lens and the surface
-  float haze = 1.0 - exp(-d0 * uHazeDensity);
+  float haze = 1.0 - exp(-d0 / uHazeDist);
   c = mix(c, uHaze, haze);
-  // the shafts of light
-  float air = texture(tAir, vUv).r;
   if (uDebug == 1) {
-    oColor = vec4(vec3(air / 8.0), 1.0);
+    oColor = vec4(air.rgb / 8.0, 1.0);
     return;
   }
   if (uDebug == 2) {
     oColor = vec4(vec3(d0 / 30.0), 1.0);
     return;
   }
-  c += uSunColor * air * uShafts;
-  // a soft roll-off so the brightest things never clip flat
-  c = c / (1.0 + max(c - 0.85, 0.0) * 0.9);
-  c += (hash12(vec2(p)) - 0.5) * 0.018;
+  if (uDebug == 3) {
+    oColor = vec4(vec3(air.a), 1.0);
+    return;
+  }
+  if (uDebug == 4) {
+    oColor = vec4(texture(tRefl, vUv).rgb, 1.0);
+    return;
+  }
+  // the shafts of light, a soft knee so they glow and never fog
+  vec3 sh = uSunColor * air.rgb * uShafts;
+  c += sh / (1.0 + luma(sh) * 1.5);
+  // glow round lamps and flames, behind nothing nearer than them
+  for (int g = 0; g < ${MAXG}; g++) {
+    if (g >= uGlows) {
+      break;
+    }
+    vec4 at = uGlowAt[g];
+    float r = length(gl_FragCoord.xy - at.xy) / at.z;
+    if (d0 + 0.25 < at.w && r < 0.25) {
+      continue;
+    }
+    c += uGlowCol[g].rgb * (exp(-r * r * 3.0) * 0.55 + exp(-r * 9.0) * 0.6);
+  }
+  // a soft shoulder so the brightest things never clip flat
+  c = c / (1.0 + max(c - 0.8, 0.0) * 1.1);
   oColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}
+`;
+
+/** The lens: blur by distance from the focus, at a quarter of the size. */
+const BLUR_FRAG = `
+precision highp float;
+in vec2 vUv;
+uniform sampler2D tSharp;
+uniform sampler2D tInfo;
+uniform vec2 uFull;
+uniform float uFocus;
+uniform float uBlur;
+out vec4 oBlur;
+${NOISE}
+float cocAt(vec2 uv) {
+  ivec2 p = clamp(ivec2(uv * uFull), ivec2(0), ivec2(uFull) - 1);
+  float d = texelFetch(tInfo, p, 0).a;
+  d = d > 0.0 ? d : 200.0;
+  return uBlur * clamp(abs(1.0 - uFocus / d), 0.0, 1.0);
+}
+void main() {
+  float coc = cocAt(vUv);
+  vec3 sum = vec3(0.0);
+  float wsum = 0.0;
+  const int K = 16;
+  float rot = hash12(gl_FragCoord.xy) * 6.2832;
+  for (int k = 0; k < K; k++) {
+    float fk = float(k) + 0.5;
+    float r = sqrt(fk / float(K));
+    float a = rot + fk * 2.39996;
+    vec2 o = vec2(cos(a), sin(a)) * r * coc / uFull;
+    vec2 uv = vUv + o;
+    // a nearer, sharper pixel does not spill onto a blurred one behind it
+    float w = smoothstep(0.0, 1.0, cocAt(uv) / max(coc, 0.5) + 0.25);
+    sum += texture(tSharp, uv).rgb * w;
+    wsum += w;
+  }
+  oBlur = vec4(sum / max(wsum, 1e-4), coc);
+}
+`;
+
+const COMPOSE_FRAG = `
+precision highp float;
+in vec2 vUv;
+uniform sampler2D tSharp;
+uniform sampler2D tBlur;
+uniform sampler2D tInfo;
+uniform vec2 uFull;
+uniform float uFocus;
+uniform float uBlur;
+out vec4 oColor;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec3 sharp = texelFetch(tSharp, p, 0).rgb;
+  float d = texelFetch(tInfo, p, 0).a;
+  d = d > 0.0 ? d : 200.0;
+  float coc = uBlur * clamp(abs(1.0 - uFocus / d), 0.0, 1.0);
+  vec3 blur = texture(tBlur, vUv).rgb;
+  oColor = vec4(mix(sharp, blur, smoothstep(0.4, 2.0, coc)), 1.0);
 }
 `;
 
@@ -484,20 +756,34 @@ type Gl = {
   renderer: WebGLRenderer;
   canvas: HTMLCanvasElement;
   shadow: WebGLRenderTarget;
+  trans: WebGLRenderTarget;
   shadowCam: OrthographicCamera;
   gbuf: WebGLRenderTarget;
+  refl: WebGLRenderTarget;
   air: WebGLRenderTarget;
+  sharp: WebGLRenderTarget;
+  blur: WebGLRenderTarget;
   depthMat: RawShaderMaterial;
   airMat: RawShaderMaterial;
   finishMat: RawShaderMaterial;
+  blurMat: RawShaderMaterial;
+  composeMat: RawShaderMaterial;
   quad: Mesh;
   quadCam: Camera;
+  mirrorCam: PerspectiveCamera;
 };
 
 let gl: Gl | null = null;
 
 const quadPass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
   new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: QUAD_VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+
+/** The material table the finish reads by piece: line weight, reflection, occlusion. */
+const MAT_DATA = new Float32Array(MAX_IDS * 4);
+const MAT_TEX = new DataTexture(MAT_DATA, MAX_IDS, 1, RGBAFormat, FloatType);
+MAT_TEX.minFilter = NearestFilter;
+MAT_TEX.magFilter = NearestFilter;
+MAT_TEX.needsUpdate = true;
 
 const setup = (): Gl => {
   if (gl) {
@@ -514,85 +800,181 @@ const setup = (): Gl => {
     minFilter: NearestFilter,
     magFilter: NearestFilter,
   });
+  const trans = new WebGLRenderTarget(TRANS_SIZE, TRANS_SIZE, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
   const gbuf = new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: true });
+  const refl = new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
   const air = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  const sharp = new WebGLRenderTarget(4, 4, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  const blur = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const depthMat = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, side: DoubleSide });
   const airMat = quadPass(AIR_FRAG, {
     tInfo: { value: gbuf.textures[1] },
     tShadow: { value: shadow.depthTexture },
+    tTrans: { value: trans.texture },
+    uProj: { value: new Matrix4() },
     uProjInv: { value: new Matrix4() },
     uViewInv: { value: new Matrix4() },
     uShadowVP: { value: new Matrix4() },
     uSun: { value: new Vector3() },
     uFar: { value: 60 },
     uSeed: { value: 0 },
+    uFull: { value: new Vector2() },
+    uTop: { value: 13 },
+    uAoRadius: { value: 0.7 },
   });
   const finishMat = quadPass(FINISH_FRAG, {
     tCol: { value: gbuf.textures[0] },
     tInfo: { value: gbuf.textures[1] },
     tAir: { value: air.texture },
+    tRefl: { value: refl.textures[0] },
+    tMat: { value: MAT_TEX },
     uSize: { value: new Vector2() },
     uHaze: { value: new Vector3() },
-    uHazeDensity: { value: 0.02 },
+    uHazeDist: { value: 80 },
     uSunColor: { value: new Vector3() },
+    uShade: { value: new Vector3() },
     uShafts: { value: 0.03 },
     uLine: { value: 1 },
+    uReflect: { value: 1 },
+    uProjInv: { value: new Matrix4() },
+    uGlowAt: { value: Array.from({ length: MAXG }, () => new Vector4()) },
+    uGlowCol: { value: Array.from({ length: MAXG }, () => new Vector4()) },
+    uGlows: { value: 0 },
     uDebug: { value: 0 },
+  });
+  const blurMat = quadPass(BLUR_FRAG, {
+    tSharp: { value: sharp.texture },
+    tInfo: { value: gbuf.textures[1] },
+    uFull: { value: new Vector2() },
+    uFocus: { value: 3 },
+    uBlur: { value: 0 },
+  });
+  const composeMat = quadPass(COMPOSE_FRAG, {
+    tSharp: { value: sharp.texture },
+    tBlur: { value: blur.texture },
+    tInfo: { value: gbuf.textures[1] },
+    uFull: { value: new Vector2() },
+    uFocus: { value: 3 },
+    uBlur: { value: 0 },
   });
   const tri = new BufferGeometry();
   tri.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const quad = new Mesh(tri, finishMat);
   quad.frustumCulled = false;
+  const mirrorCam = new PerspectiveCamera();
+  mirrorCam.matrixAutoUpdate = false;
+  mirrorCam.matrixWorldAutoUpdate = false;
   gl = {
     renderer,
     canvas,
     shadow,
+    trans,
     shadowCam: new OrthographicCamera(-1, 1, 1, -1, 0.5, 120),
     gbuf,
+    refl,
     air,
+    sharp,
+    blur,
     depthMat,
     airMat,
     finishMat,
+    blurMat,
+    composeMat,
     quad,
     quadCam: new Camera(),
+    mirrorCam,
   };
   return gl;
 };
 
-/** Shared uniforms of every painted surface: the light, and the sun's depth. */
+/** Shared uniforms of every painted surface: the light, and the key's depth and glass. */
 const SHARED = {
   tShadow: { value: null as Texture | null },
+  tTrans: { value: null as Texture | null },
   uShadowVP: { value: new Matrix4() },
   uSun: { value: new Vector3(1, 1, 0).normalize() },
   uSunColor: { value: new Vector3(1, 0.95, 0.85) },
   uShade: { value: new Vector3(0.6, 0.6, 0.75) },
   uSky: { value: new Vector3(1, 1, 1) },
   uBounce: { value: new Vector3(1, 1, 1) },
+  uSunK: { value: 0.6 },
+  uAmbK: { value: 1 },
   uTexel: { value: 1 / SHADOW_SIZE },
+  uRise: { value: new Vector4(0, 1, 0, 0) },
+  uPointPos: { value: Array.from({ length: MAXP }, () => new Vector4()) },
+  uPointCol: { value: Array.from({ length: MAXP }, () => new Vector4()) },
+  uPoints: { value: 0 },
+  uPass: { value: 0 },
 };
 
 let nextId = 1;
+const MATS = new Map<string, RawShaderMaterial>();
 
-/** A painted surface's material. Each gets its own number, so the line finds where one piece meets another. */
+const v2 = (a: [number, number]) => new Vector2(a[0], a[1]);
+
+/**
+ * A painted surface's material, of a library kind, in its local colour. The
+ * same paint twice is the same material (one texture, one piece number).
+ */
 export const paint = (p: Paint): RawShaderMaterial => {
+  const def = KINDS[p.kind];
+  // spike B marked a fluted column with a near-black second colour
+  const legacyFlute = p.kind === "marble" && p.albedo2 === "#010000";
+  const a2 = legacyFlute ? (def.albedo2 ?? p.albedo) : (p.albedo2 ?? def.albedo2 ?? p.albedo);
+  const seed = p.seed ?? 1;
+  const own = p.texture ?? p.picture;
+  const key = own ? null : JSON.stringify({ ...p, albedo2: a2 });
+  if (key) {
+    const had = MATS.get(key);
+    if (had) {
+      return had;
+    }
+  }
+  let tex: Texture | null = own ?? null;
+  const painter = def.painter;
+  let map = p.map ?? def.map;
+  if (!tex && painter && map !== "none") {
+    tex = texture(`${p.kind}|${p.albedo}|${a2}|${seed}`, timed(() => painter(p.albedo, a2, seed)));
+  }
+  if (!tex) {
+    map = "none";
+  }
+  const scale = p.scale ?? def.scale;
+  const block = def.block && map === "world" ? new Vector3(scale[0] / def.block[0], scale[1] / def.block[1], p.kind === "stone" || p.kind === "floor" ? 0 : 0.5) : new Vector3(0, 0, 0);
   const id = nextId;
-  nextId = (nextId % 60) + 1;
-  return new RawShaderMaterial({
+  nextId = (nextId % (MAX_IDS - 1)) + 1;
+  MAT_DATA[id * 4] = p.line ?? def.line;
+  MAT_DATA[id * 4 + 1] = p.reflect ?? def.reflect;
+  MAT_DATA[id * 4 + 2] = p.ao ?? def.ao;
+  MAT_TEX.needsUpdate = true;
+  const m = new RawShaderMaterial({
     glslVersion: GLSL3,
     vertexShader: PAINT_VERT,
     fragmentShader: PAINT_FRAG,
     side: DoubleSide,
+    defines: p.alphaTest ? { ALPHA_TEST: 1 } : {},
     uniforms: {
       ...SHARED,
       uAlbedo: { value: hex(p.albedo) },
-      uAlbedo2: { value: p.albedo2 ? hex(p.albedo2) : new Vector3(0, 0, 0) },
-      uKind: { value: KIND[p.kind] },
+      uAlbedo2: { value: hex(a2) },
+      uKind: { value: p.kind === "carpet" && map === "none" ? SHADER.plain : def.shader },
+      tTex: { value: tex },
+      uMap: { value: map === "world" ? 1 : map === "uv" ? 2 : 0 },
+      uScale: { value: v2(scale) },
+      uRot: { value: p.rot ?? (p.kind === "floor" ? Math.PI / 4 : 0) },
+      uBlock: { value: block },
+      uResp: { value: new Vector4(p.gloss ?? def.gloss, p.spec ?? def.spec, p.sheen ?? def.sheen, p.drift ?? def.drift) },
+      uGrime: { value: p.grime ?? def.grime },
+      uFlute: { value: p.flute ?? (legacyFlute ? 16 : 0) },
+      uGlow: { value: p.glow ?? def.glow },
       uId: { value: id },
-      uGlow: { value: p.glow ?? 0 },
-      tPicture: { value: p.picture ?? null },
       cameraPos: { value: new Vector3() },
     },
   });
+  if (key) {
+    MATS.set(key, m);
+  }
+  return m;
 };
 
 /** A picture painted with the 2D context (a banner's crest), for a `picture` surface. */
@@ -602,7 +984,10 @@ export const picture = (w: number, h: number, draw: (ctx: CanvasRenderingContext
   c.height = h;
   const ctx = c.getContext("2d");
   if (ctx) {
+    const t0 = performance.now();
     draw(ctx);
+    PAINTED.ms += performance.now() - t0;
+    PAINTED.count += 1;
   }
   const t = new CanvasTexture(c);
   t.minFilter = LinearFilter;
@@ -612,16 +997,16 @@ export const picture = (w: number, h: number, draw: (ctx: CanvasRenderingContext
   return t;
 };
 
-/** Layers: 0 is painted and casts shadow, 1 is painted only (glass), 2 casts shadow only (stand-ins for figures). */
-export const LAYER = { solid: 0, glass: 1, caster: 2 } as const;
+/** Layers: 0 painted and casts, 1 glass (painted, tints the key), 2 casts only (stand-ins for figures), 3 the mirror floor. */
+export const LAYER = { solid: 0, glass: 1, caster: 2, mirror: 3 } as const;
 
 const v3 = (a: [number, number, number]) => new Vector3(...a);
 
-export type Timing = { shadow: number; paint: number; air: number; finish: number; read: number };
+export type Timing = { shadow: number; paint: number; air: number; finish: number; read: number; reflect?: number; dof?: number };
 
 const now = () => performance.now();
 
-/** Render the sun's depth: only when the set or a stand-in moves. */
+/** Render the key's depth and the colour of the glass it passes: only when the set or a stand-in moves. */
 export const renderShadow = (scene: Scene, light: Lighting) => {
   const g = setup();
   const sun = v3(light.sun).normalize();
@@ -638,11 +1023,13 @@ export const renderShadow = (scene: Scene, light: Lighting) => {
   cam.lookAt(centre);
   cam.updateMatrixWorld();
   cam.updateProjectionMatrix();
-  cam.layers.set(LAYER.solid);
-  cam.layers.enable(LAYER.caster);
   SHARED.uShadowVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   SHARED.tShadow.value = g.shadow.depthTexture;
+  SHARED.tTrans.value = g.trans.texture;
+  SHARED.uSun.value.copy(sun);
   const t0 = now();
+  cam.layers.set(LAYER.solid);
+  cam.layers.enable(LAYER.caster);
   g.renderer.setRenderTarget(g.shadow);
   g.renderer.setClearColor(0x000000, 1);
   g.renderer.clear(true, true, false);
@@ -650,16 +1037,23 @@ export const renderShadow = (scene: Scene, light: Lighting) => {
   scene.overrideMaterial = g.depthMat;
   g.renderer.render(scene, cam);
   scene.overrideMaterial = was;
+  // the glass the key passes: its colour, and how far along the key it is
+  cam.layers.set(LAYER.glass);
+  SHARED.uPass.value = 1;
+  // the glass is drawn into the very buffer the painted surfaces read it from: unbind it meanwhile
+  SHARED.tTrans.value = null;
+  g.renderer.setRenderTarget(g.trans);
+  g.renderer.setClearColor(0xffffff, 1);
+  g.renderer.clear(true, true, false);
+  g.renderer.render(scene, cam);
+  SHARED.uPass.value = 0;
+  SHARED.tTrans.value = g.trans.texture;
   g.renderer.setRenderTarget(null);
   g.renderer.readRenderTargetPixels(g.shadow, 0, 0, 1, 1, new Uint8Array(4));
   return now() - t0;
 };
 
-/**
- * Paint the set as the lens sees it into `out` (a 2D canvas of the frame's
- * size), at `scale` of that size. Returns how long each pass took.
- */
-/** Show a buffer instead of the picture: 1 the shafts, 2 the depth. */
+/** Show a buffer instead of the picture: 1 the shafts, 2 the depth, 3 occlusion, 4 the floor's mirror, 5 the line. */
 export const debugView = (which: number) => {
   const g = setup();
   if (g.finishMat.uniforms.uDebug) {
@@ -667,8 +1061,83 @@ export const debugView = (which: number) => {
   }
 };
 
-export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighting, out: CanvasRenderingContext2D, scale = 1, seed = 0): Timing => {
+let lensDefault: SetOpts = {};
+
+/** The defocus renderSet uses when it is not given one. */
+export const setLens = (opts: SetOpts) => {
+  lensDefault = { ...opts };
+};
+
+const setLight = (light: Lighting) => {
+  SHARED.uSun.value.copy(v3(light.sun).normalize());
+  SHARED.uSunColor.value.copy(v3(light.sunColor));
+  SHARED.uShade.value.copy(v3(light.shade));
+  SHARED.uSky.value.copy(v3(light.sky));
+  SHARED.uBounce.value.copy(v3(light.bounce));
+  SHARED.uSunK.value = light.sunStrength ?? 0.6;
+  SHARED.uAmbK.value = light.ambient ?? 1;
+  const rise = light.rise ?? { from: 0, to: 1, amount: 0 };
+  SHARED.uRise.value.set(rise.from, rise.to, rise.amount, 0);
+  const pts = (light.points ?? []).slice(0, MAXP);
+  for (const [i, p] of pts.entries()) {
+    SHARED.uPointPos.value[i]?.set(p.pos[0], p.pos[1], p.pos[2], p.radius);
+    SHARED.uPointCol.value[i]?.set(p.color[0], p.color[1], p.color[2], 0);
+  }
+  SHARED.uPoints.value = pts.length;
+};
+
+/** Upload every texture and compile every shader ahead, so the first frame's cost is reported apart. */
+export const prepareSet = (scene: Scene, camera: PerspectiveCamera, light: Lighting) => {
   const g = setup();
+  setLight(light);
+  const t0 = now();
+  scene.traverse((o) => {
+    const m = (o as Mesh).material as RawShaderMaterial | undefined;
+    const t = m?.uniforms?.tTex?.value as Texture | null | undefined;
+    if (t) {
+      g.renderer.initTexture(t);
+    }
+  });
+  const upload = now() - t0;
+  const t1 = now();
+  camera.layers.set(LAYER.solid);
+  camera.layers.enable(LAYER.glass);
+  camera.layers.enable(LAYER.mirror);
+  g.renderer.compile(scene, camera);
+  for (const m of [g.airMat, g.finishMat, g.blurMat, g.composeMat]) {
+    g.quad.material = m;
+    g.renderer.compile(g.quad, g.quadCam);
+  }
+  return { upload, compile: now() - t1, painted: PAINTED.ms, textures: PAINTED.count };
+};
+
+/** Glows round points that ask for one, as the lens sees them: frame pixels, radius, depth. */
+const glowsOf = (light: Lighting, camera: PerspectiveCamera, W: number, H: number) => {
+  const out: { at: Vector4; col: Vector4 }[] = [];
+  for (const p of light.points ?? []) {
+    if (!p.glow || out.length >= MAXG) {
+      continue;
+    }
+    const w = v3(p.pos);
+    const view = w.clone().applyMatrix4(camera.matrixWorldInverse);
+    if (view.z > -0.2) {
+      continue;
+    }
+    const s = w.clone().project(camera);
+    const focal = H / 2 / Math.tan(((camera.fov * Math.PI) / 180) / 2);
+    const radius = (p.glow * focal) / -view.z;
+    out.push({ at: new Vector4(((s.x + 1) / 2) * W, ((s.y + 1) / 2) * H, Math.max(2, radius), -view.z), col: new Vector4(p.color[0], p.color[1], p.color[2], 0) });
+  }
+  return out;
+};
+
+/**
+ * Paint the set as the lens sees it into `out` (a 2D canvas of the frame's
+ * size), at `scale` of that size. Returns how long each pass took.
+ */
+export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighting, out: CanvasRenderingContext2D, scale = 1, seed = 0, opts?: SetOpts): Timing => {
+  const g = setup();
+  const lens = opts ?? lensDefault;
   const W = Math.round(out.canvas.width * scale);
   const H = Math.round(out.canvas.height * scale);
   if (g.canvas.width !== W || g.canvas.height !== H) {
@@ -676,27 +1145,27 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   }
   if (g.gbuf.width !== W || g.gbuf.height !== H) {
     g.gbuf.setSize(W, H);
+    g.sharp.setSize(W, H);
   }
   const aw = Math.max(1, Math.round(W / 4));
   const ah = Math.max(1, Math.round(H / 4));
   if (g.air.width !== aw || g.air.height !== ah) {
     g.air.setSize(aw, ah);
+    g.refl.setSize(aw, ah);
+    g.blur.setSize(aw, ah);
   }
-  SHARED.uSun.value.copy(v3(light.sun).normalize());
-  SHARED.uSunColor.value.copy(v3(light.sunColor));
-  SHARED.uShade.value.copy(v3(light.shade));
-  SHARED.uSky.value.copy(v3(light.sky));
-  SHARED.uBounce.value.copy(v3(light.bounce));
+  setLight(light);
   camera.updateMatrixWorld();
-  camera.layers.set(LAYER.solid);
-  camera.layers.enable(LAYER.glass);
-  scene.traverse((o) => {
-    const m = (o as Mesh).material as RawShaderMaterial | undefined;
-    if (m?.uniforms?.cameraPos) {
-      (m.uniforms.cameraPos.value as Vector3).copy(camera.position);
-    }
-  });
-  const t: Timing = { shadow: 0, paint: 0, air: 0, finish: 0, read: 0 };
+  const setEye = (p: Vector3) => {
+    scene.traverse((o) => {
+      const m = (o as Mesh).material as RawShaderMaterial | undefined;
+      if (m?.uniforms?.cameraPos) {
+        (m.uniforms.cameraPos.value as Vector3).copy(p);
+      }
+    });
+  };
+  setEye(camera.position);
+  const t: Timing = { shadow: 0, paint: 0, air: 0, finish: 0, read: 0, reflect: 0, dof: 0 };
   // a one-pixel read waits for the pass to be done, so the time measured is the pass's own (finish() does not wait)
   const raw = g.renderer.getContext();
   const half = new Uint16Array(4);
@@ -705,24 +1174,51 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
     if (target === null) {
       raw.readPixels(0, 0, 1, 1, raw.RGBA, raw.UNSIGNED_BYTE, byte);
     } else {
-      g.renderer.readRenderTargetPixels(target, 0, 0, 1, 1, target === g.gbuf || target === g.air ? half : byte);
+      g.renderer.readRenderTargetPixels(target, 0, 0, 1, 1, target === g.sharp ? byte : half);
     }
   };
+  const hz = v3(light.haze);
   let t0 = now();
+  camera.layers.set(LAYER.solid);
+  camera.layers.enable(LAYER.glass);
+  camera.layers.enable(LAYER.mirror);
   g.renderer.setRenderTarget(g.gbuf);
   g.renderer.setClearColor(0x000000, 0);
   g.renderer.clear(true, true, false);
   g.renderer.render(scene, camera);
   sync(g.gbuf);
   t.paint = now() - t0;
+  // the room in the floor's polish: the set mirrored about y = 0, seen from the same lens
+  t0 = now();
+  const mirror = new Matrix4().makeScale(1, -1, 1);
+  const mc = g.mirrorCam;
+  mc.projectionMatrix.copy(camera.projectionMatrix);
+  mc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+  mc.matrixWorld.multiplyMatrices(mirror, camera.matrixWorld);
+  mc.matrixWorldInverse.copy(mc.matrixWorld).invert();
+  mc.layers.set(LAYER.solid);
+  mc.layers.enable(LAYER.glass);
+  setEye(camera.position.clone().setY(-camera.position.y));
+  SHARED.uPass.value = 2;
+  g.renderer.setRenderTarget(g.refl);
+  g.renderer.setClearColor(0x000000, 0);
+  g.renderer.clear(true, true, false);
+  g.renderer.render(scene, mc);
+  SHARED.uPass.value = 0;
+  setEye(camera.position);
+  sync(g.refl);
+  t.reflect = now() - t0;
   t0 = now();
   const a = g.airMat.uniforms;
+  (a.uProj?.value as Matrix4).copy(camera.projectionMatrix);
   (a.uProjInv?.value as Matrix4).copy(camera.projectionMatrixInverse);
   (a.uViewInv?.value as Matrix4).copy(camera.matrixWorld);
   (a.uShadowVP?.value as Matrix4).copy(SHARED.uShadowVP.value);
   (a.uSun?.value as Vector3).copy(SHARED.uSun.value);
-  if (a.uSeed) {
+  (a.uFull?.value as Vector2).set(W, H);
+  if (a.uSeed && a.uTop) {
     a.uSeed.value = seed;
+    a.uTop.value = light.shaftTop ?? 13;
   }
   g.quad.material = g.airMat;
   g.renderer.setRenderTarget(g.air);
@@ -730,20 +1226,53 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   sync(g.air);
   t.air = now() - t0;
   t0 = now();
+  if (MAT_TEX.needsUpdate) {
+    g.renderer.initTexture(MAT_TEX);
+  }
   const f = g.finishMat.uniforms;
   (f.uSize?.value as Vector2).set(W, H);
-  (f.uHaze?.value as Vector3).copy(v3(light.haze));
+  (f.uHaze?.value as Vector3).copy(hz);
   (f.uSunColor?.value as Vector3).copy(SHARED.uSunColor.value);
-  if (f.uHazeDensity && f.uShafts && f.uLine) {
-    f.uHazeDensity.value = light.hazeDensity;
-    f.uShafts.value = light.shafts;
-    f.uLine.value = 1;
+  (f.uShade?.value as Vector3).copy(SHARED.uShade.value);
+  (f.uProjInv?.value as Matrix4).copy(camera.projectionMatrixInverse);
+  const glows = glowsOf(light, camera, W, H);
+  for (const [i, gw] of glows.entries()) {
+    (f.uGlowAt?.value as Vector4[])[i]?.copy(gw.at);
+    (f.uGlowCol?.value as Vector4[])[i]?.copy(gw.col);
   }
+  if (f.uHazeDist && f.uShafts && f.uLine && f.uGlows && f.uReflect) {
+    f.uHazeDist.value = light.hazeDistance ?? 1 / Math.max(1e-4, light.hazeDensity);
+    f.uShafts.value = light.shafts;
+    f.uLine.value = Math.max(1, Math.round(W / 1080));
+    f.uGlows.value = glows.length;
+    f.uReflect.value = light.reflect ?? 1;
+  }
+  const blurPx = (lens.blur ?? 0) * (W / 1080);
+  const defocus = blurPx > 0.3 && (lens.focus ?? 0) > 0;
   g.quad.material = g.finishMat;
-  g.renderer.setRenderTarget(null);
+  g.renderer.setRenderTarget(defocus ? g.sharp : null);
   g.renderer.render(g.quad, g.quadCam);
-  sync(null);
+  sync(defocus ? g.sharp : null);
   t.finish = now() - t0;
+  if (defocus) {
+    t0 = now();
+    for (const m of [g.blurMat, g.composeMat]) {
+      const u = m.uniforms;
+      (u.uFull?.value as Vector2).set(W, H);
+      if (u.uFocus && u.uBlur) {
+        u.uFocus.value = lens.focus ?? 3;
+        u.uBlur.value = blurPx;
+      }
+    }
+    g.quad.material = g.blurMat;
+    g.renderer.setRenderTarget(g.blur);
+    g.renderer.render(g.quad, g.quadCam);
+    g.quad.material = g.composeMat;
+    g.renderer.setRenderTarget(null);
+    g.renderer.render(g.quad, g.quadCam);
+    sync(null);
+    t.dof = now() - t0;
+  }
   t0 = now();
   out.save();
   out.setTransform(1, 0, 0, 1, 0, 0);
