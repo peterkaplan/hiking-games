@@ -342,6 +342,15 @@ Notes on how the stories should go, and what is true in each series, live in one
    Choosing how the voices are made is the producer's ear, not ours: `scripts/audition.cjs` records a few lines several ways on ElevenLabs (tags, settings, models, other stock voices) and `node scripts/audition.cjs page` writes `out/audition/index.html` and `out/audition/reel.mp4`, every take numbered with exactly what was sent. It needs the same sign-off flag plus `AUDITION_CAP=<credits>`, counts every character sent and refuses a call that would pass the cap. What the producer picked from the first auditions is now how `voice.cjs` records: the `eleven_v4` model at stability 0.5, directions written as tags (`[shouting; furious]`, with `| words as sent | stability` for a run-up, pushed punctuation or a looser take), and `voice.cjs adopt "<words of the line>" take.mp3` to keep a take the producer chose instead of recording the line again. Two takes of one send differ enough that the producer chose between them, so a line that disappoints is worth one more take before its direction is rewritten. What the account's key allows, as found in December 2026: `eleven_v4` answers; designing a voice, reading the credit balance and listing models are refused.
 8. Tell the user plainly what was checked by eye, what was only measured, and what was not checked. Nobody in this pipeline can hear: say so every time, and never describe how the mix or a voice sounds.
 
+Consultants (also in `.claude/agents/`) advise; they are not gates and never edit story files unless asked:
+- `series-composer`: arcs, and where each chapter or episode ends.
+- `lore-keeper`: skill and world rules, and the rules ledger.
+- `adaptation-supervisor`: page to screen.
+- `character-designer`: telling the cast apart, appeal.
+- `franchise-producer`: hook, retention, where the effort and credits go.
+
+Call them when planning an arc, adapting a chapter, or adding a character. Their recommendations are collected in `src/anime/CONSULT.md`.
+
 Two formats, both through the same gates. A **short** is 15 to 40 seconds: it opens on the action, carries one joke or one twist, and ends on a question. An **episode** is 55 to 90 seconds. Cut the short first; make the episode only if the short earns it. The lint knows both and also counts shots that are only a face and a line: a warning there means the cut is people taking turns to speak, which does not hold a scrolling audience.
 
 Every tool takes `EPISODE=name` (names are in `src/anime/episodes/index.ts`; the default is `ep01`), for example `EPISODE=ep01-short npm run storyboard`. Anything but `ep01` writes its sheets into `out/<name>/` and its video to `out/<name>-voiced.mp4`. Before rewording any spoken line run `node scripts/voice.cjs cost`: each take costs credits and the account can run out mid-episode.
