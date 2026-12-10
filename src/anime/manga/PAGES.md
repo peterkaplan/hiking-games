@@ -82,6 +82,36 @@ half by half on a phone held upright before the page turns.
 
 ## Things in the scene: objects, vehicles, light
 
+**An object insert** is one thing as the subject of a panel, big, lying on a
+surface that says where we are, its words readable on a page 540 px wide:
+
+    > crossing | CU | | 55% object=phone:ring on=zebra view=top time=night
+    SYSTEM: From: Home / Daddy, are you coming home?
+
+| word | what it does |
+|---|---|
+| `object=kind[:state...]` | `phone` (`ring` call screen, `thread` text thread (the default), `off` dark screen, `cracked` over any of them), `sheet` / `paper` / `order` (`:photo` clips a photo on), `photo`, `frame`, `onigiri`, `cup`, `can`, `keys`, `umbrella`, `cap` |
+| `on=surface` | `zebra` (the crossing's bars), `road`, `counter` (its front edge, the till and coin tray), `table` (boards), `floor` (tiles), `bed` (a sheet in folds); without it, from the set (`crossing` is the zebra, `konbini` the counter) |
+| `view=top` / `view=low` | straight down on it (the default), or low and three-quarter: the surface runs to a horizon, with the street, the sky or a wall above it |
+| `time=night` / `day` / `dawn` | night sinks the surface and a lit phone throws a pool of glow; dawn slants light and a long shadow; without it, from the set (`-dawn`) or night |
+
+The panel's `SYSTEM:` rows (split by ` / `) are written on the object, not in
+a window: `From:` names the caller or the thread, the rest are the messages;
+on a sheet the first row is its title band and the rest its lines; on a photo
+a caption; on anything else a label (the keys' tag, the can's label, the
+cap's badge). Words never go below 20 page px (9 px at 540); a thing in a
+small panel is drawn larger than the panel and runs off it, its top kept in,
+so the words stay readable and only the end of a long message is lost. Other
+letters (SFX, narration) keep clear of the object. With `inset-br 34%` an
+object insert sits as a small inset over the panel before it.
+
+Words painted into the art of any other panel (signs, name tags, labels) that
+come out under 9 px on a 540 px page are listed as a warning when the page
+renders, naming the page, panel and size. The page number sits in a margin
+clear of every picture and letter (outer foot, else outer head, else beside
+the spine, else in the outer side margin at the foot of the live area); a page
+with no clear margin prints none.
+
 **Objects** are panel words, `kind@x,y`: the foot of the thing (the middle of
 a wall thing) at a fraction of the panel, or `kind@name` beside a figure where
 that thing goes (a chair under them, a cat at their feet, a shoebox behind

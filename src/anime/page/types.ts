@@ -109,8 +109,29 @@ export type Light = {
   through: string[];
 };
 
+/** What an object insert can lie on (object.ts). */
+export type Surface = "road" | "zebra" | "counter" | "table" | "floor" | "bed";
+
+/**
+ * An object insert (`object=phone:ring on=zebra view=low time=night`): one
+ * thing filling the panel, lying on a surface that says where we are, big
+ * enough that what is written on it reads at phone size. Its words are the
+ * panel's SYSTEM line, rows split by ` / `.
+ */
+export type ObjectShot = {
+  kind: string;
+  /** what state it is in: `ring`, `thread`, `off`, `cracked`, `photo`... */
+  states: string[];
+  on?: Surface;
+  /** straight down on it, or low and three-quarter, the surface running off to a horizon */
+  view: "top" | "low";
+  time?: "night" | "day" | "dawn";
+};
+
 export type PanelSpec = {
   shot: Shot;
+  /** one object filling the panel, lying on a surface */
+  object?: ObjectShot;
   /** share of its row's width, 0..1, when the writer gave one */
   width?: number;
   /** share of its column's height, for a panel stacked under the one before it */

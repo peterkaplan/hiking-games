@@ -10,8 +10,9 @@ import { setMangaScreen, setStyle } from "../render/style";
 import { turnHeads } from "../render/turnhead";
 import { FONT_COMIC } from "../render/text";
 import { type Plan, PROP_EXTENT, planPanel, toPage } from "./frame";
-import { GUTTER, layoutPage, MARGIN, PAGE_H, PAGE_W, type PanelBox, type Pt, sheetWidth } from "./geometry";
-import { drawLetters, type Face, type Held, type PanelLetters, placeLetters, safeBoxOf, type Speaker, textArea } from "./letter";
+import { type Box, GUTTER, layoutPage, MARGIN, PAGE_H, PAGE_W, type PanelBox, type Pt, sheetWidth } from "./geometry";
+import { drawLetters, type Face, type Held, type PanelLetters, type Placed, placeLetters, safeBoxOf, type Speaker, textArea } from "./letter";
+import { drawObjectPanel, MIN_TEXT, objectKeep, PHONE_SCALE } from "./object";
 import { backdropOf, dressingBox, dressingPlaces, drawPicture, drivenFaces, noteOf } from "./picture";
 import type { Book, PageSpec, PanelSpec, Side } from "./types";
 
@@ -33,6 +34,45 @@ const SPINE_WORDS = 70;
 const SPINE_FACES = 50;
 /** Held things a phone thread or a window can be shown on. */
 const HELD_KINDS = new Set(["phone", "paper", "page", "letter", "folded", "order"]);
+
+const ROW_SPLIT = /\s+\/\s+/;
+const FONT_PX_RE = /(\d+(?:\.\d+)?)px/;
+/** Words of fewer letters than this painted small are texture (a price, a keypad), not something the reader must read. */
+const PROBE_MIN_LETTERS = 3;
+
+/**
+ * Run `draw` while noting every word painted with fillText that comes out
+ * smaller than MIN_TEXT page px (`k` canvas px per page px): signs, tags and
+ * labels in the art that would not read on a page 540 px wide. Returns them
+ * as `"WORD" 6 px` at that width.
+ */
+const probeText = (k: number, draw: () => void): string[] => {
+  const proto = CanvasRenderingContext2D.prototype;
+  const original = proto.fillText;
+  const found = new Map<string, number>();
+  proto.fillText = function probe(this: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth?: number) {
+    const words = String(text).trim();
+    const px = Number(FONT_PX_RE.exec(this.font)?.[1] ?? 0);
+    const m = this.getTransform();
+    const at = m.transformPoint(new DOMPoint(x, y));
+    const onCanvas = at.x > 0 && at.y > 0 && at.x < this.canvas.width && at.y < this.canvas.height;
+    const page = (px * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c))) / k;
+    if (onCanvas && words.replace(/[^\p{L}]/gu, "").length >= PROBE_MIN_LETTERS && page > 0 && page < MIN_TEXT && this.globalAlpha > 0.3) {
+      found.set(words, Math.min(found.get(words) ?? Number.POSITIVE_INFINITY, page));
+    }
+    if (maxWidth === undefined) {
+      original.call(this, text, x, y);
+    } else {
+      original.call(this, text, x, y, maxWidth);
+    }
+  };
+  try {
+    draw();
+  } finally {
+    proto.fillText = original;
+  }
+  return [...found.entries()].map(([w, p]) => `"${w.slice(0, 24)}" ${(p * PHONE_SCALE).toFixed(1)} px`);
+};
 
 const pathOf = (pts: Pt[], k: number) => {
   const p = new Path2D();
@@ -129,6 +169,11 @@ const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>, sh
     const b = map(f.body.x1, f.body.y1);
     bodies.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y });
   }
+  if (box.spec.object) {
+    // the object of an insert is kept clear of words as a face is
+    const o = objectKeep(box.spec.object, box.box.w, box.box.h);
+    keep.push({ x: box.box.x + o.x, y: box.box.y + o.y, r: o.r, tag: `object:${box.spec.object.kind}` });
+  }
   const lead = speakers[0];
   const backdrop = backdropOf(plan.shot);
   let action: Pt = { x: box.box.x + box.box.w * 0.5, y: box.box.y + box.box.h * 0.4 };
@@ -143,7 +188,8 @@ const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>, sh
     safe: safeBoxOf(box.box, sheetW),
     speakers,
     bodies,
-    letters: box.spec.letters,
+    // an object insert carries its SYSTEM words on the object itself
+    letters: box.spec.object ? box.spec.letters.filter((l) => l.kind !== "system") : box.spec.letters,
     action,
     lastSeen,
     inset: box.host !== undefined,
@@ -276,20 +322,58 @@ const drawNameMarks = (ctx: Ctx2D, book: Book, page: PageSpec, boxes: PanelBox[]
 };
 
 /** The printed page number at the outer foot; a spread has one on each half. */
-const drawFolio = (ctx: Ctx2D, page: PageSpec, k: number) => {
+const FOLIO_PX = 24;
+
+/** The bounding box of a placed letter, in page px. */
+const letterBox = (p: Placed): Box => {
+  const s = p.outline;
+  const b = s.kind === "rect" ? { x: s.x, y: s.y, w: s.w, h: s.h } : { x: s.cx - s.a, y: s.cy - s.b, w: s.a * 2, h: s.b * 2 };
+  return p.sub ? { x: Math.min(b.x, p.sub.x), y: Math.min(b.y, p.sub.y), w: Math.max(b.x + b.w, p.sub.x + p.sub.w) - Math.min(b.x, p.sub.x), h: Math.max(b.y + b.h, p.sub.y + p.sub.h) - Math.min(b.y, p.sub.y) } : b;
+};
+
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * The printed page number, in the margin only: at the outer foot, else the
+ * outer head, else the foot or head beside the spine, else in the outer side
+ * margin level with the foot of the live area; never over a picture
+ * (a bled one included) or a letter. A page with no clear margin prints no
+ * number, as a full-bleed page in print does not.
+ */
+const drawFolio = (ctx: Ctx2D, page: PageSpec, k: number, boxes: PanelBox[], placed: Placed[]) => {
   const sheetW = sheetWidth(page);
   const numbers = page.spread ? [page.number, page.number + 1] : [page.number];
   const panels = page.rows.flatMap((r) => r.panels).filter((p) => p.inset === undefined);
+  const taken = [...boxes.map((b) => b.box), ...placed.map(letterBox)];
   ctx.save();
   ctx.scale(k, k);
   // on a page gone black for a memory the number is printed white
   ctx.fillStyle = panels.length > 0 && panels.every((p) => p.flashback) ? "#ffffff" : "#000000";
-  ctx.font = `700 22px ${FONT_COMIC}`;
+  ctx.font = `700 ${FOLIO_PX}px ${FONT_COMIC}`;
   ctx.textBaseline = "middle";
   for (const number of numbers) {
     const right = number % 2 === 1;
-    ctx.textAlign = right ? "right" : "left";
-    ctx.fillText(String(number), right ? sheetW - MARGIN.outer : MARGIN.outer, PAGE_H - MARGIN.bottom / 2 + 4);
+    const half = page.spread && number !== page.number ? PAGE_W : 0;
+    const tw = ctx.measureText(String(number)).width;
+    const outerX = right ? half + PAGE_W - MARGIN.outer - tw : half + MARGIN.outer;
+    const innerX = right ? half + MARGIN.inner : half + PAGE_W - MARGIN.inner - tw;
+    const foot = PAGE_H - MARGIN.bottom / 2 + 4;
+    const head = MARGIN.top / 2;
+    const spots = [
+      { x: page.spread ? (right ? sheetW - MARGIN.outer - tw : MARGIN.outer) : outerX, y: foot },
+      { x: page.spread ? (right ? sheetW - MARGIN.outer - tw : MARGIN.outer) : outerX, y: head },
+      { x: innerX, y: foot },
+      { x: innerX, y: head },
+      // in the outer side margin, level with the foot of the live area, when a bleed has taken the foot and head
+      { x: right ? half + PAGE_W - (MARGIN.outer + tw) / 2 : half + (MARGIN.outer - tw) / 2, y: PAGE_H - MARGIN.bottom - FOLIO_PX },
+    ];
+    const pad = 8;
+    const spot = spots.find((s) => !taken.some((t) => overlaps(t, { x: s.x - pad, y: s.y - FOLIO_PX / 2 - pad, w: tw + pad * 2, h: FOLIO_PX + pad * 2 })));
+    if (!spot) {
+      continue;
+    }
+    ctx.textAlign = "left";
+    ctx.fillText(String(number), spot.x, spot.y);
   }
   ctx.restore();
 };
@@ -409,7 +493,23 @@ export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, m
     const plan = planPanel(box.spec.shot, box.spec, w / h, room, castOf(book.episode));
     picture.width = Math.max(4, Math.ceil(w * k));
     picture.height = Math.max(4, Math.ceil(h * k));
-    drawPicture(picture, book.episode, plan, mode, k, box.spec);
+    const where = `${pages}, panel ${box.index + 1}`;
+    if (box.spec.object) {
+      const shot = box.spec.shot;
+      const rows = box.spec.letters.filter((l) => l.kind === "system").flatMap((l) => l.line.text.split(ROW_SPLIT));
+      const night = shot.fx.includes("dark") || !(shot.location.endsWith("-dawn") || shot.location.includes("dentist"));
+      for (const note of drawObjectPanel(picture, box.spec.object, shot.location, night, rows, k)) {
+        diagnostics.push({ level: "warn", message: `${where}: ${note}` });
+      }
+    } else {
+      const small = probeText(k, () => drawPicture(picture as HTMLCanvasElement, book.episode, plan, mode, k, box.spec));
+      if (small.length > 0) {
+        diagnostics.push({
+          level: "warn",
+          message: `${where}: words painted into the art come out under ${(MIN_TEXT * PHONE_SCALE).toFixed(0)} px on a 540 px page: ${small.join(", ")}`,
+        });
+      }
+    }
     const memory = box.spec.flashback && mode === "final";
     if (memory) {
       const pc = picture.getContext("2d");
@@ -454,7 +554,7 @@ export const drawPage = (canvas: HTMLCanvasElement, book: Book, index: number, m
   if (mode === "name") {
     drawNameMarks(ctx, book, page, boxes, k);
   } else {
-    drawFolio(ctx, page, k);
+    drawFolio(ctx, page, k, boxes, placed);
   }
   return diagnostics;
 };
