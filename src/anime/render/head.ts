@@ -953,38 +953,39 @@ const NAPE_SHADE: P[] = [
 
 const drawBackFall = (ctx: Ctx2D, look: Look, sheet: Sheet, back: P[], hang: (pts: P[]) => P[]) => {
   const line = hairInk(look);
+  const { lit, shade } = paintOf(look);
   const bottom = Math.max(...back.map((p) => p[1]));
   flat(
     ctx,
     back,
     vGrad(ctx, -1.7, bottom, [
-      [0, mixColor(look.hair, look.hairLight, 0.15)],
-      [0.55, look.hair],
-      [1, mixColor(look.hair, look.hairShade, 0.75)],
+      [0, mixColor(lit, look.hairLight, 0.15)],
+      [0.55, lit],
+      [1, mixColor(lit, shade, 0.75)],
     ])
   );
   ctx.save();
   pathOf(ctx, back);
   ctx.clip();
-  flat(ctx, NAPE_SHADE, look.hairShade);
+  flat(ctx, NAPE_SHADE, shade);
   // the far side's shade on the head; below the jaw the hair falls into the light again
   ctx.beginPath();
   ctx.rect(-60, -60, 120, 60.5);
   ctx.clip();
   for (const shape of sheet.shade) {
-    flat(ctx, shape, look.hairShade);
+    flat(ctx, shape, shade);
   }
   for (const strand of sheet.back.strands) {
     const pts = spline(hang(strand), false, 12);
     // the lock's own shadow beside its line, then the line from the tip up
-    brush(ctx, pts.map(([x, y]): P => [x + 0.05, y + 0.02]), { w: [0, 0.05, 0.08, 0.06, 0], color: look.hairShade });
+    brush(ctx, pts.map(([x, y]): P => [x + 0.05, y + 0.02]), { w: [0, 0.05, 0.08, 0.06, 0], color: shade });
     brush(ctx, pts, { w: [0, 0.008, 0.016, 0.02, 0], color: line });
   }
   ctx.restore();
   for (const [a, b] of sheet.back.flicks) {
     const L = spline(hang(a), false, 10);
     const R = spline(hang(b), false, 10);
-    flat(ctx, [...L, ...R], look.hairShade);
+    flat(ctx, [...L, ...R], shade);
     brush(ctx, L, { w: [0, 0.022, 0.028, 0.006], color: line });
     brush(ctx, R, { w: [0.006, 0.02, 0.014, 0], color: line });
   }
@@ -1611,11 +1612,35 @@ type EyeKind = { male: boolean; extra: boolean; iris: number; gaze: [number, num
 /** A dead stare (`dead`): the iris gone to a dark ring. Every other blank stare is a shrunken iris that keeps its light. */
 const deadStare = (spec: ExprSpec) => Boolean(spec.blank && spec.gloom);
 
+/** A woman's lash from the inner corner to the outer: nothing at the inner end, heaviest over the outer third. */
+const LASH_PROFILE_F = [0, 0.03, 0.045, 0.055, 0.06, 0.04];
+
+/** Where a woman's lash starts: the first point of the lid inside the top 30% of the eye, so the lash never runs down the inner corner. */
+const lashStart = (U: P[], top: number, bottom: number) => {
+  const limit = top + 0.3 * (bottom - top);
+  const i = U.findIndex((p) => p[1] <= limit);
+  return Math.max(0, Math.min(U.length - 4, i));
+};
+
+/**
+ * The iris's half-height. A man's is set by its width; a woman's by her own
+ * eye's white, hanging from the lash with its bottom 0.04 above the lower lid,
+ * so both eyes fill the same share of their whites.
+ */
+const irisHeight = (male: boolean, rx: number, room: number) => {
+  if (male) {
+    return Math.min(rx * 1.5, Math.max(rx * 1.3, room / 1.75));
+  }
+  return Math.max(rx * 1.1, room / 1.7);
+};
+
 /**
  * One eye from its sheet. `sy` is how much taller than traced the eye is being
- * drawn, so the lash keeps its designed thickness in face units.
+ * drawn, so the lash keeps its designed thickness in face units. A woman's far
+ * eye is given the near eye's half-width, `nearHalfW`: its iris is the near
+ * one turned away, not one sized to the narrow white alone.
  */
-const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open: number, lid: number, kind: EyeKind, sy = 1) => {
+const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open: number, lid: number, kind: EyeKind, sy = 1, nearHalfW = 0) => {
   const squash = (pts: P[], k: number): P[] => pts.map(([x, y]) => [x, y * k]);
   const U0 = spline(squash(e.upper, open), false, 10);
   const L = spline(squash(e.lower, 0.55 + 0.45 * open), false, 10);
@@ -1629,7 +1654,8 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   const mid = (Math.max(...xs) + Math.min(...xs)) / 2;
   const tAt = (x: number) => (x - inner[0]) / (outer[0] - inner[0] || 1);
   const weight = ((kind.extra ? 0.6 : 1) * (kind.male ? 0.85 : 1.15) * (1 + lid * 0.4)) / sy;
-  const thick = (t: number) => profileAt(LASH_PROFILE, t) * weight;
+  const profile = kind.male ? LASH_PROFILE : LASH_PROFILE_F;
+  const thick = (t: number) => profileAt(profile, t) * weight;
   flat(ctx, white, "#ffffff");
   ctx.save();
   pathOf(ctx, white);
@@ -1640,10 +1666,12 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   // the iris hangs from the lash: 15% of it under the lash, at 60% of the eye's width
   const small = spec.iris < 0.8 || (spec.blank && !deadStare(spec));
   const irisK = spec.blank && !deadStare(spec) ? Math.min(spec.iris, 0.42) : spec.iris;
-  const rx = 0.6 * halfW * irisK * kind.iris;
+  // the far eye's iris foreshortened from the near one's, as wide as its white leaves room for
+  const span = nearHalfW > 0 ? Math.min((halfW * 0.8) / 0.6, Math.max(halfW, nearHalfW * 0.75)) : halfW;
+  const rx = 0.6 * span * irisK * kind.iris;
   const lashLow = yAt(U0, mid) + thick(tAt(mid)) / (1 + lid * 0.4);
   // a tall eye takes a taller iris, so it still reaches down to the lower lid
-  const ry = small ? rx * 1.12 : Math.min(rx * 1.5, Math.max(rx * 1.3, (yAt(L, mid) - lashLow) / 1.75));
+  const ry = small ? rx * 1.12 : irisHeight(kind.male, rx, yAt(L, mid) - 0.04 / sy - lashLow);
   const gx = kind.gaze[0] * Math.max(0, halfW - rx) * 0.75;
   const gy = kind.gaze[1] * ry * 0.2;
   const cy = small ? (yAt(U0, mid) + yAt(L, mid)) / 2 + 0.01 : lashLow - ry * 0.3 + ry;
@@ -1672,7 +1700,16 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
       brush(ctx, crease, { w: [0, 0.012, 0.01, 0], color: lash, alpha: 0.5 });
     }
   }
-  flat(ctx, lashCrescent(U, thick, kind.extra ? 0 : 0.05), lash);
+  if (kind.male) {
+    flat(ctx, lashCrescent(U, thick, kind.extra ? 0 : 0.05), lash);
+  } else {
+    // a woman's lash starts thin inside the top of the eye; below it the white is closed by a fine line
+    const top = Math.min(...U.map((p) => p[1]));
+    const bottom = Math.max(...L.map((p) => p[1]));
+    const from = lashStart(U, top, bottom);
+    brush(ctx, U.slice(0, from + 2), { w: [0.007, 0.007, 0.004], color: look.skinLine, alpha: 0.7 });
+    flat(ctx, lashCrescent(U.slice(from), thick, kind.extra ? 0 : 0.05), lash);
+  }
   if (!(kind.male || kind.extra)) {
     // three short lashes off the outer end of the lid, rising and fanning out
     const n = U.length;
@@ -2284,15 +2321,25 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, lid: number, kind: Eye
     const eyes = eyesOf(look, sheet);
     const ew = look.face?.eyeW ?? 1;
     const eh = look.face?.eyeH ?? 1;
+    const spanOf = (eye: SheetEye) => {
+      const xs = eye.upper.map((p) => p[0]);
+      const ys = [...eye.upper, ...eye.lower].map((p) => p[1]);
+      return { halfW: (Math.max(...xs) - Math.min(...xs)) / 2, h: Math.max(...ys) - Math.min(...ys) };
+    };
+    const nearSpan = spanOf(eyes.near);
+    const farSpan = spanOf(eyes.far);
     for (const e of [eyes.far, eyes.near]) {
+      const far = e === eyes.far;
       ctx.save();
       ctx.translate(e.cx, 0.02);
       // a man's eye is drawn taller than it was traced; the far one is kept narrow so its white stays on the face
-      const wide = e === eyes.far ? 0.9 : 1.08;
-      const sy = (look.male ? EYE_UP * 1.24 : EYE_UP) * eh;
+      const wide = far ? 0.9 : 1.08;
+      // a woman's far eye is turned away: a little shorter than the near one, and never more than 5% taller
+      const turned = far && !look.male ? Math.min(0.96, (1.05 * nearSpan.h) / (farSpan.h || 1)) : 1;
+      const sy = (look.male ? EYE_UP * 1.24 : EYE_UP) * eh * turned;
       ctx.scale((look.male ? EYE_UP * wide : EYE_UP) * ew, sy);
       ctx.translate(-e.cx, 0);
-      drawSheetEye(ctx, look, spec, e, open, lid, kind, sy);
+      drawSheetEye(ctx, look, spec, e, open, lid, kind, sy, far && !look.male ? nearSpan.halfW : 0);
       ctx.restore();
     }
   } else {
@@ -2847,11 +2894,12 @@ const drawBackOfHead = (ctx: Ctx2D, look: Look, sway: number, key: P) => {
   union(ctx, shapes);
   ctx.clip();
   // the hair under the top layer shows at the nape, under the tips of the locks hanging over it
-  flat(ctx, napeShade(sway), look.hairShade);
+  const { shade } = paintOf(look);
+  flat(ctx, napeShade(sway), shade);
   // the far side, turned from the light
   const far = key[0] >= 0 ? -1 : 1;
-  flat(ctx, [[far * 0.5, -1.9], [far * 0.34, -1.3], [far * 0.52, -1.12], [far * 0.34, -0.6], [far * 0.5, -0.4], [far * 0.36, 0.2], [far * 0.5, 0.5], [far * 0.4, 1.6], [far * 1.6, 1.6], [far * 1.6, -1.9]], look.hairShade);
-  if (lum(look.hair) >= 0.2 && !look.extras.some((x) => HATS.has(x))) {
+  flat(ctx, [[far * 0.5, -1.9], [far * 0.34, -1.3], [far * 0.52, -1.12], [far * 0.34, -0.6], [far * 0.5, -0.4], [far * 0.36, 0.2], [far * 0.5, 0.5], [far * 0.4, 1.6], [far * 1.6, 1.6], [far * 1.6, -1.9]], shade);
+  if (!look.extras.some((x) => HATS.has(x))) {
     drawHalo(ctx, look, -0.1);
   }
   // where two locks meet, a line up toward the crown, fading before it
