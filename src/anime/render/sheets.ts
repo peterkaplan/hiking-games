@@ -201,6 +201,9 @@ const N: P = [0.25, -1.62];
 
 const FAR_SHADE: P[] = [[0.7, -1.7], [0.84, -1.1], [0.9, -0.4], [0.9, 0.9], [1.3, 0.9], [1.3, -1.7]];
 
+/** The far side's shade on a side-parted head, where the fringe sweeps away from the far side and leaves more of it turned from the light. */
+const PARTED_FAR: P[] = [[0.52, -1.7], [0.66, -1.1], [0.72, -0.4], [0.74, 0.9], [1.3, 0.9], [1.3, -1.7]];
+
 export const SHEETS: Record<string, Sheet> = {
   // sharp, upturned eyes with a winged lash; a long swept fringe from a far-side parting
   villainess: {
@@ -421,7 +424,7 @@ export const SHEETS: Record<string, Sheet> = {
       { l: [N, [-0.1, -1.1], [-0.34, -0.52], [-0.22, 0.02]], r: [[-0.22, 0.02], [-0.08, -0.44], [0.12, -1.0], N], wl: 0.016, wr: 0.014 },
       { l: [N, [0.12, -1.0], [0.06, -0.48], [0.16, -0.06]], r: [[0.16, -0.06], [0.24, -0.52], [0.26, -1.0], N], wl: 0.012, wr: 0.012 },
     ],
-    shade: [FAR_SHADE, [[-0.86, -0.2], [-0.9, 0.1], [-0.98, 0.3], [-1.04, -0.1]], [[-0.3, -0.95], [-0.5, -0.66], [-0.68, -0.3], [-0.5, -0.62], [-0.2, -1.0]]],
+    shade: [PARTED_FAR, [[-0.86, -0.2], [-0.9, 0.1], [-0.98, 0.3], [-1.04, -0.1]], [[-0.3, -0.95], [-0.5, -0.66], [-0.68, -0.3], [-0.5, -0.62], [-0.2, -1.0]]],
     shine: [
       { p: [[-0.84, -1.02], [-0.98, -0.76], [-1.02, -0.54]], w: 0.06 },
       { p: [[-0.42, -1.16], [-0.58, -0.98], [-0.64, -0.84]], w: 0.05 },
