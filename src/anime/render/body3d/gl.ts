@@ -130,9 +130,11 @@ const SHADOW_BIAS_SCREEN = 0.08;
  * The shirt showing in a V between lapels or a vest's fronts is a narrow inset of white: on the screen the form's
  * line turns it to shade only when it is turned well past that line (`slack`, as N.L), and only a caster standing
  * further off it than the lapels beside it do (`clear`, head radii: the head) shadows it, so it reads white below a
- * short shadow under the chin instead of a grey strip from collar to button.
+ * short shadow under the chin instead of a grey strip from collar to button. Its shadow on the screen is only what
+ * the key cannot see and a band `band` wide (head radii) along a lapel's edge where the lapel stands between it and
+ * the key, rounded by a blur `sigma` wide (head radii) before it is cut: flat white with one crisp shadow.
  */
-const INSET = { slack: 0.22, clear: 0.14 } as const;
+const INSET = { slack: 0.22, clear: 0.14, band: 0.05, sigma: 0.1 } as const;
 /** A crevice: nearer cloth standing this far (head radii) over the surface round a pixel, on a ring this wide, on this share of it. */
 const CREVICE = { ring: 0.12, near: 0.04, share: 0.35 } as const;
 /** The mask's blur, in head radii: what rounds the shadow's shapes. */
@@ -608,6 +610,8 @@ uniform float uShare;
 uniform float uMirror;
 uniform float uFoldReach;
 uniform float uFoldK;
+uniform float uBand;
+uniform vec2 uKeyPx;
 out vec4 oMask;
 ${MATERIAL_OF}
 ${READ}
@@ -645,6 +649,11 @@ void main() {
     g = ${LAME_GROUP} + lameNo;
   }
   bool narrow = lameNo > ${LAME_NO.lames};
+  // the shirt in a V on the screen: no shadow from its own turn, no crevice, no valley (see INSET)
+  bool inset = uBand > 0.0 && id == ${ID.shirt};
+  if (inset) {
+    dark = 0.0;
+  }
   float z0 = depthAt(p);
   vec3 n0 = normalOf(info);
   // what the figure sits on or holds (a kerb, a car seat, a wheel) is a set piece, not cloth: no shadow falls on
@@ -672,6 +681,26 @@ void main() {
       }
     }
     dark = max(dark, hit / 9.0);
+  }
+  if (inset) {
+    // a band along the edge of a lapel (or the coat's front) standing between it and the key
+    for (int k = 1; k <= 24; k++) {
+      float t = float(k);
+      if (t > uBand) {
+        break;
+      }
+      ivec2 q = p + ivec2(round(uKeyPx * t));
+      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || texelFetch(tCol, q, 0).a < 0.5) {
+        break;
+      }
+      int iq = pieceOf(texelFetch(tInfo, q, 0));
+      if (iq == ${ID.lapel} || iq == ${ID.blazerL} || iq == ${ID.blazerR} || iq == ${ID.collar} || iq == ${ID.vest} || iq == ${ID.jacket}) {
+        dark = 1.0;
+        break;
+      }
+    }
+    oMask = vec4(dark, float(g + 1) / 255.0, gloss, 1.0);
+    return;
   }
   if (dark < 1.0 && uRing >= 1.0 && lameNo == 0) {
     // a crevice: nearer cloth standing over the surface's own tangent plane on enough of a ring round it
@@ -715,6 +744,9 @@ uniform vec2 uSize;
 uniform vec2 uDir;
 uniform int uRadius;
 uniform float uSigma;
+uniform float uWideG;
+uniform int uWideRadius;
+uniform float uWideSigma;
 out vec4 oMask;
 void main() {
   ivec2 size = ivec2(uSize);
@@ -749,8 +781,12 @@ void main() {
   // and every piece's, for a sliver
   float ar = 0.0;
   float aw = 0.0;
-  float k2 = -0.5 / (uSigma * uSigma);
-  for (int k = -uRadius; k <= uRadius; k++) {
+  // the shirt's (uWideG: its group) is rounded wider before it is cut
+  bool wide = uWideG > 0.0 && abs(c.g - uWideG) < 0.5 / 255.0;
+  float sigma = wide ? uWideSigma : uSigma;
+  int radius = wide ? uWideRadius : uRadius;
+  float k2 = -0.5 / (sigma * sigma);
+  for (int k = -radius; k <= radius; k++) {
     ivec2 q = p + dir * k;
     if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
       continue;
@@ -1217,6 +1253,8 @@ const setup = (): Gl => {
     uRing: { value: 0 },
     uNear: { value: CREVICE.near },
     uShare: { value: CREVICE.share },
+    uBand: { value: 0 },
+    uKeyPx: { value: new Vector2() },
   });
   const blur = pass(BLUR_FRAG, {
     tSrc: { value: maskA.texture },
@@ -1224,6 +1262,9 @@ const setup = (): Gl => {
     uDir: { value: new Vector2(1, 0) },
     uRadius: { value: 1 },
     uSigma: { value: 1 },
+    uWideG: { value: 0 },
+    uWideRadius: { value: 1 },
+    uWideSigma: { value: 1 },
   });
   const edge = pass(EDGE_FRAG, {
     ...read,
@@ -2237,6 +2278,14 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const a21 = -ay * m.b;
   const a22 = ay * m.d;
   const det = a11 * a22 - a12 * a21 || 1;
+  // the shirt in a V: its band along a lapel, toward the key across the print (see INSET), on the screen only
+  const kx = (a11 * keyNow.x + a12 * keyNow.y) * w;
+  const ky = (a21 * keyNow.x + a22 * keyNow.y) * h;
+  const kl = Math.hypot(kx, ky);
+  if (mu.uBand && mu.uKeyPx) {
+    mu.uBand.value = video && kl > 1e-6 ? INSET.band * perUnit : 0;
+    (mu.uKeyPx.value as Vector2).set(kl > 1e-6 ? kx / kl : 0, kl > 1e-6 ? ky / kl : 0);
+  }
   (mu.uInv?.value as Vector4).set(a22 / det, -a12 / det, -a21 / det, a11 / det);
   (mu.uT?.value as Vector2).set(tx, ty);
   g.scene.clear();
@@ -2254,6 +2303,12 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   if (bu.uSigma && bu.uRadius && bu.tSrc && bu.uDir) {
     bu.uSigma.value = sigma;
     bu.uRadius.value = Math.min(12, Math.max(1, Math.ceil(sigma * 2.5)));
+    const wide = video ? sigma * (INSET.sigma / SIGMA) : sigma;
+    if (bu.uWideG && bu.uWideSigma && bu.uWideRadius) {
+      bu.uWideG.value = video ? ((GROUPS[ID.shirt] ?? ID.shirt) + 1) / 255 : 0;
+      bu.uWideSigma.value = wide;
+      bu.uWideRadius.value = Math.min(24, Math.max(1, Math.ceil(wide * 2.5)));
+    }
     bu.tSrc.value = g.maskA.texture;
     (bu.uDir.value as Vector2).set(1, 0);
     run(g.blur, g.maskB, mw, mh);
