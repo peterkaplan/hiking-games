@@ -49,7 +49,10 @@ export type Pattern =
   | "glow"
   | "board"
   | "checker"
-  | "lamp";
+  | "lamp"
+  | "kanji"
+  | "vending"
+  | "goods";
 
 const PATTERN: Record<Pattern, number> = {
   plain: 0,
@@ -82,6 +85,9 @@ const PATTERN: Record<Pattern, number> = {
   board: 27,
   checker: 28,
   lamp: 29,
+  kanji: 30,
+  vending: 31,
+  goods: 32,
 };
 
 /** A painted material: what it is, its own colour, and how it takes the light. */
@@ -591,6 +597,83 @@ void main() {
     float core = exp(-r * r * 2.4);
     alb = mix(uAlbedo2, uAlbedo, smoothstep(1.25, 0.15, r));
     glow *= 0.45 + 1.25 * core;
+  } else if (uPattern == ${PATTERN.kanji}) {
+    // a sign hung out over a pavement (texture coordinates across it and up it, 0..1): a column of 1/scale characters,
+    // each a few strokes on a grid (a bar across, a bar down, a sweep), in the first colour on the second, a pale rim
+    float nGl = max(1.0, floor(1.0 / uScale + 0.5));
+    vec2 f = vUv;
+    float cell = floor(f.y * nGl);
+    vec2 g = vec2(f.x, fract(f.y * nGl));
+    vec2 q = (g - vec2(0.17, 0.14)) / vec2(0.66, 0.72);
+    float id = cell * 7.0 + floor(vSeed * 97.0) * 13.0 + floor(vW.x * 3.0 + vW.z * 5.0);
+    float aa = max(fwidth(q.x), fwidth(q.y)) * 0.8 + 1e-4;
+    float sw = 0.055;
+    float ink = 0.0;
+    for (int j = 0; j < 4; j++) {
+      float fj = float(j);
+      if (hash12(vec2(id, fj * 3.1 + 1.0)) > 0.4 || j == 1) {
+        float yy = (fj + 0.5) / 4.0;
+        float a = floor(hash12(vec2(id, fj + 11.0)) * 2.0) * 0.4;
+        float b = 1.0 - floor(hash12(vec2(id, fj + 23.0)) * 2.0) * 0.4;
+        float d = max(abs(q.y - yy) - sw, max(a - q.x, q.x - b));
+        ink = max(ink, 1.0 - smoothstep(0.0, aa, d));
+      }
+    }
+    for (int j = 0; j < 3; j++) {
+      float fj = float(j);
+      if (hash12(vec2(id, fj * 5.7 + 40.0)) > 0.45) {
+        float xx = (fj + 0.5) / 3.0;
+        float a = floor(hash12(vec2(id, fj + 51.0)) * 2.0) * 0.375;
+        float b = 1.0 - floor(hash12(vec2(id, fj + 63.0)) * 2.0) * 0.375;
+        float d = max(abs(q.x - xx) - sw, max(a - q.y, q.y - b));
+        ink = max(ink, 1.0 - smoothstep(0.0, aa, d));
+      }
+    }
+    if (hash12(vec2(id, 77.0)) > 0.5) {
+      // a sweep down to the left from the top
+      vec2 sa = vec2(0.5, 1.0);
+      vec2 sb = vec2(0.02, 0.08);
+      vec2 pa = q - sa;
+      vec2 ba = sb - sa;
+      float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+      ink = max(ink, 1.0 - smoothstep(0.0, aa, length(pa - ba * h) - sw * (1.1 - 0.5 * h)));
+    }
+    ink *= step(-0.12, q.x) * step(q.x, 1.12) * step(-0.12, q.y) * step(q.y, 1.12);
+    alb = mix(uAlbedo2, uAlbedo, ink);
+    vec2 e = min(f, 1.0 - f);
+    float rim = 1.0 - smoothstep(0.035, 0.06, min(e.x, e.y * nGl * 0.9));
+    alb = mix(alb, vec3(0.92, 0.9, 0.86), rim * 0.6);
+  } else if (uPattern == ${PATTERN.vending}) {
+    // a drinks machine's face (metres: along it, and up from the ground): rows of dummy cans lit behind plastic in its
+    // upper half, a button under each, the body's own colour (the second) below
+    float y = p.y;
+    float win = step(0.92, y) * step(y, 1.72);
+    float fy = fract((y - 0.92) / 0.2667);
+    float row = floor((y - 0.92) / 0.2667);
+    float col = floor(p.x / 0.105);
+    float fx = fract(p.x / 0.105);
+    float can = (1.0 - smoothstep(0.32, 0.4, abs(fx - 0.5))) * step(0.24, fy) * step(fy, 0.86);
+    vec3 hue = 0.55 + 0.45 * cos(6.2832 * (hash12(vec2(col, row + 5.0)) + vec3(0.0, 0.33, 0.67)));
+    vec3 inner = mix(uAlbedo, hue * uAlbedo, can * 0.85);
+    float btn = step(0.07, fy) * step(fy, 0.15) * (1.0 - step(0.14, abs(fx - 0.5)));
+    inner = mix(inner, vec3(1.0, 0.42, 0.25), btn * 0.9);
+    alb = mix(uAlbedo2, inner, win);
+    glow *= win;
+  } else if (uPattern == ${PATTERN.goods}) {
+    // a shop's lit window (metres: along it, and up): shelves of goods behind the glass, every packet its own colour,
+    // each shelf's lip, the bright ceiling and its strip lights over them
+    float y = p.y;
+    float row = floor((y - 0.22) / 0.4);
+    float fy = fract((y - 0.22) / 0.4);
+    float col = floor(p.x / 0.085);
+    float fx = fract(p.x / 0.085);
+    float hh = hash12(vec2(col, row + 7.0));
+    float shelves = step(0.22, y) * step(y, 1.82);
+    float packet = step(0.12, fx) * step(fx, 0.9) * step(0.12, fy) * step(fy, 0.3 + 0.55 * hh) * step(0.12, hash12(vec2(col * 0.37, row)));
+    vec3 hue = 0.6 + 0.4 * cos(6.2832 * (hash12(vec2(col * 1.3, row)) + vec3(0.0, 0.33, 0.67)));
+    alb = mix(uAlbedo, uAlbedo * hue, packet * shelves * 0.75);
+    alb *= 1.0 - 0.18 * (1.0 - step(0.08, fy)) * shelves;
+    glow *= 0.82 + 0.5 * (1.0 - smoothstep(0.0, 0.05, abs(y - 2.3)));
   } else if (uPattern == ${PATTERN.board}) {
     // a painted board: a rim of the second colour
     vec2 f = fract(p);

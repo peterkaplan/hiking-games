@@ -102,7 +102,8 @@ vec3 lampTint(vec3 at, out float k) {
     // a lamp that shines every way colours the drops near it; a beam lights them all along its length
     float cone = spot ? smoothstep(sd.w, sd.w + 0.08, dot(lv / max(dl, 1e-3), sd.xyz)) : 1.0;
     float reach = spot ? uPoints[i].w : uWarmReach;
-    float ki = cone * pow(clamp(1.0 - dl / reach, 0.0, 1.0), 1.4) * (spot ? 1.6 : 1.0);
+    // a beam lights the drops in it brightest near the lamp, falling off fast along it
+    float ki = cone * (spot ? 3.2 * pow(clamp(1.0 - dl / reach, 0.0, 1.0), 2.2) : pow(clamp(1.0 - dl / reach, 0.0, 1.0), 1.4));
     vec3 c = uPointCol[i];
     warm += c / max(max(c.x, c.y), max(c.z, 1e-3)) * ki;
     k += ki;
@@ -111,7 +112,7 @@ vec3 lampTint(vec3 at, out float k) {
     return uCool;
   }
   vec3 tint = mix(uWarm, warm / k, 0.35);
-  return mix(uCool, tint, min(k, 1.0)) * (1.0 + 1.4 * min(k, 1.5));
+  return mix(uCool, tint, min(k, 1.0)) * (1.0 + 1.4 * min(k, 2.6));
 }
 void main() {
   // where this drop is in the box, wrapped round in world space, fallen with the time
@@ -130,7 +131,7 @@ void main() {
   p += side * position.x * w * 0.5;
   float k;
   vec3 col = lampTint(centre, k);
-  float a = uAlpha * (uWidth / w) * exp(-d * uHazeDen) * smoothstep(0.35, 1.2, d);
+  float a = uAlpha * (uWidth / w) * exp(-d * uHazeDen) * smoothstep(0.6, 2.0, d);
   vCol = col * a;
   vST = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -176,6 +177,7 @@ uniform int uNumPoints;
 out vec3 vCol;
 out vec2 vXY;
 out float vPhase;
+out float vCrown;
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -209,6 +211,7 @@ void main() {
   float life = uTime * 3.0 + aSeed.w;
   float cycle = floor(life);
   vPhase = fract(life);
+  vCrown = hash12(aSeed.zw * 37.3 + cycle * 0.61);
   vec2 h = vec2(hash12(aSeed.xy * 91.7 + cycle), hash12(aSeed.yz * 53.1 + cycle * 1.7));
   // ahead of the lens, more of them further off where the ground the frame sees is wider
   float f = mix(uRange.x, uRange.y, sqrt(h.y));
@@ -217,7 +220,7 @@ void main() {
   float size = mix(0.05, 0.1, aSeed.z);
   // the ring lies on the ground; the crown the drop throws up stands on it, turned to the lens
   vec3 p = uUpright > 0.5
-    ? centre + uRight * position.x * size * 0.9 + vec3(0.0, (position.y * 0.5 + 0.5) * size * 0.9, 0.0) + uFwd * -0.01
+    ? centre + uRight * position.x * size * 0.9 + vec3(0.0, (position.y * 0.5 + 0.5) * size * 0.7, 0.0) + uFwd * -0.01
     : centre + uRight * position.x * size + uFwd * position.y * size + vec3(0.0, 0.012, 0.0);
   float k;
   vec3 col = lampTint(centre + vec3(0.0, 0.3, 0.0), k);
@@ -233,6 +236,7 @@ precision highp float;
 in vec3 vCol;
 in vec2 vXY;
 in float vPhase;
+in float vCrown;
 uniform float uUpright;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
@@ -256,7 +260,8 @@ void main() {
     d = min(d, seg(q, vec2(0.0, 0.0), vec2(0.04, 0.95 * rise)) + 0.02);
     float flick = 1.0 - smoothstep(0.035, 0.07, d);
     float bead = 1.0 - smoothstep(0.05, 0.09, min(length(q - vec2(-0.66, 0.78 * rise)), length(q - vec2(0.66, 0.78 * rise))));
-    a = max(flick * 0.9, bead) * (1.0 - t * t);
+    // most drops only ring the water; a few throw a crown, faint
+    a = max(flick * 0.9, bead) * (1.0 - t * t) * 0.55 * step(vCrown, 0.4);
   } else {
     // the ring opening out on the water and fading
     float rr = length(vXY);

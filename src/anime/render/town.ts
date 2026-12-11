@@ -1316,7 +1316,8 @@ const roadBuilding = (ctx: Ctx2D, m: Mode, side: -1 | 1, z0: number, z1: number,
   const face = m.night ? I.ink : side < 0 ? I.light : I.mid;
   const end = m.night ? I.ink : I.dark;
   const edge = m.night ? I.paper : I.ink;
-  const was = setMat("bldg");
+  // in the round each building is its own render or tile (bldg.v0..v3; a table without them falls back to bldg)
+  const was = setMat(SINK ? `bldg.v${Math.floor(hash(`${seed}-face`) * 4)}` : "bldg");
   // the west end, toward the lens
   fill3(
     ctx,
@@ -1383,6 +1384,69 @@ const roadBuilding = (ctx: Ctx2D, m: Mode, side: -1 | 1, z0: number, z1: number,
       light3([xf - side * 0.9, 1.4, (z0 + z1) / 2], "shop", Math.min(1.6, (z1 - z0) / 6));
     }
   }
+  setMat(was);
+};
+
+/**
+ * In the round only: a lit sign hung out from a front over the pavement, a
+ * column of four characters on each face, on brackets off the wall, near the
+ * building's end toward the lens. Its colours by the tone it is given (the
+ * port's sign.kanji table).
+ */
+const kanjiSign3 = (ctx: Ctx2D, side: -1 | 1, xf: number, z: number, top: number, seed: string) => {
+  const r = rng(seed);
+  const w = 0.55 + r() * 0.2;
+  const tall = 4 * w * 1.12;
+  const y1 = Math.min(top - 0.5, 3.4 + tall + r() * 2.5);
+  const y0 = y1 - tall;
+  const xa = xf - side * 0.3;
+  const xb = xa - side * w;
+  const tone = [I.paper, I.light, I.mid, I.dark][Math.floor(r() * 4)] ?? I.paper;
+  const was = setMat("sign.frame");
+  for (const y of [y0 + 0.35, y1 - 0.35]) {
+    captureItem({ k: "line", a: [xf, y, z], b: [xa, y, z], px: 1.2, tone: "ink" });
+  }
+  box3(ctx, [Math.min(xa, xb) - 0.03, Math.max(xa, xb) + 0.03], [y0 - 0.05, y1 + 0.05], [z - 0.07, z + 0.07], { front: I.ink });
+  setMat("sign.kanji");
+  for (const zz of [z - 0.075, z + 0.075]) {
+    captureItem({
+      k: "poly",
+      pts: [
+        [xa, y0, zz],
+        [xb, y0, zz],
+        [xb, y1, zz],
+        [xa, y1, zz],
+      ],
+      tone: toneOf(tone),
+      fill: tone,
+    });
+  }
+  setMat(was);
+};
+
+/**
+ * In the round only: a drinks machine against a front, its lit face to the
+ * road (`toward` the way it faces across the street), the slot at its foot,
+ * the light it throws on the wet pavement.
+ */
+const vending3 = (ctx: Ctx2D, xf: number, z: number, toward: -1 | 1) => {
+  const xFace = xf + toward * 0.78;
+  const was = setMat("vend");
+  box3(ctx, [Math.min(xf + toward * 0.02, xFace), Math.max(xf + toward * 0.02, xFace)], [0, 1.83], [z - 0.5, z + 0.5], { front: I.mid, side: I.paper, top: I.mid });
+  setMat("vend.slot");
+  const x = xFace + toward * 0.004;
+  captureItem({
+    k: "poly",
+    pts: [
+      [x, 0.18, z - 0.32],
+      [x, 0.18, z + 0.32],
+      [x, 0.46, z + 0.32],
+      [x, 0.46, z - 0.32],
+    ],
+    tone: "ink",
+    fill: I.ink,
+  });
+  light3([xFace + toward * 0.6, 1.3, z], "vend");
   setMat(was);
 };
 
@@ -1538,6 +1602,11 @@ const shopFrontSideOn = (ctx: Ctx2D, m: Mode, sign: boolean) => {
   sideOn(ctx, xf + 0.06, 2.6, 3.4, z0, z1, I.paper, 1.8);
   setMat("mart.stripe");
   sideOn(ctx, xf + 0.07, 2.6, 2.75, z0, z1, I.ink, 0.8);
+  if (SINK) {
+    // in the round the chain's second band of colour along the fascia's top
+    setMat("mart.stripe2");
+    sideOn(ctx, xf + 0.07, 3.3, 3.4, z0, z1, I.ink);
+  }
   setMat("mart.sign");
   onFace(ctx, [xf + 0.08, 3.35, z0 + 1.2], [0, 0, z1 - z0 - 2.4], [0, -0.55, 0], 200, 10, () =>
     letter(ctx, "HELLO MART", 100, 5.5, 9.6, FONT_IMPACT, I.ink, "400")
@@ -1562,6 +1631,59 @@ const shopFrontSideOn = (ctx: Ctx2D, m: Mode, sign: boolean) => {
     }
   }
   setMat(was);
+};
+
+/**
+ * In the round only: what a Japanese street has overhead and along its
+ * pavements that the 2D set leaves out: poles on the north side too, the
+ * wires along both sides in tiers sagging between the poles, the service
+ * drops slung across the road to the fronts, and drinks machines glowing by
+ * the shop.
+ */
+const streetDressing3 = (ctx: Ctx2D, m: Mode) => {
+  const north = [93, 63, 33];
+  const south = [82, 52, 22, -8];
+  const xn = ST.kerbN - 0.45;
+  const xs = ST.frontS - 0.5;
+  for (const z of north) {
+    utilityPole(ctx, m, xn, z);
+  }
+  const was = setMat("wire");
+  // the tiers along each side: two on the top arm, two on the lower, a fat cable lower still
+  for (const [x, zs] of [
+    [xs, south],
+    [xn, [...north, 3]],
+  ] as const) {
+    for (const [dx, y] of [
+      [-0.8, 9.6],
+      [0.8, 9.6],
+      [-0.6, 8.6],
+      [0.6, 8.6],
+    ] as const) {
+      if (x === xs && y > 9) {
+        // the 2D set's own two
+        continue;
+      }
+      captureItem({ k: "wire", pts: sagging(zs.map((z): V3 => [x + dx, y, z]), 0.55), px: 0.9 });
+    }
+    setMat("wire.cable");
+    captureItem({ k: "wire", pts: sagging(zs.map((z): V3 => [x + 0.25, 7.5, z]), 0.7), px: 2 });
+    setMat("wire");
+  }
+  // service drops slung across the road from the poles to the fronts opposite, and one pole to pole
+  for (const z of south.slice(0, 3)) {
+    captureItem({ k: "wire", pts: sagging([[xs - 0.6, 8.6, z], [ST.frontN, 6.8, z + 4]], 0.9), px: 0.8 });
+    captureItem({ k: "wire", pts: sagging([[xs - 0.7, 8.55, z], [ST.frontN, 7.6, z - 3]], 0.8), px: 0.8 });
+  }
+  for (const z of north) {
+    captureItem({ k: "wire", pts: sagging([[xn + 0.6, 8.6, z], [ST.frontS, 7.0, z + 3]], 0.9), px: 0.8 });
+  }
+  captureItem({ k: "wire", pts: sagging([[xn + 0.8, 9.6, 33], [xs - 0.8, 9.6, 22]], 0.6), px: 0.9 });
+  setMat(was);
+  // drinks machines: a pair past the shop on the north side, one on the south
+  vending3(ctx, ST.frontN, 14.2, 1);
+  vending3(ctx, ST.frontN, 15.25, 1);
+  vending3(ctx, ST.frontS, 27.8, -1);
 };
 
 /** The street of the plan, by night or at dawn. */
@@ -1702,6 +1824,7 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
   ].sort((p, q) => q.a - p.a);
   let shopDrawn = false;
   let sunDrawn = m.night;
+  let nth = 0;
   for (const bl of blocks) {
     if (!sunDrawn && bl.a < 70) {
       dawnSun();
@@ -1712,6 +1835,11 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
       shopDrawn = true;
     }
     roadBuilding(ctx, m, bl.side, bl.a, bl.b, bl.h, bl.seed, hash(bl.seed) > 0.5 ? "shop" : "shutter");
+    // in the round every third building hangs a lit sign out over the pavement
+    nth += 1;
+    if (SINK && nth % 3 === 0 && bl.h > 8.5 && bl.a > 6) {
+      kanjiSign3(ctx, bl.side, bl.side < 0 ? ST.frontN : ST.frontS, bl.a + 0.9, bl.h, `${bl.seed}-sign`);
+    }
   }
   if (!shopDrawn) {
     shopFrontSideOn(ctx, m, sign);
@@ -1745,6 +1873,9 @@ const street = (ctx: Ctx2D, span: Span, m: Mode, sign: boolean) => {
       }
     }
     ctx.stroke();
+  }
+  if (SINK) {
+    streetDressing3(ctx, m);
   }
   carSignal(ctx, m);
   walkSignal(ctx, m, ST.kerbN - 0.4, ST.cross[0] - 0.4, 1);
@@ -3438,10 +3569,30 @@ const truckFront = (ctx: Ctx2D, x: number, z: number) => {
   }
   // the badge, the grille barred in white
   setMat("truck.badge");
-  upright(ctx, x - 0.3, x + 0.3, 1.24, 1.34, z - 0.02, I.paper, 1.2);
-  onFace(ctx, [x - 0.3, 1.34, z - 0.025], [0.6, 0, 0], [0, -0.1, 0], 60, 10, () => {
-    letter(ctx, "TRUCK", 30, 5.4, 8, FONT_IMPACT, I.ink, "400");
-  });
+  if (SINK) {
+    // in the round a maker's badge, not a word: a chrome oval, dark inside, a chrome chevron on it
+    const oval = (rx: number, ry: number, dz: number): V3[] => disc(x, 0, 0, 1, 32).map(([px, , pz]): V3 => [x + (px - x) * rx, 1.29 + pz * ry, z - dz]);
+    captureItem({ k: "poly", pts: oval(0.17, 0.075, 0.03), tone: "paper", fill: I.paper });
+    captureItem({ k: "poly", pts: oval(0.145, 0.058, 0.034), tone: "ink", fill: I.ink, mat: "truck.badge.ink" });
+    captureItem({
+      k: "poly",
+      pts: [
+        [x - 0.09, 1.31, z - 0.038],
+        [x, 1.255, z - 0.038],
+        [x + 0.09, 1.31, z - 0.038],
+        [x + 0.09, 1.33, z - 0.038],
+        [x, 1.275, z - 0.038],
+        [x - 0.09, 1.33, z - 0.038],
+      ],
+      tone: "paper",
+      fill: I.paper,
+    });
+  } else {
+    upright(ctx, x - 0.3, x + 0.3, 1.24, 1.34, z - 0.02, I.paper, 1.2);
+    onFace(ctx, [x - 0.3, 1.34, z - 0.025], [0.6, 0, 0], [0, -0.1, 0], 60, 10, () => {
+      letter(ctx, "TRUCK", 30, 5.4, 8, FONT_IMPACT, I.ink, "400");
+    });
+  }
   setMat("truck.grille");
   upright(ctx, x - 0.7, x + 0.7, 0.72, 1.18, z - 0.02, I.ink, 1.4);
   for (let y = 0.78; y < 1.16; y += 0.08) {
@@ -3468,7 +3619,26 @@ const truckFront = (ctx: Ctx2D, x: number, z: number) => {
     const hx = x + s * 0.86;
     const [lx, ly] = P(hx, 0.83, z - 0.04);
     glow2(ctx, lx, ly, sc * 0.42, [I.light, I.paper]);
-    upright(ctx, hx - 0.22, hx + 0.22, 0.72, 0.94, z - 0.03, I.paper, 1.2);
+    if (SINK) {
+      // in the round: a dark housing, a round lens in a chrome ring and a smaller one beside it, an amber lamp at the corner
+      setMat("truck.lamp.housing");
+      upright(ctx, hx - 0.25, hx + 0.25, 0.7, 0.96, z - 0.026, I.ink);
+      for (const [cx, rad] of [
+        [hx - s * 0.075, 0.1],
+        [hx + s * 0.15, 0.062],
+      ] as const) {
+        const ring = (rr: number, dz: number): V3[] => disc(cx, 0, 0, rr, 28).map(([px, , pz]): V3 => [px, 0.83 + pz, z - dz]);
+        setMat("truck.lamp.ring");
+        captureItem({ k: "poly", pts: ring(rad + 0.018, 0.03), tone: "light", fill: I.light });
+        setMat("truck.lamp");
+        captureItem({ k: "poly", pts: ring(rad, 0.034), tone: "paper", fill: I.paper });
+      }
+      setMat("truck.amber");
+      upright(ctx, x + s * 1.0 - 0.09, x + s * 1.0 + 0.09, 0.615, 0.685, z - 0.03, I.paper);
+      setMat("truck.lamp");
+    } else {
+      upright(ctx, hx - 0.22, hx + 0.22, 0.72, 0.94, z - 0.03, I.paper, 1.2);
+    }
     light3([hx, 0.83, z - 0.5], "headlight");
     rays(ctx, lx, ly, sc * 0.45, sc * 1.4, 22, `beam${s}`, 0.9);
     ctx.fillStyle = I.paper;

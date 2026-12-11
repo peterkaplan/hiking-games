@@ -123,6 +123,25 @@ const NIGHT_STREET: SetRig["materials"] = {
   kerb: { pattern: "concrete", albedo: "#a2a29e", albedo2: "#70706e", wet: 0.5 },
   marking: { pattern: "marking", albedo: "#d2d4d4", albedo2: "#6e7076", wet: 0.6 },
   bldg: { pattern: "plaster", albedo: "#8a8476", albedo2: "#5c6678", wet: 0.15 },
+  // each front its own: a beige render, a brown tile, a grey concrete, a pale grey tile
+  "bldg.v0": { pattern: "plaster", albedo: "#b8a890", albedo2: "#a8987e", wet: 0.15 },
+  "bldg.v1": { pattern: "tiles", albedo: "#8a6a5a", albedo2: "#6a5044", wet: 0.2, scale: 0.4 },
+  "bldg.v2": { pattern: "concrete", albedo: "#6a7078", albedo2: "#555a62", wet: 0.15, scale: 1.2 },
+  "bldg.v3": { pattern: "tiles", albedo: "#c8c8c8", albedo2: "#a4a6aa", wet: 0.2, scale: 0.35 },
+  // signs hung out over the pavements, lit from inside: a column of characters, each in its own colours
+  "sign.frame": { pattern: "metal", albedo: "#2a2c32", line: { as: "rod", r: 0.025 } },
+  "sign.kanji": {
+    paper: { pattern: "kanji", albedo: "#c42a1e", albedo2: "#fbf5e8", glow: 1.05, unit: true, scale: 0.25, noShadow: true },
+    light: { pattern: "kanji", albedo: "#1c1a18", albedo2: "#ffd43c", glow: 1.0, unit: true, scale: 0.25, noShadow: true },
+    mid: { pattern: "kanji", albedo: "#fff6ea", albedo2: "#c8261c", glow: 0.95, unit: true, scale: 0.25, noShadow: true },
+    default: { pattern: "kanji", albedo: "#ffffff", albedo2: "#1f4fb0", glow: 0.95, unit: true, scale: 0.25, noShadow: true },
+  },
+  // drinks machines: the lit face rows of cans over a white body
+  vend: {
+    paper: { pattern: "vending", albedo: "#f2f8ff", albedo2: "#e4e8ee", glow: 1.25 },
+    default: { pattern: "plain", albedo: "#d8dce4", gloss: 0.4 },
+  },
+  "vend.slot": { pattern: "plain", albedo: "#14161c", gloss: 0.5 },
   "bldg.parapet": { pattern: "concrete", albedo: "#76726c", albedo2: "#4e4c4a" },
   "bldg.window": {
     paper: { pattern: "window", albedo: "#ffd8a0", albedo2: "#3a3a40", glow: 0.95, unit: true },
@@ -153,12 +172,15 @@ const NIGHT_STREET: SetRig["materials"] = {
   "pole.arm": { pattern: "metal", albedo: "#3a3c42", line: { as: "rod", k: 0.022 } },
   "pole.box": { pattern: "metal", albedo: "#8a8e96" },
   wire: { pattern: "plain", albedo: "#15161a", line: { as: "rod", r: 0.012 } },
-  "mart.glass": { pattern: "glow", albedo: "#f4fbff", glow: 1.25, noShadow: true },
+  "wire.cable": { pattern: "plain", albedo: "#15161a", line: { as: "rod", r: 0.03 } },
+  // the shop's glass full of its lit shelves
+  "mart.glass": { pattern: "goods", albedo: "#f4fbff", glow: 1.2, noShadow: true },
   "mart.frame": { pattern: "metal", albedo: "#c8ccd4" },
   "mart.shelf": SKIP,
   "mart.door": { pattern: "glow", albedo: "#e6f2ff", glow: 1.05, noShadow: true },
   "mart.fascia": { pattern: "glow", albedo: "#ffffff", glow: 1.3, noShadow: true },
   "mart.stripe": { pattern: "glow", albedo: "#3a9a74", glow: 0.9, noShadow: true },
+  "mart.stripe2": { pattern: "glow", albedo: "#2a5cc0", glow: 0.9, noShadow: true },
   "mart.sign": { pattern: "plain", albedo: "#ffffff" },
 };
 
@@ -180,6 +202,7 @@ const STREET_LIGHTS: SetRig["lights"] = {
   shop: { color: "#eef4ff", intensity: 1.5, radius: 6.5 },
   signal: { color: "#bfe8ff", intensity: 0.5, radius: 2.2, halo: 0.25 },
   "signal-red": { color: "#ff5040", intensity: 0.9, radius: 4.5, halo: 0.35 },
+  vend: { color: "#e8f2ff", intensity: 1.1, radius: 3.5 },
 };
 
 /** The crossing at night: Sakuragi-dori wet under its lamps, Hello Mart's glass the brightest thing in it. */
@@ -209,19 +232,26 @@ const TRUCK: SetRig = {
     "truck.streak": SKIP,
     "truck.wiper": { pattern: "plain", albedo: "#15161a", line: { as: "rod", r: 0.012 } },
     "truck.badge": { pattern: "metal", albedo: "#c9d3de", gloss: 0.8 },
+    "truck.badge.ink": { pattern: "plain", albedo: "#1a2240", gloss: 0.6 },
+    // round lenses in chrome rings in a dark housing, an amber lamp at each corner
+    "truck.lamp.housing": { pattern: "plain", albedo: "#121318", gloss: 0.6 },
+    "truck.lamp.ring": { pattern: "metal", albedo: "#b8c0cc", gloss: 0.9 },
+    "truck.amber": { pattern: "glow", albedo: "#ffa030", glow: 1.1, noShadow: true },
     "truck.grille": {
       ink: { pattern: "metal", albedo: "#2a2e36" },
       default: { pattern: "metal", albedo: "#c9d3de", gloss: 0.8 },
     },
-    "truck.bumper": { pattern: "metal", albedo: "#9aa0aa", gloss: 0.6 },
+    // dark steel at night, its top catching the lamps
+    "truck.bumper": { pattern: "metal", albedo: "#5c626c", gloss: 0.8 },
     "truck.plate": { pattern: "plain", albedo: "#f4f2ea" },
     "truck.mirror": { pattern: "plain", albedo: "#15161a", gloss: 0.6, line: { as: "rod", r: 0.02 } },
-    "truck.lamp": { pattern: "glow", albedo: "#fffbe8", glow: 2.4, noShadow: true },
+    // each lens hottest at its heart, a little blue toward its rim
+    "truck.lamp": { pattern: "lamp", albedo: "#fffbe8", albedo2: "#b8cce8", glow: 2.4, noShadow: true, unit: true },
   },
   light: NIGHT_LIGHT,
   haze: { color: "#262e4a", distance: 70 },
   sky: CITY_NIGHT_SKY,
-  lights: { ...STREET_LIGHTS, headlight: { color: "#fff4dc", intensity: 2.6, radius: 16, halo: 2.2, spot: { dir: [0, -0.1, -1], angle: 30 } } },
+  lights: { ...STREET_LIGHTS, headlight: { color: "#fff4dc", intensity: 2.6, radius: 16, halo: 1.1, spot: { dir: [0, -0.1, -1], angle: 30 } } },
   rain: {},
   shadowHalf: 30,
   floorAo: 0.3,
