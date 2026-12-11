@@ -80,6 +80,12 @@ export type LightKind = {
   lift?: number;
   /** a lamp that shines one way (a headlight): toward where, in town.ts axes, and its cone's half angle in degrees */
   spot?: { dir: [number, number, number]; angle: number };
+  /** a spot's cone seen in the air (and the rain in it): how strongly the air near the lamp is lit (about its opacity) */
+  beam?: number;
+  /** a star of thin rays across the bulb for a lens in its beam: the long rays' length as a share of the frame's width */
+  flare?: number;
+  /** the halo's radius in pixels of a 1080-wide frame, whatever the distance (instead of `halo`'s metres) */
+  haloPx?: number;
 };
 
 /** Everything a set needs beyond its geometry: its materials, its light, its air, its sky. */
@@ -121,7 +127,7 @@ type Face = {
 
 type Rod = { a: V3; b: V3; r: number; key: string; spec: MatEntry; seed: number; sides: number };
 
-export type PortLight = { at: Vector3; color: Vector3; radius: number; halo: number; kind: string; dir: Vector3 | null; cos: number };
+export type PortLight = { at: Vector3; color: Vector3; radius: number; halo: number; kind: string; dir: Vector3 | null; cos: number; beam: number; flare: number; haloPx: number };
 
 export type PortedSet = {
   location: string;
@@ -370,7 +376,18 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
     const c = toVec3(k.color).multiplyScalar(k.intensity);
     const dir = k.spot ? toThree(k.spot.dir).normalize() : null;
     const cos = k.spot ? Math.cos((k.spot.angle * Math.PI) / 180) : -2;
-    lights.push({ at: toThree([at[0], at[1] + (k.lift ?? 0), at[2]]), color: c, radius: k.radius * Math.sqrt(size), halo: (k.halo ?? 0) * size, kind, dir, cos });
+    lights.push({
+      at: toThree([at[0], at[1] + (k.lift ?? 0), at[2]]),
+      color: c,
+      radius: k.radius * Math.sqrt(size),
+      halo: (k.halo ?? 0) * size,
+      kind,
+      dir,
+      cos,
+      beam: k.beam ?? 0,
+      flare: k.flare ?? 0,
+      haloPx: k.haloPx ?? 0,
+    });
   };
   // first the faces, so lines can find what they lie on
   const items = sink.items;
@@ -904,6 +921,22 @@ export const lightingFor = (set: PortedSet, cam: PerspectiveCamera): Lighting =>
     hazeDensity: 0,
     centre: [c.x, Math.max(2, half * 0.25), c.z],
     half,
+    // the air in the headlights' cones, the nearest first
+    beams: set.lights
+      .filter((p) => p.beam > 0 && p.dir)
+      .sort((a, b) => a.at.distanceTo(cam.position) - b.at.distanceTo(cam.position))
+      .slice(0, 4)
+      .map((p) => {
+        const m = Math.max(p.color.x, p.color.y, p.color.z, 1e-3);
+        return {
+          pos: [p.at.x, p.at.y, p.at.z] as [number, number, number],
+          dir: [p.dir?.x ?? 0, p.dir?.y ?? 0, p.dir?.z ?? -1] as [number, number, number],
+          angle: (Math.acos(Math.max(-1, Math.min(1, p.cos))) * 180) / Math.PI,
+          color: [p.color.x / m, p.color.y / m, p.color.z / m] as [number, number, number],
+          reach: p.radius,
+          strength: p.beam,
+        };
+      }),
   };
 };
 
@@ -972,16 +1005,25 @@ const halos = (set: PortedSet, cam: PerspectiveCamera, out: CanvasRenderingConte
       continue;
     }
     const dist = l.at.distanceTo(cam.position);
-    const r = (l.halo * focal * sx) / Math.max(dist, 0.5);
+    const r = l.haloPx > 0 ? (l.haloPx * width) / 1080 : (l.halo * focal * sx) / Math.max(dist, 0.5);
     // only a lamp whose bulb is in sight: somewhere close round the light the picture is as bright as a light
+    // (a lamp with a star looks wider, over the bulbs round it, and its star sits on the brightest)
+    let fx = x;
+    let fy = y;
     if (x >= 0 && y >= 0 && x < width && y < height) {
-      const k = Math.round(Math.min(12, Math.max(2, r * 0.06)));
+      const k = Math.round(l.flare > 0 ? Math.min(48, r * 0.6) : Math.min(12, Math.max(2, r * 0.06)));
       const x0 = Math.max(0, Math.floor(x) - k);
       const y0 = Math.max(0, Math.floor(y) - k);
-      const px = out.getImageData(x0, y0, Math.min(width - x0, k * 2 + 1), Math.min(height - y0, k * 2 + 1)).data;
+      const bw = Math.min(width - x0, k * 2 + 1);
+      const px = out.getImageData(x0, y0, bw, Math.min(height - y0, k * 2 + 1)).data;
       let lum = 0;
       for (let i = 0; i + 2 < px.length; i += 4) {
-        lum = Math.max(lum, ((px[i] ?? 0) * 0.3 + (px[i + 1] ?? 0) * 0.59 + (px[i + 2] ?? 0) * 0.11) / 255);
+        const v = ((px[i] ?? 0) * 0.3 + (px[i + 1] ?? 0) * 0.59 + (px[i + 2] ?? 0) * 0.11) / 255;
+        if (v > lum) {
+          lum = v;
+          fx = x0 + ((i / 4) % bw);
+          fy = y0 + Math.floor(i / 4 / bw);
+        }
       }
       if (lum < 0.62) {
         continue;
@@ -1000,8 +1042,49 @@ const halos = (set: PortedSet, cam: PerspectiveCamera, out: CanvasRenderingConte
     g.addColorStop(1, `rgba(${rgb},0)`);
     out.fillStyle = g;
     out.fillRect(x - r, y - r, r * 2, r * 2);
+    if (l.flare > 0) {
+      flareAt(out, fx, fy, l.flare * width, r, rgb);
+    }
   }
   out.restore();
+};
+
+/**
+ * A star across a bulb seen up its beam, as an anime lens paints a headlight: two long thin rays level either side,
+ * two shorter up and down, four short on the diagonals, each a tapering needle of the lamp's light, white at its root.
+ */
+const flareAt = (out: CanvasRenderingContext2D, x: number, y: number, long: number, r: number, rgb: string) => {
+  const ray = (angle: number, len: number, w: number) => {
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    const g = out.createLinearGradient(x, y, x + ca * len, y + sa * len);
+    g.addColorStop(0, "rgba(255,255,250,0.9)");
+    g.addColorStop(0.15, `rgba(${rgb},0.55)`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    out.fillStyle = g;
+    out.beginPath();
+    out.moveTo(x - sa * w, y + ca * w);
+    out.lineTo(x + ca * len, y + sa * len);
+    out.lineTo(x + sa * w, y - ca * w);
+    out.closePath();
+    out.fill();
+  };
+  const w = Math.max(1.5, r * 0.06);
+  for (const s of [0, Math.PI]) {
+    ray(s, long, w);
+  }
+  for (const s of [Math.PI / 2, -Math.PI / 2]) {
+    ray(s, long * 0.35, w * 0.8);
+  }
+  for (const s of [Math.PI / 4, (3 * Math.PI) / 4, -Math.PI / 4, (-3 * Math.PI) / 4]) {
+    ray(s, long * 0.16, w * 0.6);
+  }
+  // the bulb's hot core over the star
+  const g = out.createRadialGradient(x, y, 0, x, y, r * 0.35);
+  g.addColorStop(0, "rgba(255,255,252,0.85)");
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  out.fillStyle = g;
+  out.fillRect(x - r * 0.35, y - r * 0.35, r * 0.7, r * 0.7);
 };
 
 /** Port a location: capture its set and build the scene with its rig. */

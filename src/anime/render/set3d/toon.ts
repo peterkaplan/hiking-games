@@ -141,6 +141,13 @@ export type Paint = {
 /** A lamp, a candle, a window's daylight: a soft light without shadow, and a glow round it when `glow` > 0. */
 export type PointLight = { pos: [number, number, number]; color: [number, number, number]; radius: number; glow?: number };
 
+/**
+ * A beam: the air lit inside a spot's cone (a headlight's in the rain), brightest near the lamp, fading by `reach`
+ * metres; `angle` its half-angle in degrees, `strength` how much light the lit air at the lamp adds (about how
+ * opaque the beam looks there).
+ */
+export type Beam = { pos: [number, number, number]; dir: [number, number, number]; angle: number; color: [number, number, number]; reach: number; strength: number };
+
 /** The light of a set: where the sun is, its colour, the shade's colour, the air. */
 export type Lighting = {
   /** toward the sun (or moon), world space */
@@ -166,6 +173,8 @@ export type Lighting = {
   ambient?: number;
   /** soft lights: windows, lamps, candles (at most 64; summed ahead into a grid, so their number costs nothing per frame) */
   points?: PointLight[];
+  /** the air lit in spots' cones (at most 4), worked out at a quarter of the frame's size with the glows */
+  beams?: Beam[];
   /** darker up into the roof: from y0 to y1 the shade falls by `amount` */
   rise?: { from: number; to: number; amount: number };
   /** how much the polished floor reflects overall (default 1: as each material says) */
@@ -792,8 +801,75 @@ uniform vec2 uFull;
 uniform vec4 uGlowAt[${MAXG}];
 uniform vec4 uGlowCol[${MAXG}];
 uniform int uGlows;
+uniform vec4 uBeamPos[4];
+uniform vec4 uBeamDir[4];
+uniform vec4 uBeamCol[4];
+uniform int uBeams;
+uniform mat4 uProjInv;
+uniform mat4 uViewInv;
 layout(location = 0) out vec4 oAir;
 layout(location = 1) out vec4 oGlow;
+/**
+ * The light a ray from the lens gathers crossing a beam's cone before it meets the set at depth len, over
+ * the stretch of it within the beam's reach: the air lit by how near the lamp (the sum along the ray exact) and how
+ * far inside the cone (a soft edge, hottest on the axis; sampled in twelve steps round the ray's nearest pass), the
+ * sum laid as a cover of the beam's colour up to its strength.
+ */
+vec3 beamsAlong(vec3 o, vec3 d, float len) {
+  vec3 sum = vec3(0.0);
+  for (int b = 0; b < 4; b++) {
+    if (b >= uBeams) {
+      break;
+    }
+    vec3 p = uBeamPos[b].xyz;
+    float reach = uBeamPos[b].w;
+    vec3 a = uBeamDir[b].xyz;
+    float c = uBeamDir[b].w;
+    float tc = dot(p - o, d);
+    float h2 = dot(p - o, p - o) - tc * tc;
+    if (h2 > reach * reach) {
+      continue;
+    }
+    float hl = sqrt(reach * reach - h2);
+    float t0 = max(0.4, tc - hl);
+    float t1 = min(len, tc + hl);
+    if (t1 <= t0) {
+      continue;
+    }
+    // the air's light falls off as the inverse fourth power of the distance from the lamp past a metre: its sum
+    // along the ray worked out whole, and how much of that lies inside the cone found by sampling where it counts
+    float aa = 1.0 + h2;
+    float ra = sqrt(aa);
+    float u0 = t0 - tc;
+    float u1 = t1 - tc;
+    float whole = (u1 / (2.0 * aa * (aa + u1 * u1)) + atan(u1 / ra) / (2.0 * aa * ra)) - (u0 / (2.0 * aa * (aa + u0 * u0)) + atan(u0 / ra) / (2.0 * aa * ra));
+    float lo = max(t0, tc - 3.0 * ra);
+    float hi = min(t1, tc + 3.0 * ra);
+    if (hi <= lo) {
+      lo = t0;
+      hi = t1;
+    }
+    const int N = 12;
+    float dt = (hi - lo) / float(N);
+    float wsum = 1e-6;
+    float isum = 0.0;
+    for (int i = 0; i < N; i++) {
+      float t = lo + (float(i) + 0.5) * dt;
+      vec3 v = o + d * t - p;
+      float dist = length(v);
+      float ca = dot(v, a) / max(dist, 1e-3);
+      // hottest down the beam's axis, a soft edge at the cone's
+      float inside = smoothstep(c - 0.03, c + 0.02, ca) * (0.45 + 0.55 * smoothstep(c, 1.0, ca));
+      float f = 1.0 / ((1.0 + dist * dist) * (1.0 + dist * dist));
+      wsum += f;
+      isum += inside * f;
+    }
+    // how much of the light behind the beam it covers there: at most the beam's strength
+    float cover = 1.0 - exp(-max(whole, 0.0) * isum / wsum * 5.0);
+    sum += uBeamCol[b].rgb * uBeamCol[b].w * cover;
+  }
+  return sum;
+}
 void main() {
   vec2 d = uStep * 0.5;
   vec4 s = texture(tAir, vUv + vec2(-d.x, -d.y)) + texture(tAir, vUv + vec2(d.x, -d.y));
@@ -815,6 +891,16 @@ void main() {
       }
       glow += uGlowCol[g].rgb * (exp(-r * r * 3.0) * 0.55 + exp(-r * 9.0) * 0.6);
     }
+  }
+  if (uBeams > 0) {
+    vec2 fp = vUv * uFull;
+    float d0 = texelFetch(tInfo, clamp(ivec2(fp), ivec2(0), ivec2(uFull) - 1), 0).a;
+    vec4 v = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 dir = normalize(v.xyz / v.w);
+    float len = d0 > 0.0 ? d0 / max(-dir.z, 1e-3) : 400.0;
+    vec3 o = (uViewInv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    vec3 d = normalize((uViewInv * vec4(dir, 0.0)).xyz);
+    glow += beamsAlong(o, d, len);
   }
   oGlow = vec4(glow, 1.0);
 }
@@ -1136,6 +1222,12 @@ const setup = (): Gl => {
     uGlowAt: { value: Array.from({ length: MAXG }, () => new Vector4()) },
     uGlowCol: { value: Array.from({ length: MAXG }, () => new Vector4()) },
     uGlows: { value: 0 },
+    uBeamPos: { value: Array.from({ length: 4 }, () => new Vector4()) },
+    uBeamDir: { value: Array.from({ length: 4 }, () => new Vector4()) },
+    uBeamCol: { value: Array.from({ length: 4 }, () => new Vector4()) },
+    uBeams: { value: 0 },
+    uProjInv: { value: new Matrix4() },
+    uViewInv: { value: new Matrix4() },
   });
   const finishMat = quadPass(FINISH_FRAG, FINISH_VERT, {
     tCol: { value: gbuf.textures[0] },
@@ -1912,6 +2004,18 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   if (sm.uGlows) {
     sm.uGlows.value = glows.length;
   }
+  const beams = (light.beams ?? []).slice(0, 4);
+  for (const [i, b] of beams.entries()) {
+    const dir = v3(b.dir).normalize();
+    (sm.uBeamPos?.value as Vector4[])[i]?.set(...v3(b.pos).toArray(), b.reach);
+    (sm.uBeamDir?.value as Vector4[])[i]?.set(dir.x, dir.y, dir.z, Math.cos((b.angle * Math.PI) / 180));
+    (sm.uBeamCol?.value as Vector4[])[i]?.set(b.color[0], b.color[1], b.color[2], b.strength);
+  }
+  if (sm.uBeams) {
+    sm.uBeams.value = beams.length;
+  }
+  (sm.uProjInv?.value as Matrix4).copy(camera.projectionMatrixInverse);
+  (sm.uViewInv?.value as Matrix4).copy(camera.matrixWorld);
   g.quad.material = g.airSoftMat;
   g.renderer.setRenderTarget(g.airSoft);
   g.renderer.render(g.quad, g.quadCam);

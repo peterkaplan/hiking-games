@@ -1,5 +1,5 @@
 import type { SetRig } from "./port";
-import { alleyExtras } from "./port-extras";
+import { alleyExtras, truckExtras } from "./port-extras";
 import type { MirrorSpec } from "./port-paint";
 import { WHITE_RING } from "./rooms";
 import { ROOM_RIGS } from "./port-sets-rooms";
@@ -197,7 +197,8 @@ const NIGHT_LIGHT: SetRig["light"] = {
   shafts: 0,
 };
 
-const CITY_NIGHT_SKY = { ...NIGHT_SKY, zenith: "#141c3a", horizon: "#4a5280", clouds: 0.35, cloudLit: "#3a4470", cloudShade: "#1c2440" };
+// (rain clouds over a city at night: heaps lit from below by its glow, a shade on top)
+const CITY_NIGHT_SKY = { ...NIGHT_SKY, zenith: "#141c3a", horizon: "#4a5280", clouds: 0.35, cloudLit: "#3e4878", cloudShade: "#1e2644", cumulus: true };
 
 const STREET_LIGHTS: SetRig["lights"] = {
   lamp: { color: "#ffe6c0", intensity: 2.6, radius: 15, halo: 1.1 },
@@ -228,33 +229,49 @@ const TRUCK: SetRig = {
     "truck.marker": { pattern: "glow", albedo: "#ffb648", glow: 1.5, noShadow: true },
     "truck.under": { pattern: "plain", albedo: "#15171c" },
     "truck.tyre": { pattern: "plain", albedo: "#1c1c20" },
-    "truck.cab": { pattern: "plain", albedo: "#e8e4da", gloss: 0.35, line: { as: "strip", w: 0.03 } },
+    // the page's flat cab, glass, wipers, mirrors, bumper and grille give way to the cab built round (cabOver)
+    "truck.cab": SKIP,
     "truck.visor": { pattern: "plain", albedo: "#1a1c24", gloss: 0.5 },
-    // the windscreen full of the city's sky, wet with the rain
-    "truck.glass": { pattern: "plain", albedo: "#4a5a82", gloss: 0.9, wet: 0.6 },
+    "truck.glass": SKIP,
     "truck.streak": SKIP,
-    "truck.wiper": { pattern: "plain", albedo: "#15161a", line: { as: "rod", r: 0.012 } },
+    "truck.wiper": SKIP,
+    "cab.body": { pattern: "plain", albedo: "#e8e4da", gloss: 0.35 },
+    "cab.pillar": { pattern: "plain", albedo: "#dcd8ce", gloss: 0.35 },
+    // the raked windscreen full of the city's sky, wet with the rain, the street's light lying across it
+    "cab.glass": { pattern: "plain", albedo: "#2c3656", gloss: 0.9, wet: 0.7 },
+    "cab.glass.streak": { pattern: "glow", albedo: "#9fb0d8", glow: 0.45, noShadow: true, noLayer: true },
+    "cab.rubber": { pattern: "plain", albedo: "#121318" },
+    "cab.wiper": { pattern: "plain", albedo: "#15161a", line: { as: "rod", r: 0.012 } },
+    "cab.mirror": { pattern: "plain", albedo: "#17181d", gloss: 0.6 },
+    "cab.mirror.arm": { pattern: "plain", albedo: "#2a2c32", gloss: 0.5, line: { as: "rod", r: 0.018 } },
+    // chrome: a mid steel, and along each piece a band of light it gives back
+    "cab.chrome": { pattern: "metal", albedo: "#8e98a8", gloss: 0.9 },
+    "cab.chrome.hi": { pattern: "glow", albedo: "#e6ecf6", glow: 0.6, noShadow: true, noLayer: true },
+    "cab.chrome.lo": { pattern: "plain", albedo: "#2a2f3c", gloss: 0.6, noShadow: true, noLayer: true },
+    "cab.dark": { pattern: "plain", albedo: "#14161b" },
     "truck.badge": { pattern: "metal", albedo: "#c9d3de", gloss: 0.8 },
     "truck.badge.ink": { pattern: "plain", albedo: "#1a2240", gloss: 0.6 },
     // round lenses in chrome rings in a dark housing, an amber lamp at each corner
     "truck.lamp.housing": { pattern: "plain", albedo: "#121318", gloss: 0.6 },
     "truck.lamp.ring": { pattern: "metal", albedo: "#b8c0cc", gloss: 0.9 },
     "truck.amber": { pattern: "glow", albedo: "#ffa030", glow: 1.1, noShadow: true },
-    "truck.grille": {
-      ink: { pattern: "metal", albedo: "#2a2e36" },
-      default: { pattern: "metal", albedo: "#c9d3de", gloss: 0.8 },
-    },
-    // dark steel at night, its top catching the lamps
-    "truck.bumper": { pattern: "metal", albedo: "#5c626c", gloss: 0.8 },
+    "truck.grille": SKIP,
+    "truck.bumper": SKIP,
     "truck.plate": { pattern: "plain", albedo: "#f4f2ea" },
-    "truck.mirror": { pattern: "plain", albedo: "#15161a", gloss: 0.6, line: { as: "rod", r: 0.02 } },
+    "truck.mirror": SKIP,
     // each lens hottest at its heart, a little blue toward its rim
     "truck.lamp": { pattern: "lamp", albedo: "#fffbe8", albedo2: "#9ab4dc", glow: 1.5, noShadow: true, unit: true },
   },
   light: NIGHT_LIGHT,
   haze: { color: "#262e4a", distance: 70 },
   sky: CITY_NIGHT_SKY,
-  lights: { ...STREET_LIGHTS, headlight: { color: "#fff4dc", intensity: 2.6, radius: 16, halo: 1.1, spot: { dir: [0, -0.1, -1], angle: 30 } } },
+  // the headlights: two spots of 22 degrees, warm white, lighting the rain and the air in their cones, each bulb a
+  // tight halo and a star for the lens in their beam
+  lights: {
+    ...STREET_LIGHTS,
+    headlight: { color: "#fff2d0", intensity: 2.6, radius: 16, halo: 1, haloPx: 60, flare: 0.24, beam: 0.7, spot: { dir: [0, -0.1, -1], angle: 22 } },
+  },
+  extra: truckExtras,
   rain: {},
   shadowHalf: 30,
   floorAo: 0.3,

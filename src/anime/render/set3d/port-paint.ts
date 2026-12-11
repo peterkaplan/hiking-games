@@ -837,15 +837,48 @@ void main() {
       col += lampAlb * uPointCol[i] * a * wrap * mix(0.7, 1.0, ao);
     }
     float reach = cone / (1.0 + d * d / (r * r * 1.5));
+    // a beam aimed at the lens (a headlight) lays one long unbroken streak, warm, from under the lamp down to the
+    // foot of the frame: read off the smooth surface, not the shivered one, and hardly fading toward the lens
+    bool beam = sd.w > -1.5;
+    vec3 rb = beam ? normalize(mix(reflect(-toEye, n0), rs, 0.15)) : rs;
     // (a lamp far off the line of the reflection lays nothing on it: skip the trigonometry)
-    if (streakOn > 0.0 && dot(l, rs) > 0.6) {
-      float az = atan(l.x, l.z) - rsAz;
-      az = mod(az + 3.14159, 6.28318) - 3.14159;
-      float el = asin(clamp(l.y, -1.0, 1.0)) - rsEl;
-      float s = exp(-(az * az) / (sh * sh) - (el * el) / (sv * sv));
-      // painted, not photographed: each glint a dab with an edge, a little soft light round them
-      s = smoothstep(0.12, 0.5, s) * 0.85 + s * 0.15;
-      spec += uPointCol[i] * s * reach * streakOn;
+    if (streakOn > 0.0 && dot(l, rb) > (beam ? -0.2 : 0.6)) {
+      float el = asin(clamp(l.y, -1.0, 1.0)) - (beam ? asin(clamp(rb.y, -1.0, 1.0)) : rsEl);
+      if (beam) {
+        // a headlight in the wet: one long streak from the truck's foot to the frame's, along the line on the road
+        // from under the lamp to under the lens, of a width set by the lens (wider as it nears), laid in level
+        // strokes of the brush (the ripples), each its own width and brightness, a few left out, a white core
+        // down the middle of the warm
+        vec2 ax = cameraPos.xz - uPoints[i].xz;
+        float run = length(ax);
+        ax /= max(run, 1e-3);
+        vec2 q = vW.xz - uPoints[i].xz;
+        float u = dot(q, ax);
+        float dc = max(length(vW - cameraPos), 0.5);
+        // (each stroke about as tall in the frame near as far: rows by the inverse of the distance, as the frame
+        // lays the road out)
+        float row = floor(130.0 / dc + vnoise(vec2(vW.x * 1.3, vW.z * 0.7)) * 0.8);
+        float hr = hash12(vec2(row, float(i) * 7.1));
+        float off = abs(dot(q, vec2(-ax.y, ax.x)) / dc + (hash12(vec2(row, float(i) * 3.3)) - 0.5) * 0.003);
+        float w = 0.0085 * (0.6 + 0.8 * hr);
+        float s = (1.0 - smoothstep(w * 0.75, w, off)) * smoothstep(-0.55, -0.2, u);
+        float core = 1.0 - smoothstep(w * 0.2, w * 0.42, off);
+        float gap = step(0.1, hash12(vec2(row * 1.3, float(i))));
+        // brightest where the bulb itself would be seen in still water, a long tail toward the lens
+        float near = exp(-(el * el) / 0.5);
+        float lvl = (0.55 + 0.45 * hr) * gap * (0.5 + 0.5 * near);
+        vec3 warm = uPointCol[i] * vec3(1.0, 0.8, 0.5);
+        vec3 sc = mix(warm * 0.7, vec3(1.0, 0.97, 0.9) * 1.5, core);
+        // a soft warm light round the strokes, as the water holds the glow
+        float soft = exp(-(off * off) / (w * w * 10.0)) * 0.2 * near * smoothstep(-0.55, 0.3, u);
+        spec += (sc * s * lvl + warm * soft) * wet * (0.55 + 0.6 * water);
+      } else {
+        float az = mod(atan(l.x, l.z) - rsAz + 3.14159, 6.28318) - 3.14159;
+        float s = exp(-(az * az) / (sh * sh) - (el * el) / (sv * sv));
+        // painted, not photographed: each glint a dab with an edge, a little soft light round them
+        s = smoothstep(0.12, 0.5, s) * 0.85 + s * 0.15;
+        spec += uPointCol[i] * s * reach * streakOn;
+      }
     }
     if (shine > 0.0) {
       vec3 h = normalize(l + toEye);
