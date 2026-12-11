@@ -67,7 +67,7 @@ export const THRONE_LIGHT: Lighting = {
   haze: [0xea / 255, 0xdf / 255, 0xcf / 255],
   hazeDensity: 1 / 80,
   hazeDistance: 80,
-  shafts: 0.05,
+  shafts: 0.065,
   shaftTop: 11,
   centre: [0, 6, 12],
   half: 17,
@@ -94,8 +94,8 @@ const VEIN = "#cdbfb8";
 const SLATE = "#76819a";
 const ROSSO = "#9a4c4a";
 const GOLD = "#d4ad5a";
-const CRIMSON = "#b23f4b";
-const ROYAL = "#3d5a9e";
+const CRIMSON = "#ad4a52";
+const ROYAL = "#4a64a0";
 const OAK = "#7a5236";
 
 type Put = Paint | Material;

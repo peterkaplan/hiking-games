@@ -643,15 +643,19 @@ vec4 matOf(float id) {
 float edgeTo(ivec2 q, ivec2 size, vec4 i0, float d0, vec3 n0, vec4 m0) {
   vec4 i1 = texelFetch(tInfo, clamp(q, ivec2(0), size - 1), 0);
   float d1 = i1.a > 0.0 ? i1.a : 200.0;
-  bool other = abs(i1.b - i0.b) > 0.5;
-  float w1 = other ? matOf(i1.b).r : m0.r;
+  // most pixels meet their own piece: the other piece's weight is fetched only at a seam
+  float w1 = m0.r;
+  float seam = 0.0;
+  if (abs(i1.b - i0.b) > 0.5) {
+    w1 = matOf(i1.b).r;
+    seam = 0.6 * min(m0.r, w1);
+  }
   float st = abs(d1 - d0) / max(min(d0, d1), 0.1);
   float e = smoothstep(0.05, 0.14, st) * (d0 <= d1 ? m0.r : w1);
-  e = max(e, smoothstep(0.55, 0.25, dot(n0, normalOf(i1))) * 0.75 * max(m0.r, w1));
-  if (other) {
-    e = max(e, 0.6 * min(m0.r, w1));
-  }
-  return e;
+  vec2 xy = i1.xy * 2.0 - 1.0;
+  float crease = dot(n0.xy, xy) + n0.z * sqrt(max(0.0, 1.0 - dot(xy, xy)));
+  e = max(e, smoothstep(0.55, 0.25, crease) * 0.75 * max(m0.r, w1));
+  return max(e, seam);
 }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
