@@ -226,7 +226,6 @@ uniform sampler2D tMat;
 uniform vec2 uDrape;
 uniform float uFoldHalf;
 uniform float uVideo;
-uniform float uUnit;
 in vec3 vP;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
@@ -1026,7 +1025,6 @@ const setup = (): Gl => {
       uDrape: { value: new Vector2() },
       uFoldHalf: { value: (HOUSE_LINE * WEIGHT.fold) / 2 },
       uVideo: { value: 1 },
-      uUnit: { value: 100 },
     },
     side: DoubleSide,
   });
@@ -1740,9 +1738,8 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const px = ctx.canvas.width / 1080;
   const outline = video ? clamp(HALF * scale, PEN.outline[0], PEN.outline[1]) * px : Math.max(HALF * scale, lineFloor() * 0.8);
   const inner = video ? clamp(HALF * scale * 0.69, PEN.inner[0], PEN.inner[1]) * px : outline;
-  if (g.cel.uniforms.uVideo && g.cel.uniforms.uUnit) {
+  if (g.cel.uniforms.uVideo) {
     g.cel.uniforms.uVideo.value = video ? 1 : 0;
-    g.cel.uniforms.uUnit.value = scale * ss;
   }
   // a fold is a fine line, but never finer than the page's floor under the line
   loadFolds(g, o.folds, video ? (PEN.fold * px) / scale : Math.max((HOUSE_LINE * WEIGHT.fold * 1.45) / 2, (lineFloor() * 0.6) / scale));
