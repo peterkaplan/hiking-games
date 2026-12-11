@@ -762,7 +762,8 @@ SHEETS.kaito = {
  * bowed out 0.08 and the other bowed in 0.05, the tip hooked 0.08 away from
  * the parting and pulled `short` back toward the roots. Every spike curves
  * like a flame and none is a straight-sided triangle. Also its lock line: from
- * near the tip back 60% of the way down, nearer its trailing edge.
+ * 0.95 of the way out (just short of the tip) back to 0.35, 60% of the
+ * spike's length, nearer its trailing edge.
  */
 const swept = (a0: P, b0: P, tip0: P, part: P, short = 0): { clump: Clump; line: P[]; trailing: P[] } => {
   // the roots sunk into the mass, so neighbouring spikes meet in a notch above
@@ -794,7 +795,7 @@ const swept = (a0: P, b0: P, tip0: P, part: P, short = 0): { clump: Clump; line:
   const r = edge(b, aLeads ? 0.05 : 0.08).reverse();
   const lead = aLeads ? l : r.slice().reverse();
   const trail = aLeads ? r.slice().reverse() : l;
-  const line = [0.94, 0.78, 0.6, 0.42].map((t): P => {
+  const line = [0.95, 0.75, 0.55, 0.35].map((t): P => {
     const i = t * 4;
     const at = (pts: P[]): P => {
       const k = Math.min(3, Math.floor(i));
