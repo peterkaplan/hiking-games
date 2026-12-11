@@ -1668,7 +1668,8 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   const irisK = spec.blank && !deadStare(spec) ? Math.min(spec.iris, 0.42) : spec.iris;
   // the far eye's iris foreshortened from the near one's, as wide as its white leaves room for
   const span = nearHalfW > 0 ? Math.min((halfW * 0.8) / 0.6, Math.max(halfW, nearHalfW * 0.75)) : halfW;
-  const rx = 0.6 * span * irisK * kind.iris;
+  // and never wider than 72% of its own white, so white still shows either side of it
+  const rx = Math.min(0.6 * span * irisK * kind.iris, nearHalfW > 0 ? 0.72 * halfW * irisK : Number.POSITIVE_INFINITY);
   const lashLow = yAt(U0, mid) + thick(tAt(mid)) / (1 + lid * 0.4);
   // a tall eye takes a taller iris, so it still reaches down to the lower lid
   const ry = small ? rx * 1.12 : irisHeight(kind.male, rx, yAt(L, mid) - 0.04 / sy - lashLow);
