@@ -1673,11 +1673,11 @@ const designedTerminator = (parts: Part[], key: Vector3): number => {
         r.fromBufferAttribute(rnd, i0);
         if (r.lengthSq() > 0.25) {
           r.set(e[0] * r.x + e[4] * r.y + e[8] * r.z, 0, e[2] * r.x + e[6] * r.y + e[10] * r.z).normalize();
-          // the front between the arms is what is seen of it: its sides are mostly behind the sleeves
-          if (Math.abs(r.x) > FRONT) {
+          // the front between the arms is what is seen of it: its sides are mostly behind the sleeves, and its back
+          // half (a cape hanging behind, the backplate) behind the body
+          if (Math.abs(r.x) > FRONT || r.z < 0) {
             continue;
           }
-          r.z = Math.abs(r.z);
           const tip = Math.max(n.y, 0) * ROUND_TIP;
           const flat = Math.sqrt(Math.max(0, 1 - tip * tip));
           r.set(r.x * flat, tip, r.z * flat);
