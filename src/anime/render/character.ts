@@ -11,6 +11,7 @@ import { drawBody, furLine } from "./figure";
 import { drawTurnBack, drawTurnFront, type HeadView, headViewFor, turningHeads, turnNeckOf } from "./turnhead";
 import { ink, vGrad } from "./pen";
 import { mixColor, toRgb } from "./cel";
+import { styleNow } from "./style";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -261,12 +262,14 @@ const drawGlow = (ctx: Ctx2D, sk: Skeleton, time: number, seed: string) => {
   ctx.arc(0, 0, tall, 0, TAU);
   ctx.fill();
   ctx.restore();
-  // the rays, each a long thin wedge of warm light from a ring behind the head; they breathe a little
+  // the rays, each a long thin wedge from a ring behind the head; they breathe a little. On video in the cel
+  // finish they are warm light; the page and the print finish keep the inked burst they had
   const n = 44;
   const h0 = hash(seed) * 100;
+  const light = styleNow() === "cel";
   ctx.save();
-  ctx.globalAlpha *= 0.5;
-  ctx.fillStyle = "#fff6d8";
+  ctx.globalAlpha *= light ? 0.5 : 1;
+  ctx.fillStyle = light ? "#fff6d8" : "#26262c";
   for (let i = 0; i < n; i += 1) {
     const a = (i / n) * TAU + (noise(i * 1.7, h0) - 0.5) * 0.12;
     const r0 = 2.3 + noise(i * 3.1, h0 + 7) * 0.6;
