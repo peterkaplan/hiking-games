@@ -432,7 +432,8 @@ const ROLL_CHIN = { wide: 0.5, shift: 0.25, low: -0.05, round: 2.5 } as const;
  * plate's colour to white, and only on a plate at least `long` from top to foot (1.2 head radii: a breastplate, a
  * backplate, a greave's shin): on a shorter one (a sabaton's toe, a gauntlet's cuff, a knee cop, 0.4 to 0.9 of a head's
  * radius) it is a white oval, a glint, which only the sword has. Down the
- * breastplate's streak on its shadow side runs one dark band `band` wide, `bandInk` of the way to the ink.
+ * breastplate's streak on its shadow side runs one band in the plate's shadow tone, `band` wide (figure units) but
+ * never under `bandPx[0]` or over `bandPx[1]` pixels at its widest.
  */
 /** How far a plate's normal turns from one edge to the other, taken as the same for every plate (radians). */
 const PLATE_RANGE = 2.2;
@@ -448,7 +449,7 @@ const STREAK = {
   lens: 0.85,
   long: 1.2 * 1.27,
   band: 0.04 * 1.27,
-  bandInk: 0.5,
+  bandPx: [4, 6],
 } as const;
 /** The mask's blur group of lame k (1..63): past every piece number, so each lame is a group of its own. */
 const LAME_GROUP = 160;
@@ -458,6 +459,12 @@ const LAME_GROUP = 160;
  * takes no cast shadow either, so its one tone is its normal's.
  */
 const LAME_NO = { lames: 55, narrow: 8 } as const;
+/**
+ * A lame on video, drawn and not lit by facets: all of it in shadow when the way it faces as a whole is turned from
+ * the key, and on every lame its lower `foot` share (down the plate, platesOf) in the plate's shadow tone, the edge it
+ * stands out over the next by. Each vertex's normal is counted `besides` over how square it faces the front.
+ */
+const LAME_SHADE = { foot: 0.35, besides: 0.25 } as const;
 
 /**
  * A plate's shadow against the plate as it is seen lit: this share of its lightness (OKLab) and this much more of
@@ -708,7 +715,7 @@ void main() {
   int mat = materialOf(int(round(vId)));
   // N.L, pushed on or off by the shadow bias painted on the mesh
   float d = dot(seen, uLight) + vBias;
-  // on video a lame is shaded from its normal along its length only, and a narrow piece from one normal for all of it
+  // on video a lame, and a narrow piece, is shaded from one normal for all of it (LAME_SHADE)
   int lameNo = 0;
   if (uVideo > 0.5 && dot(vLame.xyz, vLame.xyz) > 1e-6) {
     vec3 ln = normalize(vLame.xyz);
@@ -716,6 +723,8 @@ void main() {
     d = dot(normalize(vec3(ln.x, ln.y * uFlatten, ln.z)), uLight) + vBias;
     lameNo = int(round(vLame.w));
   }
+  // and a lame's foot is its shadow, the edge it stands out over the next by
+  bool lameFoot = lameNo > 0 && lameNo <= ${LAME_NO.lames} && vPlateV >= ${(1 - LAME_SHADE.foot).toFixed(2)};
   int pid = int(round(vId));
   // the line placed to shape the figure is the torso's; a limb is a tube, and a tube under a raised line is lit
   // only down its middle, a stripe with shadow on both sides. On video a limb keeps the house line and its side
@@ -734,7 +743,7 @@ void main() {
   float inner = limbVideo ? smoothstep(${LIMB_INNER.from.toFixed(2)}, ${LIMB_INNER.to.toFixed(2)}, -sign(side) * dot(nw.xz, uMidSide.xz)) : 0.0;
   bool farLeg = limbVideo && leg && uFarSide != 0.0 && side * uFarSide > 0.0;
   float limbLine = ${TERMINATOR.toFixed(2)} + (farLeg ? ${LIMB_INNER.far.toFixed(2)} : 0.0);
-  bool dark = inside || (limbVideo ? d - ${LIMB_INNER.depth.toFixed(2)} * inner < limbLine : d < (inset ? uTerminator - ${INSET.slack.toFixed(2)} : uTerminator));
+  bool dark = inside || lameFoot || (limbVideo ? d - ${LIMB_INNER.depth.toFixed(2)} * inner < limbLine : d < (inset ? uTerminator - ${INSET.slack.toFixed(2)} : uTerminator));
   if (limbVideo && !farLeg && !inside && inner < 0.25 && length(n.xy) > 0.2 && dot(normalize(n.xy), uLight.xy) > 0.0) {
     dark = false;
   }
@@ -789,8 +798,8 @@ void main() {
           limbInk = clamp((hw - abs(along - bow)) / px + 0.5, 0.0, 1.0);
         }
       }
-      // a plate on the limb (a gauntlet, a greave) keeps its own facets' light: only on the shadow side all of it
-      dark = mat == ${MAT.metal} ? dark || f.x > 0.5 : inside || band || notch;
+      // a plate on the limb (a gauntlet, a greave) takes the limb's band and notch, as the sleeve would
+      dark = inside || band || notch;
     }
   }
   // hanging cloth on video (DRAPE): a band in from the outline on the side away from the key, fold wedges from the
@@ -905,9 +914,9 @@ void main() {
       float lens = plate ? clamp((half1 - abs(toShade)) / upp + 0.5, 0.0, 1.0) : 0.0;
       // the dark band down its shadow side, on the breastplate
       bool chest = pid == ${ID.breastplate} || pid == ${ID.breastplate2};
-      float bandEnd = half1 + ${STREAK.band.toFixed(3)} * sqrt(taper);
+      float bandEnd = half1 + clamp(${STREAK.band.toFixed(3)}, ${STREAK.bandPx[0].toFixed(1)} * upp, ${STREAK.bandPx[1].toFixed(1)} * upp) * sqrt(taper);
       float band = plate && chest && taper > 0.0 ? clamp((toShade - half1) / upp + 0.5, 0.0, 1.0) * clamp((bandEnd - toShade) / upp + 0.5, 0.0, 1.0) : 0.0;
-      lit = mix(lit, mix(vFill, vInk, ${STREAK.bandInk.toFixed(2)}), band);
+      lit = mix(lit, metalShade(lit), band);
       lit = mix(lit, mix(vFill, vec3(1.0), ${STREAK.lens.toFixed(2)}), lens);
       // the hairline beside it, too fine for the mask: drawn in the plate's own colour (past the band, on the chest)
       float th = (vPlateV - ${STREAK.hairAt[0].toFixed(2)}) / ${(STREAK.hairAt[1] - STREAK.hairAt[0]).toFixed(2)};
@@ -2740,23 +2749,22 @@ const lamesOf = (m: Built, normals: Float32Array): Float32Array => {
     if (!LAMES.has(id)) {
       continue;
     }
-    // a band's normals all stand square to its axis; what turns along the axis (down its height) is taken out
-    const axis = leastAxis(spreadOf(nrm, verts).c);
-    let along = 0;
+    // a lame is lit or in shadow as one (LAME_SHADE): the mean of its normals, each counted by how square it faces
+    // the figure's front and a little besides, so a ring round the neck still has a way it faces
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
     for (const k of verts) {
       const n = nrm(k);
-      along += n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2];
+      const w = Math.max(0, n[2]) + LAME_SHADE.besides;
+      sx += n[0] * w;
+      sy += n[1] * w;
+      sz += n[2] * w;
     }
-    along /= verts.length;
+    const l = Math.hypot(sx, sy, sz) || 1;
     lame = (lame % LAME_NO.lames) + 1;
     for (const k of verts) {
-      const n = nrm(k);
-      const t = n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2] - along;
-      const x = n[0] - t * axis[0];
-      const y = n[1] - t * axis[1];
-      const z = n[2] - t * axis[2];
-      const l = Math.hypot(x, y, z) || 1;
-      out.set([x / l, y / l, z / l, lame], k * 4);
+      out.set([sx / l, sy / l, sz / l, lame], k * 4);
     }
   }
   return out;
