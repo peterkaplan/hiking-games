@@ -85,6 +85,9 @@ export type CastPlanes = {
 
 /** The light of the shot being drawn, in the cel finish (video only: the printed finishes keep their inks). */
 let scene: SceneLight | null = null;
+/** Where the scene's lamp is in the frame being photographed (px of a 1080-wide frame), or null. */
+/** The scene's lamp while its cast is drawn, in px of a 1080-wide frame, and how much longer the lens is than the wide shot's. */
+let lampNow: { x: number; y: number; size: number } | null = null;
 
 let bare = false;
 /** Draw the picture alone, without captions, title or end card: for measuring what the photography made (lookdev --bare). */
@@ -909,6 +912,32 @@ const rimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, light: SceneLight, u: numb
   layBand(lctx, edgeBand(layer, d.x * w, d.y * w, `rgb(${r},${g},${b})`), 0.85, w * 0.15);
 };
 
+/**
+ * A figure near the scene's lamp catches it along the edge that faces it: a warm rim, as wide as the key's rim on a
+ * figure past the lens and fading out to nothing 700 px (of the wide shot) from the lamp. The key's rim (the 3D
+ * body's own) follows the key; this one follows the lamp, wherever it hangs.
+ */
+const lampRimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, place: { x: number; y: number; u: number }, pixel: number) => {
+  if (!lampNow) {
+    return;
+  }
+  const m = lctx.getTransform();
+  const at = m.transformPoint(new DOMPoint(place.x, place.y + place.u * 3));
+  const dx = lampNow.x - at.x / pixel;
+  const dy = lampNow.y - at.y / pixel;
+  const far = Math.hypot(dx, dy);
+  const reach = 700 * lampNow.size;
+  if (far >= reach || far < 1) {
+    return;
+  }
+  const near = 1 - far / reach;
+  // in the layer's px, through the camera
+  const w = place.u * 0.09 * Math.hypot(m.a, m.b);
+  // light added to the cloth, not a brown line: the edge first in the lamp's colour, then its hot middle over it
+  layBand(lctx, edgeBand(layer, (dx / far) * w, (dy / far) * w, "#ffb46e"), 0.95 * near ** 0.35, w * 0.2);
+  layBand(lctx, edgeBand(layer, (dx / far) * w * 0.45, (dy / far) * w * 0.45, "#ffe2b8"), 0.8 * near ** 0.5, w * 0.1);
+};
+
 /** A blade made legendary gives off light: its own shape, blurred tight and wide, into the light layer the photography blooms. */
 const drawBladeLight = (glow: Ctx2D, layer: HTMLCanvasElement, pixel: number) => {
   glow.save();
@@ -1099,6 +1128,9 @@ export const drawCast = (
     }
     if (past && light) {
       rimOf(lctx, layer, light, place.u, pixel);
+    }
+    if (light && !silhouette) {
+      lampRimOf(lctx, layer, place, pixel);
     }
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     if (silhouette) {
@@ -1597,16 +1629,76 @@ const setMatrixOf = (lens: DOMMatrix, width: number, height: number, sw: number,
   return [(inv.a * width) / sw, (inv.b * width) / sh, (inv.c * height) / sw, (inv.d * height) / sh, (inv.e + bleed) / sw, (inv.f + bleed) / sh] as const;
 };
 
-/** The scene's first point of light (a lantern) in px of a 1080-wide frame, through the set's view and the lens; null if it has none. */
-const lampOf = (light: SceneLight, view: SetView | null, lens: DOMMatrix, pixel: number) => {
-  const first = light.points[0];
-  const at = first ? projectDefault(first.pos) : null;
+/** A point of the set (world metres) in px of a 1080-wide frame, through the set's view and the lens; null behind the lens. */
+const frameOf = (p: V3, view: SetView | null, lens: DOMMatrix, pixel: number) => {
+  const at = projectDefault(p);
   if (!at) {
     return null;
   }
   const inView = view ? { x: view.toX + (at.x - view.fromX) * view.scale, y: view.toY + (at.y - view.fromY) * view.scale } : at;
-  const p = lens.transformPoint(new DOMPoint(inView.x, inView.y));
-  return [p.x / pixel, p.y / pixel] as const;
+  const q = lens.transformPoint(new DOMPoint(inView.x, inView.y));
+  return [q.x / pixel, q.y / pixel] as const;
+};
+
+/** The scene's first point of light (a lantern) in px of a 1080-wide frame; null if it has none. */
+const lampOf = (light: SceneLight, view: SetView | null, lens: DOMMatrix, pixel: number) => {
+  const first = light.points[0];
+  return first ? frameOf(first.pos, view, lens, pixel) : null;
+};
+
+/** A colour 0-1 as CSS at an alpha. */
+const rgba01 = (c: Rgb01, a: number) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
+
+/**
+ * A lamp of the set is a light, whatever ink the set drew it in: its warm core and the air round it laid over the
+ * drawing (smooth, so the drawn rings of its glow go), the pool it throws on the wet stones under it, and its core
+ * into the light the photography blooms, added. `at` is the lamp, `pool` the floor under it, in frame px; `size` how much longer the lens is than the wide shot's.
+ */
+const drawLamp = (
+  under: Ctx2D,
+  glow: Ctx2D,
+  at: readonly [number, number],
+  pool: { x: number; y: number; rx: number; ry: number } | null,
+  color: Rgb01,
+  size: number
+) => {
+  const [x, y] = at;
+  const core = [1, 0.95, 0.86] as const;
+  const warm = [Math.min(1, color[0] * 1.0), Math.min(1, color[1] * 1.12), Math.min(1, color[2] * 1.3)] as const;
+  under.save();
+  if (pool) {
+    // the pool of light on the stones, flattened as the floor is
+    under.save();
+    under.translate(pool.x, pool.y);
+    under.scale(1, pool.ry / pool.rx);
+    const p = under.createRadialGradient(0, 0, 0, 0, 0, pool.rx);
+    p.addColorStop(0, rgba01(warm, 0.55));
+    p.addColorStop(0.45, rgba01(color, 0.3));
+    p.addColorStop(1, rgba01(color, 0));
+    under.fillStyle = p;
+    under.fillRect(-pool.rx, -pool.rx, pool.rx * 2, pool.rx * 2);
+    under.restore();
+  }
+  const R = 200 * size;
+  const g = under.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, rgba01(core, 1));
+  g.addColorStop(0.16, rgba01([1, 0.88, 0.7], 1));
+  g.addColorStop(0.32, rgba01(warm, 0.7));
+  g.addColorStop(0.6, rgba01(color, 0.26));
+  g.addColorStop(1, rgba01(color, 0));
+  under.fillStyle = g;
+  under.fillRect(x - R, y - R, R * 2, R * 2);
+  under.restore();
+  glow.save();
+  glow.globalCompositeOperation = "lighter";
+  const r = 60 * size;
+  const c = glow.createRadialGradient(x, y, 0, x, y, r);
+  c.addColorStop(0, rgba01(core, 1));
+  c.addColorStop(0.5, rgba01(color, 0.8));
+  c.addColorStop(1, rgba01(color, 0));
+  glow.fillStyle = c;
+  glow.fillRect(x - r, y - r, r * 2, r * 2);
+  glow.restore();
 };
 
 let insertCanvas: HTMLCanvasElement | null = null;
@@ -1700,6 +1792,20 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
   }
   under.restore();
   const rain = drawWeather(under, shot, localT, "far");
+  // the scene's lamp, lit (it also puts a warm rim on whoever stands near it: drawCast)
+  const lamp = lampOf(light, view, lens, pixel);
+  const lampPoint = light.points[0];
+  lampNow = lamp ? { x: lamp[0], y: lamp[1], size: (view?.scale ?? 1) * lens.a } : null;
+  if (lamp && lampPoint) {
+    const [px, py, pz] = lampPoint.pos;
+    const c = frameOf([px + 0.3, 0, pz], view, lens, pixel);
+    const side = frameOf([px + 1.3, 0, pz], view, lens, pixel);
+    const back = frameOf([px + 0.3, 0, pz + 1], view, lens, pixel);
+    const front = frameOf([px + 0.3, 0, Math.max(0.5, pz - 1)], view, lens, pixel);
+    const pool = c && side && back && front ? { x: c[0], y: c[1], rx: Math.abs(side[0] - c[0]) * 1.2, ry: Math.abs(front[1] - back[1]) * 0.6 } : null;
+    drawLamp(under, glow, lamp, pool, lampPoint.color, lampNow?.size ?? 1);
+    used.glow = true;
+  }
 
   // the cast, each figure on its plane, its shadow under it
   const castUsed = { near: false, under: false, shade: false, glow: false };
@@ -1724,7 +1830,7 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
   near.restore();
   used.near = castUsed.near;
   used.shade = castUsed.shade;
-  used.glow = castUsed.glow;
+  used.glow = used.glow || castUsed.glow;
 
   // light over the figures: headlights with their flare, shafts of sun
   if (setLamps.length > 0) {
@@ -1750,7 +1856,7 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
   drawWeather(fx, shot, localT, "near");
 
   const figures = places.length > 0 && being > 0;
-  const underUsed = rain || castUsed.under || crowded || shot.location === "ballroom" || FX_UNDER.some(has);
+  const underUsed = rain || Boolean(lamp) || castUsed.under || crowded || shot.location === "ballroom" || FX_UNDER.some(has);
   const fxUsed = rain || repairAge > -90 || FX_OVER.some(has);
   const layers: PhotoLayers = {
     set,
@@ -1763,7 +1869,8 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
     glow: used.glow ? (planeCanvases.glow ?? null) : null,
     shade: used.shade ? (planeCanvases.shade ?? null) : null,
   };
-  const look = lookOf(shot, light, setMeanOf(set, setKey), { figures, seed: Math.round(time * 30), lamp: lampOf(light, view, lens, pixel) });
+  const look = lookOf(shot, light, setMeanOf(set, setKey), { figures, seed: Math.round(time * 30), lamp });
+  lampNow = null;
   if (photoOn()) {
     photograph(ctx, layers, look);
   } else {

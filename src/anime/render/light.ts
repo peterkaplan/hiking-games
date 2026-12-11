@@ -165,14 +165,20 @@ const toward = (color: string, tint: Rgb01, t: number) => {
   return toHex([r + (tint[0] * 255 - r) * t, g + (tint[1] * 255 - g) * t, b + (tint[2] * 255 - b) * t]);
 };
 
+/** A light's colour taken only part of the way from white. */
+const partWay = (k: Rgb01, t: number): Rgb01 => [1 + (k[0] - 1) * t, 1 + (k[1] - 1) * t, 1 + (k[2] - 1) * t];
+
 const lit = new WeakMap<Look, Map<SceneLight, Look>>();
 
 /**
  * A look in the scene's light: every fill (skin, hair, cloth, trim, eye) times
  * the key's colour, every shade (skin, hair, cloth) times the shadow colour,
- * and the lines pulled 15% toward the scene's line tint. Component-wise in
- * sRGB, clamped. The body, the drawn head, the hands and what they hold then
- * all stand in one light.
+ * and the lines pulled toward the scene's line tint. Component-wise in sRGB,
+ * clamped. The body, the drawn head, the hands and what they hold then all
+ * stand in one light. Skin takes the light only part of the way (60% in the
+ * light, 70% in its shade), as a painter keeps a face warm under a blue night;
+ * at night the skin's and hair's lines go half way to the tint, so a face is
+ * drawn in the night's own dark and not a brown one.
  */
 export const sceneLook = (look: Look, light: SceneLight): Look => {
   let byLight = lit.get(look);
@@ -186,19 +192,20 @@ export const sceneLook = (look: Look, light: SceneLight): Look => {
   }
   const k = light.keyMul;
   const s = light.shadeMul;
+  const line = light.night ? 0.5 : 0.15;
   const out: Look = {
     ...look,
-    skin: times(look.skin, k),
+    skin: times(look.skin, partWay(k, 0.6)),
     hair: times(look.hair, k),
     hairLight: times(look.hairLight, k),
     cloth: times(look.cloth, k),
     trim: times(look.trim, k),
     eye: times(look.eye, k),
-    skinShade: times(look.skinShade, s),
+    skinShade: times(look.skinShade, partWay(s, 0.7)),
     hairShade: times(look.hairShade, s),
     clothShade: times(look.clothShade, s),
-    skinLine: toward(look.skinLine, light.lineTint, 0.15),
-    hairLine: toward(look.hairLine, light.lineTint, 0.15),
+    skinLine: toward(look.skinLine, light.lineTint, line),
+    hairLine: toward(look.hairLine, light.lineTint, line),
   };
   byLight.set(light, out);
   return out;
