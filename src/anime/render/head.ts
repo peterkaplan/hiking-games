@@ -2135,34 +2135,36 @@ const tufted = (guide: P[], tufts: Tuft[], from = 0, to = 1, inset: (s: number) 
   return { pts, tips };
 };
 
-/** The beard's outer edge, from the near sideburn round the chin to the far one. */
+/** The beard's outer edge, from the near sideburn round the chin to the far one: a jaw beard, the cheeks under the eyes left clear. */
 const BEARD_OUT: P[] = spline(
-  [[-0.95, 0.1], [-0.96, 0.5], [-0.86, 0.88], [-0.6, 1.18], [-0.26, 1.38], [0.12, 1.47], [0.45, 1.33], [0.73, 1.05], [0.93, 0.62], [0.99, 0.12]],
+  [[-0.95, 0.32], [-0.96, 0.483], [-0.86, 0.826], [-0.6, 1.097], [-0.26, 1.278], [0.12, 1.36], [0.45, 1.233], [0.77, 1.0], [0.99, 0.78], [1.07, 0.55], [1.03, 0.32]],
   false,
   10
 );
 
 /** Its tufts: smaller at the jaw corners, the longest at the chin, all flowing to the point of the chin. */
 const BEARD_TUFTS: Tuft[] = [
-  { s: 0.17, e: 0.26, depth: 0.05, hook: 0.25 },
-  { s: 0.26, e: 0.35, depth: 0.07, hook: 0.22 },
-  { s: 0.35, e: 0.45, depth: 0.1, hook: 0.22 },
-  { s: 0.45, e: 0.54, depth: 0.13, hook: 0.16 },
-  { s: 0.54, e: 0.62, depth: 0.14, hook: -0.12 },
-  { s: 0.62, e: 0.71, depth: 0.1, hook: -0.22 },
+  { s: 0.03, e: 0.09, depth: 0.035, hook: 0.25 },
+  { s: 0.09, e: 0.15, depth: 0.04, hook: 0.25 },
+  { s: 0.15, e: 0.25, depth: 0.05, hook: 0.25 },
+  { s: 0.25, e: 0.35, depth: 0.07, hook: 0.22 },
+  { s: 0.35, e: 0.45, depth: 0.085, hook: 0.22 },
+  { s: 0.45, e: 0.54, depth: 0.09, hook: 0.16 },
+  { s: 0.54, e: 0.62, depth: 0.09, hook: -0.12 },
+  { s: 0.62, e: 0.71, depth: 0.085, hook: -0.22 },
   { s: 0.71, e: 0.8, depth: 0.07, hook: -0.24 },
   { s: 0.8, e: 0.88, depth: 0.06, hook: -0.25 },
   { s: 0.88, e: 0.96, depth: 0.05, hook: -0.25 },
 ];
 
-/** The cheek edges, sideburn to the corner of the moustache, bowed out over the cheek, with a tuft or two pointing up into it. */
-const NEAR_CHEEK: P[] = spline([[-0.4, 0.7], [-0.6, 0.62], [-0.78, 0.44], [-0.87, 0.14]], false, 10);
-const NEAR_CHEEK_TUFTS: Tuft[] = [
-  { s: 0.2, e: 0.42, depth: 0.05, hook: -0.2 },
-  { s: 0.52, e: 0.74, depth: 0.045, hook: -0.2 },
-];
-const FAR_CHEEK: P[] = spline([[0.87, 0.14], [0.86, 0.32], [0.78, 0.52], [0.6, 0.67]], false, 10);
-const FAR_CHEEK_TUFTS: Tuft[] = [{ s: 0.3, e: 0.6, depth: 0.04, hook: 0.2 }];
+/** The cheek edges, sideburn to the corner of the moustache, bowed a little out over the cheek, with a tuft pointing up into it. */
+const NEAR_CHEEK: P[] = spline([[-0.42, 0.74], [-0.62, 0.68], [-0.8, 0.55], [-0.9, 0.32]], false, 10);
+const NEAR_CHEEK_TUFTS: Tuft[] = [{ s: 0.3, e: 0.62, depth: 0.035, hook: -0.2 }];
+const FAR_CHEEK: P[] = spline([[0.88, 0.32], [0.84, 0.48], [0.74, 0.62], [0.58, 0.72]], false, 10);
+const FAR_CHEEK_TUFTS: Tuft[] = [{ s: 0.35, e: 0.65, depth: 0.03, hook: 0.2 }];
+/** Above the jaw beard, a short sideburn 0.08 wide up the edge of the face, tapering to a point below the eyes: outer edge up, inner edge down. */
+const NEAR_BURN: P[] = [[-0.95, 0.32], [-0.93, 0.22], [-0.9, 0.15], [-0.875, 0.13], [-0.86, 0.2], [-0.87, 0.32]];
+const FAR_BURN: P[] = [[0.89, 0.32], [0.91, 0.24], [0.95, 0.16], [0.975, 0.15], [1.0, 0.21], [1.03, 0.32]];
 /** Under the moustache, where the beard meets it. */
 const UNDER_MOUSTACHE: P[] = [[0.42, 0.67], [0.14, 0.63], [-0.12, 0.66]];
 
@@ -2181,10 +2183,10 @@ const beardOf = (): BeardGeo => {
     return beardGeo;
   }
   const outer = tufted(BEARD_OUT, BEARD_TUFTS);
-  const far = tufted(bowed(FAR_CHEEK, 0.05), FAR_CHEEK_TUFTS);
-  const near = tufted(bowed(NEAR_CHEEK, 0.05), NEAR_CHEEK_TUFTS);
+  const far = tufted(bowed(FAR_CHEEK, 0.02), FAR_CHEEK_TUFTS);
+  const near = tufted(bowed(NEAR_CHEEK, 0.02), NEAR_CHEEK_TUFTS);
   beardGeo = {
-    outline: [...outer.pts, [0.93, 0.13], ...far.pts, ...UNDER_MOUSTACHE, ...near.pts, [-0.92, 0.1]],
+    outline: [...outer.pts, ...FAR_BURN.slice().reverse(), ...far.pts, ...UNDER_MOUSTACHE, ...near.pts, ...NEAR_BURN.slice().reverse()],
     outer: outer.pts,
     tips: outer.tips,
     cheekTips: [...near.tips, ...far.tips],
@@ -2229,7 +2231,9 @@ const drawBeard = (ctx: Ctx2D, look: Look, f: FaceDef) => {
     c.closePath();
   };
   lip(ctx);
-  ctx.fillStyle = look.hair;
+  // a beard catches more light than the hair on the crown: a tone up, so it
+  // reads as hair on the face and not as a mask over it
+  ctx.fillStyle = mixColor(look.hair, look.hairLight, 0.3);
   ctx.fill("evenodd");
   ctx.save();
   ctx.beginPath();
@@ -2244,22 +2248,20 @@ const drawBeard = (ctx: Ctx2D, look: Look, f: FaceDef) => {
   ctx.closePath();
   lip(ctx);
   ctx.clip("evenodd");
-  // the shade: a band inside the tufts, thickest at the chin and carried up
-  // the far side turned from the light, its top edge tufted like the edge
+  // the shade: only in the lowest third, a band inside the tufts thickest at
+  // the point of the chin, its top edge tufted like the edge; and under the
+  // moustache
   const inset = (s: number) => {
-    if (s < 0.5) {
-      return 0.2 * Math.sin((Math.PI * 0.5 * (s - 0.2)) / 0.3) ** 0.7;
-    }
-    return 0.2 - 0.06 * ((s - 0.5) / 0.5);
+    const t = (s - 0.3) / 0.48;
+    return t <= 0 || t >= 1 ? 0 : 0.2 * Math.sin(Math.PI * t) ** 0.6;
   };
-  const band = tufted(BEARD_OUT, BEARD_TUFTS, 0.2, 1, inset, 0.85).pts;
+  const band = tufted(BEARD_OUT, BEARD_TUFTS, 0.3, 0.78, inset, 0.85).pts;
   const beyond = measure(BEARD_OUT);
   const rim: P[] = [];
-  for (let s = 1; s >= 0.2; s -= 0.04) {
+  for (let s = 0.78; s >= 0.3; s -= 0.04) {
     rim.push(off(beyond.at(s), 0.4));
   }
   flat(ctx, [...band, ...rim], look.hairShade);
-  // under the moustache, its shadow
   for (const m of moustacheGeo) {
     flat(ctx, m.outline.map(([x, y]): P => [x - 0.01, y + 0.06]), look.hairShade);
   }
@@ -2582,7 +2584,7 @@ export const MOUTH_SET: Record<ExprSpec["mouth"], [MouthDrawing, MouthDrawing, M
   wavy: [{ shape: "wavy" }, { shape: "wavyOpen", tall: 0.08 }, { shape: "wavyOpen", tall: 0.12 }],
   o: [{ shape: "o", k: 0.6 }, { shape: "o", k: 1 }, { shape: "o", k: 1.6 }],
   open: [{ shape: "open", tall: 0.06 }, { shape: "open", tall: 0.1 }, { shape: "open", tall: 0.13 }],
-  smirk: [{ shape: "smirk" }, { shape: "smileOpen", tall: 0.05 }, { shape: "smileOpen", tall: 0.09 }],
+  smirk: [{ shape: "smirk" }, { shape: "smileOpen", tall: 0.05 }, { shape: "smileOpen", tall: 0.13 }],
   tiny: [{ shape: "tiny" }, { shape: "o", k: 0.6 }, { shape: "open", tall: 0.06 }],
 };
 
@@ -3244,10 +3246,12 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: FaceState, sway: nu
   const mx = f.mouth[0] * FACE_SCALE;
   const my = f.mouth[1] * FACE_SCALE;
   ctx.save();
-  // a man's mouth is a little longer; a face's own mouth width on top of that
-  const wide = (look.male ? (spec.mouth === "flat" ? 1.3 : 1.15) : 1) * (look.face?.mouth ?? 1);
+  // a man's mouth is a little longer; a face's own mouth width on top of that;
+  // inside a beard it is drawn a size up all round, or it reads as a pinhole
+  const bearded = look.extras.includes("beard") && styleNow() !== "manga" ? 1.35 : 1;
+  const wide = (look.male ? (spec.mouth === "flat" ? 1.3 : 1.15) : 1) * (look.face?.mouth ?? 1) * bearded;
   ctx.translate(mx, my);
-  ctx.scale(wide, 1.0);
+  ctx.scale(wide, bearded);
   ctx.translate(-mx, -my);
   drawMouth(ctx, look, spec, mx, my, state);
   ctx.restore();
