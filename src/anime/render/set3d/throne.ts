@@ -52,10 +52,15 @@ export const HALL = { half: 6.5, back: 24, wall: 9.5, pillarX: 4.4, pillars: [4.
 /** Toward the sun: the scene-light table's throne-room key (−0.62, 0.70, −0.35) in town.ts's frame, x flipped into this one. */
 const SUN: [number, number, number] = [0.62, 0.7, -0.35];
 
+/**
+ * Daylight from a window, as a soft fill: warm on the sunny side (the sun's own light bounced about the
+ * embrasure), cool sky on the far side. Strong enough to lay the gradient a painter puts across a wall:
+ * lighter round each window, falling off between them and into the corners.
+ */
 const windowLight = (side: number, z: number): PointLight => ({
-  pos: [side * (HALL.half - 0.5), 5.4, z],
-  color: side > 0 ? [0.2, 0.18, 0.15] : [0.13, 0.14, 0.18],
-  radius: 6.5,
+  pos: [side * (HALL.half - 0.6), 5.0, z],
+  color: side > 0 ? [0.44, 0.38, 0.28] : [0.24, 0.27, 0.36],
+  radius: 7,
 });
 
 export const THRONE_LIGHT: Lighting = {
@@ -74,7 +79,7 @@ export const THRONE_LIGHT: Lighting = {
   centre: [0, 6, 12],
   half: 17,
   sunStrength: 0.4,
-  ambient: 0.94,
+  ambient: 0.8,
   // the set leans only a little of the lilac (the figures take it all); its shadows keep their own colour
   shadeChroma: 0.2,
   shadeSat: 0.3,
