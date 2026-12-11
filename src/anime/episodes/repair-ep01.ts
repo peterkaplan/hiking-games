@@ -211,7 +211,7 @@ SND: flatline +2.3
 SND: quiet +2.3
 SYSTEM: From: Chief / 02:07
 SYSTEM: Copier's jammed again. Fix it before the 7:00 meeting.
-KAI (thought) [fading; dutiful]: ...Gotta fix... the copier...
+KAI (thought) [fading; dutiful]: ...Gotta fix... the copier... @2.19~079997443496053222333200003556gf047555420000
 
 ## PRESSURE: DEAD
 > white | WS kai(out>shock@1.5, floor, right, @l, hop@1.5) | zoom-in | 2.0
@@ -229,7 +229,7 @@ ARI [bubbly; beaming]: Welcome, Grandpa! What a long, full life! @4.18~059620794
 > white | MS kai(neutral>cold@0.2, right, @l) + ari(laugh>smile@0.8, raise>read@0.8, paper, left, @r) | | 3.9
 SND: flip +0.8
 KAI [flat; deadpan]: ...I'm 28. @1.49~047890030000043799985430000000
-ARI [chirpy; certain]: But it SAYS eighty-two!
+ARI [chirpy; certain]: But it SAYS eighty-two! @1.78~020g799000698434786982026575ff43000
 
 > white | CU | | object=sheet on=floor view=low | 3.5
 SYSTEM: Souls Due Today / Kaito Mizuno, 82 / Cause: old age
@@ -286,7 +286,7 @@ TKB [cocky; shouting]: Status, OPEN! @1.36~069895400000000079id0083000
 
 > throne-room | MS tkb(laugh>happy@0.4, thrust>fist-pump@0.6, right) | sparkle, punch-in@0.1 | 3.2
 SYSTEM (status): Status / Takeru Kurogane, 17 / [Hero] Rank S
-TKB [triumphant; shouting]: Rank S! I'm your HERO!
+TKB [triumphant; shouting]: Rank S! I'm your HERO! @2.66~0023887500338988300000000006880477gf00999979ggec00000
 
 > throne-room | MS tak(happy>laugh@0.2, idle>raise@0.2, front, hop@0.2) | beta, sparkle, flash | 1.0
 SND: shine
@@ -303,13 +303,14 @@ KAI [hesitant; awkward]: ...Status... open? @1.91~08776994000000002323333589900i
 ## TURN: RANK F
 > throne-room | MS kai(panic>neutral@0.3>dead@3.0, tentative, right, high) | snap-zoom@3.0 | 4.0
 SND: blip
+SND: dread +3.0
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
-KAI [deflated; baffled]: My cheat skill is... Repair?
+KAI [deflated; baffled]: My cheat skill is... Repair? @2.98~022220000000000700666930023987998630000000005732458097750000
 
 > throne-room | WS nob(happy>shock@0.15, @l) + kng(laugh>shock@0.15, left, @c) + lady(happy>shock@0.15, @r) | | 1.4
 
 > throne-room | MS kng(shock>dead@0.2, left, low, loom@0.2) | | 1.3
-KNG [baffled; slow]: ...Rank F?
+KNG [baffled; slow]: ...Rank F? @1.75~03333344567999323000004469422200000
 
 > throne-room | MS kai(neutral>dead@0.2, tentative>cup@0.2, chin-down, front) | | 1.0
 
@@ -329,7 +330,6 @@ LADY [shrill; mocking]: Fix my chamber pot! @1.59~09400020050000460008950000hgc0
 
 > throne-room | MS kng(laugh>smirk@0.5, idle>pound@0.05>shoo@0.6, left, low) | shake@0.1 | 1.6
 SND: thump
-SND: dread +0.3
 KNG [lazy; dismissive]: Throw him out. @1.20~0006hi9976055eeecb332000
 
 > throne-room | MS kai(grief>neutral@0.3, idle>ask@0.4, right) | | 2.9
@@ -366,7 +366,7 @@ NOB [toasting; roaring]: To the HERO! @2.30~0046899987654320000000008h5587459878
 
 > alley-rain | MS kai(tired>sad@1.4, hold>count@0.5, coins, right) | | 3.0
 SYSTEM (sign): Bakery / BREAD — 5 copper
-KAI [muttering; deadpan]: Five copper... I have three.
+KAI [muttering; deadpan]: Five copper... I have three. @3.71~005654322000000000000389984208eg000077655300000000005899943202699954320000
 
 > alley-rain | MS kai(sad>wince@0.15, idle>belly@0.15, right, high, tremble@0.2) | shake@0.15 | 1.0
 SND: stomach
@@ -389,18 +389,18 @@ SND: slam +1.0
 SND: buzz
 SYSTEM: From: Chief / 02:07
 SYSTEM: Copier's jammed again. Fix it before the 7:00 meeting.
-KAI (thought) [fading; dutiful]: ...Gotta fix... the copier...
+KAI (thought) [fading; dutiful]: ...Gotta fix... the copier... @2.19~079997443496053222333200003556gf047555420000
 
 > alley-rain | MS kai(focus>dead@0.5, hold>show@0.1, sword-broken, right) | | 3.0
 SYSTEM (status): [Repair] / Broken sword (junk) / Repair?   YES   NO
-KAI [hushed; unsure]: ...Fix it?
+KAI [hushed; unsure]: ...Fix it? @1.10~0000039745349832200000
 
 ## PAYOFF: REPAIR
 > alley-rain | MS kai(dead>focus@0.1, show>count@0.2, sword-broken, front) | | 1.1
 SND: tap +0.25
-SND: quiet +0.3
+SND: rain +0.3
 SYSTEM (status): YES
-KAI [quiet; firm]: ...Yes.
+KAI [quiet; firm]: ...Yes. @0.71~09985322020000
 
 > alley-rain | CU kai(focus>shock@0.3, front, recoil@0.3) | | 1.0
 
@@ -411,7 +411,7 @@ SFX: VWOOOOM
 
 > alley-rain | MS kai(shock>dead@0.4, hold>show@0.5, sword-legendary, right, low) | sparkle | 3.2
 SYSTEM (status): Repair complete. / Dragonslayer Gram / Rank: LEGENDARY
-KAI [breathless; stunned]: Legendary...? It was JUNK.
+KAI [breathless; stunned]: Legendary...? It was JUNK. @2.38~000337846999976553000000294773b000579gi973042000
 
 ## PAYOFF: ONE TAP
 > alley-rain | CU | | object=helmet on=junk time=night | 1.0
@@ -432,12 +432,12 @@ KAI [weary; flat]: ...Status, open. @2.01~00230399978753333320000004gi0004433300
 ## CLIFFHANGER
 > alley-rain | MS kai(tired>focus@0.1, offer@0>count@0.2, sword-legendary, right, high) | | 2.3
 SYSTEM (status): Status / [Repair] Rank F
-KAI [flat; deadpan]: ...Still Rank F.
+KAI [flat; deadpan]: ...Still Rank F. @1.80~000029999854200002578744244320000000
 
 > alley-rain | MS kai(focus>dead@0.4, sword-legendary, chin-up, right) | snap-zoom@0.4 | 3.0
-SND: quiet
+SND: rain
 SYSTEM (status): [Repair] / Restores ANYTHING / to its original state.
-KAI [stunned; rising]: It fixes... ANYTHING?!
+KAI [stunned; rising]: It fixes... ANYTHING?! @2.06~03400000644006650000000068889960899974000
 
 > alley-rain | WS kai(shock, sword-legendary, right, @l) | zoom-out | 1.2
 
