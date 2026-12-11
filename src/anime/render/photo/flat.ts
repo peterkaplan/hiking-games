@@ -78,6 +78,10 @@ const composite = (ctx: Ctx2D, layers: PhotoLayers, look: PhotoLook) => {
   if (layers.mid) {
     ctx.drawImage(layers.mid, 0, 0);
   }
+  // the effects are in the room, behind the figure nearest the lens
+  if (layers.fx) {
+    ctx.drawImage(layers.fx, 0, 0);
+  }
   if (layers.near) {
     // the foreground out of focus, a little into the set's colour
     const near = shapeIn(layers.near, "", look.nearBlur * px);
@@ -93,9 +97,6 @@ const composite = (ctx: Ctx2D, layers: PhotoLayers, look: PhotoLook) => {
       }
       ctx.drawImage(near, 0, 0);
     }
-  }
-  if (layers.fx) {
-    ctx.drawImage(layers.fx, 0, 0);
   }
   if (layers.glow) {
     ctx.globalCompositeOperation = "screen";

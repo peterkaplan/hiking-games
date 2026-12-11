@@ -157,16 +157,17 @@ void main() {
     col = f.rgb + col * (1.0 - f.a);
     fig = f.a;
   }
+  // the effects (sparkles, a flash, the rain) are in the room, behind the figure nearest the lens
+  if (hasFx > 0.5) {
+    vec4 e = box(fx);
+    col = e.rgb + col * (1.0 - e.a);
+    fig *= 1.0 - e.a;
+  }
   if (hasNear > 0.5) {
     vec4 n = texture(nearT, uv);
     col = n.rgb + col * (1.0 - n.a);
     fig = 1.0 - (1.0 - fig) * (1.0 - n.a);
     nearA = n.a;
-  }
-  if (hasFx > 0.5) {
-    vec4 e = box(fx);
-    col = e.rgb + col * (1.0 - e.a);
-    fig *= 1.0 - e.a;
   }
   vec3 lights = vec3(0.0);
   if (hasGlow > 0.5) {
@@ -294,6 +295,12 @@ void main() {
     col = f.rgb + col * (1.0 - f.a);
     fig = f.a;
   }
+  // the effects (sparkles, a flash, the rain) are in the room, behind the figure nearest the lens
+  if (hasFx > 0.5) {
+    vec4 e = texelFetch(fx, px, 0);
+    col = e.rgb + col * (1.0 - e.a);
+    fig *= 1.0 - e.a;
+  }
   if (hasNear > 0.5) {
     // the foreground, nearest the lens and out of focus: its own colours, a little of the set's air over it, a
     // little into the shade
@@ -302,11 +309,6 @@ void main() {
     col = c + col * (1.0 - n.a);
     fig = 1.0 - (1.0 - fig) * (1.0 - n.a);
     nearA = n.a;
-  }
-  if (hasFx > 0.5) {
-    vec4 e = texelFetch(fx, px, 0);
-    col = e.rgb + col * (1.0 - e.a);
-    fig *= 1.0 - e.a;
   }
   if (hasGlow > 0.5) {
     col = screen(col, texture(glow, uv).rgb * glowK * (1.0 - nearA * NEAR_AIR));

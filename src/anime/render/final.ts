@@ -535,9 +535,14 @@ const drawGrain = (ctx: Ctx2D, seed: number) => {
  * shade's, lines toward the scene's dark, so the GL body, the 2D head, the
  * hands and what they hold all agree with the set.
  */
-const lookFor = (episode: Episode, id: string, flags: readonly string[] = []): Look => {
+/** A cast member's look in the finish, before any scene's light. */
+const styledLookOf = (episode: Episode, id: string, flags: readonly string[] = []): Look => {
   const look = episode.cast[id]?.look ?? "extra";
-  const styled = styleLook(flaggedLook(LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look), flags));
+  return styleLook(flaggedLook(LOOK_TABLE[look] ?? (LOOK_TABLE.extra as Look), flags));
+};
+
+const lookFor = (episode: Episode, id: string, flags: readonly string[] = []): Look => {
+  const styled = styledLookOf(episode, id, flags);
   return scene ? sceneLook(styled, scene) : styled;
 };
 
@@ -843,18 +848,36 @@ const litBy = (color: string, k: Rgb01) => {
 };
 
 /**
- * Hair seen from behind, in the colours the drawn head paints it (head.ts): black hair gets a lit tone and a ring
- * of light it can be seen by, a step above its shade; fair hair keeps its own.
+ * Hair seen from behind, in the colours the drawn head paints it (head.ts): black hair gets a blue-black lit tone on
+ * the key's half, a near-black shade on the other, and a sheen it can be seen by; fair hair keeps its own. The same
+ * from set to set, taking the scene's light only part way: a head seen past is the same head in every shot.
  */
-const backHairOf = (look: Look, light: SceneLight) =>
-  lum(look.hair) < 0.2
-    ? {
-        lit: mixColor(look.hair, litBy("#5c6080", light.keyMul), 0.42),
-        shade: mixColor(look.hair, look.hairShade, 0.5),
-        ring: mixColor(look.hair, litBy("#8890b8", light.keyMul), 0.6),
-        ringK: 0.85,
-      }
-    : { lit: look.hair, shade: look.hairShade, ring: mixColor(look.hair, look.hairLight, 0.6), ringK: 1 };
+const backHairOf = (look: Look, light: SceneLight) => {
+  const k = partWayOf(light.keyMul, 0.3);
+  return lum(look.hair) < 0.2
+    ? { lit: litBy(BACK_HAIR.lit, k), shade: litBy(BACK_HAIR.shade, k), ring: litBy(BACK_HAIR.ring, k) }
+    : { lit: look.hair, shade: look.hairShade, ring: mixColor(look.hair, look.hairLight, 0.6) };
+};
+
+/** Black hair from behind: its lit half, its shaded half, its sheen. */
+const BACK_HAIR = { lit: "#3c405c", shade: "#20202e", ring: "#6e76a0" } as const;
+
+/** A light's colour only `t` of the way from white. */
+const partWayOf = (k: Rgb01, t: number): Rgb01 => [1 + (k[0] - 1) * t, 1 + (k[1] - 1) * t, 1 + (k[2] - 1) * t];
+
+/**
+ * The figure nearest the lens, out of the light and out of focus: its own colours, the scene's light on them only
+ * part way, and dark cloth a deep navy, so its hair, its collar and its coat read apart and it is the same figure
+ * in a white void, a hall in daylight and a street at night.
+ */
+const pastLookOf = (look: Look, light: SceneLight): Look => {
+  const half: SceneLight = { ...light, keyMul: partWayOf(light.keyMul, 0.3), shadeMul: partWayOf(light.shadeMul, 0.5) };
+  const lit = sceneLook(look, half);
+  return lum(look.cloth) < 0.35 ? { ...lit, cloth: litBy(BACK_CLOTH.lit, half.keyMul), clothShade: litBy(BACK_CLOTH.shade, half.keyMul) } : lit;
+};
+
+/** Dark cloth seen past: a navy a step brighter than black hair, and its shade. */
+const BACK_CLOTH = { lit: "#30385c", shade: "#1e2238" } as const;
 
 type HeadOval = { x: number; y: number; rx: number; ry: number; roll: number };
 
@@ -864,7 +887,7 @@ type HeadOval = { x: number; y: number; rx: number; ry: number; roll: number };
  * does, and a broken ring of light across the crown on the key's side. `h` is the head's oval in frame units,
  * at the layer's base transform. (A stand-in until the head draws its own back: turnhead.ts.)
  */
-const drawBackOfHead = (lctx: Ctx2D, layer: HTMLCanvasElement, h: HeadOval, look: Look, light: SceneLight, pixel: number) => {
+const drawBackOfHead = (lctx: Ctx2D, layer: HTMLCanvasElement, h: HeadOval, look: Look, light: SceneLight, pixel: number, collar: string | null) => {
   const paint = backHairOf(look, light);
   lctx.globalCompositeOperation = "source-atop";
   lctx.fillStyle = paint.lit;
@@ -873,11 +896,11 @@ const drawBackOfHead = (lctx: Ctx2D, layer: HTMLCanvasElement, h: HeadOval, look
   lctx.fill();
   // the two tones part left from right, as the key's side does (from above, the crown is lit and the nape is not)
   const side = light.screenKey[0] < 0 ? -1 : 1;
-  // the ring: a broad band over the crown, broken, the longer piece toward the light; soft, as a sheen out of focus is
+  // the ring: a band of sheen over the crown, broken, the longer piece toward the light
   lctx.strokeStyle = paint.ring;
   lctx.lineCap = "round";
-  lctx.lineWidth = h.rx * 0.16;
-  lctx.globalAlpha = paint.ringK * 0.7;
+  lctx.lineWidth = h.rx * 0.1;
+  lctx.globalAlpha = 1;
   for (const [from, to] of [
     [-0.15, 0.5],
     [0.66, 0.95],
@@ -898,6 +921,18 @@ const drawBackOfHead = (lctx: Ctx2D, layer: HTMLCanvasElement, h: HeadOval, look
   lctx.clip();
   layBand(lctx, edgeBand(layer, -side * reach, reach * 0.25, paint.shade), 1, 1.2 * pixel);
   lctx.restore();
+  // the shirt's collar at the nape, white between the hair and the coat, over the shape only
+  // (a band round the back of the neck, under the hair's edge, its ends going round to the front)
+  if (collar) {
+    lctx.globalCompositeOperation = "source-atop";
+    lctx.strokeStyle = collar;
+    lctx.lineCap = "butt";
+    lctx.lineWidth = h.ry * 0.1;
+    lctx.beginPath();
+    lctx.ellipse(h.x, h.y + h.ry * 0.84, h.rx * 0.46, h.ry * 0.22, h.roll, Math.PI * 0.18, Math.PI * 0.82);
+    lctx.stroke();
+    lctx.globalCompositeOperation = "source-over";
+  }
 };
 
 /**
@@ -907,9 +942,9 @@ const drawBackOfHead = (lctx: Ctx2D, layer: HTMLCanvasElement, h: HeadOval, look
  */
 const rimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, light: SceneLight, u: number, pixel: number) => {
   const d = keyAcross(light.screenKey);
-  const w = u * 0.1 * pixel;
+  const w = u * 0.05 * pixel;
   const [r, g, b] = light.key.color.map((c) => Math.round(Math.min(1, c * 0.5 + 0.5) * 255));
-  layBand(lctx, edgeBand(layer, d.x * w, d.y * w, `rgb(${r},${g},${b})`), 0.85, w * 0.15);
+  layBand(lctx, edgeBand(layer, d.x * w, d.y * w, `rgb(${r},${g},${b})`), 0.9, w * 0.15);
 };
 
 /**
@@ -1209,7 +1244,9 @@ export const drawCast = (
         const shade = light.shadeMul.map((c) => c * 0.7 + 0.3 * (light.shadeMul[0] * 0.2126 + light.shadeMul[1] * 0.7152 + light.shadeMul[2] * 0.0722)) as unknown as Rgb01;
         setSeatStone({ sink: seatSink, top: litBy(STONE, light.keyMul), side: litBy(STONE, shade) });
       }
-      drawCharacter(lctx, place, lookFor(episode, place.subject.id, place.subject.flags), {
+      // (a figure seen past, nearest the lens, in its own colours: pastLookOf)
+      const drawn = past && light ? pastLookOf(styledLookOf(episode, place.subject.id, place.subject.flags), light) : lookFor(episode, place.subject.id, place.subject.flags);
+      drawCharacter(lctx, place, drawn, {
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
         kick: place.kick,
         pose: act.poseName,
@@ -1227,7 +1264,7 @@ export const drawCast = (
     // (in the cel finish in the scene's light, two tones and a ring as the drawn head paints hair; it goes once the
     // head draws its own back, or the face shows through the back of a foreground head)
     if ((past || place.away) && !place.subject.flags.includes("look-back") && !turningHeads()) {
-      const look = lookFor(episode, place.subject.id);
+      const look = past && light ? pastLookOf(styledLookOf(episode, place.subject.id), light) : lookFor(episode, place.subject.id);
       const toCentre = place.x < W / 2 ? 1 : -1;
       // ...wherever the head has gone: a kneeling or bowing figure's is not where a standing one's is
       const head = headOf(place, look.male ? MALE : FEMALE, { back: true, modelled: bodyMode() === "3d" && modelled(look) });
@@ -1235,7 +1272,9 @@ export const drawCast = (
       const hy = head.y + place.u * 0.14;
       const oval = { x: hx, y: hy, rx: place.u * 1.04 * head.k, ry: place.u * 1.24 * head.k, roll: head.roll };
       if (light) {
-        drawBackOfHead(lctx, layer, oval, look, light, pixel);
+        // a suit's shirt collar shows at the nape of a figure seen past
+        const collar = past && look.outfit === "suit" ? litBy("#e6e8f0", partWayOf(light.keyMul, 0.3)) : null;
+        drawBackOfHead(lctx, layer, oval, look, light, pixel, collar);
       } else {
         lctx.globalCompositeOperation = "source-atop";
         lctx.fillStyle = look.hair;
