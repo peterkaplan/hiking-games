@@ -541,7 +541,7 @@ export const drawCharacter = (
   ctx.scale(HEAD, HEAD);
   ctx.translate(0, -1.0);
   if (design) {
-    drawPortraitBack(ctx, look, design, sway);
+    drawPortraitBack(ctx, look, design, sway, Boolean(state.back) && !lookBack);
   } else if (view) {
     drawTurnBack(ctx, look, state, view, sway, !neck, { hat });
   } else {

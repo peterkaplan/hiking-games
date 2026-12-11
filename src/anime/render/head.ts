@@ -3759,8 +3759,9 @@ export const drawBehind = (ctx: Ctx2D, look: Look, design: Behind, sway: number,
       }
     }
   }
-  if (!look.extras.some((x) => HATS.has(x)) && !parts.bun) {
-    drawHalo(ctx, look, -0.1, paint);
+  if (!look.extras.some((x) => HATS.has(x))) {
+    // under a knot the light catches the skull below it
+    drawHalo(ctx, look, parts.bun ? 0.12 : -0.1, paint);
   }
   // a line up each lock from near its point, fading on the way to the crown
   for (const g of sides) {
