@@ -112,7 +112,7 @@ const HALF = (HOUSE_LINE * WEIGHT.outline * 1.45) / 2;
  * The screen's pen (video): half the outline's width in pixels of a 1080-wide frame, the head's weight held
  * between these, and the same for a line inside the figure and a drape fold.
  */
-const PEN = { outline: [0.8, 1.3], inner: [0.55, 0.9], fold: 0.6 } as const;
+const PEN = { outline: [0.8, 1.3], inner: [0.55, 0.7], fold: 0.6 } as const;
 /** Print up to this many times finer than the canvas and let drawImage filter it down: the antialiasing. */
 const SUPER = 2;
 /** Never print coarser than this, however much of the frame the figure fills. */
@@ -1890,9 +1890,10 @@ void main() {
  * corner into the next), its length how far the walk gets from where it set off, up to `most` blocks. A line that
  * runs into an outline is kept however short, as a fold running in from the silhouette is drawn. A line inside the
  * figure is lighter than `inner` on the screen and an outline never is (EDGE_FRAG's screen pen: 0.69 of the outline
- * at most). The line's own pixels are kept or dropped with their block (ROW_FRAG).
+ * at most). The line's own pixels are kept or dropped with their block (ROW_FRAG). A kept line narrows to a point over
+ * the last `taper` of its length at each end that does not run into an outline (its length as far as the walk goes).
  */
-const INNER_RUN = { run: 0.19, inner: 0.695, most: 24, cone: 0.0, block: 2 } as const;
+const INNER_RUN = { run: 0.19, inner: 0.695, most: 24, cone: 0.0, block: 2, taper: 0.15 } as const;
 /** Each block of the edges as the kind of line in it (PRUNE_FRAG): r 0 none, 0.5 inside the figure, 1 an outline. */
 const BLOCK_FRAG = `
 precision highp float;
@@ -1977,16 +1978,27 @@ void main() {
   if (uRun <= 0.0 || kindAt(p, size) != 1) {
     return;
   }
-  // the longest of the four ways through this block
+  // the longest of the four ways through this block, and how near it is to that way's nearer end
+  float most = -1.0;
+  float end = 0.0;
   for (int k = 0; k < 4; k++) {
     float a = 0.7853982 * float(k);
     vec2 dir = vec2(cos(a), sin(a));
     float ahead = runFrom(p, dir, size);
-    if (ahead + 1.0 >= uRun || ahead + 1.0 + runFrom(p, -dir, size) >= uRun) {
-      return;
+    float behind = runFrom(p, -dir, size);
+    float len = ahead + behind + 1.0;
+    if (len > most) {
+      most = len;
+      end = min(ahead, behind);
     }
   }
-  oKeep = vec4(0.0, 0.0, 0.0, 1.0);
+  if (most < uRun) {
+    oKeep = vec4(0.0, 0.0, 0.0, 1.0);
+    return;
+  }
+  // a stroke tapers to a point over its last INNER_RUN taper of its length (an end running into an outline is not an
+  // end: its walk comes back past uRun)
+  oKeep = vec4(1.0, clamp((end + 0.5) / max(${INNER_RUN.taper.toFixed(2)} * most, 1.0), 0.0, 1.0), 0.0, 1.0);
 }
 `;
 
@@ -2015,8 +2027,10 @@ void main() {
       continue;
     }
     float f = texelFetch(tEdge, ivec2(x, p.y), 0).a;
-    if (uPrune > 0.5 && f > 0.0 && f < ${INNER_RUN.inner} && texelFetch(tKeep, ivec2(x, p.y) / ${INNER_RUN.block}, 0).r < 0.5) {
-      f = 0.0;
+    if (uPrune > 0.5 && f > 0.0 && f < ${INNER_RUN.inner}) {
+      // dropped, or tapering toward its end
+      vec4 keep = texelFetch(tKeep, ivec2(x, p.y) / ${INNER_RUN.block}, 0);
+      f = keep.r < 0.5 ? 0.0 : f * keep.g;
     }
     float reach = f * uHalf - abs(float(d));
     if (f > 0.0 && reach > best) {
@@ -2052,6 +2066,7 @@ uniform vec4 uRim;
 uniform vec2 uRimDir;
 uniform float uRimReach;
 uniform float uMetalWhite;
+uniform float uTaper;
 uniform sampler2D tInk;
 uniform sampler2D tCut;
 out vec4 oColor;
@@ -2081,7 +2096,9 @@ void main() {
     vec4 n = texelFetch(tNear, ivec2(p.x, y), 0);
     if (n.a > 0.0) {
       float dx = round(n.r * 255.0) - 64.0;
-      float c = clamp(n.g * uHalf + 0.5 - sqrt(dx * dx + float(d * d)), 0.0, 1.0);
+      // (on video a line narrower than a pixel, as at a stroke's tapered end, fades as it narrows, not to a half-tone dot)
+      float thin = uTaper > 0.5 ? clamp(n.g * uHalf * 2.0, 0.0, 1.0) : 1.0;
+      float c = clamp(n.g * uHalf + 0.5 - sqrt(dx * dx + float(d * d)), 0.0, 1.0) * thin;
       if (c > cover) {
         cover = c;
         from = ivec2(p.x + int(dx), y);
@@ -2394,6 +2411,7 @@ const setup = (): Gl => {
     uRimDir: { value: new Vector2() },
     uRimReach: { value: 0 },
     uMetalWhite: { value: 0.85 },
+    uTaper: { value: 0 },
   });
   const tri = new BufferGeometry();
   tri.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -3488,6 +3506,9 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   }
   if (g.line.uniforms.uMetalWhite) {
     g.line.uniforms.uMetalWhite.value = video ? STREAK.white : 0.85;
+  }
+  if (g.line.uniforms.uTaper) {
+    g.line.uniforms.uTaper.value = video ? 1 : 0;
   }
   // a fold is a fine line, but never finer than the page's floor under the line
   loadFolds(g, o.folds, video ? (PEN.fold * px) / scale : Math.max((HOUSE_LINE * WEIGHT.fold * 1.45) / 2, (lineFloor() * 0.6) / scale));
