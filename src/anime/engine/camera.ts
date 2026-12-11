@@ -65,6 +65,21 @@ const DOORWAY_FILL = 0.62;
 const LOOK_AWAY = 14;
 /** How far from what it looks at (a set's `looked` spot) a figure alone in the foreground stands (m). */
 const LOOKED_FROM = 2;
+/**
+ * How far across the frame a hand goes from the head, for an arm held out to the side a figure faces (in the head's
+ * own units, from the rendered frames), and how far in from the frame's edge it stays (px); the head itself goes no
+ * nearer its back edge than BODY_HALF.
+ */
+const REACH: Record<string, number> = { thrust: 5.8, point: 5 };
+const REACH_EDGE = 30;
+const BODY_HALF = 2.8;
+
+/** The furthest a lone figure's arm goes out to the side it faces in the shot, in head units (0 for none). */
+const reachOf = (p: Placement) => {
+  const s = p.subject;
+  const names = [s.pose, s.pose2 ?? "", ...(s.poses ?? []).map((b) => b.name)];
+  return Math.max(0, ...names.map((n) => REACH[n] ?? 0));
+};
 /** How fast a walk and a run on the spot go over the floor (m/s): a stride a second walking, nearly two running. */
 const WALK_SPEED = 1.3;
 const RUN_SPEED = 3.6;
@@ -175,6 +190,8 @@ type Setup = {
   carry: { index: number; v: V3; lens: V3 } | null;
   /** a figure alone in the foreground: the shot is what it looks at, and a push is the lens's, not a dolly into its head */
   alonePast: boolean;
+  /** the figure in focus moved across the frame (px) and made smaller (times) to keep an outheld hand in the frame */
+  reframe: { index: number; dx: number; k: number } | null;
 };
 
 const setups = new WeakMap<Shot, Setup>();
@@ -208,6 +225,7 @@ const emptySetup = (stage: Stage, shot: Shot): Setup => {
     past: null,
     carry: null,
     alonePast: false,
+    reframe: null,
   };
 };
 
@@ -450,9 +468,24 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     }
     return head[1] - (UNDER_HEAD[shot.framing] ?? 0.15) - (step ? STEP_DROP : 0);
   };
+  // a figure alone that holds an arm out into the open frame keeps its hand in it: the head stands over toward its
+  // back edge, and past that the lens stands back
+  let aimX = pivot.x;
+  let standBack = 1;
+  const reach = cast.length === 1 && !past && !arch && facing !== 0 && shot.framing !== "WS" ? reachOf(pivot) * pivot.u : 0;
+  if (reach > 0) {
+    const side = Math.sign(pivot.turn);
+    const over = side > 0 ? pivot.x + reach - (W - REACH_EDGE) : REACH_EDGE - (pivot.x - reach);
+    if (over > 0) {
+      const room = Math.max(0, side > 0 ? pivot.x - BODY_HALF * pivot.u : W - BODY_HALF * pivot.u - pivot.x);
+      const shift = Math.min(over, room);
+      aimX = pivot.x - side * shift;
+      standBack = over > shift ? reach / (reach - (over - shift)) : 1;
+    }
+  }
   const at = (h: number, aside = 0): Setup => {
-    const pos: V3 = [head[0] + toCam[0] * depth + lensRight[0] * aside, h, head[2] + toCam[2] * depth + lensRight[2] * aside];
-    const rest = aimAt(pos, head, pivot.x, pivot.y, fovY);
+    const pos: V3 = [head[0] + toCam[0] * depth * standBack + lensRight[0] * aside, h, head[2] + toCam[2] * depth * standBack + lensRight[2] * aside];
+    const rest = aimAt(pos, head, aimX, pivot.y, fovY);
     const { right, back } = axesOf(rest);
     return {
       stage,
@@ -467,6 +500,7 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
       past: null,
       carry: null,
       alonePast,
+      reframe: aimX === pivot.x && standBack === 1 ? null : { index: focus, dx: aimX - pivot.x, k: 1 / standBack },
     };
   };
   /** The lens stood off to the side so that the world point `p` lands mid-frame across, the pivot kept on its mark. */
@@ -785,7 +819,8 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
   if (doorway && st.subject.flags.includes("silhouette")) {
     far = Math.max(0.5, dot(sub(doorway, s.rest.pos), s.fwd));
   }
-  let spot = standOf(s, st.x, st.u, tall, far);
+  const re = s.reframe?.index === index ? s.reframe : null;
+  let spot = re ? standOf(s, st.x + re.dx, st.u * re.k, tall, far) : standOf(s, st.x, st.u, tall, far);
   if (s.past?.index === index && was) {
     // a shoulder seen past stands where the setup stood it, moved as far as the staging moves it
     const d = (HEAD_R * s.focal) / Math.max(1, was.u);
