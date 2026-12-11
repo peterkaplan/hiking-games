@@ -6,7 +6,7 @@ import { drawBackground } from "../backgrounds";
 import { loadFonts } from "../index";
 import { cameraFor, canPort, type PortedSet, type PrintTiming, portLocation, printPorted, type View } from "./port";
 import { hasRig, rigFor } from "./port-sets";
-import { loadSet, marksOf, renderSet as drawSet, type SetTiming, setIds, viewOf } from "./index";
+import { floorAt, loadSet, marksOf, renderSet as drawSet, type SetTiming, setIds, viewOf } from "./index";
 import { debugView } from "./toon";
 
 /**
@@ -128,6 +128,8 @@ type Api = {
   /** set3d/index.ts driven as the episode render will: a set's id list, and a moving camera through one set */
   ids: () => string[];
   demo: (id: string, n: number, scale?: number) => Promise<{ build: number; pngs: string[]; moving: SetTiming[]; held: SetTiming }>;
+  /** a set's marks, and the floor's height under each of them (floorAt) */
+  marks: (id: string) => { marks: ReturnType<typeof marksOf>; floor: Record<string, number> };
 };
 
 const api: Api = {
@@ -177,6 +179,12 @@ const api: Api = {
     }
     const held = drawSet(set, at(1), 2, ctx, { rain: { from: 2 }, scale }).timing;
     return { build, pngs: pngs.filter(Boolean), moving, held };
+  },
+  marks: (id) => {
+    const set = loadSet(id);
+    const marks = marksOf(set);
+    const at: Record<string, [number, number]> = { ...marks.lanes, near: marks.near, far: marks.far, focus: marks.focus };
+    return { marks, floor: Object.fromEntries(Object.entries(at).map(([k, [x, z]]) => [k, floorAt(set, x, z)])) };
   },
 };
 

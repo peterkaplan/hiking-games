@@ -220,6 +220,8 @@ const boundsOf = (solids: Object3D[]) => {
 /** How far a ray from `from` along `dir` goes before it meets the set (Infinity if it does not). */
 const reach = (b: Built, from: Vector3, dir: Vector3, far = 200) => {
   const r = new Raycaster(from, dir.clone().normalize(), 0.05, far);
+  // (every layer: what lies on the floor, a dais or a kerb, is on the mirror's layer, not the default one)
+  r.layers.enableAll();
   const hit = r.intersectObjects(b.solids, false)[0];
   return hit ? hit.distance : Number.POSITIVE_INFINITY;
 };
@@ -230,10 +232,11 @@ const floorOf = (b: Built, x: number, z: number, floorY: number) => {
   if (known !== undefined) {
     return known;
   }
-  // the highest thing below a metre over the floor: the floor itself, a dais, a step (not a ceiling or a lintel)
-  const top = floorY + 1;
+  // the highest thing below half a metre over the floor: the floor itself, a dais, a step, a kerb (not a desk, a
+  // ceiling or a lintel); where nothing is met (a floor that is only the sky's mirror), the ground, y = 0
+  const top = Math.max(0, floorY) + 0.5;
   const d = reach(b, new Vector3(x, top, z), new Vector3(0, -1, 0), 30);
-  const y = Number.isFinite(d) ? top - d : floorY;
+  const y = Number.isFinite(d) ? top - d : 0;
   b.floor.set(k, y);
   return y;
 };

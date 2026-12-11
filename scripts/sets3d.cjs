@@ -18,6 +18,7 @@
  *                                                --frames=N frames each (default 6), then the last one held;
  *                                                with --scale=0.75 painted at that fraction of the frame
  *                                                (demo-timing-0.75.json)
+ *   node scripts/sets3d.cjs --marks=white        where people stand on each set id (or all) and floorAt under them
  *
  * Writes <set>-2d.png, <set>-<view>.png, a sheet per set (<set>-sheet.png),
  * a contact sheet of all of them (contact.png) and timing.json: the first
@@ -63,6 +64,19 @@ const main = async () => {
   }
   await page.addScriptTag({ content: js });
   fs.mkdirSync(OUT, { recursive: true });
+  const marks = arg("marks", "");
+  if (marks) {
+    // where people stand on each set, and the floor's height under them
+    const ids = marks === "all" ? await page.evaluate(() => window.sets3d.ids()) : marks.split(",");
+    for (const id of ids) {
+      // biome-ignore lint/performance/noAwaitInLoops: one page, one GL context: in turn
+      const r = await page.evaluate((i) => window.sets3d.marks(i), id);
+      const f = (xz) => `(${xz[0].toFixed(2)}, ${xz[1].toFixed(2)})`;
+      process.stdout.write(`${id}: floorY ${r.marks.floorY.toFixed(3)}; ${["l", "c", "r"].map((k) => `${k} ${f(r.marks.lanes[k])} y ${r.floor[k].toFixed(3)}`).join("; ")}; near ${f(r.marks.near)} y ${r.floor.near.toFixed(3)}; far ${f(r.marks.far)} y ${r.floor.far.toFixed(3)}\n`);
+    }
+    await browser.close();
+    return;
+  }
   const demo = arg("demo", "");
   if (demo) {
     const ids = demo === "all" ? await page.evaluate(() => window.sets3d.ids()) : demo.split(",");
