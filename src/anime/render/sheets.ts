@@ -602,7 +602,7 @@ SHEETS.noble = {
   crown: [tuft(DOME, 0.2, 0.06, 0.22), tuft(DOME, 0.33, 0.05, 0.2)],
   temple: [],
   // the far side, and the hair swept back behind the near temple, in the lee of the comb
-  shade: [FAR_SIDE, [[-1.4, -1.0], [-0.98, -1.12], [-1.06, -0.86], [-0.82, -0.74], [-1.0, -0.5], [-0.86, -0.3], [-1.1, 0.4], [-1.4, 0.4]]],
+  shade: [FAR_SIDE, [[-1.4, -1.0], [-1.04, -1.1], [-1.1, -0.86], [-0.9, -0.72], [-1.06, -0.5], [-0.94, -0.3], [-1.14, 0.4], [-1.4, 0.4]]],
   strands: [],
   loose: [],
 };
