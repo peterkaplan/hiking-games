@@ -17,7 +17,7 @@ import {
   TorusGeometry,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { css, mixRgb, painting, pictureTexture, type Rgb, rgbOf, shadeOf, tone, vary } from "./textures";
+import { css, mixRgb, painting, pictureTexture, type Rgb, rand, rgbOf, shadeOf, tone, vary } from "./textures";
 import { LAYER, type Lighting, type Paint, type PointLight, paint } from "./toon";
 
 /**
@@ -300,56 +300,122 @@ const windowPicture = (seed: number) =>
     seed,
   );
 
-/** The rose window: petals of blue, ruby and gold glass in lead round a golden heart. */
+/**
+ * The rose window as it is seen from inside: the stone tracery a dark silhouette against the light, the glass
+ * jewel-deep and broken into small panes. Twelve pointed lights round a six-foiled heart, a ring of
+ * roundels outside them; blue is the ground, ruby and gold the accents, a little green.
+ */
 const rosePicture = () =>
   pictureTexture(
     1024,
     1024,
     (c) => {
       const R = 512;
+      const r = rand(77);
       c.translate(R, R);
-      const lead = ink([70, 74, 96]);
-      const rings: [number, Rgb][] = [
-        [1.0, [62, 98, 186]],
-        [0.8, [190, 58, 76]],
-        [0.55, [70, 130, 196]],
-        [0.3, [232, 186, 88]],
-      ];
-      for (const [f, col] of rings) {
-        c.fillStyle = ink(col);
+      const stone = ink([96, 90, 108]);
+      const BLUE: Rgb = [46, 78, 160];
+      const RUBY: Rgb = [168, 44, 66];
+      const GOLDG: Rgb = [226, 176, 76];
+      const GREEN: Rgb = [62, 128, 104];
+      // panes: a field of small quarries each its own depth of colour, leaded
+      const panes = (col: Rgb, clip: () => void, cell: number) => {
+        c.save();
+        clip();
+        c.clip();
+        for (let y = -R; y < R; y += cell) {
+          for (let x = -R; x < R; x += cell) {
+            c.fillStyle = ink(vary(col, (r() - 0.5) * 0.36, (r() - 0.5) * 0.3));
+            c.fillRect(x, y, cell + 1, cell + 1);
+          }
+        }
+        c.strokeStyle = ink(tone(col, 0.62));
+        c.lineWidth = 2;
+        for (let y = -R; y < R; y += cell) {
+          c.beginPath();
+          c.moveTo(-R, y);
+          c.lineTo(R, y);
+          c.stroke();
+        }
+        for (let x = -R; x < R; x += cell) {
+          c.beginPath();
+          c.moveTo(x, -R);
+          c.lineTo(x, R);
+          c.stroke();
+        }
+        c.restore();
+      };
+      const disc = (x: number, y: number, rad: number) => () => {
         c.beginPath();
-        c.arc(0, 0, R * f, 0, Math.PI * 2);
-        c.fill();
-      }
-      // petals
-      for (let i = 0; i < 12; i += 1) {
+        c.arc(x, y, rad, 0, Math.PI * 2);
+      };
+      // the stone ground the lights are cut in
+      c.fillStyle = stone;
+      c.beginPath();
+      c.arc(0, 0, R, 0, Math.PI * 2);
+      c.fill();
+      // twelve pointed lights, each a lancet with its foot at the heart
+      const lancet = (i: number) => () => {
         c.save();
         c.rotate((i * Math.PI) / 6);
-        c.fillStyle = ink(i % 2 === 0 ? [238, 200, 110] : [120, 176, 120]);
+        const w = R * 0.088;
         c.beginPath();
-        c.ellipse(0, -R * 0.62, R * 0.09, R * 0.22, 0, 0, Math.PI * 2);
-        c.fill();
-        c.fillStyle = ink([238, 238, 240], 0.85);
-        c.beginPath();
-        c.arc(0, -R * 0.9, R * 0.06, 0, Math.PI * 2);
-        c.fill();
+        c.moveTo(-w, -R * 0.3);
+        c.lineTo(-w, -R * 0.6);
+        c.quadraticCurveTo(-w, -R * 0.76, 0, -R * 0.8);
+        c.quadraticCurveTo(w, -R * 0.76, w, -R * 0.6);
+        c.lineTo(w, -R * 0.3);
+        c.closePath();
         c.restore();
-      }
-      c.strokeStyle = lead;
-      c.lineWidth = 9;
-      for (const f of [1.0, 0.8, 0.55, 0.3, 0.12]) {
+      };
+      for (let i = 0; i < 12; i += 1) {
+        panes(BLUE, lancet(i), 38);
+        // a medallion in each light, ruby and gold in turn
+        const a = (i * Math.PI) / 6 - Math.PI / 2;
+        const mx = Math.cos(a) * R * 0.55;
+        const my = Math.sin(a) * R * 0.55;
+        panes(i % 2 === 0 ? RUBY : GOLDG, disc(mx, my, R * 0.07), 24);
+        c.strokeStyle = stone;
+        c.lineWidth = 7;
         c.beginPath();
-        c.arc(0, 0, R * f - 4, 0, Math.PI * 2);
+        c.arc(mx, my, R * 0.07, 0, Math.PI * 2);
         c.stroke();
+        // a small trefoil of green above it
+        panes(GREEN, disc(Math.cos(a) * R * 0.7, Math.sin(a) * R * 0.7, R * 0.035), 40);
       }
-      c.lineWidth = 7;
+      // the ring of roundels between the lights' heads
       for (let i = 0; i < 24; i += 1) {
-        const a = (i * Math.PI) / 12;
-        c.beginPath();
-        c.moveTo(Math.cos(a) * R * 0.12, Math.sin(a) * R * 0.12);
-        c.lineTo(Math.cos(a) * R, Math.sin(a) * R);
-        c.stroke();
+        const a = ((i + 0.5) * Math.PI) / 12;
+        const x = Math.cos(a) * R * 0.895;
+        const y = Math.sin(a) * R * 0.895;
+        panes(i % 2 === 0 ? RUBY : BLUE, disc(x, y, R * 0.078), 28);
+        panes(GOLDG, disc(x, y, R * 0.028), 40);
       }
+      // the heart: six foils of gold and ruby round a blue eye
+      const foils = () => {
+        c.beginPath();
+        for (let i = 0; i < 6; i += 1) {
+          const a = (i * Math.PI) / 3;
+          c.moveTo(Math.cos(a) * R * 0.14 + R * 0.105, Math.sin(a) * R * 0.14);
+          c.arc(Math.cos(a) * R * 0.14, Math.sin(a) * R * 0.14, R * 0.105, 0, Math.PI * 2);
+        }
+      };
+      panes(RUBY, foils, 30);
+      panes(GOLDG, disc(0, 0, R * 0.12), 26);
+      panes(BLUE, disc(0, 0, R * 0.05), 40);
+      c.strokeStyle = stone;
+      c.lineWidth = 10;
+      foils();
+      c.stroke();
+      c.lineWidth = 8;
+      c.beginPath();
+      c.arc(0, 0, R * 0.12, 0, Math.PI * 2);
+      c.stroke();
+      // the moulded rim
+      c.lineWidth = 22;
+      c.beginPath();
+      c.arc(0, 0, R - 11, 0, Math.PI * 2);
+      c.stroke();
     },
     "throne:rose",
   );
