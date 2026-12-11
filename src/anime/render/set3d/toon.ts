@@ -23,6 +23,7 @@ import {
   RepeatWrapping,
   RGBAFormat,
   type Scene,
+  type Side,
   type Texture,
   UnsignedByteType,
   Vector2,
@@ -253,7 +254,12 @@ void main() {
 }
 `;
 
-const PAINT_FRAG = `
+/**
+ * The head every painted surface's fragment stage starts with (toon's own, and any set's custom surface: see
+ * `custom`): the varyings, the set's light, the key's depth and glass, the soft lights' grid, and the functions
+ * that write a surface into whichever pass is running. Its names are the contract; keep them.
+ */
+export const SURFACE_HEAD = `
 precision highp float;
 in vec3 vW;
 in vec3 vN;
@@ -261,24 +267,10 @@ in vec2 vUv;
 in vec4 vS;
 uniform mat4 viewMatrix;
 uniform vec3 cameraPos;
-uniform int uKind;
-uniform vec3 uAlbedo;
-uniform vec3 uAlbedo2;
-uniform sampler2D tTex;
-uniform sampler2D tThru;
-uniform int uMap;
-uniform vec2 uScale;
-uniform float uRot;
-uniform vec3 uBlock;
-uniform vec4 uResp;
-uniform float uGrime;
-uniform float uFlute;
-uniform float uGlow;
 uniform float uId;
 uniform int uPass;
 uniform highp sampler2DShadow tShadow;
 uniform sampler2D tTrans;
-uniform sampler2D tNoise;
 uniform vec3 uSun;
 uniform vec3 uSunColor;
 uniform vec3 uShade;
@@ -293,11 +285,16 @@ uniform vec4 uWallBounce;
 uniform highp sampler3D tFill;
 uniform vec3 uFillMin;
 uniform vec3 uFillSize;
+uniform sampler2D tMirror;
+uniform vec3 uFrame;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
-// how far in front of the lens (worked out here rather than carried from the vertices: one varying fewer)
+// how far in front of the lens (worked out per pixel rather than carried from the vertices: one varying fewer);
+// a surface's main() sets it first, with toonDepth()
 float viewZ;
-${NOISE}
+float toonDepth() {
+  return -dot(vec4(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z, viewMatrix[3].z), vec4(vW, 1.0));
+}
 // twelve taps in a Poisson disc, the four most spread first
 const vec2 POISSON[12] = vec2[12](
   vec2(-0.840, -0.074), vec2(0.962, -0.195), vec2(0.519, 0.767), vec2(-0.322, -0.933),
@@ -338,6 +335,58 @@ vec3 glassAt(vec4 s) {
   vec4 t = texture(tTrans, p.xy);
   return p.z - 0.003 > t.a ? t.rgb : vec3(1.0);
 }
+/** The soft lights (windows, lamps, candles) summed ahead into a grid round the set, and in .a the paint's broad drift (0..1). */
+vec4 fillAt(vec3 w) {
+  vec4 g = texture(tFill, (w - uFillMin) / uFillSize);
+  return vec4(g.rgb * ${FILL_RANGE.toFixed(2)}, g.a);
+}
+/**
+ * What the set's floor mirrors at this pixel, offset by d (frame fractions, for ripples): the colour, and in .a
+ * the mirrored thing's height above the floor plus one (zero: nothing there). Only in the frame's pass; the mirror is
+ * painted first, at a quarter of the size, only when some surface asks for it (custom with mirror: true).
+ */
+vec4 mirrorAt(vec2 d) {
+  if (uPass != 0 || uFrame.z < 0.5) {
+    return vec4(0.0);
+  }
+  return texture(tMirror, gl_FragCoord.xy / uFrame.xy + d);
+}
+/**
+ * Write the surface for the pass that is running: 0 the frame (colour and how lit by the key; the normal as the lens
+ * sees it, the piece and the distance), 1 the key through glass (a surface that is not glass lets it by untouched),
+ * 2 the floor's mirror (colour, and the height above the floor plus one).
+ */
+void toonOut(vec3 col, float lit, vec3 n) {
+  if (uPass == 1) {
+    discard;
+  }
+  if (uPass == 2) {
+    oCol = vec4(col, vW.y + 1.0);
+    oInfo = vec4(0.0);
+    return;
+  }
+  vec3 viewN = (viewMatrix * vec4(n, 0.0)).xyz;
+  oCol = vec4(col, lit);
+  oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, viewZ);
+}
+`;
+
+const PAINT_FRAG = `
+${SURFACE_HEAD}
+uniform int uKind;
+uniform vec3 uAlbedo;
+uniform vec3 uAlbedo2;
+uniform sampler2D tTex;
+uniform sampler2D tThru;
+uniform int uMap;
+uniform vec2 uScale;
+uniform float uRot;
+uniform vec3 uBlock;
+uniform vec4 uResp;
+uniform float uGrime;
+uniform float uFlute;
+uniform float uGlow;
+${NOISE}
 /** The surface's own 2D coordinates, metres: across a wall (along it, up it), across a floor. */
 vec2 faceCoords(vec3 n) {
   vec3 a = abs(n);
@@ -347,7 +396,7 @@ vec2 faceCoords(vec3 n) {
   return a.x > a.z ? vec2(vW.z * sign(n.x), vW.y) : vec2(-vW.x * sign(n.z), vW.y);
 }
 void main() {
-  viewZ = -dot(vec4(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z, viewMatrix[3].z), vec4(vW, 1.0));
+  viewZ = toonDepth();
   vec3 n = normalize(vN);
   vec3 toEye = normalize(cameraPos - vW);
   // whatever way the triangles were wound, the face we see faces us
@@ -1192,7 +1241,14 @@ const SHARED = {
   uFillMin: { value: new Vector3() },
   uFillSize: { value: new Vector3(1, 1, 1) },
   uPass: { value: 0 },
+  /** the floor's mirror, painted first when a surface reads it (custom with mirror: true) */
+  tMirror: { value: null as Texture | null },
+  /** the frame's size, and 1 when the mirror is there to read */
+  uFrame: { value: new Vector3(1, 1, 0) },
 };
+
+/** The light every painted surface shares (the very uniforms toon's passes update): for a custom shader's own uniforms that must follow the pass. */
+export const SHARED_LIGHT = SHARED;
 
 let nextId = 1;
 const MATS = new Map<string, RawShaderMaterial>();
@@ -1228,12 +1284,8 @@ export const paint = (p: Paint): RawShaderMaterial => {
   }
   const scale = p.scale ?? def.scale;
   const block = def.block && map === "world" ? new Vector3(scale[0] / def.block[0], scale[1] / def.block[1], p.kind === "stone" || p.kind === "floor" ? 0 : 0.5) : new Vector3(0, 0, 0);
-  const id = nextId;
-  nextId = (nextId % (MAX_IDS - 1)) + 1;
-  MAT_DATA[id * 4] = p.line ?? def.line;
-  MAT_DATA[id * 4 + 1] = p.reflect ?? def.reflect;
-  MAT_DATA[id * 4 + 2] = p.ao ?? def.ao;
-  MAT_TEX.needsUpdate = true;
+  const reflect = p.reflect ?? def.reflect;
+  const id = pieceOf(p.line ?? def.line, reflect, p.ao ?? def.ao);
   const m = new RawShaderMaterial({
     glslVersion: GLSL3,
     vertexShader: PAINT_VERT,
@@ -1259,9 +1311,74 @@ export const paint = (p: Paint): RawShaderMaterial => {
       cameraPos: { value: new Vector3() },
     },
   });
+  m.userData.toonMirror = reflect > 0;
   if (key) {
     MATS.set(key, m);
   }
+  return m;
+};
+
+/**
+ * A piece number in the finish's table: how strong the set's line is on its edges (0 none, 1 full), how much of the
+ * floor's mirror the finish lays over it (toon's polished floors), how much it darkens in corners (0 none, 1 full).
+ * Every painted surface needs one: the line finds where one piece meets another by it.
+ */
+export const pieceOf = (line: number, reflect = 0, ao = 1): number => {
+  const id = nextId;
+  nextId = (nextId % (MAX_IDS - 1)) + 1;
+  MAT_DATA[id * 4] = line;
+  MAT_DATA[id * 4 + 1] = reflect;
+  MAT_DATA[id * 4 + 2] = ao;
+  MAT_TEX.needsUpdate = true;
+  return id;
+};
+
+/** A surface a set paints with its own shader, through every pass of toon's (see `custom`). */
+export type Custom = {
+  /**
+   * The fragment stage, after SURFACE_HEAD (which it must not repeat): its own uniforms, functions and main().
+   * main() sets "viewZ = toonDepth();" first, lights the surface with what the head gives (sunAt, glassAt, fillAt,
+   * mirrorAt and the light's uniforms) and ends in "toonOut(colour, lit, normal);".
+   */
+  fragment: string;
+  /**
+   * Its own vertex stage (default toon's): it must write vW (world place), vN (world normal), vUv and vS
+   * (uShadowVP times the world place), and keep "invariant gl_Position" with the same arithmetic as toon's
+   * (modelMatrix, then viewMatrix, then projectionMatrix), so the depth laid first is met exactly.
+   */
+  vertex?: string;
+  uniforms?: Record<string, { value: unknown }>;
+  /** the finish's table for this piece (pieceOf) */
+  line?: number;
+  ao?: number;
+  /** it reads the floor's mirror (mirrorAt): the set's mirror is painted first, at a quarter of the size */
+  mirror?: boolean;
+  /** which faces are drawn (default both) */
+  side?: Side;
+  transparent?: boolean;
+};
+
+/**
+ * A custom surface's material: toon's vertex stage (or its own), SURFACE_HEAD before its fragment stage, the set's
+ * light shared with every toon surface, and a piece number in the finish's table. Put its mesh in LAYER.solid
+ * (casts), LAYER.nocast (casts nothing: lamps, signs, the sky) or LAYER.mirror; it never tints the key, so it does
+ * not belong in LAYER.glass.
+ */
+export const custom = (c: Custom): RawShaderMaterial => {
+  const m = new RawShaderMaterial({
+    glslVersion: GLSL3,
+    vertexShader: c.vertex ?? PAINT_VERT,
+    fragmentShader: `${SURFACE_HEAD}\n${c.fragment}`,
+    side: c.side ?? DoubleSide,
+    transparent: c.transparent ?? false,
+    uniforms: {
+      ...SHARED,
+      ...c.uniforms,
+      uId: { value: pieceOf(c.line ?? 1, 0, c.ao ?? 1) },
+      cameraPos: { value: new Vector3() },
+    },
+  });
+  m.userData.toonMirror = Boolean(c.mirror);
   return m;
 };
 
@@ -1285,8 +1402,11 @@ export const picture = (w: number, h: number, draw: (ctx: CanvasRenderingContext
   return t;
 };
 
-/** Layers: 0 painted and casts, 1 glass (painted, tints the key), 2 casts only (stand-ins for figures), 3 the mirror floor. */
-export const LAYER = { solid: 0, glass: 1, caster: 2, mirror: 3 } as const;
+/**
+ * Layers: 0 painted and casts, 1 glass (painted, tints the key), 2 casts only (stand-ins for figures), 3 the mirror
+ * floor (painted, casts nothing, not seen in the floor's mirror), 4 painted and casts nothing (lamps, signs, a sky).
+ */
+export const LAYER = { solid: 0, glass: 1, caster: 2, mirror: 3, nocast: 4 } as const;
 
 const v3 = (a: [number, number, number]) => new Vector3(...a);
 
@@ -1486,6 +1606,7 @@ export const prepareSet = (scene: Scene, camera: PerspectiveCamera, light: Light
   camera.layers.set(LAYER.solid);
   camera.layers.enable(LAYER.glass);
   camera.layers.enable(LAYER.mirror);
+  camera.layers.enable(LAYER.nocast);
   g.renderer.compile(scene, camera);
   for (const m of [g.airMat, g.airSoftMat, g.finishMat, g.blurMat, g.composeMat]) {
     g.quad.material = m;
@@ -1583,16 +1704,27 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   const cut: Mesh[] = [];
   const high: Mesh[] = [];
   const top = light.mirrorTop ?? MIRROR_TOP;
+  let wantMirror = false;
   scene.traverse((o) => {
-    const m = (o as Mesh).material as RawShaderMaterial | undefined;
+    const mesh = o as Mesh;
+    const m = mesh.material as RawShaderMaterial | undefined;
     if (m?.uniforms?.cameraPos) {
       eyes.push(m.uniforms.cameraPos.value as Vector3);
     }
-    if ((m?.defines?.ALPHA_TEST || ((o as Mesh).isMesh && denseOf(o as Mesh))) && o.visible) {
-      cut.push(o as Mesh);
+    if (!(mesh.isMesh && o.visible)) {
+      return;
     }
-    if ((o as Mesh).isMesh && o.visible && lowestOf(o as Mesh) > top) {
-      high.push(o as Mesh);
+    // cut-outs (which a depth alone cannot cut), small dense pieces (which hide little) and what is laid over the
+    // picture (rain: it hides nothing) wait for the paint
+    if (m?.defines?.ALPHA_TEST || m?.transparent || denseOf(mesh)) {
+      cut.push(mesh);
+    }
+    // what hangs high is too faint in the polish to be worth painting there; nor what asks to be left out of it
+    if (lowestOf(mesh) > top || o.userData.noMirror) {
+      high.push(mesh);
+    }
+    if (m?.userData?.toonMirror) {
+      wantMirror = true;
     }
   });
   const setEye = (p: Vector3) => {
@@ -1600,7 +1732,6 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
       e.copy(p);
     }
   };
-  setEye(camera.position);
   const t: Timing = { shadow: 0, paint: 0, air: 0, finish: 0, read: 0, reflect: 0, dof: 0 };
   // a one-pixel read waits for the pass to be done, so the time measured is the pass's own (finish() does not wait)
   const raw = g.renderer.getContext();
@@ -1614,15 +1745,50 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
     }
   };
   const hz = v3(light.haze);
+  // the set in the floor's polish (or its wet ground): the set mirrored about y = 0, seen from the same lens, painted
+  // first so that a surface can read it while it is painted (mirrorAt); only when something reflects
   let t0 = now();
+  SHARED.tMirror.value = null;
+  SHARED.uFrame.value.set(W, H, 0);
+  if (wantMirror) {
+    const mirror = new Matrix4().makeScale(1, -1, 1);
+    const mc = g.mirrorCam;
+    mc.projectionMatrix.copy(camera.projectionMatrix);
+    mc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    mc.matrixWorld.multiplyMatrices(mirror, camera.matrixWorld);
+    mc.matrixWorldInverse.copy(mc.matrixWorld).invert();
+    mc.layers.set(LAYER.solid);
+    mc.layers.enable(LAYER.glass);
+    mc.layers.enable(LAYER.nocast);
+    setEye(camera.position.clone().setY(-camera.position.y));
+    SHARED.uPass.value = 2;
+    g.renderer.setRenderTarget(g.refl);
+    // where the polish sees nothing: the haze's colour, so an edge fading into it does not darken
+    g.renderer.setClearColor(new Color(hz.x, hz.y, hz.z), 0);
+    g.renderer.clear(true, true, false);
+    for (const m of high) {
+      m.visible = false;
+    }
+    g.renderer.render(scene, mc);
+    for (const m of high) {
+      m.visible = true;
+    }
+    SHARED.uPass.value = 0;
+    sync(g.refl);
+    SHARED.tMirror.value = g.refl.textures[0] ?? null;
+    SHARED.uFrame.value.set(W, H, 1);
+  }
+  setEye(camera.position);
+  t.reflect = now() - t0;
+  t0 = now();
   camera.layers.set(LAYER.solid);
   camera.layers.enable(LAYER.glass);
   camera.layers.enable(LAYER.mirror);
+  camera.layers.enable(LAYER.nocast);
   g.renderer.setRenderTarget(g.gbuf);
   g.renderer.setClearColor(0x000000, 0);
   g.renderer.clear(true, true, false);
-  // the depth first, so each pixel is painted once (cut-outs, which a depth alone cannot cut, and small dense
-  // pieces, which hide little, wait for the paint)
+  // the depth first, so each pixel is painted once
   for (const m of cut) {
     m.visible = false;
   }
@@ -1638,34 +1804,6 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   g.renderer.render(scene, camera);
   sync(g.gbuf);
   t.paint = now() - t0;
-  // the room in the floor's polish: the set mirrored about y = 0, seen from the same lens
-  t0 = now();
-  const mirror = new Matrix4().makeScale(1, -1, 1);
-  const mc = g.mirrorCam;
-  mc.projectionMatrix.copy(camera.projectionMatrix);
-  mc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-  mc.matrixWorld.multiplyMatrices(mirror, camera.matrixWorld);
-  mc.matrixWorldInverse.copy(mc.matrixWorld).invert();
-  mc.layers.set(LAYER.solid);
-  mc.layers.enable(LAYER.glass);
-  setEye(camera.position.clone().setY(-camera.position.y));
-  SHARED.uPass.value = 2;
-  g.renderer.setRenderTarget(g.refl);
-  // where the polish sees nothing: the haze's colour, so an edge fading into it does not darken
-  g.renderer.setClearColor(new Color(hz.x, hz.y, hz.z), 0);
-  g.renderer.clear(true, true, false);
-  // what hangs high is too faint in the polish to be worth painting there
-  for (const m of high) {
-    m.visible = false;
-  }
-  g.renderer.render(scene, mc);
-  for (const m of high) {
-    m.visible = true;
-  }
-  SHARED.uPass.value = 0;
-  setEye(camera.position);
-  sync(g.refl);
-  t.reflect = now() - t0;
   t0 = now();
   const a = g.airMat.uniforms;
   (a.uProj?.value as Matrix4).copy(camera.projectionMatrix);

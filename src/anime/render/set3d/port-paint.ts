@@ -1,5 +1,5 @@
 import { BackSide, GLSL3, Matrix4, RawShaderMaterial, type Texture, Vector3, Vector4 } from "three";
-import { paint } from "./toon";
+import { custom, pieceOf, SHARED_LIGHT } from "./toon";
 
 /**
  * The painted surface of a ported set (set3d/port.ts): what each captured
@@ -107,6 +107,8 @@ export type MatSpec = {
   wet?: number;
   /** dry shine: polished stone, metal, glass */
   gloss?: number;
+  /** how strong the set's own line is on its edges (default by pattern: 0.9, the ground 0.5, lights 0.25, road paint 0) */
+  edge?: number;
 };
 
 const hex = (h: string): Vector3 => {
@@ -130,27 +132,6 @@ export const PORT_SHARED = {
   uSkyHorizon: { value: new Vector3(0.85, 0.9, 0.95) },
   uKeyOn: { value: 1 },
   uFloorAo: { value: 0.3 },
-};
-
-/** toon.ts's own light uniforms, the very objects its passes update: borrowed from one of its materials. */
-let toonShared: Record<string, { value: unknown }> | null = null;
-const toonLight = () => {
-  if (!toonShared) {
-    const probe = paint({ kind: "plain", albedo: "#000000" });
-    const u = probe.uniforms;
-    toonShared = {
-      tShadow: u.tShadow as { value: unknown },
-      uShadowVP: u.uShadowVP as { value: unknown },
-      uSun: u.uSun as { value: unknown },
-      uSunColor: u.uSunColor as { value: unknown },
-      uShade: u.uShade as { value: unknown },
-      uSky: u.uSky as { value: unknown },
-      uBounce: u.uBounce as { value: unknown },
-      uTexel: u.uTexel as { value: unknown },
-    };
-    probe.dispose();
-  }
-  return toonShared;
 };
 
 const NOISE = `
@@ -243,6 +224,7 @@ out vec2 vUv;
 out vec3 vV;
 out vec4 vS;
 out float vSeed;
+invariant gl_Position;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vW = w.xyz;
@@ -258,15 +240,8 @@ void main() {
 `;
 
 const FRAG = `
-precision highp float;
-in vec3 vW;
-in vec3 vN;
-in vec2 vUv;
 in vec3 vV;
-in vec4 vS;
 in float vSeed;
-uniform mat4 viewMatrix;
-uniform vec3 cameraPos;
 uniform vec3 uAlbedo;
 uniform vec3 uAlbedo2;
 uniform int uPattern;
@@ -275,16 +250,8 @@ uniform float uScale;
 uniform float uGlow;
 uniform float uWet;
 uniform float uGloss;
-uniform float uId;
 uniform int uHasPicture;
 uniform sampler2D tPicture;
-uniform sampler2D tShadow;
-uniform vec3 uSun;
-uniform vec3 uSunColor;
-uniform vec3 uShade;
-uniform vec3 uSky;
-uniform vec3 uBounce;
-uniform float uTexel;
 uniform vec4 uPoints[${MAX_POINTS}];
 uniform vec3 uPointCol[${MAX_POINTS}];
 uniform vec4 uPointDir[${MAX_POINTS}];
@@ -298,36 +265,8 @@ uniform float uFloorAo;
 uniform float uReflect;
 uniform float uReflectF0;
 uniform vec3 uReflectTint;
-layout(location = 0) out vec4 oCol;
-layout(location = 1) out vec4 oInfo;
 ${NOISE}
 ${RIPPLE}
-/**
- * The sun's shadow: a 3x3 filter over the sun's depth, each tap weighed by
- * where the point falls between texels (so the edge is a soft ramp, never a
- * staircase), its line wavering a little as a brush edge does.
- */
-float sunAt(vec4 s, vec3 n) {
-  vec3 p = s.xyz / s.w * 0.5 + 0.5;
-  if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) {
-    return 1.0;
-  }
-  float bias = 0.0015 + 0.002 * (1.0 - abs(dot(n, uSun)));
-  vec2 j = (vec2(vnoise(vW.xz * 1.7 + vW.y), vnoise(vW.zy * 1.7 + 7.0)) - 0.5) * uTexel * 2.5;
-  vec2 t = (p.xy + j) / uTexel - 0.5;
-  vec2 b = floor(t);
-  vec2 f = t - b;
-  float lit = 0.0;
-  for (int y = 0; y < 4; y++) {
-    float wy = y == 0 ? 1.0 - f.y : (y == 3 ? f.y : 1.0);
-    for (int x = 0; x < 4; x++) {
-      float wx = x == 0 ? 1.0 - f.x : (x == 3 ? f.x : 1.0);
-      vec2 q = (b + vec2(float(x), float(y)) - 0.5) * uTexel;
-      lit += (p.z - bias > texture(tShadow, q).r ? 0.0 : 1.0) * wx * wy;
-    }
-  }
-  return lit / 9.0;
-}
 vec2 faceCoords(vec3 n) {
   vec3 a = abs(n);
   if (a.y > a.x && a.y > a.z) {
@@ -395,6 +334,7 @@ vec3 cells(vec2 p) {
   return cellsRel(p, rel);
 }
 void main() {
+  viewZ = toonDepth();
   vec3 n0 = normalize(vN);
   vec3 toEye = normalize(cameraPos - vW);
   // whatever way the triangles were wound, the face we see faces us
@@ -697,12 +637,10 @@ void main() {
   alb = mix(alb, alb * vec3(1.05, 0.98, 0.92), clamp((broad - 0.45) * 2.0, -1.0, 1.0) * 0.45);
   float dist = length(cameraPos - vW);
   float haze = 1.0 - exp(-dist * uHazeDen);
-  vec4 info = vec4((viewMatrix * vec4(n0, 0.0)).xy * 0.5 + 0.5, uId / 64.0, -vV.z);
   if (glow > 0.0) {
     // a light: its own colour, brighter than anything it lights, softened only a little by the air
     vec3 c = alb * glow;
-    oCol = vec4(mix(c, uHazeCol, haze * 0.5), 1.0);
-    oInfo = info;
+    toonOut(mix(c, uHazeCol, haze * 0.5), 1.0, n0);
     return;
   }
   float wet = clamp(uWet, 0.0, 1.0);
@@ -747,7 +685,7 @@ void main() {
   vec3 spec = vec3(0.0);
   vec3 lampAlb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), 0.55);
   // (right under the lens a lamp's reflection is out of the frame; what is left there are stray glints: fewer)
-  float streakOn = ground ? wet * (0.16 + 1.4 * water) * mix(0.35, 1.0, smoothstep(1.5, 4.5, length(cameraPos - vW))) : 0.0;
+  float streakOn = ground && uPass == 0 ? wet * (0.16 + 1.4 * water) * mix(0.35, 1.0, smoothstep(1.5, 4.5, length(cameraPos - vW))) : 0.0;
   float sh = mix(0.045, 0.022, water);
   float rsAz = atan(rs.x, rs.z);
   float rsEl = asin(clamp(rs.y, -1.0, 1.0));
@@ -814,14 +752,10 @@ void main() {
     col = mix(uReflectTint * (1.0 + 0.05 * band + 0.14 * uPool), col * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
   }
   col = max(col, vec3(0.03, 0.03, 0.045));
-  oCol = vec4(col, 1.0);
-  oInfo = info;
+  toonOut(col, lit, n0);
 }
 `;
 
-let nextId = 1;
-
-/** A ported surface's material. Each gets its own number, so the line finds where one piece meets another. */
 /** A mirror floor's uniforms, shared by what it reflects and by the sky below the horizon. */
 const mirrorUniforms = (m?: MirrorSpec) => {
   const rp = m?.ripple;
@@ -835,16 +769,42 @@ const mirrorUniforms = (m?: MirrorSpec) => {
   };
 };
 
-export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorSpec): RawShaderMaterial => {
-  const id = nextId;
-  nextId = (nextId % 60) + 1;
-  return new RawShaderMaterial({
-    glslVersion: GLSL3,
-    vertexShader: VERT,
-    fragmentShader: FRAG,
-    side: 2,
+/** How strong the set's own line is on a surface's edges: none on lights and road paint, light on the ground. */
+const edgeOf = (spec: MatSpec) => {
+  if (spec.edge !== undefined) {
+    return spec.edge;
+  }
+  if ((spec.glow ?? 0) > 0) {
+    return 0.25;
+  }
+  switch (spec.pattern) {
+    case "marking":
+      return 0;
+    case "water":
+      return 0.3;
+    case "cobble":
+    case "asphalt":
+    case "flags":
+    case "tiles":
+    case "earth":
+    case "grass":
+      return 0.5;
+    default:
+      return 0.9;
+  }
+};
+
+/**
+ * A ported surface's material: its pattern painted by FRAG, lit by the set's key (toon's), its lamps and its sky,
+ * through toon's passes (custom): a piece of its own for the line, occlusion unless it gives light.
+ */
+export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorSpec): RawShaderMaterial =>
+  custom({
+    vertex: VERT,
+    fragment: FRAG,
+    line: edgeOf(spec),
+    ao: (spec.glow ?? 0) > 0 ? 0 : 1,
     uniforms: {
-      ...toonLight(),
       ...PORT_SHARED,
       uAlbedo: { value: hex(spec.albedo) },
       uAlbedo2: { value: hex(spec.albedo2 ?? spec.albedo) },
@@ -854,14 +814,11 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
       uGlow: { value: spec.glow ?? 0 },
       uWet: { value: spec.wet ?? 0 },
       uGloss: { value: spec.gloss ?? 0 },
-      uId: { value: id },
       uHasPicture: { value: picture ? 1 : 0 },
       tPicture: { value: picture ?? null },
-      cameraPos: { value: new Vector3() },
       ...mirrorUniforms(reflect),
     },
   });
-};
 
 // ---------------------------------------------------------------- the sky
 
@@ -915,6 +872,8 @@ uniform float uReflect;
 uniform float uReflectF0;
 uniform vec3 uReflectTint;
 uniform float uHorizonLine;
+uniform float uId;
+uniform int uPass;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
@@ -1089,9 +1048,15 @@ void main() {
   }
   // a thin line of light where the floor meets the sky
   c += vec3(uHorizonLine) * exp(-abs(el0) / 0.0016);
+  if (uPass == 2) {
+    // seen in wet ground or a polish: the sky whole, as if it lay at the floor (no fading with height)
+    oCol = vec4(c, 1.0);
+    oInfo = vec4(0.0);
+    return;
+  }
   oCol = vec4(c, 1.0);
-  // far away, facing the lens, a piece of its own
-  oInfo = vec4(0.5, 0.5, 63.0 / 64.0, -vV.z);
+  // far away, facing the lens, a piece of its own (no line, no occlusion)
+  oInfo = vec4(0.5, 0.5, uId, -vV.z);
 }
 `;
 
@@ -1167,6 +1132,8 @@ export const skyMaterial = (s: SkySpec) =>
       uCloudLow: { value: s.cloudLow ?? 0 },
       uGroundSoft: { value: s.groundSoft ?? 0.08 },
       uCumulus: { value: s.cumulus ? 1 : 0 },
+      uId: { value: pieceOf(0, 0, 0) },
+      uPass: SHARED_LIGHT.uPass,
     },
   });
 

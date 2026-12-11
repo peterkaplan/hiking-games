@@ -522,7 +522,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       tex.generateMipmaps = false;
     }
     const mesh = new Mesh(geo, portMaterial(g.spec, tex));
-    mesh.layers.set(g.spec.noShadow || (g.spec.glow ?? 0) > 0 || g.picture ? LAYER.glass : LAYER.solid);
+    mesh.layers.set(g.spec.noShadow || (g.spec.glow ?? 0) > 0 || g.picture ? LAYER.nocast : LAYER.solid);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     mesh.updateMatrixWorld();
@@ -533,7 +533,8 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       const flipped = geo.clone();
       flipped.applyMatrix4(new Matrix4().makeScale(1, -1, 1));
       const seen = new Mesh(flipped, portMaterial(g.spec, tex, rig.mirror));
-      seen.layers.set(LAYER.glass);
+      seen.layers.set(LAYER.nocast);
+      seen.userData.noMirror = true;
       seen.matrixAutoUpdate = false;
       seen.updateMatrix();
       seen.updateMatrixWorld();
@@ -544,13 +545,16 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
   }
   const sd = rig.sky.sunDir;
   const sky = new Mesh(new SphereGeometry(900, 48, 24), skyMaterial({ ...rig.sky, mirror: rig.sky.mirror ?? rig.mirror, sunDir: [-sd[0], sd[1], sd[2]] }));
-  sky.layers.set(LAYER.glass);
+  sky.layers.set(LAYER.nocast);
   sky.frustumCulled = false;
   sky.renderOrder = 10;
   scene.add(sky);
   let rain: Rain | null = null;
   if (rig.rain) {
-    rain = buildRain(rig.rain, LAYER.glass);
+    rain = buildRain(rig.rain, LAYER.nocast);
+    for (const m of [rain.streaks, ...rain.splashes]) {
+      m.userData.noMirror = true;
+    }
     scene.add(rain.streaks, ...rain.splashes);
   }
   return {
