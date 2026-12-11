@@ -7,7 +7,8 @@
  *   npm run charsheet -- --looks=saintess,knight   chosen looks (names in looks.ts)
  *   npm run charsheet -- --poses=idle,point,pray   chosen poses (names in vocab.ts)
  *   npm run charsheet -- --flags=profile           subject flags on every figure (as a script writes them)
- *   npm run charsheet -- --extras=nocape           extras added to every look (nocape: a kit without its cape)
+ *   npm run charsheet -- --extras=nocape           extras added to every look (nocape: a kit without its cape;
+ *                                                  noskirt: the legs under a skirt, for measuring them)
  *   npm run charsheet -- --bg=none                 a transparent card, for measuring the figures' masks
  *   npm run charsheet -- --arms-only               only the arms (a figure's second pass), for taking them out of a mask
  *   BODY=2d npm run charsheet                      the old drawn body, for comparison (the modelled one is the default)

@@ -845,16 +845,19 @@ const biased = (g: Garments): Garments => {
   return { ...g, torso: { ...m, bias } };
 };
 
+/** With the `noskirt` extra a look is modelled without its skirt, to see and measure the legs under it on a model sheet. */
+const skirtOff = (look: Look, g: Garments): Garments => (look.extras.includes("noskirt") ? { ...g, skirt: null } : g);
+
 /** The garments a look is modelled in: its kit's, or its outfit's. */
 export const garmentsFor = (look: Look, b: Build): Garments => {
   const kit = kitOf(look);
   const make = kit ? KITS[kit] : undefined;
   if (!make) {
-    return biased(baseGarments(look, b));
+    return biased(skirtOff(look, baseGarments(look, b)));
   }
   capeOff = look.extras.includes("nocape");
   try {
-    return biased(make(look, b, bodySections(b, look.male)));
+    return biased(skirtOff(look, make(look, b, bodySections(b, look.male))));
   } finally {
     capeOff = false;
   }

@@ -447,8 +447,9 @@ const hemShadow = (m: Mesh, g: Garments, path: V3[], radii: number[], sides: num
 };
 
 /**
- * A shoe: heel, instep, ball and toe along the foot's own direction, about 0.7 of a head long on a man (`k` 1.3)
- * and a little less on a woman (1.1), as anime draws a shoe; its sole flat on the floor.
+ * A shoe: heel, instep, ball and toe along the foot's own direction, its sole flat on the floor. As a TV model sheet
+ * draws a shoe, longer than the old stub and shorter than life: about 0.7 of a head (crown of the hair to the chin,
+ * 2.4 to 2.8 units) at `k` 0.95, 1.8 units, or 1.9 with the trouser hem breaking over it.
  */
 const foot = (m: Mesh, leg: Leg3, paint: Paint, k: number) => {
   // the sole lies along the foot's own direction: flat on the floor, up on the toes in a run, laid back along the floor in a kneel
@@ -576,7 +577,7 @@ export const legMesh = (g: Garments, legs: Leg3[]): Mesh => {
         ellipsoid(m, kc, [side3, norm(cross(front, side3)), front], [base * 1.05, base * 1.1, base * 0.6], boot.knee[i] as Paint, 8);
       }
     }
-    foot(m, leg, g.leg.shoe[i] as Paint, (g.male ? 1.3 : 1.1) * (boot ? 1.04 : 1));
+    foot(m, leg, g.leg.shoe[i] as Paint, 0.95 * (boot ? 1.04 : 1));
   }
   return m;
 };
