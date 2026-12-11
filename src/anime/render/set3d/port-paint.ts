@@ -67,7 +67,8 @@ export type Pattern =
   | "lamp"
   | "kanji"
   | "vending"
-  | "goods";
+  | "goods"
+  | "fluted";
 
 const PATTERN: Record<Pattern, number> = {
   plain: 0,
@@ -103,6 +104,7 @@ const PATTERN: Record<Pattern, number> = {
   kanji: 30,
   vending: 31,
   goods: 32,
+  fluted: 33,
 };
 
 /** A painted material: what it is, its own colour, and how it takes the light. */
@@ -128,6 +130,13 @@ export type MatSpec = {
   weather?: number;
   /** a ring of light lying on it (town.ts axes): its centre, radius and colour, glowing out a little either side */
   ringGlow?: { x: number; z: number; r: number; color: string };
+  /**
+   * a polish on its upward faces: the set seen in it (the floor's mirror, read at a quarter of the size) at this
+   * strength, 0 to 1 (a dais polished as its floor is)
+   */
+  polish?: number;
+  /** the set's line only where it stands against something else (its outline), none along its own creases */
+  outlineOnly?: boolean;
 };
 
 const hex = (h: string): Vector3 => {
@@ -298,6 +307,8 @@ export type MirrorSpec = {
   sky?: number;
   /** the floor laid in square slabs this many metres across: their joints, faint, run off to the horizon */
   slab?: number;
+  /** the joints let go by this many metres from the lens (default: they run to the horizon), the far floor all polish */
+  slabFade?: number;
 };
 
 /** The soft ripples of a mirror floor round a ring: the shading band, and the tilt of the surface. */
@@ -305,24 +316,29 @@ const RIPPLE = `
 uniform vec4 uRipple;
 uniform vec3 uRingGlow;
 uniform vec3 uFloorLay;
+uniform float uSlabFade;
 float uPool = 0.0;
 /** The floor's own colour seen el below the horizon (sin of the angle): paler toward the horizon's light; a joint well darker, as the floor is lit past white and the finish rolls a small step there away. */
 vec3 floorTint(float el, float band, float joint) {
   float glow = 1.0 + 0.12 * exp(-abs(el) * 14.0);
-  return uReflectTint * glow * (1.0 + 0.05 * band + 0.14 * uPool - 0.3 * joint);
+  return uReflectTint * glow * (1.0 + 0.05 * band + 0.14 * uPool - 0.16 * joint);
 }
 /** The slab joints at a point on the floor: 1 on a joint, fading out where they would be finer than a pixel. */
 float slabJoint(vec2 p) {
   if (uFloorLay.z <= 0.0) {
     return 0.0;
   }
-  vec2 q = p / uFloorLay.z;
+  // (laid off the lens's line: a joint running straight out from under the lens prints as a pole)
+  vec2 q = p / uFloorLay.z + vec2(0.3, 0.5);
   vec2 w = fwidth(q);
   vec2 f = abs(fract(q + 0.5) - 0.5);
-  vec2 line = 1.0 - smoothstep(vec2(0.007) + w * 0.5, vec2(0.007) + w * 1.5, f);
+  // (a hairline: a joint, not a ruled line laid over what the polish shows)
+  vec2 line = 1.0 - smoothstep(vec2(0.0025) + w * 0.5, vec2(0.0025) + w * 1.5, f);
   // a joint finer than a pixel only greys the floor: let it go
   vec2 keep = 1.0 - smoothstep(0.05, 0.2, w);
-  return max(line.x * keep.x, line.y * keep.y);
+  // and far off the polish is all there is: the joints let go well short of the horizon
+  float far = uSlabFade > 0.0 ? 1.0 - smoothstep(uSlabFade * 0.45, uSlabFade, length(p - cameraPos.xz)) : 1.0;
+  return max(line.x * keep.x, line.y * keep.y) * far;
 }
 float rippleAt(vec2 p, out vec2 tilt, out float glowK) {
   tilt = vec2(0.0);
@@ -414,6 +430,7 @@ uniform float uReflectF0;
 uniform vec3 uReflectTint;
 uniform float uRainTime;
 uniform float uRainRings;
+uniform float uPolish;
 ${NOISE}
 ${RIPPLE}
 /**
@@ -566,6 +583,9 @@ void main() {
   float glow = uGlow;
   // a tilt of the surface the pattern makes (a cobble's rounded top), in world axes
   vec3 bump = vec3(0.0);
+  // a step the pattern makes in the key's light itself (a flute's wall turned from it): lit * litMul + litAdd
+  float litMul = 1.0;
+  float litAdd = 0.0;
   bool upright = abs(n0.y) < 0.5;
   if (uPattern == ${PATTERN.plaster}) {
     // render: each building its own wash, soft clouds of tone, rain streaks running down
@@ -832,6 +852,25 @@ void main() {
     goods *= 1.0 - 0.28 * smoothstep(0.82, 1.0, fy);
     alb = mix(uAlbedo, goods, shelves);
     glow *= 0.82 + 0.5 * (1.0 - smoothstep(0.0, 0.05, abs(y - 2.3)));
+  } else if (uPattern == ${PATTERN.fluted}) {
+    // a fluted shaft, turned smooth (its normal turns round it): uScale flutes round it, each a shallow groove between
+    // two arrises, painted as a step of value: the groove tilts the surface (so near the terminator the flutes go
+    // into shade one by one), its wall turned from the key a step deeper on the lit side, its wall turned to the
+    // key a step lighter in the shade (the light the floor throws back)
+    float az = atan(n0.z, n0.x);
+    float f = fract(az / 6.28318 * uScale);
+    float aw = fwidth(f) + 1e-3;
+    float g = (f - 0.5) * 2.0;
+    float groove = smoothstep(0.12 - aw, 0.12 + aw, f) * (1.0 - smoothstep(0.88 - aw, 0.88 + aw, f));
+    vec3 tng = vec3(-sin(az), 0.0, cos(az));
+    bump = -tng * g * 0.42 * groove;
+    float toKey = dot(-tng * g, normalize(vec3(uSun.x, 0.0, uSun.z)));
+    float away = groove * smoothstep(0.05, -0.05, toKey) * smoothstep(0.08, 0.3, abs(g));
+    float facing = groove * smoothstep(-0.05, 0.05, toKey) * smoothstep(0.08, 0.3, abs(g));
+    // (a step of the albedo alone would be rolled away with the white it lies in: the flute is a step of the light,
+    // the groove's far wall half in shade on the lit side, its near wall catching a little in the shade)
+    litMul = 1.0 - 0.8 * away;
+    litAdd = 0.3 * facing;
   } else if (uPattern == ${PATTERN.board}) {
     // a painted board: a rim of the second colour
     vec2 f = fract(p);
@@ -885,6 +924,7 @@ void main() {
   float ndl = dot(nb, uSun);
   float edge = 0.05 + dab * 0.6;
   float lit = smoothstep(edge - 0.035, edge + 0.035, ndl) * sunAt(vS, n0) * uKeyOn;
+  lit = clamp(lit * litMul + litAdd * uKeyOn, 0.0, 1.0);
   vec3 amb = mix(uBounce, uSky, n0.y * 0.5 + 0.5);
   // occlusion: walls darken toward the floor, joints hold shade
   float ao = 1.0;
@@ -913,6 +953,11 @@ void main() {
     col += skyR * wet * (fr * 0.22 + water * (0.25 + 0.6 * fr));
     // each ring's crest catches the light of the sky a little
     col += (skyR + uSkyHorizon * 0.2) * rings * 0.6;
+  }
+  // a polish laid flat: the set seen in it as the floor sees it (the mirror painted first, at a quarter of the size)
+  if (uPolish > 0.0 && ground && uReflect <= 0.0) {
+    vec4 m = mirrorAt(vec2(0.0));
+    col = mix(col, m.rgb, uPolish * smoothstep(0.3, 1.0, m.a));
   }
   // the lamps: each lights what is near it; on wet ground each lays a long broken streak toward the lens,
   // as a wet street at night does, and polished things take a highlight. A lamp with a direction (a
@@ -1043,7 +1088,7 @@ void main() {
     // a polish: the deeper below the floor a thing is seen, the fainter (a still pool keeps it all)
     float fade = uFloorLay.x > 0.0 ? exp(-max(-vW.y, 0.0) / uFloorLay.x) : 1.0;
     float joint = slabJoint(fp.xz);
-    float fr = fresnelOf(-dv.y, uReflectF0, uReflect) * fade * (1.0 - 0.4 * joint);
+    float fr = fresnelOf(-dv.y, uReflectF0, uReflect) * fade * (1.0 - 0.25 * joint);
     col = mix(floorTint(dv.y, band, joint), col * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
   }
   col = max(col, vec3(0.03, 0.03, 0.045));
@@ -1062,6 +1107,7 @@ const mirrorUniforms = (m?: MirrorSpec) => {
     uRipple: { value: new Vector4(-(rp?.x ?? 0), rp?.z ?? 0, rp?.r ?? 0, rp?.reach ?? 0) },
     uRingGlow: { value: rp?.glow ? hex(rp.glow) : new Vector3() },
     uFloorLay: { value: new Vector3(m?.fade ?? 0, m?.sky ?? 1, m?.slab ?? 0) },
+    uSlabFade: { value: m?.slabFade ?? 0 },
   };
 };
 
@@ -1101,9 +1147,10 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
     // a thing seen in a mirror floor draws no line and gathers no occlusion: as it fades into the polish its
     // outline would be left standing on the floor
     line: reflect ? 0 : edgeOf(spec),
+    crease: spec.outlineOnly ? 0 : 1,
     ao: reflect || (spec.glow ?? 0) > 0 ? 0 : 1,
-    // wet ground mirrors the set
-    mirror: (spec.wet ?? 0) > 0 && (spec.glow ?? 0) <= 0,
+    // wet ground, or a polish, mirrors the set
+    mirror: ((spec.wet ?? 0) > 0 || (spec.polish ?? 0) > 0) && (spec.glow ?? 0) <= 0,
     // a picture is cut out where it is clear, so what it lies on shows through
     cutout: Boolean(picture) || spec.pattern === "foliage",
     uniforms: {
@@ -1117,6 +1164,7 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
       uWet: { value: spec.wet ?? 0 },
       uGloss: { value: spec.gloss ?? 0 },
       uWeather: { value: spec.weather ?? 0.1 },
+      uPolish: { value: reflect ? 0 : (spec.polish ?? 0) },
       uHasPicture: { value: picture ? 1 : 0 },
       tPicture: { value: picture ?? null },
       tGlyphs: { value: spec.pattern === "kanji" ? glyphAtlas() : null },
@@ -1173,6 +1221,7 @@ uniform float uCloudGain;
 uniform float uCloudLow;
 uniform float uGroundSoft;
 uniform float uCumulus;
+uniform float uCloudAz;
 uniform vec3 cameraPos;
 uniform float uReflect;
 uniform float uReflectF0;
@@ -1276,6 +1325,96 @@ vec2 heapsAt(float az, float el) {
 }
 
 /**
+ * One big heap of cumulus as a background painter lays it in a luminous void: a dome on a flat base, its outline a
+ * run of rounded swellings of unequal size; lit on its upper part, the shade filling its lower part up to a
+ * scalloped line (the undersides of the swellings above, each a curve hanging down, meeting the next in a point), the
+ * swellings on the outline away from the light each turning into shade along a thin crescent. The shade lies inside
+ * the heap, not as a copy offset under it; the base dissolves into the sky.
+ * p in heap units (base at y = 0), aa a pixel in them. Returns (how much of it is here, how lit, how near the base).
+ */
+float domeOf(float x, float tall, float seed) {
+  return tall * pow(max(0.0, 1.0 - x * x), 0.55) * (0.9 + 0.1 * sin(x * 2.7 + seed * 5.0));
+}
+vec3 bigHeapAt(vec2 p, float cx, float wide, float tall, float seed, float aa) {
+  vec2 toLight = normalize(vec2(-0.5, 1.0));
+  float hw = 0.5 * wide;
+  float x = (p.x - cx) / hw;
+  // inside the dome, under its swellings (a little narrower than they run, so the outline is all swellings)
+  float shape = (domeOf(x * 1.22, tall, seed) * 0.84 - p.y) * 0.6;
+  float rim = -9.0;
+  float rimLit = -9.0;
+  for (int i = 0; i < 13; i++) {
+    float fi = float(i);
+    float h = hash12(vec2(seed, fi * 2.3 + 0.7));
+    // nine along the dome's edge
+    float t = -0.92 + 1.84 * (fi + 0.5 + (h - 0.5) * 0.5) / 9.0;
+    float r = (0.065 + 0.045 * hash12(vec2(seed * 1.9, fi + 4.0))) * wide * (0.65 + 0.35 * (1.0 - t * t));
+    vec2 c = vec2(cx + t * hw * 0.86, max(domeOf(t, tall, seed) * 0.86 - r * 0.35, r * 0.75));
+    if (i >= 9) {
+      // and four bulging out low on the two sides, over the base, which is drawn in narrower
+      float side = mod(fi, 2.0) * 2.0 - 1.0;
+      float low = step(10.5, fi);
+      r = (0.08 - 0.015 * low + 0.02 * h) * wide;
+      c = vec2(cx + side * hw * (0.86 - 0.12 * low), tall * (0.26 - 0.15 * low));
+    }
+    float d = r - length(p - c);
+    rim = max(rim, d);
+    rimLit = max(rimLit, min(d, r - length(p - c - toLight * r * 0.32)));
+  }
+  // undercut: the base is narrower than the body, so the sides are swellings all the way down
+  shape = min(shape, (0.62 + 0.5 * p.y / tall - abs(x)) * hw * 0.6);
+  shape = max(shape, rim);
+  shape = min(shape, p.y + aa);
+  float k = smoothstep(-aa, aa, shape);
+  // the shade's line: a run of curves hanging down, meeting in points, about two fifths of the way up
+  float sw = 0.17 + 0.05 * hash12(vec2(seed, 61.0));
+  float sx = (p.x - cx) / (sw * wide) + seed * 0.37;
+  float line = tall * (0.2 + 0.1 * sqrt(max(0.0, 1.0 - x * x))) - tall * 0.06 * abs(sin(sx * 3.14159));
+  float lit = smoothstep(-aa * 1.5, aa * 1.5, p.y - line);
+  // on the outline, a swelling turned from the light shades along its far side
+  float onRim = smoothstep(-aa, aa, rim) * (1.0 - smoothstep(-aa, aa, (domeOf(x * 1.22, tall, seed) * 0.84 - p.y) * 0.6 - 0.01));
+  lit *= mix(1.0, smoothstep(-aa * 1.5, aa * 1.5, rimLit), onRim);
+  // the base: flat, dissolving into the sky over its lowest part
+  k *= smoothstep(0.0, 0.12 * tall, p.y);
+  return vec3(k, lit, 1.0 - smoothstep(0.0, 0.3 * tall, p.y));
+}
+
+/**
+ * The void's clouds: one low bank of big heaps far apart, most of them toward the light (azimuth uCloudAz, the
+ * frame's left), a few elsewhere. Returns (how much cloud, how lit, how near a base).
+ */
+vec3 bigHeapsAt(float az, float el, float px) {
+  float s = 0.24;
+  vec2 p = vec2(-az / s, (el - 0.004) / s);
+  if (p.y < -0.05 || p.y > 0.9) {
+    return vec3(0.0);
+  }
+  float aa = px / s;
+  vec3 best = vec3(0.0);
+  float cu = floor(p.x);
+  for (int k = -1; k <= 1; k++) {
+    float cell = cu + float(k);
+    // toward the light most cells hold a heap; away from it few do
+    float da = (cell + 0.5) * s + uCloudAz;
+    float want = 0.18 + 0.72 * exp(-da * da / 0.5);
+    float h1 = hash12(vec2(cell, 31.3));
+    if (h1 > want) {
+      continue;
+    }
+    float h2 = hash12(vec2(cell, 5.1));
+    float h3 = hash12(vec2(cell, 2.2));
+    float wide = 0.5 + 0.2 * h2;
+    float tall = 0.42 + 0.22 * h3;
+    float cx = cell + 0.5 + (hash12(vec2(cell, 8.8)) - 0.5) * 0.3;
+    vec3 h = bigHeapAt(p, cx, wide, tall, cell * 1.7 + 3.0, aa);
+    if (h.x > best.x) {
+      best = h;
+    }
+  }
+  return best;
+}
+
+/**
  * Thin streaks of high cloud: long, tapering at both ends, a little slanted, hard-edged, with a thin line of the
  * shade colour along the underside. Returns (how far inside, in sine of elevation; 1 on the underside).
  */
@@ -1325,11 +1464,14 @@ void main() {
     vec2 tilt;
     band = rippleAt(fp.xz, tilt, gk);
     joint = slabJoint(fp.xz);
-    fr = fresnelOf(-d.y, uReflectF0, uReflect) * uFloorLay.y * (1.0 - 0.4 * joint);
+    fr = fresnelOf(-d.y, uReflectF0, uReflect) * uFloorLay.y * (1.0 - 0.25 * joint);
     d = reflect(d, normalize(vec3(tilt.x, 1.0, tilt.y)));
     d.y = max(abs(d.y), 1e-4);
   }
   float el = d.y;
+  // a pixel's height in sine of elevation, found while every pixel still runs together (a derivative of something
+  // cut off at a bank's edge would be the cut, not the pixel)
+  float pxEl = max(fwidth(el), 1e-6);
   // the dome: deep overhead, pale toward the horizon, the land's glow below it
   float t = pow(clamp(el, 0.0, 1.0), uSkyCurve);
   vec3 c = mix(uHorizon, uZenith, t);
@@ -1344,11 +1486,19 @@ void main() {
   // thin streaks of high cloud
   if (uClouds > 0.0 && el > 0.0) {
     float az = atan(d.x, d.z);
-    if (uCumulus > 0.5) {
+    if (uCumulus > 1.5) {
+      vec3 hp = bigHeapsAt(az, el, pxEl);
+      // the lit tops brighter than paper, the shade a lilac deepening a little toward the flat base
+      vec3 shadeC = mix(uCloudShade, uCloudShade * vec3(0.9, 0.9, 0.97), hp.z);
+      vec3 cc = mix(shadeC, uCloudLit * uCloudGain, hp.y);
+      c = mix(c, cc, hp.x);
+    } else if (uCumulus > 0.5) {
       vec2 hp = heapsAt(az, el);
-      float aa = fwidth(hp.x) * 0.8 + 1e-4;
+      // (a bank's edge, where the heaps' distance jumps, is a cut, not an edge: the smoothing no wider than a pixel
+      // or two, or the cut itself prints as a dashed line across the sky)
+      float aa = min(fwidth(hp.x), pxEl * 10.0) * 0.8 + 1e-4;
       float shape = smoothstep(-aa, aa, hp.x);
-      float la = fwidth(hp.y) * 0.8 + 1e-4;
+      float la = min(fwidth(hp.y), pxEl * 10.0) * 0.8 + 1e-4;
       vec3 cc = mix(uCloudShade, uCloudLit * uCloudGain, smoothstep(-la, la, hp.y));
       // the lowest heaps melt into the glow of the horizon
       shape *= smoothstep(0.0, 0.02 + uCloudLow, el);
@@ -1453,6 +1603,11 @@ export type SkySpec = {
   groundSoft?: number;
   /** clouds as hard-edged cumulus in two flat tones, the lit body over the shade colour underneath */
   cumulus?: boolean;
+  /**
+   * cumulus as a few big heaps in one low bank, lit caps over shade inside each heap, the base dissolving (a void's
+   * sky), most of them toward this azimuth (radians, positive to the frame's left of the set's own lens)
+   */
+  bigHeaps?: number;
 };
 
 export const skyMaterial = (s: SkySpec) =>
@@ -1489,7 +1644,8 @@ export const skyMaterial = (s: SkySpec) =>
       uCloudGain: { value: s.cloudGain ?? 1 },
       uCloudLow: { value: s.cloudLow ?? 0 },
       uGroundSoft: { value: s.groundSoft ?? 0.08 },
-      uCumulus: { value: s.cumulus ? 1 : 0 },
+      uCumulus: { value: s.bigHeaps !== undefined ? 2 : s.cumulus ? 1 : 0 },
+      uCloudAz: { value: s.bigHeaps ?? 0 },
       uId: { value: pieceOf(0, 0, 0) },
       uPass: SHARED_LIGHT.uPass,
     },

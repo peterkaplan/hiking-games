@@ -341,13 +341,15 @@ const WHITE_MIRROR: MirrorSpec = {
   tint: "#eef0fa",
   // the floor's own colour about as bright as the light of the place (the finish rolls paper white toward grey), lilac left in it
   gain: 1.12,
-  ripple: { x: WHITE_RING.x, z: WHITE_RING.z, r: WHITE_RING.r, reach: 4, glow: "#ffc24a" },
+  // (no rings of ripples round the dais: on the floor about it they read as more treads)
   line: 0.55,
   // a polish so even that what stands on it is seen in it nearly whole: a column 60 m tall still clear at its head
   fade: 140,
   sky: 1,
-  // great slabs 1.2 m square, their joints running off to the horizon
+  // great slabs 1.2 m square, their joints letting go by 12 m: past that the floor is all polish, melting into the
+  // white band of the horizon
   slab: 1.2,
+  slabFade: 12,
 };
 
 const WHITE: SetRig = {
@@ -355,31 +357,36 @@ const WHITE: SetRig = {
     // the floor is the mirror: what stands on it is seen again in it (rig.mirror), the sky below the horizon
     floor: { pattern: "plain", albedo: "#000000", skip: true },
     ring: { pattern: "glow", albedo: "#ffd77a", glow: 1.7, noShadow: true, noMirror: true, noLayer: true },
-    column: { pattern: "marble", albedo: "#fbf9ff", albedo2: "#e8e2f6" },
+    // each shaft turned smooth, eight flutes round it painted as steps of value: four across the face the lens sees
+    column: { pattern: "fluted", albedo: "#fbf9ff", scale: 8, smooth: 60, even: true, noLayer: true },
     // turned and swept: round along the turn or the sweep, the corners of the mouldings kept
     // (one surface each, its faces meeting edge to edge: none lifted off another)
     "column.base": { pattern: "marble", albedo: "#f6f3fd", albedo2: "#e4def2", smooth: 40, even: true, noLayer: true },
-    "column.lintel": { pattern: "plain", albedo: "#f6f3fd", smooth: 5, even: true, noLayer: true },
-    // the dais's treads, white, their risers a step into the lilac, each nosed in gold, the ring of gold inlaid in its top
+    // (its fascias' steps are under a pixel 160 m off: its line only along its outline, or they print as dashes)
+    "column.lintel": { pattern: "plain", albedo: "#f6f3fd", smooth: 5, even: true, noLayer: true, outlineOnly: true },
+    // the dais: the floor's own white, polished as the floor is, the ring of gold inlaid in its top
     dais: {
-      pattern: "marble",
-      albedo: "#f4f2fb",
-      albedo2: "#e6e1f4",
+      pattern: "plain",
+      albedo: "#f2f2fa",
       smooth: 20,
       even: true,
       noLayer: true,
+      polish: 0.4,
+      noMirror: true,
+      // (its fan of thin triangles would print specks of crease line)
+      outlineOnly: true,
       ringGlow: { x: WHITE_RING.x, z: WHITE_RING.z, r: WHITE_RING.r, color: "#ffc24a" },
     },
-    "dais.riser": { pattern: "plain", albedo: "#dcd7ef", smooth: 20, even: true, noLayer: true },
-    "dais.nosing": { pattern: "gold", albedo: "#e8bf5c", gloss: 0.7, smooth: 30, even: true, noLayer: true },
+    "dais.riser": { pattern: "plain", albedo: "#eef0fa", smooth: 20, even: true, noLayer: true, noMirror: true },
   },
   // the lit side brighter than paper (the finish rolls anything near white off toward grey), a clear lilac in the shade
   light: {
-    // from behind the lens's shoulder, so the columns' flutes turn from cream to lilac
-    sun: [-0.5, 0.55, -0.65],
+    // from high on the left and a little behind the lens: each column lit on its left, a cool shade down its right
+    // third, the flutes turning into it one by one
+    sun: [-0.76, 0.57, -0.31],
     sunColor: [2.1, 2.05, 1.95],
-    shade: [0.8, 0.78, 0.98],
-    sky: [0.92, 0.92, 1.04],
+    shade: [0.8, 0.78, 0.9],
+    sky: [0.92, 0.92, 1.0],
     bounce: [0.98, 0.95, 1.02],
     haze: [0.97, 0.96, 1.0],
     shafts: 0,
@@ -401,7 +408,8 @@ const WHITE: SetRig = {
     cloudShade: "#cdc8ee",
     cloudGain: 1.9,
     cloudLow: 0.02,
-    cumulus: true,
+    // a few big heaps in one low bank, most toward the light on the frame's left
+    bigHeaps: 0.35,
     gain: 0.98,
   },
   mirror: WHITE_MIRROR,

@@ -19,8 +19,11 @@ import { MORE_ROOMS } from "./rooms-more";
 /** Where the gold ring lies in the white space, under the goddess: its centre, radius and width, on the top of its dais. */
 export const WHITE_RING = { x: 0.3, z: 5.5, r: 1.6, w: 0.05 };
 
-/** The dais the gold ring lies on: three treads, each `rise` high and `tread` deep, round a top `top` metres across. */
-export const WHITE_DAIS = { top: 2.0, rise: 0.1, tread: 0.4, steps: 3 };
+/**
+ * The dais the gold ring lies on: one low tread `rise` high, its top `top` metres in radius round the ring's centre,
+ * polished as the floor is (everyone standing on it stands at one height).
+ */
+export const WHITE_DAIS = { top: 2.2, rise: 0.08 };
 
 /** A torus's half-section in a profile [radius, height]: from its foot, round its outside, to its top. */
 const torusOf = (r: number, y: number, t: number, n = 8): [number, number][] =>
@@ -48,11 +51,11 @@ const TURNED = 48;
 
 /**
  * A fluted column standing at (x, z), `h` metres to its abacus's top: a square plinth; an Attic base (a large
- * torus, a fillet, the hollow scotia, a smaller torus, a fillet); a shaft of `flutes` grooves narrowing a little
- * as it rises; a capital of an astragal, the necking, the echinus swelling out under a square abacus. The turned
- * mouldings in `<mat>.base`, the shaft in `<mat>`.
+ * torus, a fillet, the hollow scotia, a smaller torus, a fillet); a shaft turned in `flutes` sides, narrowing a
+ * little as it rises (its flutes painted by its material); a capital of an astragal, the necking, the echinus swelling
+ * out under a square abacus. The turned mouldings in `<mat>.base`, the shaft in `<mat>`.
  */
-const flutedColumn = (x: number, z: number, rad: number, h: number, mat: string, flutes = 20) => {
+const flutedColumn = (x: number, z: number, rad: number, h: number, mat: string, flutes = TURNED) => {
   setMat(`${mat}.base`);
   const plinth = rad * 1.45;
   const y0 = rad * 0.5;
@@ -78,18 +81,20 @@ const flutedColumn = (x: number, z: number, rad: number, h: number, mat: string,
   const abacus = rad * 0.28;
   const s1 = h - abacus - rad * 0.62;
   const top = rad * 0.86;
-  // the shaft: each flute a shallow groove between two arrises
+  // the shaft: turned smooth, narrowing a little as it rises; its flutes are painted (the material's "fluted"
+  // pattern reads them off the way the surface faces), so that seen from far off they stay a few clean stripes
+  // of value instead of a grille of hairlines
   setMat(mat);
-  const n = flutes;
-  const deep = rad * 0.06;
-  const at = (a: number, r: number, y: number): V3 => [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
-  for (let k = 0; k < n; k += 1) {
-    const a0 = (k / n) * TAU;
-    const am = ((k + 0.5) / n) * TAU;
-    const a1 = ((k + 1) / n) * TAU;
-    quad(at(a0, rad, s0), at(am, rad - deep, s0), at(am, top - deep * 0.86, s1), at(a0, top, s1), "light");
-    quad(at(am, rad - deep, s0), at(a1, rad, s0), at(a1, top, s1), at(am, top - deep * 0.86, s1), "light");
-  }
+  lathe(
+    x,
+    z,
+    [
+      [rad, s0],
+      [top, s1],
+    ],
+    "light",
+    flutes
+  );
   // the capital: an astragal round the shaft's top, the plain necking, the echinus swelling out to the abacus
   setMat(`${mat}.base`);
   const astr = rad * 0.06;
@@ -128,29 +133,24 @@ const sweepArc = (section: [number, number][], r: number, a0: number, a1: number
 
 /**
  * The entablature's section, `w` its architrave's half-width (out from the columns' axis either way) and y0 its
- * foot: the architrave in three fascias, each standing a little proud of the one under it, under a taenia; the
+ * foot: the architrave (one face, leaning out a little) under a taenia; the
  * plain frieze set back; the cornice's bed moulding and corona overhanging both faces. Anticlockwise from the
  * soffit's inner edge, the inner face (toward the lens, negative) first.
  */
 const entablatureSection = (w: number, y0: number): [number, number][] => {
+  // (from the floor 160 m off a pixel is over a tenth of a metre, and a ledge seen edge-on from below is thinner
+  // still: the fascias' steps and the drips under the taenia and the corona printed as dashes. So every face here
+  // is broad: the architrave one face with a breath of batter, the taenia and the bed moulding bevels.)
   const half: [number, number][] = [
     [w, y0],
-    [w, y0 + 1.0],
-    [w + 0.1, y0 + 1.0],
-    [w + 0.1, y0 + 2.1],
-    [w + 0.2, y0 + 2.1],
-    [w + 0.2, y0 + 3.05],
-    [w + 0.38, y0 + 3.05],
-    [w + 0.38, y0 + 3.4],
-    [w - 0.05, y0 + 3.4],
-    [w - 0.05, y0 + 6.3],
-    [w + 0.25, y0 + 6.3],
-    [w + 0.55, y0 + 6.6],
-    [w + 1.05, y0 + 6.75],
-    [w + 1.05, y0 + 7.45],
-    [w + 1.2, y0 + 7.45],
-    [w + 1.2, y0 + 7.7],
-    [w + 0.6, y0 + 8.1],
+    [w + 0.12, y0 + 3.0],
+    [w + 0.5, y0 + 3.45],
+    [w - 0.05, y0 + 3.45],
+    [w - 0.05, y0 + 6.2],
+    [w + 0.6, y0 + 6.8],
+    [w + 1.15, y0 + 7.05],
+    [w + 1.15, y0 + 7.75],
+    [w + 0.6, y0 + 8.15],
   ];
   // the inner face (negative) from the soffit up, then the outer face (positive) from the top down
   return [...half.map(([d, y]): [number, number] => [-d, y]), ...[...half].reverse()];
@@ -159,7 +159,8 @@ const entablatureSection = (w: number, y0: number): [number, number][] => {
 /**
  * Where the dead are met: a pale floor of great slabs running out to a horizon that melts into the sky, polished
  * so that toward the horizon it is all mirror; giant fluted columns far off under their entablature, too tall for
- * the frame; a dais of three treads, and on its top a thin ring of gold glowing where the goddess stands.
+ * the frame; a low dais of one tread, polished as the floor is, and on it a thin ring of gold glowing where the
+ * goddess stands.
  * The floor itself is the rig's mirror (SetRig.mirror): what stands on it is seen again in it, the sky below the
  * horizon.
  */
@@ -167,51 +168,32 @@ const white: Room = () => {
   lens(540);
   setMat("floor");
   poly(flatDisc(0, 0, 10, 420, 64), "light");
-  // the dais: three round treads, the top one carrying the ring
+  // the dais: one low round tread of the floor's own white, polished as the floor is, carrying the ring
   const { x: rx, z: rz, r: rr, w: rw } = WHITE_RING;
-  const { top, rise, tread, steps } = WHITE_DAIS;
-  const nose = 0.025;
-  for (let s = 0; s < steps; s += 1) {
-    const r = top + (steps - 1 - s) * tread;
-    const y1 = (s + 1) * rise;
-    setMat("dais.riser");
-    lathe(
-      rx,
-      rz,
-      [
-        [r, y1 - rise],
-        [r, y1 - nose],
-      ],
-      "light",
-      96
-    );
-    setMat("dais");
-    lathe(
-      rx,
-      rz,
-      [
-        [r, y1],
-        [0.001, y1],
-      ],
-      "light",
-      96
-    );
-    // the nosing: a band of gold along the tread's edge, standing a breath proud of the riser
-    setMat("dais.nosing");
-    lathe(
-      rx,
-      rz,
-      [
-        [r, y1 - nose],
-        [r + 0.006, y1 - nose],
-        [r + 0.006, y1],
-        [r, y1],
-      ],
-      "light",
-      96
-    );
-  }
-  const deck = steps * rise;
+  const { top, rise } = WHITE_DAIS;
+  setMat("dais.riser");
+  lathe(
+    rx,
+    rz,
+    [
+      [top, 0],
+      [top, rise],
+    ],
+    "light",
+    128
+  );
+  setMat("dais");
+  lathe(
+    rx,
+    rz,
+    [
+      [top, rise],
+      [0.001, rise],
+    ],
+    "light",
+    128
+  );
+  const deck = rise;
   // the ring of gold, lying on the dais's top
   setMat("ring");
   const segs = 128;

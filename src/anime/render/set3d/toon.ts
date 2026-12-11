@@ -959,11 +959,14 @@ float edgeTo(ivec2 q, ivec2 size, vec4 i0, float d0, vec3 n0, vec4 m0) {
     w1 = matOf(i1.b).r;
     seam = 0.6 * min(m0.r, w1);
   }
+  // (within one piece that asks for its outline only, no crease, and no line at its own small steps either, which
+  // along a long sweep come and go as the step nears the threshold: only where it passes in front of itself)
+  float creases = abs(i1.b - i0.b) > 0.5 ? 1.0 : 1.0 - m0.a;
   float st = abs(d1 - d0) / max(min(d0, d1), 0.1);
-  float e = smoothstep(0.05, 0.14, st) * (d0 <= d1 ? m0.r : w1);
+  float e = smoothstep(mix(0.05, 0.3, 1.0 - creases), mix(0.14, 0.6, 1.0 - creases), st) * (d0 <= d1 ? m0.r : w1);
   vec2 xy = i1.xy * 2.0 - 1.0;
   float crease = dot(n0.xy, xy) + n0.z * sqrt(max(0.0, 1.0 - dot(xy, xy)));
-  e = max(e, smoothstep(0.55, 0.25, crease) * 0.75 * max(m0.r, w1));
+  e = max(e, smoothstep(0.55, 0.25, crease) * 0.75 * max(m0.r, w1) * creases);
   return max(e, seam);
 }
 vec3 colAt(ivec2 q, ivec2 size) {
@@ -1481,15 +1484,19 @@ export const paint = (p: Paint): RawShaderMaterial => {
 
 /**
  * A piece number in the finish's table: how strong the set's line is on its edges (0 none, 1 full), how much of the
- * floor's mirror the finish lays over it (toon's polished floors), how much it darkens in corners (0 none, 1 full).
+ * floor's mirror the finish lays over it (toon's polished floors), how much it darkens in corners (0 none, 1 full),
+ * and whether the line follows its own creases (1) or only its outline against other things (0: a moulding swept
+ * far off, whose steps under a pixel would print as dashes).
  * Every painted surface needs one: the line finds where one piece meets another by it.
  */
-export const pieceOf = (line: number, reflect = 0, ao = 1): number => {
+export const pieceOf = (line: number, reflect = 0, ao = 1, crease = 1): number => {
   const id = nextId;
   nextId = (nextId % (MAX_IDS - 1)) + 1;
   MAT_DATA[id * 4] = line;
   MAT_DATA[id * 4 + 1] = reflect;
   MAT_DATA[id * 4 + 2] = ao;
+  // stored as its complement, so the table's zero (a piece never given one) is "creases drawn"
+  MAT_DATA[id * 4 + 3] = 1 - crease;
   MAT_TEX.needsUpdate = true;
   return id;
 };
@@ -1512,6 +1519,8 @@ export type Custom = {
   /** the finish's table for this piece (pieceOf) */
   line?: number;
   ao?: number;
+  /** its line along its own creases too (1, the default), or only its outline (0) */
+  crease?: number;
   /** it reads the floor's mirror (mirrorAt): the set's mirror is painted first, at a quarter of the size */
   mirror?: boolean;
   /** which faces are drawn (default both) */
@@ -1537,7 +1546,7 @@ export const custom = (c: Custom): RawShaderMaterial => {
     uniforms: {
       ...SHARED,
       ...c.uniforms,
-      uId: { value: pieceOf(c.line ?? 1, 0, c.ao ?? 1) },
+      uId: { value: pieceOf(c.line ?? 1, 0, c.ao ?? 1, c.crease ?? 1) },
       cameraPos: { value: new Vector3() },
     },
   });
