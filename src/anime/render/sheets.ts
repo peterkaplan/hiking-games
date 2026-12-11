@@ -58,6 +58,8 @@ export type Sheet = {
   tipLines?: P[][];
   /** a ring of light over the head (the goddess) */
   halo?: boolean;
+  /** how far the ring of light on the hair rides from where it falls on most heads (up is negative) */
+  ringLift?: number;
   /** the fringe falls as drawn: a man's locks are not cut short at the brow */
   uncut?: boolean;
   back: {
@@ -762,20 +764,50 @@ SHEETS.hero = {
  * The King: grey hair combed straight back off a bare forehead, full over the
  * ears, and small hooded eyes. The beard and the crown are his own extras.
  */
+const KING_DOME: P[] = [[-0.98, 0.3], [-1.44, 0.3], [-1.62, -0.14], [-1.5, -0.66], [-1.16, -1.16], [-0.55, -1.56], [0.15, -1.6], [0.74, -1.36], [1.08, -0.86], [1.3, -0.4], [1.28, 0.02], [0.96, 0.12]];
+/** Where the King's front locks part, near side to far: the notches of his hairline. */
+const KING_NOTCH: P[] = [[-0.32, -0.97], [0.28, -1.0]];
 SHEETS.king = {
   ...DUKE,
   near: openEye(TRACED.duke.near, 1.25),
   far: openEye(TRACED.duke.far, 1.25),
-  dome: [[-0.98, 0.3], [-1.44, 0.3], [-1.62, -0.14], [-1.5, -0.66], [-1.16, -1.16], [-0.55, -1.56], [0.15, -1.6], [0.74, -1.36], [1.08, -0.86], [1.3, -0.4], [1.28, 0.02], [0.96, 0.12]],
-  hairline: [[0.96, 0.12], [0.94, -0.3], [0.82, -0.72], [0.42, -0.96], [-0.2, -0.95], [-0.68, -0.78], [-0.92, -0.42], [-0.96, -0.05], [-0.98, 0.3]],
-  bare: true,
-  fringe: [],
-  combed: [
-    [[0.58, -0.92], [0.24, -1.3], [-0.36, -1.52], [-0.86, -1.34]],
-    [[0.1, -0.96], [-0.3, -1.24], [-0.82, -1.18], [-1.16, -0.86]],
-    [[-0.44, -0.86], [-0.86, -0.82], [-1.2, -0.46], [-1.3, -0.1]],
+  dome: KING_DOME,
+  // not one arc: the fronts of three locks combed back, each dipping onto the
+  // forehead (at x 0.5, about 0 with a slight point at 0.1, and -0.6) and
+  // parted from the next in a notch
+  hairline: [
+    [0.96, 0.12],
+    [0.94, -0.3],
+    [0.84, -0.68],
+    [0.66, -0.84],
+    [0.5, -0.87],
+    [0.38, -0.92],
+    KING_NOTCH[1] as P,
+    [0.18, -0.92],
+    [0.1, -0.86],
+    [0.0, -0.88],
+    [-0.16, -0.91],
+    KING_NOTCH[0] as P,
+    [-0.44, -0.84],
+    [-0.6, -0.74],
+    [-0.76, -0.66],
+    [-0.92, -0.42],
+    [-0.96, -0.05],
+    [-0.98, 0.3],
   ],
-  crown: [tuft(DOME, 0.3, 0.07, 0.2), tuft(DOME, 0.44, 0.06, 0.22)],
+  bare: true,
+  // the ring of light rides up clear of the hairline, so the locks' fronts keep their own edge
+  ringLift: -0.2,
+  fringe: [],
+  // from the notches and the middle of each lock back over 60% of the mass
+  combed: [
+    [[0.6, -0.92], [0.42, -1.24], [0.0, -1.48], [-0.52, -1.56], [-0.98, -1.4]],
+    [[0.26, -1.04], [0.0, -1.3], [-0.46, -1.44], [-0.96, -1.3], [-1.3, -0.96]],
+    [[-0.34, -1.0], [-0.62, -1.16], [-1.02, -1.12], [-1.32, -0.82], [-1.46, -0.42]],
+    [[-0.66, -0.8], [-0.92, -0.86], [-1.2, -0.62], [-1.36, -0.26]],
+  ],
+  // the outline broken where locks stand out of it, each hooked back the way it is combed
+  crown: [tuft(KING_DOME, 0.2, 0.1, 0.2, 9), tuft(KING_DOME, 0.38, 0.12, 0.24, 9), tuft(KING_DOME, 0.62, 0.08, 0.22, 9), tuft(KING_DOME, 0.85, 0.07, 0.18, 9)],
   // the full side over the ear: two locks a side, each from a point high in the
   // mass to a tip that flips out, the front one over the other
   temple: [
@@ -784,16 +816,21 @@ SHEETS.king = {
     { l: [[0.9, -1.0], [1.16, -0.66], [1.3, -0.2], [1.26, 0.1], [1.36, 0.3]], r: [[1.36, 0.3], [1.16, 0.1], [1.12, -0.22], [1.04, -0.64], [0.86, -0.96]], wl: 0.014, wr: 0.012 },
     { l: [[0.66, -1.08], [0.94, -0.76], [1.08, -0.3], [1.06, 0.06], [1.14, 0.32]], r: [[1.14, 0.32], [0.98, 0.12], [0.96, -0.28], [0.86, -0.7], [0.62, -1.04]], wl: 0.014, wr: 0.012 },
   ],
-  // combed back: the shade's locks run from the far temple back over the crown
-  shade: farShade(
-    [[0.3, -1.85], [0.95, -1.5], [1.36, -0.9], [1.5, -0.2], [1.45, 0.5]],
-    1.0,
-    [
-      [[[0.98, -0.62], [0.76, -1.1], [0.36, -1.42]], 0.22],
-      [[[0.92, -0.2], [0.84, -0.66], [0.6, -1.0]], 0.16],
-    ],
-    -0.05
-  ),
+  // combed back: the shade's locks run from the far temple back over the crown,
+  // and from each notch of the hairline back along the lock that tucks under there
+  shade: [
+    ...farShade(
+      [[0.3, -1.85], [0.95, -1.5], [1.36, -0.9], [1.5, -0.2], [1.45, 0.5]],
+      1.0,
+      [
+        [[[0.98, -0.62], [0.76, -1.1], [0.36, -1.42]], 0.22],
+        [[[0.92, -0.2], [0.84, -0.66], [0.6, -1.0]], 0.16],
+      ],
+      -0.05
+    ),
+    lockShape(broad([KING_NOTCH[1] as P, [0.1, -1.22], [-0.24, -1.38], [-0.64, -1.4]], 0.13, -0.04)),
+    lockShape(broad([KING_NOTCH[0] as P, [-0.56, -1.08], [-0.9, -1.06], [-1.16, -0.84]], 0.12, -0.04)),
+  ],
   strands: [],
   loose: [],
 };

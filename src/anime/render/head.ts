@@ -1444,7 +1444,7 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key:
   }
   // no ring of light under a cap or helmet, where the crown it rings is covered and only flecks show
   if (!look.extras.some((x) => HATS.has(x))) {
-    drawHalo(ctx, look);
+    drawHalo(ctx, look, sheet.ringLift ?? 0);
   }
   // a line from each lock's tip back up into the mass, fading before the root
   for (const c of all) {
