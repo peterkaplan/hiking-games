@@ -609,15 +609,21 @@ void main() {
   // (right under the lens a lamp's reflection is out of the frame; what is left there are stray glints: fewer)
   float streakOn = ground ? wet * (0.16 + 1.4 * water) * mix(0.35, 1.0, smoothstep(1.5, 4.5, length(cameraPos - vW))) : 0.0;
   float sh = mix(0.045, 0.022, water);
+  float rsAz = atan(rs.x, rs.z);
+  float rsEl = asin(clamp(rs.y, -1.0, 1.0));
   float sv = mix(0.22, 0.5, water);
   for (int i = 0; i < ${MAX_POINTS}; i++) {
     if (i >= uNumPoints) {
       break;
     }
     vec3 lv = uPoints[i].xyz - vW;
+    float r = uPoints[i].w;
+    // out of its reach a lamp only shows in wet ground or a polish: elsewhere, nothing to do
+    if (!(dot(lv, lv) < r * r || streakOn > 0.0 || shine > 0.0)) {
+      continue;
+    }
     float d = length(lv);
     vec3 l = lv / max(d, 1e-3);
-    float r = uPoints[i].w;
     vec4 sd = uPointDir[i];
     float cone = sd.w < -1.5 ? 1.0 : smoothstep(sd.w, sd.w + 0.12, dot(-l, sd.xyz));
     // a pool: strong close under the lamp, a long soft tail out to its reach
@@ -630,10 +636,11 @@ void main() {
       col += lampAlb * uPointCol[i] * a * wrap * mix(0.7, 1.0, ao);
     }
     float reach = cone / (1.0 + d * d / (r * r * 1.5));
-    if (streakOn > 0.0) {
-      float az = atan(l.x, l.z) - atan(rs.x, rs.z);
+    // (a lamp far off the line of the reflection lays nothing on it: skip the trigonometry)
+    if (streakOn > 0.0 && dot(l, rs) > 0.6) {
+      float az = atan(l.x, l.z) - rsAz;
       az = mod(az + 3.14159, 6.28318) - 3.14159;
-      float el = asin(clamp(l.y, -1.0, 1.0)) - asin(clamp(rs.y, -1.0, 1.0));
+      float el = asin(clamp(l.y, -1.0, 1.0)) - rsEl;
       float s = exp(-(az * az) / (sh * sh) - (el * el) / (sv * sv));
       // painted, not photographed: each glint a dab with an edge, a little soft light round them
       s = smoothstep(0.12, 0.5, s) * 0.85 + s * 0.15;
