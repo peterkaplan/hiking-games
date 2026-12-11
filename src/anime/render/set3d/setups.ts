@@ -19,7 +19,8 @@ import { HALL } from "./throne";
  *
  * The set is no longer smeared whole (`setBlur` 0): it is defocused by each
  * pixel's distance from the figure in focus (DEFOCUS: blur in frame pixels of
- * what is very far behind; a medium shot's hall ends up 2–3 px soft).
+ * what is very far behind; a medium shot's hall ends up 2–3 px soft, softer
+ * only in the over-the-shoulder, whose lens is longer).
  */
 
 const KAITO: [number, number, number] = [1.8, 0, 13.0];
@@ -125,10 +126,10 @@ export const SETUPS: Setup[] = [
 
 /** How soft the far hall is in each set-up: frame pixels of blur at a great distance behind the focus. */
 export const DEFOCUS: Record<string, number> = {
-  "eye-ms-kaito": 4,
-  "low-king": 2.5,
-  "high-kaito": 2,
-  "ots-two-shot": 5,
+  "eye-ms-kaito": 2.6,
+  "low-king": 2,
+  "high-kaito": 1.6,
+  "ots-two-shot": 3.2,
   "wide-hall": 0,
 };
 

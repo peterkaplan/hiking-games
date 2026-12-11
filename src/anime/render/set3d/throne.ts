@@ -1154,7 +1154,8 @@ export const throneRoom = (): Scene => {
   const scene = new Scene();
 
   // THE FLOOR: polished flags laid on the diagonal down the nave, a rose marble border, straight flags in the aisles, inlays between the pillars
-  const nave: Paint = { kind: "floor", albedo: "#e6dccb", albedo2: "#cbb9a4", reflect: 0.3 };
+  // cream and a cool blue-grey marble: the floor's checker is the cool the warm walls and carpet play against
+  const nave: Paint = { kind: "floor", albedo: "#ebe2d2", albedo2: "#b3b9c6", reflect: 0.3 };
   const aisle: Paint = { kind: "stone", albedo: "#e8dfd0", albedo2: "#d6c8b6", scale: [2.4, 2.4], reflect: 0.25 };
   const rose: Paint = { kind: "marble", albedo: SLATE, albedo2: "#aab2c4", scale: [1.2, 1.2], reflect: 0.3, gloss: 40, spec: 0.2 };
   const flat = (w: number, d: number, x: number, z: number, p: Paint) => put(scene, at(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), x, 0, z), p, LAYER.mirror);

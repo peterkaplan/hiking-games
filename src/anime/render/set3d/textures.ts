@@ -452,11 +452,12 @@ export const carpet = (o: CarpetOpts) => {
   ctx.fillStyle = css(field);
   ctx.fillRect(0, 0, W, H);
   wash(ctx, W, H, field, r, 30, W * 0.25, 0.04);
-  // damask: medallions in a darker red, a fine lighter rim, in a half-drop repeat
-  const step = W * 0.34;
+  // damask: medallions in a darker red, a fine lighter rim, in a half-drop repeat (a hand's width apart,
+  // as a woven runner's pattern is: fine enough to read as weave, not as stamps)
+  const step = W * 0.2;
   for (let row = -1; row < H / step + 1; row += 1) {
-    for (let col = 0; col < 3; col += 1) {
-      const cx = W * 0.5 + (col - 1) * step + (row % 2 === 0 ? 0 : step * 0.5);
+    for (let col = 0; col < 5; col += 1) {
+      const cx = W * 0.5 + (col - 2) * step + (row % 2 === 0 ? 0 : step * 0.5);
       const cy = row * step + step * 0.5;
       if (cx < W * 0.16 || cx > W * 0.84) {
         continue;
@@ -527,7 +528,13 @@ export const carpet = (o: CarpetOpts) => {
 
 export type GoldOpts = { base: string; size?: number; seed?: number; scroll?: boolean };
 
-/** Gilding: a warm wash, scrolls pressed into it in a darker gold, burnished highlights along them. */
+/**
+ * Gilding as a background painter lays it: a warm gold wash, long burnish
+ * streaks (lighter and darker gold, as a polished, slightly uneven leaf
+ * catches the room), and carving suggested by soft flowing relief (acanthus
+ * runs, beading) in a shade of the gold only a little darker, never stamped
+ * glyphs. Tiles both ways.
+ */
 export const gold = (o: GoldOpts) => {
   const S = o.size ?? 512;
   const [c, ctx] = canvasOf(S, S);
@@ -535,33 +542,57 @@ export const gold = (o: GoldOpts) => {
   const base = rgbOf(o.base);
   ctx.fillStyle = css(base);
   ctx.fillRect(0, 0, S, S);
-  wash(ctx, S, S, base, r, 24, S * 0.2, 0.08);
+  wash(ctx, S, S, base, r, 18, S * 0.25, 0.06);
+  // burnish: long soft streaks along the piece, warm light and a deeper ochre
+  dryBrush(ctx, S, S, tone(base, 1.12), r, 26, S * 0.7, S * 0.03, 0.05, 0.04, 0.16);
+  dryBrush(ctx, S, S, shadeOf(base, 0.86), r, 18, S * 0.6, S * 0.035, 0.05, 0.04, 0.12);
   if (o.scroll !== false) {
-    // C-scrolls and leaves in a repeat
-    const n = 3;
-    const cell = S / n;
-    for (let i = 0; i < n; i += 1) {
-      for (let j = 0; j < n; j += 1) {
-        const cx = (i + 0.5) * cell;
-        const cy = (j + 0.5) * cell;
-        const flip = (i + j) % 2 === 0 ? 1 : -1;
-        ctx.lineCap = "round";
-        for (const [col, w, off] of [
-          [shadeOf(base, 0.6), cell * 0.07, 0],
-          [tone(base, 1.25), cell * 0.025, -cell * 0.025],
-        ] as [Rgb, number, number][]) {
-          ctx.strokeStyle = css(col, 0.75);
-          ctx.lineWidth = w;
+    // carved relief: two running acanthus scrolls, each a soft shade under a lit edge, low in contrast
+    const deep = shadeOf(base, 0.8);
+    const lit = tone(base, 1.14);
+    ctx.lineCap = "round";
+    for (const row of [0.25, 0.75]) {
+      const y0 = row * S;
+      for (const [col, w, dy, a] of [
+        [deep, S * 0.022, S * 0.006, 0.4],
+        [lit, S * 0.008, -S * 0.004, 0.45],
+      ] as [Rgb, number, number, number][]) {
+        ctx.strokeStyle = css(col, a);
+        ctx.lineWidth = w;
+        for (const dx of [-S, 0, S]) {
           ctx.beginPath();
-          ctx.arc(cx + off, cy + off, cell * 0.26, Math.PI * 0.2 * flip, Math.PI * (1.6 * flip), flip < 0);
+          for (let x = 0; x <= S; x += 4) {
+            const y = y0 + dy + Math.sin((x / S) * Math.PI * 4) * S * 0.07;
+            if (x === 0) {
+              ctx.moveTo(x + dx, y);
+            } else {
+              ctx.lineTo(x + dx, y);
+            }
+          }
           ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(cx + cell * 0.18 * flip + off, cy - cell * 0.12 + off, cell * 0.1, 0, Math.PI * 1.5);
-          ctx.stroke();
+          // a leaf curling off each wave, alternately up and down
+          for (let k = 0; k < 4; k += 1) {
+            const x = (k + 0.25) * (S / 4) + dx;
+            const up = k % 2 === 0 ? -1 : 1;
+            ctx.beginPath();
+            ctx.moveTo(x, y0 + dy + up * S * 0.07);
+            ctx.quadraticCurveTo(x + S * 0.06, y0 + dy + up * S * 0.16, x + S * 0.1, y0 + dy + up * S * 0.1);
+            ctx.stroke();
+          }
         }
-        ctx.fillStyle = css(shadeOf(base, 0.65), 0.6);
+      }
+    }
+    // beading between the runs: a row of small lit beads with a soft shade under each
+    for (const row of [0, 0.5]) {
+      for (let x = 0; x < S; x += S / 24) {
+        const y = row * S + S * 0.01;
+        ctx.fillStyle = css(deep, 0.3);
         ctx.beginPath();
-        ctx.ellipse(cx, cy, cell * 0.05, cell * 0.12, flip * 0.6, 0, Math.PI * 2);
+        ctx.ellipse(x + 1.5, y + 1.5, S * 0.011, S * 0.009, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = css(lit, 0.4);
+        ctx.beginPath();
+        ctx.ellipse(x, y, S * 0.009, S * 0.007, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
