@@ -468,11 +468,11 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     }
     return head[1] - (UNDER_HEAD[shot.framing] ?? 0.15) - (step ? STEP_DROP : 0);
   };
-  // a figure alone that holds an arm out into the open frame keeps its hand in it: the head stands over toward its
-  // back edge, and past that the lens stands back
+  // a figure alone in a medium shot that holds an arm out into the open frame keeps its hand in it: the head stands
+  // over toward its back edge, and past that the lens stands back (a close-up keeps its size, the hand out of frame)
   let aimX = pivot.x;
   let standBack = 1;
-  const reach = cast.length === 1 && !past && !arch && facing !== 0 && shot.framing !== "WS" ? reachOf(pivot) * pivot.u : 0;
+  const reach = cast.length === 1 && !past && !arch && facing !== 0 && shot.framing === "MS" ? reachOf(pivot) * pivot.u : 0;
   if (reach > 0) {
     const side = Math.sign(pivot.turn);
     const over = side > 0 ? pivot.x + reach - (W - REACH_EDGE) : REACH_EDGE - (pivot.x - reach);
