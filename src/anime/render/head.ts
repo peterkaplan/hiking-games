@@ -1858,10 +1858,9 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
   // an old man's brows are heavy; anyone's are as thick as their face says
   const heavy = (look.face?.brow ?? 1) * (look.male && look.extras.includes("aged") ? 1.8 : 1);
   const browStroke = (pts: P[], w0: number[]) => {
+    // no pale halo round it: over the fringe, its shadow or the gloom band a
+    // halo reads as a cream scratch, and the brow reads on its own
     const w = w0.map((v) => v * heavy);
-    if (alpha >= 1) {
-      brush(ctx, pts, { w: w.map((v) => v + 0.024), color: look.skin, alpha: 0.9 });
-    }
     brush(ctx, pts, { w, color: browInk(look), alpha });
   };
   if (traced) {
@@ -2044,40 +2043,175 @@ const drawStubble = (ctx: Ctx2D, look: Look, f: FaceDef) => {
   ctx.globalAlpha = 1;
 };
 
-/** A full beard from the sideburns round the chin, the cheeks above it bare: the hair's colour, its shade on the lower third, the mouth left clear. */
-const BEARD: P[] = [
-  [-0.95, 0.15],
-  [-0.92, 0.55],
-  [-0.7, 0.95],
-  [-0.48, 1.16],
-  [-0.4, 1.06],
-  [-0.22, 1.3],
-  [-0.1, 1.2],
-  [0.12, 1.42],
-  [0.3, 1.2],
-  [0.44, 1.26],
-  [0.56, 1.02],
-  [0.74, 0.96],
-  [0.92, 0.55],
-  [0.98, 0.15],
-  // back up the far sideburn, under the cheek to the moustache, and up the near cheek
-  [0.86, 0.2],
-  [0.8, 0.5],
-  [0.56, 0.66],
-  [0.3, 0.62],
-  [0.14, 0.6],
-  [-0.1, 0.62],
-  [-0.42, 0.66],
-  [-0.72, 0.5],
-  [-0.84, 0.2],
+/** Samples of a quadratic curve from a (left out) to b. */
+const quad = (a: P, c: P, b: P, n = 6): P[] =>
+  Array.from({ length: n }, (_, i): P => {
+    const t = (i + 1) / n;
+    const u = 1 - t;
+    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+  });
+
+type Along = { p: P; n: P };
+
+/** A run of points measured along its length: the point a fraction s of the way, and the normal there (to the right of travel on screen). */
+const measure = (pts: P[]) => {
+  const acc: number[] = [0];
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1] ?? [0, 0];
+    const b = pts[i] ?? [0, 0];
+    acc.push((acc[i - 1] ?? 0) + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const total = acc.at(-1) || 1;
+  const at = (s: number): Along => {
+    const d = Math.min(1, Math.max(0, s)) * total;
+    let i = 1;
+    while (i < pts.length - 1 && (acc[i] ?? 0) < d) {
+      i += 1;
+    }
+    const a = pts[i - 1] ?? [0, 0];
+    const b = pts[i] ?? [0, 0];
+    const seg = (acc[i] ?? 0) - (acc[i - 1] ?? 0) || 1;
+    const k = (d - (acc[i - 1] ?? 0)) / seg;
+    const tx = (b[0] - a[0]) / seg;
+    const ty = (b[1] - a[1]) / seg;
+    return { p: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], n: [-ty, tx] };
+  };
+  /** the points between two fractions, ends included */
+  const run = (s0: number, s1: number, step = 0.02): P[] => {
+    const out: P[] = [];
+    const n = Math.max(1, Math.ceil(Math.abs(s1 - s0) / step));
+    for (let i = 0; i <= n; i += 1) {
+      out.push(at(s0 + ((s1 - s0) * i) / n).p);
+    }
+    return out;
+  };
+  return { at, run };
+};
+
+/** A tuft of hair breaking out of an edge: from s to e along it, the tip `depth` out and pulled `hook` of the span along the flow. */
+type Tuft = { s: number; e: number; depth: number; hook: number };
+
+const off = (a: Along, d: number): P => [a.p[0] + a.n[0] * d, a.p[1] + a.n[1] * d];
+
+/**
+ * An edge broken into tufts: between each tuft's ends the line swings out
+ * on a full curve to a pointed tip and sweeps back in, so the edge reads as
+ * clumps of hair and not as a cut. `inset` moves the whole edge in along its
+ * normal by that much at each fraction (for a shade line that follows it).
+ */
+const tufted = (guide: P[], tufts: Tuft[], from = 0, to = 1, inset: (s: number) => number = () => 0, scale = 1): { pts: P[]; tips: P[] } => {
+  const g = measure(guide);
+  const at = (s: number): Along => {
+    const a = g.at(s);
+    return { p: off(a, -inset(s)), n: a.n };
+  };
+  const pts: P[] = [];
+  const tips: P[] = [];
+  let s0 = from;
+  for (const tf of tufts) {
+    if (tf.e <= from || tf.s >= to) {
+      continue;
+    }
+    for (let s = s0; s < tf.s; s += 0.02) {
+      pts.push(at(s).p);
+    }
+    const m = tf.s + (tf.e - tf.s) * (0.5 + tf.hook);
+    const depth = tf.depth * scale;
+    const a = at(tf.s).p;
+    const tip = off(at(m), depth);
+    pts.push(a, ...quad(a, off(at((tf.s + m) / 2), depth * 0.78), tip), ...quad(tip, off(at((m + tf.e) / 2), depth * 0.18), at(tf.e).p));
+    tips.push(tip);
+    s0 = tf.e;
+  }
+  for (let s = s0; s < to; s += 0.02) {
+    pts.push(at(s).p);
+  }
+  pts.push(at(to).p);
+  return { pts, tips };
+};
+
+/** The beard's outer edge, from the near sideburn round the chin to the far one. */
+const BEARD_OUT: P[] = spline(
+  [[-0.95, 0.1], [-0.95, 0.5], [-0.85, 0.88], [-0.6, 1.18], [-0.26, 1.38], [0.12, 1.47], [0.44, 1.33], [0.7, 1.04], [0.89, 0.62], [0.97, 0.12]],
+  false,
+  10
+);
+
+/** Its tufts: smaller at the jaw corners, the longest at the chin, all flowing to the point of the chin. */
+const BEARD_TUFTS: Tuft[] = [
+  { s: 0.26, e: 0.35, depth: 0.07, hook: 0.22 },
+  { s: 0.35, e: 0.45, depth: 0.1, hook: 0.22 },
+  { s: 0.45, e: 0.54, depth: 0.13, hook: 0.16 },
+  { s: 0.54, e: 0.62, depth: 0.14, hook: -0.12 },
+  { s: 0.62, e: 0.71, depth: 0.1, hook: -0.22 },
+  { s: 0.71, e: 0.8, depth: 0.07, hook: -0.24 },
+  { s: 0.84, e: 0.93, depth: 0.05, hook: -0.25 },
 ];
 
+/** The cheek edges, sideburn to the corner of the moustache, bowed out over the cheek, with a tuft or two pointing up into it. */
+const NEAR_CHEEK: P[] = spline([[-0.4, 0.7], [-0.6, 0.62], [-0.78, 0.44], [-0.87, 0.14]], false, 10);
+const NEAR_CHEEK_TUFTS: Tuft[] = [
+  { s: 0.2, e: 0.42, depth: 0.05, hook: -0.2 },
+  { s: 0.52, e: 0.74, depth: 0.045, hook: -0.2 },
+];
+const FAR_CHEEK: P[] = spline([[0.87, 0.14], [0.86, 0.32], [0.78, 0.52], [0.6, 0.67]], false, 10);
+const FAR_CHEEK_TUFTS: Tuft[] = [{ s: 0.3, e: 0.6, depth: 0.04, hook: 0.2 }];
+/** Under the moustache, where the beard meets it. */
+const UNDER_MOUSTACHE: P[] = [[0.42, 0.67], [0.14, 0.63], [-0.12, 0.66]];
+
+/** Bow a run of points out along its normal by up to `by` in the middle. */
+const bowed = (pts: P[], by: number): P[] => {
+  const g = measure(pts);
+  return pts.map((_, i) => off(g.at(i / Math.max(1, pts.length - 1)), by * Math.sin((Math.PI * i) / Math.max(1, pts.length - 1))));
+};
+
+type BeardGeo = { outline: P[]; outer: P[]; tips: P[]; cheekTips: P[] };
+
+let beardGeo: BeardGeo | undefined;
+
+const beardOf = (): BeardGeo => {
+  if (beardGeo) {
+    return beardGeo;
+  }
+  const outer = tufted(BEARD_OUT, BEARD_TUFTS);
+  const far = tufted(bowed(FAR_CHEEK, 0.05), FAR_CHEEK_TUFTS);
+  const near = tufted(bowed(NEAR_CHEEK, 0.05), NEAR_CHEEK_TUFTS);
+  beardGeo = {
+    outline: [...outer.pts, [0.93, 0.13], ...far.pts, ...UNDER_MOUSTACHE, ...near.pts, [-0.92, 0.1]],
+    outer: outer.pts,
+    tips: outer.tips,
+    cheekTips: [...near.tips, ...far.tips],
+  };
+  return beardGeo;
+};
+
+/** The moustache: two curved locks from under the nose, tapering to drooping points. */
+const MOUSTACHE: Lock[] = [
+  { p: [[0.16, 0.57], [0.32, 0.585], [0.48, 0.64], [0.6, 0.77]], w: 0.125, root: 0.75, belly: 0.25 },
+  { p: [[0.12, 0.57], [-0.04, 0.595], [-0.23, 0.67], [-0.37, 0.83]], w: 0.15, root: 0.75, belly: 0.25 },
+];
+
+const moustacheGeo = MOUSTACHE.map((lock) => {
+  const g = lockGeo(lock, 0);
+  const meanY = (pts: P[]) => pts.reduce((a, q) => a + q[1], 0) / pts.length;
+  const low = meanY(g.left) > meanY(g.right) ? g.left : g.right;
+  return { g, low, outline: [...g.left, ...g.right.slice().reverse()] };
+});
+
+/**
+ * A full beard from the sideburns round the chin, the cheeks above it bare:
+ * its edge broken into tufts that flow to the point of the chin, the hair's
+ * colour with its shade in a band that follows the tufts and under the
+ * moustache, a few lock lines running out into the tufts, the mouth left
+ * clear.
+ */
 const drawBeard = (ctx: Ctx2D, look: Look, f: FaceDef) => {
   const [mx, my] = f.mouth;
   const line = hairInk(look);
+  const beard = beardOf();
   ctx.save();
   ctx.beginPath();
-  trace(ctx, BEARD);
+  trace(ctx, beard.outline);
   ctx.closePath();
   // the mouth stays clear: under its line, a crescent of lower lip (an oval
   // round the line read as a mouth hanging open)
@@ -2099,48 +2233,86 @@ const drawBeard = (ctx: Ctx2D, look: Look, f: FaceDef) => {
   ctx.fillRect(mx - 0.2, my - 0.05, 0.4, 0.075);
   ctx.restore();
   ctx.beginPath();
-  trace(ctx, BEARD);
+  trace(ctx, beard.outline);
   ctx.closePath();
   lip(ctx);
   ctx.clip("evenodd");
-  const top = 0.15;
-  const bottom = 1.42;
-  flat(ctx, [[-1.2, bottom - (bottom - top) / 3 + 0.04], [-0.5, bottom - (bottom - top) / 3 - 0.04], [0.1, bottom - (bottom - top) / 3 + 0.05], [0.6, bottom - (bottom - top) / 3 - 0.03], [1.2, bottom - (bottom - top) / 3 + 0.02], [1.2, 2], [-1.2, 2]], look.hairShade);
-  // a line from each point of the beard back up into it
-  for (const [x, y] of [[-0.48, 1.16], [-0.22, 1.3], [0.12, 1.42], [0.44, 1.26]] as const) {
-    brush(ctx, [[x, y], [x + (mx - x) * 0.25, y - 0.22]], { w: [0.016, 0.012, 0], color: line });
+  // the shade: a band inside the tufts, thickest at the chin and carried up
+  // the far side turned from the light, its top edge tufted like the edge
+  const inset = (s: number) => {
+    if (s < 0.5) {
+      return 0.2 * Math.sin((Math.PI * 0.5 * (s - 0.2)) / 0.3) ** 0.7;
+    }
+    return 0.2 - 0.06 * ((s - 0.5) / 0.5);
+  };
+  const band = tufted(BEARD_OUT, BEARD_TUFTS, 0.2, 1, inset, 0.85).pts;
+  const beyond = measure(BEARD_OUT);
+  const rim: P[] = [];
+  for (let s = 1; s >= 0.2; s -= 0.04) {
+    rim.push(off(beyond.at(s), 0.4));
+  }
+  flat(ctx, [...band, ...rim], look.hairShade);
+  // under the moustache, its shadow
+  for (const m of moustacheGeo) {
+    flat(ctx, m.outline.map(([x, y]): P => [x - 0.01, y + 0.06]), look.hairShade);
+  }
+  // lock lines, each from inside the beard out into a tuft
+  const g = measure(BEARD_OUT);
+  for (const [i, tf] of BEARD_TUFTS.entries()) {
+    const m = tf.s + (tf.e - tf.s) * (0.5 + tf.hook);
+    const tip = beard.tips[i];
+    if (!tip) {
+      continue;
+    }
+    const base = g.at(m - tf.hook * 0.12);
+    const from = off(base, -0.3 - (i % 2) * 0.06);
+    const mid = off(g.at(m), -0.08);
+    const to: P = [tip[0] + (mid[0] - tip[0]) * 0.35, tip[1] + (mid[1] - tip[1]) * 0.35];
+    brush(ctx, spline([from, mid, to], false, 8), { w: [0, 0.012, 0.014, 0.006], color: line });
+  }
+  // and one up into each cheek tuft
+  for (const tip of beard.cheekTips) {
+    brush(ctx, [[tip[0] + (mx - tip[0]) * 0.32, tip[1] + 0.14], [tip[0] + (mx - tip[0]) * 0.1, tip[1] + 0.05]], { w: [0, 0.011, 0.004], color: line });
   }
   ctx.restore();
   ctx.save();
   ctx.strokeStyle = line;
-  ctx.lineWidth = 0.026;
+  ctx.lineWidth = 0.02;
   ctx.lineJoin = "round";
   ctx.beginPath();
-  trace(ctx, BEARD);
+  trace(ctx, beard.outline);
   ctx.closePath();
   ctx.stroke();
   ctx.restore();
 };
 
-/** A moustache: two tapered wedges from under the nose, drooping at the ends. */
+/** A moustache: two curved tapered locks from under the nose, drooping at the ends, each with its shade underneath and a lock line. */
 const drawMoustache = (ctx: Ctx2D, look: Look) => {
-  const root: P = [0.14, 0.55];
   const line = hairInk(look);
-  for (const tip of [[-0.28, 0.72], [0.56, 0.64]] as P[]) {
-    const midTop: P = [(root[0] + tip[0]) / 2, (root[1] + tip[1]) / 2 - 0.05];
-    const midLow: P = [(root[0] + tip[0]) / 2, (root[1] + tip[1]) / 2 + 0.04];
-    const wedge = [...spline([[root[0], root[1] - 0.04], midTop, tip], false, 8), ...spline([tip, midLow, [root[0], root[1] + 0.06]], false, 8)];
-    flat(ctx, wedge, look.hair);
+  for (const m of moustacheGeo) {
+    flat(ctx, m.outline, look.hair);
     ctx.save();
-    pathOf(ctx, wedge);
+    pathOf(ctx, m.outline);
     ctx.clip();
-    flat(ctx, spline([[root[0], root[1] + 0.02], midLow, tip, [tip[0], tip[1] + 0.2], [root[0], root[1] + 0.2]], true, 6), look.hairShade);
+    // the underside, turned from the light
+    const n = m.g.mid.length;
+    const shade: P[] = [];
+    for (let i = 0; i < n; i += 1) {
+      shade.push(mix(m.g.mid[i] ?? [0, 0], m.low[i] ?? [0, 0], 0.15));
+    }
+    flat(ctx, [...shade, ...m.low.slice().reverse()], look.hairShade);
+    const strand: P[] = [];
+    for (let i = Math.floor(n * 0.18); i < Math.floor(n * 0.85); i += 1) {
+      const other = m.low === m.g.left ? m.g.right[i] : m.g.left[i];
+      strand.push(mix(m.g.mid[i] ?? [0, 0], other ?? [0, 0], 0.3));
+    }
+    brush(ctx, strand, { w: [0, 0.011, 0.01, 0], color: line });
     ctx.restore();
     ctx.save();
     ctx.strokeStyle = line;
-    ctx.lineWidth = 0.02;
+    ctx.lineWidth = 0.018;
     ctx.lineJoin = "round";
-    pathOf(ctx, wedge);
+    pathOf(ctx, m.outline);
     ctx.stroke();
     ctx.restore();
   }
