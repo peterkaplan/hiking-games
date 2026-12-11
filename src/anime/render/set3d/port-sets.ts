@@ -111,7 +111,7 @@ const NIGHT_STREET: SetRig["materials"] = {
   pavement: { pattern: "tiles", albedo: "#8e8e8c", albedo2: "#5c5c5e", wet: 0.6, scale: 1.3 },
   road: { pattern: "asphalt", albedo: "#3c3e46", wet: 0.9 },
   kerb: { pattern: "concrete", albedo: "#a2a29e", albedo2: "#70706e", wet: 0.5 },
-  marking: { pattern: "marking", albedo: "#e6e4dc", albedo2: "#8a8a88", wet: 0.3 },
+  marking: { pattern: "marking", albedo: "#d2d4d4", albedo2: "#6e7076", wet: 0.6 },
   bldg: { pattern: "plaster", albedo: "#8a8476", albedo2: "#5c6678", wet: 0.15 },
   "bldg.parapet": { pattern: "concrete", albedo: "#76726c", albedo2: "#4e4c4a" },
   "bldg.window": {
@@ -187,14 +187,15 @@ const CROSSING: SetRig = {
 const TRUCK: SetRig = {
   materials: {
     ...NIGHT_STREET,
-    "marking.centre": { pattern: "marking", albedo: "#e8c45a", albedo2: "#7a6c4a", wet: 0.3 },
+    "marking.centre": { pattern: "marking", albedo: "#b09a58", albedo2: "#5e5646", wet: 0.6 },
     "truck.box": { pattern: "metal", albedo: "#c4c8d0", gloss: 0.3 },
     "truck.marker": { pattern: "glow", albedo: "#ffb648", glow: 1.5, noShadow: true },
     "truck.under": { pattern: "plain", albedo: "#15171c" },
     "truck.tyre": { pattern: "plain", albedo: "#1c1c20" },
     "truck.cab": { pattern: "plain", albedo: "#e8e4da", gloss: 0.35, line: { as: "strip", w: 0.03 } },
     "truck.visor": { pattern: "plain", albedo: "#1a1c24", gloss: 0.5 },
-    "truck.glass": { pattern: "plain", albedo: "#1c2640", gloss: 0.9, wet: 0.35 },
+    // the windscreen full of the city's sky, wet with the rain
+    "truck.glass": { pattern: "plain", albedo: "#4a5a82", gloss: 0.9, wet: 0.6 },
     "truck.streak": SKIP,
     "truck.wiper": { pattern: "plain", albedo: "#15161a", line: { as: "rod", r: 0.012 } },
     "truck.badge": { pattern: "metal", albedo: "#c9d3de", gloss: 0.8 },

@@ -426,7 +426,7 @@ void main() {
     alb *= 0.94 + 0.08 * vnoise(vec2(p.x * 9.0, p.y * 3.0));
   } else if (uPattern == ${PATTERN.asphalt}) {
     alb *= 0.86 + 0.16 * fbm(p * 1.3) + 0.1 * (hash12(floor(p * 90.0)) - 0.5);
-    water = smoothstep(0.58, 0.64, fbm(vW.xz * 0.22 + 1.7)) * 0.9;
+    water = smoothstep(0.61, 0.67, fbm(vW.xz * 0.22 + 1.7)) * 0.8;
   } else if (uPattern == ${PATTERN.concrete}) {
     vec3 b = blocks(p, vec2(1.6, 1.6));
     alb *= 0.92 + 0.1 * b.x + 0.08 * (fbm(p * 2.0) - 0.5);
@@ -489,9 +489,13 @@ void main() {
   } else if (uPattern == ${PATTERN.water}) {
     water = 1.0;
   } else if (uPattern == ${PATTERN.marking}) {
-    // road paint, worn through to the road here and there
-    float wear = smoothstep(0.6, 0.8, fbm(p * 2.5));
-    alb = mix(alb, uAlbedo2, wear * 0.3);
+    // road paint, worn through to the road here and there: the stones of the asphalt show through it,
+    // and the tyres have worn it in bands along the road
+    float wear = smoothstep(0.55, 0.8, fbm(p * 2.5));
+    float grit = vnoise(p * 38.0);
+    float band = smoothstep(0.45, 0.75, vnoise(vec2(vW.x * 0.9, 0.5)));
+    alb = mix(alb, uAlbedo2, clamp(wear * 0.4 + band * 0.18 + smoothstep(0.7, 0.85, grit) * 0.22, 0.0, 1.0));
+    alb *= 0.96 + 0.05 * grit;
   } else if (uPattern == ${PATTERN.stripes}) {
     float s = step(0.5, fract(p.x / 0.3));
     alb = mix(uAlbedo, uAlbedo2, s * 0.6);
