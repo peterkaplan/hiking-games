@@ -27,13 +27,18 @@ export type Stage = {
   side: Vec3;
   /**
    * named places: `throne` (whoever wears the crown stands before it), `doorway` (a figure seen through the doors
-   * stands just inside them, behind the leaves)
+   * stands just inside them, close behind the leaves)
    */
   spots: Partial<Record<"throne" | "doorway", Vec3>>;
   /** a camera stands inside this, x and z (a room's walls), when the set has walls near the action */
   room: { min: [number, number]; max: [number, number] } | null;
   /** a doorway someone is seen through: the middle of its face on the floor, and how tall its opening is (m) */
   arch: { face: Vec3; height: number } | null;
+  /**
+   * the doors' two leaves: hung at x = +-half on the line z, each `half` wide, swung into the far side (a leaf open
+   * `open` of the way stands acos(1 - 0.8 open) round from shut: set3d/rooms.ts)
+   */
+  leaves: { half: number; z: number } | null;
   /** what a foot meets at (x, z): the set's floorAt, and what it misses (the throne room's upper treads) */
   floor: (x: number, z: number) => number;
   /**
@@ -163,7 +168,10 @@ const OWN: Record<string, (handle: SetHandle) => Partial<Stage>> = {
   }),
   doors: () => ({
     centre: [0, 0, 7.6],
-    spots: { doorway: [0, 0, 12.9] },
+    // (the leaves hang at z 11.5 and swing into the hall: whoever shuts them from inside stands just behind where
+    // their edges pass, close enough to reach them as they swing to)
+    spots: { doorway: [0, 0, 12.4] },
+    leaves: { half: 1.6, z: 11.5 },
     // (set3d/rooms.ts DOORWAY: its face at z 11, 3.2 m wide, the arch springing at 3 m)
     arch: { face: [0, 0, 11], height: 4.6 },
   }),
@@ -193,6 +201,7 @@ export const stageOf = (id: string): Stage => {
     spots: {},
     room: null,
     arch: null,
+    leaves: null,
     floor: (x, z) => floorAt(handle, x, z),
     wide: null,
     ...own,

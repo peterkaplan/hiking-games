@@ -700,19 +700,19 @@ const PUSH_ARM = { out: 0.124, down: 0.185, len: 0.375, wide: 1.2 };
  * A man in the gap of doors being shut (`shut@t`): how far his arms are thrown out to keep his hands on the leaves
  * as they swing in, and the height of his hands. Null while the leaves are still out of his reach, or have met.
  */
-const pushReach = (place: Placement, gap: number) => {
+const pushReach = (place: Placement, gap: number, feet = place.y + place.u * 15.3) => {
   const h = place.u * 17.4;
   const k = (gap - PUSH_ARM.out * h) / (PUSH_ARM.len * h);
   if (gap < 2 || k > Math.sin(PUSH_ARM.wide)) {
     return null;
   }
   const a = Math.asin(clamp(k));
-  const top = place.y + place.u * 15.3 - h;
+  const top = feet - h;
   return { spread: a / PUSH_ARM.wide, y: top + (PUSH_ARM.down + Math.cos(a) * PUSH_ARM.len) * h };
 };
 
-const drawPush = (ctx: Ctx2D, place: Placement, gap: number) => {
-  const reach = pushReach(place, gap);
+const drawPush = (ctx: Ctx2D, place: Placement, gap: number, centre = W / 2, feet = place.y + place.u * 15.3) => {
+  const reach = pushReach(place, gap, feet);
   if (!reach) {
     return;
   }
@@ -720,7 +720,7 @@ const drawPush = (ctx: Ctx2D, place: Placement, gap: number) => {
   ctx.save();
   ctx.fillStyle = "#0a0614";
   for (const side of [-1, 1]) {
-    const edge = W / 2 + side * gap;
+    const edge = centre + side * gap;
     const y0 = reach.y - u * 0.9;
     // the heel of the palm in the gap, against the leaf's back
     ctx.beginPath();
@@ -740,6 +740,30 @@ const drawPush = (ctx: Ctx2D, place: Placement, gap: number) => {
     ctx.fill();
   }
   ctx.restore();
+};
+
+/**
+ * In a 3D set, the doors being shut on someone standing behind them: where the leaves' meeting edges are seen at the
+ * height of his hands, as the set draws them that instant (its leaves move in twentieths of their swing), and where
+ * his feet are.
+ */
+const leafGap3d = (shot: Shot, f: FigureIn3d, w: World3d, localT: number) => {
+  const leaves = w.world.stage.leaves;
+  if (!leaves) {
+    return null;
+  }
+  const open = Math.round(doorOpenAt(shot, localT) * 20) / 20;
+  const angle = Math.acos(1 - 0.8 * open);
+  const along = leaves.half - 0.01;
+  const y = f.stood.feet[1] + 1.25;
+  const edgeOf = (side: number) =>
+    project(w.world.cam, [side * (leaves.half - along * Math.cos(angle)), y, leaves.z + along * Math.sin(angle)]);
+  const a = edgeOf(-1);
+  const b = edgeOf(1);
+  if (!(a && b)) {
+    return null;
+  }
+  return { centre: (a.x + b.x) / 2, gap: Math.abs(b.x - a.x) / 2, feet: f.floor.y };
 };
 
 /** Ink streaks behind a body that is moving fast: where it has just been. */
@@ -1330,6 +1354,8 @@ const lightByBlade = (dest: Ctx2D, h: BladeHalo, unit: number) => {
 const SHADOW_REACH = 3;
 /** What of a figure the set hides: whatever of the set is this much nearer the lens than the figure (m). */
 const OCCLUDE_MARGIN = 0.45;
+/** ... and of a shape seen through the doors, which stands close behind the leaves: they hide it once they are shut. */
+const OCCLUDE_DOORWAY = 0.18;
 
 const addV = (a: readonly number[], b: readonly number[]): [number, number, number] => [(a[0] ?? 0) + (b[0] ?? 0), (a[1] ?? 0) + (b[1] ?? 0), (a[2] ?? 0) + (b[2] ?? 0)];
 
@@ -1387,7 +1413,7 @@ const shadowIn3d = (planes: CastPlanes, layer: HTMLCanvasElement, place: Staged,
 };
 
 /** Hide what of a figure the set stands in front of (a door's leaf, a pillar): from the set's distance, pixel by pixel. */
-const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<World3d["depth"]>, pixel: number) => {
+const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<World3d["depth"]>, pixel: number, margin: number) => {
   const cw = layer.width;
   const ch = layer.height;
   const kx = depth.width / cw;
@@ -1403,7 +1429,7 @@ const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<Wor
   const topY = f.top.y * pixel;
   const footY = f.floor.y * pixel;
   // the figure is a card standing on its feet: how far off each row of it is
-  const nearest = (y: number) => f.depthTop + (f.depthFeet - f.depthTop) * clamp((y - topY) / Math.max(1, footY - topY)) - OCCLUDE_MARGIN;
+  const nearest = (y: number) => f.depthTop + (f.depthFeet - f.depthTop) * clamp((y - topY) / Math.max(1, footY - topY)) - margin;
   const setAt = (x: number, y: number) => depth.data[Math.min(depth.height - 1, Math.floor(y * ky)) * depth.width + Math.min(depth.width - 1, Math.floor(x * kx))] ?? 1e9;
   let any = false;
   for (let y = y0; y < y1 && !any; y += 4) {
@@ -1585,6 +1611,8 @@ export const drawCast = (
     // (in a 3D set the leaves are there to hide it: what of it the set hides goes, below)
     const gap = silhouette && shot.location === "doors" && !world3d ? doorGap(shot, localT) : null;
     const fig3 = world3d?.byPlace.get(place) ?? null;
+    // (in a 3D set, a man shutting the doors on himself is the drawn shape too, his hands riding the leaves' edges)
+    const shutting = silhouette && fig3 && world3d && shot.fx.includes("shut") && lookFor(episode, place.subject.id).male ? leafGap3d(shot, fig3, world3d, localT) : null;
     if (silhouette && !cel) {
       // lit from behind, the figure throws its shadow down the floor towards the lens
       const feet = place.y + place.u * 15.2;
@@ -1650,13 +1678,17 @@ export const drawCast = (
       setKeyLight([light.screenKey[0] * facing, light.screenKey[1], light.screenKey[2]]);
       // (the cast seam's CharState.key, [screenKey.x * facing, screenKey.y] for the head and hands, goes here once it lands)
     }
-    if (silhouette && !cel && lookFor(episode, place.subject.id).male) {
+    if (silhouette && (shutting || !cel) && lookFor(episode, place.subject.id).male) {
       // against the light a man is one drawn shape, at a grown man's proportions; the rig's big head reads as a boy
       // ...whose arms follow the rig's when they are thrown wide
       // ...or reach out to the leaves he is pushing shut
-      const pushing = gap !== null && shot.fx.includes("shut") ? (pushReach(place, gap)?.spread ?? 0) : 0;
+      let pushing = gap !== null && shot.fx.includes("shut") ? (pushReach(place, gap)?.spread ?? 0) : 0;
+      if (shutting) {
+        pushing = pushReach(place, shutting.gap, shutting.feet)?.spread ?? 0;
+      }
       const spread = Math.max(pushing, clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75));
-      drawStandingMan(lctx, place.x + peekOf(shot, place), place.y + place.u * 15.3, place.u * 17.4, spread);
+      const feet = shutting ? shutting.feet : place.y + place.u * 15.3;
+      drawStandingMan(lctx, (shutting ? shutting.centre : place.x) + peekOf(shot, place), feet, place.u * 17.4, spread);
     } else {
       // under the photography a kerb sat on is printed apart, in the scene's light, and laid with the set (below)
       const seatSink = planes && light && !armsOnly ? seatLayerFor(layer) : null;
@@ -1825,7 +1857,7 @@ export const drawCast = (
       shadowIn3d(planes, layer, place, fig3, world3d, light, pixel);
     }
     if (fig3 && world3d?.depth) {
-      occlude(layer, fig3, world3d.depth, pixel);
+      occlude(layer, fig3, world3d.depth, pixel, silhouette && shot.location === "doors" ? OCCLUDE_DOORWAY : OCCLUDE_MARGIN);
     }
     const dest = planes && past ? planes.near : (planes?.mid ?? ctx);
     if (planes && past) {
@@ -1872,6 +1904,9 @@ export const drawCast = (
     }
     if (gap !== null && shot.fx.includes("shut")) {
       drawPush(planes?.mid ?? ctx, place, gap);
+    }
+    if (shutting) {
+      drawPush(planes?.mid ?? ctx, place, shutting.gap, shutting.centre, shutting.feet);
     }
   }
   if (light) {
