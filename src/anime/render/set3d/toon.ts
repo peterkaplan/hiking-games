@@ -763,21 +763,27 @@ void main() {
     vec3 N3 = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
     vec3 T = normalize(abs(N3.y) < 0.9 ? cross(N3, vec3(0.0, 1.0, 0.0)) : cross(N3, vec3(1.0, 0.0, 0.0)));
     vec3 B = cross(N3, T);
-    // one fixed spiral for every pixel: neighbours agree, so the shading is smooth (a random turn per pixel left grain)
-    float rot = 0.7;
+    // the spiral turned a quarter and its radii stepped on in a two by two pattern of texels, which the soft pass's
+    // tent (1-2-1 each way) averages exactly: four spirals' worth of directions and reaches with no grain (one spiral
+    // for every pixel laid a copy of each edge a sample's reach away from it, a ghost bar beside a corner)
+    float ph = mod(floor(gl_FragCoord.x), 2.0) + 2.0 * mod(floor(gl_FragCoord.y), 2.0);
+    float rot = 0.7 + ph * 1.5708;
     float occ = 0.0;
     const int K = 6;
     for (int k = 0; k < K; k++) {
       float fk = float(k);
       float a = rot + fk * 2.39996;
-      float r = (fk + 0.5) / float(K);
+      float r = (fk + (ph + 0.5) / 4.0) / float(K);
       float h = sqrt(1.0 - r * r);
       vec3 dirK = T * cos(a) * r + B * sin(a) * r + N3 * h;
       float rad = uAoRadius * (0.25 + 0.75 * r * r + 0.15);
       vec3 S = P + dirK * rad;
       vec4 c = uProj * vec4(S, 1.0);
+      // a sample past the frame's side reads the side (depthAt clamps): the wall running out of the frame still
+      // closes the corner in, where skipping it left the corner open and shaded a strip further off; past the top or
+      // the foot it is skipped (the floor under the lens is not a wall)
       vec2 suv = c.xy / c.w * 0.5 + 0.5;
-      if (suv.x < 0.0 || suv.y < 0.0 || suv.x > 1.0 || suv.y > 1.0) {
+      if (suv.y < 0.0 || suv.y > 1.0) {
         continue;
       }
       float sd = depthAt(suv);
