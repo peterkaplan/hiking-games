@@ -111,3 +111,19 @@ Simulated consultation (in the manner of the Slime team; not the company's own w
 - GPU compositing becomes the standard for the cel finish.
 - No Blender.
 - In parallel: figure shading and line, and anime faces, rebuilt; each stream must pass the art director before it merges.
+
+## Round 4: 11 December 2026, "Is the pacing right? It shouldn't be 1:1"
+
+### Adaptation supervisor
+Simulated consultation (in the manner of the Slime team; not the company's own words). Full report, shot list and script: `adaptation-ep01.md`, `repair-ep01-adapted.script.txt`, `repair-ep01-adapted.timing.txt`.
+- Verdict: the cut is a transcription. 79 panels became 74 shots in page order; shot length follows word count, so every panel weighs the same. 17 silent beats flash by in under 0.8 s while talk shots run 3 to 4.5 s, and 8 SYSTEM windows leave before they can be read.
+- Recommended: about 128 s, 68 shots. The added time goes to reading, holds and reactions; speech drops from 52.1 s to 47.5 s. More than that would be padding or new story.
+- The three changes that matter most: the climax (rain out on the YES, a second of silence, a 3 s flash ending on the legendary sword, the window held 3 s); the F rank (a deadpan hold, a frozen court, one snicker in the right voice, then the laugh); reading time for every window.
+- Also: the truck hits at 1.0 s; cut the two voice-overs that describe the picture; the tap gets a silence before the SHING; night continuity, ending on the closed castle doors.
+- Lines: 0 credits as planned (every spoken line is an existing take). Options: a new line "...I only TAPPED it." (39 credits); the snicker re-made in Takeru's voice (25 credits).
+- Engine gaps: a SYSTEM window cannot be delayed within a shot; no hard cut to silence, J-cut or pre-lap; no muffled sound through doors; no super-deformed reactions; no hand inserts; no castle exterior; no truck driving at the lens; no title card, eye-catch or next-episode card.
+
+### Open decisions for the producer
+- Move the ending from the daylight street to the closed castle doors at night, and the bakery from a dry daylight street into the rainy alley? Both change the source for continuity.
+- The snicker: the Lady's existing take (free), or re-made in Takeru's voice (25 credits)?
+- Add the line "...I only TAPPED it." (39 credits)?
