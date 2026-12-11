@@ -1777,31 +1777,55 @@ void main() {
 
 /**
  * On the screen a line inside the figure shorter than `run` (figure units: about 0.15 of a head's radius) is
- * dropped: a crease or fold that comes and goes along its length leaves dashes and dots, not a stroke. The line is
- * walked both ways from each of its pixels, a step at a time to the neighbour most nearly straight on (turning no
- * more than a right angle, `cone`, so a lame's edge goes round its corner into the next), and its length is how far
- * the walk gets from where it set off, up to `most` pixels. A line that runs into an outline is kept however short, as a
- * fold running in from the silhouette is drawn. A line inside the figure is lighter than `inner` on the screen and an
- * outline never is (EDGE_FRAG's screen pen: 0.69 of the outline at most).
+ * dropped: a crease or fold that comes and goes along its length leaves dashes and dots, not a stroke. The lines are
+ * first boiled down to blocks of `block` pixels a side (each block the strongest kind of line in it: none, a line
+ * inside the figure, an outline), and each block of a line inside the figure is walked both ways, a block at a time to
+ * the neighbour most nearly straight on (turning no more than a right angle, `cone`, so a lame's edge goes round its
+ * corner into the next), its length how far the walk gets from where it set off, up to `most` blocks. A line that
+ * runs into an outline is kept however short, as a fold running in from the silhouette is drawn. A line inside the
+ * figure is lighter than `inner` on the screen and an outline never is (EDGE_FRAG's screen pen: 0.69 of the outline
+ * at most). The line's own pixels are kept or dropped with their block (ROW_FRAG).
  */
-const INNER_RUN = { run: 0.19, inner: 0.695, most: 48, cone: 0.0 } as const;
-const PRUNE_FRAG = `
+const INNER_RUN = { run: 0.19, inner: 0.695, most: 24, cone: 0.0, block: 2 } as const;
+/** Each block of the edges as the kind of line in it (PRUNE_FRAG): r 0 none, 0.5 inside the figure, 1 an outline. */
+const BLOCK_FRAG = `
 precision highp float;
 precision highp int;
 uniform sampler2D tEdge;
 uniform vec2 uSize;
+out vec4 oKind;
+void main() {
+  ivec2 b = ivec2(gl_FragCoord.xy);
+  ivec2 size = ivec2(uSize);
+  float k = 0.0;
+  for (int y = 0; y < ${INNER_RUN.block}; y++) {
+    for (int x = 0; x < ${INNER_RUN.block}; x++) {
+      ivec2 q = b * ${INNER_RUN.block} + ivec2(x, y);
+      if (q.x < size.x && q.y < size.y) {
+        float a = texelFetch(tEdge, q, 0).a;
+        k = max(k, a <= 0.0 ? 0.0 : (a >= ${INNER_RUN.inner} ? 1.0 : 0.5));
+      }
+    }
+  }
+  oKind = vec4(k, 0.0, 0.0, 1.0);
+}
+`;
+/** Whether each block's line inside the figure is kept (r 1) or dropped (r 0), walked on the blocks (BLOCK_FRAG). */
+const PRUNE_FRAG = `
+precision highp float;
+precision highp int;
+uniform sampler2D tKind;
+uniform vec2 uBlocks;
 uniform float uRun;
-out vec4 oEdge;
+out vec4 oKeep;
 // 0: nothing, 1: a line inside the figure, 2: an outline
 int kindAt(ivec2 q, ivec2 size) {
   if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
     return 0;
   }
-  float a = texelFetch(tEdge, q, 0).a;
-  return a <= 0.0 ? 0 : (a >= ${INNER_RUN.inner} ? 2 : 1);
+  return int(round(texelFetch(tKind, q, 0).r * 2.0));
 }
-// how far the line runs from p setting off along dir; past uRun if it meets an outline. The edge of a line can
-// skip a pixel where the stroke drawn over it does not (ROW_FRAG widens it), so a step may cross one empty pixel.
+// how far the line runs from p setting off along dir, in blocks; past uRun if it meets an outline
 float runFrom(ivec2 p, vec2 dir, ivec2 size) {
   ivec2 at = p;
   float len = 0.0;
@@ -1811,50 +1835,43 @@ float runFrom(ivec2 p, vec2 dir, ivec2 size) {
     }
     ivec2 best = ivec2(0);
     float most = -2.0;
-    for (int r = 1; r <= 2; r++) {
-      if (most > -1.0) {
-        break;
-      }
-      for (int dy = -r; dy <= r; dy++) {
-        for (int dx = -r; dx <= r; dx++) {
-          if (max(abs(dx), abs(dy)) != r) {
-            continue;
-          }
-          vec2 o = vec2(float(dx), float(dy));
-          float on = dot(o, dir) / length(o);
-          if (on < ${INNER_RUN.cone.toFixed(2)}) {
-            continue;
-          }
-          int got = kindAt(at + ivec2(dx, dy), size);
-          if (got == 2) {
-            return uRun + 1.0;
-          }
-          if (got == 1 && on > most) {
-            most = on;
-            best = ivec2(dx, dy);
-          }
+    for (int dy = -1; dy <= 1; dy++) {
+      for (int dx = -1; dx <= 1; dx++) {
+        if (dx == 0 && dy == 0) {
+          continue;
+        }
+        vec2 o = vec2(float(dx), float(dy));
+        float on = dot(o, dir) / length(o);
+        if (on < ${INNER_RUN.cone.toFixed(2)}) {
+          continue;
+        }
+        int got = kindAt(at + ivec2(dx, dy), size);
+        if (got == 2) {
+          return uRun + 1.0;
+        }
+        if (got == 1 && on > most) {
+          most = on;
+          best = ivec2(dx, dy);
         }
       }
     }
     if (most < -1.0) {
       break;
     }
-    vec2 step = vec2(best);
     at += best;
     len = max(len, length(vec2(at - p)));
-    dir = normalize(dir + normalize(step));
+    dir = normalize(dir + normalize(vec2(best)));
   }
   return len;
 }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  vec4 e = texelFetch(tEdge, p, 0);
-  oEdge = e;
-  if (uRun <= 0.0 || e.a <= 0.0 || e.a >= ${INNER_RUN.inner}) {
+  oKeep = vec4(1.0);
+  ivec2 size = ivec2(uBlocks);
+  if (uRun <= 0.0 || kindAt(p, size) != 1) {
     return;
   }
-  ivec2 size = ivec2(uSize);
-  // the longest of the four ways through this pixel
+  // the longest of the four ways through this block
   for (int k = 0; k < 4; k++) {
     float a = 0.7853982 * float(k);
     vec2 dir = vec2(cos(a), sin(a));
@@ -1863,15 +1880,20 @@ void main() {
       return;
     }
   }
-  oEdge = vec4(0.0);
+  oKeep = vec4(0.0, 0.0, 0.0, 1.0);
 }
 `;
 
-/** Along each row, the edge whose line reaches furthest toward this pixel: its offset and weight. */
+/**
+ * Along each row, the edge whose line reaches furthest toward this pixel: its offset and weight. A line inside the
+ * figure whose block was dropped (PRUNE_FRAG) is not there.
+ */
 const ROW_FRAG = `
 precision highp float;
 precision highp int;
 uniform sampler2D tEdge;
+uniform sampler2D tKeep;
+uniform float uPrune;
 uniform vec2 uSize;
 uniform int uReach;
 uniform float uHalf;
@@ -1887,6 +1909,9 @@ void main() {
       continue;
     }
     float f = texelFetch(tEdge, ivec2(x, p.y), 0).a;
+    if (uPrune > 0.5 && f > 0.0 && f < ${INNER_RUN.inner} && texelFetch(tKeep, ivec2(x, p.y) / ${INNER_RUN.block}, 0).r < 0.5) {
+      f = 0.0;
+    }
     float reach = f * uHalf - abs(float(d));
     if (f > 0.0 && reach > best) {
       best = reach;
@@ -2011,8 +2036,9 @@ type Gl = {
   /** the cape's pixels not drawn on the screen, scraps included (ISLAND_FRAG) */
   islands: WebGLRenderTarget;
   edges: WebGLRenderTarget;
-  /** the edges less the short lines inside the figure (INNER_RUN) */
-  pruned: WebGLRenderTarget;
+  /** the edges in blocks, and which blocks' lines inside the figure are kept (INNER_RUN) */
+  blocks: WebGLRenderTarget;
+  keep: WebGLRenderTarget;
   rows: WebGLRenderTarget;
   out: WebGLRenderTarget;
   scene: Scene;
@@ -2032,6 +2058,7 @@ type Gl = {
   cut: RawShaderMaterial;
   isle: RawShaderMaterial;
   edge: RawShaderMaterial;
+  block: RawShaderMaterial;
   prune: RawShaderMaterial;
   row: RawShaderMaterial;
   line: RawShaderMaterial;
@@ -2101,7 +2128,8 @@ const setup = (): Gl => {
   const slivers = flat(1);
   const islands = flat(1);
   const edges = flat(1);
-  const pruned = flat(1);
+  const blocks = flat(1);
+  const keep = flat(1);
   const rows = flat(1);
   const out = flat(1);
   const depthScale = { value: 0.5 / DEPTH_SPAN };
@@ -2237,13 +2265,14 @@ const setup = (): Gl => {
     tShade: { value: target.textures[3] },
     tCut: { value: islands.texture },
   });
-  const prune = pass(PRUNE_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size }, uRun: { value: 0 } });
-  const row = pass(ROW_FRAG, { tEdge: { value: pruned.texture }, uSize: { value: size }, uReach: reach, uHalf: half });
+  const block = pass(BLOCK_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size } });
+  const prune = pass(PRUNE_FRAG, { tKind: { value: blocks.texture }, uBlocks: { value: new Vector2() }, uRun: { value: 0 } });
+  const row = pass(ROW_FRAG, { tEdge: { value: edges.texture }, tKeep: { value: keep.texture }, uPrune: { value: 0 }, uSize: { value: size }, uReach: reach, uHalf: half });
   const line = pass(LINE_FRAG, {
     tInk: { value: target.textures[2] },
     tCut: { value: islands.texture },
     tNear: { value: rows.texture },
-    tEdge: { value: pruned.texture },
+    tEdge: { value: edges.texture },
     tCol: { value: target.textures[0] },
     tShade: { value: target.textures[3] },
     tMask: { value: maskA.texture },
@@ -2280,7 +2309,8 @@ const setup = (): Gl => {
     slivers,
     islands,
     edges,
-    pruned,
+    blocks,
+    keep,
     rows,
     out,
     scene: new Scene(),
@@ -2298,6 +2328,7 @@ const setup = (): Gl => {
     cut,
     isle,
     edge,
+    block,
     prune,
     row,
     line,
@@ -3110,6 +3141,7 @@ const times: { ms: number; w: number; h: number; t: number }[] = [];
 let lastTerminator = TERMINATOR;
 export const printTimes = () => times.splice(0, times.length);
 
+
 /**
  * Print parts into the 2D context. `which` picks the pass: everything but the
  * late parts, or only the late parts (hidden where the rest is in front).
@@ -3599,10 +3631,19 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     renderer.clear(true, false, false);
   }
   run(g.edge, g.edges);
-  if (g.prune.uniforms.uRun) {
-    g.prune.uniforms.uRun.value = video ? Math.min(INNER_RUN.most, INNER_RUN.run * perUnit) : 0;
+  // the short lines inside the figure, found on blocks of the edges and dropped as the rows are read
+  const run0 = video ? Math.min(INNER_RUN.most, (INNER_RUN.run * perUnit) / INNER_RUN.block) : 0;
+  if (g.row.uniforms.uPrune) {
+    g.row.uniforms.uPrune.value = run0 > 0 ? 1 : 0;
   }
-  run(g.prune, g.pruned);
+  if (run0 > 0 && g.prune.uniforms.uRun) {
+    const bw = Math.ceil(w / INNER_RUN.block);
+    const bh = Math.ceil(h / INNER_RUN.block);
+    (g.prune.uniforms.uBlocks?.value as Vector2).set(bw, bh);
+    g.prune.uniforms.uRun.value = run0;
+    run(g.block, g.blocks, bw, bh);
+    run(g.prune, g.keep, bw, bh);
+  }
   run(g.row, g.rows);
   run(g.line, g.out);
   // back onto paper, and down into the drawing, filtered: the antialiasing
