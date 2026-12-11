@@ -9,9 +9,9 @@ import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
 import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3, yawed } from "./math";
 import { garmentsFor } from "./costume";
 import { clothPaint, type Garments, ID, MODELLED } from "./outfit";
-import { type Mesh, PAINT, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
-import { type Arm3, type Pose3, poseOf } from "./pose";
-import { type Section, sectionAt } from "./shape";
+import { MARK, type Mesh, normalsOf, PAINT, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
+import { type Arm3, type Leg3, type Pose3, poseOf } from "./pose";
+import { eased, type Section, sectionAt } from "./shape";
 
 /**
  * The modelled body (the default; `BODY=2d` draws the old one): a 3D body and clothes posed from the rig and
@@ -478,6 +478,163 @@ const skinned = (mesh: Mesh, skin: (p: V3) => V3): Mesh => {
   return { ...mesh, pos };
 };
 
+/**
+ * Trouser legs are cut full at the seat, and near a coat's hem they stood outside it and tore through its edge in a
+ * ragged line, with the band of shadow the hem lays on them (limbs.ts hemShadow) standing proud of them. Where a
+ * coat hangs over the trousers, above its hem the trousers are kept inside it, no further off the body than the coat
+ * stands less `clear`, easing back to their own cut over `ease` below the hem, and the band goes with the trousers
+ * under it, `proud` of them as it was cut and `lift` more where they are kept in (so it stays over the seat of the
+ * trousers the coat covers, whose facets are not the band's): so the coat's own edge is the line, inked where it
+ * stands clear of the band, and the legs come out from under it.
+ */
+const HEM_IN = { clear: 0.12, proud: 0.022, lift: 0.03, least: 0.03, ease: 0.35, slack: 0.2 } as const;
+
+/** The pieces of a top that can hang over the trousers. */
+const COAT_PIECES = new Set<number>([ID.blazerL, ID.blazerR, ID.top]);
+
+/** How far (x, z) at rig height y stands off a section, measured out from its middle: negative inside it. */
+const offSection = (s: Section, x: number, z: number): number => {
+  const dz = z - s.cz;
+  const r = Math.hypot(x, dz);
+  if (r < 1e-6) {
+    return -1;
+  }
+  const f = (Math.abs(x) / Math.max(1e-6, s.rx)) ** s.p + (Math.abs(dz) / Math.max(1e-6, dz >= 0 ? s.zf : s.zb)) ** s.p;
+  return r * (1 - f ** (-1 / s.p));
+};
+
+/** (x, z) at rig height y brought in toward the section's middle until it is inside it. */
+const intoSection = (s: Section, x: number, z: number): [number, number] => {
+  const dz = z - s.cz;
+  const f = (Math.abs(x) / Math.max(1e-6, s.rx)) ** s.p + (Math.abs(dz) / Math.max(1e-6, dz >= 0 ? s.zf : s.zb)) ** s.p;
+  if (f <= 1) {
+    return [x, z];
+  }
+  const t = f ** (-1 / s.p);
+  return [x * t, s.cz + dz * t];
+};
+
+/**
+ * How far the coat stands off the bare body over the last stretch above its hem (its least ease there), or null
+ * when no top reaches down to the hem (a shirt tucked into the trousers: the trousers are outside it).
+ */
+const coatEase = (g: Garments, hemY: number): number | null => {
+  const t = g.torso;
+  let reach = Number.NEGATIVE_INFINITY;
+  let least = Number.POSITIVE_INFINITY;
+  for (let v = 0; v * 3 < t.pos.length; v += 1) {
+    if (!COAT_PIECES.has(Math.round(t.paint[v * PAINT + 9] ?? -1))) {
+      continue;
+    }
+    const y = -(t.pos[v * 3 + 1] ?? 0);
+    reach = Math.max(reach, y);
+    if (y < hemY - 0.6 || y > hemY + 0.02) {
+      continue;
+    }
+    least = Math.min(least, offSection(sectionAt(g.stations, y), t.pos[v * 3] ?? 0, t.pos[v * 3 + 2] ?? 0));
+  }
+  return reach >= hemY - 0.08 && Number.isFinite(least) ? least : null;
+};
+
+/** The nearest point to `p` on a path. */
+const nearestOn = (path: V3[], p: V3): V3 => {
+  let best: V3 = path[0] ?? p;
+  let bestD = Number.POSITIVE_INFINITY;
+  for (let j = 1; j < path.length; j += 1) {
+    const a = path[j - 1] ?? p;
+    const ab = sub(path[j] ?? a, a);
+    const t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / Math.max(1e-9, dot(ab, ab))));
+    const c = madd(a, ab, t);
+    const d = len(sub(p, c));
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best;
+};
+
+/**
+ * The legs of a standing body with the trousers and the hem's band of shadow kept inside the coat (see HEM_IN).
+ * `toRest` carries a point of the legs into the torso's own space at rest, where the coat's sections are, and
+ * `fromRest` carries it back.
+ */
+const hemInside = (m: Mesh, g: Garments, legs: Leg3[], toRest: (p: V3) => V3, fromRest: (p: V3) => V3): Mesh & { normals?: Float32Array } => {
+  const hem = g.leg.hem;
+  const trousers = g.leg.trousers;
+  if (!(hem && trousers)) {
+    return m;
+  }
+  const coat = coatEase(g, hem.y);
+  if (coat === null) {
+    return m;
+  }
+  // the light reads the trousers as they were cut: kept in, they would turn where they come out from under the hem,
+  // and the shadow's edge with them
+  const normals = normalsOf(m);
+  const own = new Set(trousers.map((t) => t.id));
+  const nearer = (p: V3) => {
+    // the nearer leg's axis (the seat above the hip, then the thigh), and how far down it from the hip the point is
+    let d = Number.POSITIVE_INFINITY;
+    let axis: V3 = p;
+    let along = 0;
+    let drop = 0;
+    for (const leg of legs) {
+      const c = nearestOn([add(leg.hip, [0, 0.35, 0]), leg.hip, leg.knee], p);
+      const dc = len(sub(p, c));
+      if (dc < d) {
+        d = dc;
+        axis = c;
+        const thigh = sub(leg.knee, leg.hip);
+        along = dot(sub(c, leg.hip), thigh) / Math.max(1e-6, len(thigh));
+        drop = Math.max(0, hem.y + toRest(leg.hip)[1]);
+      }
+    }
+    return { axis, along, drop };
+  };
+  /** A point of the trousers kept inside the coat, and how far it is kept in (0..1). */
+  const keep = (p: V3): [V3, number] => {
+    // in the torso's own space, where the coat's sections are: everything above the hem is kept in, easing out below it
+    const r = toRest(p);
+    const high = 1 - smoothstep(hem.y, hem.y + HEM_IN.ease, -r[1]);
+    if (high <= 0) {
+      return [p, 0];
+    }
+    // but a thigh raised well out in front of the coat (a run, a kick) is not under it: how far down the thigh the
+    // point is, against how far below the hip the hem hangs
+    const { along, drop } = nearer(p);
+    const k = Math.min(high, 1 - smoothstep(drop + HEM_IN.slack, drop + HEM_IN.slack + HEM_IN.ease, along));
+    if (k <= 0) {
+      return [p, 0];
+    }
+    const [x, z] = intoSection(eased(sectionAt(g.stations, -r[1]), Math.max(HEM_IN.least, coat - HEM_IN.clear)), r[0], r[2]);
+    return [fromRest(mix(r, [x, r[1], z], k)), k];
+  };
+  for (let v = 0; v * 3 < m.pos.length; v += 1) {
+    const id = Math.round(m.paint[v * PAINT + 9] ?? -1);
+    if (!(id === MARK || own.has(id))) {
+      continue;
+    }
+    const p: V3 = [m.pos[v * 3] ?? 0, m.pos[v * 3 + 1] ?? 0, m.pos[v * 3 + 2] ?? 0];
+    let [q] = keep(p);
+    if (id === MARK) {
+      // a mark on the trousers goes where the trousers under it go, and stays as proud of them
+      const { axis } = nearer(p);
+      const out = sub(p, axis);
+      const l = len(out);
+      if (l > HEM_IN.proud) {
+        const u = mul(out, 1 / l);
+        const [under, k] = keep(madd(p, u, -HEM_IN.proud));
+        q = madd(under, u, HEM_IN.proud + HEM_IN.lift * k);
+      }
+    }
+    m.pos[v * 3] = q[0];
+    m.pos[v * 3 + 1] = q[1];
+    m.pos[v * 3 + 2] = q[2];
+  }
+  return { ...m, normals };
+};
+
 /** The torso's round normals (roundOf) carried by the skin: each the way a short step along it at rest is carried. */
 const skinnedRound = (k: Kept, skin: (p: V3) => V3): Float32Array => {
   const rest = k.garments.torso.pos;
@@ -701,7 +858,22 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   const [left, right] = pose.arms;
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
   const torso = geometryOf({ ...skinned(capeSwung(k, o.swayParts?.cape ?? 0), skin), round: skinnedRound(k, skin) });
-  const fresh = [torso, geometryOf(legMesh(g, pose.legs)), geometryOf(armMesh(g, left, !holds(-1))), geometryOf(armMesh(g, right, !holds(1)))];
+  // standing, with the cloth below the hips going with the pelvis (see skinner), the coat is the rest coat tipped
+  // with the pelvis, and the trousers are kept inside it; a seated, kneeling or bowed body's thighs are not under
+  // its hem the way a standing body's are
+  const rest = restOf(sk.build);
+  const legMeshNow = legMesh(g, pose.legs);
+  const standing = body.sat <= 0 && body.pelvis <= 0.35;
+  const legsNow = standing
+    ? hemInside(
+        legMeshNow,
+        g,
+        pose.legs,
+        (p) => add(rest.hips, pitched(sub(p, body.hips), -body.pelvis)),
+        (p) => add(body.hips, pitched(sub(p, rest.hips), body.pelvis))
+      )
+    : legMeshNow;
+  const fresh = [torso, geometryOf(legsNow), geometryOf(armMesh(g, left, !holds(-1))), geometryOf(armMesh(g, right, !holds(1)))];
   const [, legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
   const parts: Part[] = [];
@@ -819,7 +991,7 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   // a sleeve with no drawn hand at its mouth (hands joined, or none) is closed, so it never shows its inside
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
   const fresh = [
-    geometryOf(legMesh(g, pose.legs)),
+    geometryOf(hemInside(legMesh(g, pose.legs), g, pose.legs, (p) => yawed(p, -pose.yaw), (p) => yawed(p, pose.yaw))),
     geometryOf(armMesh(g, left, !holds(-1))),
     geometryOf(armMesh(g, right, !holds(1))),
   ];

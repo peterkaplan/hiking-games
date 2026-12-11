@@ -670,10 +670,28 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 c = texelFetch(tSrc, p, 0);
   oMask = vec4(0.0);
+  ivec2 dir = ivec2(uDir);
   if (c.g <= 0.0) {
+    // none of the figure's cloth here (a mark, a card, or past the figure's edge): it carries the shadow of the cloth
+    // beside it, so the print's filtered read of the mask is not pulled toward the light along a mark's edge (a lit
+    // sliver of the trousers under the hem's band of shadow)
+    float s = 0.0;
+    float n = 0.0;
+    for (int k = -2; k <= 2; k++) {
+      ivec2 q = p + dir * k;
+      if (k == 0 || q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
+        continue;
+      }
+      vec4 t = texelFetch(tSrc, q, 0);
+      if (t.g > 0.0) {
+        float w = 1.0 / float(k * k);
+        s += t.r * w;
+        n += w;
+      }
+    }
+    oMask = vec4(n > 0.0 ? s / n : c.r, 0.0, 0.0, 1.0);
     return;
   }
-  ivec2 dir = ivec2(uDir);
   float sr = 0.0;
   float sb = 0.0;
   float sw = 0.0;
@@ -1360,11 +1378,14 @@ const platesOf = (m: Built, normals: Float32Array): Float32Array => {
 /**
  * A built mesh as a three geometry with the paint attributes the cel pass reads. A mesh may carry `bias` (one
  * number per vertex, added to N.L: below zero pulls the shadow over the vertex, above pushes it off), painted
- * where the cloth tucks under (a collar, an armpit, a hem) or faces the light square on; without it, 0.
+ * where the cloth tucks under (a collar, an armpit, a hem) or faces the light square on; without it, 0. It may carry
+ * its own `normals`.
  */
-export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array }): BufferGeometry => {
+export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array; normals?: Float32Array }): BufferGeometry => {
   const geo = new BufferGeometry();
-  const normals = normalsOf(m);
+  // a mesh moved after it was cut (trousers kept inside a coat) can keep the normals of its cut, so the light reads
+  // the cloth as it was cut, not the step it was moved by
+  const normals = m.normals && m.normals.length === m.pos.length ? m.normals : normalsOf(m);
   geo.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
   geo.setAttribute("normal", new BufferAttribute(normals, 3));
   geo.setAttribute("aPlate", new BufferAttribute(platesOf(m, normals), 3));
