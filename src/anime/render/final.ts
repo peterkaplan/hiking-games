@@ -1413,6 +1413,12 @@ const shadowIn3d = (planes: CastPlanes, layer: HTMLCanvasElement, place: Staged,
   if (ground) {
     contactShadow(planes.shade, ground, place.u * pixel, scale, 1);
     planes.used.shade = true;
+    // and where the feet meet the floor the floor sees no light at all: a dark over the set itself, not only the
+    // scene's shade colour (which is little darker than a dark carpet), deeper the darker the floor, so it reads on
+    // red carpet as on pale stone
+    const floorLit = floorLitAt(set3dCanvas, f, place.u);
+    contactShadow(planes.under, ground, place.u * pixel * CONTACT_SPREAD, planes.under.canvas.width / layer.width, CONTACT_DARK + CONTACT_DARKER * (1 - floorLit));
+    planes.used.under = true;
     if (light.reflect) {
       reflection(planes.under, layer, ground, light.reflect, pixel);
       planes.used.under = true;
@@ -1453,6 +1459,18 @@ const shadowIn3d = (planes: CastPlanes, layer: HTMLCanvasElement, place: Staged,
   const at = (p: { x: number; y: number }) => ({ x: p.x * pixel, y: p.y * pixel });
   castShadowOnFloor(planes.shade, layer, [at(f.floor), at(f.aside), at(f.top)], [at(f.floor), at(f.aside), at(tip)], scale, w.strength);
   planes.used.shade = true;
+};
+
+/** The dark where a 3D figure's feet meet the floor: this much wider than the shade's, and this dark on white (alpha) ... */
+const CONTACT_SPREAD = 2.6;
+const CONTACT_DARK = 0.35;
+/** ... and this much darker on black. */
+const CONTACT_DARKER = 0.3;
+
+/** How light a 3D set's floor is (0-1) either side of a figure's feet, where the lens sees it. */
+const floorLitAt = (set: HTMLCanvasElement | null, f: FigureIn3d, u: number) => {
+  const tone = floorToneOf(set, [f.floor, { x: f.floor.x - u * 1.2, y: f.floor.y }, { x: f.floor.x + u * 1.2, y: f.floor.y }]);
+  return tone ? (tone[0] * 0.2126 + tone[1] * 0.7152 + tone[2] * 0.0722) / 255 : 0.5;
 };
 
 /** Hide what of a figure the set stands in front of (a door's leaf, a pillar): from the set's distance, pixel by pixel. */
