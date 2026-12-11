@@ -170,13 +170,36 @@ export const inkOf = (fill: string) => {
   return css(out);
 };
 
-/** The one shadow tone for a fill: cooler and darker, never grey. */
+/** The hue (OKLCH, degrees) a near-white's shadow leans to: a cool grey, never lilac. */
+const PALE_SHADE_HUE = 285;
+
+/**
+ * The one shadow tone for a fill: cooler and darker. White and the near-greys shade to a cool grey (four fifths as
+ * light, a touch of blue-violet, as an animator's white shirt shades), never to a saturated lilac; a pale colour
+ * keeps its own hue and shades cooler; dark cloth just goes deeper.
+ */
 export const shadeOf = (fill: string) => {
   const c = toRgb(fill);
   const l = lum(fill);
-  // pale cloth shades toward lilac, dark cloth just goes deeper
-  const k = l > 0.6 ? [0.8, 0.74, 0.9] : [0.7, 0.66, 0.8];
-  return css([c[0] * (k[0] ?? 1), c[1] * (k[1] ?? 1), c[2] * (k[2] ?? 1)]);
+  if (l <= 0.6) {
+    return css([c[0] * 0.7, c[1] * 0.66, c[2] * 0.8]);
+  }
+  const old = css([c[0] * 0.8, c[1] * 0.74, c[2] * 0.9]);
+  const [L, a, b] = toOklab(c);
+  const chroma = Math.hypot(a, b);
+  // a colour of its own (a pastel) keeps the old cool shade; the near-greys go to the cool grey, and in between mixes
+  const grey = 1 - Math.min(1, Math.max(0, (chroma - 0.03) / 0.04));
+  if (grey <= 0) {
+    return old;
+  }
+  const hue = (PALE_SHADE_HUE * Math.PI) / 180;
+  const own = chroma > 1e-4 ? Math.atan2(b, a) : hue;
+  // the fill's own hue counts only as far as it has one
+  const w = Math.min(1, chroma / 0.03);
+  const h = Math.atan2((1 - w) * Math.sin(hue) + w * 0.4 * Math.sin(own) + w * 0.6 * Math.sin(hue), (1 - w) * Math.cos(hue) + w * 0.4 * Math.cos(own) + w * 0.6 * Math.cos(hue));
+  const cc = Math.min(chroma + 0.02, 0.035);
+  const cool = css(fromOklab([L * 0.82, cc * Math.cos(h), cc * Math.sin(h)]));
+  return grey >= 1 ? cool : mixColor(old, cool, grey);
 };
 
 /** A lit edge for dark fills, where a shadow tone would not show. */
