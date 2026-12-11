@@ -1,6 +1,7 @@
 import type { Shot } from "../../engine/types";
 import type { SceneLight } from "../light";
 import type { PhotoLook } from "./compositor";
+import { GAMMA_RANGE } from "./grade";
 
 type Rgb = [number, number, number];
 
@@ -45,8 +46,11 @@ export const setMeanOf = (set: HTMLCanvasElement, key: string): Rgb => {
  */
 const FRAMING_BLUR: Record<string, number> = { ECU: 12, CU: 9, MCU: 6, MS: 4, MLS: 2, WS: 0.8 };
 
-/** The foreground's blur: max(10, 0.012 of the frame's height), in px of a 1080 x 1920 frame. */
-const NEAR_BLUR = Math.max(10, 0.012 * 1920);
+/**
+ * The foreground's blur, a Gaussian's sigma in px of a 1080 x 1920 frame: an edge 10-90% about 23 px wide, as
+ * the over-the-shoulder reference's (about 26 px at 1920 high). Softer, a back of the head stops reading as one.
+ */
+const NEAR_BLUR = 9;
 
 /**
  * Where the scene's light comes into the frame and how: a window's cream
@@ -75,7 +79,8 @@ const gradientOf = (location: string, light: SceneLight, lamp: readonly [number,
     return { gradAt: [540, -2000] as const, gradR: 1, gradCol: c(0, 0, 0), gradK: 0 };
   }
   // a day exterior or an ordinary room: the sky's light from the top
-  return { gradAt: [540, -700] as const, gradR: 2100, gradCol: c(255, 250, 235), gradK: location === "town-street" ? 0.3 : 0.2 };
+  // (a day street's own sky is pale already: more than a touch of it washes the roofs and paving out)
+  return { gradAt: [540, -700] as const, gradR: 2100, gradCol: c(255, 250, 235), gradK: location === "town-street" ? 0.1 : 0.2 };
 };
 
 let override: Partial<PhotoLook> = {};
@@ -108,6 +113,12 @@ export const lookOf = (
     bloomTight: 0.35,
     bloomWide: 0.25,
     bloomSurface: 0.5,
+    bloomFigures: 0,
+    highKey: 0.75,
+    // shafts of sun may lift the frame a little, never haze it
+    glowCap: shot.fx.includes("godrays") ? 0.03 : 0,
+    gammaRange: GAMMA_RANGE,
+    figureGammaMax: 1.45,
     farK: graded ? 0.15 : 0,
     ...gradientOf(shot.location, light, opts.lamp),
     median: graded ? light.grade.median : null,

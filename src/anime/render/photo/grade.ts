@@ -32,6 +32,9 @@ const TOE = 0.2;
 const SHOULDER = 0.85;
 const WHITE = 0.97;
 
+/** How far the mid curve may bend by default: wide enough that a pale set in full light comes down to its median. */
+export const GAMMA_RANGE = [0.55, 3.0] as const;
+
 const lumaOf = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
@@ -75,12 +78,10 @@ export const toneOf = (x: number, gamma: number, black = BLACK) => {
 const baseOf = (x: number, gamma: number) => Math.min(WHITE, shoulder(Math.max(0, x) ** gamma));
 
 /** The exponent that puts a frame whose median luma is `median` at `target`. */
-export const gammaFor = (median: number, target: number, black = BLACK) => {
+export const gammaFor = (median: number, target: number, black = BLACK, range: readonly [number, number] = GAMMA_RANGE) => {
   const m = Math.min(0.97, Math.max(0.02, median));
-  // the curve falls as the exponent grows: halve the range toward the target. Never past 1.45: a set drawn pale
-  // stays pale (pushed further its faint lines go hard and its whites grey), and never under 0.55
-  let lo = 0.55;
-  let hi = 1.45;
+  // the curve falls as the exponent grows: halve the range toward the target, within `range`
+  let [lo, hi] = range;
   for (let i = 0; i < 24; i += 1) {
     const g = (lo + hi) / 2;
     if (toneOf(m, g, black) > target) {
@@ -246,19 +247,8 @@ export const gradeCanvas = (ctx: CanvasRenderingContext2D, spec: GradeSpec, spil
   ctx.putImageData(img, 0, 0);
 };
 
-/** The median luma of a picture's pixels below the title band (the frame a viewer sees), from RGBA bytes. */
-export const medianOf = (rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, fromRow: number) => {
-  const hist = new Uint32Array(256);
-  let n = 0;
-  for (let y = Math.max(0, fromRow); y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const i = (y * width + x) * 4;
-      const l = Math.round(0.2126 * (rgba[i] ?? 0) + 0.7152 * (rgba[i + 1] ?? 0) + 0.0722 * (rgba[i + 2] ?? 0));
-      hist[l] = (hist[l] ?? 0) + 1;
-      n += 1;
-    }
-  }
-  // the middle fifth of the pixels, averaged: a median that does not jump between two flat fields
+/** The mean of the middle fifth of a histogram's weight: a median that does not jump between two flat fields. */
+const middleOf = (hist: Float64Array, n: number) => {
   const lo = n * 0.4;
   const hi = n * 0.6;
   let seen = 0;
@@ -275,4 +265,28 @@ export const medianOf = (rgba: Uint8Array | Uint8ClampedArray, width: number, he
     seen += h;
   }
   return count > 0 ? sum / count / 255 : 0.5;
+};
+
+/**
+ * The median luma of a picture's pixels below the title band (the frame a viewer sees), from RGBA bytes, each
+ * pixel counted as much as its alpha says (the GPU's meter leaves the foreground out that way). With nothing
+ * counted, every pixel counts.
+ */
+export const medianOf = (rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, fromRow: number) => {
+  const hist = new Float64Array(256);
+  const all = new Float64Array(256);
+  let n = 0;
+  let nAll = 0;
+  for (let y = Math.max(0, fromRow); y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4;
+      const l = Math.round(0.2126 * (rgba[i] ?? 0) + 0.7152 * (rgba[i + 1] ?? 0) + 0.0722 * (rgba[i + 2] ?? 0));
+      const w = (rgba[i + 3] ?? 255) / 255;
+      hist[l] = (hist[l] ?? 0) + w;
+      all[l] = (all[l] ?? 0) + 1;
+      n += w;
+      nAll += 1;
+    }
+  }
+  return middleOf(n > nAll * 0.05 ? hist : all, n > nAll * 0.05 ? n : nAll);
 };

@@ -66,6 +66,19 @@ export type PhotoLook = {
   bloomWide: number;
   /** how much a bright surface blooms, beside a screened light (lamp, glow), which always blooms at 0.6 */
   bloomSurface: number;
+  /** how much of that a figure's surface blooms (a white dress, an eye's white): 0, only what gives off light does */
+  bloomFigures: number;
+  /**
+   * a frame metered brighter than this (a pale set in full light) is high key: nothing but the lights blooms, and
+   * only from `HIGH_KEY_THRESHOLD`
+   */
+  highKey: number;
+  /** the most the screened lights (shafts of sun, lamps) may lift the frame's median, bloom included; 0 for no limit */
+  glowCap: number;
+  /** how far the grade's mid curve may bend to reach `median`: the exponent's range */
+  gammaRange: readonly [number, number];
+  /** the figures' grade bends no further than this toward dark (their own curve where the set's goes past it) */
+  figureGammaMax: number;
   /** the light gradient: screened from `gradAt` (frame px) out to `gradR`, and the far side into the shade */
   gradAt: readonly [number, number];
   gradR: number;
@@ -83,7 +96,12 @@ export type PhotoLook = {
 };
 
 /** What the last frame measured and chose, for checking. */
-export type PhotoMeter = { median: number; gamma: number };
+export type PhotoMeter = { median: number; gamma: number; figGamma: number; glowGain: number; highKeyed: boolean };
+
+/** A high-key frame's bloom threshold: only its whitest whites. */
+const HIGH_KEY_THRESHOLD = 0.9;
+/** How much of the screened lights' level the bloom adds on top (0.6 of them blurred, at the two blooms' 0.35 + 0.25). */
+const GLOW_BLOOM = 1.36;
 
 const TEXEL = { tight: 6, wide: 24 } as const;
 
@@ -122,6 +140,9 @@ type State = {
   bloom: Target;
   lut: WebGLTexture;
   lutKey: string;
+  /** the figures' grade, when it differs from the set's */
+  lutFig: WebGLTexture;
+  lutFigKey: string;
   out: Target;
   pixels: ImageData;
 };
@@ -216,14 +237,19 @@ const setup = (w: number, h: number): State => {
   const q = (k: number) => [w / k, h / k] as const;
   const [small, bright] = pair(gl, ...q(4));
   const meter = target(gl, ...q(8));
-  const lut = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_3D, lut);
-  gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, LUT_N, LUT_N, LUT_N);
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+  const lut3d = () => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_3D, t);
+    gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, LUT_N, LUT_N, LUT_N);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+    return t;
+  };
+  const lut = lut3d();
+  const lutFig = lut3d();
   return {
     gl,
     w,
@@ -246,6 +272,8 @@ const setup = (w: number, h: number): State => {
     bloom: target(gl, ...q(4)),
     lut,
     lutKey: "",
+    lutFig,
+    lutFigKey: "",
     out: target(gl, w, h),
     pixels: new ImageData(w, h),
   };
@@ -466,28 +494,74 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
   }
   // the small picture: the set at the softness of the frame's own, all the layers, the light gradient
   const small = set.deep ? set.deep.l1 : set.soft;
-  pass(
-    s,
-    s.progs.small,
-    s.small,
-    { bg: small, under: s.layer.under, shade: s.shade, mid: s.layer.mid, nearT: s.nearQ, fx: s.layer.fx, glow: s.layer.glow },
-    { ...flags, ...gradient, cam, texel: [1 / w, 1 / h], size: [w, h], thr: look.bloomThreshold, surf: look.bloomSurface }
-  );
+  const smallPass = (thr: number, surf: number, glowK: number, glowOn: boolean) =>
+    pass(
+      s,
+      s.progs.small,
+      s.small,
+      { bg: small, under: s.layer.under, shade: s.shade, mid: s.layer.mid, nearT: s.nearQ, fx: s.layer.fx, glow: s.layer.glow },
+      {
+        ...flags,
+        hasGlow: Number(has.glow && glowOn),
+        ...gradient,
+        cam,
+        texel: [1 / w, 1 / h],
+        size: [w, h],
+        thr,
+        surf,
+        figSurf: look.bloomFigures,
+        glowK,
+      }
+    );
+  // the meter: the frame's median below the title band, from an eighth-size copy of the small picture
+  const meter = () => {
+    down(s, s.small, s.meter);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, s.meter.fb);
+    gl.readPixels(0, 0, s.meter.w, s.meter.h, gl.RGBA, gl.UNSIGNED_BYTE, s.meterPx);
+    return medianOf(s.meterPx, s.meter.w, s.meter.h, Math.ceil((420 / 1920) * s.meter.h));
+  };
+  let thr = look.bloomThreshold;
+  let surf = look.bloomSurface;
+  let glowGain = 1;
+  if (has.glow && look.glowCap > 0) {
+    // how far the lights lift the frame: metered without them and with them, and turned down to the cap
+    smallPass(thr, surf, 1, false);
+    const without = meter();
+    smallPass(thr, surf, 1, true);
+    const lift = (meter() - without) * GLOW_BLOOM;
+    if (lift > look.glowCap) {
+      glowGain = look.glowCap / lift;
+    }
+  }
+  smallPass(thr, surf, glowGain, true);
   lap("small");
-  // the meter: the frame's median below the title band, from an eighth-size copy, sets the grade's mid curve
-  down(s, s.small, s.meter);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, s.meter.fb);
-  gl.readPixels(0, 0, s.meter.w, s.meter.h, gl.RGBA, gl.UNSIGNED_BYTE, s.meterPx);
-  const median = medianOf(s.meterPx, s.meter.w, s.meter.h, Math.ceil((420 / 1920) * s.meter.h));
-  const gamma = look.median === null ? 1 : gammaFor(median, look.median, look.black);
-  const lut = lutFor({ gamma, shadeMul: look.shadeMul, keyMul: look.keyMul, black: look.black });
-  if (lut.key !== s.lutKey) {
-    gl.bindTexture(gl.TEXTURE_3D, s.lut);
-    // (a 3D upload takes no unpacking options: the layers' premultiply is off for it)
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUT_N, LUT_N, LUT_N, gl.RGBA, gl.UNSIGNED_BYTE, lut.data);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    s.lutKey = lut.key;
+  // (the picture metered does not change with what blooms: no need to meter it again below)
+  const median = meter();
+  const highKeyed = look.median !== null && median > look.highKey && (surf > 0 || thr < HIGH_KEY_THRESHOLD);
+  if (highKeyed) {
+    // a pale set in full light: its surfaces stop blooming, and the lights bloom only from their whitest
+    thr = Math.max(thr, HIGH_KEY_THRESHOLD);
+    surf = 0;
+    smallPass(thr, surf, glowGain, true);
+  }
+  const gamma = look.median === null ? 1 : gammaFor(median, look.median, look.black, look.gammaRange);
+  const load = (tex: WebGLTexture, gammaOf: number, was: string) => {
+    const table = lutFor({ gamma: gammaOf, shadeMul: look.shadeMul, keyMul: look.keyMul, black: look.black });
+    if (table.key !== was) {
+      gl.bindTexture(gl.TEXTURE_3D, tex);
+      // (a 3D upload takes no unpacking options: the layers' premultiply is off for it)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUT_N, LUT_N, LUT_N, gl.RGBA, gl.UNSIGNED_BYTE, table.data);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    }
+    return table.key;
+  };
+  s.lutKey = load(s.lut, gamma, s.lutKey);
+  // the figures are lit in the scene's colours already: a pale set pulled far down does not take their faces with it
+  const figGamma = Math.min(gamma, Math.max(look.figureGammaMax, look.gammaRange[0]));
+  const figLut = figGamma !== gamma && (has.mid || has.near);
+  if (figLut) {
+    s.lutFigKey = load(s.lutFig, figGamma, s.lutFigKey);
   }
   lap("meter");
   // bloom: the brights blurred tight at a quarter and wide at an eighth
@@ -515,18 +589,23 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
       under: s.layer.under,
       shade: s.shade,
       mid: s.layer.mid,
-      nearT: s.nearQ,
+      // (a foreground asked to be sharp is laid in at full size)
+      nearT: look.nearBlur < 0.5 ? s.layer.near : s.nearQ,
       fx: s.layer.fx,
       glow: s.layer.glow,
       bloom: s.bloom,
       lut: { tex3d: s.lut },
+      lutFig: { tex3d: s.lutFig },
     },
     {
       ...flags,
       ...gradient,
       hasBloom: Number(bloomOn),
-      thr: look.bloomThreshold,
-      bloomK: (look.bloomTight + look.bloomWide) * look.bloomSurface,
+      thr,
+      bloomK: (look.bloomTight + look.bloomWide) * surf,
+      figSurf: look.bloomFigures,
+      glowK: glowGain,
+      figLut: Number(figLut),
       tint: look.keyMul,
       hasDepth: Number(Boolean(deep && look.coc)),
       coc: deep && look.coc ? [look.coc.k * px, look.coc.focus, deep.s1, deep.s2] : [0, 0, 1, 2],
@@ -546,5 +625,5 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
   lap("read");
   ctx.putImageData(s.pixels, 0, 0);
   lap("put");
-  photoLast = { ...look, median, gamma };
+  photoLast = { ...look, bloomThreshold: thr, bloomSurface: surf, median, gamma, figGamma, glowGain, highKeyed };
 };

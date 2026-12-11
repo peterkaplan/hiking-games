@@ -68,6 +68,8 @@ void main() {
  * meter and the bloom) and the full-size one.
  */
 const GRADIENT = `
+// light in the air (shafts, a lamp's spill) is mostly behind the figure nearest the lens: this much of it is cut there
+const float NEAR_AIR = 0.75;
 uniform vec2 gradAt;
 uniform float gradR;
 uniform vec3 gradCol;
@@ -113,6 +115,8 @@ uniform float hasFx;
 uniform float hasGlow;
 uniform float thr;
 uniform float surf;
+uniform float figSurf;
+uniform float glowK;
 ${GRADIENT}
 layout(location = 0) out vec4 o;
 layout(location = 1) out vec4 bright;
@@ -132,27 +136,36 @@ void main() {
   if (hasShade > 0.5) {
     col *= mix(vec3(1.0), shadeMul, texture(shade, uv).a);
   }
+  // how much of the pixel is a figure: a figure's surface does not bloom (only what gives off light does)
+  float fig = 0.0;
+  float nearA = 0.0;
   if (hasMid > 0.5) {
     vec4 f = box(mid);
     col = f.rgb + col * (1.0 - f.a);
+    fig = f.a;
   }
   if (hasNear > 0.5) {
     vec4 n = texture(nearT, uv);
     col = n.rgb + col * (1.0 - n.a);
+    fig = 1.0 - (1.0 - fig) * (1.0 - n.a);
+    nearA = n.a;
   }
   if (hasFx > 0.5) {
     vec4 e = box(fx);
     col = e.rgb + col * (1.0 - e.a);
+    fig *= 1.0 - e.a;
   }
   vec3 lights = vec3(0.0);
   if (hasGlow > 0.5) {
-    lights = box(glow).rgb;
+    lights = box(glow).rgb * glowK * (1.0 - nearA * NEAR_AIR);
     col = screen(col, lights);
   }
   col = gradient(col, uv * size);
-  o = vec4(col, 1.0);
+  // alpha: how much of the pixel the meter reads (the foreground is out of the exposure, as a camera's meter
+  // reads the scene past a shoulder)
+  o = vec4(col, 1.0 - nearA);
   float b = max(0.0, (luma(col) - thr) / (1.0 - thr));
-  bright = vec4(col * b * surf + lights * 0.6, 1.0);
+  bright = vec4(col * b * surf * mix(1.0, figSurf, fig) + lights * 0.6, 1.0);
 }`;
 
 /** The two blooms, a tight one and a wide one, laid together and tinted by the key: one tap in the full-size pass. */
@@ -192,6 +205,8 @@ uniform sampler2D fx;
 uniform sampler2D glow;
 uniform sampler2D bloom;
 uniform sampler3D lut;
+uniform sampler3D lutFig;
+uniform float figLut;
 uniform float hasUnder;
 uniform float hasShade;
 uniform float hasMid;
@@ -201,6 +216,8 @@ uniform float hasGlow;
 uniform float hasBloom;
 uniform float thr;
 uniform float bloomK;
+uniform float figSurf;
+uniform float glowK;
 uniform vec3 tint;
 uniform vec3 setMean;
 uniform float nearMix;
@@ -244,9 +261,12 @@ void main() {
   if (hasShade > 0.5) {
     col *= mix(vec3(1.0), shadeMul, texture(shade, uv).a);
   }
+  float fig = 0.0;
+  float nearA = 0.0;
   if (hasMid > 0.5) {
     vec4 f = texelFetch(mid, px, 0);
     col = f.rgb + col * (1.0 - f.a);
+    fig = f.a;
   }
   if (hasNear > 0.5) {
     // the foreground, nearest the lens and out of focus: its own colours, a little of the set's air over it, a
@@ -254,22 +274,30 @@ void main() {
     vec4 n = texture(nearT, uv);
     vec3 c = mix(n.rgb, setMean * n.a, nearMix) * mix(vec3(1.0), shadeMul, nearShade);
     col = c + col * (1.0 - n.a);
+    fig = 1.0 - (1.0 - fig) * (1.0 - n.a);
+    nearA = n.a;
   }
   if (hasFx > 0.5) {
     vec4 e = texelFetch(fx, px, 0);
     col = e.rgb + col * (1.0 - e.a);
+    fig *= 1.0 - e.a;
   }
   if (hasGlow > 0.5) {
-    col = screen(col, texture(glow, uv).rgb);
+    col = screen(col, texture(glow, uv).rgb * glowK * (1.0 - nearA * NEAR_AIR));
   }
   col = gradient(clamp(col, 0.0, 1.0), uv * size);
   if (hasBloom > 0.5) {
     // the bloom is light spilling past a bright edge: where the pixel is as bright as the light around it there is
     // no spill, so a white wall or a pale face is not hazed, only what is next to a light is lit by it
     float b = max(0.0, (luma(col) - thr) / (1.0 - thr));
-    col += max(texture(bloom, uv).rgb - col * b * bloomK * tint, 0.0);
+    col += max(texture(bloom, uv).rgb - col * b * bloomK * mix(1.0, figSurf, fig) * tint, 0.0);
   }
-  col = texture(lut, clamp(col, 0.0, 1.0) * (32.0 / 33.0) + 0.5 / 33.0).rgb;
+  vec3 cell = clamp(col, 0.0, 1.0) * (32.0 / 33.0) + 0.5 / 33.0;
+  col = texture(lut, cell).rgb;
+  if (figLut > 0.5 && fig > 0.0) {
+    // the figures through their own grade (a pale set pulled down further than they are)
+    col = mix(col, texture(lutFig, cell).rgb, fig);
+  }
   if (vigK > 0.0) {
     vec2 q = (uv - vec2(0.5, 0.48)) * vec2(size.x / size.y, 1.0);
     col *= 1.0 - vigK * smoothstep(0.32, 0.8, length(q));

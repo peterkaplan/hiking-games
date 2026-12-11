@@ -20,8 +20,9 @@ import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleL
 import { bodyMode } from "./body-mode";
 import { setKeyLight } from "./body3d/gl";
 import { modelled, setFigureLight } from "./body3d/index";
+import { lum, mixColor, toRgb } from "./cel";
 import { drawCharacter } from "./character";
-import { projectDefault, type SceneLight, sceneLightOf, sceneLook } from "./light";
+import { projectDefault, type Rgb01, type SceneLight, sceneLightOf, sceneLook, type V3 } from "./light";
 import { drawWeather, setWeatherLive } from "./weather";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
@@ -771,6 +772,143 @@ const pullOf = (shot: Shot, place: Placement, drawnT: number) => {
 };
 
 
+/**
+ * The key's direction across the picture, in canvas px (y down), one unit long: from the side the key comes
+ * from more than from above, so a figure is parted left from right as the body's own shading parts it.
+ */
+const keyAcross = (key: V3) => {
+  const x = key[0];
+  const y = -key[1] * 0.6;
+  const l = Math.hypot(x, y) || 1;
+  return { x: x / l, y: y / l };
+};
+
+let edgeCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * The band of a layer's shape along its edge on one side: every pixel of the shape whose neighbour `d` canvas
+ * px away is outside it, in `color`, on a scratch canvas the layer's size. Past the frame's edge counts as
+ * inside, so a figure cut by the frame gets no band along the cut.
+ */
+const edgeBand = (layer: HTMLCanvasElement, dx: number, dy: number, color: string) => {
+  const { width: w, height: h } = layer;
+  edgeCanvas = edgeCanvas ?? document.createElement("canvas");
+  if (edgeCanvas.width !== w || edgeCanvas.height !== h) {
+    edgeCanvas.width = w;
+    edgeCanvas.height = h;
+  }
+  const e = edgeCanvas.getContext("2d");
+  if (!e) {
+    return null;
+  }
+  e.setTransform(1, 0, 0, 1, 0, 0);
+  e.globalAlpha = 1;
+  e.filter = "none";
+  e.globalCompositeOperation = "source-over";
+  e.clearRect(0, 0, w, h);
+  e.drawImage(layer, 0, 0);
+  e.globalCompositeOperation = "destination-out";
+  e.drawImage(layer, -dx, -dy);
+  // where the shifted copy comes from past the frame
+  e.fillRect(dx > 0 ? w - dx : 0, 0, Math.abs(dx), h);
+  e.fillRect(0, dy > 0 ? h - dy : 0, w, Math.abs(dy));
+  e.globalCompositeOperation = "source-in";
+  e.fillStyle = color;
+  e.fillRect(0, 0, w, h);
+  e.globalCompositeOperation = "source-over";
+  return edgeCanvas;
+};
+
+/** Lay an edge band over the layer's own shape, softened by `soft` px, at `alpha`, inside the current clip. */
+const layBand = (lctx: Ctx2D, band: HTMLCanvasElement | null, alpha: number, soft: number) => {
+  if (!band) {
+    return;
+  }
+  lctx.save();
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.globalCompositeOperation = "source-atop";
+  lctx.globalAlpha = alpha;
+  lctx.filter = soft > 0.3 ? `blur(${soft.toFixed(2)}px)` : "none";
+  lctx.drawImage(band, 0, 0);
+  lctx.restore();
+};
+
+/** A paint under the scene's key, as light.ts sceneLook lights the cast's own colours. */
+const litBy = (color: string, k: Rgb01) => {
+  const [r, g, b] = toRgb(color);
+  return `rgb(${Math.round(r * k[0])},${Math.round(g * k[1])},${Math.round(b * k[2])})`;
+};
+
+/**
+ * Hair seen from behind, in the colours the drawn head paints it (head.ts): black hair gets a lit tone and a ring
+ * of light it can be seen by, a step above its shade; fair hair keeps its own.
+ */
+const backHairOf = (look: Look, light: SceneLight) =>
+  lum(look.hair) < 0.2
+    ? {
+        lit: mixColor(look.hair, litBy("#5c6080", light.keyMul), 0.42),
+        shade: mixColor(look.hair, look.hairShade, 0.5),
+        ring: mixColor(look.hair, litBy("#8890b8", light.keyMul), 0.6),
+        ringK: 0.85,
+      }
+    : { lit: look.hair, shade: look.hairShade, ring: mixColor(look.hair, look.hairLight, 0.6), ringK: 1 };
+
+type HeadOval = { x: number; y: number; rx: number; ry: number; roll: number };
+
+/**
+ * The back of a head in the scene's light (the cel finish): the hair in its lit tone where the face would be, the
+ * side away from the key in its shade, a crescent following the head's own outline as the body's terminator
+ * does, and a broken ring of light across the crown on the key's side. `h` is the head's oval in frame units,
+ * at the layer's base transform. (A stand-in until the head draws its own back: turnhead.ts.)
+ */
+const drawBackOfHead = (lctx: Ctx2D, layer: HTMLCanvasElement, h: HeadOval, look: Look, light: SceneLight, pixel: number) => {
+  const paint = backHairOf(look, light);
+  lctx.globalCompositeOperation = "source-atop";
+  lctx.fillStyle = paint.lit;
+  lctx.beginPath();
+  lctx.ellipse(h.x, h.y, h.rx, h.ry, h.roll, 0, Math.PI * 2);
+  lctx.fill();
+  // the two tones part left from right, as the key's side does (from above, the crown is lit and the nape is not)
+  const side = light.screenKey[0] < 0 ? -1 : 1;
+  // the ring: a broad band over the crown, broken, the longer piece toward the light; soft, as a sheen out of focus is
+  lctx.strokeStyle = paint.ring;
+  lctx.lineCap = "round";
+  lctx.lineWidth = h.rx * 0.16;
+  lctx.globalAlpha = paint.ringK * 0.7;
+  for (const [from, to] of [
+    [-0.15, 0.5],
+    [0.66, 0.95],
+  ] as const) {
+    const a0 = -Math.PI / 2 + side * from;
+    const a1 = -Math.PI / 2 + side * to;
+    lctx.beginPath();
+    lctx.ellipse(h.x, h.y - h.ry * 0.06, h.rx * 0.72, h.ry * 0.64, h.roll, Math.min(a0, a1), Math.max(a0, a1));
+    lctx.stroke();
+  }
+  lctx.globalAlpha = 1;
+  lctx.globalCompositeOperation = "source-over";
+  // the shade: the shape's edge away from the light, as far in as a third of the head's width
+  const reach = h.rx * 0.66 * pixel;
+  lctx.save();
+  lctx.beginPath();
+  lctx.ellipse(h.x, h.y, h.rx * 1.7, h.ry * 1.45, h.roll, 0, Math.PI * 2);
+  lctx.clip();
+  layBand(lctx, edgeBand(layer, -side * reach, reach * 0.25, paint.shade), 1, 1.2 * pixel);
+  lctx.restore();
+};
+
+/**
+ * A figure nearest the lens catches the key along its edge on the key's side: a rim in the key's colour round
+ * the whole shape, wide enough to stay a rim once the foreground is out of focus, so a dark back reads as a head
+ * and shoulders against the set.
+ */
+const rimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, light: SceneLight, u: number, pixel: number) => {
+  const d = keyAcross(light.screenKey);
+  const w = u * 0.1 * pixel;
+  const [r, g, b] = light.key.color.map((c) => Math.round(Math.min(1, c * 0.5 + 0.5) * 255));
+  layBand(lctx, edgeBand(layer, d.x * w, d.y * w, `rgb(${r},${g},${b})`), 0.85, w * 0.15);
+};
+
 /** A blade made legendary gives off light: its own shape, blurred tight and wide, into the light layer the photography blooms. */
 const drawBladeLight = (glow: Ctx2D, layer: HTMLCanvasElement, pixel: number) => {
   glow.save();
@@ -930,8 +1068,8 @@ export const drawCast = (
       });
     }
     // seen from behind: where the face would be there is hair, with the light caught across the crown
-    // (the cel finish keeps the hair but not the band of light, which the scene's light does not put there; the hair
-    // goes too once the head draws its own back, or the face shows through the back of a foreground head)
+    // (in the cel finish in the scene's light, two tones and a ring as the drawn head paints hair; it goes once the
+    // head draws its own back, or the face shows through the back of a foreground head)
     if ((past || place.away) && !place.subject.flags.includes("look-back") && !turningHeads()) {
       const look = lookFor(episode, place.subject.id);
       const toCentre = place.x < W / 2 ? 1 : -1;
@@ -939,22 +1077,28 @@ export const drawCast = (
       const head = headOf(place, look.male ? MALE : FEMALE, { back: true, modelled: bodyMode() === "3d" && modelled(look) });
       const hx = head.x;
       const hy = head.y + place.u * 0.14;
-      lctx.globalCompositeOperation = "source-atop";
-      lctx.fillStyle = look.hair;
-      lctx.beginPath();
-      lctx.ellipse(hx, hy, place.u * 1.04 * head.k, place.u * 1.24 * head.k, head.roll, 0, Math.PI * 2);
-      lctx.fill();
-      lctx.strokeStyle = look.hairLight;
-      lctx.lineCap = "round";
-      // one band of light: stacked arcs read as a signal icon
-      for (const [r, w, span] of cel ? [] : ([[0.8, 0.07, 0.3]] as const)) {
-        const from = toCentre < 0 ? Math.PI * 1.12 : Math.PI * (1.88 - span);
-        lctx.lineWidth = place.u * w;
+      const oval = { x: hx, y: hy, rx: place.u * 1.04 * head.k, ry: place.u * 1.24 * head.k, roll: head.roll };
+      if (light) {
+        drawBackOfHead(lctx, layer, oval, look, light, pixel);
+      } else {
+        lctx.globalCompositeOperation = "source-atop";
+        lctx.fillStyle = look.hair;
         lctx.beginPath();
-        lctx.arc(hx, hy + place.u * 0.06, place.u * r * head.k, from + head.roll, from + head.roll + Math.PI * span);
+        lctx.ellipse(oval.x, oval.y, oval.rx, oval.ry, oval.roll, 0, Math.PI * 2);
+        lctx.fill();
+        // one band of light: stacked arcs read as a signal icon
+        const from = toCentre < 0 ? Math.PI * 1.12 : Math.PI * (1.88 - 0.3);
+        lctx.strokeStyle = look.hairLight;
+        lctx.lineCap = "round";
+        lctx.lineWidth = place.u * 0.07;
+        lctx.beginPath();
+        lctx.arc(hx, hy + place.u * 0.06, place.u * 0.8 * head.k, from + head.roll, from + head.roll + Math.PI * 0.3);
         lctx.stroke();
       }
       lctx.globalCompositeOperation = "source-over";
+    }
+    if (past && light) {
+      rimOf(lctx, layer, light, place.u, pixel);
     }
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     if (silhouette) {
