@@ -166,7 +166,7 @@ in vec3 shade;
 in vec3 ink;
 in float pid;
 in float aBias;
-in vec3 aPlate;
+in vec4 aPlate;
 in float aRidge;
 in vec3 aRound;
 in vec4 aLame;
@@ -195,6 +195,7 @@ out float vZ;
 out float vBias;
 out float vPlate;
 out float vPlateV;
+out float vPlateLen;
 out float vRidge;
 out vec3 vRound;
 out vec4 vLame;
@@ -212,6 +213,7 @@ void main() {
   // across a plate, counted from its edge on the key's side of the picture: the way round it the normal turns
   vPlate = -1.0;
   vPlateV = aPlate.z;
+  vPlateLen = aPlate.w;
   if (aPlate.x >= 0.0) {
     vec3 across = mat3(modelMatrix) * vec3(cos(aPlate.y), 0.0, -sin(aPlate.y));
     vPlate = across.x * uLight.x > 0.0 ? 1.0 - aPlate.x : aPlate.x;
@@ -383,11 +385,28 @@ const ERMINE = {
  * (figure units) at its widest, from `top` to `bottom` of the plate's length and tapering to points at both, its
  * colour `white` of the way to white. Beside it on the shadow side, `gap` off, a `hair` wide hairline a third as
  * long (`hairAt`). The ridge down a breastplate's middle reads as an edge standing up: a `ridge` wide lit line on
- * its key side and its ink on the side away.
+ * its key side and its ink on the side away. On the screen the streak is a hard-edged shape `lens` of the way from the
+ * plate's colour to white, and only on a plate at least `long` from top to foot (1.2 head radii: a breastplate, a
+ * backplate, a greave's shin): on a shorter one (a sabaton's toe, a gauntlet's cuff, a knee cop, 0.4 to 0.9 of a head's
+ * radius) it is a white oval, a glint, which only the sword has. Down the
+ * breastplate's streak on its shadow side runs one dark band `band` wide, `bandInk` of the way to the ink.
  */
 /** How far a plate's normal turns from one edge to the other, taken as the same for every plate (radians). */
 const PLATE_RANGE = 2.2;
-const STREAK = { half: 0.09, top: 0.14, bottom: 0.8, white: 0.75, gap: 0.12, hair: 0.022, hairAt: [0.42, 0.64], ridge: 0.038 } as const;
+const STREAK = {
+  half: 0.09,
+  top: 0.14,
+  bottom: 0.8,
+  white: 0.75,
+  gap: 0.12,
+  hair: 0.022,
+  hairAt: [0.42, 0.64],
+  ridge: 0.038,
+  lens: 0.85,
+  long: 1.2 * 1.27,
+  band: 0.04 * 1.27,
+  bandInk: 0.5,
+} as const;
 /** The mask's blur group of lame k (1..63): past every piece number, so each lame is a group of its own. */
 const LAME_GROUP = 160;
 /**
@@ -436,6 +455,7 @@ in float vZ;
 in float vBias;
 in float vPlate;
 in float vPlateV;
+in float vPlateLen;
 in float vRidge;
 in vec4 vLame;
 in vec3 vRound;
@@ -770,12 +790,21 @@ void main() {
       float toShade = (vPlate - glint) / ppp * upp;
       float t = (vPlateV - ${STREAK.top.toFixed(2)}) / ${(STREAK.bottom - STREAK.top).toFixed(2)};
       float taper = t > 0.0 && t < 1.0 ? sin(3.14159265 * t) : 0.0;
-      bool streak = abs(toShade) < ${STREAK.half.toFixed(3)} * taper && vPlate < 0.55;
-      gloss = !lame && !inside && !dark && vPlate >= 0.0 && streak;
-      // the hairline beside it, too fine for the mask: drawn in the plate's own colour
+      // drawn here, not through the mask, so its edge is the pixel's and not the blur's: lit only, as the mask's
+      // shadow takes the shade over it
+      bool plate = !lame && !inside && !dark && vPlate >= 0.0 && vPlate < 0.55 && vPlateLen >= ${STREAK.long.toFixed(3)};
+      float half1 = ${STREAK.half.toFixed(3)} * taper;
+      float lens = plate ? clamp((half1 - abs(toShade)) / upp + 0.5, 0.0, 1.0) : 0.0;
+      // the dark band down its shadow side, on the breastplate
+      bool chest = pid == ${ID.breastplate} || pid == ${ID.breastplate2};
+      float bandEnd = half1 + ${STREAK.band.toFixed(3)} * sqrt(taper);
+      float band = plate && chest && taper > 0.0 ? clamp((toShade - half1) / upp + 0.5, 0.0, 1.0) * clamp((bandEnd - toShade) / upp + 0.5, 0.0, 1.0) : 0.0;
+      lit = mix(lit, mix(vFill, vInk, ${STREAK.bandInk.toFixed(2)}), band);
+      lit = mix(lit, mix(vFill, vec3(1.0), ${STREAK.lens.toFixed(2)}), lens);
+      // the hairline beside it, too fine for the mask: drawn in the plate's own colour (past the band, on the chest)
       float th = (vPlateV - ${STREAK.hairAt[0].toFixed(2)}) / ${(STREAK.hairAt[1] - STREAK.hairAt[0]).toFixed(2)};
       float hairTaper = th > 0.0 && th < 1.0 ? sin(3.14159265 * th) : 0.0;
-      if (!lame && !inside && !dark && vPlate >= 0.0 && abs(toShade - ${STREAK.gap.toFixed(3)}) < ${(STREAK.hair / 2).toFixed(3)} * hairTaper) {
+      if (plate && !chest && abs(toShade - ${STREAK.gap.toFixed(3)}) < ${(STREAK.hair / 2).toFixed(3)} * hairTaper) {
         lit = mix(lit, vec3(1.0), ${STREAK.white.toFixed(2)});
       }
       // the ridge down a breastplate (geometryOf ridgesOf): a lit line along its key side, its shadow along the other
@@ -2114,7 +2143,8 @@ const PLATE_TURN = 0.3;
  * middle normal), as 0..1 from one edge to the other, and that middle's angle (model space). Measured by place,
  * not by how far the normal has turned, so on a boxy plate whose turn is all at its corners a share of the way
  * across is still that share of its width; a streak drawn there runs down the plate's length. Third, how far down
- * the plate the vertex is (0 at its top, 1 at its foot), so the streak's lens is placed on the plate itself.
+ * the plate the vertex is (0 at its top, 1 at its foot), so the streak's lens is placed on the plate itself. Fourth,
+ * how long the plate is from top to foot (figure units).
  */
 const plateRun = (n: Float32Array, pos: readonly number[], out: Float32Array, a: number, b: number) => {
   let sx = 0;
@@ -2158,9 +2188,10 @@ const plateRun = (n: Float32Array, pos: readonly number[], out: Float32Array, a:
   }
   for (let i = a; i < b; i += 1) {
     const at = (pos[i * 3] ?? 0) * c - (pos[i * 3 + 2] ?? 0) * s;
-    out[i * 3] = clamp((at - at0) / (at1 - at0), 0, 1);
-    out[i * 3 + 1] = mid;
-    out[i * 3 + 2] = y1 > y0 ? (y1 - (pos[i * 3 + 1] ?? 0)) / (y1 - y0) : 0;
+    out[i * 4] = clamp((at - at0) / (at1 - at0), 0, 1);
+    out[i * 4 + 1] = mid;
+    out[i * 4 + 2] = y1 > y0 ? (y1 - (pos[i * 3 + 1] ?? 0)) / (y1 - y0) : 0;
+    out[i * 4 + 3] = y1 - y0;
   }
 };
 
@@ -2170,7 +2201,7 @@ const PLATE_OF: Record<number, number> = { [ID.breastplate2]: ID.breastplate };
 /** Each vertex's place across and down its plate (see plateRun), or -1 off metal; a plate is a run of one metal piece. */
 const platesOf = (m: Built, normals: Float32Array): Float32Array => {
   const count = m.pos.length / 3;
-  const out = new Float32Array(count * 3).fill(-1);
+  const out = new Float32Array(count * 4).fill(-1);
   const plateOf = (v: number) => {
     const id = Math.round(m.paint[v * PAINT + 9] ?? 0);
     return PLATE_OF[id] ?? id;
@@ -2201,7 +2232,7 @@ const ridgesOf = (m: Built, plates: Float32Array): Float32Array => {
   const span = half.map(() => ({ lo: Number.POSITIVE_INFINITY, hi: Number.NEGATIVE_INFINITY, sum: 0, n: 0 }));
   for (let v = 0; v < count; v += 1) {
     const k = half.indexOf(Math.round(m.paint[v * PAINT + 9] ?? 0));
-    const at = plates[v * 3] ?? -1;
+    const at = plates[v * 4] ?? -1;
     const sp = span[k];
     if (sp && at >= 0) {
       sp.lo = Math.min(sp.lo, at);
@@ -2216,7 +2247,7 @@ const ridgesOf = (m: Built, plates: Float32Array): Float32Array => {
   }
   const ridge = a.sum / a.n < b.sum / b.n ? (a.hi + b.lo) / 2 : (b.hi + a.lo) / 2;
   for (let v = 0; v < count; v += 1) {
-    if (half.includes(Math.round(m.paint[v * PAINT + 9] ?? 0)) && (plates[v * 3] ?? -1) >= 0) {
+    if (half.includes(Math.round(m.paint[v * PAINT + 9] ?? 0)) && (plates[v * 4] ?? -1) >= 0) {
       out[v] = ridge;
     }
   }
@@ -2502,7 +2533,7 @@ export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array; n
   geo.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
   geo.setAttribute("normal", new BufferAttribute(normals, 3));
   const plates = platesOf(m, normals);
-  geo.setAttribute("aPlate", new BufferAttribute(plates, 3));
+  geo.setAttribute("aPlate", new BufferAttribute(plates, 4));
   geo.setAttribute("aRidge", new BufferAttribute(ridgesOf(m, plates), 1));
   geo.setAttribute("aLame", new BufferAttribute(lamesOf(m, normals), 4));
   const paint = new InterleavedBuffer(new Float32Array(m.paint), PAINT);
