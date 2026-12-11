@@ -285,16 +285,34 @@ const KEY_SIDE = 0.15;
 /**
  * A limb's shadow on video, drawn as a key animator draws one rather than lit from the limb's normals. The side
  * away from the key is chosen once for each bone (toward the body's middle when the key lies along the bone), and
- * the shadow is a band running in from the limb's outline on that side, whose share of the limb's width follows a
- * profile down the whole limb: from `end` at the shoulder or the hip it widens to `upperArm` or `upperLeg` a third of
- * the way to the elbow or knee, carries on through the joint at `lower` and narrows to `end` again at the wrist or
- * ankle, one shape from end to end and never a stripe floating mid-limb. At the elbow and knee a wedge of shadow
- * notches in from the inside of the bend, `notch` of the width deep
- * (straight to fully bent), `notchLen` long either side of the joint (figure units). A limb on the side of the body
+ * the shadow is a band running in from the limb's outline on that side. On each bone it is a leaf, never a stripe of
+ * one width: its share of the limb's width is `arm` or `leg` times a profile along the bone, `root` of it at the
+ * shoulder or the hip (arm, leg), swelling to `swell` of it over `swellAt` of the bone, easing to `joint` of it at the
+ * elbow or the knee from either side and to `cuff` at the wrist or the ankle, so its edge curves and pinches at the
+ * joint. There a wedge of shadow `notch` of the width deep (straight to fully bent, the straight limb's floor at least)
+ * and `notchLen` long either side (figure units: a quarter of a head's radius at least) runs from the inside of the
+ * bend; on the band's own side it runs on past the band's edge, so even a straight limb breaks at its elbow or knee.
+ * From the wedge's tip a fold line (the pen's fold weight) crosses `crease` of the limb's width, tapering out and
+ * bowing `bow` of the wedge's length toward the hand or the foot. A painted shadow bias (the mesh's `bias`) widens the
+ * band by `bias` of it (a bias of -0.3 under an elbow takes 0.18 more of the width). A limb on the side of the body
  * away from the key is in shadow all over, so the far arm, the far side of the torso and the far leg read as one
  * shadow and the near limbs as lit forms with one shaped band each.
  */
-const LIMB_BAND = { upperArm: 0.4, upperLeg: 0.44, lower: 0.34, end: 0.12, notch: [0.12, 0.34], notchLen: 0.24 } as const;
+const LIMB_BAND = {
+  arm: 0.3,
+  leg: 0.32,
+  root: [0.6, 0.75],
+  swell: 1.35,
+  swellAt: [0.45, 0.65],
+  joint: 0.9,
+  cuff: 0.85,
+  notch: [0.15, 0.32],
+  notchLen: 0.24,
+  notchMin: 0.25 * 1.27,
+  crease: 0.4,
+  bow: 0.35,
+  bias: 0.6,
+} as const;
 /**
  * Cloth that hangs on video (a skirt or a robe below the waist, a cape), drawn as a key animator draws it rather
  * than lit from its normals. The side away from the key is chosen once for the figure; the shadow is a band running
@@ -530,11 +548,13 @@ float drapeFolds(vec3 p, float px) {
 ${METAL_SHADE}
 /** The share of a limb's width its band of shadow covers, a share t of the way along its upper or lower bone (LIMB_BAND). */
 float limbShare(bool arm, bool lower, float t) {
-  if (!lower) {
-    float top = arm ? ${LIMB_BAND.upperArm.toFixed(2)} : ${LIMB_BAND.upperLeg.toFixed(2)};
-    return mix(${LIMB_BAND.end.toFixed(2)}, top, smoothstep(0.0, 0.3, t)) * (1.0 - 0.12 * smoothstep(0.5, 1.0, t));
-  }
-  return mix(${LIMB_BAND.lower.toFixed(2)}, ${LIMB_BAND.end.toFixed(2)}, smoothstep(0.5, 1.0, t));
+  float base = arm ? ${LIMB_BAND.arm.toFixed(3)} : ${LIMB_BAND.leg.toFixed(3)};
+  float from = lower ? ${LIMB_BAND.joint.toFixed(3)} : arm ? ${LIMB_BAND.root[0].toFixed(3)} : ${LIMB_BAND.root[1].toFixed(3)};
+  float to = lower ? ${LIMB_BAND.cuff.toFixed(3)} : ${LIMB_BAND.joint.toFixed(3)};
+  float p = t < ${LIMB_BAND.swellAt[0].toFixed(3)}
+    ? mix(from, ${LIMB_BAND.swell.toFixed(3)}, smoothstep(0.0, ${LIMB_BAND.swellAt[0].toFixed(3)}, t))
+    : mix(${LIMB_BAND.swell.toFixed(3)}, to, smoothstep(${LIMB_BAND.swellAt[1].toFixed(3)}, 1.0, t));
+  return base * p;
 }
 /**
  * Which bone of the limb mesh (vLimb: 1 left arm, 2 right arm, 3 the legs) this point is on: its slot (-1 for
@@ -704,13 +724,16 @@ void main() {
   // (everything on the limb's mesh but its plates' lames, shaded as lames, and the shoes, which are not tubes)
   int bone = -1;
   bool limbRimHere = false;
+  float limbInk = 0.0;
   if (drawnLimb && lameNo == 0 && pid != ${ID.shoeL} && pid != ${ID.shoeR}) {
     float t;
     bone = boneAt(limbMesh, t);
     if (bone >= 0) {
       vec4 f = uSegF[bone];
       bool lower = bone - (bone / 2) * 2 == 1;
-      float share = f.x > 0.5 ? 1.0 : limbShare(bone < 4, lower, t);
+      bool arm = bone < 4;
+      // a leaf down each bone (LIMB_BAND), widened where the mesh is painted to take more shadow
+      float share = f.x > 0.5 ? 1.0 : limbShare(arm, lower, t) - ${LIMB_BAND.bias.toFixed(2)} * vBias;
       // how far across the limb as the lens sees it, -1 to 1 from one side of its outline to the other: the point's
       // offset from the bone's line (carried on past the joint, so a shoulder's or a knee's ball reads as more of the
       // tube), across the picture, over its length; the band always runs in from the outline on its side
@@ -720,12 +743,34 @@ void main() {
       float across = dot(off.xy, uSegP[bone].xy) / ol;
       bool band = across > 1.0 - 2.0 * share;
       limbRimHere = abs(across) > ${RIM_ACROSS.toFixed(2)};
-      float fromJoint = (lower ? t : 1.0 - t) * distance(uSegA[bone], uSegB[bone]);
+      float len = distance(uSegA[bone], uSegB[bone]);
+      float fromJoint = (lower ? t : 1.0 - t) * len;
       // the notch is the sleeve's or the leg's own fold: not on a cuff or a gauntlet that the bend comes close to
       bool cuff = (pid >= ${ID.cuffL} && pid <= ${ID.cuffR}) || pid == ${ID.shirtCuffL} || pid == ${ID.shirtCuffR} ||
         pid == ${ID.gauntletL} || pid == ${ID.gauntletR} || pid == ${ID.bracerL} || pid == ${ID.bracerR};
-      float deep = cuff ? 0.0 : f.y * max(0.0, 1.0 - fromJoint / f.z);
-      bool notch = deep > 0.0 && dot(off.xy, uSegC[bone].xy) / ol > 1.0 - 2.0 * deep;
+      float fade = max(0.0, 1.0 - fromJoint / f.z);
+      float deep = cuff ? 0.0 : f.y * fade;
+      // across the limb toward the inside of the bend; on the band's own side the wedge runs on past the band's edge
+      // (the band's share at the joint), so a straight limb's elbow or knee still breaks its shadow
+      float acrossC = dot(off.xy, uSegC[bone].xy) / ol;
+      bool inBand = dot(uSegC[bone].xy, uSegP[bone].xy) > 0.5 && f.x < 0.5;
+      float shareJ = inBand ? limbShare(arm, lower, lower ? 0.0 : 1.0) : 0.0;
+      bool notch = deep > 0.0 && acrossC > 1.0 - 2.0 * (shareJ + deep);
+      // the fold line from the wedge's tip at the joint, across the limb (LIMB_BAND crease), tapering out and bowing
+      // toward the hand or the foot
+      if (!cuff && f.x < 0.5 && fromJoint < f.z && mat != ${MAT.metal}) {
+        float tip = 1.0 - 2.0 * (shareJ + f.y);
+        float q = (tip - acrossC) / ${(2 * LIMB_BAND.crease).toFixed(3)};
+        if (q > 0.0 && q < 1.0) {
+          float along = lower ? fromJoint : -fromJoint;
+          float bow = ${LIMB_BAND.bow.toFixed(3)} * f.z * q * q;
+          float px = max(length(fwidth(vW.xy)), 1e-4);
+          // a brush stroke: half its weight where it leaves the wedge, full a fifth of the way, tapering out to its end
+          float qc = clamp(q, 0.0, 1.0);
+          float hw = 1.2 * uFoldHalf * (qc < 0.2 ? mix(0.5, 1.0, qc / 0.2) : pow(1.0 - (qc - 0.2) / 0.8, 0.8));
+          limbInk = clamp((hw - abs(along - bow)) / px + 0.5, 0.0, 1.0);
+        }
+      }
       // a plate on the limb (a gauntlet, a greave) keeps its own facets' light: only on the shadow side all of it
       dark = mat == ${MAT.metal} ? dark || f.x > 0.5 : inside || band || notch;
     }
@@ -881,6 +926,9 @@ void main() {
     if (drape) {
       ink = max(ink, drapeInk);
     }
+  }
+  if (!inside) {
+    ink = max(ink, limbInk);
   }
   if (mat == ${MAT.leather} && !inside) {
     float rim = abs(n.z - 0.42);
@@ -3336,7 +3384,7 @@ const loadLimbs = (g: Gl, limbs: PrintLimb[] | null | undefined, key: Vector3, m
         C[j]?.set(px, py, 0);
       }
       const notch = LIMB_BAND.notch[0] + (LIMB_BAND.notch[1] - LIMB_BAND.notch[0]) * amount;
-      F[j]?.set(full ? 1 : 0, notch, LIMB_BAND.notchLen * Math.max(0.6, limb.r / 0.6), limb.kind === "arm" ? 0 : 1);
+      F[j]?.set(full ? 1 : 0, notch, Math.max(LIMB_BAND.notchMin, LIMB_BAND.notchLen * Math.max(0.6, limb.r / 0.6)), limb.kind === "arm" ? 0 : 1);
     }
   }
 };
