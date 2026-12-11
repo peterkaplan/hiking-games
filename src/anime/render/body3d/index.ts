@@ -635,6 +635,64 @@ const hemInside = (m: Mesh, g: Garments, legs: Leg3[], toRest: (p: V3) => V3, fr
   return { ...m, normals };
 };
 
+/**
+ * A pauldron's lames (limbs.ts pauldronOn) each stand a little wider than the one above, so each one's top edge is
+ * the hard edge over the one above it; but a lame's lower edge also kicks out in a lip, and under the next lame that
+ * lip lay exactly on it and came through in dashes (a dashed line across the middle of a lame in shadow). A lip
+ * with a lame below it is laid back on its own lame (its last row carried straight on from the two before), so it
+ * stays under the next one; the last lame keeps its lip.
+ */
+const LAME = { rows: 7, across: 23 } as const;
+const PAULDRON_PIECES = new Set<number>([ID.pauldronL, ID.pauldronR, ID.pauldron2L, ID.pauldron2R]);
+
+const tuckLames = (m: Mesh): Mesh => {
+  const block = LAME.rows * LAME.across;
+  const count = m.pos.length / 3;
+  const idOf = (v: number) => Math.round(m.paint[v * PAINT + 9] ?? -1);
+  let v = 0;
+  while (v < count) {
+    if (!PAULDRON_PIECES.has(idOf(v))) {
+      v += 1;
+      continue;
+    }
+    // a run of the pauldron's own pieces: its sheets one after another, each one piece through
+    let end = v;
+    while (end < count && PAULDRON_PIECES.has(idOf(end))) {
+      end += 1;
+    }
+    const sheets: number[] = [];
+    for (let b = v; b + block <= end; b += block) {
+      const id = idOf(b);
+      let one = true;
+      for (let j = b; j < b + block; j += 1) {
+        one &&= idOf(j) === id;
+      }
+      // each sheet is one piece and the next is the other (cap, lame, cap, lame): otherwise this is not a run of lames
+      if (!one || (sheets.length > 0 && idOf(sheets.at(-1) ?? 0) === id)) {
+        break;
+      }
+      sheets.push(b);
+    }
+    for (const [k, b] of sheets.entries()) {
+      // the cap has no lip, and the last lame keeps its own
+      if (k === 0 || k === sheets.length - 1) {
+        continue;
+      }
+      for (let j = 0; j < LAME.across; j += 1) {
+        const at = (row: number) => (b + row * LAME.across + j) * 3;
+        const last = at(LAME.rows - 1);
+        const a = at(LAME.rows - 2);
+        const c = at(LAME.rows - 3);
+        for (let x = 0; x < 3; x += 1) {
+          m.pos[last + x] = 2 * (m.pos[a + x] ?? 0) - (m.pos[c + x] ?? 0);
+        }
+      }
+    }
+    v = end;
+  }
+  return m;
+};
+
 /** The torso's round normals (roundOf) carried by the skin: each the way a short step along it at rest is carried. */
 const skinnedRound = (k: Kept, skin: (p: V3) => V3): Float32Array => {
   const rest = k.garments.torso.pos;
@@ -873,7 +931,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
         (p) => add(body.hips, pitched(sub(p, rest.hips), body.pelvis))
       )
     : legMeshNow;
-  const fresh = [torso, geometryOf(legsNow), geometryOf(armMesh(g, left, !holds(-1))), geometryOf(armMesh(g, right, !holds(1)))];
+  const fresh = [torso, geometryOf(legsNow), geometryOf(tuckLames(armMesh(g, left, !holds(-1)))), geometryOf(tuckLames(armMesh(g, right, !holds(1))))];
   const [, legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
   const parts: Part[] = [];
@@ -992,8 +1050,8 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
   const fresh = [
     geometryOf(hemInside(legMesh(g, pose.legs), g, pose.legs, (p) => yawed(p, -pose.yaw), (p) => yawed(p, pose.yaw))),
-    geometryOf(armMesh(g, left, !holds(-1))),
-    geometryOf(armMesh(g, right, !holds(1))),
+    geometryOf(tuckLames(armMesh(g, left, !holds(-1)))),
+    geometryOf(tuckLames(armMesh(g, right, !holds(1)))),
   ];
   const [legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
