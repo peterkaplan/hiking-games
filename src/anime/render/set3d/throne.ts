@@ -1238,7 +1238,7 @@ const DRAPE = { top: 8.32, tie: 3.05, out: 1.62, leadTop: 0.6, leadTie: 1.18, le
  */
 const drapeGeo = (flip: number) => {
   const segU = 30;
-  const segV = 28;
+  const segV = 22;
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
@@ -1501,21 +1501,21 @@ const round = (cr: number, cy: number, rad: number, a0: number, a1: number, n = 
  */
 const atticBase = () => {
   const pts: Vector2[] = [new Vector2(0, 0.3), new Vector2(0.57, 0.3)];
-  pts.push(...round(0.52, 0.385, 0.085, -Math.PI / 2, Math.PI / 2, 10));
+  pts.push(...round(0.52, 0.385, 0.085, -Math.PI / 2, Math.PI / 2, 7));
   pts.push(new Vector2(0.5, 0.47));
-  for (let i = 0; i <= 8; i += 1) {
-    const t = i / 8;
+  for (let i = 0; i <= 5; i += 1) {
+    const t = i / 5;
     pts.push(new Vector2(0.5 - 0.045 * Math.sin(Math.PI * t), 0.475 + 0.1 * t));
   }
   pts.push(new Vector2(0.49, 0.58));
-  pts.push(...round(0.455, 0.63, 0.05, -Math.PI / 2, Math.PI / 2, 8));
+  pts.push(...round(0.455, 0.63, 0.05, -Math.PI / 2, Math.PI / 2, 6));
   pts.push(new Vector2(0.462, 0.69), new Vector2(0.462, 0.705));
-  for (let i = 1; i <= 4; i += 1) {
-    const t = i / 4;
+  for (let i = 1; i <= 2; i += 1) {
+    const t = i / 2;
     pts.push(new Vector2(0.45 + 0.012 * (1 - t) ** 2, 0.705 + 0.045 * t));
   }
   pts.push(new Vector2(0, 0.75));
-  return new LatheGeometry(pts, 40);
+  return new LatheGeometry(pts, 32);
 };
 
 /** A fluted column of white marble on an Attic base and a square plinth, under a gilt capital and its abacus. */

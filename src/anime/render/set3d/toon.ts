@@ -7,7 +7,6 @@ import {
   Color,
   Data3DTexture,
   DataTexture,
-  DataUtils,
   DepthTexture,
   DoubleSide,
   FloatType,
@@ -25,6 +24,7 @@ import {
   RGBAFormat,
   type Scene,
   type Texture,
+  UnsignedByteType,
   Vector2,
   Vector3,
   Vector4,
@@ -74,11 +74,12 @@ import { PAINTED, texture, timed } from "./textures";
  *      and metal, velvet's rim. Alongside: view normal, piece, distance.
  *   3. mirror (quarter size): the room reflected in the floor, for the polish.
  *   4. air (quarter size): the shafts, marched through the key's depth and the
- *      glass's colour; and occlusion in corners and under ledges.
- *   5. finish: the background's own line (a darker, cooler shade of each
- *      surface's own colour, thin, only on silhouettes and major creases, fading
- *      with distance; never black), occlusion, the floor's reflection, the haze
- *      of the room's air, the shafts, the glow round lamps and flames, a soft
+ *      glass's colour; occlusion in corners and under ledges; then softened,
+ *      with the glow round lamps and flames worked out alongside.
+ *   5. finish: edges smoothed (FXAA), then the background's own line (a darker,
+ *      cooler shade of each surface's own colour, thin, only on silhouettes and
+ *      major creases, fading with distance; never black), occlusion, the floor's
+ *      reflection, the haze of the room's air, the shafts, the glows, a soft
  *      shoulder so nothing clips flat. No grain.
  *   6. lens (quarter size, only when defocused): blur by distance from the
  *      focus, then laid over the sharp picture by each pixel's own blur.
@@ -183,6 +184,8 @@ export type SetOpts = {
 };
 
 const SHADOW_SIZE = 4096;
+/** the light grid holds 0 to this in its colour channels (the throne room's brightest cell is about 0.6) */
+const FILL_RANGE = 1.5;
 const TRANS_SIZE = 1024;
 const MAXP = 64;
 const MAXG = 8;
@@ -237,7 +240,6 @@ uniform mat4 uShadowVP;
 out vec3 vW;
 out vec3 vN;
 out vec2 vUv;
-out vec3 vV;
 out vec4 vS;
 invariant gl_Position;
 void main() {
@@ -246,7 +248,6 @@ void main() {
   vN = normalize(mat3(modelMatrix) * normal);
   vUv = uv;
   vec4 v = viewMatrix * w;
-  vV = v.xyz;
   vS = uShadowVP * w;
   gl_Position = projectionMatrix * v;
 }
@@ -257,7 +258,6 @@ precision highp float;
 in vec3 vW;
 in vec3 vN;
 in vec2 vUv;
-in vec3 vV;
 in vec4 vS;
 uniform mat4 viewMatrix;
 uniform vec3 cameraPos;
@@ -295,6 +295,8 @@ uniform vec3 uFillMin;
 uniform vec3 uFillSize;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
+// how far in front of the lens (worked out here rather than carried from the vertices: one varying fewer)
+float viewZ;
 ${NOISE}
 // twelve taps in a Poisson disc, the four most spread first
 const vec2 POISSON[12] = vec2[12](
@@ -307,7 +309,7 @@ float sunAt(vec4 s, vec3 n) {
     return 1.0;
   }
   float z = p.z - 0.0012 - 0.002 * (1.0 - abs(dot(n, uSun)));
-  if (uPass == 2 || -vV.z > 14.0) {
+  if (uPass == 2 || viewZ > 14.0) {
     // in the floor's reflection, and far off where an edge is a pixel or two, one tap is plenty
     return texture(tShadow, vec3(p.xy, z));
   }
@@ -345,6 +347,7 @@ vec2 faceCoords(vec3 n) {
   return a.x > a.z ? vec2(vW.z * sign(n.x), vW.y) : vec2(-vW.x * sign(n.z), vW.y);
 }
 void main() {
+  viewZ = -dot(vec4(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z, viewMatrix[3].z), vec4(vW, 1.0));
   vec3 n = normalize(vN);
   vec3 toEye = normalize(cameraPos - vW);
   // whatever way the triangles were wound, the face we see faces us
@@ -425,7 +428,7 @@ void main() {
     // brighter toward the top of a tall window, where it sees more sky
     c *= uGlow * (0.92 + 0.12 * smoothstep(2.0, 9.0, vW.y));
     oCol = vec4(c, uPass == 2 ? vW.y + 1.0 : 1.0);
-    oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, -vV.z);
+    oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, viewZ);
     return;
   }
   if (uKind == ${SHADER.sky} || uKind == ${SHADER.flame}) {
@@ -439,7 +442,7 @@ void main() {
       c = mix(c, vec3(1.0, 0.97, 0.86), smoothstep(0.7, 1.0, core)) * max(uGlow, 1.0) * 0.85;
     }
     oCol = vec4(c, uPass == 2 ? vW.y + 1.0 : 1.0);
-    oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, -vV.z);
+    oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, viewZ);
     return;
   }
   if (uKind == ${SHADER.vault} && uMap == 0) {
@@ -464,7 +467,7 @@ void main() {
   float rise = 1.0 - uRise.z * smoothstep(uRise.x, uRise.y, vW.y);
   vec3 amb = uShade * hemi * uAmbK * rise;
   // the soft lights (windows, lamps, candles), gathered ahead into a grid round the room: one read
-  vec3 fill = grid.rgb;
+  vec3 fill = grid.rgb * ${FILL_RANGE.toFixed(2)};
   vec3 key = uSunColor * uSunK * (0.8 + 0.2 * ndl) * lit * through;
   // the floor's light up the walls: strongest at the foot, gone by uWallBounce.w
   float foot = 1.0 - smoothstep(0.0, uWallBounce.w, vW.y);
@@ -520,7 +523,7 @@ void main() {
     return;
   }
   oCol = vec4(col, lit);
-  oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, -vV.z);
+  oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, viewZ);
 }
 `;
 
@@ -609,15 +612,17 @@ void main() {
   float len = min(depth / max(-dir.z, 1e-3), uFar);
   vec3 o = (uViewInv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec3 d = normalize((uViewInv * vec4(dir, 0.0)).xyz);
-  const int N = 10;
+  const int N = 8;
   // interleaved-gradient jitter: an even, fine pattern the air's own blur pass melts away (white noise left grain)
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed * 7.0, vec2(0.06711056, 0.00583715))));
   vec3 sum = vec3(0.0);
+  // the key's camera is orthographic, so a point's place in its map moves in a straight line along the ray
+  vec3 q0 = (uShadowVP * vec4(o, 1.0)).xyz * 0.5 + 0.5;
+  vec3 qd = (uShadowVP * vec4(d, 0.0)).xyz * 0.5;
   for (int i = 0; i < N; i++) {
     float t = (float(i) + jitter) / float(N) * len;
-    vec3 p = o + d * t;
-    vec4 s = uShadowVP * vec4(p, 1.0);
-    vec3 q = s.xyz / s.w * 0.5 + 0.5;
+    vec3 q = q0 + qd * t;
+    float py = o.y + d.y * t;
     if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) {
       continue;
     }
@@ -629,7 +634,7 @@ void main() {
     vec3 through = q.z - 0.003 > g.a ? g.rgb : vec3(1.0);
     // the dust is thicker low in the room and thins toward the roof; and a beam is not painted across the lens
     // itself (the air in the first few metres, lit, would lay a white plume over the picture's foot)
-    sum += through * lit * (1.0 - smoothstep(1.5, uTop, p.y) * 0.7) * smoothstep(0.8, 3.5, t);
+    sum += through * lit * (1.0 - smoothstep(1.5, uTop, py) * 0.7) * smoothstep(0.8, 3.5, t);
   }
   vec3 amount = sum / float(N) * len;
   // more light scattered toward the lens when looking into the sun
@@ -645,7 +650,7 @@ void main() {
     // one fixed spiral for every pixel: neighbours agree, so the shading is smooth (a random turn per pixel left grain)
     float rot = 0.7;
     float occ = 0.0;
-    const int K = 8;
+    const int K = 6;
     for (int k = 0; k < K; k++) {
       float fk = float(k);
       float a = rot + fk * 2.39996;
@@ -670,18 +675,46 @@ void main() {
 }
 `;
 
-/** The air softened: a tent over three by three of its quarter-size texels, so the march's jitter and the occlusion's spiral leave no grain. */
+/**
+ * The air softened: a tent over three by three of its quarter-size texels, so the march's jitter and the
+ * occlusion's spiral leave no grain. And the glow round lamps and flames, which is soft everywhere, worked out
+ * here at a quarter of the size rather than for every pixel of the frame (behind nothing nearer than them).
+ */
 const AIR_SOFT_FRAG = `
 precision highp float;
 in vec2 vUv;
 uniform sampler2D tAir;
+uniform sampler2D tInfo;
 uniform vec2 uStep;
-out vec4 oAir;
+uniform vec2 uFull;
+uniform vec4 uGlowAt[${MAXG}];
+uniform vec4 uGlowCol[${MAXG}];
+uniform int uGlows;
+layout(location = 0) out vec4 oAir;
+layout(location = 1) out vec4 oGlow;
 void main() {
   vec2 d = uStep * 0.5;
   vec4 s = texture(tAir, vUv + vec2(-d.x, -d.y)) + texture(tAir, vUv + vec2(d.x, -d.y));
   s += texture(tAir, vUv + vec2(-d.x, d.y)) + texture(tAir, vUv + vec2(d.x, d.y));
   oAir = s * 0.25;
+  vec3 glow = vec3(0.0);
+  if (uGlows > 0) {
+    vec2 fp = vUv * uFull;
+    float d0 = texelFetch(tInfo, clamp(ivec2(fp), ivec2(0), ivec2(uFull) - 1), 0).a;
+    d0 = d0 > 0.0 ? d0 : 200.0;
+    for (int g = 0; g < ${MAXG}; g++) {
+      if (g >= uGlows) {
+        break;
+      }
+      vec4 at = uGlowAt[g];
+      float r = length(fp - at.xy) / at.z;
+      if (r > 2.2 || (d0 + 0.25 < at.w && r < 0.25)) {
+        continue;
+      }
+      glow += uGlowCol[g].rgb * (exp(-r * r * 3.0) * 0.55 + exp(-r * 9.0) * 0.6);
+    }
+  }
+  oGlow = vec4(glow, 1.0);
 }
 `;
 
@@ -703,9 +736,7 @@ uniform vec3 uShade;
 uniform float uShafts;
 uniform float uLine;
 uniform float uReflect;
-uniform vec4 uGlowAt[${MAXG}];
-uniform vec4 uGlowCol[${MAXG}];
-uniform int uGlows;
+uniform sampler2D tGlow;
 uniform int uDebug;
 uniform float uKnee;
 out vec4 oColor;
@@ -825,18 +856,8 @@ void main() {
   // (over the carpet a warm scarlet glow, not a white veil that turns it pink)
   vec3 sh = uSunColor * air.rgb * uShafts;
   c += sh * mix(vec3(1.0), c / max(luma(c), 1e-3), 0.6) / (1.0 + luma(sh) * 1.5);
-  // glow round lamps and flames, behind nothing nearer than them
-  for (int g = 0; g < ${MAXG}; g++) {
-    if (g >= uGlows) {
-      break;
-    }
-    vec4 at = uGlowAt[g];
-    float r = length(gl_FragCoord.xy - at.xy) / at.z;
-    if (r > 2.2 || (d0 + 0.25 < at.w && r < 0.25)) {
-      continue;
-    }
-    c += uGlowCol[g].rgb * (exp(-r * r * 3.0) * 0.55 + exp(-r * 9.0) * 0.6);
-  }
+  // glow round lamps and flames (worked out at a quarter of the size with the air)
+  c += texture(tGlow, vUv).rgb;
   // a soft shoulder so the brightest things never clip flat: rolled off by value, so a lit cream stays cream
   // instead of bleaching toward white channel by channel
   float lum = luma(c);
@@ -984,7 +1005,7 @@ const setup = (): Gl => {
   }
   const refl = new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
   const air = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
-  const airSoft = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  const airSoft = new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const sharp = new WebGLRenderTarget(4, 4, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const blur = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const depthMat = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, side: DoubleSide });
@@ -1003,11 +1024,20 @@ const setup = (): Gl => {
     uTop: { value: 13 },
     uAoRadius: { value: 0.85 },
   });
-  const airSoftMat = quadPass(AIR_SOFT_FRAG, { tAir: { value: air.texture }, uStep: { value: new Vector2() } });
+  const airSoftMat = quadPass(AIR_SOFT_FRAG, {
+    tAir: { value: air.texture },
+    tInfo: { value: gbuf.textures[1] },
+    uStep: { value: new Vector2() },
+    uFull: { value: new Vector2() },
+    uGlowAt: { value: Array.from({ length: MAXG }, () => new Vector4()) },
+    uGlowCol: { value: Array.from({ length: MAXG }, () => new Vector4()) },
+    uGlows: { value: 0 },
+  });
   const finishMat = quadPass(FINISH_FRAG, FINISH_VERT, {
     tCol: { value: gbuf.textures[0] },
     tInfo: { value: gbuf.textures[1] },
-    tAir: { value: airSoft.texture },
+    tAir: { value: airSoft.textures[0] },
+    tGlow: { value: airSoft.textures[1] },
     tRefl: { value: refl.textures[0] },
     tMat: { value: MAT_TEX },
     uSize: { value: new Vector2() },
@@ -1019,9 +1049,6 @@ const setup = (): Gl => {
     uLine: { value: 1 },
     uReflect: { value: 1 },
     uProjInv: { value: new Matrix4() },
-    uGlowAt: { value: Array.from({ length: MAXG }, () => new Vector4()) },
-    uGlowCol: { value: Array.from({ length: MAXG }, () => new Vector4()) },
-    uGlows: { value: 0 },
     uDebug: { value: 0 },
     uKnee: { value: 0.8 },
   });
@@ -1374,8 +1401,11 @@ const fillOf = (points: PointLight[], centre: [number, number, number], halfSize
   const nx = Math.min(FILL_MAX, Math.max(2, Math.ceil(size.x / FILL_CELL)));
   const ny = Math.min(FILL_MAX, Math.max(2, Math.ceil(size.y / FILL_CELL)));
   const nz = Math.min(FILL_MAX, Math.max(2, Math.ceil(size.z / FILL_CELL)));
-  const irr = new Uint16Array(nx * ny * nz * 4);
-  const half = DataUtils.toHalfFloat;
+  const irr = new Uint8Array(nx * ny * nz * 4);
+  // eight bits a channel over 0 to FILL_RANGE (a step of 0.006, smooth once filtered): the read is the most
+  // frequent in the paint, and a byte texel filters fastest
+  const half = (v: number) => Math.round(Math.min(1, Math.max(0, v / FILL_RANGE)) * 255);
+  const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
   for (let k = 0; k < nz; k++) {
     const z = lo.z + ((k + 0.5) / nz) * size.z;
     for (let j = 0; j < ny; j++) {
@@ -1400,13 +1430,13 @@ const fillOf = (points: PointLight[], centre: [number, number, number], halfSize
         irr[o] = half(r * FILL_FACING);
         irr[o + 1] = half(g * FILL_FACING);
         irr[o + 2] = half(b * FILL_FACING);
-        irr[o + 3] = half(Math.min(1, Math.max(0, (drift - 0.5) * 1.6 + 0.5)));
+        irr[o + 3] = byte((drift - 0.5) * 1.6 + 0.5);
       }
     }
   }
   const t = new Data3DTexture(irr, nx, ny, nz);
   t.format = RGBAFormat;
-  t.type = HalfFloatType;
+  t.type = UnsignedByteType;
   t.minFilter = LinearFilter;
   t.magFilter = LinearFilter;
   t.unpackAlignment = 1;
@@ -1482,6 +1512,27 @@ const lowestOf = (m: Mesh) => {
   return box.min.y;
 };
 
+/**
+ * A small piece dense with triangles (a carved arm, a curtain's folds) hides little behind it but costs the
+ * depth pass as much as a wall: it is left out of the depth pass and painted with an ordinary depth test.
+ */
+const DENSE = new WeakMap<Mesh, boolean>();
+const denseOf = (m: Mesh) => {
+  const had = DENSE.get(m);
+  if (had !== undefined) {
+    return had;
+  }
+  const g = m.geometry;
+  if (!g.boundingSphere) {
+    g.computeBoundingSphere();
+  }
+  const tris = g.index ? g.index.count / 3 : (g.getAttribute("position")?.count ?? 0) / 3;
+  const r = g.boundingSphere?.radius ?? 0;
+  const dense = tris > 600 && r < 5;
+  DENSE.set(m, dense);
+  return dense;
+};
+
 /** Glows round points that ask for one, as the lens sees them: frame pixels, radius, depth. */
 const glowsOf = (light: Lighting, camera: PerspectiveCamera, W: number, H: number) => {
   const out: { at: Vector4; col: Vector4 }[] = [];
@@ -1537,7 +1588,7 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
     if (m?.uniforms?.cameraPos) {
       eyes.push(m.uniforms.cameraPos.value as Vector3);
     }
-    if (m?.defines?.ALPHA_TEST && o.visible) {
+    if ((m?.defines?.ALPHA_TEST || ((o as Mesh).isMesh && denseOf(o as Mesh))) && o.visible) {
       cut.push(o as Mesh);
     }
     if ((o as Mesh).isMesh && o.visible && lowestOf(o as Mesh) > top) {
@@ -1570,7 +1621,8 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   g.renderer.setRenderTarget(g.gbuf);
   g.renderer.setClearColor(0x000000, 0);
   g.renderer.clear(true, true, false);
-  // the depth first, so each pixel is painted once (cut-outs, which a depth alone cannot cut, wait for the paint)
+  // the depth first, so each pixel is painted once (cut-outs, which a depth alone cannot cut, and small dense
+  // pieces, which hide little, wait for the paint)
   for (const m of cut) {
     m.visible = false;
   }
@@ -1629,7 +1681,17 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   g.quad.material = g.airMat;
   g.renderer.setRenderTarget(g.air);
   g.renderer.render(g.quad, g.quadCam);
-  (g.airSoftMat.uniforms.uStep?.value as Vector2).set(1 / aw, 1 / ah);
+  const sm = g.airSoftMat.uniforms;
+  (sm.uStep?.value as Vector2).set(1 / aw, 1 / ah);
+  (sm.uFull?.value as Vector2).set(W, H);
+  const glows = glowsOf(light, camera, W, H);
+  for (const [i, gw] of glows.entries()) {
+    (sm.uGlowAt?.value as Vector4[])[i]?.copy(gw.at);
+    (sm.uGlowCol?.value as Vector4[])[i]?.copy(gw.col);
+  }
+  if (sm.uGlows) {
+    sm.uGlows.value = glows.length;
+  }
   g.quad.material = g.airSoftMat;
   g.renderer.setRenderTarget(g.airSoft);
   g.renderer.render(g.quad, g.quadCam);
@@ -1645,19 +1707,13 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   (f.uSunColor?.value as Vector3).copy(SHARED.uSunColor.value);
   (f.uShade?.value as Vector3).copy(SHARED.uShade.value);
   (f.uProjInv?.value as Matrix4).copy(camera.projectionMatrixInverse);
-  const glows = glowsOf(light, camera, W, H);
-  for (const [i, gw] of glows.entries()) {
-    (f.uGlowAt?.value as Vector4[])[i]?.copy(gw.at);
-    (f.uGlowCol?.value as Vector4[])[i]?.copy(gw.col);
-  }
   if (f.uKnee) {
     f.uKnee.value = light.knee ?? 0.8;
   }
-  if (f.uHazeDist && f.uShafts && f.uLine && f.uGlows && f.uReflect) {
+  if (f.uHazeDist && f.uShafts && f.uLine && f.uReflect) {
     f.uHazeDist.value = light.hazeDistance ?? 1 / Math.max(1e-4, light.hazeDensity);
     f.uShafts.value = light.shafts;
     f.uLine.value = Math.max(1, Math.round(W / 1080));
-    f.uGlows.value = glows.length;
     f.uReflect.value = light.reflect ?? 1;
   }
   const blurPx = (lens.blur ?? 0) * (W / 1080);
