@@ -197,14 +197,19 @@ const pauldronOn = (m: Mesh, p: Pauldron, a: Arm3, i: number, r: number) => {
     tubeAlong(m, rim, rim.map(() => R * 0.07), p.trim[i] as Paint, { sides: 6 });
   }
   if (p.fin) {
-    // the haute-piece: a flange standing up on the neck side of the cap, to turn a blade from the neck
-    const rows = spread(0, 1, 3).map((h) =>
-      spread(-1.1, 1.1, 10).map((psi) => {
-        const base = at(R * 1.02, 0.55, Math.PI - psi * 0.6);
-        return madd(madd(base, top, h * R * 0.55), e1, -h * R * 0.12);
-      })
-    );
-    sheet(m, rows, (p.trim ?? p.pair)[i] as Paint, false);
+    // the haute-piece: a flange of the plate standing up on the neck side of the cap, to turn a blade from the neck;
+    // its top edge arched, highest over the shoulder, and rolled in the trim
+    const rise = (psi: number) => R * 0.5 * (1 - 0.65 * (psi / 1.1) ** 2);
+    const point = (h: number, psi: number) => {
+      const base = at(R * 1.02, 0.55, Math.PI - psi * 0.6);
+      return madd(madd(base, top, h * rise(psi)), e1, -h * R * 0.14);
+    };
+    const psis2 = spread(-1.1, 1.1, 14);
+    sheet(m, spread(0, 1, 4).map((h) => psis2.map((psi) => point(h, psi))), p.pair[i] as Paint, false);
+    if (p.trim) {
+      const edge = psis2.map((psi) => point(1, psi));
+      tubeAlong(m, edge, edge.map(() => R * 0.05), p.trim[i] as Paint, { sides: 6 });
+    }
   }
 };
 

@@ -1,10 +1,10 @@
 import type { Build } from "../../engine/rig";
 import { mixColor, shadeOf } from "../cel";
 import type { Look } from "../looks";
-import { printing } from "../style";
+import { printing, styleNow } from "../style";
 import { MATERIALS } from "./material";
 import { cross, dot, len, lerp, smoothstep, sub, type V3 } from "./math";
-import { ellipsoid, framesAlong, markPaint, type Mesh, newMesh, type Paint, sheet, tubeAlong } from "./mesh";
+import { ellipsoid, framesAlong, MARK, markPaint, type Mesh, newMesh, PAINT, type Paint, sheet, tubeAlong } from "./mesh";
 import {
   around,
   badge,
@@ -421,7 +421,7 @@ const hero = (look: Look, b: Build, st: Section[]) =>
     tassets: 2,
     greave: 1.0,
     gorget: false,
-    cape: { hem: b.floorY - 0.9, ease: 0.42, flare: 0.6 * b.shoulderW, folds: 7, depth: 0.38, wrapTop: 0.75, wrapLow: 1.75, fill: printing() ? look.trim : HERO_VIDEO.cape, lining: "#e0b850", collar: 0.35 },
+    cape: { hem: b.floorY - 0.9, ease: 0.36, flare: 0.2 * b.shoulderW, folds: 7, depth: 0.34, wrapTop: 0.75, wrapLow: 1.8, fill: printing() ? look.trim : HERO_VIDEO.cape, lining: "#e0b850", collar: 0.35 },
   });
 
 const knight = (look: Look, b: Build, st: Section[]) =>
@@ -740,17 +740,23 @@ const guild = (look: Look, b: Build, st: Section[]): Garments => {
 };
 
 /**
- * The noble: his frock coat, a cape from the shoulders to the calf in a darker shade of the coat lined in the trim's
- * silver, a collar of grey fox fur round the shoulders, open at the throat.
+ * The noble: his frock coat, a cape from the shoulders to the calf in a darker shade of the coat, lined darker
+ * still, and a collar of grey fox fur round the shoulders whose ends fall onto the chest.
  */
 const noble = (look: Look, b: Build, st: Section[]): Garments => {
   const g = coat(look, b, st);
   const m = g.torso;
   const sy = b.shoulderY;
-  cape(m, st, b, { hem: b.floorY - 2.0, ease: 0.34, flare: 0.5 * b.shoulderW, folds: 7, depth: 0.3, wrapTop: 0.95, wrapLow: 1.7, fill: mixColor(look.cloth, "#000000", 0.3), lining: mixColor(look.trim, look.cloth, 0.3), collar: 0 });
-  const s = eased(sectionAt(st, sy - 0.12), 0.46);
-  const roll = spread(0.5, Math.PI * 2 - 0.5, 48).map((phi) => onSection(s, phi));
-  tubeAlong(m, roll, roll.map(() => 0.36), clothPaint("#c8c4bc", ID.mantle), { sides: 16, capStart: 0.24, capEnd: 0.24, shape: furred(roll) });
+  cape(m, st, b, { hem: b.floorY - 2.0, ease: 0.34, flare: 0.3 * b.shoulderW, folds: 7, depth: 0.3, wrapTop: 0.95, wrapLow: 1.8, fill: mixColor(look.cloth, "#000000", 0.3), lining: mixColor(look.clothShade, "#000000", 0.2), collar: 0 });
+  // the fox lies round the back of the neck and over the shoulders, its two ends falling onto the chest and thinning
+  const front = (phi: number) => ((1 + Math.cos(phi)) / 2) ** 2;
+  const phis = spread(0.42, Math.PI * 2 - 0.42, 48);
+  const roll = phis.map((phi) => {
+    const y = sy - 0.2 + 0.85 * front(phi);
+    return onSection(eased(sectionAt(st, y), 0.4 - 0.12 * front(phi)), phi);
+  });
+  const radii = phis.map((phi) => 0.36 - 0.16 * front(phi) ** 1.5);
+  tubeAlong(m, roll, radii, clothPaint("#c8c4bc", ID.mantle), { sides: 16, capStart: 0.16, capEnd: 0.16, shape: furred(roll) });
   return { ...g, torso: m };
 };
 
@@ -777,16 +783,66 @@ const KITS: Record<string, (look: Look, b: Build, st: Section[]) => Garments> = 
 /** The look's kit, if it wears one. */
 export const kitOf = (look: Look) => look.extras.find((e) => e in KITS);
 
+/** Pieces that stand off the body (collars, trims, fur, plate, buttons): the bias paint leaves them as they are. */
+const UNBIASED = new Set<number>([ID.collar, ID.shirtCollar, ID.lapel, ID.capeCollar, ID.ermine, ID.mantle, ID.trim, ID.button, ID.buckle, ID.clasp, ID.crest, ID.knot]);
+
+/**
+ * The shadow bias painted on the torso (mesh.ts Mesh.bias), as gl.ts reads it: what pushes cloth into shade or out of it.
+ * The cel pass's line is at N.L 0.32 and the key lights the front of a torso at about 0.8, so a turn under (the hem,
+ * the armpit) has to push by more than the brief's 0.3 to cross it: those take `deep`.
+ */
+const TORSO_BIAS = { under: -0.3, deep: -0.6, front: 0.2 } as const;
+
+/**
+ * Paint the torso's shadow bias, for the cel finish only: a ring of shade under the collar, the turn of each hem
+ * (the cloth just above where it ends) in shade, and the front planes of the chest a little lit. The print and the
+ * page shade as they did.
+ */
+const biased = (g: Garments): Garments => {
+  if (printing() || styleNow() !== "cel") {
+    return g;
+  }
+  const m = g.torso;
+  const sy = g.build.shoulderY;
+  const count = m.pos.length / 3;
+  // the lowest point of each piece: where its hem is
+  const hemOf = new Map<number, number>();
+  for (let v = 0; v < count; v += 1) {
+    const id = m.paint[v * PAINT + 9] ?? 0;
+    hemOf.set(id, Math.max(hemOf.get(id) ?? Number.NEGATIVE_INFINITY, -(m.pos[v * 3 + 1] ?? 0)));
+  }
+  const bias = new Array<number>(count).fill(0);
+  for (let v = 0; v < count; v += 1) {
+    const id = m.paint[v * PAINT + 9] ?? 0;
+    if (UNBIASED.has(id) || id >= MARK) {
+      continue;
+    }
+    const x = m.pos[v * 3] ?? 0;
+    const y = -(m.pos[v * 3 + 1] ?? 0);
+    const z = m.pos[v * 3 + 2] ?? 0;
+    const st = sectionAt(g.stations, y);
+    const facing = z - st.cz > 0 ? (z - st.cz) / Math.max(1e-3, Math.hypot(x, z - st.cz)) : 0;
+    const collar = 1 - smoothstep(sy - 0.38, sy + 0.05, y);
+    const hem = smoothstep(0.2, 0, (hemOf.get(id) ?? y) - y) * (y > g.build.waistY - 0.5 ? 1 : 0);
+    const chest = smoothstep(sy + 0.2, sy + 0.7, y) * (1 - smoothstep(sy + 1.6, sy + 2.2, y)) * smoothstep(0.55, 0.9, facing);
+    // the armpit: the side of the torso under the arm, from the arm's root down the ribs, where the cloth turns away
+    const sideways = Math.abs(x) / Math.max(1e-3, Math.hypot(x, z - st.cz));
+    const pit = smoothstep(0.75, 0.95, sideways) * smoothstep(sy - 0.1, sy + 0.25, y) * (1 - smoothstep(sy + 0.9, sy + 1.5, y));
+    bias[v] = TORSO_BIAS.under * collar + TORSO_BIAS.deep * Math.min(1, hem + pit) + TORSO_BIAS.front * chest;
+  }
+  return { ...g, torso: { ...m, bias } };
+};
+
 /** The garments a look is modelled in: its kit's, or its outfit's. */
 export const garmentsFor = (look: Look, b: Build): Garments => {
   const kit = kitOf(look);
   const make = kit ? KITS[kit] : undefined;
   if (!make) {
-    return baseGarments(look, b);
+    return biased(baseGarments(look, b));
   }
   capeOff = look.extras.includes("nocape");
   try {
-    return make(look, b, bodySections(b, look.male));
+    return biased(make(look, b, bodySections(b, look.male)));
   } finally {
     capeOff = false;
   }
