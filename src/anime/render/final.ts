@@ -27,7 +27,7 @@ import { lum, mixColor, shadeOf, toRgb } from "./cel";
 import { drawCharacter } from "./character";
 import { drawsBackOfHead } from "./head";
 import { projectDefault, type Rgb01, type SceneLight, sceneLightIn3d, sceneLightOf, sceneLook, type V3 } from "./light";
-import { lightOf, loadSet, renderSet, type WorldCam } from "./set3d/index";
+import { floorAt, lightOf, loadSet, renderSet, type WorldCam } from "./set3d/index";
 import { drawWeather, drawWeatherLit, setWeatherLive } from "./weather";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
@@ -192,12 +192,15 @@ const drawVehicles = (sctx: Ctx2D, shot: Shot, view: SetView | null) => {
  * figures) each also throws the lens's flare: a thin bar of light across the
  * frame, 2 px tall and 600 px long.
  */
-const drawLamps = (ctx: Ctx2D, cam: ReturnType<typeof cameraOf>, streak = false) => {
+const drawLamps = (ctx: Ctx2D, cam: ReturnType<typeof cameraOf> | null, streak = false) => {
   if (setLamps.length === 0) {
     return;
   }
   ctx.save();
-  applyCamera(ctx, cam, 0.5);
+  // (in a 3D set the lamps were found through the moving lens already)
+  if (cam) {
+    applyCamera(ctx, cam, 0.5);
+  }
   ctx.globalCompositeOperation = "screen";
   for (const lamp of setLamps) {
     const g = ctx.createRadialGradient(lamp.x, lamp.y, lamp.r * 0.4, lamp.x, lamp.y, lamp.r * 5);
@@ -2892,15 +2895,195 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
 /** How far back the page's vehicles stand (page/vehicle.ts DEPTH), metres from the wide shot's lens. */
 const VEHICLE_DEPTH = { near: 7.5, mid: 13, far: 42 } as const;
 
+/** Drawn this frame: a vehicle built in 3D, which keeps the set from being held as it was. */
+let world3dVehicle = false;
+
+/**
+ * The lorry as the truck set builds it (render/set3d's 'truck' set, its face TRUCK_FACE m down the road from that
+ * set's lens, head on to it, `half` wide each side of the lane's middle, `top` tall, `long` from face to tail).
+ */
+const TRUCK_SET = { face: 7.5, half: 1.6, top: 3.9, long: 9.4, lamp: { across: 0.86, up: 0.83 } } as const;
+
+let truckCanvas: HTMLCanvasElement | null = null;
+let truckMask: HTMLCanvasElement | null = null;
+
+/**
+ * A truck among a shot's subjects, in 3D: the truck set photographed by a lens stood to its lorry as this shot's
+ * lens stands to where the script put the truck (its distance and its place across the wide shot, head on to the
+ * lens), and only the lorry kept, the pixels whose depth puts them inside its box and nearer than this set; laid
+ * into the set's picture and its depth. Returns its headlights in frame px.
+ */
+const truckIn3d = (
+  sctx: Ctx2D,
+  w: ShotWorld,
+  spot: NonNullable<Shot["vehicles"]>[number],
+  floorY: number,
+  depth: NonNullable<World3d["depth"]>,
+  time: number
+) => {
+  const rest = w.rest;
+  const { right: rr, back: rb } = axesOf(rest);
+  const rLen = Math.hypot(rr[0], rr[2]) || 1;
+  const bLen = Math.hypot(rb[0], rb[2]) || 1;
+  const z = VEHICLE_DEPTH[spot.depth];
+  const across = ((spot.x * W - W / 2) * z) / 2380;
+  // the truck's face on the floor, and the way it faces: at the lens at rest
+  const face: Pt3 = [rest.pos[0] + (rr[0] / rLen) * across - (rb[0] / bLen) * z, floorY, rest.pos[2] + (rr[2] / rLen) * across - (rb[2] / bLen) * z];
+  const fLen = Math.hypot(rest.pos[0] - face[0], rest.pos[2] - face[2]) || 1;
+  const fwd: Pt3 = [(rest.pos[0] - face[0]) / fLen, 0, (rest.pos[2] - face[2]) / fLen];
+  const side: Pt3 = [fwd[2], 0, -fwd[0]];
+  const handle = loadSet("truck");
+  const tFloor = floorAt(handle, 0, TRUCK_SET.face);
+  const tFace: Pt3 = [0, tFloor, TRUCK_SET.face];
+  const tFwd: Pt3 = [0, 0, -1];
+  const tSide: Pt3 = [tFwd[2], 0, -tFwd[0]];
+  const along = (p: readonly number[]) => {
+    const d = [(p[0] ?? 0) - face[0], (p[1] ?? 0) - face[1], (p[2] ?? 0) - face[2]];
+    const a = d[0] * fwd[0] + d[2] * fwd[2];
+    const b = d[0] * side[0] + d[2] * side[2];
+    return [tFace[0] + a * tFwd[0] + b * tSide[0], tFace[1] + d[1], tFace[2] + a * tFwd[2] + b * tSide[2]] as Pt3;
+  };
+  const cam = w.cam;
+  const tCam: WorldCam = { pos: along(cam.pos), target: along(cam.target), fovY: cam.fovY, ...(cam.roll === undefined ? {} : { roll: cam.roll }) };
+  const { width, height } = sctx.canvas;
+  truckCanvas = truckCanvas ?? document.createElement("canvas");
+  if (truckCanvas.width !== width || truckCanvas.height !== height) {
+    truckCanvas.width = width;
+    truckCanvas.height = height;
+  }
+  const tctx = truckCanvas.getContext("2d");
+  if (!tctx) {
+    return [];
+  }
+  const painted = renderSet(handle, tCam, time, tctx, { depth: true, moving: w.moving, rain: { from: 1e5 } });
+  const td = painted.depth;
+  if (!td || td.length !== depth.data.length) {
+    return [];
+  }
+  // the lorry's pixels: where the depth puts the point inside its box, nearer than this set
+  const dw = depth.width;
+  const dh = depth.height;
+  truckMask = truckMask ?? document.createElement("canvas");
+  if (truckMask.width !== dw || truckMask.height !== dh) {
+    truckMask.width = dw;
+    truckMask.height = dh;
+  }
+  const mctx = truckMask.getContext("2d");
+  if (!mctx) {
+    return [];
+  }
+  const mask = mctx.createImageData(dw, dh);
+  const { right, up, back } = axesOf(tCam);
+  const f = focalOf(tCam);
+  for (let j = 0; j < dh; j += 1) {
+    const sy = (H / 2 - ((j + 0.5) * H) / dh) / f;
+    for (let i = 0; i < dw; i += 1) {
+      const k = j * dw + i;
+      const dz = td[k] ?? 1e9;
+      if (dz > 400 || dz >= (depth.data[k] ?? 1e9) - 0.05) {
+        continue;
+      }
+      const sx = (((i + 0.5) * W) / dw - W / 2) / f;
+      const px = tCam.pos[0] + dz * (-back[0] + right[0] * sx + up[0] * sy);
+      const py = tCam.pos[1] + dz * (-back[1] + right[1] * sx + up[1] * sy) - tFloor;
+      const pz = tCam.pos[2] + dz * (-back[2] + right[2] * sx + up[2] * sy);
+      if (Math.abs(px) <= TRUCK_SET.half && py > 0.03 && py < TRUCK_SET.top && pz > TRUCK_SET.face - 0.6 && pz < TRUCK_SET.face + TRUCK_SET.long) {
+        mask.data[k * 4 + 3] = 255;
+        depth.data[k] = dz;
+      }
+    }
+  }
+  mctx.putImageData(mask, 0, 0);
+  // on this set's road: the dark under the lorry, and its headlights' beams laid along the wet road toward the lens
+  const pixel = width / W;
+  const onFloor = (a: number, b: number): Pt3 => [face[0] + fwd[0] * a + side[0] * b, floorY + 0.005, face[2] + fwd[2] * a + side[2] * b];
+  const poly = (pts: Pt3[]) => {
+    const q = pts.map((p) => project(cam, p));
+    if (q.some((v) => !v)) {
+      return false;
+    }
+    sctx.beginPath();
+    for (const [i, v] of q.entries()) {
+      if (v) {
+        if (i === 0) {
+          sctx.moveTo(v.x * pixel, v.y * pixel);
+        } else {
+          sctx.lineTo(v.x * pixel, v.y * pixel);
+        }
+      }
+    }
+    sctx.closePath();
+    return true;
+  };
+  const near = Math.max(1, fLen - 1.2);
+  sctx.save();
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.filter = `blur(${Math.round(6 * pixel)}px)`;
+  sctx.fillStyle = "rgba(0,0,0,0.6)";
+  if (poly([onFloor(0.25, -1.35), onFloor(0.25, 1.35), onFloor(-TRUCK_SET.long, 1.35), onFloor(-TRUCK_SET.long, -1.35)])) {
+    sctx.fill();
+  }
+  if (spot.lights) {
+    sctx.globalCompositeOperation = "lighter";
+    sctx.filter = `blur(${Math.round(14 * pixel)}px)`;
+    const lampAt = project(cam, onFloor(0, 0));
+    const nearAt = project(cam, onFloor(near, 0));
+    for (const sgn of [-1, 1]) {
+      const x0 = sgn * TRUCK_SET.lamp.across;
+      if (lampAt && nearAt && poly([onFloor(0.1, x0 - 0.3), onFloor(0.1, x0 + 0.3), onFloor(near, sgn * 3.4), onFloor(near, sgn * 0.2)])) {
+        const g = sctx.createLinearGradient(lampAt.x * pixel, lampAt.y * pixel, nearAt.x * pixel, nearAt.y * pixel);
+        g.addColorStop(0, "rgba(255,244,214,0.42)");
+        g.addColorStop(0.45, "rgba(255,244,214,0.12)");
+        g.addColorStop(1, "rgba(255,244,214,0)");
+        sctx.fillStyle = g;
+        sctx.fill();
+      }
+      // and each lamp broken in the wet, a streak down the road under it
+      if (lampAt && nearAt && poly([onFloor(0.1, x0 - 0.12), onFloor(0.1, x0 + 0.12), onFloor(6, x0 + 0.2), onFloor(6, x0 - 0.2)])) {
+        const g = sctx.createLinearGradient(lampAt.x * pixel, lampAt.y * pixel, nearAt.x * pixel, nearAt.y * pixel);
+        g.addColorStop(0, "rgba(255,248,232,0.55)");
+        g.addColorStop(0.5, "rgba(255,248,232,0)");
+        sctx.fillStyle = g;
+        sctx.fill();
+      }
+    }
+  }
+  sctx.restore();
+  tctx.save();
+  tctx.setTransform(1, 0, 0, 1, 0, 0);
+  tctx.globalCompositeOperation = "destination-in";
+  tctx.imageSmoothingEnabled = true;
+  tctx.drawImage(truckMask, 0, 0, width, height);
+  tctx.restore();
+  sctx.save();
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.drawImage(truckCanvas, 0, 0);
+  sctx.restore();
+  // its headlights, where the lens sees them, as big as a lens of the lamp's size there
+  const lamps: { x: number; y: number; r: number }[] = [];
+  if (spot.lights) {
+    for (const s of [-1, 1]) {
+      const at: Pt3 = [face[0] + side[0] * s * TRUCK_SET.lamp.across, floorY + TRUCK_SET.lamp.up, face[2] + side[2] * s * TRUCK_SET.lamp.across];
+      const q = project(cam, at);
+      if (q) {
+        lamps.push({ x: q.x, y: q.y, r: (0.09 * focalOf(cam)) / q.depth });
+      }
+    }
+  }
+  return lamps;
+};
+
 /**
  * The vehicles written among a shot's subjects, in a 3D set: the page's drawing of each (page/vehicle.ts, in the
  * wide shot's lens) laid into the shot's lens on the plane it stands on, fitted at three points of that plane. The
  * vehicle stays a drawing; its place, size and the way the lens sees its plane are the world's. Returns its lit
  * headlights in frame px.
  */
-const drawVehicles3d = (sctx: Ctx2D, shot: Shot, cam: WorldCam, floorY: number, pixel: number) => {
+const drawVehicles3d = (sctx: Ctx2D, shot: Shot, w: ShotWorld, floorY: number, pixel: number, depth: World3d["depth"], time: number) => {
+  const cam = w.cam;
   const night = shot.fx.includes("dark") || !shot.location.endsWith("-dawn");
   const lamps: { x: number; y: number; r: number }[] = [];
+  world3dVehicle = false;
   // the page's wide lens stood where this one stands, at its eye height, looking level the way this one looks: the
   // vehicle keeps its place across the frame and its distance, as the script wrote them
   const { right, back } = axesOf(cam);
@@ -2916,6 +3099,11 @@ const drawVehicles3d = (sctx: Ctx2D, shot: Shot, cam: WorldCam, floorY: number, 
       return [cam.pos[0] + (right[0] / rLen) * across - (back[0] / bLen) * z, floorY + up, cam.pos[2] + (right[2] / rLen) * across - (back[2] / bLen) * z];
     };
     const cx = spot.x * W;
+    if (spot.kind === "truck" && depth) {
+      lamps.push(...truckIn3d(sctx, w, spot, floorY, depth, time));
+      world3dVehicle = true;
+      continue;
+    }
     const from = [
       { x: cx - 300, y: 930 },
       { x: cx + 300, y: 930 },
@@ -3040,14 +3228,19 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
     set3dSerial += 1;
     set3dKey = world.moving ? "" : `3d:${set3dSerial}`;
   }
-  // a vehicle among the subjects stands on the set's floor
-  setLamps = shot.vehicles?.length ? drawVehicles3d(sctx, shot, world.cam, world.stage.centre[1], pixel) : [];
   const depthData = painted.depth ?? null;
   let depth: World3d["depth"] = null;
   if (depthData) {
     const k = Math.sqrt(depthData.length / (width * height));
     const dw = Math.round(width * k);
-    depth = { data: depthData, width: dw, height: Math.round(depthData.length / dw) };
+    // a truck is written into the depth it stands in: into a copy, since a held set hands back its kept frame's
+    const own = shot.vehicles?.some((v) => v.kind === "truck") ? new Float32Array(depthData) : depthData;
+    depth = { data: own, width: dw, height: Math.round(depthData.length / dw) };
+  }
+  // a vehicle among the subjects stands on the set's floor: the truck as the truck set builds it, the rest drawn
+  setLamps = shot.vehicles?.length ? drawVehicles3d(sctx, shot, world, world.stage.centre[1], pixel, depth, time) : [];
+  if (world3dVehicle) {
+    set3dKey = "";
   }
   // what throws the figures' shadows: the scene's lamp where it has one (the alley's lantern), else the set's sun or
   // moon, as dark as that light is strong against the rest (and through the doors only as far as they are open)
@@ -3110,7 +3303,7 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
 
   // light over the figures: headlights with their flare, shafts of sun
   if (setLamps.length > 0) {
-    drawLamps(glow, cameraOf(shot, localT), true);
+    drawLamps(glow, null, true);
     used.glow = true;
   }
   if (has("godrays")) {
