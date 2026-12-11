@@ -4,7 +4,7 @@ import type { Build, Skeleton } from "../../engine/rig";
 import { setScreenKey } from "../cel";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
-import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type HeadProxy, type Part, type PrintMid, type PrintOpts, printParts } from "./gl";
+import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type HeadProxy, type Part, type PrintLimb, type PrintMid, type PrintOpts, printParts } from "./gl";
 import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
 import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3, yawed } from "./math";
 import { garmentsFor } from "./costume";
@@ -171,11 +171,30 @@ const headProxy = (sk: Skeleton, shift: readonly [number, number] | undefined, z
   return { at: [x + r * Math.sin(roll) - bx, -(y - r * Math.cos(roll) - by), z], r, roll };
 };
 
-/** What one print needs besides its parts: the lens's depth, the cloth's folds, the head, the shot's light. */
-const printOpts = (persp: number, folds: Folds, head: HeadProxy, mid: PrintMid | null = null): PrintOpts => {
+/** What one print needs besides its parts: the lens's depth, the cloth's folds, the head, the shot's light, the limbs. */
+const printOpts = (persp: number, folds: Folds, head: HeadProxy, mid: PrintMid | null = null, limbs: PrintLimb[] | null = null): PrintOpts => {
   const light = figureLight;
-  return { persp, folds, head, mid, light: light ? { screenKey: light.screenKey, ...(light.rim ? { rim: light.rim } : {}) } : null };
+  return { persp, folds, head, mid, limbs, light: light ? { screenKey: light.screenKey, ...(light.rim ? { rim: light.rim } : {}) } : null };
 };
+
+/** Which limb a limb mesh is, for the cel pass (gl.ts geometryOf `limb`): the left arm, the right arm, the legs. */
+const LIMB_MESH = { armL: 1, armR: 2, legs: 3 } as const;
+
+/** A leg's radius at mid-thigh in its trousers, as the drawn shadow measures its notch (head radii; limbs.ts legMesh). */
+const LEG_R = 0.6;
+
+/** The arms and legs as the printed parts see them, carried by `place`: so each limb's shadow is drawn from its bones. */
+const limbsOf = (pose: Pose3, g: Garments, place: (p: V3) => V3): PrintLimb[] => [
+  ...pose.arms.map((a) => ({
+    kind: "arm" as const,
+    side: a.side,
+    root: place(a.shoulder),
+    joint: place(a.elbow),
+    end: place(a.hand),
+    r: (g.build.armW / 2) * g.arm.ease,
+  })),
+  ...pose.legs.map((l) => ({ kind: "leg" as const, side: l.side, root: place(l.hip), joint: place(l.knee), end: place(l.ankle), r: LEG_R })),
+];
 
 /** Legs whose depths differ by less than this (head radii, averaged down the leg) are side by side: neither is the far one. */
 const FAR_LEG = 0.12;
@@ -959,7 +978,12 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
         (p) => add(body.hips, pitched(sub(p, rest.hips), body.pelvis))
       )
     : legMeshNow;
-  const fresh = [torso, geometryOf(legsNow), geometryOf(tuckLames(armMesh(g, left, !holds(-1)))), geometryOf(tuckLames(armMesh(g, right, !holds(1))))];
+  const fresh = [
+    torso,
+    geometryOf({ ...legsNow, limb: LIMB_MESH.legs }),
+    geometryOf({ ...tuckLames(armMesh(g, left, !holds(-1))), limb: LIMB_MESH.armL }),
+    geometryOf({ ...tuckLames(armMesh(g, right, !holds(1))), limb: LIMB_MESH.armR }),
+  ];
   const [, legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
   const parts: Part[] = [];
@@ -997,12 +1021,8 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   const persp = view.persp;
   const lensPoint = new Vector3();
   const folds = foldsOf(pose, sk.build, (p) => lensPoint.set(...p).applyMatrix4(toLens).toArray() as V3, k.skirt);
-  const opts = printOpts(
-    persp,
-    folds,
-    headProxy(sk, o.shift, toView(body.neck, [0, 0, 0], view)[2]),
-    midOf(pose.legs, (p) => lensPoint.set(...p).applyMatrix4(toLens).toArray() as V3)
-  );
+  const toPrint = (p: V3) => lensPoint.set(...p).applyMatrix4(toLens).toArray() as V3;
+  const opts = printOpts(persp, folds, headProxy(sk, o.shift, toView(body.neck, [0, 0, 0], view)[2]), midOf(pose.legs, toPrint), limbsOf(pose, g, toPrint));
   if (!(view.back || arms)) {
     for (const { card, geo } of labelCards(g, o.turn, (p) => {
       const q = skin(p);
@@ -1082,9 +1102,9 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   // a sleeve with no drawn hand at its mouth (hands joined, or none) is closed, so it never shows its inside
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
   const fresh = [
-    geometryOf(hemInside(legMesh(g, pose.legs), g, pose.legs, (p) => yawed(p, -pose.yaw), (p) => yawed(p, pose.yaw))),
-    geometryOf(tuckLames(armMesh(g, left, !holds(-1)))),
-    geometryOf(tuckLames(armMesh(g, right, !holds(1)))),
+    geometryOf({ ...hemInside(legMesh(g, pose.legs), g, pose.legs, (p) => yawed(p, -pose.yaw), (p) => yawed(p, pose.yaw)), limb: LIMB_MESH.legs }),
+    geometryOf({ ...tuckLames(armMesh(g, left, !holds(-1))), limb: LIMB_MESH.armL }),
+    geometryOf({ ...tuckLames(armMesh(g, right, !holds(1))), limb: LIMB_MESH.armR }),
   ];
   const [legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
@@ -1124,12 +1144,8 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
       geo.dispose();
     }
   };
-  const opts = printOpts(
-    0,
-    folds,
-    headProxy(sk, o.shift, 0),
-    midOf(pose.legs, (p) => (o.back ? [p[0], p[1], -p[2]] : p))
-  );
+  const place = (p: V3): V3 => (o.back ? [p[0], p[1], -p[2]] : p);
+  const opts = printOpts(0, folds, headProxy(sk, o.shift, 0), midOf(pose.legs, place), limbsOf(pose, g, place));
   if (arms) {
     printParts(ctx, parts, "late", opts);
     done();
