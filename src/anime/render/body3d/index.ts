@@ -416,8 +416,8 @@ const capeSwung = (k: Kept, sway: number, video: boolean): Mesh => {
 const kept = new Map<string, Kept>();
 const KEEP = 48;
 
-const keyOf = (look: Look) =>
-  [styleNow(), look.outfit, look.male, look.cloth, look.clothShade, look.trim, look.skin, look.skinShade, look.skinLine, look.extras.join(",")].join("|");
+const keyOf = (look: Look, b: Build) =>
+  [styleNow(), look.outfit, look.male, look.cloth, look.clothShade, look.trim, look.skin, look.skinShade, look.skinLine, look.extras.join(","), JSON.stringify(b)].join("|");
 
 /**
  * The words on the clothes (a name patch, a badge), each printed on a card where its patch is, squeezed as the patch
@@ -487,7 +487,7 @@ const roundOf = (m: Mesh, stations: Section[]): Float32Array => {
 };
 
 const keptFor = (look: Look, sk: Skeleton): Kept => {
-  const key = keyOf(look);
+  const key = keyOf(look, sk.build);
   let k = kept.get(key);
   if (!k) {
     const garments = garmentsFor(look, sk.build);

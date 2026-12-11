@@ -136,6 +136,32 @@ export type TubeOpts = {
   aspect?: number;
   /** an axis the section's first frame vector is kept near, so a flattened tube lies the right way */
   up?: V3;
+  /**
+   * The radius at each point of each ring as a share of the ring's own: `i` is the ring's place on the path and `d`
+   * the unit direction out from the path to the point. A fold, a scallop, a notch inside a bent joint.
+   */
+  shape?: (i: number, d: V3) => number;
+  /** the shadow bias painted on each point of each ring (Mesh.bias), by the same arguments; the domes get none */
+  bias?: (i: number, d: V3) => number;
+};
+
+/**
+ * Paint shadow bias on the points from `from` to the end of the mesh: the mesh's bias is first filled out with 0 to
+ * its last point, so a piece built without bias keeps 0 and every later piece keeps its place.
+ */
+export const biasFrom = (m: Mesh, from: number, f: (p: V3, v: number) => number) => {
+  const count = m.pos.length / 3;
+  const out = m.bias ?? [];
+  while (out.length < count) {
+    out.push(0);
+  }
+  m.bias = out;
+  for (let v = from; v < count; v += 1) {
+    const b = f([m.pos[v * 3] ?? 0, m.pos[v * 3 + 1] ?? 0, m.pos[v * 3 + 2] ?? 0], v);
+    if (b !== 0) {
+      out[v] = (out[v] ?? 0) + b;
+    }
+  }
 };
 
 /** Parallel-transported frames along a path: no twist where the path bends. */
@@ -181,7 +207,19 @@ export const tubeAlong = (m: Mesh, path: V3[], radii: number[], paint: Paint, o:
   const sides = o.sides ?? 14;
   const aspect = o.aspect ?? 1;
   const { tangents, normals } = framesAlong(path, o.up);
-  const rings = path.map((c, i) => ringAround(c, tangents[i] ?? [0, -1, 0], normals[i] ?? [1, 0, 0], radii[i] ?? 0.1, sides, aspect));
+  const round = path.map((c, i) => ringAround(c, tangents[i] ?? [0, -1, 0], normals[i] ?? [1, 0, 0], radii[i] ?? 0.1, sides, aspect));
+  const shape = o.shape;
+  const outOf = (c: V3, p: V3): V3 => {
+    const d = sub(p, c);
+    const l = Math.hypot(d[0], d[1], d[2]) || 1;
+    return [d[0] / l, d[1] / l, d[2] / l];
+  };
+  const rings = shape
+    ? round.map((ring, i) => {
+        const c = path[i] ?? [0, 0, 0];
+        return ring.map((p) => madd(c, sub(p, c), shape(i, outOf(c, p))));
+      })
+    : round;
   const domed = (end: "start" | "end", depth: number) => {
     const i = end === "start" ? 0 : path.length - 1;
     const c = path[i] ?? [0, 0, 0];
@@ -212,7 +250,23 @@ export const tubeAlong = (m: Mesh, path: V3[], radii: number[], paint: Paint, o:
     all.push(...d.rings);
     endTip = d.tip;
   }
+  const first = m.pos.length / 3;
   sheet(m, all, paint, true);
+  const bias = o.bias;
+  if (bias) {
+    // the rings of the path itself, after the start's dome
+    const skip = (o.capStart ? 3 : 0) * sides;
+    biasFrom(m, first, (_, v) => {
+      const k = v - first - skip;
+      const i = Math.floor(k / sides);
+      if (k < 0 || i >= path.length) {
+        return 0;
+      }
+      const c = path[i] ?? [0, 0, 0];
+      const p = rings[i]?.[k % sides] ?? c;
+      return bias(i, outOf(c, p));
+    });
+  }
   if (startTip) {
     fan(m, all[0] ?? [], startTip, paint, true);
   }

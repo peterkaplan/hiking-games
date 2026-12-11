@@ -160,6 +160,12 @@ export type Garments = {
     pauldron?: Pauldron;
     /** a gauntlet's cuff or a bracer over the forearm: a hard shell flaring toward the elbow */
     bracer?: Bracer;
+    /** a long glove from `from` (0 at the shoulder, 1 at the wrist) to the hand, over a bare arm */
+    glove?: { from: number; pair: Pair };
+    /** a bell sleeve: its mouth this many times the arm's radius, hanging lower on its under side */
+    bell?: number;
+    /** bare skin, no sleeve: no folds gather at the elbow, no cuff bunches at the wrist */
+    bare?: boolean;
   };
   leg: {
     skin: Pair;
