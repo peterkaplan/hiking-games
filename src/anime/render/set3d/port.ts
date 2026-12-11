@@ -828,6 +828,11 @@ export const cameraFor = (lens: CapturedLens, view: View = {}): PerspectiveCamer
 
 let shadowKey = "";
 
+/** Forget whose key depth toon.ts holds (another set has drawn its own since): the next print draws it again. */
+export const forgetShadow = () => {
+  shadowKey = "";
+};
+
 /** The lamps the lens can use: the strongest for where it stands, at most MAX_POINTS. */
 const chooseLights = (set: PortedSet, cam: PerspectiveCamera) => {
   const scored = set.lights

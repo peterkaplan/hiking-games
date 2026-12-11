@@ -6,6 +6,7 @@ import { drawBackground } from "../backgrounds";
 import { loadFonts } from "../index";
 import { cameraFor, canPort, type PortedSet, type PrintTiming, portLocation, printPorted, type View } from "./port";
 import { hasRig, rigFor } from "./port-sets";
+import { loadSet, marksOf, renderSet as drawSet, type SetTiming, setIds, viewOf } from "./index";
 import { debugView } from "./toon";
 
 /**
@@ -124,6 +125,9 @@ type Api = {
   rigged: (location: string) => boolean;
   flat: (location: string, fx: string[]) => Promise<string>;
   frame: (location: string, view: string | View, opts: FrameOpts) => Promise<{ png: string; timing: PrintTiming; stats: PortedSet["stats"] }>;
+  /** set3d/index.ts driven as the episode render will: a set's id list, and a moving camera through one set */
+  ids: () => string[];
+  demo: (id: string, n: number) => Promise<{ build: number; pngs: string[]; moving: SetTiming[]; held: SetTiming }>;
 };
 
 const api: Api = {
@@ -147,6 +151,31 @@ const api: Api = {
     debugView(opts.debug ?? 0);
     const timing = printPorted(set, cam, ctx, opts.scale ?? 1, 0, opts.time ?? 0);
     return { png: opts.png === false ? "" : c.toDataURL("image/png"), timing, stats: set.stats };
+  },
+  ids: setIds,
+  // the API's demo: the set's own view dollies a third of the way in to its marks while it pans from the left lane
+  // to the right, n + 1 frames over two seconds (the rain behind 2 m only), then the last frame held
+  demo: async (id, n) => {
+    await loadFonts();
+    const b0 = performance.now();
+    const set = loadSet(id);
+    const build = performance.now() - b0;
+    const { pos, target, fovY } = viewOf(set);
+    const { lanes } = marksOf(set);
+    const { c, ctx } = canvas();
+    const at = (k: number) => ({
+      pos: [pos[0] + (lanes.c[0] - pos[0]) * 0.3 * k, pos[1], pos[2] + (lanes.c[1] - pos[2]) * 0.3 * k] as [number, number, number],
+      target: [lanes.l[0] + (lanes.r[0] - lanes.l[0]) * k, target[1], lanes.l[1] + (lanes.r[1] - lanes.l[1]) * k] as [number, number, number],
+      fovY,
+    });
+    const pngs: string[] = [];
+    const moving: SetTiming[] = [];
+    for (let i = 0; i <= n; i += 1) {
+      moving.push(drawSet(set, at(i / n), (2 * i) / n, ctx, { rain: { from: 2 } }).timing);
+      pngs.push(i % Math.max(1, Math.round(n / 3)) === 0 ? c.toDataURL("image/png") : "");
+    }
+    const held = drawSet(set, at(1), 2, ctx, { rain: { from: 2 } }).timing;
+    return { build, pngs: pngs.filter(Boolean), moving, held };
   },
 };
 

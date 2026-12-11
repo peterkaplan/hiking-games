@@ -7,6 +7,7 @@ import {
   Color,
   Data3DTexture,
   DataTexture,
+  DataUtils,
   DepthTexture,
   DoubleSide,
   FloatType,
@@ -1474,6 +1475,25 @@ export const renderShadow = (scene: Scene, light: Lighting) => {
   g.renderer.setRenderTarget(null);
   g.renderer.readRenderTargetPixels(g.shadow, 0, 0, 1, 1, new Uint8Array(4));
   return now() - t0;
+};
+
+/**
+ * The last frame's distance from the lens, read back: metres along the lens's axis for each pixel of the size the
+ * frame was painted at (top row first), 0 where nothing was drawn. A read waits for the GPU: a few tens of ms.
+ */
+export const readDepth = (): { width: number; height: number; data: Float32Array } => {
+  const g = setup();
+  const { width, height } = g.gbuf;
+  const raw = new Uint16Array(width * height * 4);
+  g.renderer.readRenderTargetPixels(g.gbuf, 0, 0, width, height, raw, undefined, 1);
+  const data = new Float32Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    const src = (height - 1 - y) * width;
+    for (let x = 0; x < width; x += 1) {
+      data[y * width + x] = DataUtils.fromHalfFloat(raw[(src + x) * 4 + 3] ?? 0);
+    }
+  }
+  return { width, height, data };
 };
 
 /** Show a buffer instead of the picture: 1 the shafts, 2 the depth, 3 occlusion, 4 the floor's mirror, 5 the line. */
