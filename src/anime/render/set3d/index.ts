@@ -23,10 +23,12 @@ import { THRONE_LIGHT, throneRoom } from "./throne";
  *       A variant is a state of the place: "open" (the doors' default),
  *       "ajar", "shut", "door=0.4" (how open, 0 to 1), "red-sky" (an outdoor
  *       set's sky turned blood red), "church" (the doors as a church's, from
- *       the nave in daylight); join two with "+".
+ *       the nave in daylight), "lobby" (the doors as an office tower's glass
+ *       sliding doors, from its lit lobby at night); join two with "+".
  *   variantFor(episode, location): string | null
  *       the variant an episode means by a location ("church" for
- *       t7-funeral's doors), to join to the shot's state for loadSet.
+ *       t7-funeral's doors, "lobby" for t2-cleaner's), to join to the shot's
+ *       state for loadSet.
  *   renderSet(handle, cam, t, out, opts?): { depth?, timing }
  *       paints the set through `cam` into the 2D canvas `out`, the whole of
  *       it, clearing it first: a frame never depends on what was drawn
@@ -148,17 +150,32 @@ export type SetMarks = {
 // ---------------------------------------------------------------- the sets
 
 const FIRST = ["throne-room", "alley-rain", "white", "doors", "town-street", "crossing", "truck"];
-const VARIANTS = ["doors:ajar", "doors:shut", "doors:church", "doors:church+ajar", "doors:church+shut", "town-street:red-sky", "courtyard:red-sky"];
+const VARIANTS = [
+  "doors:ajar",
+  "doors:shut",
+  "doors:church",
+  "doors:church+ajar",
+  "doors:church+shut",
+  "doors:lobby",
+  "doors:lobby+shut",
+  "town-street:red-sky",
+  "courtyard:red-sky",
+];
 
-/** A place an episode means by a location the castle's or another's set draws by default: the doors of t7-funeral's church. */
+/**
+ * A place an episode means by a location the castle's or another's set draws by default: the doors of t7-funeral's
+ * church, and of t2-cleaner's hotel tower (its lobby's glass doors at midnight).
+ */
 const EPISODE_VARIANTS: Record<string, Record<string, string>> = {
+  "t2-cleaner": { doors: "lobby" },
   "t7-funeral": { doors: "church" },
 };
 
 /**
  * The variant of a location an episode means, to join (with "+") to the shot's own state before loadSet: "church"
- * for t7-funeral's doors (a church's doors from the nave in daylight, not the castle's at night), null where the
- * location's own set is the place.
+ * for t7-funeral's doors (a church's doors from the nave in daylight, not the castle's at night), "lobby" for
+ * t2-cleaner's (a hotel tower's glass doors from its lobby at midnight), null where the location's own set is the
+ * place (t5-demon's and villainess-ep01's doors are the castle's).
  */
 export const variantFor = (episode: string, location: string): string | null => EPISODE_VARIANTS[episode]?.[location] ?? null;
 

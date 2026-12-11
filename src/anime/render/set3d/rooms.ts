@@ -1,6 +1,6 @@
 import { TAU } from "../../engine/util";
 import { lens, light3, type SetCtx, setMat, type V3 } from "../town";
-import { box, column, flatDisc, lathe, poly, quad, type Room, rod } from "./room-kit";
+import { ball, box, column, drum, flatDisc, lathe, level, poly, quad, type Room, rod, wallX, wallZ } from "./room-kit";
 import { MORE_ROOMS } from "./rooms-more";
 
 /**
@@ -308,10 +308,168 @@ const leaf = (side: -1 | 1, angle: number) => {
 };
 
 /**
+ * A headstone standing in the grass at (x, z), `w` wide and `h` tall, leaning back by `lean` (radians) and turned
+ * by `yaw`: a slab with a round head, a shouldered one, or a cross; its faces in `headstone`, its edges paler.
+ */
+const headstone = (x: number, z: number, w: number, h: number, lean: number, yaw: number, kind: "round" | "shoulder" | "cross") => {
+  const t = kind === "cross" ? 0.11 : 0.09;
+  const cl = Math.cos(lean);
+  const sl = Math.sin(lean);
+  const cy = Math.cos(yaw);
+  const sy = Math.sin(yaw);
+  // (u across the face, v up it, d through it) to the yard, set 0.15 m into the ground so a lean leaves no gap
+  const at = (u: number, v: number, d: number): V3 => {
+    const vv = v - 0.15;
+    const dd = d + vv * sl;
+    return [x + u * cy - dd * sy, vv * cl, z + u * sy + dd * cy];
+  };
+  const slab = (outline: [number, number][]) => {
+    setMat("headstone");
+    poly(outline.map(([u, v]) => at(u, v, -t / 2)), "mid");
+    poly(outline.map(([u, v]) => at(u, v, t / 2)).reverse(), "mid");
+    setMat("headstone.edge");
+    for (let i = 0; i < outline.length; i += 1) {
+      const [u0, v0] = outline[i] as [number, number];
+      const [u1, v1] = outline[(i + 1) % outline.length] as [number, number];
+      quad(at(u0, v0, -t / 2), at(u1, v1, -t / 2), at(u1, v1, t / 2), at(u0, v0, t / 2), "light");
+    }
+  };
+  const r = w / 2;
+  if (kind === "cross") {
+    slab([
+      [-0.07, 0],
+      [0.07, 0],
+      [0.07, h],
+      [-0.07, h],
+    ]);
+    slab([
+      [-r * 0.8, h * 0.62],
+      [r * 0.8, h * 0.62],
+      [r * 0.8, h * 0.76],
+      [-r * 0.8, h * 0.76],
+    ]);
+    return;
+  }
+  const outline: [number, number][] = [
+    [-r, 0],
+    [r, 0],
+  ];
+  if (kind === "round") {
+    for (let i = 0; i <= 12; i += 1) {
+      const a = (i / 12) * Math.PI;
+      outline.push([Math.cos(a) * r, h - r + Math.sin(a) * r]);
+    }
+  } else {
+    // square shoulders and a low round head between them
+    const s = r * 0.62;
+    outline.push([r, h - r * 0.42]);
+    outline.push([s, h - r * 0.42]);
+    for (let i = 0; i <= 8; i += 1) {
+      const a = (i / 8) * Math.PI;
+      outline.push([Math.cos(a) * s, h - r * 0.42 + Math.sin(a) * r * 0.42]);
+    }
+    outline.push([-r, h - r * 0.42]);
+  }
+  slab(outline);
+};
+
+/** A churchyard yew at (x, z): a short thick trunk under a broad, dense, dark crown of a few lobes, `h` tall, `r` across. */
+const yew = (x: number, z: number, h: number, r: number) => {
+  setMat("yew.trunk");
+  drum(x, z, 0.32, 0, 1.4, "mid");
+  setMat("yew");
+  // the body, a dome a little taller than wide, and lobes round it so its outline is not a turned one
+  ball([x, h * 0.52, z], r, (h * 0.5) / r, "mid", 24);
+  for (const [dx, dy, dz, k] of [
+    [-0.55, 0.3, -0.2, 0.62],
+    [0.6, 0.38, -0.35, 0.55],
+    [0.15, 0.72, 0.1, 0.5],
+    [-0.35, 0.62, 0.45, 0.48],
+    [0.5, 0.2, 0.5, 0.5],
+  ] as const) {
+    ball([x + dx * r, h * dy + 0.6, z + dz * r], r * k, 0.95, "mid", 18);
+  }
+};
+
+/**
+ * The lych gate where the churchyard's path meets its wall, centred at depth z: four oak posts carrying a wall plate
+ * each side and a tie beam front and back, a steep roof of slates with its gable to the church, the gable's boarding
+ * and bargeboards, and its two low gates standing open against the posts.
+ */
+const lychGate = (z: number) => {
+  const px = 1.25;
+  const z0 = z - 0.75;
+  const z1 = z + 0.75;
+  const s = 0.09;
+  const plate = 2.35;
+  setMat("lych");
+  for (const x of [-px, px]) {
+    for (const zz of [z0, z1]) {
+      box([x - s, x + s], [0, plate], [zz - s, zz + s], "mid");
+    }
+    // the wall plate along each side, out past the posts under the eaves
+    box([x - 0.11, x + 0.11], [plate, plate + 0.16], [z0 - 0.5, z1 + 0.5], "mid");
+    // a curved brace from each post up to the plate, as a pair of straight lengths
+    for (const [zz, dir] of [
+      [z0, 1],
+      [z1, -1],
+    ] as const) {
+      quad([x - 0.05, plate - 0.62, zz + dir * s], [x + 0.05, plate - 0.62, zz + dir * s], [x + 0.05, plate, zz + dir * 0.55], [x - 0.05, plate, zz + dir * 0.55], "dark");
+    }
+  }
+  for (const zz of [z0, z1]) {
+    box([-px - 0.11, px + 0.11], [plate - 0.12, plate + 0.04], [zz - 0.08, zz + 0.08], "dark");
+  }
+  // the roof: two steep slopes over the plates, the ridge running along the path, eaves well out past the posts
+  const eave = 1.85;
+  const foot = plate + 0.02;
+  const ridge = 4.05;
+  const zf = z0 - 0.62;
+  const zb = z1 + 0.62;
+  setMat("lych.roof");
+  for (const sg of [-1, 1]) {
+    poly(
+      [
+        [sg * eave, foot - 0.22, zf],
+        [0, ridge, zf],
+        [0, ridge, zb],
+        [sg * eave, foot - 0.22, zb],
+      ],
+      sg < 0 ? "mid" : "light"
+    );
+  }
+  // the gables' boarding, set back under the roof's edge, and the bargeboards proud along it
+  setMat("lych.board");
+  for (const zz of [zf + 0.12, zb - 0.12]) {
+    poly(
+      [
+        [-px - 0.11, plate + 0.16, zz],
+        [px + 0.11, plate + 0.16, zz],
+        [0, ridge - 0.14, zz],
+      ],
+      "dark"
+    );
+  }
+  setMat("lych.barge");
+  for (const sg of [-1, 1]) {
+    quad([sg * eave, foot - 0.22, zf - 0.03], [0, ridge, zf - 0.03], [0, ridge - 0.2, zf - 0.03], [sg * (eave - 0.02), foot - 0.42, zf - 0.03], "light");
+  }
+  // the ridge piece
+  box([-0.06, 0.06], [ridge - 0.02, ridge + 0.1], [zf - 0.04, zb + 0.04], "dark");
+  // the two gates, low, of boards, standing open against the posts
+  setMat("lych.gate");
+  for (const sg of [-1, 1]) {
+    const hx = sg * (px - s);
+    quad([hx, 0.12, z0 + 0.02], [hx, 0.12, z0 + 1.1], [hx, 1.15, z0 + 1.1], [hx, 1.15, z0 + 0.02], "mid");
+  }
+};
+
+/**
  * The doors as a church's (the `church` variant), from inside the nave: its
  * floor and vault on this side of the wall, and through the doorway the
- * churchyard in daylight, a flagged path between grass to a low wall and a
- * hedge under the sky. The day is the key, coming in through the doorway.
+ * churchyard in daylight: a flagged path between grass, headstones either
+ * side, an old yew, and where the path meets the low wall the roofed lych
+ * gate, under the sky. The day is the key, coming in through the doorway.
  */
 const churchyard = (z: number, back: number, half: number, open: number) => {
   // the nave's vault over the lens, so a low lens sees stone, not sky, above the wall
@@ -359,36 +517,272 @@ const churchyard = (z: number, back: number, half: number, open: number) => {
   setMat("path");
   poly(
     [
-      [-1.3, 0.01, back],
-      [1.3, 0.01, back],
-      [1.3, 0.01, back + 14],
-      [-1.3, 0.01, back + 14],
+      [-0.95, 0.01, back],
+      [0.95, 0.01, back],
+      [0.95, 0.01, back + 14],
+      [-0.95, 0.01, back + 14],
     ],
     "light"
   );
-  // a low wall across the yard with its gate gap where the path meets it, the open grass and the sky beyond
+  // a low wall across the yard, and where the path meets it the lych gate, roofed, framed in the doorway
   const wz = back + 14;
   setMat("yard.wall");
   for (const s of [-1, 1]) {
-    box(s < 0 ? [-30, -1.4] : [1.4, 30], [0, 1.1], [wz, wz + 0.5], "mid");
-    box([s * 1.4 - 0.25, s * 1.4 + 0.25], [0, 1.45], [wz - 0.05, wz + 0.55], "light");
+    box(s < 0 ? [-30, -1.5] : [1.5, 30], [0, 1.1], [wz, wz + 0.5], "mid");
+    // the wall's coping, a shade paler
+    box(s < 0 ? [-30, -1.5] : [1.5, 30], [1.1, 1.18], [wz - 0.04, wz + 0.54], "light");
   }
-  // yews either side of the path, dark against the day
-  setMat("yew");
-  for (const [x, zz, h] of [
-    [-3.4, back + 6, 4.2],
-    [3.8, back + 8, 3.6],
-    [-6.5, back + 11, 5],
+  lychGate(wz + 0.25);
+  // one old yew, broad and dark against the day, to the left of the path
+  yew(-3.3, back + 7, 6.4, 2.2);
+  // the dead: headstones in the grass either side of the path, each its own height, some leaning
+  for (const [x, dz, w, h, lean, yaw, kind] of [
+    [1.5, 3.0, 0.5, 0.8, 0.04, 0.05, "round"],
+    [2.5, 3.6, 0.5, 0.7, -0.06, -0.1, "shoulder"],
+    [1.55, 5.8, 0.55, 0.95, 0.1, 0.08, "round"],
+    [2.6, 6.6, 0.45, 0.7, 0.02, -0.04, "cross"],
+    [1.5, 8.6, 0.5, 0.75, -0.05, 0.12, "shoulder"],
+    [2.4, 9.8, 0.55, 0.9, 0.08, 0.0, "round"],
+    [1.6, 11.6, 0.45, 0.65, 0.03, -0.08, "round"],
+    [-1.5, 3.4, 0.5, 0.8, -0.07, 0.06, "round"],
+    [-1.6, 10.2, 0.5, 0.95, 0.06, 0.1, "cross"],
+    [-1.55, 12.0, 0.55, 0.8, -0.04, 0.0, "round"],
   ] as const) {
-    for (let k = 0; k < 4; k += 1) {
-      const y0 = (h * k) / 4;
-      const r = 0.9 * (1 - k / 4) + 0.2;
-      box([x - r, x + r], [y0, y0 + h / 4 + 0.05], [zz - r, zz + r], "mid");
-    }
+    headstone(x, back + dz, w, h, lean, yaw, kind);
   }
   // the day coming in through the doorway (shut leaves hide it)
   if (open > 0.02) {
     light3([0, 2, z + 0.3], "doorway", open);
+  }
+};
+
+/** A small deterministic hash of two integers, 0..1 (which windows across the street are lit). */
+const lit = (i: number, j: number) => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43_758.5453;
+  return v - Math.floor(v);
+};
+
+/** Two thin diagonal glints laid on a pane of glass from (x0, y0) to (x1, y1) at depth z, as a painter marks glass. */
+const sheen = (x0: number, x1: number, y0: number, y1: number, z: number, k: number) => {
+  const w = x1 - x0;
+  const h = y1 - y0;
+  setMat("lobby.sheen");
+  for (const [a, t] of [
+    [0.22, 0.05],
+    [0.4, 0.018],
+  ] as const) {
+    // a short stroke leaning about 60 degrees, across the middle of the pane
+    const ya = y0 + h * (0.34 + 0.08 * k);
+    const yb = ya + Math.min(h * 0.32, 0.9);
+    const ax = x0 + w * (a + 0.12 * k);
+    const bx = Math.min(ax + (yb - ya) * 0.55, x1 - t);
+    poly(
+      [
+        [ax, ya, z],
+        [ax + t, ya, z],
+        [bx + t, yb, z],
+        [bx, yb, z],
+      ],
+      "paper"
+    );
+  }
+};
+
+/** The lobby's sizes: its ceiling, its half-width, the glazed screen's half-width and each sliding leaf's width. */
+const LOBBY = { ceiling: 3.8, half: 6.4, screen: 1.9, leaf: 1.05, head: 2.7 };
+
+/**
+ * The doors as an office tower's (the `lobby` variant), from inside its lobby at night: a polished stone floor
+ * under a ceiling of downlights, walls of pale stone, and in the front wall a glazed screen in slim bronze frames, in
+ * its middle a pair of glass sliding doors under their housing (open, they stand slid away behind the fixed panes
+ * either side; shut, they meet in the middle). The reception desk stands to the right of the doors before a backlit
+ * panel of onyx, a planter to the left. Through the glass: a lit canopy over the pavement, the road, a street lamp,
+ * and the towers across the street with their windows lit here and there.
+ */
+const lobby = (open: number) => {
+  const z = DOORWAY.z;
+  const { ceiling: H, half: W, screen: S, leaf: L, head } = LOBBY;
+  const back = -8;
+  // the lobby: its floor, walls and ceiling, the ceiling's downlights in a grid
+  setMat("lobby.floor");
+  level(-W, W, back, z, 0, "light");
+  setMat("lobby.wall");
+  wallX(-W, back, z, 0, H, "mid");
+  wallX(W, back, z, 0, H, "mid");
+  wallZ(-W, W, 0, H, back, "mid");
+  // the front wall either side of the glazed screen, and over it
+  wallZ(-W, -S, 0, H, z, "mid");
+  wallZ(S, W, 0, H, z, "mid");
+  setMat("lobby.ceiling");
+  level(-W, W, back, z, H, "light");
+  // (each lamp's point a little above the ceiling, so it lights the room under it and not the plaster round it)
+  for (const x of [-3.6, -1.2, 1.2, 3.6]) {
+    for (const zz of [-3.5, 0, 3.5, 7, 9.6]) {
+      setMat("lobby.downlight");
+      poly(flatDisc(x, H - 0.01, zz, 0.15, 16), "paper");
+      light3([x, H + 0.05, zz], zz > 9 ? "downlight.near" : "downlight");
+    }
+  }
+  // a skirting along the walls' foot
+  setMat("lobby.skirting");
+  for (const s of [-1, 1]) {
+    box(s < 0 ? [-W, -S - 0.1] : [S + 0.1, W], [0, 0.1], [z - 0.02, z], "dark");
+  }
+  // the glazed screen: its frame, the sidelights' mullions, the transom at the doors' head, a sill under the fixed
+  // panes; the fanlight over the transom in two panes
+  setMat("lobby.mullion");
+  for (const x of [-S, -L, L, S]) {
+    box([x - 0.05, x + 0.05], [0, H], [z - 0.08, z + 0.08], "mid");
+  }
+  box([-0.03, 0.03], [head + 0.1, H], [z - 0.06, z + 0.06], "mid");
+  box([-S, S], [head, head + 0.1], [z - 0.08, z + 0.08], "mid");
+  box([-S - 0.05, S + 0.05], [H - 0.12, H], [z - 0.1, z + 0.1], "mid");
+  for (const s of [-1, 1]) {
+    box(s < 0 ? [-S, -L] : [L, S], [0, 0.08], [z - 0.08, z + 0.08], "mid");
+  }
+  sheen(-S + 0.06, -L - 0.06, 0.08, head, z - 0.01, 0);
+  sheen(L + 0.06, S - 0.06, 0.08, head, z - 0.01, 1);
+  sheen(-S + 0.06, -0.04, head + 0.1, H - 0.12, z - 0.01, 1);
+  sheen(0.04, S - 0.06, head + 0.1, H - 0.12, z - 0.01, 0);
+  // the sliding doors: two leaves of glass in thin frames meeting in the middle, slid apart by how open they stand,
+  // behind the fixed panes; their housing over them, its sensor's small green eye
+  const slide = Math.min(1, Math.max(0, open)) * (L - 0.1);
+  const lz = z - 0.2;
+  for (const s of [-1, 1]) {
+    const inner = s * (0.01 + slide);
+    const outer = s * (L + slide);
+    const [a, b] = s < 0 ? [outer, inner] : [inner, outer];
+    setMat("lobby.door");
+    box([a, b], [0, 0.1], [lz - 0.03, lz + 0.03], "mid");
+    box([a, b], [head - 0.1, head], [lz - 0.03, lz + 0.03], "mid");
+    box(s < 0 ? [inner - 0.05, inner] : [inner, inner + 0.05], [0, head], [lz - 0.03, lz + 0.03], "mid");
+    box(s < 0 ? [outer, outer + 0.05] : [outer - 0.05, outer], [0, head], [lz - 0.03, lz + 0.03], "mid");
+    // the pull: a long upright bar stood off the glass near the meeting edge
+    setMat("lobby.handle");
+    const hx = inner + s * 0.14;
+    box([hx - 0.018, hx + 0.018], [0.7, 2.0], [lz - 0.11, lz - 0.075], "light");
+    for (const y of [0.8, 1.9]) {
+      box([hx - 0.012, hx + 0.012], [y - 0.012, y + 0.012], [lz - 0.08, lz - 0.03], "light");
+    }
+    sheen(Math.min(a, b) + 0.08, Math.max(a, b) - 0.08, 0.1, head - 0.1, lz - 0.035, s < 0 ? 1 : 0);
+  }
+  setMat("lobby.housing");
+  box([-S, S], [head, head + 0.16], [lz - 0.12, z - 0.08], "mid");
+  setMat("lobby.sensor");
+  box([-0.07, 0.07], [head - 0.04, head], [lz - 0.13, lz - 0.08], "paper");
+  // a brushed steel strip on the floor under the doors
+  setMat("lobby.threshold");
+  box([-S, S], [0, 0.012], [lz - 0.12, z + 0.1], "light");
+  // the reception desk to the right of the doors: a walnut body on a shadow-gap plinth, a pale stone top over a
+  // warm line of light, a screen's back and a lamp on it; behind it on the wall a panel of onyx lit from behind
+  setMat("lobby.onyx");
+  poly(
+    [
+      [S + 0.35, 1.35, z - 0.02],
+      [W - 1.2, 1.35, z - 0.02],
+      [W - 1.2, 3.05, z - 0.02],
+      [S + 0.35, 3.05, z - 0.02],
+    ],
+    "paper"
+  );
+  setMat("lobby.mullion");
+  box([S + 0.27, W - 1.12], [1.27, 1.35], [z - 0.06, z], "mid");
+  box([S + 0.27, W - 1.12], [3.05, 3.13], [z - 0.06, z], "mid");
+  const dz0 = 9.25;
+  const dz1 = 10.15;
+  setMat("lobby.desk");
+  box([S + 0.12, 4.8], [0.1, 1.02], [dz0, dz1], "mid");
+  setMat("lobby.desk.plinth");
+  box([S + 0.17, 4.75], [0, 0.1], [dz0 + 0.1, dz1], "dark");
+  setMat("lobby.desk.top");
+  box([S + 0.05, 4.87], [1.02, 1.1], [dz0 - 0.08, dz1 + 0.08], "light");
+  setMat("lobby.desk.glow");
+  box([S + 0.12, 4.8], [0.97, 1.0], [dz0 - 0.05, dz0], "paper");
+  setMat("lobby.desk.screen");
+  box([2.55, 3.15], [1.16, 1.5], [dz1 - 0.22, dz1 - 0.17], "dark");
+  box([2.8, 2.9], [1.1, 1.16], [dz1 - 0.24, dz1 - 0.14], "dark");
+  setMat("lobby.lamp.stem");
+  rod([3.95, 1.1, dz0 + 0.55], [3.95, 1.42, dz0 + 0.55], 2);
+  box([3.85, 4.05], [1.1, 1.13], [dz0 + 0.45, dz0 + 0.65], "mid");
+  setMat("lobby.lamp");
+  lathe(
+    3.95,
+    dz0 + 0.55,
+    [
+      [0.15, 1.38],
+      [0.1, 1.58],
+    ],
+    "paper",
+    20
+  );
+  light3([3.95, 1.45, dz0 + 0.45], "desk");
+  // a planter to the left of the doors, a shrub in it
+  for (const [px, pz] of [
+    [-2.45, 10.2],
+    [-5.4, 10.2],
+  ] as const) {
+    setMat("lobby.pot");
+    drum(px, pz, 0.32, 0, 0.75, "mid");
+    setMat("lobby.plant");
+    ball([px, 1.3, pz], 0.5, 1.25, "mid", 16);
+    ball([px + 0.22, 1.05, pz - 0.15], 0.34, 1, "mid", 12);
+    ball([px - 0.2, 1.6, pz + 0.1], 0.3, 1, "mid", 12);
+  }
+  // outside: the canopy over the entrance, lit from under; the pavement, the kerb, the road
+  setMat("lobby.canopy");
+  box([-3.2, 3.2], [3.15, 3.35], [z + 0.15, z + 4.2], "mid");
+  setMat("lobby.canopy.light");
+  for (const x of [-1.6, 0, 1.6]) {
+    poly(flatDisc(x, 3.14, z + 2.2, 0.13, 12), "paper");
+    light3([x, 2.95, z + 2.2], "canopy");
+  }
+  setMat("street.pave");
+  level(-40, 40, z + 0.09, z + 7, -0.01, "mid");
+  setMat("street.kerb");
+  box([-40, 40], [-0.13, -0.01], [z + 7, z + 7.25], "light");
+  setMat("street.road");
+  level(-40, 40, z + 7.25, z + 18, -0.13, "mid");
+  setMat("street.pave");
+  level(-40, 40, z + 18, z + 22, -0.01, "mid");
+  // a street lamp at the kerb, to the left
+  setMat("street.pole");
+  rod([-2.6, 0, z + 6.7], [-2.6, 6.2, z + 6.7], 3);
+  rod([-2.6, 6.2, z + 6.7], [-1.6, 6.35, z + 6.7], 3);
+  setMat("street.lamp");
+  box([-1.95, -1.3], [6.2, 6.32], [z + 6.55, z + 6.85], "paper");
+  light3([-1.6, 6.0, z + 6.7], "street");
+  // the towers across the street: two blocks of different heights, their windows in a grid, some lit
+  const fz = z + 22;
+  for (const [x0, x1, top, seed] of [
+    [-40, -1.4, 24, 1],
+    [-1.4, 40, 34, 2],
+  ] as const) {
+    setMat("street.tower");
+    poly(
+      [
+        [x0, -0.01, fz],
+        [x1, -0.01, fz],
+        [x1, top, fz],
+        [x0, top, fz],
+      ],
+      "mid"
+    );
+    for (let i = Math.ceil((Math.max(x0, -16) + 1) / 2.6); (i + 1) * 2.6 - 1 < Math.min(x1, 16); i += 1) {
+      for (let j = 0; 3.6 * j + 3.4 < top; j += 1) {
+        const wx = i * 2.6;
+        const wy = 1.0 + 3.6 * j;
+        setMat(lit(i + seed * 17, j) < (j === 0 ? 0.75 : 0.38) ? "street.window.lit" : "street.window.dark");
+        poly(
+          [
+            [wx - 0.8, wy, fz - 0.02],
+            [wx + 0.8, wy, fz - 0.02],
+            [wx + 0.8, wy + 2.2, fz - 0.02],
+            [wx - 0.8, wy + 2.2, fz - 0.02],
+          ],
+          "mid"
+        );
+      }
+    }
   }
 };
 
@@ -403,6 +797,11 @@ const doors: Room = (fx) => {
   lens(540);
   const { half, spring, z, deep } = DOORWAY;
   const open = doorOpenOf(fx);
+  // `lobby`: an office tower's glass sliding doors from inside its lobby at night, not the castle's at all
+  if (fx.includes("lobby")) {
+    lobby(open);
+    return;
+  }
   // `church`: the same doorway in a church's west wall seen from the nave, the daylight of a churchyard beyond
   const church = fx.includes("church");
   // the courtyard's flags, and a broad step up to the door

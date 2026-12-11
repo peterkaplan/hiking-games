@@ -296,7 +296,17 @@ const DOORS_CHURCH: SetRig = {
     yard: { pattern: "grass", albedo: "#9cb88a", albedo2: "#6e8e62" },
     path: { pattern: "flags", albedo: "#e2dcd4", albedo2: "#b8b0a8", scale: 0.6 },
     "yard.wall": { pattern: "ashlar", albedo: "#d4ccd0", albedo2: "#a8a0a8", scale: 0.5 },
-    yew: { pattern: "foliage", albedo: "#3e5a40", albedo2: "#24382a" },
+    yew: { pattern: "foliage", albedo: "#3a5640", albedo2: "#1e3026", smooth: true },
+    "yew.trunk": { pattern: "bark", albedo: "#6a4a3e", albedo2: "#3a2620" },
+    // the headstones' grey weathered limestone, the edges a step paler where the light catches them
+    headstone: { pattern: "plaster", albedo: "#c4bec4", albedo2: "#9c96a4", weather: 0.35 },
+    "headstone.edge": { pattern: "plain", albedo: "#d6d0d4" },
+    // the lych gate: old oak gone silver-brown, a roof of dark slates
+    lych: { pattern: "timber", albedo: "#7a5c48", albedo2: "#4a3428" },
+    "lych.board": { pattern: "planks", albedo: "#9a8270", albedo2: "#5a4436", turn: true, scale: 0.5 },
+    "lych.barge": { pattern: "timber", albedo: "#c0aa94" },
+    "lych.gate": { pattern: "planks", albedo: "#7a5c48", albedo2: "#3a2820", turn: true, scale: 0.6 },
+    "lych.roof": { pattern: "roof", albedo: "#5e5662", albedo2: "#2e2a34" },
   },
   light: {
     // the key is the day outside, coming in through the doorway toward the lens
@@ -314,6 +324,75 @@ const DOORS_CHURCH: SetRig = {
     doorway: { color: "#eef0ff", intensity: 1.0, radius: 6 },
   },
   shadowHalf: 30,
+  floorAo: 0.25,
+};
+
+/**
+ * The doors as an office tower's glass sliding doors at night (doors:lobby, t2-cleaner's midnight), seen from inside
+ * the lobby: a warm lit room of pale stone, a polished floor that gives back the downlights, the desk and the glass,
+ * and through the glass the cold blue street. The room's light is its downlights (baked, each a pool on the floor)
+ * over a key from the ceiling; the street has only its own lamps and the canopy's.
+ */
+const DOORS_LOBBY: SetRig = {
+  materials: {
+    "lobby.floor": { pattern: "checker", albedo: "#d2bea2", albedo2: "#c6b194", scale: 1.4, gloss: 0.5, polish: 0.2 },
+    "lobby.wall": { pattern: "ashlar", albedo: "#dccab2", albedo2: "#bba584", scale: 2.4 },
+    "lobby.ceiling": { pattern: "plaster", albedo: "#d8ccbc", albedo2: "#ccbfae", weather: 0 },
+    "lobby.skirting": { pattern: "plain", albedo: "#4a4238" },
+    "lobby.onyx": { pattern: "marble", albedo: "#ffd9a8", albedo2: "#e8a868", glow: 0.85, noShadow: true },
+    "lobby.downlight": { pattern: "glow", albedo: "#fff3dc", glow: 1.6, noShadow: true },
+    // dark bronze frames: a sheen, not a mirror of every lamp in the room
+    "lobby.mullion": { pattern: "plain", albedo: "#4a4036", gloss: 0.25 },
+    "lobby.door": { pattern: "plain", albedo: "#4a4036", gloss: 0.25 },
+    "lobby.handle": { pattern: "metal", albedo: "#d6d8dc", gloss: 0.9 },
+    "lobby.housing": { pattern: "plain", albedo: "#544a40", gloss: 0.25 },
+    "lobby.sensor": { pattern: "glow", albedo: "#6cffa8", glow: 1.4, noShadow: true },
+    "lobby.threshold": { pattern: "metal", albedo: "#b8bcc4", gloss: 0.7 },
+    // glass is not drawn: what is behind it shows, and two glints a pane say it is there
+    "lobby.sheen": { pattern: "plain", albedo: "#cfdcff", glow: 0.22, noShadow: true, edge: 0, noMirror: true },
+    "lobby.desk": { pattern: "timber", albedo: "#6a4430", albedo2: "#40261a" },
+    "lobby.desk.plinth": { pattern: "plain", albedo: "#1e1612" },
+    "lobby.desk.top": { pattern: "marble", albedo: "#f4ece2", albedo2: "#dccfc2", gloss: 0.5 },
+    "lobby.desk.glow": { pattern: "glow", albedo: "#ffd59a", glow: 1.3, noShadow: true, edge: 0 },
+    "lobby.desk.screen": { pattern: "plain", albedo: "#26282e" },
+    "lobby.lamp": { pattern: "glow", albedo: "#ffd49a", glow: 1.15, noShadow: true },
+    "lobby.lamp.stem": { pattern: "gold", albedo: "#c9a04a", gloss: 0.8, line: { as: "rod", r: 0.012 } },
+    "lobby.pot": { pattern: "plain", albedo: "#34363c", gloss: 0.3 },
+    "lobby.plant": { pattern: "foliage", albedo: "#4e7c50", albedo2: "#264430", smooth: true },
+    "lobby.canopy": { pattern: "plain", albedo: "#2c3038" },
+    "lobby.canopy.light": { pattern: "glow", albedo: "#fff0d4", glow: 1.6, noShadow: true },
+    // the street at night, cold and dark beside the room
+    "street.pave": { pattern: "flags", albedo: "#3c4152", albedo2: "#262a38", scale: 0.8 },
+    "street.kerb": { pattern: "concrete", albedo: "#5a5f70", albedo2: "#3a3e4c" },
+    "street.road": { pattern: "asphalt", albedo: "#22252f" },
+    "street.tower": { pattern: "concrete", albedo: "#2a3048", albedo2: "#1e2238" },
+    "street.window.lit": { pattern: "window", albedo: "#ffd59a", albedo2: "#1e2238", glow: 0.9, unit: true, noShadow: true },
+    "street.window.dark": { pattern: "window", albedo: "#2c3656", albedo2: "#1a1f30", unit: true },
+    "street.pole": { pattern: "metal", albedo: "#2e323c", line: { as: "rod", r: 0.06 } },
+    "street.lamp": { pattern: "glow", albedo: "#eef4ff", glow: 1.8, noShadow: true },
+  },
+  light: {
+    // the key is the lobby's ceiling, from over the lens; the downlights lay their pools over it
+    sun: [0.15, 1, -0.35],
+    sunColor: [0.5, 0.47, 0.42],
+    shade: [0.66, 0.64, 0.78],
+    sky: [0.4, 0.42, 0.56],
+    bounce: [0.55, 0.48, 0.42],
+    haze: [0.16, 0.18, 0.3],
+    shafts: 0,
+  },
+  haze: { color: "#1a2038", distance: 90 },
+  sky: { ...NIGHT, clouds: 0.25, stars: 0.3 },
+  lights: {
+    downlight: { color: "#ffe6c4", intensity: 1.9, radius: 6.5, halo: 0.25 },
+    // the row by the glass reaches no further than the doors' threshold (a lamp's light passes walls)
+    "downlight.near": { color: "#ffe6c4", intensity: 1.9, radius: 4.2, halo: 0.25 },
+    desk: { color: "#ffc880", intensity: 1.1, radius: 1.8, halo: 0.4 },
+    canopy: { color: "#ffe4b8", intensity: 3.0, radius: 5, halo: 0.35 },
+    // (its head is hidden by the lobby's ceiling from inside: no halo to show through it)
+    street: { color: "#d4e2ff", intensity: 1.6, radius: 13, halo: 0 },
+  },
+  shadowHalf: 18,
   floorAo: 0.25,
 };
 
@@ -434,6 +513,7 @@ export const ROOM_RIGS: Record<string, SetRig> = {
   funeral: FUNERAL,
   coffin: COFFIN,
   "doors:church": DOORS_CHURCH,
+  "doors:lobby": DOORS_LOBBY,
   ward: WARD,
   gloom: GLOOM,
   black: BLACK,
