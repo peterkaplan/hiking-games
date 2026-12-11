@@ -545,7 +545,7 @@ export const drawCharacter = (
   } else if (view) {
     drawTurnBack(ctx, look, state, view, sway, !neck, { hat });
   } else {
-    drawHeadBack(ctx, look, sway, !neck);
+    drawHeadBack(ctx, look, sway, !neck, Boolean(state.back) && !lookBack);
   }
   ctx.restore();
 

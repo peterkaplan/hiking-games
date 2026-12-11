@@ -62,6 +62,8 @@ export type Sheet = {
   ringLift?: number;
   /** the fringe falls as drawn: a man's locks are not cut short at the brow */
   uncut?: boolean;
+  /** the same hair seen from behind (a head without one is drawn from the cut's own default) */
+  behind?: Behind;
   back: {
     far: P[];
     near: P[];
@@ -71,6 +73,122 @@ export type Sheet = {
     strands: P[][];
     flicks: [P[], P[]][];
   };
+};
+
+/**
+ * A lock of the hair seen from behind, running from the whorl on the crown
+ * to `tip`, `wide` across at its widest, bowed out from the middle of the
+ * head by `bow` of its length (a lock down the side follows the skull round).
+ */
+export type BackLock = { tip: P; wide: number; bow?: number };
+
+/** A head seen from behind: the same design turned round. */
+export type Behind = {
+  /** the hair lying close on the skull, from the left side's nape over the top to the right side's, pulled in over the ears where they show */
+  skull: P[];
+  /** where the layer beneath ends at the nape, in points, from the right back to the left, closing the skull's outline */
+  nape: P[];
+  /** locks from the whorl whose tips break the outline down the sides, from left to right */
+  sides: BackLock[];
+  /**
+   * The lower edge of the top layer, from left to right: the points of its
+   * locks hanging down, and between them the wedges of the shaded layer
+   * beneath reaching up toward the whorl. Drawn for light from the right,
+   * the deepest wedge on the side away from it; light from the left turns it round.
+   */
+  edge: P[];
+  /** the ears show beside the locks that hang over them */
+  ears: boolean;
+  /** clumps standing up off the crown, drawn as from the front (a cowlick, spikes) */
+  crown?: Clump[];
+};
+
+/** A short cut from behind: the skull pulled in over the ears. */
+const SHORT_SKULL: P[] = [[-0.9, 0.86], [-0.98, 0.5], [-0.98, -0.1], [-1.1, -0.62], [-1.14, -1.1], [-0.72, -1.6], [0.06, -1.76], [0.76, -1.56], [1.12, -1.06], [1.1, -0.6], [0.98, -0.1], [0.98, 0.5], [0.9, 0.86]];
+
+/**
+ * A short cut from behind, built as a key animator builds one: nine locks of
+ * the top layer from the whorl, three down each side whose tips break the
+ * outline over and beside the ear and hook down, and three broad ones down
+ * the back whose points hang into the layer beneath. That layer, in the
+ * shade tone, ends in points at the nape and shows between the locks over it
+ * as four wedges narrowing up toward the whorl, the deepest on the side
+ * turned from the light.
+ */
+export const SHORT_BEHIND: Behind = {
+  skull: SHORT_SKULL,
+  nape: [[0.9, 0.86], [0.72, 1.12], [0.52, 1.34], [0.36, 1.14], [0.14, 1.42], [-0.06, 1.16], [-0.28, 1.38], [-0.46, 1.12], [-0.68, 1.28], [-0.9, 0.86]],
+  sides: [
+    { tip: [-1.2, -0.5], wide: 0.5, bow: 0.26 },
+    { tip: [-1.1, 0.12], wide: 0.46, bow: 0.2 },
+    { tip: [-1.04, 0.64], wide: 0.44, bow: 0.14 },
+    { tip: [1.05, 0.64], wide: 0.44, bow: 0.14 },
+    { tip: [1.12, 0.14], wide: 0.46, bow: 0.2 },
+    { tip: [1.19, -0.46], wide: 0.5, bow: 0.26 },
+  ],
+  edge: [[-1.6, 0.2], [-1.04, 0.64], [-0.6, -0.34], [-0.44, 0.68], [-0.14, -0.22], [0.1, 0.98], [0.34, -0.24], [0.58, 0.76], [0.78, -0.3], [1.05, 0.64], [1.6, 0.2]],
+  ears: true,
+};
+
+/** Takeru's from behind: the short cut with its tips pulled out further and the points at the nape longer and sharper, to go with the spikes. */
+const HERO_BEHIND: Behind = {
+  ...SHORT_BEHIND,
+  nape: [[0.9, 0.86], [0.74, 1.2], [0.54, 1.46], [0.38, 1.16], [0.14, 1.54], [-0.06, 1.18], [-0.3, 1.5], [-0.48, 1.14], [-0.7, 1.38], [-0.9, 0.86]],
+  sides: [
+    { tip: [-1.34, -0.52], wide: 0.5, bow: 0.28 },
+    { tip: [-1.2, 0.1], wide: 0.46, bow: 0.22 },
+    { tip: [-1.1, 0.66], wide: 0.44, bow: 0.14 },
+    { tip: [1.1, 0.66], wide: 0.44, bow: 0.14 },
+    { tip: [1.2, 0.12], wide: 0.46, bow: 0.22 },
+    { tip: [1.33, -0.48], wide: 0.5, bow: 0.28 },
+  ],
+  edge: [[-1.6, 0.2], [-1.1, 0.66], [-0.6, -0.34], [-0.42, 0.74], [-0.14, -0.22], [0.1, 1.04], [0.34, -0.26], [0.58, 0.8], [0.78, -0.3], [1.1, 0.66], [1.6, 0.2]],
+};
+
+/** The King's from behind: combed back, full over the ears and hiding them, ending in long locks and blunt points at the nape. */
+const KING_BEHIND: Behind = {
+  skull: [[-1.0, 0.86], [-1.24, 0.5], [-1.32, -0.1], [-1.3, -0.62], [-1.16, -1.12], [-0.72, -1.56], [0.06, -1.66], [0.76, -1.5], [1.14, -1.06], [1.3, -0.6], [1.32, -0.1], [1.24, 0.5], [1.0, 0.86]],
+  nape: [[1.0, 0.86], [0.8, 1.2], [0.56, 1.08], [0.3, 1.32], [0.04, 1.12], [-0.24, 1.34], [-0.5, 1.1], [-0.76, 1.24], [-1.0, 0.86]],
+  sides: [
+    { tip: [-1.46, -0.22], wide: 0.56, bow: 0.24 },
+    { tip: [-1.42, 0.46], wide: 0.52, bow: 0.18 },
+    { tip: [1.42, 0.46], wide: 0.52, bow: 0.18 },
+    { tip: [1.45, -0.2], wide: 0.56, bow: 0.24 },
+  ],
+  edge: [[-1.8, 0.3], [-1.42, 0.46], [-0.84, -0.32], [-0.56, 0.76], [-0.2, -0.18], [0.06, 0.94], [0.36, -0.22], [0.62, 0.8], [0.9, -0.32], [1.42, 0.46], [1.8, 0.3]],
+  ears: false,
+};
+
+/** The noble's from behind: slicked close to the skull, so the locks barely break the outline, and drawn together to short points at the nape. */
+const NOBLE_BEHIND: Behind = {
+  skull: [[-0.88, 0.86], [-0.98, 0.5], [-0.98, -0.1], [-1.06, -0.62], [-1.08, -1.1], [-0.7, -1.54], [0.06, -1.68], [0.74, -1.5], [1.06, -1.06], [1.06, -0.6], [0.98, -0.1], [0.98, 0.5], [0.88, 0.86]],
+  nape: [[0.88, 0.86], [0.66, 1.08], [0.44, 1.2], [0.26, 1.08], [0.06, 1.26], [-0.12, 1.08], [-0.32, 1.22], [-0.52, 1.06], [-0.72, 1.12], [-0.88, 0.86]],
+  sides: [
+    { tip: [-1.17, -0.4], wide: 0.44, bow: 0.22 },
+    { tip: [-1.08, 0.36], wide: 0.4, bow: 0.14 },
+    { tip: [1.08, 0.36], wide: 0.4, bow: 0.14 },
+    { tip: [1.16, -0.36], wide: 0.44, bow: 0.22 },
+  ],
+  edge: [[-1.6, 0.2], [-1.08, 0.36], [-0.58, -0.34], [-0.38, 0.74], [-0.12, -0.24], [0.08, 0.96], [0.3, -0.24], [0.5, 0.8], [0.74, -0.3], [1.08, 0.36], [1.6, 0.2]],
+  ears: true,
+};
+
+/**
+ * Long hair from behind: the top layer falls in long locks over the hair
+ * hanging down the back, its points hanging into the layer beneath, which
+ * ends in long points over the fall; the ears are covered.
+ */
+export const LONG_BEHIND: Behind = {
+  skull: [[-1.2, 1.0], [-1.22, 0.4], [-1.2, -0.4], [-1.16, -1.1], [-0.72, -1.62], [0.06, -1.78], [0.76, -1.58], [1.12, -1.08], [1.16, -0.4], [1.18, 0.4], [1.16, 1.0]],
+  nape: [[1.16, 1.0], [0.92, 1.56], [0.7, 1.3], [0.44, 1.74], [0.2, 1.4], [-0.06, 1.8], [-0.32, 1.44], [-0.58, 1.76], [-0.84, 1.36], [-1.04, 1.62], [-1.2, 1.0]],
+  sides: [
+    { tip: [-1.32, -0.18], wide: 0.5, bow: 0.24 },
+    { tip: [-1.32, 0.66], wide: 0.5, bow: 0.16 },
+    { tip: [1.3, 0.66], wide: 0.5, bow: 0.16 },
+    { tip: [1.3, -0.16], wide: 0.5, bow: 0.24 },
+  ],
+  edge: [[-1.8, 0.5], [-1.3, 0.68], [-0.72, -0.22], [-0.5, 0.98], [-0.16, -0.1], [0.1, 1.22], [0.36, 0.0], [0.6, 1.02], [0.82, -0.12], [1.28, 0.68], [1.8, 0.5]],
+  ears: false,
 };
 
 const DOME: P[] = [[-1.14, 0.1], [-1.3, -0.6], [-1.08, -1.3], [-0.5, -1.68], [0.15, -1.7], [0.7, -1.42], [0.98, -0.85], [1.0, -0.3]];
@@ -582,6 +700,8 @@ const farShade = (rim: P[], wide: number, tongues: [P[], number][], hook = 0.05)
  * in the cast, a filled clump standing up off the crown.
  */
 const KAITO_DOME: P[] = [[-1.2, 0.22], [-1.42, -0.5], [-1.2, -1.32], [-0.55, -1.78], [0.15, -1.8], [0.76, -1.5], [1.06, -0.88], [1.08, -0.3]];
+/** The only cowlick in the cast, standing up off Kaito's crown: seen from behind as from the front. */
+const KAITO_COWLICK: Clump = { l: [[-0.05, -1.68], [-0.01, -2.03], [0.23, -2.27], [0.5, -2.17]], r: [[0.5, -2.17], [0.26, -2.12], [0.12, -1.91], [0.14, -1.66]], wl: 0.02, wr: 0.016 };
 /** Where Kaito's locks part, a little toward the far side. */
 const KW: P = [0.25, -1.62];
 SHEETS.kaito = {
@@ -606,7 +726,7 @@ SHEETS.kaito = {
     { l: [KW, [-0.18, -0.96], [-0.42, -0.52], [-0.5, -0.12]], r: [[-0.5, -0.12], [-0.44, -0.46], [-0.12, -0.98], KW], wl: 0.01, wr: 0.01, thin: true },
   ],
   crown: [
-    { l: [[-0.05, -1.68], [-0.01, -2.03], [0.23, -2.27], [0.5, -2.17]], r: [[0.5, -2.17], [0.26, -2.12], [0.12, -1.91], [0.14, -1.66]], wl: 0.02, wr: 0.016 },
+    KAITO_COWLICK,
     tuft(KAITO_DOME, 0.22, 0.12, 0.22),
     tuft(KAITO_DOME, 0.36, 0.1, 0.22),
     tuft(KAITO_DOME, 0.72, 0.09),
@@ -622,6 +742,7 @@ SHEETS.kaito = {
       [[[0.62, -1.2], [0.74, -0.78], [0.76, -0.36]], 0.18],
     ]
   ),
+  behind: { ...SHORT_BEHIND, crown: [KAITO_COWLICK] },
   // the flow from the whorl over the crown, out to both sides
   strands: [
     [KW, [-0.2, -1.56], [-0.7, -1.34], [-1.04, -0.92]],
@@ -748,6 +869,8 @@ SHEETS.hero = {
   crown: [tuft(DOME, 0.31, 0.1, 0.18), tuft(DOME, 0.47, 0.09, 0.18), ...HERO_SPIKES.map((sp) => sp.clump)],
   tipLines: HERO_SPIKES.map((sp) => sp.line),
   temple: MEN_TEMPLE,
+  // from behind the same spikes stand up off the crown
+  behind: { ...HERO_BEHIND, crown: HERO_SPIKES.map((sp) => sp.clump) },
   shade: farShade(
     [[0.3, -1.9], [0.85, -1.55], [1.12, -0.95], [1.16, -0.3], [1.1, 0.5]],
     0.76,
@@ -796,6 +919,7 @@ SHEETS.king = {
     [-0.98, 0.3],
   ],
   bare: true,
+  behind: KING_BEHIND,
   // the ring of light rides up clear of the hairline, so the locks' fronts keep their own edge
   ringLift: -0.2,
   fringe: [],
@@ -854,6 +978,7 @@ SHEETS.noble = {
   ],
   crown: [tuft(DOME, 0.2, 0.06, 0.22), tuft(DOME, 0.33, 0.05, 0.2)],
   temple: [],
+  behind: NOBLE_BEHIND,
   // the far side, and the hair swept back behind the near temple, in the lee of the comb
   shade: [
     ...farShade([[0.1, -1.75], [0.75, -1.5], [1.1, -0.9], [1.14, -0.3], [1.05, 0.3]], 0.6, [[[[0.86, -0.62], [0.66, -1.12], [0.3, -1.42]], 0.18]], -0.04),
