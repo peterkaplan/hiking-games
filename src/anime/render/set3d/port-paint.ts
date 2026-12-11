@@ -289,6 +289,26 @@ vec3 blocks(vec2 p, vec2 size) {
   float j = min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
   return vec3(hash12(vec2(col, row) + 0.37), j, row);
 }
+/** Coursed stone: rows of one height, each stone its own length; (the stone's number, to its nearest edge, height up it 0..1). */
+vec3 courses(vec2 p, vec2 size) {
+  float row = floor(p.y / size.y);
+  float x = p.x / size.x + hash12(vec2(row, 7.3)) * 3.0;
+  float k = floor(x);
+  // the joint after stone k sits within the middle half of its cell
+  float e0 = k + 0.25 + 0.5 * hash12(vec2(k, row));
+  float lo;
+  float hi;
+  if (x < e0) {
+    lo = k - 1.0 + 0.25 + 0.5 * hash12(vec2(k - 1.0, row));
+    hi = e0;
+  } else {
+    lo = e0;
+    hi = k + 1.0 + 0.25 + 0.5 * hash12(vec2(k + 1.0, row));
+  }
+  float fy = fract(p.y / size.y);
+  float j = min(min(x - lo, hi - x) * size.x, min(fy, 1.0 - fy) * size.y);
+  return vec3(hash12(vec2(lo, row) + 0.37), j, fy);
+}
 /** Stones: (to the nearest centre, to the second, the stone's own number); rel, the way to the nearest centre. */
 vec3 cellsRel(vec2 p, out vec2 rel) {
   vec2 i = floor(p);
@@ -352,13 +372,17 @@ void main() {
     float damp = smoothstep(0.5, 0.75, fbm(p * 0.35 + vec2(4.0, vSeed * 3.0)));
     alb = mix(alb, uAlbedo2, damp * 0.35);
   } else if (uPattern == ${PATTERN.ashlar}) {
-    vec3 b = blocks(p, vec2(0.62, 0.31));
-    alb *= 0.88 + 0.22 * b.x;
-    alb *= 0.96 + 0.08 * vnoise(p * 9.0);
-    joint = 1.0 - smoothstep(0.006, 0.018, b.y);
-    // worn edges catch the light a little
-    alb *= 1.0 + 0.05 * (1.0 - smoothstep(0.018, 0.05, b.y));
-    alb = mix(alb, uAlbedo2, joint);
+    // dressed stone in courses, each stone its own length and tone, a little warmer or cooler
+    vec3 b = courses(p, vec2(0.62, 0.31));
+    alb *= 0.84 + 0.28 * b.x;
+    alb *= mix(vec3(1.03, 1.0, 0.95), vec3(0.96, 0.99, 1.05), hash12(vec2(b.x * 31.0, 2.0)));
+    alb *= 0.94 + 0.12 * vnoise(p * 7.0 + b.x * 20.0);
+    // the rain has darkened each stone toward its foot
+    alb *= 0.93 + 0.07 * smoothstep(0.0, 0.7, b.z);
+    // fine mortar joints, the stones' arrises worn round
+    joint = 1.0 - smoothstep(0.003, 0.011, b.y);
+    alb *= 1.0 + 0.06 * (1.0 - smoothstep(0.011, 0.04, b.y));
+    alb = mix(alb, uAlbedo2, joint * 0.85);
   } else if (uPattern == ${PATTERN.brick}) {
     vec3 b = blocks(p, vec2(0.23, 0.075));
     alb *= 0.84 + 0.3 * b.x;
@@ -388,7 +412,8 @@ void main() {
     alb *= 0.95 + 0.1 * vnoise(p * 6.0);
     joint = 1.0 - smoothstep(0.004, 0.014, b.y);
     alb = mix(alb, uAlbedo2, joint * 0.8);
-    water = joint * 0.6 + smoothstep(0.62, 0.7, fbm(vW.xz * 0.35 + 9.0));
+    // shallow water in a few hollows; the joints only damp (a joint full of glints reads as a painted line)
+    water = joint * 0.12 + smoothstep(0.62, 0.7, fbm(vW.xz * 0.35 + 9.0));
   } else if (uPattern == ${PATTERN.planks}) {
     vec3 b = blocks(vec2(p.x, p.y), vec2(2.4, 0.16));
     alb *= 0.86 + 0.24 * b.x;
@@ -478,8 +503,12 @@ void main() {
   } else if (uPattern == ${PATTERN.gold}) {
     shine = max(shine, 1.0);
   } else if (uPattern == ${PATTERN.carpet}) {
-    float motif = step(0.55, vnoise(vec2(p.x * 6.0, p.y * 3.0)));
-    alb *= 1.0 - motif * 0.07;
+    // a woven lozenge lattice in a darker thread, the pile a little uneven
+    vec2 q = p / 0.22;
+    float l1 = abs(fract((q.x + q.y) * 0.5) - 0.5);
+    float l2 = abs(fract((q.x - q.y) * 0.5) - 0.5);
+    float lattice = 1.0 - smoothstep(0.025, 0.06, min(l1, l2));
+    alb *= (1.0 - lattice * 0.2) * (0.95 + 0.08 * vnoise(p * 40.0));
   } else if (uPattern == ${PATTERN.shutter}) {
     float rib = fract(p.y / 0.1);
     alb *= 0.86 + 0.18 * smoothstep(0.0, 0.5, rib) * smoothstep(1.0, 0.6, rib);

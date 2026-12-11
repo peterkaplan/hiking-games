@@ -236,11 +236,31 @@ const doors: Room = (fx) => {
     ],
     "light"
   );
+  // the threshold under the doorway, stone, the leaves swinging in over it
+  setMat("step");
+  poly(
+    [
+      [-half, 0.16, z],
+      [half, 0.16, z],
+      [half, 0.16, back],
+      [-half, 0.16, back],
+    ],
+    "mid"
+  );
+  poly(
+    [
+      [-half, 0, back],
+      [half, 0, back],
+      [half, 0.16, back],
+      [-half, 0.16, back],
+    ],
+    "dark"
+  );
   setMat("hall.carpet");
   poly(
     [
-      [-1.1, 0.005, back - 0.6],
-      [1.1, 0.005, back - 0.6],
+      [-1.1, 0.005, back],
+      [1.1, 0.005, back],
       [1.1, 0.005, back + 16],
       [-1.1, 0.005, back + 16],
     ],
@@ -278,27 +298,40 @@ const doors: Room = (fx) => {
   }
   win.push([1.2, 1.6, far - 0.02]);
   poly(win, "paper");
+  // its leading: two mullions, transoms, the arch's own line
+  setMat("hall.window.lead");
+  const wz = far - 0.04;
+  for (const x of [-0.4, 0.4]) {
+    rod([x, 1.6, wz], [x, 5.6 + Math.sqrt(1.44 - x * x), wz], 2);
+  }
+  for (const y of [2.6, 3.6, 4.6, 5.6]) {
+    rod([-1.2, y, wz], [1.2, y, wz], 2);
+  }
+  // the panelled dado along the foot of the far wall
+  setMat("hall.dado");
+  box([-7, 7], [0, 1.2], [far - 0.08, far], "mid");
+  // a red banner either side of the window, where the open leaves let the lens see them
   for (const s of [-1, 1]) {
-    const bx = s * 3.3;
+    const bx = s * 2.0;
     setMat("hall.banner");
     poly(
       [
-        [bx - 0.55, 7.4, far - 0.05],
-        [bx + 0.55, 7.4, far - 0.05],
-        [bx + 0.55, 3.2, far - 0.05],
-        [bx, 2.7, far - 0.05],
-        [bx - 0.55, 3.2, far - 0.05],
+        [bx - 0.38, 7.0, far - 0.05],
+        [bx + 0.38, 7.0, far - 0.05],
+        [bx + 0.38, 3.2, far - 0.05],
+        [bx, 2.8, far - 0.05],
+        [bx - 0.38, 3.2, far - 0.05],
       ],
       "mid"
     );
     setMat("hall.banner.gold");
-    box([bx - 0.7, bx + 0.7], [7.4, 7.5], [far - 0.12, far - 0.02], "light");
+    box([bx - 0.5, bx + 0.5], [7.0, 7.1], [far - 0.12, far - 0.02], "light");
     poly(
       [
-        [bx - 0.2, 5.6, far - 0.06],
-        [bx, 5.95, far - 0.06],
-        [bx + 0.2, 5.6, far - 0.06],
-        [bx, 5.25, far - 0.06],
+        [bx - 0.16, 5.4, far - 0.06],
+        [bx, 5.7, far - 0.06],
+        [bx + 0.16, 5.4, far - 0.06],
+        [bx, 5.1, far - 0.06],
       ],
       "light"
     );
@@ -308,9 +341,10 @@ const doors: Room = (fx) => {
       column(s * 3.2, pz, 0.42, 8, "hall.pillar");
     }
   }
-  light3([0, 3.2, back + 2.5], "hall", 1);
-  light3([0, 4, far - 1.5], "hall", 1);
+  // the hall's lamps (shut leaves hide them: a lamp casts no shadow here, so it is not lit at all)
   if (open > 0.02) {
+    light3([0, 3.2, back + 2.5], "hall", 1);
+    light3([0, 4, far - 1.5], "hall", 1);
     light3([0, 2, z + 0.3], "doorway", open);
   }
   // a lantern either side of the door

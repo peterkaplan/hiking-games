@@ -317,9 +317,10 @@ const WHITE: SetRig = {
 /** The castle's great doors at night: dark ashlar, a pale moulded arch lined with gold, oak leaves, the hall's light pouring out. */
 const DOORS: SetRig = {
   materials: {
-    ground: { pattern: "flags", albedo: "#5c6074", albedo2: "#34374a" },
-    step: { pattern: "ashlar", albedo: "#6a6e80", albedo2: "#33364a" },
-    wall: { pattern: "ashlar", albedo: "#4c5068", albedo2: "#23263a", scale: 1.4 },
+    // the rain has the courtyard: wet flags, each holding the doorway's light
+    ground: { pattern: "flags", albedo: "#5a5e72", albedo2: "#2c2f40", wet: 0.75, scale: 0.75 },
+    step: { pattern: "ashlar", albedo: "#686c80", albedo2: "#33364a", wet: 0.5 },
+    wall: { pattern: "ashlar", albedo: "#565a70", albedo2: "#2a2d40", wet: 0.2 },
     arch: {
       light: { pattern: "ashlar", albedo: "#8c8ea2", albedo2: "#4a4c60" },
       default: { pattern: "ashlar", albedo: "#76788c", albedo2: "#44465a" },
@@ -330,11 +331,14 @@ const DOORS: SetRig = {
       default: { pattern: "timber", albedo: "#4a2016" },
     },
     "door.gold": { pattern: "gold", albedo: "#e5b84a", gloss: 0.9 },
-    "hall.floor": { pattern: "marble", albedo: "#e8dcc8", albedo2: "#c8b8a0", gloss: 0.4 },
-    "hall.carpet": { pattern: "carpet", albedo: "#a02a2a" },
-    "hall.wall": { pattern: "plaster", albedo: "#e6d4b4", albedo2: "#d6c0a0" },
-    "hall.far": { pattern: "plaster", albedo: "#f2e2c4", albedo2: "#e4cfaa", noShadow: true },
-    "hall.window": { pattern: "glow", albedo: "#ffe9c2", glow: 1.4, noShadow: true },
+    // the hall inside: candlelit gold, the light that comes out to the lens
+    "hall.floor": { pattern: "marble", albedo: "#c8a47a", albedo2: "#a8825a", gloss: 0.4 },
+    "hall.carpet": { pattern: "carpet", albedo: "#7e2026" },
+    "hall.wall": { pattern: "plaster", albedo: "#b48a5c", albedo2: "#a07a50" },
+    "hall.far": { pattern: "plaster", albedo: "#c89c68", albedo2: "#b88c5c", noShadow: true },
+    "hall.window": { pattern: "glow", albedo: "#ffc87a", glow: 1.05, noShadow: true },
+    "hall.window.lead": { pattern: "metal", albedo: "#3a2418", noShadow: true, line: { as: "rod", r: 0.035 } },
+    "hall.dado": { pattern: "planks", albedo: "#6a4026", albedo2: "#2e1a10", turn: true, scale: 0.8 },
     "hall.banner": { pattern: "cloth", albedo: "#8e1f26", noShadow: true },
     "hall.banner.gold": { pattern: "gold", albedo: "#e5b84a", gloss: 0.8, noShadow: true },
     "hall.pillar": { pattern: "marble", albedo: "#efe6d6", albedo2: "#d2c4ac" },
