@@ -1959,13 +1959,6 @@ const drawThrob = (ctx: Ctx2D, look: Look, amount: number) => {
 const eyesOf = (look: Look, sheet: Sheet): { near: SheetEye; far: SheetEye } =>
   look.male && look.extras.includes("aged") && !headName(look) ? ELDER_EYES : sheet;
 
-/** The top of the higher upper lid of a sheet's two eyes, as drawn on the face. */
-const lashTop = (look: Look, sheet: Sheet) => {
-  const eyes = eyesOf(look, sheet);
-  const sy = (look.male ? EYE_UP * 1.24 : EYE_UP) * (look.face?.eyeH ?? 1);
-  return Math.min(...[...eyes.near.upper, ...eyes.far.upper].map((p) => p[1])) * sy + 0.02;
-};
-
 /**
  * The far cheek turned from the light: a crescent along the far side of the
  * face from below the far eye to the jaw, 0.14 deep at its widest, thinning
@@ -2014,29 +2007,56 @@ const farCheek = (f: FaceDef): P[] => {
 const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: number) => {
   const f = faceOf(look);
   ctx.save();
-  // at the brow, or just above the lash where the lash sits lower than that (a girl's brows ride high)
-  const stop = Math.max(f.browY + 0.06, sheet ? lashTop(look, sheet) - 0.02 : -4);
+  // down to the lash, along each upper lid as it is drawn, so in the gaps
+  // between the locks it reaches the eye and the lash covers its end; between
+  // the eyes, where there is no lash, a little further, sagging in a curve, so
+  // the shadow of a lock that falls there follows its tip
   ctx.beginPath();
-  ctx.rect(-3, -4, 6, 4 + stop);
+  if (sheet) {
+    const eyes = eyesOf(look, sheet);
+    const ew = look.face?.eyeW ?? 1;
+    const sy = (look.male ? EYE_UP * 1.24 : EYE_UP) * (look.face?.eyeH ?? 1);
+    // the upper lid placed as drawEyes places it, from its inner end out
+    const lidOf = (e: SheetEye, wide: number): P[] =>
+      spline(e.upper, false, 6).map(([x, y]) => [e.cx + (x - e.cx) * (look.male ? EYE_UP * wide : EYE_UP) * ew, 0.02 + y * sy]);
+    const near = lidOf(eyes.near, 1.08);
+    const far = lidOf(eyes.far, 0.9);
+    const a = near.at(0) ?? [0, 0];
+    const b = far.at(0) ?? [0, 0];
+    const bridge: P[] = [];
+    for (let i = 1; i < 8; i += 1) {
+      const t = i / 8;
+      bridge.push([b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t + 0.12 * Math.sin(Math.PI * t)]);
+    }
+    const farEnd = far.at(-1) ?? b;
+    const nearEnd = near.at(-1) ?? a;
+    trace(ctx, [[-3, -4], [3, -4], [3, farEnd[1]], ...far.slice().reverse(), ...bridge, ...near, [-3, nearEnd[1]]]);
+    ctx.closePath();
+  } else {
+    ctx.rect(-3, -4, 6, 4 + f.browY + 0.06);
+  }
   ctx.clip();
   if (look.male) {
     // the hair is not seated with the face: undo the seat so its shadow lies under it
     ctx.scale(1 / SEAT, 1 / SEAT);
     ctx.translate(-SEAT_X, 0);
   }
-  ctx.translate(-0.06, 0.09);
+  // dropped well down and away from the light, a touch deeper than the cheek's
+  // shade so the band reads at phone size
+  ctx.translate(-0.1, 0.16);
+  const tone = mixColor(look.skinShade, look.skinLine, 0.12);
   if (sheet) {
     const hair = frontHair(sheet, sway, look.male && !sheet.uncut);
-    flat(ctx, hair.cap, look.skinShade);
+    flat(ctx, hair.cap, tone);
     for (const c of hair.locks) {
-      flat(ctx, c.poly, look.skinShade);
+      flat(ctx, c.poly, tone);
     }
   } else {
     for (const lock of STYLE[look.bangs].fringe) {
       const g = lockGeo(rooted(lock), sway * 0.5);
-      flat(ctx, [...g.left, ...g.right.slice().reverse()], look.skinShade);
+      flat(ctx, [...g.left, ...g.right.slice().reverse()], tone);
     }
-    flat(ctx, [...spline(HAIRLINE.map(press), false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
+    flat(ctx, [...spline(HAIRLINE.map(press), false, 8), [-1.2, -2], [1.2, -2]], tone);
   }
   ctx.restore();
   const cheek = farCheek(f);
