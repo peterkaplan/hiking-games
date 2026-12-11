@@ -158,6 +158,19 @@ const fromOklab = (c: Rgb): Rgb => {
 
 const inGamut = (c: Rgb) => c.every((v) => v >= -0.5 && v <= 255.5);
 
+/**
+ * A white's line (cel finish): a fill lighter than `from` (OKLab lightness, eased in over the range) with less colour
+ * of its own than `grey` (OKLab chroma, eased out) is lined `light` light in the hue of its own shadow tone (a cool
+ * blue-violet for a white), `chroma` rich: a slate lilac, not the grey its own darkening would give.
+ */
+const PALE_INK = { from: [0.8, 0.85], grey: [0.02, 0.03], light: 0.45, chroma: 0.05 } as const;
+
+/** A smoothstep over 0..1, clamped. */
+const smooth01 = (t: number) => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
 /** The darkest a figure's line may be (OKLab lightness): never a black hole in the drawing. */
 const INK_FLOOR = 0.165;
 
@@ -186,6 +199,14 @@ export const inkOf = (fill: string) => {
   for (let i = 0; i < 12 && !inGamut(out); i += 1) {
     k *= 0.85;
     out = fromOklab([lightness, a * k, b * k]);
+  }
+  // a white (pale and nearly without a hue of its own) is lined in its shadow's hue (PALE_INK), not a grey
+  const pale = smooth01((l - PALE_INK.from[0]) / (PALE_INK.from[1] - PALE_INK.from[0])) * (1 - smooth01((Math.hypot(a, b) - PALE_INK.grey[0]) / (PALE_INK.grey[1] - PALE_INK.grey[0])));
+  if (pale > 0) {
+    const [, sa, sb] = toOklab(toRgb(shadeOf(fill)));
+    const h = Math.atan2(sb, sa);
+    const lilac = fromOklab([PALE_INK.light, PALE_INK.chroma * Math.cos(h), PALE_INK.chroma * Math.sin(h)]);
+    return mixColor(css(out), css(lilac), pale);
   }
   return css(out);
 };

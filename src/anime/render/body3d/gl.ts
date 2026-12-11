@@ -409,6 +409,20 @@ const ERMINE = {
 } as const;
 
 /**
+ * The ermine roll's edge on video: rounded lobes `wide` apart along the roll (figure units, the width wandering by
+ * `wander` of a lobe), hanging `deep` of the way down its underside past ERMINE's `cut` (0.65 to 1: 0.08 to 0.13 of a
+ * head's radius on the screen), so 5 to 7 lobes across a king's shoulders, not a row of teeth; the top in smaller
+ * lobes `topWide` apart, `topDeep` of its top share high.
+ */
+const ROLL_LOBE = { wide: 0.75, wander: 0.18, deep: [0.65, 1.0], topWide: 0.38, topDeep: 0.8 } as const;
+/**
+ * The head's shadow on the roll under the chin: `wide` of the head's radius either side of the chin, set `shift` of
+ * it away from the key, bitten down from the roll's top to `low` (the normal's upward share) at its middle, its
+ * bottom rounded as a U (`round`: the power of its edge's curve).
+ */
+const ROLL_CHIN = { wide: 0.5, shift: 0.25, low: -0.05, round: 2.5 } as const;
+
+/**
  * A plate's streak on video, where the key glints back at the lens: down the plate where its normal turns, round
  * the plate, to the half way between the key and the lens, on the key's half of it; `half` wide either side
  * (figure units) at its widest, from `top` to `bottom` of the plate's length and tapering to points at both, its
@@ -501,6 +515,7 @@ uniform vec3 uMidAt;
 uniform vec3 uMidSide;
 uniform float uFarSide;
 uniform float uLimbOn;
+uniform vec4 uHead;
 uniform vec3 uSegA[${LIMB_SEGS}];
 uniform vec3 uSegB[${LIMB_SEGS}];
 uniform vec3 uSegP[${LIMB_SEGS}];
@@ -596,26 +611,29 @@ void main() {
   }
   bool roll = uVideo > 0.5 && limbMesh == ${ERMINE.roll};
   bool rollTail = false;
+  // where along the roll's lobes this is (ROLL_LOBE): -1 to 1 across a lobe, for its edge and its shadow's
+  float lobeU = 0.0;
   if (roll) {
-    // tufts along the roll: its lower and upper edge cut into points, hooked outward
+    // the roll's lower edge in rounded lobes (ROLL_LOBE), its top in smaller ones, with a black tail hanging here and
+    // there
     float s = vW.x;
     float hook = vW.x < uMidAt.x ? -1.0 : 1.0;
     float sp = ${ERMINE.spacing.toFixed(3)};
-    float wide = 0.5 * sp;
     float ny = normalize(vN).y;
     float low = clamp((-ny - ${ERMINE.cut.toFixed(2)}) / ${(1 - ERMINE.cut).toFixed(2)}, 0.0, 1.0);
     float high = clamp((ny - ${ERMINE.top.toFixed(2)}) / ${(1 - ERMINE.top).toFixed(2)}, 0.0, 1.0);
-    bool keep = low <= 0.0 && high <= 0.0;
+    // a lobe's cell, its width wandering a little along the roll
+    float w = s / ${ROLL_LOBE.wide.toFixed(3)} + ${ROLL_LOBE.wander.toFixed(2)} * sin(s * 2.3 + 0.7);
+    float cl = floor(w);
+    lobeU = 2.0 * fract(w) - 1.0;
+    float deep = mix(${ROLL_LOBE.deep[0].toFixed(2)}, ${ROLL_LOBE.deep[1].toFixed(2)}, hash(vec2(cl, 17.0)));
+    float wt = s / ${ROLL_LOBE.topWide.toFixed(3)} + 0.31;
+    float ut = 2.0 * fract(wt) - 1.0;
+    bool keep = low <= deep * sqrt(max(0.0, 1.0 - lobeU * lobeU)) && high <= ${ROLL_LOBE.topDeep.toFixed(2)} * sqrt(max(0.0, 1.0 - ut * ut));
     float c0 = floor(s / sp);
     for (int k = -1; k <= 1; k++) {
       float c = c0 + float(k);
       float at = (c + 0.5 + ${ERMINE.jitter.toFixed(2)} * (2.0 * hash(vec2(c, 5.0)) - 1.0)) * sp;
-      float len = mix(${ERMINE.len[0].toFixed(2)}, ${ERMINE.len[1].toFixed(2)}, hash(vec2(c, 11.0)));
-      // the tip curves out toward the hook as it narrows, its sides swelling (a lock, not a tooth)
-      float f = min(low / len, 1.0);
-      float x = s - at - hook * ${ERMINE.hook.toFixed(2)} * sp * f * f;
-      keep = keep || (low > 0.0 && abs(x) < wide * (1.0 - pow(f, 1.6)));
-      keep = keep || (high > 0.0 && abs(s - at) < wide * (1.0 - high / (0.6 * len)));
       // a black tail, its point up, hanging from every so many tufts, on the side seen
       if (hash(vec2(c, 9.0)) < ${ERMINE.every.toFixed(2)} && n.z > 0.35) {
         float v0 = 0.12 + 0.18 * hash(vec2(c, 13.0));
@@ -825,17 +843,18 @@ void main() {
   vec3 lit = vFill;
   vec3 shade = vShade;
   if (roll) {
-    // the shadow on an ermine roll is one shape: over its lower part (below the shade line as a normal's upward share), its
-    // top edge a scallop per clump of tufts, lowest at a clump's middle where it turns most to the light; and the
-    // side turned from the key, along the key's own edge (a tuft-by-tuft edge left lit islands in the shade)
-    float lc = fract(vW.x / ${ERMINE.clump.toFixed(3)} + 0.37);
-    float sc = pow(sin(3.14159265 * lc), 0.7);
-    // where the key's own edge crosses the roll it runs round the tufts stacked up the roll, a lobe per so much of
-    // the normal's upward share (ERMINE lobes), not straight down
+    // the shadow on an ermine roll is drawn, not lit: its underside, its top edge a scallop following the lobes below
+    // (lowest at a lobe's middle, where the fur bulges out toward the light), and the head's shadow under the chin, a
+    // U bitten down into the roll's top a little away from the key (ROLL_CHIN); nowhere the key's own edge
+    float sc = sqrt(max(0.0, 1.0 - lobeU * lobeU));
     float ny = normalize(vN).y;
-    float lobe = pow(abs(sin(3.14159265 * (ny + 1.0) / ${ERMINE.lobes.toFixed(2)})), 0.7);
-    dark = inside || ny < ${ERMINE.shade.toFixed(2)} - ${ERMINE.scallop.toFixed(2)} * sc ||
-      d < uTerminator + ${ERMINE.edge.toFixed(2)} * (0.5 - lobe);
+    dark = inside || ny < ${ERMINE.shade.toFixed(2)} - ${ERMINE.scallop.toFixed(2)} * sc;
+    if (uHead.w > 0.0) {
+      float keyX = length(uLight.xy) > 1e-3 ? normalize(uLight.xy).x : 0.0;
+      float half1 = ${ROLL_CHIN.wide.toFixed(2)} * uHead.w;
+      float dx = (vW.x - (uHead.x - keyX * ${ROLL_CHIN.shift.toFixed(2)} * uHead.w)) / half1;
+      dark = dark || (abs(dx) < 1.0 && ny > ${ROLL_CHIN.low.toFixed(2)} + ${(1 - ROLL_CHIN.low).toFixed(2)} * pow(abs(dx), ${ROLL_CHIN.round.toFixed(2)}));
+    }
     if (rollTail) {
       lit = vec3(${ERMINE.color.map((c) => (c / 255).toFixed(3)).join(", ")});
       shade = lit;
@@ -2197,6 +2216,7 @@ const setup = (): Gl => {
       uVideo: { value: 1 },
       uMidAt: { value: new Vector3() },
       uMidSide: { value: new Vector3() },
+      uHead: { value: new Vector4() },
       uFarSide: { value: 0 },
       uLimbOn: { value: 0 },
       uDrapeSide: { value: 0 },
@@ -3477,6 +3497,8 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const mid = o.mid;
   (g.cel.uniforms.uMidAt?.value as Vector3).set(...(mid?.at ?? ([0, 0, 0] as const)));
   (g.cel.uniforms.uMidSide?.value as Vector3).set(...(mid?.side ?? ([0, 0, 0] as const)));
+  // the head, for its shadow under the chin on an ermine roll (ROLL_CHIN): x, y and z, its radius (0 for none)
+  (g.cel.uniforms.uHead?.value as Vector4).set(o.head?.at[0] ?? 0, o.head?.at[1] ?? 0, o.head?.at[2] ?? 0, o.head?.r ?? 0);
   if (g.cel.uniforms.uFarSide) {
     // the leg in shadow is the one on the side away from the key, as a drawing lights a pair of legs: one lit, the
     // other and the gap between them in shadow; with the key nearly in the figure's face, the one deeper from the lens
