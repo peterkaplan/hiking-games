@@ -211,7 +211,7 @@ const STREET_LIGHTS: SetRig["lights"] = {
   // (a sign hangs five to seven metres up: its light reaches the pavement under it; its halo is about its own size)
   sign: { color: "#ffffff", intensity: 0.9, radius: 8.5, halo: 1.5 },
   "vend-face": { color: "#e8f2ff", intensity: 0.5, radius: 1.8, halo: 0.6 },
-  marker: { color: "#ffb040", intensity: 0.5, radius: 1.4, halo: 0.16 },
+  marker: { color: "#ffb040", intensity: 0.3, radius: 0.8, halo: 0.16 },
 };
 
 /** The crossing at night: Sakuragi-dori wet under its lamps, Hello Mart's glass the brightest thing in it. */
