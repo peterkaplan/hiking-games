@@ -417,9 +417,15 @@ const DOORS: SetRig = {
     ground: { pattern: "flags", albedo: "#5a5e72", albedo2: "#2c2f40", wet: 0.75, scale: 0.75 },
     step: { pattern: "ashlar", albedo: "#686c80", albedo2: "#33364a", wet: 0.5 },
     wall: { pattern: "ashlar", albedo: "#565a70", albedo2: "#2a2d40", wet: 0.2 },
+    // the arch's moulding and its reveal, each one piece turned smooth (no stone pattern cut along its lengths): a
+    // voussoir pale, the next a step deeper
     arch: {
-      light: { pattern: "ashlar", albedo: "#8c8ea2", albedo2: "#4a4c60" },
-      default: { pattern: "ashlar", albedo: "#76788c", albedo2: "#44465a" },
+      light: { pattern: "plain", albedo: "#8c8ea2", smooth: 40, even: true, noLayer: true },
+      default: { pattern: "plain", albedo: "#7a7c90", smooth: 40, even: true, noLayer: true },
+    },
+    "arch.reveal": {
+      light: { pattern: "plain", albedo: "#7e8094", smooth: 30, even: true, noLayer: true },
+      default: { pattern: "plain", albedo: "#6e7084", smooth: 30, even: true, noLayer: true },
     },
     "arch.gold": { pattern: "gold", albedo: "#e5b84a", gloss: 0.9, line: { as: "rod", r: 0.035 } },
     door: {
@@ -439,8 +445,10 @@ const DOORS: SetRig = {
     "hall.banner.gold": { pattern: "gold", albedo: "#e5b84a", gloss: 0.8, noShadow: true },
     "hall.pillar": { pattern: "marble", albedo: "#efe6d6", albedo2: "#d2c4ac" },
     "hall.pillar.base": { pattern: "marble", albedo: "#e4d8c4", albedo2: "#d2c4ac" },
-    "lantern.iron": { pattern: "metal", albedo: "#1e2230", line: { as: "rod", r: 0.025 } },
-    lantern: { pattern: "glow", albedo: "#ffb65c", glow: 1.6, noShadow: true },
+    // the lanterns as the alley's: amber glass hot at its heart, iron, wooden glazing bars
+    "lantern.iron": { pattern: "metal", albedo: "#1e2230", line: { as: "rod", r: 0.022 } },
+    lantern: { pattern: "lamp", albedo: "#ff9a3c", albedo2: "#b8541a", glow: 2.0, noShadow: true, unit: true },
+    "lantern.wood": { pattern: "timber", albedo: "#3a2418", noShadow: true, line: { as: "rod", r: 0.011 } },
   },
   light: {
     // the key is the hall's light, coming out through the doorway toward the lens
@@ -457,7 +465,7 @@ const DOORS: SetRig = {
   lights: {
     hall: { color: "#ffd9a0", intensity: 2.8, radius: 14 },
     doorway: { color: "#ffd9a0", intensity: 1.2, radius: 6 },
-    lantern: { color: "#ffb65c", intensity: 2.2, radius: 5, halo: 0.8 },
+    lantern: { color: "#ffa850", intensity: 3.0, radius: 5, halo: 1.6 },
   },
   shadowHalf: 30,
   floorAo: 0.3,

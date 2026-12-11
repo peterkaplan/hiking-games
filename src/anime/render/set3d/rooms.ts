@@ -260,7 +260,7 @@ const doorOpenOf = (fx: string[]) => {
 const DOORWAY = { half: 1.6, spring: 3.0, z: 11, deep: 1.2 };
 
 /** The arch's outline from the left foot over the top to the right foot, at depth z, its opening `grow` metres wider all round. */
-const archLine = (grow: number, z: number, n = 24): V3[] => {
+const archLine = (grow: number, z: number, n = 48): V3[] => {
   const { half, spring } = DOORWAY;
   const r = half + grow;
   const pts: V3[] = [[-r, 0, z]];
@@ -286,8 +286,8 @@ const leaf = (side: -1 | 1, angle: number) => {
   const at = (u: number, y: number, t: number): V3 => [hx + ux * u - nx * t, y, hz + uz * u - nz * t];
   const outline = (t: number): V3[] => {
     const pts: V3[] = [at(0, 0, t), at(half - 0.01, 0, t)];
-    for (let i = 0; i <= 12; i += 1) {
-      const a = Math.PI / 2 + (i / 12) * (Math.PI / 2);
+    for (let i = 0; i <= 48; i += 1) {
+      const a = Math.PI / 2 + (i / 48) * (Math.PI / 2);
       // from the top of the arch down to the hinge side
       const x = Math.cos(a) * half;
       const y = spring + Math.sin(a) * half;
@@ -353,8 +353,11 @@ const doors: Room = (fx) => {
   setMat("wall");
   const opening = archLine(0, z);
   poly([[-18, 0, z], ...opening, [18, 0, z], [18, 16, z], [-18, 16, z]], "dark");
-  // the wall's thickness: the jambs and the arch's underside
+  // the wall's thickness: the jambs and the arch's underside (the reveal), turned in 48 lengths and shaded smooth,
+  // a voussoir every four
   const back = z + deep;
+  const RING = 48;
+  setMat("arch.reveal");
   for (const s of [-1, 1]) {
     poly(
       [
@@ -363,30 +366,59 @@ const doors: Room = (fx) => {
         [s * half, spring, back],
         [s * half, spring, z],
       ],
-      "dark"
+      "mid"
     );
   }
-  for (let i = 0; i < 16; i += 1) {
-    const a0 = (i / 16) * Math.PI;
-    const a1 = ((i + 1) / 16) * Math.PI;
+  for (let i = 0; i < RING; i += 1) {
+    const a0 = (i / RING) * Math.PI;
+    const a1 = ((i + 1) / RING) * Math.PI;
     const p = (a: number, zz: number): V3 => [Math.cos(a) * half, spring + Math.sin(a) * half, zz];
-    poly([p(a0, z), p(a1, z), p(a1, back), p(a0, back)], "dark");
+    poly([p(a0, z), p(a1, z), p(a1, back), p(a0, back)], Math.floor(i / 4) % 2 === 0 ? "light" : "mid");
   }
+  setMat("wall");
   // the wall's inner face, round the doorway, seen from the hall
   poly([[-18, 0, back], ...archLine(0, back), [18, 0, back], [18, 16, back], [-18, 16, back]], "dark");
-  // the moulding round the arch and down the jambs, proud of the wall, and its line of gold
-  setMat("arch");
-  const voussoirs = 13;
-  for (let i = 0; i < voussoirs; i += 1) {
-    const a0 = (i / voussoirs) * Math.PI;
-    const a1 = ((i + 1) / voussoirs) * Math.PI;
-    const p = (a: number, r: number, zz: number): V3 => [Math.cos(a) * r, spring + Math.sin(a) * r, zz];
-    const fz = z - 0.12;
-    poly([p(a0, half, fz), p(a1, half, fz), p(a1, half + 0.55, fz), p(a0, half + 0.55, fz)], i % 2 === 0 ? "light" : "mid");
-    poly([p(a0, half + 0.55, fz), p(a1, half + 0.55, fz), p(a1, half + 0.55, z), p(a0, half + 0.55, z)], "mid");
+  // the moulding round the arch and down the jambs, proud of the wall: its own piece, swept round the arch in 52
+  // lengths (thirteen voussoirs) and down each jamb, a flat fascia and a bead roll at its outer edge
+  const section: [number, number][] = [
+    [half, z],
+    [half, z - 0.1],
+    [half + 0.36, z - 0.1],
+    [half + 0.36, z - 0.13],
+  ];
+  for (let k = 1; k <= 6; k += 1) {
+    const f = Math.PI - (k / 6) * Math.PI;
+    section.push([half + 0.43 + Math.cos(f) * 0.07, z - 0.13 - Math.sin(f) * 0.07]);
   }
-  for (const s of [-1, 1]) {
-    box([Math.min(s * half, s * (half + 0.55)), Math.max(s * half, s * (half + 0.55))], [0, spring], [z - 0.12, z], "light");
+  section.push([half + 0.55, z - 0.13], [half + 0.55, z]);
+  setMat("arch");
+  const SWEEP = 52;
+  const at = (a: number, r: number, zz: number): V3 => [Math.cos(a) * r, spring + Math.sin(a) * r, zz];
+  for (let i = 0; i < SWEEP; i += 1) {
+    const a0 = (i / SWEEP) * Math.PI;
+    const a1 = ((i + 1) / SWEEP) * Math.PI;
+    const tone = Math.floor(i / 4) % 2 === 0 ? "light" : "mid";
+    for (let k = 0; k + 1 < section.length; k += 1) {
+      const [r0, z0] = section[k] as [number, number];
+      const [r1, z1] = section[k + 1] as [number, number];
+      poly([at(a0, r0, z0), at(a1, r0, z0), at(a1, r1, z1), at(a0, r1, z1)], tone);
+    }
+  }
+  // the jambs: the same section run straight down to the step
+  for (const sd of [-1, 1]) {
+    for (let k = 0; k + 1 < section.length; k += 1) {
+      const [r0, z0] = section[k] as [number, number];
+      const [r1, z1] = section[k + 1] as [number, number];
+      poly(
+        [
+          [sd * r0, 0, z0],
+          [sd * r1, 0, z1],
+          [sd * r1, spring, z1],
+          [sd * r0, spring, z0],
+        ],
+        "light"
+      );
+    }
   }
   setMat("arch.gold");
   const gold = archLine(0.02, z - 0.125);
@@ -455,6 +487,16 @@ const doors: Room = (fx) => {
       "light"
     );
   }
+  // its ceiling, which a lens low in the courtyard sees through the doorway's head
+  poly(
+    [
+      [-7, 9, back],
+      [7, 9, back],
+      [7, 9, back + 16],
+      [-7, 9, back + 16],
+    ],
+    "dark"
+  );
   const far = back + 14;
   setMat("hall.far");
   poly(
@@ -469,8 +511,8 @@ const doors: Room = (fx) => {
   // a tall window of light at the end of the runner, a red banner either side
   setMat("hall.window");
   const win: V3[] = [[-1.2, 1.6, far - 0.02]];
-  for (let i = 0; i <= 12; i += 1) {
-    const a = Math.PI - (i / 12) * Math.PI;
+  for (let i = 0; i <= 48; i += 1) {
+    const a = Math.PI - (i / 48) * Math.PI;
     win.push([Math.cos(a) * 1.2, 5.6 + Math.sin(a) * 1.2, far - 0.02]);
   }
   win.push([1.2, 1.6, far - 0.02]);
@@ -483,6 +525,11 @@ const doors: Room = (fx) => {
   }
   for (const y of [2.6, 3.6, 4.6, 5.6]) {
     rod([-1.2, y, wz], [1.2, y, wz], 2);
+  }
+  for (let i = 0; i < 48; i += 1) {
+    const a0 = Math.PI - (i / 48) * Math.PI;
+    const a1 = Math.PI - ((i + 1) / 48) * Math.PI;
+    rod([Math.cos(a0) * 1.17, 5.6 + Math.sin(a0) * 1.17, wz], [Math.cos(a1) * 1.17, 5.6 + Math.sin(a1) * 1.17, wz], 2);
   }
   // the panelled dado along the foot of the far wall
   setMat("hall.dado");
@@ -524,15 +571,43 @@ const doors: Room = (fx) => {
     light3([0, 4, far - 1.5], "hall", 1);
     light3([0, 2, z + 0.3], "doorway", open);
   }
-  // a lantern either side of the door
+  // a lantern either side of the door, as the alley's: on an iron bracket out from the wall, an iron cap and foot,
+  // a post at each corner, amber glass with a wooden glazing bar across each of its four sides
   for (const s of [-1, 1]) {
     const lx = s * 2.2;
+    const lz = z - 0.45;
+    const k = 0.13;
     setMat("lantern.iron");
-    rod([lx, 2.75, z], [lx, 2.75, z - 0.4], 2.4);
-    box([lx - 0.15, lx + 0.15], [2.72, 2.78], [z - 0.58, z - 0.28], "ink");
+    rod([lx, 2.95, z], [lx, 2.95, lz], 2.4);
+    rod([lx, 2.95, lz], [lx, 2.82, lz], 1.6);
+    rod([lx, 2.45, z], [lx, 2.92, lz + 0.12], 1.6);
+    box([lx - k - 0.035, lx + k + 0.035], [2.72, 2.79], [lz - k - 0.035, lz + k + 0.035], "ink");
+    box([lx - k * 0.6, lx + k * 0.6], [2.79, 2.83], [lz - k * 0.6, lz + k * 0.6], "ink");
+    box([lx - k, lx + k], [2.25, 2.3], [lz - k, lz + k], "ink");
+    for (const [dx, dz] of [
+      [-k, -k],
+      [k, -k],
+      [k, k],
+      [-k, k],
+    ] as const) {
+      rod([lx + dx, 2.3, lz + dz], [lx + dx, 2.72, lz + dz], 2);
+    }
     setMat("lantern");
-    box([lx - 0.12, lx + 0.12], [2.3, 2.72], [z - 0.55, z - 0.31], "paper");
-    light3([lx, 2.5, z - 0.6], "lantern");
+    box([lx - k + 0.008, lx + k - 0.008], [2.3, 2.72], [lz - k + 0.008, lz + k - 0.008], "paper");
+    setMat("lantern.wood");
+    const kb = k - 0.004;
+    for (const [dx, dz] of [
+      [0, -kb],
+      [0, kb],
+      [-kb, 0],
+      [kb, 0],
+    ] as const) {
+      rod([lx + dx, 2.3, lz + dz], [lx + dx, 2.72, lz + dz], 2);
+      const a: V3 = dx === 0 ? [lx - kb, 2.51, lz + dz] : [lx + dx, 2.51, lz - kb];
+      const b: V3 = dx === 0 ? [lx + kb, 2.51, lz + dz] : [lx + dx, 2.51, lz + kb];
+      rod(a, b, 2);
+    }
+    light3([lx, 2.5, lz - 0.18], "lantern");
   }
 };
 
