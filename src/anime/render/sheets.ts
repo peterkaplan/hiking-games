@@ -10,8 +10,13 @@ import { type P, spline } from "./pen";
  * face, the face 1.6 wide, y down, the character looking to screen right.
  */
 
-/** A tapering clump of hair: one edge from root to tip, the other from tip back to the root. */
-export type Clump = { l: P[]; r: P[]; wl: number; wr: number };
+/**
+ * A tapering clump of hair: one edge from root to tip, the other from tip back
+ * to the root. `thin` is a strand laid over the others (the edge of the mass
+ * ignores it); `gap` is how far above the higher of the two tips the gap on
+ * the lock's near side runs (the rig's own depth without it).
+ */
+export type Clump = { l: P[]; r: P[]; wl: number; wr: number; thin?: boolean; gap?: number };
 
 export type SheetEye = {
   /** upper lid, inner corner to outer */
@@ -51,6 +56,8 @@ export type Sheet = {
   combed?: P[][];
   /** a ring of light over the head (the goddess) */
   halo?: boolean;
+  /** the fringe falls as drawn: a man's locks are not cut short at the brow */
+  uncut?: boolean;
   back: {
     far: P[];
     near: P[];
@@ -485,6 +492,58 @@ const bigger = (e: SheetEye, k: number): SheetEye => {
 };
 
 /**
+ * A broad lock of fringe, as a key animator draws one: from a point at the
+ * parting it swells to `wide` a little past halfway down, and its last 30%
+ * bends `hook` sideways along the flow before it ends in a blunt tip, its two
+ * edges finishing 0.03 apart (the rig rounds them off). `spine` runs root to
+ * tip down the middle of the lock.
+ */
+const broad = (spine: P[], wide: number, hook: number, wl = 0.018, wr = 0.016): Clump => {
+  const mid = spline(spine, false, 4);
+  const n = mid.length;
+  const acc: number[] = [0];
+  for (let i = 1; i < n; i += 1) {
+    const a = mid[i - 1] ?? [0, 0];
+    const b = mid[i] ?? a;
+    acc.push((acc[i - 1] ?? 0) + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const total = acc.at(-1) || 1;
+  // the spine bent sideways over its last 30%, the bend growing toward the tip
+  const bent = mid.map(([x, y], i): P => {
+    const k = Math.max(0, ((acc[i] ?? 0) / total - 0.7) / 0.3);
+    return [x + hook * k * k, y - Math.abs(hook) * 0.25 * k * k];
+  });
+  // full from a little under halfway to three quarters of the way down, then
+  // rounding in to the tip, so the part below the mass reads as a broad lock
+  const half = (t: number) => {
+    let swell = 1;
+    if (t < 0.45) {
+      swell = Math.sin((Math.PI / 2) * (t / 0.45)) ** 0.7;
+    } else if (t > 0.72) {
+      swell = 1 - (1 - 0.03 / wide) * ((t - 0.72) / 0.28) ** 1.8;
+    }
+    return (wide / 2) * swell;
+  };
+  const l: P[] = [];
+  const r: P[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const a = bent[Math.max(0, i - 1)] ?? [0, 0];
+    const b = bent[Math.min(n - 1, i + 1)] ?? a;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    // the normal to the right of travel on screen
+    const nx = -(b[1] - a[1]) / len;
+    const ny = (b[0] - a[0]) / len;
+    const w = half((acc[i] ?? 0) / total);
+    const [x, y] = bent[i] ?? [0, 0];
+    l.push([x + nx * w, y + ny * w]);
+    r.push([x - nx * w, y - ny * w]);
+  }
+  // thinned to a few points: the rig draws each edge as a spline through them
+  const pick = (pts: P[]) => pts.filter((_, i) => i === 0 || i === pts.length - 1 || i % 3 === 0);
+  return { l: pick(l), r: pick(r).reverse(), wl, wr };
+};
+
+/**
  * Kaito: the prince's neat fringe on a tired man. A heavier lid (opened less
  * than the prince's), the outline broken by messy tufts, and the only cowlick
  * in the cast, a filled clump standing up off the crown.
@@ -498,17 +557,20 @@ SHEETS.kaito = {
   far: openEye(TRACED.prince.far, 1.6),
   // more of it than the prince has, uncut: it sticks out at the nape and over the ears
   dome: KAITO_DOME,
-  // six locks of uneven width, the tips bent off their line: one swept to the
-  // far side, two either side of the middle overlapping, a long one to the near
-  // side, and a thin strand across the near eye
+  // five broad locks fanned from the parting, their tips at heights spread
+  // over half a unit and hooked away from it: a long one down past the far
+  // eye, a short one above it, one between the eyes, one to the brow over the
+  // near eye, one beside it; and a thin strand across the near eye
+  uncut: true,
   fringe: [
-    { l: [KW, [0.42, -1.1], [0.52, -0.62], [0.58, -0.28], [0.68, -0.08]], r: [[0.68, -0.08], [0.76, -0.42], [0.78, -0.86], [0.62, -1.26], KW], wl: 0.016, wr: 0.014 },
-    { l: [KW, [0.2, -1.05], [0.22, -0.56], [0.32, -0.16]], r: [[0.32, -0.16], [0.4, -0.52], [0.44, -1.0], KW], wl: 0.012, wr: 0.012 },
-    { l: [KW, [-0.04, -1.1], [-0.16, -0.62], [-0.14, -0.24], [-0.04, 0.02]], r: [[-0.04, 0.02], [0.08, -0.36], [0.18, -0.76], [0.24, -1.15], KW], wl: 0.018, wr: 0.016 },
-    { l: [KW, [-0.2, -1.2], [-0.42, -0.72], [-0.46, -0.32], [-0.38, -0.02]], r: [[-0.38, -0.02], [-0.26, -0.4], [-0.12, -0.86], [0.06, -1.26], KW], wl: 0.016, wr: 0.014 },
-    { l: [KW, [-0.36, -1.36], [-0.74, -0.86], [-0.84, -0.36], [-0.76, 0.1]], r: [[-0.76, 0.1], [-0.64, -0.3], [-0.52, -0.72], [-0.2, -1.16], KW], wl: 0.018, wr: 0.016 },
+    { ...broad([KW, [0.6, -1.2], [0.86, -0.6], [0.92, -0.1], [0.9, 0.16]], 0.32, 0.1), gap: 0.18 },
+    { ...broad([KW, [0.42, -1.18], [0.54, -0.7], [0.56, -0.3]], 0.38, 0.1), gap: 0.24 },
+    // the parting opens deep on this one's near side, between the eyes
+    { ...broad([KW, [0.26, -1.1], [0.24, -0.5], [0.2, -0.02]], 0.36, 0.1), gap: 0.7 },
+    { ...broad([KW, [0.0, -1.22], [-0.22, -0.66], [-0.3, -0.16]], 0.4, -0.1), gap: 0.26 },
+    broad([KW, [-0.36, -1.38], [-0.74, -0.84], [-0.88, -0.3], [-0.86, 0.06]], 0.34, -0.1),
     // the strand stops across the upper lash: run on down over the eye it read as a scratch on the iris
-    { l: [KW, [-0.18, -0.96], [-0.42, -0.52], [-0.5, -0.12]], r: [[-0.5, -0.12], [-0.44, -0.46], [-0.12, -0.98], KW], wl: 0.01, wr: 0.01 },
+    { l: [KW, [-0.18, -0.96], [-0.42, -0.52], [-0.5, -0.12]], r: [[-0.5, -0.12], [-0.44, -0.46], [-0.12, -0.98], KW], wl: 0.01, wr: 0.01, thin: true },
   ],
   crown: [
     { l: [[-0.05, -1.68], [-0.01, -2.03], [0.23, -2.27], [0.5, -2.17]], r: [[0.5, -2.17], [0.26, -2.12], [0.12, -1.91], [0.14, -1.66]], wl: 0.02, wr: 0.016 },
@@ -536,9 +598,15 @@ SHEETS.kaito = {
 const spike = (l: P[], r: P[]): Clump => ({ l, r, wl: 0.022, wr: 0.018 });
 SHEETS.hero = {
   ...PRINCE,
+  // four broad locks, not Kaito's five: the longest falls between the eyes,
+  // the shortest stops above the near brow, each tip hooked away from the
+  // parting
+  uncut: true,
   fringe: [
-    ...PRINCE.fringe.slice(2, 5),
-    { l: [N, [0.14, -1.02], [0.1, -0.52], [0.2, -0.16]], r: [[0.2, -0.16], [0.34, -0.54], [0.38, -1.02], N], wl: 0.014, wr: 0.012 },
+    { ...broad([N, [0.5, -1.15], [0.66, -0.6], [0.68, -0.12]], 0.38, 0.1), gap: 0.22 },
+    { ...broad([N, [0.24, -1.1], [0.2, -0.5], [0.2, 0.1]], 0.34, -0.1), gap: 0.3 },
+    { ...broad([N, [-0.04, -1.2], [-0.2, -0.7], [-0.24, -0.34]], 0.36, -0.1), gap: 0.2 },
+    { ...broad([N, [-0.3, -1.36], [-0.62, -0.8], [-0.7, -0.1]], 0.38, -0.1), gap: 0.24 },
   ],
   crown: [
     spike([[-0.95, -1.3], [-1.3, -1.42], [-1.66, -1.36]], [[-1.66, -1.36], [-1.42, -1.0], [-1.18, -0.62]]),

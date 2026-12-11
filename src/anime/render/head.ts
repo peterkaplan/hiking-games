@@ -827,7 +827,7 @@ const swing = (pts: P[], sway: number, tipLast: boolean): P[] =>
     return [x + sway * k * k * 0.5, y];
   });
 
-type ClumpGeo = { L: P[]; R: P[]; poly: P[] };
+type ClumpGeo = { L: P[]; R: P[]; poly: P[]; thin?: boolean; gap?: number };
 
 /**
  * A man's fringe is swept locks that reach the brow, two of them crossing it,
@@ -835,10 +835,33 @@ type ClumpGeo = { L: P[]; R: P[]; poly: P[] };
  */
 const cropped = (pts: P[]): P[] => pts.map(([x, y]): P => (y > -0.2 && x > -0.5 && x < 0.62 ? [x, -0.2 + (y + 0.2) * 0.5] : [x, y]));
 
+/** Round off a blunt tip: from the end of one edge to the start of the other, a half oval bulging on along the lock. */
+const bluntTip = (L: P[], R: P[]): P[] => {
+  const a = L.at(-1) ?? [0, 0];
+  const b = R.at(0) ?? a;
+  const gap = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (gap < 0.005) {
+    return [];
+  }
+  // the way the lock runs at its tip, from the middle a little way back up it
+  const k = Math.max(0, L.length - 4);
+  const back = mix(L[k] ?? a, R[Math.min(R.length - 1, 3)] ?? b, 0.5);
+  const tip = mix(a, b, 0.5);
+  const len = Math.hypot(tip[0] - back[0], tip[1] - back[1]) || 1;
+  const dir: P = [(tip[0] - back[0]) / len, (tip[1] - back[1]) / len];
+  const out: P[] = [];
+  for (const t of [0.2, 0.4, 0.6, 0.8]) {
+    const bulge = Math.sin(Math.PI * t) * gap * 0.55;
+    const m = mix(a, b, t);
+    out.push([m[0] + dir[0] * bulge, m[1] + dir[1] * bulge]);
+  }
+  return out;
+};
+
 const clumpGeo = (c: Clump, sway: number, crop = false): ClumpGeo => {
   const L = spline(swing(crop ? cropped(c.l) : c.l, sway, true), false, 12);
   const R = spline(swing(crop ? cropped(c.r) : c.r, sway, false), false, 12);
-  return { L, R, poly: [...L, ...R] };
+  return { L, R, poly: [...L, ...bluntTip(L, R), ...R], ...(c.thin ? { thin: true } : {}), ...(c.gap === undefined ? {} : { gap: c.gap }) };
 };
 
 /**
@@ -1126,10 +1149,11 @@ const capEdge = (sheet: Sheet, fringe: ClumpGeo[]): P[] => {
   const start = sheet.hairline[0] ?? [0.8, -0.7];
   const end = sheet.hairline.at(-1) ?? [-1.14, 0.1];
   const locks = fringe
+    .filter((c) => !c.thin)
     .map((c) => {
       const anchor = lockAt(c, GAP_FLOOR);
       const [near, far] = edgesOf(c, anchor[1] - 0.15);
-      return { anchor, near, far };
+      return { anchor, near, far, gap: c.gap };
     })
     .sort((a, b) => b.anchor[0] - a.anchor[0]);
   if (locks.length === 0) {
@@ -1142,8 +1166,8 @@ const capEdge = (sheet: Sheet, fringe: ClumpGeo[]): P[] => {
     if (!next) {
       break;
     }
-    const depth = GAP_DEPTH[i % GAP_DEPTH.length] ?? 0.2;
-    const apexY = Math.max(-0.78, Math.min(k.anchor[1], next.anchor[1]) - depth);
+    const depth = k.gap ?? GAP_DEPTH[i % GAP_DEPTH.length] ?? 0.2;
+    const apexY = Math.max(-0.86, Math.min(k.anchor[1], next.anchor[1]) - depth);
     const shoulder = apexY + CUSP;
     const xa = xAtY(k.near, shoulder);
     const xb = xAtY(next.far, shoulder);
@@ -1152,8 +1176,10 @@ const capEdge = (sheet: Sheet, fringe: ClumpGeo[]): P[] => {
     edge.push(...below(k.near, shoulder, k.anchor[1]).reverse());
     edge.push([xa, shoulder]);
     if (xa - xb > 0.02) {
-      // the gap closes in a point
-      edge.push([(xa + xb) / 2, apexY]);
+      // the gap closes in a round arch, not a point
+      for (const t of [0.15, 0.3, 0.5, 0.7, 0.85]) {
+        edge.push([xa + (xb - xa) * t, shoulder - (shoulder - apexY) * Math.sin(Math.PI * t) ** 0.5]);
+      }
     }
     edge.push([xb, shoulder]);
     // and down the next lock's far edge to its tip
@@ -1316,7 +1342,7 @@ const HATS = new Set(["helmet", "servcap"]);
  * outline is broken by clumps at the crown and over the ears.
  */
 const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key: P) => {
-  const { cap, locks, tufts } = frontHair(sheet, sway, look.male);
+  const { cap, locks, tufts } = frontHair(sheet, sway, look.male && !sheet.uncut);
   const paint = paintOf(look);
   const all = [...tufts, ...locks];
   const shapes = [cap, ...all.map((c) => c.poly)];
@@ -2000,7 +2026,7 @@ const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: 
   }
   ctx.translate(-0.06, 0.09);
   if (sheet) {
-    const hair = frontHair(sheet, sway, look.male);
+    const hair = frontHair(sheet, sway, look.male && !sheet.uncut);
     flat(ctx, hair.cap, look.skinShade);
     for (const c of hair.locks) {
       flat(ctx, c.poly, look.skinShade);
@@ -2390,7 +2416,7 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, lid: number, kind: Eye
   const fringeShadow = () => {
     if (sheet) {
       for (const c of sheet.fringe) {
-        flat(ctx, clumpGeo(c, sway, look.male).poly, look.skinShade);
+        flat(ctx, clumpGeo(c, sway, look.male && !sheet.uncut).poly, look.skinShade);
       }
       flat(ctx, [...spline(browLine(sheet), false, 8), [-1.2, -2], [1.2, -2]], look.skinShade);
       return;
