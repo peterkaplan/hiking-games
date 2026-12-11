@@ -267,8 +267,12 @@ const digitOf = (pts: P[], w0: number, w1: number): Digit => {
   return { centre, half, normal };
 };
 
-/** A digit as one closed outline: open at its root, the tip a little squared off as a drawn finger's is. */
-const digitShape = (d: Digit): P[] => {
+/**
+ * A digit as one closed outline: open at its root, the tip a little squared off as a drawn finger's is. A digit whose
+ * root shows past the palm (the thumb, at the heel of the hand) is rounded there too, so no straight cut shows as a
+ * step in the hand's outline.
+ */
+const digitShape = (d: Digit, roundRoot = false): P[] => {
   const left: P[] = [];
   const right: P[] = [];
   for (const [i, c] of d.centre.entries()) {
@@ -290,7 +294,20 @@ const digitShape = (d: Digit): P[] => {
     const across = Math.sin(a) * w;
     return [tip[0] + fx * ahead + nx * across, tip[1] + fy * ahead + ny * across];
   });
-  return [...left, ...cap, ...right.reverse()];
+  if (!roundRoot) {
+    return [...left, ...cap, ...right.reverse()];
+  }
+  const root = d.centre[0] ?? [0, 0];
+  const [rx, ry] = d.normal[0] ?? [0, 1];
+  const r = d.half[0] ?? 0;
+  // back from the root is the normal turned on a quarter
+  const heel: P[] = [-100, -135, -165, 165, 135, 100].map((deg) => {
+    const a = (deg * Math.PI) / 180;
+    const ahead = Math.cos(a) * r;
+    const across = Math.sin(a) * r;
+    return [root[0] + ry * ahead + rx * across, root[1] - rx * ahead + ry * across];
+  });
+  return [...left, ...cap, ...right.reverse(), ...heel];
 };
 
 /** Points along a digit's edge on one side (`side` +1 its normal's way), from its tip back over `share` of it. */
@@ -450,12 +467,12 @@ export const drawHandShape = (ctx: Ctx2D, kind: Exclude<Grip, "none">, fill: str
   handShape(
     ctx,
     [
-      ...(thumbBehind ? [digitShape(thumb)] : []),
+      ...(thumbBehind ? [digitShape(thumb, true)] : []),
       // the far fingers first: the little finger is furthest from a lens on the thumb's side
       ...[...fingers].reverse().map((f) => digitShape(f.d)),
       palm.pts,
-      ...over.map(digitShape),
-      ...(thumbBehind ? [] : [digitShape(thumb)]),
+      ...over.map((d) => digitShape(d)),
+      ...(thumbBehind ? [] : [digitShape(thumb, true)]),
     ],
     fill,
     line,
