@@ -5,6 +5,7 @@ import {
   CircleGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
+  LatheGeometry,
   type Material,
   Matrix4,
   Mesh,
@@ -15,6 +16,7 @@ import {
   ShapeGeometry,
   SphereGeometry,
   TorusGeometry,
+  Vector2,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { css, mixRgb, painting, pictureTexture, type Rgb, rand, rgbOf, shadeOf, tone, vary } from "./textures";
@@ -1482,12 +1484,44 @@ const endWall = (scene: Scene, z: number, out: number, hole: Path | null, door: 
   }
 };
 
-/** A fluted column of white marble on a moulded base under a gilt capital and its abacus. */
+/** Points round a half circle from angle a0 to a1 (radians) about (cr, cy): a moulding's round in a lathe profile. */
+const round = (cr: number, cy: number, rad: number, a0: number, a1: number, n = 8): Vector2[] => {
+  const pts: Vector2[] = [];
+  for (let i = 0; i <= n; i += 1) {
+    const a = a0 + ((a1 - a0) * i) / n;
+    pts.push(new Vector2(cr + rad * Math.cos(a), cy + rad * Math.sin(a)));
+  }
+  return pts;
+};
+
+/**
+ * An Attic base turned on the lathe, from the plinth's top (y 0.3) to the shaft (radius 0.45 at y 0.75): a
+ * broad lower torus, a fillet, the scotia's hollow, a fillet, a smaller upper torus, and the apophyge sweeping
+ * into the shaft.
+ */
+const atticBase = () => {
+  const pts: Vector2[] = [new Vector2(0, 0.3), new Vector2(0.57, 0.3)];
+  pts.push(...round(0.52, 0.385, 0.085, -Math.PI / 2, Math.PI / 2, 10));
+  pts.push(new Vector2(0.5, 0.47));
+  for (let i = 0; i <= 8; i += 1) {
+    const t = i / 8;
+    pts.push(new Vector2(0.5 - 0.045 * Math.sin(Math.PI * t), 0.475 + 0.1 * t));
+  }
+  pts.push(new Vector2(0.49, 0.58));
+  pts.push(...round(0.455, 0.63, 0.05, -Math.PI / 2, Math.PI / 2, 8));
+  pts.push(new Vector2(0.462, 0.69), new Vector2(0.462, 0.705));
+  for (let i = 1; i <= 4; i += 1) {
+    const t = i / 4;
+    pts.push(new Vector2(0.45 + 0.012 * (1 - t) ** 2, 0.705 + 0.045 * t));
+  }
+  pts.push(new Vector2(0, 0.75));
+  return new LatheGeometry(pts, 40);
+};
+
+/** A fluted column of white marble on an Attic base and a square plinth, under a gilt capital and its abacus. */
 const pillar = (scene: Scene, x: number, z: number, parts: Record<string, BufferGeometry[]>) => {
-  parts.base?.push(new BoxGeometry(1.15, 0.42, 1.15).translate(x, 0.21, z));
-  parts.base?.push(new CylinderGeometry(0.56, 0.58, 0.12, 32).translate(x, 0.48, z));
-  parts.base?.push(new TorusGeometry(0.5, 0.07, 8, 32).rotateX(Math.PI / 2).translate(x, 0.6, z));
-  parts.base?.push(new CylinderGeometry(0.46, 0.48, 0.1, 32).translate(x, 0.7, z));
+  parts.base?.push(new BoxGeometry(1.15, 0.3, 1.15).translate(x, 0.15, z));
+  parts.base?.push(atticBase().translate(x, 0, z));
   parts.shaft?.push(new CylinderGeometry(0.42, 0.45, 7.95, 40, 1, true).translate(x, 0.75 + 3.975, z));
   parts.gilt?.push(new TorusGeometry(0.44, 0.045, 8, 32).rotateX(Math.PI / 2).translate(x, 8.72, z));
   parts.gilt?.push(new CylinderGeometry(0.64, 0.44, 0.48, 32).translate(x, 9.0, z));
@@ -1521,16 +1555,47 @@ const throne = (scene: Scene) => {
   panel.quadraticCurveTo(-0.58, 2.2, -0.58, 1.9);
   panel.lineTo(-0.58, 0.72);
   put(scene, at(new ExtrudeGeometry(panel, { depth: 0.06, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 12 }), 0, y, z + 0.12), velvet);
-  // the seat: a gilt box, a velvet cushion, gilt arms ending in finials
+  // the seat: a gilt box with a rolled edge, a tufted velvet cushion
   put(scene, at(new BoxGeometry(1.5, 0.52, 0.95), 0, y + 0.26, z - 0.28), gilt);
+  put(scene, at(new CylinderGeometry(0.035, 0.035, 1.52, 12).rotateZ(Math.PI / 2), 0, y + 0.5, z - 0.76), gilt);
   put(scene, at(new BoxGeometry(1.3, 0.16, 0.86), 0, y + 0.6, z - 0.3), velvet);
+  // the arms, carved: a rail sweeping forward from the back to a scroll that curls down over the front post, an
+  // arched opening under the rail
+  const arm = new Shape();
+  arm.moveTo(0, 0);
+  arm.lineTo(0, 0.56);
+  arm.quadraticCurveTo(0.36, 0.62, 0.7, 0.575);
+  arm.absarc(0.78, 0.44, 0.14, Math.PI * 0.56, -Math.PI * 0.62, true);
+  arm.quadraticCurveTo(0.7, 0.26, 0.69, 0.2);
+  arm.quadraticCurveTo(0.7, 0.06, 0.78, 0);
+  arm.lineTo(0.58, 0);
+  arm.quadraticCurveTo(0.6, 0.3, 0.46, 0.38);
+  arm.quadraticCurveTo(0.26, 0.44, 0.14, 0.34);
+  arm.quadraticCurveTo(0.1, 0.2, 0.1, 0);
+  arm.closePath();
   for (const s of [-1, 1]) {
-    put(scene, at(new BoxGeometry(0.16, 0.42, 0.92), s * 0.78, y + 0.84, z - 0.28), gilt);
-    put(scene, at(new BoxGeometry(0.22, 0.06, 1.0), s * 0.78, y + 1.06, z - 0.3), gilt);
-    put(scene, at(new SphereGeometry(0.11, 16, 10), s * 0.78, y + 1.16, z - 0.78), gilt);
-    put(scene, at(new SphereGeometry(0.1, 16, 10), s * 0.72, y + 2.05, z + 0.3), gilt);
-    // feet
-    put(scene, at(new SphereGeometry(0.09, 12, 8), s * 0.68, y + 0.07, z - 0.7), gilt);
+    const g = new ExtrudeGeometry(arm, { depth: 0.1, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 3, curveSegments: 18 });
+    put(scene, at(g.rotateY(Math.PI / 2), s * 0.78 - 0.05, y + 0.52, z + 0.16), gilt);
+    // the scroll's eye, a turned boss through the arm, and the curl round it on each face
+    const eyeY = y + 0.52 + 0.44;
+    const eyeZ = z + 0.16 - 0.78;
+    put(scene, at(new CylinderGeometry(0.05, 0.05, 0.2, 18).rotateZ(Math.PI / 2), s * 0.78, eyeY, eyeZ), gilt);
+    for (const f of [-1, 1]) {
+      put(scene, at(new TorusGeometry(0.09, 0.02, 8, 28, Math.PI * 1.6).rotateZ(-Math.PI * 0.35).rotateY(Math.PI / 2), s * 0.78 + f * 0.078, eyeY, eyeZ), gilt);
+    }
+    put(scene, at(finial(0.34), s * 0.72, y + 1.98, z + 0.3), gilt);
+    // bun feet
+    put(scene, at(new SphereGeometry(0.1, 14, 8).scale(1, 0.62, 1), s * 0.68, y + 0.06, z - 0.7), gilt);
+    put(scene, at(new SphereGeometry(0.1, 14, 8).scale(1, 0.62, 1), s * 0.68, y + 0.06, z + 0.1), gilt);
+  }
+  // the crest, carved: an oval cartouche with a jewel, a C-scroll curling out on either side, the crown above
+  const crest = new Shape();
+  crest.absellipse(0, 0, 0.12, 0.15, 0, Math.PI * 2, false, 0);
+  put(scene, at(new ExtrudeGeometry(crest, { depth: 0.05, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 3, curveSegments: 24 }), 0, y + 2.98, z + 0.24), gilt);
+  for (const s of [-1, 1]) {
+    const c = new TorusGeometry(0.09, 0.026, 8, 20, Math.PI * 1.35).rotateZ(s > 0 ? -Math.PI * 0.55 : Math.PI * 0.2);
+    put(scene, at(c, s * 0.2, y + 2.9, z + 0.28), gilt);
+    put(scene, at(new SphereGeometry(0.03, 10, 8), s * 0.27, y + 2.82, z + 0.28), gilt);
   }
   // the crown on the crest
   const crown = new Shape();
@@ -1542,8 +1607,32 @@ const throne = (scene: Scene) => {
   crown.lineTo(-0.1, 0.1);
   crown.lineTo(-0.2, 0.18);
   crown.closePath();
-  put(scene, at(new ExtrudeGeometry(crown, { depth: 0.06, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }), 0, y + 2.86, z + 0.26), gilt);
-  put(scene, at(new SphereGeometry(0.05, 10, 8), 0, y + 3.14, z + 0.29), { kind: "plain", albedo: "#c23a4a", gloss: 30, spec: 0.5 });
+  put(scene, at(new ExtrudeGeometry(crown, { depth: 0.06, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }), 0, y + 3.13, z + 0.26), gilt);
+  put(scene, at(new SphereGeometry(0.055, 12, 10).scale(1, 1.2, 0.6), 0, y + 2.98, z + 0.21), { kind: "plain", albedo: "#c23a4a", gloss: 30, spec: 0.5 });
+};
+
+/** A turned finial `h` high: a collar, a swelling urn, a neck and a knob, from its foot at the origin. */
+const finial = (h: number) => {
+  const prof: [number, number][] = [
+    [0, 0],
+    [0.05, 0],
+    [0.06, 0.04],
+    [0.035, 0.08],
+    [0.065, 0.16],
+    [0.075, 0.26],
+    [0.055, 0.38],
+    [0.022, 0.46],
+    [0.03, 0.52],
+    [0.045, 0.62],
+    [0.035, 0.74],
+    [0.012, 0.8],
+    [0.014, 0.86],
+    [0, 1],
+  ];
+  return new LatheGeometry(
+    prof.map(([r, v]) => new Vector2(r * h * 3.2, v * h)),
+    18,
+  );
 };
 
 /** A tall gilt candle stand: foot, knopped stem, a dish of three candles, flames. */
@@ -1683,20 +1772,27 @@ export const throneRoom = (): Scene => {
   }
   merged(scene, rods, P.gold);
 
-  // THE DAIS: three steps of marble, the carpet running up them, a gold nosing on each
+  // THE DAIS: three steps of marble, each tread's edge a rounded bullnose over a gold bead, the carpet running up
+  // them and falling over each nosing
   const steps: [number, number, number][] = [
     [7.2, 0, 20],
     [5.6, 0.28, 20.7],
     [4.0, 0.56, 21.4],
   ];
   const stair = { ...carpet, scale: [1, 0.8] as [number, number] };
+  const treads: BufferGeometry[] = [];
+  const beads: BufferGeometry[] = [];
   for (const [w, y, z] of steps) {
     const d = HALL.back - z;
-    put(scene, at(new BoxGeometry(w, 0.28, d), 0, y + 0.14, z + d / 2), P.marble);
-    put(scene, at(new BoxGeometry(2.3, 0.02, d), 0, y + 0.29, z + d / 2), stair);
-    put(scene, at(new BoxGeometry(2.3, 0.28, 0.02), 0, y + 0.14, z - 0.01), stair);
-    put(scene, at(new BoxGeometry(w + 0.02, 0.04, 0.05), 0, y + 0.27, z - 0.02), P.gold);
+    treads.push(new BoxGeometry(w, 0.28, d).translate(0, y + 0.14, z + d / 2));
+    treads.push(new CylinderGeometry(0.055, 0.055, w, 20).rotateZ(Math.PI / 2).translate(0, y + 0.225, z));
+    beads.push(new CylinderGeometry(0.016, 0.016, w, 8).rotateZ(Math.PI / 2).translate(0, y + 0.152, z - 0.008));
+    put(scene, at(new BoxGeometry(2.3, 0.02, d + 0.02), 0, y + 0.29, z + d / 2 - 0.01), stair);
+    put(scene, at(new CylinderGeometry(0.066, 0.066, 2.3, 20, 1, false, Math.PI / 2, Math.PI).rotateZ(Math.PI / 2), 0, y + 0.225, z), stair);
+    put(scene, at(new BoxGeometry(2.3, 0.23, 0.012), 0, y + 0.11, z - 0.06), stair);
   }
+  merged(scene, treads, P.marble);
+  merged(scene, beads, P.gold);
   // THE GREAT HANGING behind the throne, in folds, on its gilt rod; the canopy over it
   const hang = fitUv(clothGeo(3.6, 4.9, 5, 0.06, 40, 6)).rotateY(Math.PI);
   put(scene, at(hang, 0, 6.82, HALL.back - 0.12), { kind: "picture", albedo: ROYAL, picture: hangingPicture(), alphaTest: true, sheen: 0.2, line: 0.8 });

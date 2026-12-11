@@ -182,7 +182,7 @@ export type SetOpts = {
   blur?: number;
 };
 
-const SHADOW_SIZE = 2048;
+const SHADOW_SIZE = 4096;
 const TRANS_SIZE = 1024;
 const MAXP = 64;
 const MAXG = 8;
@@ -296,6 +296,11 @@ uniform vec3 uFillSize;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
+// twelve taps in a Poisson disc, the four most spread first
+const vec2 POISSON[12] = vec2[12](
+  vec2(-0.840, -0.074), vec2(0.962, -0.195), vec2(0.519, 0.767), vec2(-0.322, -0.933),
+  vec2(-0.326, -0.406), vec2(-0.696, 0.457), vec2(-0.203, 0.621), vec2(0.473, -0.480),
+  vec2(0.185, -0.893), vec2(0.507, 0.064), vec2(0.896, 0.412), vec2(-0.792, -0.598));
 float sunAt(vec4 s, vec3 n) {
   vec3 p = s.xyz / s.w * 0.5 + 0.5;
   if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) {
@@ -306,15 +311,21 @@ float sunAt(vec4 s, vec3 n) {
     // in the floor's reflection, and far off where an edge is a pixel or two, one tap is plenty
     return texture(tShadow, vec3(p.xy, z));
   }
-  // a clean, slightly soft edge, as a painter cuts a patch of light: two fixed taps, each comparing four
-  // texels and blending them (a jittered edge read as a saw-tooth, not as a brush)
-  // four taps on a turned grid: the map's texel stairs melt into a penumbra of a few centimetres, as the sun's own
-  float u = uTexel * 1.05;
-  float lit = texture(tShadow, vec3(p.xy + vec2(-u, -u * 0.35), z));
-  lit += texture(tShadow, vec3(p.xy + vec2(u, u * 0.35), z));
-  lit += texture(tShadow, vec3(p.xy + vec2(u * 0.35, -u), z));
-  lit += texture(tShadow, vec3(p.xy + vec2(-u * 0.35, u), z));
-  return lit * 0.25;
+  // a clean, slightly soft edge, as a painter cuts a patch of light: a fixed Poisson disc of twelve taps, each a
+  // hardware compare blending four texels, so the map's stairs melt into a penumbra of a couple of centimetres (the
+  // sun's own) and never jitter. Four spread taps first: where they agree the point is plainly lit or in shadow.
+  float u = uTexel * 1.8;
+  float lit = texture(tShadow, vec3(p.xy + POISSON[0] * u, z));
+  lit += texture(tShadow, vec3(p.xy + POISSON[1] * u, z));
+  lit += texture(tShadow, vec3(p.xy + POISSON[2] * u, z));
+  lit += texture(tShadow, vec3(p.xy + POISSON[3] * u, z));
+  if (lit < 0.001 || lit > 3.999) {
+    return lit * 0.25;
+  }
+  for (int k = 4; k < 12; k++) {
+    lit += texture(tShadow, vec3(p.xy + POISSON[k] * u, z));
+  }
+  return lit / 12.0;
 }
 /** The colour the key has after passing glass on its way in (white where it passed none). */
 vec3 glassAt(vec4 s) {
@@ -723,11 +734,40 @@ float edgeTo(ivec2 q, ivec2 size, vec4 i0, float d0, vec3 n0, vec4 m0) {
   e = max(e, smoothstep(0.55, 0.25, crease) * 0.75 * max(m0.r, w1));
   return max(e, seam);
 }
+vec3 colAt(ivec2 q, ivec2 size) {
+  return texelFetch(tCol, clamp(q, ivec2(0), size - 1), 0).rgb;
+}
+/**
+ * Edges smoothed before the line is drawn over them (FXAA): the four diagonal neighbours give the edge's
+ * direction, and two or four filtered reads along it blend the stair away. Most pixels sit on a plain surface
+ * and leave at once.
+ */
+vec3 smoothed(ivec2 p, ivec2 size, vec3 cM) {
+  float lM = luma(cM);
+  float lNW = luma(colAt(p + ivec2(-1, 1), size));
+  float lNE = luma(colAt(p + ivec2(1, 1), size));
+  float lSW = luma(colAt(p + ivec2(-1, -1), size));
+  float lSE = luma(colAt(p + ivec2(1, -1), size));
+  float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+  float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+  if (lMax - lMin < max(0.05, lMax * 0.12)) {
+    return cM;
+  }
+  vec2 px = 1.0 / uSize;
+  vec2 uv = (vec2(p) + 0.5) * px;
+  vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+  float reduce = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), vec2(-8.0), vec2(8.0)) * px;
+  vec3 a = 0.5 * (texture(tCol, uv - dir / 6.0).rgb + texture(tCol, uv + dir / 6.0).rgb);
+  vec3 b = a * 0.5 + 0.25 * (texture(tCol, uv - dir * 0.5).rgb + texture(tCol, uv + dir * 0.5).rgb);
+  float lB = luma(b);
+  return (lB < lMin || lB > lMax) ? a : b;
+}
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   ivec2 size = ivec2(uSize);
   vec4 c0 = texelFetch(tCol, p, 0);
-  vec3 c = c0.rgb;
+  vec3 c = smoothed(p, size, c0.rgb);
   vec4 i0 = texelFetch(tInfo, p, 0);
   float d0 = i0.a > 0.0 ? i0.a : 200.0;
   vec3 n0 = normalOf(i0);
@@ -936,6 +976,12 @@ const setup = (): Gl => {
   });
   const trans = new WebGLRenderTarget(TRANS_SIZE, TRANS_SIZE, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
   const gbuf = new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: true });
+  // the colour is read filtered where edges are smoothed (everything else fetches whole texels)
+  const colTex = gbuf.textures[0];
+  if (colTex) {
+    colTex.minFilter = LinearFilter;
+    colTex.magFilter = LinearFilter;
+  }
   const refl = new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
   const air = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const airSoft = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
