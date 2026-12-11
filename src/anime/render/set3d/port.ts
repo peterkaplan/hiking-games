@@ -114,6 +114,11 @@ export type SetRig = {
   mirror?: MirrorSpec;
   /** it is raining: streaks in the air, rings on the ground */
   rain?: RainSpec;
+  /**
+   * how a lamp lies in wet ground: "glints" (the default), broken into dabs by the shiver of the stones it lies on;
+   * "strips", as on asphalt: one soft vertical strip per lamp, a white core in its colour, broken in level gaps
+   */
+  wetStreaks?: "glints" | "strips";
 };
 
 type Face = {
@@ -131,7 +136,20 @@ type Face = {
 
 type Rod = { a: V3; b: V3; r: number; key: string; spec: MatEntry; seed: number; sides: number };
 
-export type PortLight = { at: Vector3; color: Vector3; radius: number; halo: number; kind: string; dir: Vector3 | null; cos: number; beam: number; flare: number; haloPx: number };
+export type PortLight = {
+  at: Vector3;
+  color: Vector3;
+  radius: number;
+  halo: number;
+  kind: string;
+  dir: Vector3 | null;
+  cos: number;
+  beam: number;
+  flare: number;
+  haloPx: number;
+  /** how bright the frame must be where the light is for its halo to be drawn (its bulb in sight), 0..1 */
+  seen?: number;
+};
 
 export type PortedSet = {
   location: string;
@@ -372,12 +390,15 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
   const rods: Rod[] = [];
   const lights: PortLight[] = [];
   let decals = 0;
-  const addLight = (at: V3, kind: string, size: number) => {
+  const addLight = (at: V3, kind: string, size: number, color?: string) => {
     const k = rig.lights[kind] ?? rig.lights.default;
     if (!k) {
       return;
     }
-    const c = toVec3(k.color).multiplyScalar(k.intensity);
+    const c = toVec3(color ?? k.color).multiplyScalar(k.intensity);
+    // (a lit sign in a deep colour is never as bright as a bulb: its halo asks only as much as its colour can give)
+    const m = Math.max(c.x, c.y, c.z, 1e-3);
+    const seen = color ? 0.45 * Math.min(1, (0.3 * c.x + 0.59 * c.y + 0.11 * c.z) / m) : 0.62;
     const dir = k.spot ? toThree(k.spot.dir).normalize() : null;
     const cos = k.spot ? Math.cos((k.spot.angle * Math.PI) / 180) : -2;
     lights.push({
@@ -391,7 +412,28 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       beam: k.beam ?? 0,
       flare: k.flare ?? 0,
       haloPx: k.haloPx ?? 0,
+      seen,
     });
+  };
+  // what gives off light (MatSpec.emit): a lamp a little out from each piece's face, toward the lens; the two faces
+  // of one sign, or the faces of one box, are one lamp
+  const emits: { at: V3; kind: string; color?: string }[] = [];
+  const emitFrom = (pts: V3[], spec: MatEntry) => {
+    if (!spec.emit || pts.length === 0) {
+      return;
+    }
+    const c = scale(
+      pts.reduce((acc, p) => add(acc, p), [0, 0, 0] as V3),
+      1 / pts.length
+    );
+    const { n } = newell(pts);
+    const toEye = sub(eye, c);
+    const out = dot(n, toEye) < 0 ? scale(n, -1) : n;
+    const at = add(c, scale(norm(out), 0.15));
+    const same = emits.find((e) => e.kind === spec.emit?.kind && Math.hypot(e.at[0] - at[0], e.at[1] - at[1], e.at[2] - at[2]) < 0.4);
+    if (!same) {
+      emits.push({ at, kind: spec.emit.kind, color: spec.emit.color });
+    }
   };
   // first the faces, so lines can find what they lie on
   const items = sink.items;
@@ -403,6 +445,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
         continue;
       }
       faces.push({ pts: it.pts as V3[], key: spec.key, spec, seed: jitter(it.order), order: it.order, layered: !spec.noLayer });
+      emitFrom(it.pts as V3[], spec);
     } else if (it.k === "box") {
       const f = boxFaces(it.x, it.y, it.z);
       const on = it.y[0] <= 0.001;
@@ -416,12 +459,25 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       if (!on) {
         parts.push([f.bottom, it.tones.bottom]);
       }
+      let glowing: { pts: V3[]; spec: MatEntry; toward: number } | null = null;
       for (const [pts, tone] of parts) {
         const spec = resolve(rig, it.mat, tone, "");
         if (spec.skip) {
           continue;
         }
         faces.push({ pts, key: spec.key, spec, seed: jitter(it.order), order: it.order, layered: true });
+        // (a box gives off its light from the lit face it turns most to the lens)
+        if (spec.emit) {
+          const c = scale(add(pts[0] as V3, pts[2] as V3), 0.5);
+          const mid: V3 = [(it.x[0] + it.x[1]) / 2, (it.y[0] + it.y[1]) / 2, (it.z[0] + it.z[1]) / 2];
+          const toward = dot(norm(sub(c, mid)), norm(sub(eye, c)));
+          if (!glowing || toward > glowing.toward) {
+            glowing = { pts, spec, toward };
+          }
+        }
+      }
+      if (glowing) {
+        emitFrom(glowing.pts, glowing.spec);
       }
     }
   }
@@ -518,6 +574,9 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
   }
   for (const l of rig.extraLights ?? []) {
     addLight(l.at, l.kind, l.size ?? 1);
+  }
+  for (const e of emits) {
+    addLight(e.at, e.kind, 1, e.color);
   }
   layerFaces(faces, eye);
   const scene = new Scene();
@@ -1094,6 +1153,7 @@ export const printPorted = (set: PortedSet, cam: PerspectiveCamera, out: CanvasR
   u.uFloorAo.value = rig.floorAo ?? 0.3;
   u.uRainTime.value = time;
   u.uRainRings.value = set.rain && !set.rain.spec.below ? 1 : 0;
+  u.uStrips.value = rig.wetStreaks === "strips" ? 1 : 0;
   if (set.rain) {
     aimRain(set.rain, cam, (out.canvas.height * scaleBy) / 2 / Math.tan((cam.fov * Math.PI) / 360), time);
   }
@@ -1158,7 +1218,7 @@ const halos = (set: PortedSet, cam: PerspectiveCamera, out: CanvasRenderingConte
           fy = y0 + Math.floor(i / 4 / bw);
         }
       }
-      if (lum < 0.62) {
+      if (lum < (l.seen ?? 0.62)) {
         continue;
       }
     }

@@ -133,14 +133,14 @@ const NIGHT_STREET: SetRig["materials"] = {
   // signs hung out over the pavements, lit from inside: a column of characters, each in its own colours
   "sign.frame": { pattern: "metal", albedo: "#2a2c32", line: { as: "rod", r: 0.025 } },
   "sign.kanji": {
-    paper: { pattern: "kanji", albedo: "#c42a1e", albedo2: "#fbf5e8", glow: 1.05, unit: true, scale: 0.25, noShadow: true },
-    light: { pattern: "kanji", albedo: "#1c1a18", albedo2: "#ffd43c", glow: 1.0, unit: true, scale: 0.25, noShadow: true },
-    mid: { pattern: "kanji", albedo: "#fff6ea", albedo2: "#c8261c", glow: 0.95, unit: true, scale: 0.25, noShadow: true },
-    default: { pattern: "kanji", albedo: "#ffffff", albedo2: "#1f4fb0", glow: 0.95, unit: true, scale: 0.25, noShadow: true },
+    paper: { pattern: "kanji", albedo: "#c42a1e", albedo2: "#fbf5e8", glow: 1.05, unit: true, scale: 0.25, noShadow: true, emit: { kind: "sign", color: "#ff5a40" } },
+    light: { pattern: "kanji", albedo: "#1c1a18", albedo2: "#ffd43c", glow: 1.0, unit: true, scale: 0.25, noShadow: true, emit: { kind: "sign", color: "#ffc840" } },
+    mid: { pattern: "kanji", albedo: "#fff6ea", albedo2: "#c8261c", glow: 0.95, unit: true, scale: 0.25, noShadow: true, emit: { kind: "sign", color: "#ffe2cc" } },
+    default: { pattern: "kanji", albedo: "#ffffff", albedo2: "#1f4fb0", glow: 0.95, unit: true, scale: 0.25, noShadow: true, emit: { kind: "sign", color: "#c8dcff" } },
   },
   // drinks machines: the lit face rows of cans over a white body
   vend: {
-    paper: { pattern: "vending", albedo: "#f2f8ff", albedo2: "#e4e8ee", glow: 1.25 },
+    paper: { pattern: "vending", albedo: "#f2f8ff", albedo2: "#e4e8ee", glow: 1.25, emit: { kind: "vend-face" } },
     default: { pattern: "plain", albedo: "#d8dce4", gloss: 0.4 },
   },
   "vend.slot": { pattern: "plain", albedo: "#14161c", gloss: 0.5 },
@@ -207,6 +207,11 @@ const STREET_LIGHTS: SetRig["lights"] = {
   signal: { color: "#bfe8ff", intensity: 0.5, radius: 2.2, halo: 0.25 },
   "signal-red": { color: "#ff5040", intensity: 0.9, radius: 4.5, halo: 0.35 },
   vend: { color: "#e8f2ff", intensity: 1.1, radius: 3.5 },
+  // what glows (MatSpec.emit): a lit sign, a machine's face, each a small halo and a small pool, and a streak in the wet
+  // (a sign hangs five to seven metres up: its light reaches the pavement under it; its halo is about its own size)
+  sign: { color: "#ffffff", intensity: 0.9, radius: 8.5, halo: 1.5 },
+  "vend-face": { color: "#e8f2ff", intensity: 0.5, radius: 1.8, halo: 0.6 },
+  marker: { color: "#ffb040", intensity: 0.5, radius: 1.4, halo: 0.16 },
 };
 
 /** The crossing at night: Sakuragi-dori wet under its lamps, Hello Mart's glass the brightest thing in it. */
@@ -216,6 +221,7 @@ const CROSSING: SetRig = {
   haze: { color: "#262e4a", distance: 70 },
   sky: CITY_NIGHT_SKY,
   lights: STREET_LIGHTS,
+  wetStreaks: "strips",
   shadowHalf: 30,
   floorAo: 0.3,
 };
@@ -226,7 +232,7 @@ const TRUCK: SetRig = {
     ...NIGHT_STREET,
     "marking.centre": { pattern: "marking", albedo: "#b09a58", albedo2: "#5e5646", wet: 0.6 },
     "truck.box": { pattern: "metal", albedo: "#c4c8d0", gloss: 0.3 },
-    "truck.marker": { pattern: "glow", albedo: "#ffb648", glow: 1.5, noShadow: true },
+    "truck.marker": { pattern: "glow", albedo: "#ffb648", glow: 1.5, noShadow: true, emit: { kind: "marker" } },
     "truck.under": { pattern: "plain", albedo: "#15171c" },
     "truck.tyre": { pattern: "plain", albedo: "#1c1c20" },
     // the page's flat cab, glass, wipers, mirrors, bumper and grille give way to the cab built round (cabOver)
@@ -273,6 +279,7 @@ const TRUCK: SetRig = {
   },
   extra: truckExtras,
   rain: {},
+  wetStreaks: "strips",
   shadowHalf: 30,
   floorAo: 0.3,
 };

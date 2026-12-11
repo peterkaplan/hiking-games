@@ -137,6 +137,12 @@ export type MatSpec = {
   polish?: number;
   /** the set's line only where it stands against something else (its outline), none along its own creases */
   outlineOnly?: boolean;
+  /**
+   * it gives off light (a lit sign, a marker lamp, a machine's face): each piece of it is also a lamp of this kind of
+   * the rig's (SetRig.lights), a little out from its face, in its own colour if given: its halo, its pool, its streak
+   * in the wet
+   */
+  emit?: { kind: string; color?: string };
 };
 
 const hex = (h: string): Vector3 => {
@@ -254,6 +260,7 @@ export const PORT_SHARED = {
   /** rain: the time (seconds) its rings in standing water have run, and whether it rains (0 or 1) */
   uRainTime: { value: 0 },
   uRainRings: { value: 0 },
+  uStrips: { value: 0 },
 };
 
 const NOISE = `
@@ -430,6 +437,7 @@ uniform float uReflectF0;
 uniform vec3 uReflectTint;
 uniform float uRainTime;
 uniform float uRainRings;
+uniform float uStrips;
 uniform float uPolish;
 ${NOISE}
 ${RIPPLE}
@@ -565,6 +573,9 @@ void main() {
   viewZ = toonDepth();
   vec3 n0 = normalize(vN);
   vec3 toEye = normalize(cameraPos - vW);
+  // a pixel's width as an angle (worked out here, where every pixel still runs together): the wet road's streaks are
+  // laid in the frame's pixels, whatever the distance
+  float pxA = max(length(dFdx(toEye)), 1e-5);
   // whatever way the triangles were wound, the face we see faces us
   if (dot(n0, toEye) < 0.0) {
     n0 = -n0;
@@ -900,8 +911,9 @@ void main() {
   }
   float wet = clamp(uWet, 0.0, 1.0);
   water *= wet;
-  // rain on the ground: the surface shivers, except where water stands still; the shiver breaks the lamps'
-  // streaks up (nr), and only tilts the sky it mirrors a little (n)
+  // rain on the ground: the surface shivers, except where water stands still; on stones the shiver breaks the lamps'
+  // streaks into glints (nr) (on a road they are strips, read off the smooth surface); it only tilts the sky it
+  // mirrors a little (n)
   // the pattern's tilt shades and glints (the key, the lamps, their streaks); the sky it mirrors stays smooth
   vec3 nb = normalize(n0 + bump);
   vec3 nr = nb;
@@ -938,7 +950,6 @@ void main() {
   // wet things are darker, and full of the sky; standing water is mostly sky
   bool ground = n0.y > 0.7;
   vec3 rr = reflect(-toEye, n);
-  vec3 rs = reflect(-toEye, nr);
   if (wet > 0.0) {
     col *= 1.0 - wet * 0.3 - water * 0.3;
     float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, toEye), 0.0), 5.0);
@@ -946,7 +957,10 @@ void main() {
     if (ground) {
       // wet ground holds the set itself, upside down (toon's mirror, painted first): the walls, the lamps and the lit
       // windows, broken a little by the rain's shiver where the water is thin, still where it stands
-      vec2 shiver = (nr.xz - n0.xz) * mix(0.06, 0.012, water) + ringTilt * 0.05;
+      // (a smooth sine down the frame, its phase wandering slowly: ripples, not the blocks a noise would cut)
+      float fy = gl_FragCoord.y / max(uFrame.y, 1.0);
+      float ph = fy * 6.28318 * 42.0 + vnoise(vec2(fy * 9.0, 1.7)) * 4.0;
+      vec2 shiver = vec2(sin(ph) * mix(0.0045, 0.0015, water), 0.0) + ringTilt * 0.05;
       vec4 m = mirrorAt(vec2(shiver.x, -shiver.y));
       skyR = mix(skyR, m.rgb, smoothstep(0.3, 1.0, m.a));
     }
@@ -966,11 +980,17 @@ void main() {
   vec3 lampAlb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), 0.55);
   // (right under the lens a lamp's reflection is out of the frame; what is left there are stray glints: fewer)
   float streakOn = ground && uPass == 0 ? wet * (0.16 + 1.4 * water) * mix(0.35, 1.0, smoothstep(1.5, 4.5, length(cameraPos - vW))) : 0.0;
-  float sh = mix(0.045, 0.022, water);
-  float rsAz = atan(rs.x, rs.z);
-  float rsEl = asin(clamp(rs.y, -1.0, 1.0));
   float sv = mix(0.22, 0.5, water);
   vec3 rSmooth = reflect(-toEye, n0);
+  // a road's strips are read off the smooth surface (the ripples only break them, in level gaps); stones' glints off
+  // the shivered one
+  bool strips = uStrips > 0.5;
+  vec3 rs = strips ? rSmooth : reflect(-toEye, nr);
+  float rsAz = atan(rs.x, rs.z);
+  float rsEl = asin(clamp(rs.y, -1.0, 1.0));
+  float sh = mix(0.045, 0.022, water);
+  // rows as the frame lays the road out (by the inverse of the distance: about as tall near as far), each a ripple
+  float rc = 70.0 / max(length(vW - cameraPos), 0.5);
   // only the lamps that reach this pixel's tile of the frame (a bit each, worked out each frame), or in the
   // mirror's pass, every one
   int reach24 = 16777215;
@@ -1001,7 +1021,7 @@ void main() {
     // a beam aimed at the lens (a headlight) lays one long unbroken streak, warm, from under the lamp down to the
     // foot of the frame: read off the smooth surface, not the shivered one, and hardly fading toward the lens
     bool beam = sd.w > -1.5;
-    vec3 rb = beam ? normalize(mix(rSmooth, rs, 0.15)) : rs;
+    vec3 rb = beam ? rSmooth : rs;
     // (a lamp far off the line of the reflection lays nothing on it: skip the rest)
     bool streaky = streakOn > 0.0 && dot(l, rb) > (beam ? -0.2 : 0.6);
     if (!(near || glint || streaky)) {
@@ -1019,39 +1039,39 @@ void main() {
     }
     float reach = cone / (1.0 + d2 / (r * r * 1.5));
     if (streaky) {
-      float el = asin(clamp(l.y, -1.0, 1.0)) - (beam ? asin(clamp(rb.y, -1.0, 1.0)) : rsEl);
+      // a lamp in the wet: one vertical strip of light down the road toward the lens, a white core about 6 px across
+      // in a warm falloff about 30 px, both soft (Gaussian), broken by soft level gaps where the ripples turn the light
+      // away, wandering sideways no more than a pixel or two; a headlight's runs from under the truck to the frame's foot
+      float el = asin(clamp(l.y, -1.0, 1.0)) - rsEl;
+      float az = mod(atan(l.x, l.z) - rsAz + 3.14159, 6.28318) - 3.14159;
+      float fi = float(i);
+      float wander = (vnoise(vec2(rc * 0.45, fi * 3.1)) - 0.5) * 2.0 * 2.2 * pxA;
+      float offPx = (az + wander) / pxA;
+      float core = exp(-offPx * offPx / (2.0 * 2.6 * 2.6));
+      float soft = exp(-offPx * offPx / (2.0 * 15.0 * 15.0));
+      // a gap in some rows (a deep one in a few), and the light swelling and ebbing softly along the run between them
+      float rw = rc + fi * 0.37;
+      float fr = fract(rw) - 0.5;
+      float hg = hash12(vec2(floor(rw), fi * 7.1));
+      float deep = hg < 0.22 ? 0.9 : (hg < 0.55 ? 0.4 : 0.0);
+      float gaps = (1.0 - deep * exp(-fr * fr / 0.02)) * (0.7 + 0.3 * vnoise(vec2(rw * 0.8, fi * 5.3)));
+      vec3 hot = mix(uPointCol[i], vec3(dot(uPointCol[i], vec3(0.33))), 0.6) * vec3(1.0, 0.98, 0.94);
       if (beam) {
-        // a headlight in the wet: one long streak from the truck's foot to the frame's, along the line on the road
-        // from under the lamp to under the lens, of a width set by the lens (wider as it nears), laid in level
-        // strokes of the brush (the ripples), each its own width and brightness, a few left out, a white core
-        // down the middle of the warm
-        vec2 ax = cameraPos.xz - uPoints[i].xz;
-        float run = length(ax);
-        ax /= max(run, 1e-3);
-        vec2 q = vW.xz - uPoints[i].xz;
-        float u = dot(q, ax);
-        float dc = max(length(vW - cameraPos), 0.5);
-        // (each stroke about as tall in the frame near as far: rows by the inverse of the distance, as the frame
-        // lays the road out)
-        float row = floor(130.0 / dc + vnoise(vec2(vW.x * 1.3, vW.z * 0.7)) * 0.8);
-        float hr = hash12(vec2(row, float(i) * 7.1));
-        float off = abs(dot(q, vec2(-ax.y, ax.x)) / dc + (hash12(vec2(row, float(i) * 3.3)) - 0.5) * 0.003);
-        float w = 0.0085 * (0.6 + 0.8 * hr);
-        float s = (1.0 - smoothstep(w * 0.75, w, off)) * smoothstep(-0.55, -0.2, u);
-        float core = 1.0 - smoothstep(w * 0.2, w * 0.42, off);
-        float gap = step(0.1, hash12(vec2(row * 1.3, float(i))));
-        // brightest where the bulb itself would be seen in still water, a long tail toward the lens
+        // (from under the lamp on toward the lens, brightest where the bulb itself would be seen in still water)
+        vec2 ax = normalize(cameraPos.xz - uPoints[i].xz + vec2(1e-4, 0.0));
+        float along = smoothstep(-0.55, -0.2, dot(vW.xz - uPoints[i].xz, ax));
         float near = exp(-(el * el) / 0.5);
-        float lvl = (0.55 + 0.45 * hr) * gap * (0.5 + 0.5 * near);
         vec3 warm = uPointCol[i] * vec3(1.0, 0.8, 0.5);
-        vec3 sc = mix(warm * 0.7, vec3(1.0, 0.97, 0.9) * 1.5, core);
-        // a soft warm light round the strokes, as the water holds the glow
-        float soft = exp(-(off * off) / (w * w * 10.0)) * 0.2 * near * smoothstep(-0.55, 0.3, u);
-        spec += (sc * s * lvl + warm * soft) * wet * (0.55 + 0.6 * water);
+        // (the warm let go where the core is, so the core prints white: the finish keeps a colour's hue)
+        vec3 sc = warm * 0.9 * max(soft - core, 0.0) + vec3(1.0, 0.98, 0.95) * 2.4 * core;
+        spec += sc * gaps * along * (0.5 + 0.5 * near) * wet * (0.55 + 0.6 * water);
+      } else if (strips) {
+        float vert = exp(-(el * el) / (sv * sv));
+        vec3 sc = uPointCol[i] * 0.8 * max(soft - core, 0.0) + hot * 1.4 * core;
+        spec += sc * vert * gaps * reach * streakOn;
       } else {
-        float az = mod(atan(l.x, l.z) - rsAz + 3.14159, 6.28318) - 3.14159;
+        // on stones: the shivered surface breaks it into dabs with an edge, a little soft light round them
         float s = exp(-(az * az) / (sh * sh) - (el * el) / (sv * sv));
-        // painted, not photographed: each glint a dab with an edge, a little soft light round them
         s = smoothstep(0.12, 0.5, s) * 0.85 + s * 0.15;
         spec += uPointCol[i] * s * reach * streakOn;
       }
