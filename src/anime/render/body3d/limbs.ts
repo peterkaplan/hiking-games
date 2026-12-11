@@ -34,7 +34,7 @@ const biasing = () => styleNow() === "cel";
  * and run round its sides (`wrap`), fading to nothing on the point of the elbow, so they notch the outline from
  * whichever side the bend is seen.
  */
-const FOLD = { reach: 0.42, depth: 0.6, period: 0.27, rest: 0.2, knee: 0.85, wrap: 0.6 } as const;
+const FOLD = { reach: 0.42, depth: 0.85, period: 0.27, rest: 0.2, knee: 0.85, wrap: 0.6 } as const;
 /** The bias painted (mesh.ts Mesh.bias): under a fold or the armpit, below zero; on a plane facing the key square on, above. */
 const BIAS = { under: -0.3, front: 0.2 } as const;
 
@@ -74,7 +74,8 @@ const jointFolds = (tangents: V3[], dist: number[], at: number, inner: V3, amoun
     return 1;
   }
   const facing = Math.max(0, (dot(d, across(inner, tangents[i] ?? [0, -1, 0])) + FOLD.wrap) / (1 + FOLD.wrap));
-  const win = (1 - (s / FOLD.reach) ** 2) ** 2;
+  // a broad window, so the valley either side of the middle is nearly as deep: two notches read, not one
+  const win = 1 - (s / FOLD.reach) ** 4;
   const valley = 0.5 + 0.5 * Math.sin((2 * Math.PI * s) / FOLD.period + 0.9);
   return 1 - amount * FOLD.depth * facing * valley * win;
 };
