@@ -10,7 +10,7 @@ import {
   setViewOf,
   W,
 } from "../engine/layout";
-import { axesOf, type FigureIn3d, HEAD_R, placesIn3d, project, type ShotWorld, shotWorldOf } from "../engine/camera";
+import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, placesIn3d, project, type ShotWorld, shotWorldOf } from "../engine/camera";
 import { shotIn3d } from "../engine/marks";
 import { FEMALE, headOf, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
@@ -1498,31 +1498,244 @@ const stoneGrainOf = () => {
   return stoneGrain;
 };
 
-/** A kerb printed flat in a 3D set made stone: grained, darker toward its foot where the street's damp is, an edge along its top. */
-const weatherSeat = (seat: HTMLCanvasElement, ground: Ground, u: number) => {
-  const sctx = seat.getContext("2d");
-  if (!sctx) {
-    return;
+let seatCanvas: HTMLCanvasElement | null = null;
+
+type Pt3 = [number, number, number];
+
+/** The set's floor colour about these points of the frame (frame px): the mean of a small patch round each. */
+const floorToneOf = (set: HTMLCanvasElement | null, at: ({ x: number; y: number } | null)[]): [number, number, number] | null => {
+  const sctx = set?.getContext("2d");
+  if (!(set && sctx)) {
+    return null;
   }
-  sctx.save();
-  sctx.setTransform(1, 0, 0, 1, 0, 0);
-  sctx.globalCompositeOperation = "source-atop";
-  const grain = sctx.createPattern(stoneGrainOf(), "repeat");
-  if (grain) {
-    grain.setTransform(new DOMMatrix().scaleSelf(Math.max(0.5, u / 6)));
-    sctx.fillStyle = grain;
-    sctx.fillRect(0, 0, seat.width, seat.height);
+  const k = set.width / W;
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (const p of at) {
+    if (!p) {
+      continue;
+    }
+    const x = Math.round(p.x * k) - 4;
+    const y = Math.round(p.y * k) - 4;
+    if (x < 0 || y < 0 || x + 9 > set.width || y + 9 > set.height) {
+      continue;
+    }
+    const d = sctx.getImageData(x, y, 9, 9).data;
+    for (let i = 0; i < d.length; i += 4) {
+      sum[0] += d[i] ?? 0;
+      sum[1] += d[i + 1] ?? 0;
+      sum[2] += d[i + 2] ?? 0;
+      n += 1;
+    }
   }
-  const top = ground.feetY - Math.max(u * 9, ground.height);
-  const damp = sctx.createLinearGradient(0, top, 0, ground.feetY);
-  damp.addColorStop(0, "rgba(10,12,24,0)");
-  damp.addColorStop(1, "rgba(10,12,24,0.45)");
-  sctx.fillStyle = damp;
-  sctx.fillRect(0, top, seat.width, ground.feetY - top + 2);
-  sctx.restore();
+  return n > 0 ? [(sum[0] ?? 0) / n, (sum[1] ?? 0) / n, (sum[2] ?? 0) / n] : null;
 };
 
-let seatCanvas: HTMLCanvasElement | null = null;
+/**
+ * The scene's kerb in a 3D set, a block of the set's stone through the lens: its top in the light, the faces turned
+ * from the lamp in the shade, grained, damp toward the road, a worn pale edge along its top, its outline inked; on
+ * the floor round its foot a soft dark. It stays where its sitter left it.
+ */
+const drawKerb3d = (under: Ctx2D, shade: Ctx2D, w: World3d, kerb: Kerb, light: SceneLight, set: HTMLCanvasElement | null) => {
+  const cam = w.world.cam;
+  const { centre: c, forward: f, across: a, half, height } = kerb;
+  const corner = (sa: number, sf: number, up: number): Pt3 => [
+    c[0] + a[0] * sa * half[0] + f[0] * sf * half[1],
+    c[1] + up * height,
+    c[2] + a[2] * sa * half[0] + f[2] * sf * half[1],
+  ];
+  const signs: [number, number, number][] = [
+    [-1, -1, 0],
+    [1, -1, 0],
+    [1, 1, 0],
+    [-1, 1, 0],
+    [-1, -1, 1],
+    [1, -1, 1],
+    [1, 1, 1],
+    [-1, 1, 1],
+  ];
+  const world = signs.map(([sa, sf, up]) => corner(sa, sf, up));
+  const seen: { x: number; y: number; depth: number }[] = [];
+  for (const p of world) {
+    const q = project(cam, p);
+    if (!q || q.depth < 0.2) {
+      return;
+    }
+    seen.push(q);
+  }
+  const P = (i: number) => seen[i] ?? { x: 0, y: 0, depth: 1 };
+  const W3 = (i: number) => world[i] ?? c;
+  const dot3 = (u: readonly number[], v: readonly number[]) => (u[0] ?? 0) * (v[0] ?? 0) + (u[1] ?? 0) * (v[1] ?? 0) + (u[2] ?? 0) * (v[2] ?? 0);
+  // its faces: the corners round each, its outward normal
+  const faces: { idx: number[]; n: Pt3; top: boolean }[] = [
+    { idx: [4, 5, 6, 7], n: [0, 1, 0], top: true },
+    { idx: [3, 2, 6, 7], n: [f[0], 0, f[2]], top: false },
+    { idx: [0, 1, 5, 4], n: [-f[0], 0, -f[2]], top: false },
+    { idx: [1, 2, 6, 5], n: [a[0], 0, a[2]], top: false },
+    { idx: [0, 3, 7, 4], n: [-a[0], 0, -a[2]], top: false },
+  ];
+  const near = Math.min(...seen.map((q) => q.depth));
+  const size = (HEAD_R * focalOf(cam)) / Math.max(0.3, near);
+  const lampAt = w.lamp ?? null;
+  const toLight = (p: Pt3): Pt3 => {
+    const d: Pt3 = lampAt ? [lampAt[0] - p[0], lampAt[1] - p[1], lampAt[2] - p[2]] : w.sun ? [w.sun[0], w.sun[1], w.sun[2]] : [0, 1, 0];
+    const l = Math.hypot(d[0], d[1], d[2]) || 1;
+    return [d[0] / l, d[1] / l, d[2] / l];
+  };
+  const lum = (k: Rgb01) => k[0] * 0.2126 + k[1] * 0.7152 + k[2] * 0.0722;
+  const stoneShade = light.shadeMul.map((v) => v * 0.7 + 0.3 * lum(light.shadeMul)) as unknown as Rgb01;
+  // the stone is the road's stone: its colour as the set paints the floor round it, part way
+  const road = floorToneOf(set, [corner(-1.7, 0, 0), corner(1.7, 0, 0), corner(0, 2.2, 0), corner(-1.2, 1.8, 0), corner(1.2, 1.8, 0)].map((p) => project(cam, p)));
+  const tone = (k: Rgb01, gain: number) => {
+    const [r, g, b] = toRgb(litBy(STONE_3D, k));
+    const mixIn = (v: number, i: number) => Math.round(Math.min(255, (road ? v * 0.4 + (road[i] ?? v) * 0.6 * gain : v)));
+    return `rgb(${mixIn(r, 0)},${mixIn(g, 1)},${mixIn(b, 2)})`;
+  };
+  const ink = `rgb(${light.lineTint.map((v) => Math.round(Math.min(1, v) * 150)).join(",")})`;
+  const path = (ctx: Ctx2D, idx: number[]) => {
+    ctx.beginPath();
+    for (const [k, i] of idx.entries()) {
+      if (k === 0) {
+        ctx.moveTo(P(i).x, P(i).y);
+      } else {
+        ctx.lineTo(P(i).x, P(i).y);
+      }
+    }
+    ctx.closePath();
+  };
+  // the floor round its foot: dark at the stone, gone a hand off
+  const foot = [
+    [-1.08, -1.25],
+    [1.08, -1.25],
+    [1.08, 1.25],
+    [-1.08, 1.25],
+  ].map(([sa, sf]) => project(cam, corner(sa ?? 0, sf ?? 0, 0)));
+  if (foot.every(Boolean)) {
+    shade.save();
+    shade.filter = `blur(${Math.max(1.5, size * 0.06).toFixed(1)}px)`;
+    shade.fillStyle = "rgba(0,0,0,0.7)";
+    shade.beginPath();
+    for (const [k, p] of foot.entries()) {
+      const q = p ?? { x: 0, y: 0 };
+      if (k === 0) {
+        shade.moveTo(q.x, q.y);
+      } else {
+        shade.lineTo(q.x, q.y);
+      }
+    }
+    shade.closePath();
+    shade.fill();
+    shade.restore();
+  }
+  const grain = under.createPattern(stoneGrainOf(), "repeat");
+  if (grain) {
+    grain.setTransform(new DOMMatrix().scaleSelf(Math.max(0.4, size / 8)));
+  }
+  under.save();
+  under.lineJoin = "round";
+  under.lineCap = "round";
+  const shown: number[][] = [];
+  for (const face of faces) {
+    const sum = face.idx.reduce<Pt3>((m, i) => addV(m, W3(i)), [0, 0, 0]);
+    const mid: Pt3 = [sum[0] / face.idx.length, sum[1] / face.idx.length, sum[2] / face.idx.length];
+    const toLens = [cam.pos[0] - mid[0], cam.pos[1] - mid[1], cam.pos[2] - mid[2]];
+    if (dot3(face.n, toLens) <= 0) {
+      continue;
+    }
+    shown.push(face.idx);
+    // lit as the set lights it: the top by the key, a face toward the lamp part way, the rest in the shade
+    const lit = face.top ? 1 : clamp(dot3(face.n, toLight(mid)) * 1.4, 0, 0.8);
+    const k = light.keyMul.map((v, i) => (stoneShade[i] ?? 0) + (v - (stoneShade[i] ?? 0)) * lit) as unknown as Rgb01;
+    path(under, face.idx);
+    under.fillStyle = tone(k, face.top ? 1.3 : 0.75 + lit * 0.4);
+    under.fill();
+    under.save();
+    under.clip();
+    if (grain) {
+      under.globalAlpha = 1;
+      under.fillStyle = grain;
+      under.fill();
+      under.fill();
+    }
+    if (!face.top) {
+      // damp from the road up its faces
+      const y0 = Math.min(P(face.idx[2] ?? 0).y, P(face.idx[3] ?? 0).y);
+      const y1 = Math.max(P(face.idx[0] ?? 0).y, P(face.idx[1] ?? 0).y);
+      const damp = under.createLinearGradient(0, y0, 0, y1);
+      damp.addColorStop(0, "rgba(10,12,24,0)");
+      damp.addColorStop(1, "rgba(10,12,24,0.5)");
+      under.fillStyle = damp;
+      under.fill();
+    }
+    under.restore();
+  }
+  // a worn pale edge where the top meets each face the lens sees
+  under.strokeStyle = litBy("#b8b4b8", light.keyMul);
+  under.lineWidth = Math.max(1, size * 0.05);
+  const topEdges: [number, number][] = [
+    [7, 6],
+    [4, 5],
+    [5, 6],
+    [4, 7],
+  ];
+  const faceOfEdge: Record<string, number[] | undefined> = {
+    "7,6": faces[1]?.idx,
+    "4,5": faces[2]?.idx,
+    "5,6": faces[3]?.idx,
+    "4,7": faces[4]?.idx,
+  };
+  for (const [i, j] of topEdges) {
+    if (!shown.includes(faceOfEdge[`${i},${j}`] ?? [])) {
+      continue;
+    }
+    under.beginPath();
+    under.moveTo(P(i).x, P(i).y);
+    under.lineTo(P(j).x, P(j).y);
+    under.stroke();
+  }
+  // two stones, butted: the joint across the top and down the faces the lens sees
+  const joint = 0.18;
+  const jointPts: [number, number][] = [];
+  for (const [sf, up] of [
+    [-1, 0],
+    [-1, 1],
+    [1, 1],
+    [1, 0],
+  ] as const) {
+    const q = project(cam, corner(joint, sf, up));
+    if (q) {
+      jointPts.push([q.x, q.y]);
+    }
+  }
+  if (jointPts.length === 4) {
+    under.save();
+    for (const idx of shown) {
+      path(under, idx);
+    }
+    under.clip();
+    under.strokeStyle = ink;
+    under.globalAlpha = 0.7;
+    under.lineWidth = Math.max(1, size * 0.03);
+    under.beginPath();
+    for (const [k, [x, y]] of jointPts.entries()) {
+      if (k === 0) {
+        under.moveTo(x, y);
+      } else {
+        under.lineTo(x, y);
+      }
+    }
+    under.stroke();
+    under.restore();
+  }
+  // its ink: round the whole shape, and the top's edges where they turn
+  under.strokeStyle = ink;
+  under.lineWidth = Math.max(1.5, size * 0.045);
+  for (const idx of shown) {
+    path(under, idx);
+    under.stroke();
+  }
+  under.restore();
+};
 
 /** The scratch canvas a sat figure's kerb is printed onto (cleared), the layer's size. */
 const seatLayerFor = (layer: HTMLCanvasElement) => {
@@ -1823,12 +2036,13 @@ export const drawCast = (
       lctx.setTransform(1, 0, 0, 1, 0, 0);
     }
     // a kerb sat on is part of the street: laid on the set under the cast, the figure's shadow falling across it, dark along its foot
-    const seat = planes && light && seatCanvas && !armsOnly ? groundOf(seatCanvas) : null;
+    // (in a 3D set the scene's kerb is laid with the set, drawKerb3d: the one printed with the figure goes)
+    const seat = planes && light && seatCanvas && !armsOnly && !world3d ? groundOf(seatCanvas) : null;
+    if (world3d) {
+      seatCanvas?.getContext("2d")?.clearRect(0, 0, seatCanvas.width, seatCanvas.height);
+    }
     if (planes && seat && seatCanvas) {
       const scale = planes.shade.canvas.width / layer.width;
-      if (world3d) {
-        weatherSeat(seatCanvas, seat, place.u * pixel);
-      }
       planes.under.save();
       planes.under.setTransform(1, 0, 0, 1, 0, 0);
       planes.under.drawImage(seatCanvas, 0, 0);
@@ -1919,7 +2133,12 @@ export const drawCast = (
     drawnT,
     places,
     (id) => (lookFor(episode, id).male ? MALE : FEMALE),
-    (id) => bodyMode() === "3d" && modelled(lookFor(episode, id))
+    (id) => bodyMode() === "3d" && modelled(lookFor(episode, id)),
+    // (in a 3D set a thing let fall lands on the set's floor where the lens sees it)
+    (who) => {
+      const f = world3d?.byPlace.get(who);
+      return f ? f.floor.y - 0.7 * who.u : null;
+    }
   );
   if (held.length === 0) {
     return;
@@ -2807,8 +3026,13 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
   const lampAt = lamp3 ? project(world.cam, lamp3) : null;
   lampNow = lampAt ? { x: lampAt.x, y: lampAt.y, size: (world.focal * 4) / (2380 * Math.max(1, focus ?? 4)) } : null;
 
+  // the scene's kerb, where its sitter sat: part of the set from then on
+  const kerb = kerbOf(episode, shot);
+  if (kerb && world3d) {
+    drawKerb3d(under, shade, world3d, kerb, light, set3dCanvas);
+  }
   // the cast, each figure on its plane, its shadows under it
-  const castUsed = { near: false, under: false, shade: false, glow: false };
+  const castUsed = { near: false, under: Boolean(kerb), shade: false, glow: false };
   const being = summoned(shot, localT);
   setSwordLight(true);
   bladeHalo = null;
@@ -2819,7 +3043,7 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
   }
   setSwordLight(false);
   used.near = castUsed.near;
-  used.shade = castUsed.shade;
+  used.shade = castUsed.shade || Boolean(kerb);
   used.glow = castUsed.glow;
 
   // light over the figures: headlights with their flare, shafts of sun

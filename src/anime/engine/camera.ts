@@ -7,6 +7,7 @@ import { type Staged, stageAt } from "./stage";
 import type { Episode, Shot } from "./types";
 import { clamp, easeOutExpo, fxTime, lerp, noise, smooth } from "./util";
 import { turnTime } from "./acting";
+import { yawFor } from "./body";
 
 /**
  * ONE WORLD CAMERA PER SHOT. A shot in a 3D set is photographed through a
@@ -62,6 +63,8 @@ const PAST_ABOVE = 0.1;
 const DOORWAY_FILL = 0.62;
 /** How far off what a figure alone in the foreground looks at stands, when it is not a doorway (m). */
 const LOOK_AWAY = 14;
+/** How far from what it looks at (a set's `looked` spot) a figure alone in the foreground stands (m). */
+const LOOKED_FROM = 2;
 /** How fast a walk and a run on the spot go over the floor (m/s): a stride a second walking, nearly two running. */
 const WALK_SPEED = 1.3;
 const RUN_SPEED = 3.6;
@@ -383,7 +386,17 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   } else {
     a = 0;
   }
-  const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
+  let toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
+  // ...but past a figure alone in the foreground at what the set has for it to look at, from where it stood last
+  const looked = alonePast && cast.length === 0 && !stage.arch ? (stage.spots.looked ?? null) : null;
+  let lookedFrom: V3 | null = null;
+  if (looked) {
+    const before = sameLeadBefore(episode, shot, lead.subject.id);
+    const from = before ? setupOf(episode, before).anchor : stage.centre;
+    const away = unit([from[0] - looked[0], 0, from[2] - looked[2]]);
+    toCam = away;
+    lookedFrom = [looked[0] + away[0] * LOOKED_FROM, 0, looked[2] + away[2] * LOOKED_FROM];
+  }
   // the lens's horizontal right, looking back along toCam
   const lensRight: V3 = [toCam[2], 0, -toCam[0]];
   // where the pivot stands: before the throne if it wears the crown, in the doorway if it is a shape seen through the
@@ -391,12 +404,19 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   // faces from, a group about the middle as the layout spreads it
   let anchor: V3;
   const again = pivot === lead && !alonePast ? sameLeadBefore(episode, shot, lead.subject.id) : null;
-  if (crowned && stage.spots.throne) {
+  if (lookedFrom) {
+    anchor = lookedFrom;
+  } else if (crowned && stage.spots.throne) {
     anchor = stage.spots.throne;
   } else if (inDoorway && stage.spots.doorway) {
     anchor = stage.spots.doorway;
   } else if (again) {
     anchor = setupOf(episode, again).anchor;
+    // up off the kerb it sat on: a step out in front of it
+    const kerb = sits(again, lead.subject.id) && !sits(shot, lead.subject.id) ? kerbOf(episode, shot) : null;
+    if (kerb) {
+      anchor = add(anchor, mul(kerb.forward, OFF_KERB));
+    }
   } else {
     const across = ((pivot.x - W / 2) / pivot.u) * HEAD_R;
     const alone = cast.length === 1 && pivot.turn !== 0 ? -Math.sign(pivot.turn) * 0.45 : 0;
@@ -469,7 +489,7 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   if (alonePast && cast.length === 0) {
     // ...and the lens stands off to the side of the head, so that past it what it looks at stands in the middle of
     // the frame: the doorway, or the set as its own view runs away from the lens
-    s = centring(stage.arch ? add(stage.arch.face, [0, stage.arch.height / 2, 0]) : add(head, mul(toCam, -LOOK_AWAY)));
+    s = centring(stage.arch ? add(stage.arch.face, [0, stage.arch.height / 2, 0]) : (looked ?? add(head, mul(toCam, -LOOK_AWAY))));
   } else if (shot.framing === "WS" && stage.arch && cast.length === 1 && !past && !inDoorway) {
     // a figure alone before the doors in a wide shot: the doorway whole and in the middle, the figure at its foot
     s = centring(add(stage.arch.face, [0, stage.arch.height / 2, 0]));
@@ -849,7 +869,82 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
   if (focusDepth === null && arch && lead && isFg(lead)) {
     focusDepth = Math.max(0.5, -dot(sub(arch.face, cam.pos), axesOf(cam).back));
   }
+  // ...or on the thing it is looking at
+  const looked = s.stage.spots.looked;
+  if (focusDepth === null && looked && s.alonePast) {
+    focusDepth = Math.max(0.5, -dot(sub(looked, cam.pos), axesOf(cam).back));
+  }
   return { stage: s.stage, setId: setIdOf(episode, shot, localT), cam, rest: s.rest, focal, moving, focusDepth, figures };
+};
+
+/**
+ * A block of stone someone sits on in a 3D set: its middle on the floor, the way its sitter faced (`forward`) and
+ * across that, its half sizes along those two (m) and how high it stands.
+ */
+export type Kerb = { centre: V3; forward: V3; across: V3; half: [number, number]; height: number };
+
+/**
+ * What a figure sits on, by posture (body.ts, in head radii from the body's own axis, its sitter's back to front):
+ * `seat` a block a little under knee height, `kerb` a kerbstone a hand high.
+ */
+const SITS: Record<string, { top: number; back: number; front: number; half: number }> = {
+  seat: { top: 2.9, back: -1.45, front: 2.0, half: 4.2 },
+  kerb: { top: 1.1, back: -2.3, front: 0.65, half: 4.2 },
+};
+
+const kerbs = new Map<Shot, Kerb | null>();
+
+/** How far in front of the kerb someone who sat on it stands (or kneels) once up (m). */
+const OFF_KERB = 0.5;
+
+/** Whether this figure sits on something in the shot. */
+const sits = (shot: Shot, id: string) => shot.subjects.some((x) => x.id === id && (x.flags.includes("seat") || x.flags.includes("kerb")));
+
+/**
+ * The kerb of a scene: where its first sitter sat (on a `seat` or a `kerb`), as that shot's lens stood him. It is part
+ * of the set from then on, there in every shot of the scene whether anyone sits on it or not.
+ */
+export const kerbOf = (episode: Episode, shot: Shot): Kerb | null => {
+  const scene = sceneOf(episode, shot);
+  const first = scene[0];
+  if (!first) {
+    return null;
+  }
+  if (kerbs.has(first)) {
+    return kerbs.get(first) ?? null;
+  }
+  let kerb: Kerb | null = null;
+  for (const other of scene) {
+    if (other.object || !shotIn3d(other)) {
+      continue;
+    }
+    const index = other.subjects.findIndex((x) => (x.flags.includes("seat") || x.flags.includes("kerb")) && x.pose !== "wheel" && x.pose2 !== "wheel");
+    const subject = other.subjects[index];
+    if (!subject) {
+      continue;
+    }
+    const sits = SITS[subject.flags.includes("seat") ? "seat" : "kerb"];
+    const f = shotWorldOf(episode, other, 0, stageAt(other, 0)).figures.find((g) => g.index === index);
+    if (!(sits && f)) {
+      continue;
+    }
+    const { right, back } = axesOf(setupOf(episode, other).rest);
+    const yaw = yawFor(f.place.turn) * (f.place.turn < 0 ? -1 : 1);
+    const forward = unit([back[0] * Math.cos(yaw) + right[0] * Math.sin(yaw), 0, back[2] * Math.cos(yaw) + right[2] * Math.sin(yaw)]);
+    const across: V3 = [forward[2], 0, -forward[0]];
+    const mid = ((sits.back + sits.front) / 2) * HEAD_R;
+    const feet = f.stood.feet;
+    kerb = {
+      centre: [feet[0] + forward[0] * mid, feet[1], feet[2] + forward[2] * mid],
+      forward,
+      across,
+      half: [sits.half * HEAD_R, ((sits.front - sits.back) / 2) * HEAD_R],
+      height: sits.top * HEAD_R,
+    };
+    break;
+  }
+  kerbs.set(first, kerb);
+  return kerb;
 };
 
 /**

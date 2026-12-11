@@ -683,7 +683,15 @@ const buzzAt = (shot: Shot, t: number) => {
 };
 
 /** Everything held, handed over or dropped in the shot, where it is at this instant. */
-export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (id: string) => Build, modelledOf: (id: string) => boolean = () => false): PropAt[] => {
+export const propsAt = (
+  shot: Shot,
+  localT: number,
+  staged: Staged[],
+  buildOf: (id: string) => Build,
+  modelledOf: (id: string) => boolean = () => false,
+  // (where a figure's floor is in the frame, when a lens other than the layout's stands it: a 3D set's)
+  floorOf: (who: Staged) => number | null = () => null
+): PropAt[] => {
   const out: PropAt[] = [];
   const buzz = buzzAt(shot, localT);
   // a set at night or in the dark, where a lit screen lights the face over it
@@ -723,7 +731,7 @@ export const propsAt = (shot: Shot, localT: number, staged: Staged[], buildOf: (
       } else if (use.how === "drops") {
         const from = hand(use);
         const s = Math.max(0, localT - use.at);
-        const floor = use.who.y + use.who.u * 14.6;
+        const floor = floorOf(use.who) ?? use.who.y + use.who.u * 14.6;
         const y = Math.min(floor, from.y + 0.5 * GRAVITY * use.who.u * s * s);
         const landed = y >= floor;
         out.push({ ...base, grip: undefined, x: from.x + (use.who.turn < 0 ? -1 : 1) * use.who.u * Math.min(s, 0.45) * 1.6, y, angle: landed ? Math.PI / 2 : tilt(use) + s * 9 });

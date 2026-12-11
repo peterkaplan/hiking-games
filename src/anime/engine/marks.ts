@@ -27,9 +27,10 @@ export type Stage = {
   side: Vec3;
   /**
    * named places: `throne` (whoever wears the crown stands before it), `doorway` (a figure seen through the doors
-   * stands just inside them, close behind the leaves)
+   * stands just inside them, close behind the leaves), `looked` (what a figure alone in the foreground looks at, where
+   * the set has no doorway: the alley's junk heap)
    */
-  spots: Partial<Record<"throne" | "doorway", Vec3>>;
+  spots: Partial<Record<"throne" | "doorway" | "looked", Vec3>>;
   /** a camera stands inside this, x and z (a room's walls), when the set has walls near the action */
   room: { min: [number, number]; max: [number, number] } | null;
   /** a doorway someone is seen through: the middle of its face on the floor, and how tall its opening is (m) */
@@ -165,6 +166,10 @@ const OWN: Record<string, (handle: SetHandle) => Partial<Stage>> = {
       }
       return who.count >= 3 && !who.summoning ? ALONG_HALL : null;
     },
+  }),
+  // (set3d/fantasy.ts alleyRain: the junk heap against the wall under the lantern's far side, mirrored into the world)
+  "alley-rain": () => ({
+    spots: { looked: [-1.15, 0.55, 5.2] },
   }),
   doors: () => ({
     centre: [0, 0, 7.6],
