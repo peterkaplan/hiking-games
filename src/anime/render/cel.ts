@@ -1,4 +1,4 @@
-import { brush, LINE, type P, pxPerUnit, SCREEN_LINE, screenPx, setScreenPen, smooth, spline, trace } from "./pen";
+import { brush, LINE, type P, pxPerUnit, SCREEN_LINE, screenPx, setPenFinish, setScreenPen, smooth, spline, trace } from "./pen";
 
 /**
  * Cel drawing: every piece of a figure is one closed shape that is filled
@@ -27,7 +27,7 @@ export const screenKeyNow = () => screenKey;
  * figure drawn mirrored is still lit from the same side of the picture as everyone else.
  */
 export const keyIn = (ctx: Ctx2D): P => {
-  if (!screenKey) {
+  if (!(screenKey && celLook)) {
     return KEY;
   }
   const m = ctx.getTransform();
@@ -82,6 +82,20 @@ export const lum = (color: string) => {
 };
 
 let knockout = false;
+
+/**
+ * Is the finish the cel (style.ts setStyle)? The screen's pen, the inks in each fill's own hue, the shot's one key,
+ * and the hands drawn as one shape are the cel finish's; every other finish (print, ink, wash, the manga page)
+ * draws as it was approved.
+ */
+let celLook = true;
+
+export const setCelFinish = (on: boolean) => {
+  celLook = on;
+  setPenFinish(on);
+};
+
+export const celFinish = () => celLook;
 
 /** In a printed style black cloth cannot carry a black line: its seams and folds are knocked out in a pale one. */
 export const setKnockout = (on: boolean) => {
@@ -144,6 +158,19 @@ const fromOklab = (c: Rgb): Rgb => {
 
 const inGamut = (c: Rgb) => c.every((v) => v >= -0.5 && v <= 255.5);
 
+/**
+ * A white's line (cel finish): a fill lighter than `from` (OKLab lightness, eased in over the range) with less colour
+ * of its own than `grey` (OKLab chroma, eased out) is lined `light` light in the hue of its own shadow tone (a cool
+ * blue-violet for a white), `chroma` rich: a slate lilac, not the grey its own darkening would give.
+ */
+const PALE_INK = { from: [0.8, 0.85], grey: [0.02, 0.03], light: 0.45, chroma: 0.05 } as const;
+
+/** A smoothstep over 0..1, clamped. */
+const smooth01 = (t: number) => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
 /** The darkest a figure's line may be (OKLab lightness): never a black hole in the drawing. */
 const INK_FLOOR = 0.165;
 
@@ -158,6 +185,12 @@ export const inkOf = (fill: string) => {
   if (knockout && lum(fill) < 0.17) {
     return "#9c9c9c";
   }
+  if (!celLook) {
+    // the house finish's ink: the fill pulled most of the way to a warm dark brown
+    const c = toRgb(fill);
+    const k = lum(fill) > 0.5 ? 0.6 : 0.72;
+    return css([c[0] * (1 - k) + 58 * k * 0.9, c[1] * (1 - k) + 30 * k * 0.9, c[2] * (1 - k) + 44 * k * 0.9]);
+  }
   const [l, a, b] = toOklab(toRgb(fill));
   const lightness = Math.max(INK_FLOOR, 0.5 * l);
   // richer by 15%, then back toward grey only as far as the screen needs to show it at that hue
@@ -166,6 +199,14 @@ export const inkOf = (fill: string) => {
   for (let i = 0; i < 12 && !inGamut(out); i += 1) {
     k *= 0.85;
     out = fromOklab([lightness, a * k, b * k]);
+  }
+  // a white (pale and nearly without a hue of its own) is lined in its shadow's hue (PALE_INK), not a grey
+  const pale = smooth01((l - PALE_INK.from[0]) / (PALE_INK.from[1] - PALE_INK.from[0])) * (1 - smooth01((Math.hypot(a, b) - PALE_INK.grey[0]) / (PALE_INK.grey[1] - PALE_INK.grey[0])));
+  if (pale > 0) {
+    const [, sa, sb] = toOklab(toRgb(shadeOf(fill)));
+    const h = Math.atan2(sb, sa);
+    const lilac = fromOklab([PALE_INK.light, PALE_INK.chroma * Math.cos(h), PALE_INK.chroma * Math.sin(h)]);
+    return mixColor(css(out), css(lilac), pale);
   }
   return css(out);
 };
@@ -185,6 +226,10 @@ export const shadeOf = (fill: string) => {
     return css([c[0] * 0.7, c[1] * 0.66, c[2] * 0.8]);
   }
   const old = css([c[0] * 0.8, c[1] * 0.74, c[2] * 0.9]);
+  if (!celLook) {
+    // the house finish: pale cloth shades toward lilac
+    return old;
+  }
   const [L, a, b] = toOklab(c);
   const chroma = Math.hypot(a, b);
   // a colour of its own (a pastel) keeps the old cool shade; the near-greys go to the cool grey, and in between mixes
@@ -337,14 +382,18 @@ const GRIP_FINGERS = [
 const GRIP_KNUCKLE = -0.165;
 const GRIP_SLOPE = 0.035;
 
-/** A fist's outline, wrist side up the left: one rounded shape, the fingers' ends as bulges down the right. */
-const fistOutline = (): P[] => {
+/**
+ * A fist's outline, wrist side up the left: one rounded shape, the fingers' ends as bulges down the right. From
+ * `from` on (1: the index finger held out of it, so the outline runs over the top of the middle finger instead).
+ */
+const fistOutline = (from = 0): P[] => {
   const pts: P[] = [];
-  const first = GRIP_FINGERS[0];
+  const bands = GRIP_FINGERS.slice(from);
+  const first = bands[0] ?? GRIP_FINGERS[0];
   const last = GRIP_FINGERS[3];
-  // over the top of the index finger from the knuckles, to its end
-  pts.push([GRIP_KNUCKLE + 0.04, first.y - first.h - 0.006], [0.03, first.y - first.h + GRIP_SLOPE * 0.4]);
-  for (const f of GRIP_FINGERS) {
+  // over the top of the first closed finger from the knuckles, to its end
+  pts.push([GRIP_KNUCKLE + 0.04, first.y - first.h - 0.006], [first.end - first.h - 0.076, first.y - first.h + GRIP_SLOPE * 0.4]);
+  for (const f of bands) {
     // the end of each finger: a rounded bulge, a little squarer than a half circle, dropping toward the tip
     const cx = f.end - f.h;
     const cy = f.y + GRIP_SLOPE;
@@ -358,7 +407,7 @@ const fistOutline = (): P[] => {
     [last.end - last.h - 0.06, last.y + last.h + GRIP_SLOPE * 0.7],
     [GRIP_KNUCKLE + 0.03, last.y + last.h + 0.005],
     [GRIP_KNUCKLE - 0.035, last.y - 0.02],
-    [GRIP_KNUCKLE - 0.045, 0.12],
+    [GRIP_KNUCKLE - 0.045, (first.y + last.y) / 2 - 0.0065],
     [GRIP_KNUCKLE - 0.03, first.y + 0.005],
     [GRIP_KNUCKLE - 0.005, first.y - first.h + 0.012]
   );
@@ -366,15 +415,20 @@ const fistOutline = (): P[] => {
 };
 
 /** The thumb wrapped over the index finger, from the knuckle side to its tip on the index's band. */
-const fistThumb = (): { shape: P[]; under: P[] } => {
-  // its centre line arches over the top of the fist and comes down onto the index finger
+const fistThumb = (on = 0): { shape: P[]; under: P[] } => {
+  // its centre line arches over the top of the fist and comes down onto the index finger (or the finger `on`, the
+  // first one closed, its tip short of that finger's end by as much as the index's is)
+  const down = (GRIP_FINGERS[on]?.y ?? 0) - GRIP_FINGERS[0].y;
+  const short = (GRIP_FINGERS[on]?.end ?? 0) - GRIP_FINGERS[0].end;
   const centre = smooth(
-    [
-      [GRIP_KNUCKLE + 0.02, -0.06],
-      [-0.07, -0.085],
-      [0.02, -0.078],
-      [0.095, -0.045],
-    ],
+    (
+      [
+        [GRIP_KNUCKLE + 0.02, -0.06],
+        [-0.07, -0.085],
+        [0.02, -0.078],
+        [0.095, -0.045],
+      ] as P[]
+    ).map(([x, y], i): P => [x + (short * i) / 3, y + down]),
     4
   );
   const n = centre.length;
@@ -409,6 +463,70 @@ const fistThumb = (): { shape: P[]; under: P[] } => {
   return { shape, under };
 };
 
+/** Where each closed finger lies on the one below, from `from` on: from the notch between their ends, two fifths in. */
+const fistNotches = (from = 0): P[][] => {
+  const out: P[][] = [];
+  for (let i = from; i < 3; i += 1) {
+    const a = GRIP_FINGERS[i];
+    const b = GRIP_FINGERS[i + 1];
+    if (!(a && b)) {
+      continue;
+    }
+    const y = (a.y + a.h + b.y - b.h) / 2 + GRIP_SLOPE;
+    const x0 = (a.end + b.end) / 2 - 0.012;
+    const reach = (a.end - GRIP_KNUCKLE) * 0.4;
+    out.push([
+      [x0, y],
+      [x0 - reach * 0.5, y - GRIP_SLOPE * 0.3],
+      [x0 - reach, y - GRIP_SLOPE * 0.5],
+    ]);
+  }
+  return out;
+};
+
+/** The house finish's fist round a grip, as it was: four fingers wrapped across it, the thumb over the top one. */
+const houseFist = (ctx: Ctx2D, skin: string, shade: string, line: string) => {
+  const piece = (x: number, y: number, w: number, h: number) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, h * 0.45);
+    ctx.fillStyle = skin;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = shade;
+    ctx.fillRect(x, y + h * 0.62, w, h);
+    ctx.restore();
+    ctx.lineWidth = 0.026;
+    ctx.strokeStyle = line;
+    ctx.stroke();
+  };
+  for (let i = 0; i < 4; i += 1) {
+    piece(-0.17, -0.1 + i * 0.13, 0.33, 0.14);
+  }
+  piece(-0.21, -0.19, 0.27, 0.11);
+};
+
+/**
+ * The closed part of a hand that holds its index finger out (a pointing hand), drawn as the fist round a grip is,
+ * in the grip's units with the index finger's knuckle at `knuckle`: the middle, ring and little fingers' ends
+ * bulging down one side, the thumb laid over the middle finger, the notches between the closed fingers' ends, and
+ * the thumb's edge.
+ */
+export const pointingFist = () => {
+  const thumb = fistThumb(1);
+  return {
+    knuckle: [GRIP_KNUCKLE, GRIP_FINGERS[0].y] as P,
+    band: GRIP_FINGERS[0].h,
+    outline: fistOutline(1),
+    thumb: thumb.shape,
+    under: thumb.under,
+    notches: fistNotches(1),
+  };
+};
+
+/** How deep a fist's one shadow is cut on the side away from the key (sword.ts units). */
+const FIST_SHADE = 0.06;
+
 /**
  * A fist round a sword's grip (sword.ts units, the grip running down the middle): one rounded shape whose fingers'
  * ends bulge down the far side of the grip, each shorter than the one above, with the thumb wrapped over the index
@@ -417,6 +535,10 @@ const fistThumb = (): { shape: P[]; under: P[] } => {
  * units; the left without one). On a page the line keeps the page's weight.
  */
 export const fistOnGrip = (ctx: Ctx2D, skin: string, shade: string, line: string, wrist?: readonly [number, number]) => {
+  if (!celLook) {
+    houseFist(ctx, skin, shade, line);
+    return;
+  }
   ctx.save();
   if (wrist && wrist[0] > 0) {
     ctx.scale(-1, 1);
@@ -428,26 +550,13 @@ export const fistOnGrip = (ctx: Ctx2D, skin: string, shade: string, line: string
     trace(c, signedArea(pts) < 0 ? [...pts].reverse() : pts);
     c.closePath();
   };
-  oneShape(ctx, [piece(outline), piece(thumb.shape)], { fill: skin, shade, line, width, shift: 0.05, erode: width * 1.5 });
+  // its one shadow FIST_SHADE deep after the erosion that keeps it from being a sliver, not eaten by it: a fist is a
+  // round lump, and with no shadow it reads as a flat paddle
+  const erode = width * 1.5;
+  oneShape(ctx, [piece(outline), piece(thumb.shape)], { fill: skin, shade, line, width, shift: FIST_SHADE + erode, erode });
   // where each finger lies on the one below: from the notch between their ends, two fifths of the way in
-  for (let i = 0; i < 3; i += 1) {
-    const a = GRIP_FINGERS[i];
-    const b = GRIP_FINGERS[i + 1];
-    if (!(a && b)) {
-      continue;
-    }
-    const y = (a.y + a.h + b.y - b.h) / 2 + GRIP_SLOPE;
-    const x0 = (a.end + b.end) / 2 - 0.012;
-    const reach = (a.end - GRIP_KNUCKLE) * 0.4;
-    brush(
-      ctx,
-      [
-        [x0, y],
-        [x0 - reach * 0.5, y - GRIP_SLOPE * 0.3],
-        [x0 - reach, y - GRIP_SLOPE * 0.5],
-      ],
-      { w: [0, 0.02, 0.012, 0], color: line }
-    );
+  for (const notch of fistNotches()) {
+    brush(ctx, notch, { w: [0, 0.02, 0.012, 0], color: line });
   }
   // the thumb's edge over the index finger
   brush(ctx, thumb.under, { w: [0.004, 0.02, 0.018, 0.012, 0], color: line });

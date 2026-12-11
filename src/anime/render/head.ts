@@ -1,11 +1,11 @@
-import { hash, TAU } from "../engine/util";
+import { clamp, hash, TAU } from "../engine/util";
 import type { ExprSpec } from "../engine/vocab";
 import type { CharState, FaceShape, Look } from "./looks";
 import { KEY, lum, mixColor, pathOf, solidInk, toRgb } from "./cel";
 import { styleNow } from "./style";
 import { brush, flat, ink, type P, pen, smooth, spline, trace, vGrad } from "./pen";
 import { LOOK_TABLE } from "./looks";
-import { BORROWED, type Clump, ELDER_EYES, NAMED, SHEETS, type Sheet, type SheetEye } from "./sheets";
+import { type BackLock, type Behind, BORROWED, type Clump, ELDER_EYES, LONG_BEHIND, NAMED, SHEETS, SHORT_BEHIND, type Sheet, type SheetEye } from "./sheets";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -872,7 +872,7 @@ const clumpGeo = (c: Clump, sway: number, crop = false): ClumpGeo => {
  * colour (14 L* below the lit tone, about the step fair hair has), and it
  * keeps a broken ring of light in a pale blue.
  */
-type HairPaint = { lit: string; shade: string; ring: string; ringAlpha: number; dark: boolean };
+export type HairPaint = { lit: string; shade: string; ring: string; ringAlpha: number; dark: boolean };
 
 const paintOf = (look: Look): HairPaint => {
   if (lum(look.hair) < 0.2) {
@@ -923,8 +923,8 @@ const RING_PIECES: [number, number][] = [
   [0.66, 0.9],
 ];
 
-const drawHalo = (ctx: Ctx2D, look: Look, lift = 0) => {
-  const paint = paintOf(look);
+const drawHalo = (ctx: Ctx2D, look: Look, lift = 0, own?: HairPaint) => {
+  const paint = own ?? paintOf(look);
   const steps = 22;
   const pieces = paint.dark ? RING_PIECES : [[0, 1] as [number, number]];
   ctx.save();
@@ -1444,7 +1444,7 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key:
   }
   // no ring of light under a cap or helmet, where the crown it rings is covered and only flecks show
   if (!look.extras.some((x) => HATS.has(x))) {
-    drawHalo(ctx, look);
+    drawHalo(ctx, look, sheet.ringLift ?? 0);
   }
   // a line from each lock's tip back up into the mass, fading before the root
   for (const c of all) {
@@ -1457,6 +1457,10 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key:
   const comb = paint.dark ? paint.ring : line;
   for (const strand of sheet.combed ?? []) {
     brush(ctx, spline(strand, false, 12), { w: [0.006, 0.018, 0.016, 0.004], color: comb });
+  }
+  // a lock line inside each clump of the crown, from near its tip back down it
+  for (const strand of sheet.tipLines ?? []) {
+    brush(ctx, spline(strand, false, 8), { w: [0, 0.016, 0.014, 0], color: line });
   }
   // the flow over the crown: curved lines that start clear of the whorl and taper at both ends
   for (const strand of sheet.strands) {
@@ -2205,6 +2209,9 @@ const FRINGE_DROPS: P[] = [
   [0.03, 0.11],
 ];
 
+/** Hair combed back off a bare forehead throws only a thin shadow along its hairline, a little away from the light. */
+const SWEPT_DROPS: P[] = [[-0.04, 0.05]];
+
 /**
  * The shadow the hair throws on the face, and the far cheek turned from the
  * light, in one flat tone. Drawn inside the skin. The hair's shadow is the
@@ -2242,13 +2249,16 @@ const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: 
     ctx.scale(1 / SEAT, 1 / SEAT);
     ctx.translate(-SEAT_X, 0);
   }
-  // a touch deeper than the cheek's shade so the band reads at phone size
-  const tone = mixColor(look.skinShade, look.skinLine, 0.12);
+  // with no fringe the hairline's shadow is a thin line in the cheek's own
+  // shade, or it reads as a band worn round the head
+  const swept = sheet !== undefined && sheet.fringe.length === 0;
+  // a touch deeper than the cheek's shade so the band under a fringe reads at phone size
+  const tone = swept ? look.skinShade : mixColor(look.skinShade, look.skinLine, 0.12);
   const hair = sheet ? frontHair(sheet, sway, look.male && !sheet.uncut, strandCeiling(look, sheet)) : undefined;
   // dropped well down and away from the light; then a narrower band straight
   // under the locks, so the lit side of each tip has its shadow too and the
   // two make one continuous band with a scalloped edge
-  for (const [dx, dy] of FRINGE_DROPS) {
+  for (const [dx, dy] of swept ? SWEPT_DROPS : FRINGE_DROPS) {
     ctx.save();
     ctx.translate(dx, dy);
     if (hair) {
@@ -3338,104 +3348,395 @@ export const drawEmotes = (ctx: Ctx2D, spec: ExprSpec, time: number) => {
 
 // ---------------------------------------------------------------- the back of the head
 
-/** The skull seen from behind, near ear round over the crown to the far ear. */
-const BACK_SKULL: P[] = [
-  [-1.1, 0.42],
-  [-1.26, -0.3],
-  [-1.16, -1.1],
-  [-0.66, -1.62],
-  [0.08, -1.74],
-  [0.76, -1.5],
-  [1.12, -0.96],
-  [1.2, -0.3],
-  [1.06, 0.42],
-];
-
-/** The nape: the hair ends in points over the neck, far side back to near. */
-const NAPE: P[] = [
-  [0.94, 0.86],
-  [0.7, 1.06],
-  [0.52, 1.34],
-  [0.38, 1.12],
-  [0.16, 1.4],
-  [-0.02, 1.14],
-  [-0.24, 1.36],
-  [-0.42, 1.1],
-  [-0.68, 1.22],
-  [-0.9, 0.9],
-];
-
-/** Where the clumps part at the crown. */
+/** Where the locks part on the crown, seen from behind. */
 const WHORL: P = [0.1, -1.3];
 
-/**
- * The shade at the nape seen from behind, cut by the locks of the top layer
- * hanging over it: its upper edge is their tips (pointing down) and the
- * notches where two of them meet (pointing up), so it reads as hair over hair
- * and not as a band across the head.
- */
-const NAPE_TIPS: P[] = [
-  [-1.3, 0.02],
-  [-1.02, 0.5],
-  [-0.8, 0.14],
-  [-0.56, 0.6],
-  [-0.32, 0.18],
-  [-0.06, 0.66],
-  [0.2, 0.16],
-  [0.46, 0.6],
-  [0.7, 0.12],
-  [0.96, 0.5],
-  [1.26, 0.02],
-];
+/** The middle of the skull seen from behind: a lock bows out away from it. */
+const SKULL_MIDDLE: P = [0.06, -0.3];
 
-const napeShade = (sway: number): P[] => {
-  const edge: P[] = [];
-  for (const [i, [x, y]] of NAPE_TIPS.entries()) {
-    edge.push([x + sway * 0.08, y]);
-    const next = NAPE_TIPS[i + 1];
-    if (next) {
-      // the belly of each lock bulges out and down between its root and its tip
-      const tipFirst = y > next[1];
-      const [tx, ty] = tipFirst ? [x, y] : next;
-      const [nx, ny] = tipFirst ? next : [x, y];
-      edge.push([nx + (tx - nx) * 0.55 + sway * 0.08 + (tx > nx ? -0.03 : 0.03), ny + (ty - ny) * 0.55 + 0.05]);
-    }
+/** A point `t` along a quadratic from a through c to b. */
+const quadAt = (a: P, c: P, b: P, t: number): P => {
+  const u = 1 - t;
+  return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+};
+
+type BackGeo = { poly: P[]; spine: P[] };
+
+/**
+ * A lock seen from behind, as a key animator draws one: from a point at the
+ * whorl it runs out over the skull, bowed away from the middle of the head,
+ * swells to `wide` a little past halfway, and tapers to a point that hooks
+ * down the way the hair hangs.
+ */
+const backLockGeo = (lock: BackLock, sway: number, root: P = WHORL): BackGeo => {
+  const tip: P = [lock.tip[0] + sway * Math.max(0, lock.tip[1] + 0.5) * 0.1, lock.tip[1]];
+  const dx = tip[0] - root[0];
+  const dy = tip[1] - root[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const mid: P = [(root[0] + tip[0]) / 2, (root[1] + tip[1]) / 2];
+  let nx = -dy / len;
+  let ny = dx / len;
+  if (nx * (mid[0] - SKULL_MIDDLE[0]) + ny * (mid[1] - SKULL_MIDDLE[1]) < 0) {
+    nx = -nx;
+    ny = -ny;
   }
-  return [...edge, [1.6, 2.2], [-1.6, 2.2]];
+  const bow = lock.bow ?? 0.12;
+  const ctrl: P = [mid[0] + nx * bow * len, mid[1] + ny * bow * len];
+  const n = 16;
+  const spine: P[] = [];
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n;
+    const p = quadAt(root, ctrl, tip, t);
+    // the last quarter hooks down, the way the hair hangs
+    const k = Math.max(0, (t - 0.75) / 0.25);
+    spine.push([p[0], p[1] + 0.06 * k * k]);
+  }
+  const wide = lock.wide;
+  // full from a little past halfway to three quarters of the way, then in to a point
+  const half = (t: number) => (t < 0.6 ? (wide / 2) * Math.sin((Math.PI / 2) * (t / 0.6)) ** 0.7 : (wide / 2) * (1 - ((t - 0.6) / 0.4) ** 2.2));
+  const l: P[] = [];
+  const r: P[] = [];
+  for (let i = 0; i <= n; i += 1) {
+    const a = spine[Math.max(0, i - 1)] ?? spine[0] ?? [0, 0];
+    const b = spine[Math.min(n, i + 1)] ?? a;
+    const sl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const ex = -(b[1] - a[1]) / sl;
+    const ey = (b[0] - a[0]) / sl;
+    const w = half(i / n);
+    const [x, y] = spine[i] ?? [0, 0];
+    l.push([x + ex * w, y + ey * w]);
+    r.push([x - ex * w, y - ey * w]);
+  }
+  return { poly: [...l, ...r.reverse()], spine };
 };
 
 /**
- * A head seen from behind, or over its shoulder in the foreground: the ears,
- * the hair in clumps from the crown to points at the nape, one shade tone at
- * the nape and on the far side, a line up from each point; long hair falls
- * over the back.
+ * The lower edge of the top layer as drawn: each side of a lock bellies out
+ * a little between its point and the wedge beside it, so the wedges of the
+ * layer beneath narrow to sharp points between full locks.
  */
-const drawBackOfHead = (ctx: Ctx2D, look: Look, sway: number, key: P) => {
-  const sheet = sheetOf(look);
-  const line = hairInk(look);
-  const long = sheet ? Math.max(...sheet.back.far.map((p) => p[1]), ...sheet.back.near.map((p) => p[1])) > 1.8 : look.back === "long";
-  // the ears stand out from the sides of a short cut
-  if (!long) {
-    for (const side of [-1, 1]) {
-      const ear = spline([[side * 1.02, -0.1], [side * 1.2, -0.02], [side * 1.24, 0.3], [side * 1.12, 0.6], [side * 0.98, 0.62]], false, 8);
-      flat(ctx, ear, mixColor(look.skin, look.skinShade, 0.4));
-      brush(ctx, ear, { w: [0.014, 0.02, 0.02, 0.014], color: look.skinLine });
+const backEdge = (edge: P[]): P[] => {
+  const out: P[] = [];
+  for (const [i, a] of edge.entries()) {
+    out.push(a);
+    const b = edge[i + 1];
+    if (!b || i === 0 || i === edge.length - 2) {
+      continue;
+    }
+    // the wedge's point is the higher end; its other side runs down to the lock's point beyond it
+    const other = a[1] < b[1] ? (edge[i - 1] ?? a) : (edge[i + 2] ?? b);
+    const mid: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    let nx = -(b[1] - a[1]) / len;
+    let ny = (b[0] - a[0]) / len;
+    if (nx * (other[0] - mid[0]) + ny * (other[1] - mid[1]) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const belly = 0.05 * len;
+    for (const t of [0.25, 0.5, 0.75]) {
+      const k = Math.sin(Math.PI * t) * belly;
+      out.push([a[0] + (b[0] - a[0]) * t + nx * k, a[1] + (b[1] - a[1]) * t + ny * k]);
     }
   }
-  if (long && sheet) {
-    drawSheetBack(ctx, look, sheet, sway);
+  return out;
+};
+
+/** A head seen from behind wears the sheet's own design, or its cut's: long hair, or short. */
+const behindOf = (sheet: Sheet | undefined, long: boolean): Behind => sheet?.behind ?? (long ? LONG_BEHIND : SHORT_BEHIND);
+
+/** Long hair hanging down the back, seen from behind. */
+export type Fall = {
+  /** how far the fall reaches on each side of the middle at each height, top to bottom, as [y, half] */
+  profile: P[];
+  /** ringlets hang at both sides of it (the villainess's drills) */
+  drills?: boolean;
+};
+
+/** What a head seen from behind carries besides its locks. */
+export type BehindParts = {
+  /** the head's own painting (a designed head's flat colours and its ink); the look's otherwise */
+  paint?: HairPaint & { line: string };
+  /** long hair down the back */
+  fall?: Fall;
+  /** hair drawn up into a knot, as seen from behind */
+  bun?: { x: number; y: number; r: number };
+  /** a stud below each ear */
+  earring?: boolean;
+  /** a second tone at the temples, above the ears (grey) */
+  streak?: string;
+};
+
+/** Where a path crosses height y, by straight steps between its points; past its ends, at its nearer end. */
+const xOnPath = (pts: P[], y: number): number => {
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1] ?? [0, 0];
+    const b = pts[i] ?? a;
+    if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) {
+      return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
+    }
   }
-  const tufts = (sheet?.crown ?? []).map((c) => clumpGeo(c, sway * 0.4, false));
-  const skull = [...spline(BACK_SKULL, false, 12), ...NAPE.map(([x, y]): P => [x + sway * 0.1, y])];
-  const shapes = [skull, ...tufts.map((c) => c.poly)];
+  const first = pts.at(0) ?? [0, 0];
+  const last = pts.at(-1) ?? first;
+  return Math.abs(first[1] - y) < Math.abs(last[1] - y) ? first[0] : last[0];
+};
+
+/** A sheet's long hair from behind: at each height as wide as its back hair is from the front, about the middle of the back. */
+const fallOf = (sheet: Sheet, drills: boolean): Fall => {
+  const { far, near, hem } = sheet.back;
+  const bottom = Math.max(...far.map((p) => p[1]), ...near.map((p) => p[1]), ...(hem ?? []).map((p) => p[1]));
+  const profile: P[] = [];
+  for (let k = 0; k <= 10; k += 1) {
+    const y = 0.3 + ((bottom - 0.3) * k) / 10;
+    profile.push([y, (xOnPath(far, y) - xOnPath(near, y)) / 2]);
+  }
+  return { profile, drills };
+};
+
+/** A plain look's long hair, which has no sheet to measure: to the shoulder blades. */
+const PLAIN_FALL: Fall = { profile: [[0.3, 1.18], [1.2, 1.3], [2.2, 1.36], [3.2, 1.32]] };
+
+/** The points of the top of a head seen from behind, over the fall: where its locks hang lowest, and the notches between, left to right. */
+const pointsOf = (nape: P[]): { points: P[]; notches: P[] } => {
+  const points: P[] = [];
+  const notches: P[] = [];
+  for (let i = 1; i < nape.length - 1; i += 1) {
+    const p = nape[i] ?? [0, 0];
+    const a = nape[i - 1] ?? p;
+    const b = nape[i + 1] ?? p;
+    if (p[1] > a[1] && p[1] > b[1]) {
+      points.push(p);
+    } else if (p[1] < a[1] && p[1] < b[1]) {
+      notches.push(p);
+    }
+  }
+  const byX = (u: P, v: P) => u[0] - v[0];
+  return { points: points.sort(byX), notches: notches.sort(byX) };
+};
+
+/** How much shorter each lock of a fall ends than the longest, as a share of the fall, left to right, for light from the right. */
+const FALL_SHORT = [0.05, 0.012, 0, 0.028, 0.065];
+/** How deep the notch between two locks' points runs into the fall, as a share of it. */
+const FALL_NOTCH = [0.17, 0.21, 0.19, 0.15];
+/** How wide the shade shows between two locks where they part at the hem, as a share of the space between their points; widest away from the light. */
+const FALL_WEDGE = [0.64, 0.56, 0.5, 0.42];
+
+/** A curve from a to b bowed sideways by `bow` of its length (positive to the right of a→b), sampled from end to end. */
+const arcTo = (a: P, b: P, bow: number, n = 8): P[] => {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const c: P = [(a[0] + b[0]) / 2 - (dy / len) * bow * len, (a[1] + b[1]) / 2 + (dx / len) * bow * len];
+  const out: P[] = [];
+  for (let i = 0; i <= n; i += 1) {
+    out.push(quadAt(a, c, b, i / n));
+  }
+  return out;
+};
+
+/** Joins runs of points end to end, dropping the point each run repeats from the last. */
+const joined = (runs: P[][]): P[] => runs.flatMap((r, i) => (i === 0 ? r : r.slice(1)));
+
+/**
+ * Long hair from behind, below the top of the head: five long locks, one
+ * hanging from each of the points above, each ending in a point at the hem
+ * (the hem in five points); the shade shows only between them, as a wedge
+ * from where two locks part at the hem up to the points above; the lowest
+ * quarter of the fall deepens toward the shade; a line up each lock from its
+ * point. A lock down each side breaks the outline in a tip that hooks down.
+ */
+const drawFall = (ctx: Ctx2D, look: Look, paint: HairPaint & { line: string }, design: Behind, fall: Fall, sway: number, key: P) => {
+  const { line } = paint;
+  const hangAt = ([x, y]: P): P => [x + sway * Math.max(0, y + 0.5) * 0.1, y];
+  const prof = fall.profile;
+  const top = prof[0]?.[0] ?? 0.3;
+  const bottom = prof.at(-1)?.[0] ?? 3;
+  const half = (y: number): number => {
+    for (let i = 1; i < prof.length; i += 1) {
+      const [y0, h0] = prof[i - 1] ?? [0, 1];
+      const [y1, h1] = prof[i] ?? [0, 1];
+      if (y <= y1) {
+        return h0 + ((h1 - h0) * clamp((y - y0) / (y1 - y0 || 1), 0, 1));
+      }
+    }
+    return prof.at(-1)?.[1] ?? 1.3;
+  };
+  // the design is drawn for light from the right; from the left it turns round
+  const away = (k: number[], i: number) => (key[0] < 0 ? (k[k.length - 1 - i] ?? 0) : (k[i] ?? 0));
+  const { points, notches } = pointsOf(design.nape);
+  const n = points.length;
+  const capY = Math.max(...points.map((p) => p[1]));
+  const L = bottom - capY;
+  const hb = half(bottom - 0.2 * L);
+  // the points of the hem, spread across the fall; the outer ones hook outward
+  const tips: P[] = points.map((_, i) => {
+    const u = n > 1 ? -1 + (2 * i) / (n - 1) : 0;
+    return [u * hb * 0.84 + u * 0.04, bottom - away(FALL_SHORT, i) * L];
+  });
+  const hemNotches: P[] = tips.slice(1).map((b, j) => {
+    const a = tips[j] ?? b;
+    return [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - Math.max(0.18, away(FALL_NOTCH, j) * L)];
+  });
+  // a lock's edge from its point up into the notch beside it, bellied out into the notch so the gap closes to a sharp V
+  const hemRuns: P[][] = [];
+  for (const [j, m] of hemNotches.entries()) {
+    const a = tips[j] ?? m;
+    const b = tips[j + 1] ?? m;
+    hemRuns.push(arcTo(a, m, -0.05), arcTo(m, b, -0.05));
+  }
+  // down each side: the outline follows the width of the fall, a lock flicks out in a hooked tip past halfway, then the side curves in to the outer point
+  const flicks: P[] = [];
+  const side = (s: -1 | 1): P[] => {
+    const tip = s < 0 ? (tips[0] ?? [-1, bottom]) : (tips.at(-1) ?? [1, bottom]);
+    const ye = tip[1] - 0.24 * L;
+    const yf = top + 0.52 * (ye - top);
+    const wave = (y: number) => 0.025 * Math.sin((y - top) * 2.4);
+    const edge = (y: number): P => [s * (half(y) + wave(y)), y];
+    const upper: P[] = [];
+    for (let k = 0; k <= 5; k += 1) {
+      upper.push(edge(top + ((yf - 0.16 - top) * k) / 5));
+    }
+    const flick: P = [s * (half(yf) + 0.17), yf + 0.12];
+    upper.push([s * (half(yf - 0.1) + 0.07), yf - 0.06], flick);
+    flicks.push(flick);
+    const notch: P = [s * (half(yf) - 0.04), yf - 0.06];
+    const lower: P[] = [notch];
+    for (let k = 1; k <= 5; k += 1) {
+      lower.push(edge(yf + ((ye - yf) * k) / 5));
+    }
+    const into = arcTo(edge(ye), tip, s * -0.08);
+    return joined([spline(upper, false, 6), arcTo(flick, notch, s * 0.12, 5), spline(lower, false, 6), into]);
+  };
+  const left = side(-1);
+  const right = side(1).reverse();
+  const tipsOut = flicks.slice();
+  const outline = joined([left, ...hemRuns, right]).map(hangAt);
+  // the drills hang at both sides, behind the fall
+  if (fall.drills) {
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.scale(s, 1);
+      drawDrill(ctx, look, half(1.6) + 0.2, 0.9, 1, sway * s);
+      ctx.restore();
+    }
+  }
+  // the outline outside, then the fall over its inner half; the lowest quarter deepening toward the shade
+  ctx.save();
+  ctx.strokeStyle = line;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 0.032;
+  pathOf(ctx, outline);
+  ctx.stroke();
+  ctx.restore();
+  const deep = clamp((bottom - 0.25 * L - top) / (bottom - top), 0, 1);
+  flat(ctx, outline, vGrad(ctx, top, bottom, [[0, paint.lit], [deep, paint.lit], [1, mixColor(paint.lit, paint.shade, 0.6)]]));
+  ctx.save();
+  pathOf(ctx, outline);
+  ctx.clip();
+  // the shade between two locks: a wedge from where they part at the hem up to the points above
+  for (const [j, m] of hemNotches.entries()) {
+    const apexAt = notches[j] ?? [(points[j]?.[0] ?? 0) / 2 + (points[j + 1]?.[0] ?? 0) / 2, capY - 0.3];
+    const apex: P = [apexAt[0], apexAt[1] + 0.06];
+    const gap = Math.abs((tips[j + 1]?.[0] ?? 0) - (tips[j]?.[0] ?? 0));
+    const w = away(FALL_WEDGE, j) * gap;
+    const ax = m[0] - apex[0];
+    const ay = m[1] - apex[1];
+    const al = Math.hypot(ax, ay) || 1;
+    const out = Math.sign(m[0] - 0.02) * 0.03 * al;
+    const ctrl: P = [(apex[0] + m[0]) / 2 + out, (apex[1] + m[1]) / 2];
+    const l: P[] = [];
+    const r: P[] = [];
+    for (let i = 0; i <= 14; i += 1) {
+      const t = (i / 14) * 1.25;
+      const p = quadAt(apex, ctrl, m, t);
+      const hw = (w / 2) * Math.min(1, t) ** 1.3;
+      l.push([p[0] - (ay / al) * hw, p[1] + (ax / al) * hw]);
+      r.push([p[0] + (ay / al) * hw, p[1] - (ax / al) * hw]);
+    }
+    flat(ctx, [...l, ...r.reverse()].map(hangAt), paint.shade);
+  }
+  // a line up each lock from near its point, fading toward the top
+  const lockLine = (root: P, tip: P, bow: number) => {
+    // from 0.92 of the way to the tip back to halfway up the lock
+    const spine = arcTo(root, tip, bow, 50);
+    brush(ctx, spine.slice(25, 47).reverse().map(hangAt), { w: [0, 0.016, 0.02, 0.008], color: line });
+  };
+  for (const [i, p] of points.entries()) {
+    const tip = tips[i] ?? p;
+    lockLine(p, tip, Math.sign(p[0] - 0.05) * (p[0] < 0 ? 0.04 : -0.04));
+  }
+  // ...and up each side lock from its hooked tip, inside the edge
+  for (const tip of tipsOut) {
+    const s = Math.sign(tip[0]);
+    const root: P = [s * (half(top + 0.4) - 0.2), top + 0.4];
+    lockLine(root, [tip[0] - s * 0.1, tip[1] - 0.04], s * 0.03);
+  }
+  ctx.restore();
+};
+
+/**
+ * A head seen from behind, or over its shoulder in the foreground: the same
+ * hair as from the front, turned round. Locks from the whorl on the crown,
+ * their tips breaking the outline down the sides; down the back, the points
+ * of the top layer hang into the layer beneath, which is in the one shade
+ * tone, ends in points at the nape and shows between them as wedges reaching
+ * up toward the whorl; a line up each lock from its point; the ring of light
+ * across the crown; the ears where the cut shows them, and the cowlick or
+ * spikes the front has. Long hair falls below it in locks of its own; hair
+ * drawn up gathers into its knot.
+ */
+export const drawBehind = (ctx: Ctx2D, look: Look, design: Behind, sway: number, key: P, parts: BehindParts = {}) => {
+  const paint = parts.paint ?? { ...paintOf(look), line: hairInk(look) };
+  const { line } = paint;
+  const long = Boolean(parts.fall);
+  const whorl = design.whorl ?? WHORL;
+  // the ears, behind the hair: the locks over them hang across their rims
+  if (design.ears && !long) {
+    for (const side of [-1, 1]) {
+      const ear = spline([[side * 0.94, -0.12], [side * 1.16, -0.06], [side * 1.24, 0.26], [side * 1.12, 0.58], [side * 0.94, 0.64]], false, 8);
+      flat(ctx, ear, mixColor(look.skin, look.skinShade, 0.4));
+      // the fold of the ear's rim, in its shade
+      flat(ctx, spline([[side * 1.0, 0.0], [side * 1.14, 0.06], [side * 1.18, 0.28], [side * 1.08, 0.5], [side * 1.04, 0.28]], false, 8), look.skinShade);
+      brush(ctx, ear, { w: [0.014, 0.02, 0.02, 0.014], color: look.skinLine });
+      if (parts.earring) {
+        ctx.fillStyle = "#f6f1ea";
+        ctx.strokeStyle = "#8c84a4";
+        ctx.lineWidth = 0.014;
+        ctx.beginPath();
+        ctx.arc(side * 1.04, 0.74, 0.075, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  }
+  if (parts.fall) {
+    drawFall(ctx, look, paint, design, parts.fall, sway, key);
+  }
+  const hangAt = ([x, y]: P): P => [x + sway * Math.max(0, y + 0.5) * 0.1, y];
+  const sides = design.sides.map((lock) => backLockGeo(lock, sway, whorl));
+  const crown = (design.crown ?? []).map((c) => clumpGeo(c, sway * 0.4, false));
+  const skull = [...spline(design.skull, false, 12), ...design.nape.map(hangAt)];
+  const shapes = [skull, ...sides.map((g) => g.poly), ...crown.map((c) => c.poly)];
   const ys = shapes.flat().map((p) => p[1]);
-  const tone = hairTone(ctx, look, Math.min(...ys), Math.max(...ys));
+  // lit from above as from the front, but no deeper toward the tips: the layer beneath is the shade, and it reads against them
+  const tone = vGrad(ctx, Math.min(...ys), Math.max(...ys), [
+    [0, mixColor(paint.lit, look.hairLight, 0.15)],
+    [0.4, paint.lit],
+    [1, paint.lit],
+  ]);
+  // the outline round the whole mass: every shape stroked, then every one filled over the strokes inside it
+  // over a long fall the cap has no lower outline: its locks run on into the fall beneath
   ctx.save();
   ctx.strokeStyle = line;
   ctx.lineJoin = "round";
   ctx.lineWidth = 0.032;
   for (const shape of shapes) {
-    pathOf(ctx, shape);
+    if (long && shape === skull) {
+      ctx.beginPath();
+      trace(ctx, spline(design.skull, false, 12));
+    } else {
+      pathOf(ctx, shape);
+    }
     ctx.stroke();
   }
   ctx.restore();
@@ -3445,33 +3746,107 @@ const drawBackOfHead = (ctx: Ctx2D, look: Look, sway: number, key: P) => {
   ctx.save();
   union(ctx, shapes);
   ctx.clip();
-  // the hair under the top layer shows at the nape, under the tips of the locks hanging over it
-  const { shade } = paintOf(look);
-  flat(ctx, napeShade(sway), shade);
-  // the far side, turned from the light
-  const far = key[0] >= 0 ? -1 : 1;
-  flat(ctx, [[far * 0.5, -1.9], [far * 0.34, -1.3], [far * 0.52, -1.12], [far * 0.34, -0.6], [far * 0.5, -0.4], [far * 0.36, 0.2], [far * 0.5, 0.5], [far * 0.4, 1.6], [far * 1.6, 1.6], [far * 1.6, -1.9]], shade);
+  // the layer beneath, below the top layer's lower edge; light from the left turns the design round
+  const turned = key[0] < 0 ? (p: P): P => [-p[0], p[1]] : (p: P): P => p;
+  const edge = design.edge.map(turned).map(hangAt);
+  const lower = backEdge(key[0] < 0 ? edge.slice().reverse() : edge);
+  flat(ctx, [...lower, [3, 3], [-3, 3]], paint.shade);
+  if (parts.streak) {
+    // the grey at the temples shows above each ear
+    for (const s of [-1, 1]) {
+      for (const [k, y] of [0.0, 0.17, 0.32].entries()) {
+        brush(ctx, smooth([[s * 0.78, -0.86 + y], [s * 0.96, -0.66 + y], [s * (1.02 - k * 0.02), -0.4 + y]], 8), { w: [0, 0.05, 0.06, 0.03, 0], color: parts.streak });
+      }
+    }
+  }
   if (!look.extras.some((x) => HATS.has(x))) {
-    drawHalo(ctx, look, -0.1);
+    // under a knot the light catches the skull below it
+    drawHalo(ctx, look, parts.bun ? 0.12 : -0.1, paint);
   }
-  // where two locks meet, a line up toward the crown, fading before it
-  for (const [x, y] of NAPE_TIPS.filter((_, i) => i % 2 === 0 && i > 0 && i < NAPE_TIPS.length - 1)) {
-    const tip: P = [x + sway * 0.08, y];
-    const up: P = [tip[0] + (WHORL[0] - tip[0]) * 0.6, tip[1] + (WHORL[1] - tip[1]) * 0.6];
-    brush(ctx, spline([tip, [(tip[0] + up[0]) / 2 + 0.05 * Math.sign(tip[0] - WHORL[0]), (tip[1] + up[1]) / 2], up], false, 8), { w: [0.018, 0.016, 0.01, 0], color: line });
+  // a line up each lock from near its point, fading on the way to the crown
+  for (const g of sides) {
+    const m = g.spine.length - 1;
+    brush(ctx, g.spine.slice(Math.round(m * 0.5), Math.round(m * 0.92) + 1).reverse(), { w: [0, 0.016, 0.02, 0.008], color: line });
   }
-  // and a short line up from each point at the nape, inside the shade
-  for (const [x, y] of NAPE.filter((_, i) => i % 2 === 0)) {
-    brush(ctx, [[x + sway * 0.1, y], [x + sway * 0.1 + (WHORL[0] - x) * 0.12, y - 0.32]], { w: [0.006, 0.014, 0], color: line });
+  for (const [i, p] of edge.entries()) {
+    const a = edge[i - 1];
+    const b = edge[i + 1];
+    if (a && b && p[1] > a[1] && p[1] > b[1] && Math.abs(p[0]) < 0.95) {
+      const from: P = [p[0] + (whorl[0] - p[0]) * 0.06, p[1] + (whorl[1] - p[1]) * 0.06];
+      const to: P = [p[0] + (whorl[0] - p[0]) * 0.55, p[1] + (whorl[1] - p[1]) * 0.55];
+      const bend: P = [(from[0] + to[0]) / 2 + Math.sign(p[0] - whorl[0]) * 0.04, (from[1] + to[1]) / 2];
+      brush(ctx, spline([from, bend, to], false, 8), { w: [0, 0.016, 0.02, 0.008], color: line });
+    }
   }
-  for (const [x, y] of [[-1.2, -0.3], [-1.0, -1.1], [1.14, -0.5], [0.9, -1.2]] as const) {
-    brush(ctx, [[x, y], [x + (WHORL[0] - x) * 0.5, y + (WHORL[1] - y) * 0.5]], { w: [0.006, 0.016, 0], color: line });
+  // and in the layer beneath, a short one up from each notch between its points at the nape
+  const nape = design.nape.map(hangAt);
+  for (const [i, p] of nape.entries()) {
+    const a = nape[i - 1];
+    const b = nape[i + 1];
+    if (a && b && p[1] < a[1] && p[1] < b[1]) {
+      brush(ctx, [p, [p[0] + (whorl[0] - p[0]) * 0.1, p[1] - 0.26]], { w: [0.008, 0.016, 0], color: line });
+    }
   }
   ctx.restore();
+  if (long) {
+    // the cap's points lie on the fall's own shade: a hairline of it along them hides the seam the clip leaves
+    ctx.save();
+    ctx.strokeStyle = paint.shade;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    trace(ctx, nape.slice(1, -1));
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (parts.bun) {
+    drawBunBehind(ctx, look, paint, parts.bun, key);
+  }
 };
 
-/** True where the head drawn here shows the back of the head itself, so nothing need be stamped over it. */
-export const drawsBackOfHead = (look: Look) => !look.design && styleNow() !== "manga";
+/** Hair drawn up into a knot, seen from behind: a round knot with its twist, the side turned from the light in shade, a catch of light on top. */
+const drawBunBehind = (ctx: Ctx2D, look: Look, paint: HairPaint & { line: string }, bun: { x: number; y: number; r: number }, key: P) => {
+  const { x, y, r } = bun;
+  const s = key[0] < 0 ? -1 : 1;
+  const knot = spline([[x - r, y + r * 0.1], [x - r * 0.8, y - r * 0.62], [x, y - r * 0.96], [x + r * 0.78, y - r * 0.66], [x + r, y + r * 0.04], [x + r * 0.7, y + r * 0.74], [x, y + r * 0.9], [x - r * 0.72, y + r * 0.7]], true, 8);
+  ctx.save();
+  ctx.strokeStyle = paint.line;
+  ctx.lineWidth = 0.032;
+  pathOf(ctx, knot);
+  ctx.stroke();
+  ctx.restore();
+  flat(ctx, knot, paint.lit);
+  ctx.save();
+  pathOf(ctx, knot);
+  ctx.clip();
+  // the side and underside away from the light, cut along the twist
+  flat(ctx, spline([[x - s * r * 1.2, y - r * 0.3], [x - s * r * 0.4, y + r * 0.06], [x + s * r * 0.3, y + r * 0.34], [x + s * r * 1.2, y + r * 0.42], [x + s * r * 1.2, y + r * 1.3], [x - s * r * 1.2, y + r * 1.3]], true, 8), paint.shade);
+  flat(ctx, spline([[x + s * r * 0.1, y - r * 0.7], [x + s * r * 0.46, y - r * 0.7], [x + s * r * 0.62, y - r * 0.46], [x + s * r * 0.3, y - r * 0.5]], true, 6), paint.ring);
+  ctx.restore();
+  // the twist: two lines winding into the middle of the knot
+  for (const k of [0.3, 0.68]) {
+    brush(ctx, smooth([[x - r * 0.92, y + r * (k - 0.5)], [x - r * 0.3, y - r * (0.82 - k)], [x + r * 0.5, y - r * (0.5 - k * 0.7)], [x + r * 0.8, y + r * (k * 0.6)]], 8), { w: [0, 0.016, 0.02, 0.008], color: paint.line });
+  }
+};
+
+/** A head seen from behind drawn from its sheet, or from its cut's design when it has none. */
+const drawBackOfHead = (ctx: Ctx2D, look: Look, sway: number, key: P) => {
+  const sheet = sheetOf(look);
+  const long = sheet ? Math.max(...sheet.back.far.map((p) => p[1]), ...sheet.back.near.map((p) => p[1])) > 1.8 : look.back === "long";
+  const design = behindOf(sheet, long);
+  const drills = look.sides === "drills";
+  let fall: Fall | undefined;
+  if (long) {
+    fall = sheet ? fallOf(sheet, drills) : { ...PLAIN_FALL, drills };
+  }
+  drawBehind(ctx, look, design, sway, key, {
+    ...(fall ? { fall } : {}),
+    ...(!(sheet || long) && look.back === "bun" ? { bun: { x: 0.04, y: -1.42, r: 0.5 } } : {}),
+  });
+};
+
+/** True where the head drawn here shows the back of the head itself, so nothing need be stamped over it: every head on video. */
+export const drawsBackOfHead = (_look: Look) => styleNow() !== "manga";
 
 // ---------------------------------------------------------------- entry
 
@@ -3498,13 +3873,16 @@ const drawRing = (ctx: Ctx2D, sway: number) => {
   ctx.restore();
 };
 
-export const drawHeadBack = (ctx: Ctx2D, look: Look, sway: number, neck = true) => {
+/** `behind`: the head is seen from behind, and its front drawing (drawBackOfHead) draws all of its hair. */
+export const drawHeadBack = (ctx: Ctx2D, look: Look, sway: number, neck = true, behind = false) => {
   ctx.save();
   toFace(ctx);
   if (styleNow() !== "manga" && (sheetOf(look)?.halo || look.extras.includes("halo"))) {
     drawRing(ctx, sway);
   }
-  drawBackHair(ctx, look, sway);
+  if (!(behind && styleNow() !== "manga")) {
+    drawBackHair(ctx, look, sway);
+  }
   if (neck) {
     drawNeck(ctx, look);
   }

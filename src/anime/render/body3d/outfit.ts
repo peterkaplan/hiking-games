@@ -2,6 +2,7 @@ import type { Build } from "../../engine/rig";
 import { inkOf, lum, mixColor, shadeOf } from "../cel";
 import type { Look } from "../looks";
 import { lerp, norm, smoothstep, type V3 } from "./math";
+import { MATERIALS } from "./material";
 import { CARD, ellipsoid, MARK, markPaint, type Mesh, newMesh, type Paint, sheet, tubeAlong } from "./mesh";
 import { bodySections, eased, heights, onSection, phiAt, type Section, sectionAt, spread } from "./shape";
 
@@ -95,6 +96,11 @@ export const ID = {
   bodice: 73,
   trim: 74,
   breastplate2: 75,
+  // bare skin on the torso (a gown's shoulders, a V neck): lit and shaded as skin
+  skin: 76,
+  // a mantle of fur over the shoulders (the King's ermine): a shell, not a roll, so the cel pass's collar rule
+  // (gl.ts ERMINE, for ID.ermine) leaves it to the fur material
+  mantle: 77,
 } as const;
 
 /**
@@ -112,6 +118,8 @@ export const GROUPS: Record<number, number> = {
   [MARK]: 255,
   [CARD]: 255,
 };
+
+MATERIALS.set(ID.skin, "skin");
 
 export const clothPaint = (fill: string, id: number): Paint => ({ fill, shade: shadeOf(fill), ink: inkOf(fill), id });
 export const skinPaint = (look: Look, id: number): Paint => ({ fill: look.skin, shade: look.skinShade, ink: look.skinLine, id });
@@ -160,6 +168,14 @@ export type Garments = {
     pauldron?: Pauldron;
     /** a gauntlet's cuff or a bracer over the forearm: a hard shell flaring toward the elbow */
     bracer?: Bracer;
+    /** a long glove from `from` (0 at the shoulder, 1 at the wrist) to the hand, over a bare arm */
+    glove?: { from: number; pair: Pair };
+    /** a bell sleeve: its mouth this many times the arm's radius, hanging lower on its under side */
+    bell?: number;
+    /** bare skin, no sleeve: no folds gather at the elbow, no cuff bunches at the wrist */
+    bare?: boolean;
+    /** a short sleeve over the bare arm, from the armhole to `to` (0 at the shoulder, 1 at the wrist) */
+    short?: { to: number; pair: Pair };
   };
   leg: {
     skin: Pair;
@@ -249,6 +265,8 @@ export type SkirtCut = {
   soft: boolean;
   /** how much further out than a skirt it stands round the hips: a coat's skirt clears the jacket under it */
   ease?: number;
+  /** a train: how far the back of the skirt runs on along the floor behind (rig units) */
+  train?: number;
 };
 
 /** The skirt's section at a height: round the hips from the waist, then flaring straight to the hem. */
@@ -273,12 +291,25 @@ export const skirtSection = (st: Section[], b: Build, cut: SkirtCut) => {
   };
 };
 
-export const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint): Skirt => {
+/** A band of another colour round a skirt (a hem trim), lying on its folds: from `y0` down to `y1`. */
+export type SkirtBand = { y0: number; y1: number; paint: Paint };
+
+export const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint, bands: SkirtBand[] = []): Skirt => {
   const m = newMesh();
   const under: Paint = { ...paint, fill: paint.shade, shade: shadeOf(paint.shade), id: ID.skirtFold };
   const sec = skirtSection(st, b, cut);
   const ys = heights(cut.top, cut.hem, 0.16);
   const amp = (y: number) => cut.depth * smoothstep(b.hipY - 0.2, cut.hem, y) ** 0.7;
+  // a train: the back of the skirt comes down to the floor over its last few units and runs on back along it
+  const trained = (q: V3, y: number, phi: number): V3 => {
+    const train = cut.train ?? 0;
+    if (train <= 0) {
+      return q;
+    }
+    const t = smoothstep(cut.hem - 3.2, cut.hem, y);
+    const back = Math.max(0, -Math.cos(phi)) ** 1.5;
+    return [q[0], q[1] - (b.floorY - 0.04 - cut.hem) * back * t, q[2] - train * back * t * t];
+  };
   if (cut.soft) {
     // soft folds: the cloth swells and falls back round the hem, no creases
     const n = 72;
@@ -286,9 +317,18 @@ export const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint)
       const s = sec(y);
       return spread(-Math.PI, Math.PI, n)
         .slice(0, n)
-        .map((phi) => outward(onSection(s, phi), s.cz, amp(y) * (0.5 + 0.5 * Math.cos(phi * cut.pleats + 0.6))));
+        .map((phi) => trained(outward(onSection(s, phi), s.cz, amp(y) * (0.5 + 0.5 * Math.cos(phi * cut.pleats + 0.6))), y, phi));
     });
     sheet(m, rows, paint, true);
+    for (const band of bands) {
+      const bandRows = heights(band.y0, band.y1, 0.06).map((y) => {
+        const s = sec(y);
+        return spread(-Math.PI, Math.PI, n)
+          .slice(0, n)
+          .map((phi) => trained(outward(onSection(s, phi), s.cz, amp(y) * (0.5 + 0.5 * Math.cos(phi * cut.pleats + 0.6)) + 0.014), y, phi));
+      });
+      sheet(m, bandRows, band.paint, true);
+    }
   } else {
     // knife pleats: a broad face swinging out, then a narrow fold back under the next
     const step = (Math.PI * 2) / cut.pleats;
@@ -351,22 +391,28 @@ export const school = (look: Look, b: Build, st: Section[], suit = false): Garme
   const yTop = sy - 0.44;
   const yButton = wy - 0.7;
   const yNotch = sy + 0.6;
-  const yHem = hy + (male ? 0.55 : 0.5);
+  // the hem at a share of the leg, so a short man's jacket is not a long man's
+  const yHem = hy + (b.floorY - hy) * (male ? 0.064 : 0.06);
   // the skirt first: the blazer's hem has to hang clear of it
   const cut: SkirtCut = suit
     ? { top: wy - 0.05, hem: hy + 3.3, hemRx: 1.28, hemZf: 0.98, hemZb: 1.1, pleats: 5, depth: 0.05, soft: true }
     : { top: wy - 0.1, hem: hy + 3.1, hemRx: 1.66, hemZf: 1.2, hemZb: 1.3, pleats: 16, depth: 0.12, soft: false };
   const skirt = male ? null : buildSkirt(st, b, cut, clothPaint(grey, ID.skirt));
   const below = male ? (y: number) => eased(body(y), 0.12) : skirtSection(st, b, cut);
+  // a man's suit is tailored: the shoulder padded square past the deltoid, the waist taken in under the chest
+  const tailored = suit && male;
+  const pad = (y: number) => (tailored ? Math.exp(-(((y - (sy + 0.1)) / 0.4) ** 2)) : 0);
   const blazerAt = (y: number): Section => {
-    const own = eased(body(y), 0.1 + 0.02 * smoothstep(sy, chestY, y));
+    const nip = tailored ? -0.06 * Math.exp(-(((y - wy) / 0.8) ** 2)) : 0;
+    const own0 = eased(body(y), 0.1 + 0.02 * smoothstep(sy, chestY, y) + 0.08 * pad(y) + nip);
+    const own = tailored ? { ...own0, p: lerp(own0.p, 3.4, pad(y)) } : own0;
     if (y <= chestY) {
       return own;
     }
     // below the chest the cloth hangs: a boy's blazer straight down, a girl's taken in at the waist
     const chest = eased(body(chestY), 0.12);
-    // a boy's blazer hangs nearly straight from the chest; a girl's is taken in to her waist
-    const fit = male ? 0.3 : 0.94;
+    // a boy's blazer hangs nearly straight from the chest; a girl's is taken in to her waist, a man's suit to his
+    const fit = tailored ? 0.85 : male ? 0.3 : 0.94;
     const out: Section = {
       ...own,
       rx: Math.max(own.rx, chest.rx * (1 - fit) + own.rx * fit),
@@ -1157,6 +1203,19 @@ const cardigan = (look: Look, b: Build, st: Section[]): Garments => {
   };
 };
 
+/**
+ * A robe's skirt: to the floor, as wide at the hem as the hips it hangs from let it be (hipW 1.65, the King's 1.45),
+ * a goddess's wider still, with a train behind and deeper folds.
+ */
+export const robeCut = (look: Look, b: Build): SkirtCut => {
+  const base: SkirtCut = { top: b.waistY - 0.1, hem: b.floorY - 0.25, hemRx: b.hipW * 1.65, hemZf: 1.8, hemZb: 2.0, pleats: 9, depth: 0.2, soft: true };
+  if (look.extras.includes("glow")) {
+    return { ...base, hemRx: 3.1, hemZf: 2.2, hemZb: 3.0, pleats: 12, depth: 0.3, train: 2.6 };
+  }
+  // the King's robe falls nearly straight from his girth: the trapezoid is his shoulders and belly, not a flared hem
+  return look.extras.includes("kit:king") ? { ...base, hemRx: b.hipW * 1.45 } : base;
+};
+
 /** A goddess's robe: white to the floor in soft folds, a sash at the waist, wide sleeves. */
 export const robe = (look: Look, b: Build, st: Section[]): Garments => {
   const male = look.male;
@@ -1164,7 +1223,7 @@ export const robe = (look: Look, b: Build, st: Section[]): Garments => {
   const sy = b.shoulderY;
   const wy = b.waistY;
   const hy = b.hipY;
-  const cut: SkirtCut = { top: wy - 0.1, hem: b.floorY - 0.25, hemRx: 2.3, hemZf: 1.8, hemZb: 2.0, pleats: 9, depth: 0.2, soft: true };
+  const cut = robeCut(look, b);
   const skirt = buildSkirt(st, b, cut, clothPaint(look.cloth, ID.skirt));
   const below = skirtSection(st, b, cut);
   const at = hangingFrom(st, b, 0.08, 0.7, below);
@@ -1189,6 +1248,8 @@ export const robe = (look: Look, b: Build, st: Section[]): Garments => {
       cuff: [clothPaint(look.trim, ID.cuffL), clothPaint(look.trim, ID.cuffR)],
       shirtCuff: null,
       crease: creaseOf(look.cloth),
+      // a goddess's sleeves open into bells that hang from the elbow
+      ...(look.extras.includes("glow") ? { bell: 2.3, ease: 1.2, cuff: null } : {}),
     },
     leg: {
       skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
@@ -1233,8 +1294,417 @@ const coatOver = (g: Garments, look: Look, b: Build, st: Section[]): Garments =>
   };
 };
 
+// ---------------------------------------------------------------- court and working dress
+
+/** Bare skin over the shoulders and chest, from `y0` down to `y1`: above a gown's bodice, in a V neck. */
+const skinOver = (m: Mesh, look: Look, st: Section[], y0: number, y1: number) => {
+  const paint: Paint = { fill: look.skin, shade: look.skinShade, ink: look.skinLine, id: ID.skin };
+  sheet(m, around((y) => eased(sectionAt(st, y), 0.004), y0, y1, 0.08, 44), paint, true);
+};
+
+/**
+ * A stand collar round the neck from `y0` (its top) to `y1`, open at the throat by `gap` radians either side,
+ * standing a little off the neck toward its top; its top edge bound in `edge`.
+ */
+const standCollar = (m: Mesh, st: Section[], y0: number, y1: number, ease: number, gap: number, paint: Paint, edge: Paint | null) => {
+  const at = (y: number) => eased(sectionAt(st, y), ease + 0.05 * smoothstep(y1, y0, y));
+  const rows = heights(y0, y1, 0.05).map((y) => spread(gap, Math.PI * 2 - gap, 36).map((phi) => onSection(at(y), phi)));
+  sheet(m, rows, paint, false);
+  if (edge) {
+    const top = heights(y0, y0 + 0.08, 0.04).map((y) => spread(gap, Math.PI * 2 - gap, 36).map((phi) => onSection(eased(at(y), 0.012), phi)));
+    sheet(m, top, edge, false);
+  }
+};
+
+/** A band round a surface between two heights, a hair proud of it: a belt, a sash, the trim at a hem. */
+const bandRound = (m: Mesh, at: (y: number) => Section, y0: number, y1: number, off: number, paint: Paint) => {
+  sheet(m, around((y) => eased(at(y), off), y0, y1, 0.05, 48), paint, true);
+};
+
+/** A buckle on a belt at the front: a small square plate standing off it. */
+const buckle = (m: Mesh, at: (y: number) => Section, y: number, h: number, paint: Paint) => {
+  badge(m, at, 0.05, y - h / 2, y + h / 2, () => [-h * 0.6, h * 0.6], paint);
+};
+
+/** Where the rows of a garment with a shaped top start: `top(phi)` at each angle round, down to `y1`. */
+const shapedRows = (at: (y: number) => Section, top: (phi: number) => number, y1: number, rows: number, n = 64) =>
+  spread(0, 1, rows).map((t) =>
+    spread(-Math.PI, Math.PI, n)
+      .slice(0, n)
+      .map((phi) => onSection(at(lerp(top(phi), y1, t)), phi))
+  );
+
+/**
+ * A short cape over the shoulders down to `to`: close round the neck, standing out over the tops of the arms and
+ * falling straight from there, its hem bound in `edge`.
+ */
+const shoulderCape = (m: Mesh, st: Section[], b: Build, to: number, paint: Paint, edge: Paint) => {
+  const sy = b.shoulderY;
+  const sh = sectionAt(st, sy + 0.15);
+  const at = (y: number): Section => {
+    const s = sectionAt(st, y);
+    const k = smoothstep(sy - 0.45, sy + 0.15, y);
+    const rx = y < sy + 0.15 ? s.rx + 0.1 + 0.4 * k : sh.rx + 0.5 + 0.12 * (y - sy - 0.15);
+    return { ...s, rx, zf: Math.max(s.zf, sh.zf) + 0.1 + 0.06 * k, zb: Math.max(s.zb, sh.zb) + 0.1 + 0.08 * k, p: lerp(s.p, 2.2, k) };
+  };
+  // its hem comes lower at the front and the back than over the arms, so it drapes and is not a shelf
+  const hem = (phi: number) => to + 0.32 * Math.cos(phi) ** 2;
+  const rows = (from: (phi: number) => number, off: number) =>
+    spread(0, 1, 12).map((t) =>
+      spread(-Math.PI, Math.PI, 72)
+        .slice(0, 72)
+        .map((phi) => onSection(eased(at(lerp(from(phi), hem(phi), t)), off), phi))
+    );
+  sheet(m, rows(() => sy - 0.42, 0), paint, true);
+  sheet(m, rows((phi) => hem(phi) - 0.11, 0.012), edge, true);
+};
+
+/**
+ * A ball gown: a fitted strapless bodice with a sweetheart top edged in gold, a gold belt, a skirt to the floor wide
+ * at the hem and long behind, banded in gold above the hem; bare shoulders and upper arms, opera gloves from above
+ * the elbow in the gown's shade. The same in every pose: nothing of it is drawn.
+ */
+export const gown = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  // a ball gown: the skirt stands out from the hips over its petticoats and falls wide to the floor in soft rolls
+  const cut: SkirtCut = { top: wy - 0.05, hem: b.floorY - 0.05, hemRx: b.hipW * 2.7, hemZf: 2.6, hemZb: 3.1, pleats: 12, depth: 0.32, soft: true, ease: 0.22 };
+  const trim = clothPaint(look.trim, ID.trim);
+  const skirt = buildSkirt(st, b, cut, clothPaint(look.cloth, ID.skirt), [{ y0: cut.hem - 0.5, y1: cut.hem - 0.35, paint: trim }]);
+  const below = skirtSection(st, b, cut);
+  const at = hangingFrom(st, b, 0.035, 0.9);
+  // the sweetheart: two rounded lobes over the bust peaking at x 0.5, a V between them, falling under the arms
+  const s0 = at(sy + 0.7);
+  const peak = phiAt(s0, 0.5);
+  const top = (phi: number) => {
+    const a = Math.abs(phi);
+    if (a <= peak) {
+      return sy + 0.85 - 0.3 * Math.sin((Math.PI / 2) * (a / peak));
+    }
+    if (a <= Math.PI / 2) {
+      return sy + 0.55 + 0.25 * smoothstep(peak, Math.PI / 2, a);
+    }
+    return sy + 0.8 + 0.1 * smoothstep(Math.PI / 2, Math.PI, a);
+  };
+  skinOver(m, look, st, sy - 0.5, sy + 1.0);
+  sheet(m, shapedRows(at, top, wy + 0.05, 10), clothPaint(look.cloth, ID.bodice), true);
+  // gold piping along the top edge and down the centre
+  sheet(
+    m,
+    spread(0, 1, 2).map((t) =>
+      spread(-Math.PI, Math.PI, 64)
+        .slice(0, 64)
+        .map((phi) => onSection(eased(at(top(phi) + t * 0.09), 0.012), phi))
+    ),
+    trim,
+    true
+  );
+  strip(m, (y) => eased(at(y), 0.01), top(0) + 0.05, wy - 0.1, () => -0.025, () => 0.025, trim, [1], 0, 0.1);
+  // the belt over the join of bodice and skirt
+  bandRound(m, (y) => (y < cut.top ? eased(at(y), 0.03) : below(y)), wy - 0.12, wy + 0.1, 0.025, trim);
+  const skin = (id: number): Paint => ({ fill: look.skin, shade: look.skinShade, ink: look.skinLine, id });
+  const glove = clothPaint(look.clothShade, ID.cuffL);
+  return {
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [skin(ID.sleeveL), skin(ID.sleeveR)],
+      ease: 1,
+      cuff: null,
+      shirtCuff: null,
+      crease: look.skinShade,
+      bare: true,
+      glove: { from: 0.45, pair: [glove, { ...glove, id: ID.cuffR }] },
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: null,
+      sockTop: 0,
+      trousers: null,
+      shoe: [clothPaint(look.clothShade, ID.shoeL), clothPaint(look.clothShade, ID.shoeR)],
+      hem: { y: cut.hem, shadow: look.skinShade },
+    },
+  };
+};
+
+/**
+ * A frock coat buttoned to a stand collar: four frog closures across the chest in the trim, a belt, skirts to the
+ * knee, cuffs in the trim, dark breeches and riding boots; dark gloves (drawn hands). A pale coat (`vestment`, the
+ * priest's) is a robe to the floor instead: a capelet over the shoulders, a stole down the front, bell sleeves.
+ */
+export const coat = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const vestment = lum(look.cloth) > 0.6;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const hy = b.hipY;
+  const trim = clothPaint(look.trim, ID.trim);
+  const cut: SkirtCut = vestment
+    ? { top: wy - 0.05, hem: b.floorY - 0.2, hemRx: b.hipW * 1.6, hemZf: 1.7, hemZb: 1.9, pleats: 9, depth: 0.18, soft: true }
+    : { top: wy, hem: hy + 4.6, hemRx: b.hipW * 1.45, hemZf: 1.3, hemZb: 1.5, pleats: 6, depth: 0.12, soft: true, ease: 0.06 };
+  const skirt = buildSkirt(st, b, cut, clothPaint(look.cloth, ID.skirt), vestment ? [{ y0: cut.hem - 0.4, y1: cut.hem - 0.22, paint: trim }] : []);
+  const below = skirtSection(st, b, cut);
+  const at = hangingFrom(st, b, 0.1, 0.45, (y) => eased(below(y), 0.02));
+  halves(m, at, sy - 0.45, wy + 0.15, () => 0.001, clothPaint(look.cloth, ID.top));
+  standCollar(m, st, sy - 0.82, sy - 0.36, 0.13, 0.22, clothPaint(look.cloth, ID.collar), trim);
+  const breeches = mixColor(look.cloth, "#000010", 0.25);
+  if (vestment) {
+    // the stole: two gold bands from the neck to the belt, a lozenge on each; a short cape over the shoulders
+    for (const side of [-1, 1]) {
+      strip(m, (y) => eased(at(y), 0.025), sy - 0.3, wy + 0.1, () => side * 0.32 - 0.15, () => side * 0.32 + 0.15, trim, [1], 0, 0.1);
+      for (let i = 0; i < 2; i += 1) {
+        const y = sy + 1.5 + i * 1.1;
+        badge(m, at, 0.045, y - 0.16, y + 0.16, (yy) => {
+          const w = 0.09 * (1 - Math.abs(yy - y) / 0.16);
+          return [side * 0.32 - w, side * 0.32 + w];
+        }, clothPaint("#fff6d8", ID.crest));
+      }
+    }
+    shoulderCape(m, st, b, sy + 1.0, clothPaint(look.cloth, ID.cape), trim);
+    stud(m, (y) => sectionAt(st, y), 0.3, 0, sy - 0.25, 0.14, clothPaint(look.accent, ID.clasp));
+  } else {
+    // the closure down the front in the trim, and the frogs across it: a bar between two knots
+    strip(m, (y) => eased(at(y), 0.012), sy - 0.38, wy - 0.1, () => -0.03, () => 0.03, trim, [1], 0, 0.1);
+    for (let i = 0; i < 4; i += 1) {
+      const y = wy - 2.2 + i * 0.55;
+      const s = eased(at(y), 0.035);
+      const bar = spread(-0.27, 0.27, 6).map((x) => onSection(s, phiAt(s, x)));
+      tubeAlong(m, bar, bar.map(() => 0.035), trim, { sides: 6, capStart: 0.03, capEnd: 0.03 });
+      for (const x of [-0.3, 0.3]) {
+        stud(m, at, 0.03, x, y, 0.07, trim);
+      }
+    }
+    // the belt and its buckle
+    const beltAt = (y: number) => eased(at(y), 0.03);
+    bandRound(m, beltAt, wy - 0.15, wy + 0.15, 0, clothPaint(mixColor(look.cloth, "#000000", 0.45), ID.belt));
+    buckle(m, beltAt, wy, 0.26, trim);
+    // the breeches' seat under the skirts
+    trouserSeat(m, st, b, wy - 0.1, breeches);
+  }
+  const sleeve = clothPaint(look.cloth, ID.sleeveL);
+  const boots = mixColor(look.cloth, "#000010", 0.55);
+  return {
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
+      ease: vestment ? 1.3 : 1.22,
+      cuff: vestment ? null : [clothPaint(look.trim, ID.cuffL), clothPaint(look.trim, ID.cuffR)],
+      shirtCuff: null,
+      crease: creaseOf(look.cloth),
+      ...(vestment ? { bell: 1.9 } : {}),
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: vestment ? null : [clothPaint(boots, ID.sockL), clothPaint(boots, ID.sockR)],
+      sockTop: vestment ? 0 : 0.8,
+      trousers: vestment ? null : [clothPaint(breeches, ID.trouserL), clothPaint(breeches, ID.trouserR)],
+      shoe: [clothPaint(vestment ? "#e8e0cc" : boots, ID.shoeL), clothPaint(vestment ? "#e8e0cc" : boots, ID.shoeR)],
+      hem: { y: cut.hem, shadow: vestment ? look.skinShade : shadeOf(breeches) },
+    },
+  };
+};
+
+/**
+ * A dress uniform: a tunic to the hip buttoned in two rows of the trim, a stand collar edged in it, epaulettes, a
+ * blue sash from the near shoulder to the far hip, a belt with a buckle; trousers of the cloth, knee boots, white
+ * gloves (drawn hands).
+ */
+export const uniform = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const hy = b.hipY;
+  const trim = clothPaint(look.trim, ID.trim);
+  const at = hangingFrom(st, b, 0.11, 0.5);
+  const hem = hy + 0.65;
+  halves(m, at, sy - 0.45, hem, () => 0.001, clothPaint(look.cloth, ID.top));
+  standCollar(m, st, sy - 0.82, sy - 0.36, 0.14, 0.2, clothPaint(look.cloth, ID.collar), trim);
+  // the sash: a band lying across the chest from the near (left) shoulder to the far hip
+  const sash = clothPaint("#2f5fd0", ID.sash);
+  const sashRows = heights(sy - 0.25, wy + 0.45, 0.08).map((y) => {
+    const s = eased(at(y), 0.03);
+    const t = (y - (sy - 0.25)) / (wy + 0.45 - (sy - 0.25));
+    const c = lerp(-b.shoulderW * 0.7, b.waistW * 0.85, t);
+    return spread(c - 0.36, c + 0.36, 6).map((x) => onSection(s, phiAt(s, Math.max(-s.rx * 0.999, Math.min(s.rx * 0.999, x)))));
+  });
+  sheet(m, sashRows, sash, false);
+  // two rows of buttons
+  for (let i = 0; i < 4; i += 1) {
+    for (const x of [-0.34, 0.34]) {
+      stud(m, at, 0.03, x, sy + 0.75 + i * 0.62, 0.075, trim);
+    }
+  }
+  // the belt and buckle, and the tunic's skirt
+  const beltAt = (y: number) => eased(at(y), 0.035);
+  bandRound(m, beltAt, wy - 0.15, wy + 0.15, 0, trim);
+  buckle(m, beltAt, wy, 0.28, clothPaint("#e8c860", ID.buckle));
+  // epaulettes: a flat board on each shoulder, its fringe hanging at the end
+  for (const side of [-1, 1]) {
+    const s = eased(sectionAt(st, sy - 0.05), 0.14);
+    const c = onSection(s, side * Math.PI * 0.5);
+    const top: V3 = [c[0] * 0.82, c[1] + 0.08, c[2]];
+    ellipsoid(m, top, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.42, 0.07, 0.3], trim, 8);
+    for (let k = 0; k < 5; k += 1) {
+      const z = -0.2 + k * 0.1;
+      const p0: V3 = [top[0] + side * 0.34, top[1] - 0.02, top[2] + z];
+      tubeAlong(m, [p0, [p0[0] + side * 0.06, p0[1] - 0.22, p0[2]]], [0.03, 0.028], trim, { sides: 5, capEnd: 0.02 });
+    }
+  }
+  trouserSeat(m, st, b, wy - 0.1, look.cloth);
+  const sleeve = clothPaint(look.cloth, ID.sleeveL);
+  const boots = "#23232f";
+  return {
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt: null,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
+      ease: 1.2,
+      cuff: [clothPaint(look.trim, ID.cuffL), clothPaint(look.trim, ID.cuffR)],
+      shirtCuff: null,
+      crease: creaseOf(look.cloth),
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: [clothPaint(boots, ID.sockL), clothPaint(boots, ID.sockR)],
+      sockTop: 0.75,
+      trousers: [clothPaint(look.cloth, ID.trouserL), clothPaint(look.cloth, ID.trouserR)],
+      shoe: [clothPaint(boots, ID.shoeL), clothPaint(boots, ID.shoeR)],
+      hem: { y: hem, shadow: shadeOf(look.cloth) },
+    },
+  };
+};
+
+/**
+ * A long dress: a fitted bodice with a gold-edged panel down the front and three gold lozenges on it, a high
+ * collar with a brooch at the throat, a capelet over the shoulders, a belt, a skirt to the floor banded above the
+ * hem, bell sleeves cuffed in the trim.
+ */
+export const dress = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const trim = clothPaint(look.trim, ID.trim);
+  const cut: SkirtCut = { top: wy - 0.05, hem: b.floorY - 0.25, hemRx: b.hipW * 1.8, hemZf: 1.7, hemZb: 2.0, pleats: 9, depth: 0.2, soft: true };
+  const skirt = buildSkirt(st, b, cut, clothPaint(look.cloth, ID.skirt), [{ y0: cut.hem - 0.38, y1: cut.hem - 0.22, paint: trim }]);
+  const below = skirtSection(st, b, cut);
+  const at = hangingFrom(st, b, 0.06, 0.85);
+  halves(m, at, sy - 0.45, wy + 0.1, () => 0.001, clothPaint(look.cloth, ID.top));
+  standCollar(m, st, sy - 0.85, sy - 0.38, 0.12, 0.16, clothPaint(look.cloth, ID.collar), trim);
+  // the panel down the front, edged in gold, and its lozenges
+  for (const side of [-1, 1]) {
+    strip(m, (y) => eased(at(y), 0.012), sy - 0.2, wy - 0.1, (y) => side * lerp(0.3, 0.22, smoothstep(sy + 1.6, wy, y)) - 0.025, (y) => side * lerp(0.3, 0.22, smoothstep(sy + 1.6, wy, y)) + 0.025, trim, [1], 0, 0.1);
+  }
+  for (let i = 0; i < 3; i += 1) {
+    const y = sy + 2.0 + i * 0.5;
+    badge(m, at, 0.03, y - 0.11, y + 0.11, (yy) => {
+      const w = 0.1 * (1 - Math.abs(yy - y) / 0.11);
+      return [-w, w];
+    }, trim);
+  }
+  bandRound(m, (y) => (y < cut.top ? eased(at(y), 0.03) : below(y)), wy - 0.13, wy + 0.13, 0.025, trim);
+  // the capelet over the shoulders, its hem in the trim
+  shoulderCape(m, st, b, sy + 1.05, clothPaint(look.cloth, ID.cape), trim);
+  // the brooch at the throat
+  stud(m, (y) => sectionAt(st, y), 0.24, 0, sy - 0.2, 0.15, clothPaint(look.trim, ID.clasp));
+  stud(m, (y) => sectionAt(st, y), 0.3, 0, sy - 0.2, 0.1, clothPaint(look.eye, ID.button));
+  const sleeve = clothPaint(look.cloth, ID.sleeveL);
+  return {
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [sleeve, { ...sleeve, id: ID.sleeveR }],
+      ease: 1.15,
+      cuff: null,
+      shirtCuff: null,
+      crease: creaseOf(look.cloth),
+      bell: 1.8,
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: null,
+      sockTop: 0,
+      trousers: null,
+      shoe: [clothPaint(look.clothShade, ID.shoeL), clothPaint(look.clothShade, ID.shoeR)],
+      hem: { y: cut.hem, shadow: look.skinShade },
+    },
+  };
+};
+
+/** Hospital scrubs: a loose V-necked top over trousers of the same colour, short sleeves, a pocket with a pen, a name badge; white shoes. */
+export const scrubs = (look: Look, b: Build, st: Section[]): Garments => {
+  const male = look.male;
+  const m = newMesh();
+  const sy = b.shoulderY;
+  const wy = b.waistY;
+  const hy = b.hipY;
+  const hem = hy + 0.45;
+  const at = hangingFrom(st, b, 0.1, 0.3);
+  const yV = sy + 0.65;
+  const open = (y: number) => (y < yV ? lerp(0.46, 0.0, smoothstep(sy - 0.35, yV, y)) : 0.001);
+  skinOver(m, look, st, sy - 0.5, yV + 0.1);
+  halves(m, at, sy - 0.38, hem, open, clothPaint(look.cloth, ID.top));
+  // the V's binding
+  const vband = clothPaint(look.clothShade, ID.collar);
+  strip(m, (y) => eased(at(y), 0.012), sy - 0.38, yV, open, (y) => open(y) + 0.1, vband, [-1, 1], 0, 0.04);
+  // the chest pocket on the near side with a pen in it, and the name badge on the far
+  badge(m, at, 0.02, sy + 1.0, sy + 1.58, () => [-b.shoulderW * 0.64, -b.shoulderW * 0.2], clothPaint(look.cloth, ID.pocket));
+  badge(m, at, 0.035, sy + 0.82, sy + 1.12, () => [-b.shoulderW * 0.5 - 0.03, -b.shoulderW * 0.5 + 0.03], clothPaint("#e0465a", ID.knot));
+  badge(m, at, 0.025, sy + 1.0, sy + 1.36, () => [0.42, 0.9], clothPaint("#ffffff", ID.crest));
+  badge(m, at, 0.035, sy + 1.1, sy + 1.17, () => [0.5, 0.82], clothPaint(look.accent, ID.knot));
+  trouserSeat(m, st, b, wy - 0.1, look.cloth);
+  const sleeve = clothPaint(look.cloth, ID.sleeveL);
+  const skin = (id: number): Paint => ({ fill: look.skin, shade: look.skinShade, ink: look.skinLine, id });
+  return {
+    male,
+    build: b,
+    stations: st,
+    torso: m,
+    skirt: null,
+    neck: neckOf(look),
+    arm: {
+      sleeve: [skin(ID.sleeveL), skin(ID.sleeveR)],
+      ease: 1,
+      cuff: null,
+      shirtCuff: null,
+      crease: creaseOf(look.cloth),
+      bare: true,
+      short: { to: 0.36, pair: [sleeve, { ...sleeve, id: ID.cuffR }] },
+    },
+    leg: {
+      skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
+      sock: null,
+      sockTop: 0,
+      trousers: [clothPaint(look.cloth, ID.trouserL), clothPaint(look.cloth, ID.trouserR)],
+      shoe: [clothPaint("#f4f4fa", ID.shoeL), clothPaint("#f4f4fa", ID.shoeR)],
+      hem: { y: hem, shadow: shadeOf(look.cloth) },
+    },
+  };
+};
+
 /** The outfits that have garments of their own; a printed page models all of them, so a book never mixes drawn and modelled bodies. */
-export const GARMENTED: Look["outfit"][] = ["school", "blouse", "plain", "suit", "work", "mart", "cardigan", "robe"];
+export const GARMENTED: Look["outfit"][] = ["school", "blouse", "plain", "suit", "work", "mart", "cardigan", "robe", "gown", "coat", "uniform", "dress", "scrubs"];
 
 /**
  * The outfits the video draws modelled: every one with garments of its own,
@@ -1261,6 +1731,16 @@ const dressed = (look: Look, b: Build, st: Section[]): Garments => {
       return cardigan(look, b, st);
     case "robe":
       return robe(look, b, st);
+    case "gown":
+      return gown(look, b, st);
+    case "coat":
+      return coat(look, b, st);
+    case "uniform":
+      return uniform(look, b, st);
+    case "dress":
+      return dress(look, b, st);
+    case "scrubs":
+      return scrubs(look, b, st);
     default:
       return plain(look, b, st);
   }

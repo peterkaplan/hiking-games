@@ -1,11 +1,11 @@
 import { placeSubjects, W } from "../engine/layout";
-import { FEMALE, MALE } from "../engine/rig";
+import { FEMALE } from "../engine/rig";
 import type { Diagnostic, Episode } from "../engine/types";
 import { bodyMode } from "../render/body-mode";
 import { modelAlso, modelled } from "../render/body3d/index";
 import { GARMENTED } from "../render/body3d/outfit";
 import { setLineFloor } from "../render/cel";
-import { LOOK_TABLE } from "../render/looks";
+import { buildOf, LOOK_TABLE } from "../render/looks";
 import { setMangaScreen, setStyle } from "../render/style";
 import { turnHeads } from "../render/turnhead";
 import { FONT_COMIC } from "../render/text";
@@ -108,7 +108,7 @@ const sidesBefore = (book: Book) => {
 /** The page's view of the cast: each one's build, and whether its body is the modelled one. */
 const castOf = (episode: Episode) => (id: string) => {
   const look = LOOK_TABLE[episode.cast[id]?.look ?? ""];
-  return { build: look?.male ? MALE : FEMALE, modelled: bodyMode() === "3d" && look !== undefined && modelled(look) };
+  return { build: look ? buildOf(look) : FEMALE, modelled: bodyMode() === "3d" && look !== undefined && modelled(look) };
 };
 
 const lettersOf = (box: PanelBox, plan: Plan, lastSeen: Record<string, Side>, sheetW: number, k: number): PanelLetters => {

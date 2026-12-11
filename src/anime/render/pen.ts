@@ -27,6 +27,13 @@ export const setScreenPen = (on: boolean) => {
   screenPen = on;
 };
 
+/** The screen's pen is the cel finish's (cel.ts setCelFinish): every other finish keeps the head's weights. */
+let penFinish = true;
+
+export const setPenFinish = (on: boolean) => {
+  penFinish = on;
+};
+
 /** While drawing onto a card printed into the frame: how many of its pixels make one of a 1080-wide frame; null after. */
 export const setFramePx = (px: number | null) => {
   framePx = px;
@@ -34,7 +41,7 @@ export const setFramePx = (px: number | null) => {
 
 /** One pixel of a 1080-wide frame, in the target's pixels; null when the screen's pen is off (a manga page). */
 export const screenPx = (ctx: Ctx2D): number | null => {
-  if (!screenPen) {
+  if (!(screenPen && penFinish)) {
     return null;
   }
   return framePx ?? ctx.canvas.width / 1080;

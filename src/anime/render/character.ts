@@ -1,16 +1,17 @@
 import type { Placement } from "../engine/layout";
-import { FEMALE, MALE, type Skeleton, skeleton } from "../engine/rig";
+import { type Skeleton, skeleton } from "../engine/rig";
 import { hash, noise, TAU } from "../engine/util";
 import { drawEmotes, drawHeadBack, drawHeadFront, EYE_LINE, FACE_SCALE, neckOf } from "./head";
 import { designOf, drawPortraitBack, drawPortraitFront } from "./portrait";
-import type { CharState, Look } from "./looks";
+import { buildOf, type CharState, type Look } from "./looks";
 import type { NeckRig } from "./body3d/limbs";
 import { bodyMode } from "./body-mode";
 import { modelled } from "./body3d/index";
-import { drawBody } from "./figure";
+import { drawBody, furLine } from "./figure";
 import { drawTurnBack, drawTurnFront, type HeadView, headViewFor, turningHeads, turnNeckOf } from "./turnhead";
 import { ink, vGrad } from "./pen";
-import { mixColor } from "./cel";
+import { mixColor, toRgb } from "./cel";
+import { styleNow } from "./style";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -52,14 +53,13 @@ const drawFur = (ctx: Ctx2D, sk: Skeleton) => {
     };
     const trace = () => {
       ctx.beginPath();
-      for (let i = 0; i <= tufts * 2; i += 1) {
-        const k = i / (tufts * 2);
-        const [x, y] = edge(k, i % 2 === 0 ? -0.34 : -0.2 - hash(`fu${i}`) * 0.06);
+      // the tufts in clumps, hooked (figure.ts furLine)
+      for (const [k, off] of furLine("top", tufts)) {
+        const [x, y] = edge(k, off);
         ctx.lineTo(x, y);
       }
-      for (let i = tufts * 2 + 1; i >= 0; i -= 1) {
-        const k = i / (tufts * 2 + 1);
-        const [x, y] = edge(k, i % 2 === 0 ? 0.56 + hash(`fd${i}`) * 0.16 : 0.3);
+      for (const [k, off] of furLine("hem", tufts)) {
+        const [x, y] = edge(k, off);
         ctx.lineTo(x - side * 0.08, y);
       }
       ctx.closePath();
@@ -70,8 +70,8 @@ const drawFur = (ctx: Ctx2D, sk: Skeleton) => {
     trace();
     ctx.clip();
     ctx.beginPath();
-    for (let i = 0; i <= tufts; i += 1) {
-      const [x, y] = edge(i / tufts, i % 2 === 0 ? 0.22 : 0.08);
+    for (const [k, off] of furLine("shade", tufts)) {
+      const [x, y] = edge(k, off);
       ctx.lineTo(x, y);
     }
     ctx.lineTo(x1, y1 + 2);
@@ -262,10 +262,14 @@ const drawGlow = (ctx: Ctx2D, sk: Skeleton, time: number, seed: string) => {
   ctx.arc(0, 0, tall, 0, TAU);
   ctx.fill();
   ctx.restore();
-  // the rays, each a long thin wedge from a ring behind the head; they breathe a little
+  // the rays, each a long thin wedge from a ring behind the head; they breathe a little. On video in the cel
+  // finish they are warm light; the page and the print finish keep the inked burst they had
   const n = 44;
   const h0 = hash(seed) * 100;
-  ctx.fillStyle = "#26262c";
+  const light = styleNow() === "cel";
+  ctx.save();
+  ctx.globalAlpha *= light ? 0.5 : 1;
+  ctx.fillStyle = light ? "#fff6d8" : "#26262c";
   for (let i = 0; i < n; i += 1) {
     const a = (i / n) * TAU + (noise(i * 1.7, h0) - 0.5) * 0.12;
     const r0 = 2.3 + noise(i * 3.1, h0 + 7) * 0.6;
@@ -280,6 +284,7 @@ const drawGlow = (ctx: Ctx2D, sk: Skeleton, time: number, seed: string) => {
     ctx.closePath();
     ctx.fill();
   }
+  ctx.restore();
 };
 
 // ---------------------------------------------------------------- accessories
@@ -288,24 +293,117 @@ const drawGlow = (ctx: Ctx2D, sk: Skeleton, time: number, seed: string) => {
  * Headwear on the drawn head (the round head has its own, turnhead.ts HATS): `helmet`, a guard's iron kettle
  * helmet down to the brow with a stiff brim and a ridge; `servcap`, a servant's soft cap pulled flat over the hair.
  */
-const drawHeadwear = (ctx: Ctx2D, look: Look) => {
-  if (look.extras.includes("helmet")) {
+/** The colour that, multiplied over `base`, gives `shade`: channel by channel their ratio, never over 1. */
+const shareOf = (shade: string, base: string) => {
+  const s = toRgb(shade);
+  const b = toRgb(base);
+  const ch = (k: number) => Math.round(255 * Math.min(1, (s[k] ?? 0) / Math.max(1, b[k] ?? 1)));
+  return `rgb(${ch(0)},${ch(1)},${ch(2)})`;
+};
+
+/** The brim's shadow: its lower edge follows the brim's curve, lowest under the middle where the brim stands out. */
+const brimShadowPath = (ctx: Ctx2D) => {
+  ctx.beginPath();
+  ctx.moveTo(-1.4, -0.3);
+  ctx.lineTo(1.4, -0.3);
+  ctx.lineTo(1.4, 0.02);
+  ctx.bezierCurveTo(0.8, 0.2, 0.4, 0.27, 0.04, 0.27);
+  ctx.bezierCurveTo(-0.4, 0.27, -0.8, 0.2, -1.4, 0.02);
+  ctx.closePath();
+};
+
+/** Draws the head (back hair and front) into another context, under the transform that context already has. */
+type HeadInto = (into: Ctx2D) => void;
+
+let brimLayer: HTMLCanvasElement | undefined;
+
+/**
+ * The brim's shadow over the brow and the eyes: one hard shape of shade laid over the face and the hair alike as a
+ * multiply that takes the skin exactly to its shade, so the hair under it darkens by the same share. It falls only
+ * where the head is painted: the head is drawn again into a layer the size of the shadow's box, the shadow's colour
+ * kept where that layer has paint, and the layer multiplied over the frame, so none of it lands on the background
+ * past the hair whichever way the head is turned or tipped. Without a way to draw the head it is clipped to an
+ * ellipse inside the head.
+ */
+const drawBrimShadow = (ctx: Ctx2D, look: Look, headInto?: HeadInto) => {
+  const shade = shareOf(mixColor(look.skinShade, look.hairLine, 0.2), look.skin);
+  const m = ctx.getTransform();
+  const corners = [
+    [-1.4, -0.3],
+    [1.4, -0.3],
+    [1.4, 0.3],
+    [-1.4, 0.3],
+  ].map(([x = 0, y = 0]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] as const);
+  const xs = corners.map((p) => p[0]);
+  const ys = corners.map((p) => p[1]);
+  const x0 = Math.floor(Math.min(...xs)) - 2;
+  const y0 = Math.floor(Math.min(...ys)) - 2;
+  const w = Math.ceil(Math.max(...xs)) + 2 - x0;
+  const h = Math.ceil(Math.max(...ys)) + 2 - y0;
+  const lc = headInto && w > 0 && h > 0 && w < 4096 && h < 4096 ? layerFor(w, h) : null;
+  if (!(headInto && lc)) {
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(-1.14, -0.4);
-    ctx.bezierCurveTo(-1.2, -1.62, 1.2, -1.62, 1.14, -0.4);
+    ctx.ellipse(-0.08, 0.2, 0.99, 1.3, 0, 0, TAU);
+    ctx.clip();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = shade;
+    brimShadowPath(ctx);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  lc.setTransform(m.a, m.b, m.c, m.d, m.e - x0, m.f - y0);
+  headInto(lc);
+  lc.globalCompositeOperation = "source-in";
+  lc.fillStyle = shade;
+  brimShadowPath(lc);
+  lc.fill();
+  lc.globalCompositeOperation = "source-over";
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.drawImage(lc.canvas, 0, 0, w, h, x0, y0, w, h);
+  ctx.restore();
+};
+
+/** The reused layer, cleared, at least `w` by `h`. */
+const layerFor = (w: number, h: number) => {
+  brimLayer = brimLayer ?? document.createElement("canvas");
+  if (brimLayer.width < w || brimLayer.height < h) {
+    brimLayer.width = Math.max(brimLayer.width, w);
+    brimLayer.height = Math.max(brimLayer.height, h);
+  }
+  const lc = brimLayer.getContext("2d");
+  if (!lc) {
+    return null;
+  }
+  lc.setTransform(1, 0, 0, 1, 0, 0);
+  lc.globalCompositeOperation = "source-over";
+  lc.globalAlpha = 1;
+  lc.clearRect(0, 0, brimLayer.width, brimLayer.height);
+  return lc;
+};
+
+const drawHeadwear = (ctx: Ctx2D, look: Look, headInto?: HeadInto) => {
+  if (look.extras.includes("helmet")) {
+    ctx.save();
+    drawBrimShadow(ctx, look, headInto);
+    ctx.beginPath();
+    ctx.moveTo(-1.16, -0.18);
+    ctx.bezierCurveTo(-1.24, -1.62, 1.24, -1.62, 1.16, -0.18);
     ctx.closePath();
-    ink(ctx, vGrad(ctx, -1.45, -0.4, [[0, "#c9d0dc"], [0.55, "#7c8698"], [1, "#4a5266"]]), "#1c2030");
+    ink(ctx, vGrad(ctx, -1.45, -0.18, [[0, "#c9d0dc"], [0.55, "#7c8698"], [1, "#4a5266"]]), "#1c2030");
     // the ridge over the crown, front to back
     ctx.strokeStyle = "#1c2030";
     ctx.lineWidth = 0.05;
     ctx.beginPath();
-    ctx.moveTo(0.42, -0.5);
+    ctx.moveTo(0.42, -0.3);
     ctx.quadraticCurveTo(0.3, -1.3, -0.35, -1.3);
     ctx.stroke();
     // the brim, standing out all round at the brow
     ctx.beginPath();
-    ctx.ellipse(0.04, -0.42, 1.36, 0.15, 0, 0, TAU);
+    ctx.ellipse(0.04, -0.18, 1.5, 0.15, 0, 0, TAU);
     ink(ctx, "#6c7588", "#1c2030");
     ctx.restore();
   }
@@ -328,27 +426,59 @@ const drawHeadwear = (ctx: Ctx2D, look: Look) => {
   }
 };
 
-const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
-  drawHeadwear(ctx, look);
-  if (look.extras.includes("crown")) {
-    ctx.save();
-    ctx.translate(-0.2, -1.17);
-    ctx.rotate(-0.2);
+/**
+ * A king's crown, sitting square on the head: a band set with three jewels and five points over it, the middle one
+ * tallest, each tipped with a ball; wider than the face, so the outline says king before the face does.
+ */
+const CROWN = { w: 1.1, y: -0.85, band: 0.22, points: [0.55, 0.8, 1.0, 0.8, 0.55], jewels: ["#e0263c", "#2a7ad8", "#e0263c"] } as const;
+
+const drawCrown = (ctx: Ctx2D) => {
+  const { w, band, points } = CROWN;
+  ctx.save();
+  ctx.translate(-0.1, CROWN.y);
+  ctx.rotate(-0.04);
+  const gold = vGrad(ctx, -band - 1.0, 0, [[0, "#fff3b0"], [1, "#e0a92e"]]);
+  const xs = points.map((_, i) => -w + (i * 2 * w) / (points.length - 1));
+  ctx.beginPath();
+  ctx.moveTo(-w, 0);
+  for (const [i, h] of points.entries()) {
+    const x = xs[i] ?? 0;
+    if (i > 0) {
+      // the notch between two points comes down nearly to the band
+      ctx.lineTo((x + (xs[i - 1] ?? 0)) / 2, -band - 0.12);
+    }
+    ctx.lineTo(x, -band - h);
+  }
+  ctx.lineTo(w, 0);
+  ctx.quadraticCurveTo(0, 0.08, -w, 0);
+  ctx.closePath();
+  ink(ctx, gold, "#8c661a");
+  for (const [i, h] of points.entries()) {
     ctx.beginPath();
-    ctx.moveTo(-0.36, 0.12);
-    ctx.lineTo(-0.4, -0.3);
-    ctx.lineTo(-0.2, -0.08);
-    ctx.lineTo(0, -0.42);
-    ctx.lineTo(0.2, -0.08);
-    ctx.lineTo(0.4, -0.3);
-    ctx.lineTo(0.36, 0.12);
-    ctx.closePath();
-    ink(ctx, vGrad(ctx, -0.42, 0.12, [[0, "#fff3b0"], [1, "#e0a92e"]]), "#8c661a");
-    ctx.fillStyle = "#e0263c";
+    ctx.arc(xs[i] ?? 0, -band - h, 0.07, 0, TAU);
+    ink(ctx, "#fff3b0", "#8c661a");
+  }
+  // the band, a deeper gold, and its jewels
+  ctx.beginPath();
+  ctx.moveTo(-w, 0);
+  ctx.quadraticCurveTo(0, 0.08, w, 0);
+  ctx.lineTo(w, -band);
+  ctx.quadraticCurveTo(0, -band + 0.08, -w, -band);
+  ctx.closePath();
+  ink(ctx, "#d49a2a", "#8c661a");
+  for (const [i, color] of CROWN.jewels.entries()) {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(0, -0.05, 0.07, 0, TAU);
+    ctx.arc((i - 1) * w * 0.55, -band / 2 + 0.03, 0.075, 0, TAU);
     ctx.fill();
-    ctx.restore();
+  }
+  ctx.restore();
+};
+
+const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton, headInto?: HeadInto) => {
+  drawHeadwear(ctx, look, headInto);
+  if (look.extras.includes("crown")) {
+    drawCrown(ctx);
   }
   if (look.extras.includes("tiara")) {
     ctx.save();
@@ -402,18 +532,22 @@ const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
     ctx.closePath();
     ink(ctx, look.eye, look.trim, 0.012);
   }
-  if (look.extras.includes("fur") && !(bodyMode() === "3d" && modelled(look) && look.extras.includes("kit:king"))) {
+  // a look in a modelled kit wears its fur in the model (body3d/costume.ts: the King's ermine, the noble's collar)
+  if (look.extras.includes("fur") && !(bodyMode() === "3d" && modelled(look) && look.extras.some((e) => e.startsWith("kit:")))) {
     drawFur(ctx, sk);
   }
 };
 
-/** Where the body is drawn against the head: a little to the side, and rising and falling with the breath. */
-const bodyShift = (breathe: number): [number, number] => [0.05, breathe * 4];
+/**
+ * Where the body is drawn against the head: a little to the side. It no longer rises and falls by itself: a
+ * figure holds still between the moves the timing gives it (the motion contract, CharState in looks.ts).
+ */
+const BODY_SHIFT: [number, number] = [0.05, 0];
 
 /** The drawn head's neck in the rig's units, in the frame the body is drawn in (an untilted head). */
-const neckFor = (look: Look, breathe: number, view: HeadView | null): NeckRig => {
+const neckFor = (look: Look, view: HeadView | null): NeckRig => {
   const spot = view ? turnNeckOf(look, view) : neckOf(look);
-  const [bx, by] = bodyShift(breathe);
+  const [bx, by] = BODY_SHIFT;
   const x = (fx: number) => HEAD * FACE_SCALE * fx - bx;
   const y = (fy: number) => 1.0 + NECK + HEAD * (EYE_LINE - 1.0 + FACE_SCALE * fy) - by;
   return { cx: x(spot.cx), half: HEAD * FACE_SCALE * spot.half, chinX: x(spot.chinX), chinY: y(spot.chinY) };
@@ -433,16 +567,14 @@ export const drawCharacter = (
 ) => {
   const facing = place.turn < 0 ? -1 : 1;
   const solid = bodyMode() === "3d";
-  const sk = skeleton({ ...place, turn: 1 }, look.male ? MALE : FEMALE, { turn: place.turn, back: Boolean(state.back), modelled: solid && modelled(look) });
+  const sk = skeleton({ ...place, turn: 1 }, buildOf(look, place.subject.flags), { turn: place.turn, back: Boolean(state.back), modelled: solid && modelled(look) });
   // looking back over the shoulder: the body is seen from behind, the face turned back to the lens
   const lookBack = Boolean(state.back) && place.subject.flags.includes("look-back");
-  // hair and skirts drift, and swing through after every move before settling
-  const kick = state.kick ?? 9;
-  // ...and trail behind a body that is walking
+  // hair, skirt and cape hang still unless the timing swings them (swayParts), and trail behind a body that walks;
+  // nothing drifts, breathes or nods by itself
   const step = sk.stride === undefined ? 0 : Math.sin(sk.stride) * 0.16 - 0.1;
-  const sway = noise(state.time * 0.7, hash(state.seed) * 100) * 0.07 + Math.exp(-kick * 3.2) * Math.sin(kick * 12) * 0.22 + step;
-  const breathe = Math.sin(state.time * 1.9 + hash(state.seed) * 6) * 0.012;
-  const nod = state.talking ? Math.sin(state.time * 6.5) * 0.012 : 0;
+  const parts = state.swayParts ?? { hair: 0, skirt: 0, cape: 0 };
+  const sway = step + parts.hair;
   const design = designOf(look);
   // on a page the head is drawn in the round and turns with the body, the flags and the face's own tilt;
   // what was a tilt of the drawn head becomes the chin going down or up, with a little of it left as a lean
@@ -450,16 +582,25 @@ export const drawCharacter = (
   const view = turningHeads() && !design
     ? headViewFor({ flags, turn: place.turn, back: Boolean(state.back), lookBack, pitch: sk.view?.pitch ?? 0, tilt: state.spec.tilt ?? 0, ...(sk.view ? { bodyYaw: sk.view.yaw } : {}) })
     : null;
-  const tilt = view ? (state.spec.tilt ?? 0) * 0.3 + nod : (state.spec.tilt ?? 0) + nod;
+  const tilt = view ? (state.spec.tilt ?? 0) * 0.3 : (state.spec.tilt ?? 0);
   // a work cap stays on unless the flags take it off or a hand has it
   const hat = !(flags.includes("nocap") || (place.subject.moves ?? []).some((m) => m.verb === "cap" || m.verb.endsWith("-cap")));
   // a modelled body brings the neck, set where the drawn head would have put it (in the body's own frame);
   // seen from behind, the drawn head's own neck sits under its hair as before
   const drawsNeck = solid && (modelled(look) || sk.body !== undefined);
   // a head that turns draws its own neck behind the body (turnhead.ts), so the body brings none
-  const neck = !(design || state.back || view) && drawsNeck ? neckFor(look, breathe, view) : null;
-  const shift = bodyShift(breathe);
-  const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back), turn: place.turn, neck, shift };
+  const neck = !(design || state.back || view) && drawsNeck ? neckFor(look, view) : null;
+  const shift = BODY_SHIFT;
+  const body = {
+    pose: state.pose ?? place.subject.pose,
+    sway: step + parts.skirt,
+    armsOnly: false,
+    back: Boolean(state.back),
+    turn: place.turn,
+    neck,
+    shift,
+    swayParts: { hair: parts.hair, skirt: step + parts.skirt, cape: parts.cape },
+  };
   // the drawn head goes to the top of the posed neck, turned with it (a bow, a slump); standing, this is no move at all
   const head = lookBack && !view ? { ...sk.head, x: sk.head.x + 0.5, y: sk.head.y + 0.3, roll: sk.head.roll - 0.14 } : sk.head;
   const toHead = (c: Ctx2D) => {
@@ -482,6 +623,12 @@ export const drawCharacter = (
     ctx.rotate(-Math.PI / 2);
   }
   ctx.scale(place.u * facing * (place.squash ?? 1), place.u);
+  if (state.squash) {
+    // a squash or a stretch the timing gives (a landing, a recoil): about the feet, so the figure stays on the floor
+    ctx.translate(0, sk.build.floorY);
+    ctx.scale(state.squash.sx, state.squash.sy);
+    ctx.translate(0, -sk.build.floorY);
+  }
   if (look.extras.includes("small") || look.extras.includes("short")) {
     // a child-sized figure (`small`), or a short man (`short`): the same body drawn smaller, standing on the same floor
     const k = look.extras.includes("small") ? 0.78 : 0.9;
@@ -505,7 +652,7 @@ export const drawCharacter = (
   ctx.lineCap = "round";
 
   if (state.armsOnly) {
-    ctx.translate(...bodyShift(breathe));
+    ctx.translate(...BODY_SHIFT);
     drawBody(ctx, look, sk, { ...body, armsOnly: true });
     ctx.restore();
     return;
@@ -541,11 +688,11 @@ export const drawCharacter = (
   ctx.scale(HEAD, HEAD);
   ctx.translate(0, -1.0);
   if (design) {
-    drawPortraitBack(ctx, look, design, sway);
+    drawPortraitBack(ctx, look, design, sway, Boolean(state.back) && !lookBack);
   } else if (view) {
     drawTurnBack(ctx, look, state, view, sway, !neck, { hat });
   } else {
-    drawHeadBack(ctx, look, sway, !neck);
+    drawHeadBack(ctx, look, sway, !neck, Boolean(state.back) && !lookBack);
   }
   ctx.restore();
 
@@ -569,7 +716,17 @@ export const drawCharacter = (
         drawEmotes(ctx, state.spec, state.time);
       }
     } else if (!faceState.back) {
-      drawAccessories(ctx, look, sk);
+      // the head again, for headwear whose shadow falls only on the head as drawn
+      const headInto: HeadInto = (into) => {
+        if (design) {
+          drawPortraitBack(into, look, design, sway, false);
+          drawPortraitFront(into, look, design, faceState, sway);
+        } else {
+          drawHeadBack(into, look, sway, false, false);
+          drawHeadFront(into, look, faceState, sway);
+        }
+      };
+      drawAccessories(ctx, look, sk, headInto);
       drawEmotes(ctx, state.spec, state.time);
     }
     ctx.restore();

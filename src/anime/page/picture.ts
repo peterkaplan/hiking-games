@@ -1,6 +1,6 @@
 import { type V3, toRig } from "../engine/body";
 import { placeSubjects, setViewOf } from "../engine/layout";
-import { FEMALE, headOf, MALE, type Skeleton, skeleton } from "../engine/rig";
+import { type Build, FEMALE, headOf, type Skeleton, skeleton } from "../engine/rig";
 import { type PropAt, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, hash, TAU } from "../engine/util";
@@ -9,7 +9,7 @@ import { drawBackground, drawCrowd, drawSetFront, resetSetSpan, setHasFront, set
 import { bodyMode } from "../render/body-mode";
 import { cabParts, modelled } from "../render/body3d/index";
 import { drawCast } from "../render/final";
-import { LOOK_TABLE } from "../render/looks";
+import { buildOf, LOOK_TABLE } from "../render/looks";
 import { type Mood, stampHalo, toneSheet, treatFigure, treatPlate } from "../render/style";
 import { truckSetCab } from "../render/town";
 import { anchorOf, cabInFront, drawCabIn, drawWindscreen, isCabIn, rimFromBehind } from "./cabin";
@@ -351,7 +351,7 @@ const seatedDriver = (episode: Episode, plan: Plan, v: Vehicle, head: { x: numbe
     return null;
   }
   const place: Staged = { ...first, u, hidden: false, vx: 0 };
-  const h = headOf(place, buildOf(episode, id), { modelled: modelledOf(episode, id) });
+  const h = headOf(place, buildFor(episode, id, place.subject.flags), { modelled: modelledOf(episode, id) });
   return { shot, place: { ...place, x: place.x + head.x - h.x, y: place.y + head.y - h.y } };
 };
 
@@ -794,7 +794,12 @@ const FAINT = "#aab3cf";
 const RED = "#d8433b";
 const SANS = '"Nunito", system-ui, sans-serif';
 
-const buildOf = (episode: Episode, id: string) => (LOOK_TABLE[episode.cast[id]?.look ?? ""]?.male ? MALE : FEMALE);
+const lookFor = (episode: Episode, id: string) => LOOK_TABLE[episode.cast[id]?.look ?? ""];
+/** The build a cast member is drawn on (looks.ts buildOf), or the house woman's for a name not in the cast. */
+const buildFor = (episode: Episode, id: string, flags: readonly string[] = []): Build => {
+  const look = lookFor(episode, id);
+  return look ? buildOf(look, flags) : FEMALE;
+};
 const modelledOf = (episode: Episode, id: string) => {
   const look = LOOK_TABLE[episode.cast[id]?.look ?? ""];
   return bodyMode() === "3d" && look !== undefined && modelled(look);
@@ -937,7 +942,7 @@ const roughSeat = (ctx: Ctx2D, sk: Skeleton, floorY: number, unit: number) => {
  * is blocked in under it.
  */
 const roughFigure = (ctx: Ctx2D, episode: Episode, staged: Staged, px: number) => {
-  const build = buildOf(episode, staged.subject.id);
+  const build = buildFor(episode, staged.subject.id, staged.subject.flags);
   // built facing right and mirrored by the transform, as the finished figure is
   const sk = skeleton({ ...staged, turn: 1 }, build, { turn: staged.turn, back: staged.away, modelled: modelledOf(episode, staged.subject.id) });
   const facing = staged.turn < 0 ? -1 : 1;
@@ -992,7 +997,7 @@ const roughFigure = (ctx: Ctx2D, episode: Episode, staged: Staged, px: number) =
     ctx.moveTo(-build.shoulderW, build.shoulderY);
     ctx.quadraticCurveTo(0, build.shoulderY - 0.25, build.shoulderW, build.shoulderY);
     ctx.lineTo(build.waistW, build.waistY);
-    if (build === FEMALE) {
+    if (!lookFor(episode, staged.subject.id)?.male) {
       ctx.lineTo(2.1, build.floorY - sk.drop);
       ctx.lineTo(-2.1, build.floorY - sk.drop);
     } else {
@@ -1170,7 +1175,7 @@ const drawRough = (canvas: HTMLCanvasElement, episode: Episode, plan: Plan, k: n
   for (const d of places.filter((x) => x.layer === "front")) {
     drawPlaced(ctx, d, pencilPen(px));
   }
-  const held = propsAt(shot, plan.t, staged, (id) => buildOf(episode, id), (id) => modelledOf(episode, id));
+  const held = propsAt(shot, plan.t, staged, (id) => buildFor(episode, id), (id) => modelledOf(episode, id));
   for (const prop of held) {
     roughProp(ctx, prop, px);
   }

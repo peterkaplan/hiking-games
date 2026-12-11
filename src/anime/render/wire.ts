@@ -8,12 +8,12 @@ import {
   SAFE,
   W,
 } from "../engine/layout";
-import { FEMALE, MALE, skeleton } from "../engine/rig";
+import { type Build, FEMALE, skeleton } from "../engine/rig";
 import { cameraOf, captionPlaces, type PropAt, propsAt, stageAt } from "../engine/stage";
 import type { Beat, Episode, Line, Shot } from "../engine/types";
 import { formatTime, hash, TAU } from "../engine/util";
 import { EXPRESSIONS, LOCATIONS } from "../engine/vocab";
-import { LOOK_TABLE } from "./looks";
+import { buildOf, LOOK_TABLE } from "./looks";
 import { FONT_MONO, roundRect, wrapWords } from "./text";
 import { drawVehicle } from "../page/vehicle";
 
@@ -114,7 +114,11 @@ const drawFace = (ctx: Ctx2D, place: Placement) => {
 };
 
 /** The mannequin has the build the finished figure will have. */
-const buildOf = (episode: Episode, id: string) => (LOOK_TABLE[episode.cast[id]?.look ?? ""]?.male ? MALE : FEMALE);
+const lookFor = (episode: Episode, id: string) => LOOK_TABLE[episode.cast[id]?.look ?? ""];
+const buildFor = (episode: Episode, id: string, flags: readonly string[] = []): Build => {
+  const look = lookFor(episode, id);
+  return look ? buildOf(look, flags) : FEMALE;
+};
 
 /** A held thing, blocked in: a red box with its name. */
 const drawPropMark = (ctx: Ctx2D, prop: PropAt) => {
@@ -208,7 +212,7 @@ const drawMannequin = (
   place: Placement,
   shot: Shot
 ) => {
-  const build = buildOf(episode, place.subject.id);
+  const build = buildFor(episode, place.subject.id, place.subject.flags);
   const sk = skeleton(place, build);
   const silhouette = place.subject.flags.includes("silhouette") || place.subject.flags.includes("fg");
   ctx.save();
@@ -226,7 +230,7 @@ const drawMannequin = (
   ctx.moveTo(-build.shoulderW, build.shoulderY);
   ctx.lineTo(build.shoulderW, build.shoulderY);
   ctx.lineTo(build.waistW, build.waistY);
-  if (build === FEMALE) {
+  if (!lookFor(episode, place.subject.id)?.male) {
     ctx.lineTo(2.3, build.floorY - sk.drop);
     ctx.lineTo(-2.3, build.floorY - sk.drop);
   } else {
@@ -557,7 +561,7 @@ export const drawWire = (
       drawMannequin(ctx, episode, place, shot);
     }
   }
-  for (const prop of propsAt(shot, localT, staged, (id) => buildOf(episode, id))) {
+  for (const prop of propsAt(shot, localT, staged, (id) => buildFor(episode, id))) {
     drawPropMark(ctx, prop);
   }
   if (shot.object) {
