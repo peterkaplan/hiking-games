@@ -2204,13 +2204,17 @@ const BEARD_TUFTS: Tuft[] = [
 ];
 
 /** The cheek edges, sideburn to the corner of the moustache, bowed a little out over the cheek, with a tuft pointing up into it. */
-const NEAR_CHEEK: P[] = spline([[-0.42, 0.74], [-0.62, 0.68], [-0.8, 0.55], [-0.9, 0.32]], false, 10);
+const NEAR_CHEEK: P[] = spline([[-0.42, 0.74], [-0.62, 0.68], [-0.8, 0.55], [-0.87, 0.32]], false, 10);
 const NEAR_CHEEK_TUFTS: Tuft[] = [{ s: 0.3, e: 0.62, depth: 0.035, hook: -0.2 }];
-const FAR_CHEEK: P[] = spline([[0.88, 0.32], [0.84, 0.48], [0.74, 0.62], [0.58, 0.72]], false, 10);
+const FAR_CHEEK: P[] = spline([[0.95, 0.32], [0.9, 0.48], [0.76, 0.63], [0.58, 0.72]], false, 10);
 const FAR_CHEEK_TUFTS: Tuft[] = [{ s: 0.35, e: 0.65, depth: 0.03, hook: 0.2 }];
-/** Above the jaw beard, a short sideburn 0.08 wide up the edge of the face, tapering to a point below the eyes: outer edge up, inner edge down. */
-const NEAR_BURN: P[] = [[-0.95, 0.32], [-0.93, 0.22], [-0.9, 0.15], [-0.875, 0.13], [-0.86, 0.2], [-0.87, 0.32]];
-const FAR_BURN: P[] = [[0.89, 0.32], [0.91, 0.24], [0.95, 0.16], [0.975, 0.15], [1.0, 0.21], [1.03, 0.32]];
+/**
+ * Above the jaw beard, a short sideburn 0.08 wide at its foot up the edge of
+ * the face, tapering to a point below the eyes, so the cheeks stay bare. Each
+ * runs from its left foot up to the point and down to its right foot.
+ */
+const NEAR_BURN: P[] = [[-0.95, 0.32], [-0.94, 0.22], [-0.92, 0.15], [-0.9, 0.13], [-0.875, 0.2], [-0.87, 0.32]];
+const FAR_BURN: P[] = [[0.95, 0.32], [0.96, 0.24], [0.98, 0.17], [0.995, 0.15], [1.015, 0.21], [1.03, 0.32]];
 /** Under the moustache, where the beard meets it. */
 const UNDER_MOUSTACHE: P[] = [[0.42, 0.67], [0.14, 0.63], [-0.12, 0.66]];
 
