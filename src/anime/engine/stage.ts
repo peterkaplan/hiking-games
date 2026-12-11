@@ -24,6 +24,11 @@ export type Staged = Placement & {
   hidden: boolean;
   /** back to the lens */
   away: boolean;
+  /**
+   * how far below where its spot on the floor puts it the figure is drawn, px at its size (a hop or a bob is negative,
+   * a crouch's settle positive): a world camera (engine/camera.ts) stands the figure on the floor and adds this
+   */
+  drop: number;
 };
 
 type Motion = {
@@ -396,6 +401,7 @@ const stageOne = (shot: Shot, place: Placement, t: number): Staged => {
     kick: Math.min(sinceChange(shot, place.subject, t), t - m.began),
     hidden: m.hidden,
     away: m.away && !m.turned,
+    drop: m.dy * m.depth + act.settle * u,
   };
 };
 

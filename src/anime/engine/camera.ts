@@ -1,0 +1,459 @@
+import { floorAt, type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
+import { LOOK_TABLE } from "../render/looks";
+import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
+import { episodeKeyOf, type Stage, setIdOf, stageIdOf, stageOf } from "./marks";
+import { FEMALE, MALE } from "./rig";
+import { type Staged, stageAt } from "./stage";
+import type { Episode, Shot } from "./types";
+import { clamp, easeOutExpo, fxTime, lerp, noise, smooth } from "./util";
+import { turnTime } from "./acting";
+
+/**
+ * ONE WORLD CAMERA PER SHOT. A shot in a 3D set is photographed through a
+ * real lens standing in the set (render/set3d), and its figures stand on the
+ * set's floor where that lens sees them. Everything is derived from what the
+ * script already says:
+ *
+ * - the location gives the set and how a scene is staged in it (marks.ts);
+ * - the framing gives the lens and the distance: the 2D layout's figure sizes
+ *   and places (layout.ts placeSubjects, the composition the captions, the
+ *   balloons and the Reels/Shorts safe areas were made for) are kept, and the
+ *   lens is stood where it sees them so: a head radius of 0.1 m at `u` px is
+ *   HEAD_R * focal / u metres off;
+ * - the camera keeps to one side of the line of action (marks.ts `side`); a
+ *   single is seen from the side it faces, so its reverse is the other end of
+ *   the room behind the other figure, and a two-shot is seen square on; a
+ *   figure in the foreground (`fg`) is someone the lens stands behind, and the
+ *   lens rises until that shoulder sits where the layout puts it (an
+ *   over-the-shoulder looks down past it);
+ * - `low` stands the lens about 0.55 m off the floor looking up, `high` about
+ *   2.7 m looking down;
+ * - the moves move the camera: a push (zoom-in, punch-in) or a pull
+ *   (zoom-out) dollies along the line to the figure in focus, so it stays
+ *   where it is in the frame while the room opens or closes behind it;
+ *   snap-zoom changes the lens; pans and a whip turn the camera; rise cranes
+ *   it up with the aim kept; follow trucks it with the figure; handheld is a
+ *   small slow noise on where it stands and where it looks; a shake or an
+ *   impact jolts the aim. A shot with no move is locked off.
+ *
+ * Figures: each placement of the 2D staging (stageAt, with its moves) is
+ * stood on the floor through the shot's resting lens (where it stands, how
+ * far off), then seen through the lens of the instant: its size from its
+ * distance, its place from its hips, its lean from the converging verticals.
+ */
+
+/** A drawn figure's head radius, in metres: the 2D sets' lens put a 60 px head 4 m off through a 2380 px lens. */
+export const HEAD_R = 0.1;
+
+/** The lens for each framing: focal length in px of the 1920-high frame (2380 is the 2D sets' own, about 44 degrees). */
+const FOCAL: Record<string, number> = { WS: 2380, MS: 3000, CU: 3400, ECU: 3800 };
+/** How far round toward the way a lone figure faces the lens swings off square to the line (radians). */
+const SWING: Record<string, number> = { WS: 0.3, MS: 0.5, CU: 0.45, ECU: 0.4 };
+/** ...and for an over-the-shoulder, behind the shoulder of the figure in front. */
+const OTS_SWING = 0.62;
+/** The lens's height off the floor for a wide shot, and below the head of the figure in focus for a closer one. */
+const WIDE_HEIGHT = 1.3;
+const UNDER_HEAD: Record<string, number> = { MS: 0.2, CU: 0.12, ECU: 0.06 };
+const LOW = 0.55;
+const HIGH = 2.7;
+
+export type V3 = Vec3;
+
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+const unit = (a: V3): V3 => mul(a, 1 / (len(a) || 1));
+
+/** A lens's axes as three.js makes them (lookAt with +y up, then turned by its roll): right, up, back. */
+export const axesOf = (cam: WorldCam) => {
+  const back = unit(sub(cam.pos, cam.target));
+  let right = unit(cross(cam.up ?? [0, 1, 0], back));
+  let up = cross(back, right);
+  if (cam.roll) {
+    const c = Math.cos(-cam.roll);
+    const s = Math.sin(-cam.roll);
+    const r2 = add(mul(right, c), mul(up, s));
+    const u2 = add(mul(right, -s), mul(up, c));
+    right = r2;
+    up = u2;
+  }
+  return { right, up, back };
+};
+
+/** The focal length of a lens in px of the 1920-high frame. */
+export const focalOf = (cam: WorldCam) => H / 2 / Math.tan((cam.fovY * Math.PI) / 360);
+
+const fovOf = (focal: number) => (2 * Math.atan(H / 2 / focal) * 180) / Math.PI;
+
+/** Where a world point lands in the 1080 x 1920 frame, and how far in front of the lens it is (null behind it). */
+export const project = (cam: WorldCam, p: V3): { x: number; y: number; depth: number } | null => {
+  const { right, up, back } = axesOf(cam);
+  const d = sub(p, cam.pos);
+  const z = -dot(d, back);
+  if (z <= 0.01) {
+    return null;
+  }
+  const f = focalOf(cam);
+  return { x: W / 2 + (f * dot(d, right)) / z, y: H / 2 - (f * dot(d, up)) / z, depth: z };
+};
+
+/** A lens at `pos` aimed so its axis runs `yaw` round from +z toward +x and `pitch` up from level. */
+const aimed = (pos: V3, yaw: number, pitch: number, fovY: number, roll = 0): WorldCam => ({
+  pos,
+  target: add(pos, [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]),
+  fovY,
+  ...(roll ? { roll } : {}),
+});
+
+const yawOf = (d: V3) => Math.atan2(d[0], d[2]);
+
+/**
+ * The lens at `pos` turned so that the world point `p` lands at (x, y) in the frame. Starts aimed straight at it,
+ * then turns by what is left over, a few times (a lens's yaw and pitch do not quite part).
+ */
+const aimAt = (pos: V3, p: V3, x: number, y: number, fovY: number, roll = 0): WorldCam => {
+  const d = sub(p, pos);
+  let yaw = yawOf(d);
+  let pitch = Math.atan2(d[1], Math.hypot(d[0], d[2]));
+  const f = H / 2 / Math.tan((fovY * Math.PI) / 360);
+  for (let i = 0; i < 4; i += 1) {
+    const q = project(aimed(pos, yaw, pitch, fovY, roll), p);
+    if (!q) {
+      break;
+    }
+    // (yaw grows toward +x, which is the lens's left: a point right of its place wants the lens turned right, yaw
+    // down; a point above its place wants the lens tipped up)
+    yaw -= Math.atan((q.x - x) / f);
+    pitch += Math.atan((y - q.y) / f);
+  }
+  return aimed(pos, yaw, pitch, fovY, roll);
+};
+
+const buildOf = (episode: Episode, id: string) => (LOOK_TABLE[episode.cast[id]?.look ?? ""]?.male ? MALE : FEMALE);
+
+const isFg = (p: Placement) => p.subject.flags.includes("fg");
+
+/** A figure stood in the world: where its feet are (on the floor), and how tall it stands to its head's centre. */
+export type Stood = { feet: V3; tall: number };
+
+/** The shot's lens as set up, before any move, and where each of its figures stands. */
+type Setup = {
+  stage: Stage;
+  rest: WorldCam;
+  focal: number;
+  /** the figure the lens is on (index into the placements), and where its head is */
+  focus: number;
+  focusHead: V3;
+  /** the lens's horizontal axes at rest: what a placement's x and size are read through */
+  fwd: V3;
+  right: V3;
+  /** the placements the lens was set up for (placeSubjects) */
+  base: Placement[];
+};
+
+const setups = new WeakMap<Shot, Setup>();
+
+/** Where a placement (x across, u its size) stands through a lens at rest: on the floor, so far off. */
+const standOf = (s: Pick<Setup, "rest" | "focal" | "fwd" | "right" | "stage">, x: number, u: number, tall: number): Stood => {
+  const depth = (HEAD_R * s.focal) / Math.max(1, u);
+  const across = ((x - W / 2) / s.focal) * depth;
+  const at = add(add(s.rest.pos, mul(s.fwd, depth)), mul(s.right, across));
+  const y = floorAt(s.stage.handle, at[0], at[2]);
+  return { feet: [at[0], y, at[2]], tall };
+};
+
+/** An empty set (an insert, a set with nobody in it): its own view, the lens longer for a closer framing. */
+const emptySetup = (stage: Stage, shot: Shot): Setup => {
+  const view = viewOf(stage.handle);
+  const k = { WS: 1, MS: 1.5, CU: 2, ECU: 2.6 }[shot.framing] ?? 1;
+  const focal = focalOf(view) * k;
+  const rest: WorldCam = { pos: view.pos, target: view.target, fovY: fovOf(focal) };
+  const { right, back } = axesOf(rest);
+  return { stage, rest, focal, focus: -1, focusHead: rest.target, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base: [] };
+};
+
+const setupOf = (episode: Episode, shot: Shot): Setup => {
+  const done = setups.get(shot);
+  if (done) {
+    return done;
+  }
+  const stage = stageOf(stageIdOf(episode, shot));
+  const base = placeSubjects(shot);
+  const lead = focusOf(base);
+  if (!lead) {
+    const s = emptySetup(stage, shot);
+    setups.set(shot, s);
+    return s;
+  }
+  const focus = base.indexOf(lead);
+  const focal = FOCAL[shot.framing] ?? 3000;
+  const fovY = fovOf(focal);
+  const build = buildOf(episode, lead.subject.id);
+  const tall = build.floorY * HEAD_R;
+  const flags = lead.subject.flags;
+  const cast = base.filter((p) => !isFg(p));
+  const past = base.find(isFg);
+  // where the figure in focus stands: before the throne if it wears the crown, in the doorway if it is a shape
+  // seen through the doors, else on the line of action: a lone figure on the side it faces from, a group about
+  // the middle as the layout spreads it
+  const look = episode.cast[lead.subject.id]?.look ?? "";
+  let anchor: V3;
+  if (look === "king" && stage.spots.throne) {
+    anchor = stage.spots.throne;
+  } else if (flags.includes("silhouette") && stage.spots.doorway) {
+    anchor = stage.spots.doorway;
+  } else {
+    const across = ((lead.x - W / 2) / lead.u) * HEAD_R;
+    const alone = cast.length === 1 && lead.turn !== 0 ? -Math.sign(lead.turn) * 0.45 : 0;
+    anchor = add(stage.centre, mul(stage.right, across + alone));
+  }
+  anchor = [anchor[0], floorAt(stage.handle, anchor[0], anchor[2]), anchor[2]];
+  const head = add(anchor, [0, tall, 0]);
+  // the side the lens looks from: square to the line, swung toward the way a lone figure faces (behind the
+  // shoulder of one in the foreground)
+  const facing = lead.turn === 0 || flags.includes("front") ? 0 : Math.sign(lead.turn);
+  const swing = past ? OTS_SWING : cast.length === 1 ? (SWING[shot.framing] ?? 0.4) : 0;
+  const a = swing * facing;
+  const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
+  const depth = (HEAD_R * focal) / lead.u;
+  const ground = anchor[1];
+  const heightFor = (): number => {
+    if (flags.includes("low")) {
+      return ground + LOW;
+    }
+    if (flags.includes("high")) {
+      return ground + HIGH;
+    }
+    if (shot.framing === "WS") {
+      return ground + WIDE_HEIGHT;
+    }
+    return head[1] - (UNDER_HEAD[shot.framing] ?? 0.15);
+  };
+  const at = (h: number): Setup => {
+    const pos: V3 = [head[0] + toCam[0] * depth, h, head[2] + toCam[2] * depth];
+    const rest = aimAt(pos, head, lead.x, lead.y, fovY);
+    const { right, back } = axesOf(rest);
+    return { stage, rest, focal, focus, focusHead: head, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base };
+  };
+  let s = at(heightFor());
+  if (past && !flags.includes("low") && !flags.includes("high")) {
+    // over the shoulder: the lens rises until the shoulder in front sits where the layout puts it, low in a corner
+    const pastTall = buildOf(episode, past.subject.id).floorY * HEAD_R;
+    const miss = (h: number) => {
+      const t = at(h);
+      const stood = standOf(t, past.x, past.u, pastTall);
+      const q = project(t.rest, add(stood.feet, [0, pastTall, 0]));
+      return q ? q.y - past.y : 1e3;
+    };
+    let lo = head[1] - 0.3;
+    let hi = head[1] + 1.2;
+    for (let i = 0; i < 18; i += 1) {
+      const mid = (lo + hi) / 2;
+      // the higher the lens, the lower in the frame the shoulder in front of it
+      if (miss(mid) < 0) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    s = at((lo + hi) / 2);
+  }
+  setups.set(shot, s);
+  return s;
+};
+
+// ---------------------------------------------------------------- moves
+
+/** The lens's resting focal length and position moved by the shot's camera moves at `localT`. */
+const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null): WorldCam => {
+  const has = (name: string) => shot.fx.includes(name);
+  const p = clamp(localT / Math.max(shot.duration, 0.001));
+  const rest = s.rest;
+  let pos = rest.pos;
+  let focal = s.focal;
+  const toFocus = sub(s.focusHead, rest.pos);
+  const dist = len(toFocus);
+  // a push or a pull: along the line to the head in focus, so it keeps its place in the frame
+  let push = 1;
+  if (has("zoom-in")) {
+    push = lerp(1, 1.16, smooth(p));
+  }
+  if (has("zoom-out")) {
+    push = lerp(1.18, 1, smooth(p));
+  }
+  if (has("punch-in")) {
+    push *= 1 + 0.16 * easeOutExpo((localT - fxTime(shot, "punch-in", turnTime(shot))) / 0.14);
+  }
+  if (push !== 1) {
+    pos = add(pos, mul(toFocus, 1 - 1 / push));
+  }
+  // a snap-zoom is the lens: from the cut it starts wide and crashes in
+  const sinceSnap = localT - fxTime(shot, "snap-zoom");
+  if (has("snap-zoom") && sinceSnap >= 0) {
+    const from = fxTime(shot, "snap-zoom") > 0 ? 1 : 0.92;
+    focal *= lerp(from, 1.3, easeOutExpo(sinceSnap / 0.28)) + p * 0.05;
+  }
+  // a crane up, still looking where it looked
+  let lift = 0;
+  if (has("rise")) {
+    lift = lerp(-0.45, 0.2, smooth(clamp(p / 0.6))) * (dist / 3);
+  }
+  // a truck alongside a figure on the move
+  let truck = 0;
+  if (has("follow") && staged && s.focus >= 0) {
+    const was = s.base[s.focus];
+    const now = staged[s.focus];
+    if (was && now && !now.hidden) {
+      truck = clamp(((now.x - was.x) / was.u) * HEAD_R * 0.75, -2.2, 2.2);
+    }
+  }
+  const hold = add(add(pos, [0, lift, 0]), mul(s.right, truck));
+  // handheld: a small slow wander of where it stands
+  let wander: V3 = [0, 0, 0];
+  if (has("handheld")) {
+    wander = [noise(localT * 0.7, shot.index + 31) * 0.03, noise(localT * 0.6, shot.index + 32) * 0.02, noise(localT * 0.8, shot.index + 33) * 0.03];
+  }
+  const at = add(hold, wander);
+  // where it looks: the rest aim carried with it, turned by pans, a whip, the hand and a jolt
+  const restDir = unit(sub(rest.target, rest.pos));
+  let yaw = yawOf(restDir);
+  let pitch = Math.asin(clamp(restDir[1], -1, 1));
+  let roll = rest.roll ?? 0;
+  if (has("rise")) {
+    // still looking at the figure: the aim tips down as the lens rises
+    pitch -= Math.atan2(lift, dist);
+  }
+  // (the 2D camera's moves, as the picture moves: content carried right by a px is the lens turned left, yaw up;
+  // carried down, the lens tipped up)
+  const px = (n: number) => n / focal;
+  if (has("pan-left")) {
+    yaw += px(lerp(50, -50, p));
+  }
+  if (has("pan-right")) {
+    yaw += px(lerp(-50, 50, p));
+  }
+  if (has("tilt")) {
+    roll += lerp(-0.07, -0.05, p);
+  }
+  if (has("whip")) {
+    yaw += px((1 - easeOutExpo(localT / 0.24)) * 260);
+  }
+  if (has("handheld")) {
+    yaw += px(noise(localT * 1.3, shot.index + 21) * 12 + noise(localT * 3.1, shot.index + 22) * 4);
+    pitch += px(noise(localT * 1.1, shot.index + 23) * 10 + noise(localT * 2.7, shot.index + 24) * 4);
+    roll += noise(localT * 0.9, shot.index + 25) * 0.006;
+  }
+  for (const jolt of ["shake", "impact"]) {
+    const since = localT - fxTime(shot, jolt);
+    if (has(jolt) && since >= 0) {
+      const decay = Math.max(0, 1 - since / 0.45) ** 2;
+      yaw += px(noise(localT * 38, shot.index) * 30 * decay);
+      pitch += px(noise(localT * 41, shot.index + 99) * 30 * decay);
+      roll += noise(localT * 29, shot.index + 7) * 0.012 * decay;
+    }
+  }
+  if (has("rumble")) {
+    yaw += px(noise(localT * 30, shot.index + 7) * 6);
+    pitch += px(noise(localT * 33, shot.index + 13) * 6);
+  }
+  return aimed(at, yaw, pitch, fovOf(focal), roll);
+};
+
+// ---------------------------------------------------------------- the world of a shot
+
+export type FigureIn3d = {
+  /** index into stageAt's list */
+  index: number;
+  stood: Stood;
+  /** the placement as drawn through the lens of the instant (x, y: head centre; u: head radius; px) */
+  place: Staged;
+  /** distance of its hips from the lens along its axis, metres */
+  depth: number;
+  /** the angle its verticals lean at in the frame (radians, clockwise), about `pivot` */
+  angle: number;
+  pivot: { x: number; y: number };
+  /** the floor under its feet, in the frame */
+  floor: { x: number; y: number };
+  /** how the lens sees it: above it looking down (+) or below (-), and how much nearer parts grow per head radius */
+  pitch: number;
+  persp: number;
+};
+
+export type ShotWorld = {
+  stage: Stage;
+  /** the set as drawn at this instant (the doors as far open as they are) */
+  setId: string;
+  cam: WorldCam;
+  rest: WorldCam;
+  focal: number;
+  /** the lens moves through this instant */
+  moving: boolean;
+  /** the distance to the figure in focus (metres along the axis), or null */
+  focusDepth: number | null;
+  figures: FigureIn3d[];
+};
+
+const same = (a: WorldCam, b: WorldCam) =>
+  a.fovY === b.fovY && (a.roll ?? 0) === (b.roll ?? 0) && a.pos.every((v, i) => Math.abs(v - (b.pos[i] ?? 0)) < 1e-6) && a.target.every((v, i) => Math.abs(v - (b.target[i] ?? 0)) < 1e-6);
+
+/** The world camera of a shot at `localT` seconds into it. */
+export const shotCamOf = (episode: Episode, shot: Shot, localT: number): WorldCam => {
+  const s = setupOf(episode, shot);
+  return movedCam(shot, s, localT, shot.fx.includes("follow") ? stageAt(shot, localT) : null);
+};
+
+/**
+ * The whole world of a shot at an instant: the set, the lens, and every figure of `staged` (stageAt at the drawn
+ * time) stood on the floor and seen through the lens.
+ */
+export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged: Staged[]): ShotWorld => {
+  const s = setupOf(episode, shot);
+  const cam = movedCam(shot, s, localT, staged);
+  const before = movedCam(shot, s, Math.max(0, localT - 1 / 30), shot.fx.includes("follow") ? stageAt(shot, Math.max(0, localT - 1 / 30)) : null);
+  const after = movedCam(shot, s, Math.min(shot.duration, localT + 1 / 30), shot.fx.includes("follow") ? stageAt(shot, Math.min(shot.duration, localT + 1 / 30)) : null);
+  const moving = !(same(cam, before) && same(cam, after));
+  const focal = focalOf(cam);
+  const figures: FigureIn3d[] = [];
+  let focusDepth: number | null = null;
+  for (const [index, st] of staged.entries()) {
+    const was = s.base[index];
+    if (!was) {
+      continue;
+    }
+    const tall = buildOf(episode, st.subject.id).floorY * HEAD_R;
+    // where it stands: read through the lens at rest from where the 2D staging has it now (its moves included),
+    // without the hop or the settle, which go on after
+    const stood = standOf(s, st.x, st.u, tall);
+    const hips = add(stood.feet, [0, tall - 6 * HEAD_R, 0]);
+    const q = project(cam, hips);
+    if (!q) {
+      continue;
+    }
+    const u = (HEAD_R * focal) / q.depth;
+    const up = project(cam, add(hips, [0, 0.5, 0]));
+    const angle = up ? Math.atan2(up.x - q.x, q.y - up.y) : 0;
+    const floor = project(cam, stood.feet) ?? { x: q.x, y: q.y + 9 * u };
+    // the lens above it or below it, and how near: from its chest
+    const chest = add(hips, [0, 3 * HEAD_R, 0]);
+    const toCam = sub(cam.pos, chest);
+    const pitch = Math.atan2(toCam[1], Math.hypot(toCam[0], toCam[2]));
+    const persp = HEAD_R / len(toCam);
+    // the hop, the bob, the settle: what the 2D staging drew it off its spot by, at its size here
+    const drop = ((st.drop ?? 0) / Math.max(1, st.u)) * u;
+    const place: Staged = { ...st, x: q.x, y: q.y - 6 * u + drop, u };
+    figures.push({ index, stood, place, depth: q.depth, angle, pivot: { x: q.x, y: q.y }, floor, pitch, persp });
+    if (index === s.focus) {
+      focusDepth = q.depth;
+    }
+  }
+  return { stage: s.stage, setId: setIdOf(episode, shot, localT), cam, rest: s.rest, focal, moving, focusDepth, figures };
+};
+
+/** The resting lens's setup, for tools: the episode's key, the scene's set and where it looks. */
+export const describeShot = (episode: Episode, shot: Shot) => {
+  const s = setupOf(episode, shot);
+  return { episode: episodeKeyOf(episode), set: s.stage.id, rest: s.rest, focal: s.focal };
+};

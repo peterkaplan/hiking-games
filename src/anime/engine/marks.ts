@@ -1,0 +1,151 @@
+import { doorOpenAt } from "../render/backgrounds";
+import { floorAt, loadSet, marksOf, type SetHandle, setIds, type Vec3, variantFor, viewOf } from "../render/set3d/index";
+import { EPISODES } from "../episodes/index";
+import type { Episode, Shot } from "./types";
+
+/**
+ * WHERE PEOPLE STAND IN A 3D SET. The sets (render/set3d/index.ts) say where
+ * their floor is and where their own view looks; this says how a scene is
+ * staged in one: the line of action and the side of it the cameras keep to,
+ * so that a figure facing screen-right in the script faces the same way in
+ * the world in every shot of the scene, and a set's special places (the
+ * throne, the doorway a figure is seen through).
+ *
+ * Coordinates are the sets': three.js world, metres, +y up; a camera looking
+ * down +z has +x on its left.
+ */
+
+export type Stage = {
+  handle: SetHandle;
+  /** the set as loadSet was asked for it: "location" or "location:variant" */
+  id: string;
+  /** the floor point the scene's action is centred on */
+  centre: Vec3;
+  /** horizontal unit: the way a figure facing screen-right faces in the scene's master shot */
+  right: Vec3;
+  /** horizontal unit: from the line of action toward the side the cameras stand on */
+  side: Vec3;
+  /**
+   * named places: `throne` (whoever wears the crown stands before it), `doorway` (a figure seen through the doors
+   * stands just inside them, behind the leaves)
+   */
+  spots: Partial<Record<"throne" | "doorway", Vec3>>;
+  /** a camera stands inside this, x and z (a room's walls), when the set has walls near the action */
+  room: { min: [number, number]; max: [number, number] } | null;
+};
+
+const norm = (v: Vec3): Vec3 => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+
+/** The sets with a 3D set to shoot in. */
+let known: Set<string> | null = null;
+const has3d = (location: string) => {
+  known = known ?? new Set(setIds().map((id) => id.split(":")[0] ?? id));
+  return known.has(location);
+};
+
+/** Does this shot stand in a 3D set (the cel finish shoots every one it can in 3D)? An object insert keeps its 2D surface. */
+export const shotIn3d = (shot: Shot) => !shot.object && has3d(shot.location);
+
+const keys = new WeakMap<Episode, string>();
+
+/** The episode's name in EPISODES (repair-ep01, t7-funeral, ...): what a set's variants are keyed by. */
+export const episodeKeyOf = (episode: Episode): string => {
+  const done = keys.get(episode);
+  if (done !== undefined) {
+    return done;
+  }
+  let found = "";
+  for (const [key, text] of Object.entries(EPISODES)) {
+    const title = /^TITLE:\s*(.*)$/m.exec(text)?.[1]?.trim();
+    const number = /^EPISODE:\s*(.*)$/m.exec(text)?.[1]?.trim() ?? "";
+    if (title === episode.title.trim() && number === String(episode.episode ?? "").trim()) {
+      found = key;
+      break;
+    }
+  }
+  keys.set(episode, found);
+  return found;
+};
+
+/** How finely the doors' swing is built: a leaf at a twentieth of its swing at a time (each step is a set of its own). */
+const DOOR_STEPS = 20;
+
+/** The set a scene is staged in: its location, the episode's own variant of it (t7-funeral's church doors), a red sky. */
+export const stageIdOf = (episode: Episode, shot: Shot): string => {
+  const parts: string[] = [];
+  const own = variantFor(episodeKeyOf(episode), shot.location);
+  if (own) {
+    parts.push(own);
+  }
+  if (shot.fx.includes("red-sky")) {
+    parts.push("red-sky");
+  }
+  return parts.length > 0 ? `${shot.location}:${parts.join("+")}` : shot.location;
+};
+
+/** The set a shot is drawn in at an instant: as staged, with the doors as far open as they stand then. */
+export const setIdOf = (episode: Episode, shot: Shot, localT: number): string => {
+  const id = stageIdOf(episode, shot);
+  if (shot.location !== "doors") {
+    return id;
+  }
+  const open = Math.round(doorOpenAt(shot, localT) * DOOR_STEPS) / DOOR_STEPS;
+  if (open >= 1) {
+    return id;
+  }
+  const state = open <= 0 ? "shut" : `door=${open}`;
+  return id.includes(":") ? `${id}+${state}` : `${id}:${state}`;
+};
+
+/**
+ * Sets staged otherwise than along their own view. The throne room's line of action runs down the hall to the
+ * throne (+z), the cameras on the hall's -x side looking across it, so the throne is on the right of every shot
+ * and whoever faces it faces right; the action is centred between the hall's middle pillars, short of the dais.
+ * The doors' action is on the flags before the doorway (its face at z 11); a figure seen through the gap stands
+ * just inside, behind the leaves.
+ */
+const OWN: Record<string, (handle: SetHandle) => Partial<Stage>> = {
+  "throne-room": (h) => ({
+    centre: [0.4, floorAt(h, 0.4, 15), 15],
+    right: [0, 0, 1],
+    side: [-1, 0, 0],
+    spots: { throne: [0, floorAt(h, 0, 21.2), 21.2] },
+    room: { min: [-5.6, 1.5], max: [5.6, 23] },
+  }),
+  doors: () => ({
+    centre: [0, 0, 7.6],
+    spots: { doorway: [0, 0, 12.9] },
+  }),
+};
+
+const stages = new Map<string, Stage>();
+
+/** How a scene is staged in a set (the set id as setIdOf gives it). */
+export const stageOf = (id: string): Stage => {
+  const done = stages.get(id);
+  if (done) {
+    return done;
+  }
+  const handle = loadSet(id);
+  const view = viewOf(handle);
+  const marks = marksOf(handle);
+  const fwd = norm([view.target[0] - view.pos[0], 0, view.target[2] - view.pos[2]]);
+  // (a lens looking down f has f x up on its right)
+  const right: Vec3 = [-fwd[2], 0, fwd[0]];
+  const own = OWN[handle.location]?.(handle) ?? {};
+  const stage: Stage = {
+    handle,
+    id,
+    centre: [marks.focus[0], marks.floorY, marks.focus[1]],
+    right,
+    side: [-fwd[0], 0, -fwd[2]],
+    spots: {},
+    room: null,
+    ...own,
+  };
+  stages.set(id, stage);
+  return stage;
+};
