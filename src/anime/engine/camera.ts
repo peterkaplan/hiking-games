@@ -62,6 +62,8 @@ const OTS_ABOVE = 0.3;
 const PAST_ABOVE = 0.1;
 /** How much of the frame's height a doorway someone is seen through fills. */
 const DOORWAY_FILL = 0.62;
+/** How far off what a figure alone in the foreground looks at stands, when it is not a doorway (m). */
+const LOOK_AWAY = 14;
 
 export type V3 = Vec3;
 
@@ -262,10 +264,11 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     return { stage, rest, focal, focus, focusHead: head, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base, past: null };
   };
   let s = at(heightFor());
-  if (alonePast && stage.arch && cast.length === 0) {
-    // ...and the lens stands off to the side of the head, so that past it the doorway stands in the middle of the frame
-    const archMid = add(stage.arch.face, [0, stage.arch.height / 2, 0]);
-    const xOf = (aside: number) => project(at(heightFor(), aside).rest, archMid)?.x ?? W / 2;
+  if (alonePast && cast.length === 0) {
+    // ...and the lens stands off to the side of the head, so that past it what it looks at stands in the middle of
+    // the frame: the doorway, or the set as its own view runs away from the lens
+    const looked = stage.arch ? add(stage.arch.face, [0, stage.arch.height / 2, 0]) : add(head, mul(toCam, -LOOK_AWAY));
+    const xOf = (aside: number) => project(at(heightFor(), aside).rest, looked)?.x ?? W / 2;
     let lo = -3;
     let hi = 3;
     const rising = xOf(hi) > xOf(lo);
