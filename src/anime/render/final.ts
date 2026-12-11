@@ -90,9 +90,11 @@ export type CastPlanes = {
 
 /** The light of the shot being drawn, in the cel finish (video only: the printed finishes keep their inks). */
 let scene: SceneLight | null = null;
-/** Where the scene's lamp is in the frame being photographed (px of a 1080-wide frame), or null. */
-/** The scene's lamp while its cast is drawn, in px of a 1080-wide frame, and how much longer the lens is than the wide shot's. */
-let lampNow: { x: number; y: number; size: number } | null = null;
+/**
+ * The scene's lamp while its cast is drawn, in px of a 1080-wide frame, and how much longer the lens is than the wide
+ * shot's; in a 3D set also where it hangs in the world (m), so its edge on a figure falls off with the true distance.
+ */
+let lampNow: { x: number; y: number; size: number; at3?: Pt3 } | null = null;
 /** The last frame's lamp as metered (lookdev prints it): where it is in px of a 1080-wide frame, and the lens size. */
 let lampMetered: { x: number; y: number; size: number } | null = null;
 export const lampMeter = () => lampMetered;
@@ -1094,7 +1096,7 @@ const tintBy = (lctx: Ctx2D, layer: HTMLCanvasElement, tint: readonly [number, n
  * stays dark), and a thin hot edge runs just inside the line on the side that faces it, added, as a light adds.
  * The key's rim (the 3D body's own) follows the key; this follows the lamp.
  */
-const lampRimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, place: { x: number; y: number; u: number }, pixel: number) => {
+const lampRimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, place: Staged, pixel: number) => {
   if (!lampNow) {
     return;
   }
@@ -1124,16 +1126,57 @@ const lampRimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, place: { x: number; y:
     into.fillStyle = g;
     into.fillRect(0, 0, layer.width, layer.height);
   });
-  // the hot edge, inside the line, on the side facing the lamp
-  const band = insetBand(layer, dx / far, dy / far, unit * 0.045, Math.max(1.5, unit * 0.02), LAMP_EDGE);
+  // the hot edge, inside the line, on the side facing the lamp; in a 3D set as strong as the lamp is near the figure
+  // in the world (a lantern a step away from him lights an edge however far off a long lens puts it in the frame)
+  const stood = lampNow.at3 ? world3d?.byPlace.get(place)?.stood : undefined;
+  const near3 = stood && lampNow.at3 ? Math.hypot(lampNow.at3[0] - stood.feet[0], lampNow.at3[1] - stood.feet[1] - stood.tall, lampNow.at3[2] - stood.feet[2]) : null;
+  const band = insetBand(layer, dx / far, dy / far, unit * 0.045, near3 === null ? Math.max(1.5, unit * 0.02) : Math.max(2, unit * 0.03), LAMP_EDGE);
   if (band) {
     lctx.globalCompositeOperation = "lighter";
     // (a tighter fall than the warmth's: an edge catches the lamp only near it)
-    lctx.globalAlpha = Math.min(1, 1.2 / (1 + (far / size / 350) ** 2));
+    lctx.globalAlpha = near3 === null ? Math.min(1, 1.2 / (1 + (far / size / 350) ** 2)) : Math.min(LAMP_EDGE_MOST, 1.5 / (1 + (near3 / LAMP_EDGE_REACH) ** 2));
     lctx.drawImage(band, 0, 0);
   }
   lctx.restore();
 };
+
+/** The warm lamp of a 3D set nearest the figure in focus, within a few metres, where the lens sees it. */
+const nearLampOf = (practicals: readonly { pos: readonly number[]; color: readonly number[] }[], world: ShotWorld) => {
+  const f = world.figures.find((g) => !g.place.subject.flags.includes("fg")) ?? world.figures[0];
+  if (!f) {
+    return null;
+  }
+  const head: [number, number, number] = [f.stood.feet[0], f.stood.feet[1] + f.stood.tall, f.stood.feet[2]];
+  let best: { pos: readonly number[]; d: number } | null = null;
+  for (const p of practicals) {
+    const [r = 0, , b = 0] = p.color;
+    if (r <= b * 1.15) {
+      continue;
+    }
+    const d = Math.hypot((p.pos[0] ?? 0) - head[0], (p.pos[1] ?? 0) - head[1], (p.pos[2] ?? 0) - head[2]);
+    if (d < NEAR_LAMP && (!best || d < best.d)) {
+      best = { pos: p.pos, d };
+    }
+  }
+  if (!best) {
+    return null;
+  }
+  const at3: Pt3 = [best.pos[0] ?? 0, best.pos[1] ?? 0, best.pos[2] ?? 0];
+  return lampSeen(world, at3);
+};
+
+/** A lamp in the world, where the lens sees it (null behind the lens). */
+const lampSeen = (world: ShotWorld, at3: Pt3) => {
+  const seen = project(world.cam, at3);
+  return seen ? { x: seen.x, y: seen.y, at3 } : null;
+};
+
+/** A lamp's edge in a 3D set: at most this strong, and half that this far from the figure's head (m). */
+const LAMP_EDGE_MOST = 0.6;
+const LAMP_EDGE_REACH = 2.2;
+
+/** How near a set's lamp must be to a figure to put its edge on it (m). */
+const NEAR_LAMP = 7;
 
 /** A blade made legendary gives off light: its own shape, blurred tight and wide, into the light layer the photography blooms. */
 const drawBladeLight = (glow: Ctx2D, layer: HTMLCanvasElement, pixel: number) => {
@@ -3022,9 +3065,10 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
   }
   // rain in the near air the set leaves out (a set without rain of its own keeps the drawn rain behind the figures too)
   const rainFar = handle.animated ? false : drawWeather(under, shot, localT, "far");
-  // the scene's lamp, where the lens sees it: its warm edge on whoever stands near it (drawCast)
-  const lampAt = lamp3 ? project(world.cam, lamp3) : null;
-  lampNow = lampAt ? { x: lampAt.x, y: lampAt.y, size: (world.focal * 4) / (2380 * Math.max(1, focus ?? 4)) } : null;
+  // the scene's lamp, where the lens sees it: its warm edge on whoever stands near it (drawCast); at night in a set
+  // with no lamp of the scene's own, the set's warm lamp nearest the figure in focus
+  const lampAt = lamp3 ? lampSeen(world, lamp3) : base.night ? nearLampOf(setLight.practicals ?? [], world) : null;
+  lampNow = lampAt ? { x: lampAt.x, y: lampAt.y, size: (world.focal * 4) / (2380 * Math.max(1, focus ?? 4)), at3: lampAt.at3 } : null;
 
   // the scene's kerb, where its sitter sat: part of the set from then on
   const kerb = kerbOf(episode, shot);

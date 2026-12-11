@@ -70,7 +70,8 @@ window.frame = async (n, bare) => {
   c.height = 1920;
   drawFrame(c.getContext("2d"), ep, s.start + Math.min(s.duration * __AT__, s.duration - 0.05), { mode: "final" });
   const m = photoLast;
-  window.metered = m ? ["median", m.median.toFixed(3), "gamma", m.gamma.toFixed(3), "fig", m.figGamma.toFixed(3), "glow x" + m.glowGain.toFixed(2), m.highKeyed ? "high-key" : "", lampMeter() ? "lamp " + lampMeter().x.toFixed(0) + "," + lampMeter().y.toFixed(0) + " size " + lampMeter().size.toFixed(2) : ""].join(" ").trim() : "";
+  const lampSays = lampMeter() ? "lamp " + lampMeter().x.toFixed(0) + "," + lampMeter().y.toFixed(0) + " size " + lampMeter().size.toFixed(2) : "";
+  window.metered = m ? ["median", m.median.toFixed(3), "gamma", m.gamma.toFixed(3), "fig", m.figGamma.toFixed(3), "glow x" + m.glowGain.toFixed(2), m.highKeyed ? "high-key" : "", lampSays].join(" ").trim() : lampSays;
   return c.toDataURL("image/png");
 };
 // --time=N: draw N consecutive frames (at 30 fps) ending at the lookdev frame, after one untimed frame, and time each

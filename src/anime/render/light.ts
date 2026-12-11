@@ -25,6 +25,9 @@ export type SceneLight = {
   ground: Rgb01;
   keyMul: Rgb01;
   shadeMul: Rgb01;
+  /** in a 3D set, what the light does to skin, lit and in shade, where it is not keyMul and shadeMul part way */
+  skinMul?: Rgb01;
+  skinShadeMul?: Rgb01;
   lineTint: Rgb01;
   rim?: { color: string; width: number };
   haze: { color: Rgb01; dist: number };
@@ -195,13 +198,13 @@ export const sceneLook = (look: Look, light: SceneLight): Look => {
   const line = light.night ? 0.5 : 0.15;
   const out: Look = {
     ...look,
-    skin: times(look.skin, partWay(k, 0.6)),
+    skin: times(look.skin, light.skinMul ?? partWay(k, 0.6)),
     hair: times(look.hair, k),
     hairLight: times(look.hairLight, k),
     cloth: times(look.cloth, k),
     trim: times(look.trim, k),
     eye: times(look.eye, k),
-    skinShade: times(look.skinShade, partWay(s, 0.7)),
+    skinShade: times(look.skinShade, light.skinShadeMul ?? partWay(s, 0.7)),
     hairShade: times(look.hairShade, s),
     clothShade: times(look.clothShade, s),
     skinLine: toward(look.skinLine, light.lineTint, line),
@@ -233,6 +236,8 @@ export type SetLight = {
   fill: Rgb01;
   shade: Rgb01;
   rim: Rgb01;
+  /** its lamps, the strongest first */
+  practicals?: readonly { pos: V3; color: Rgb01; radius: number }[];
 };
 
 /** A lens's axes in the world: its right, its up, and back toward whoever looks through it. */
@@ -292,6 +297,12 @@ export const sceneLightIn3d = (base: SceneLight, set: SetLight, axes: LensAxes):
   const shade = tamed(set.shade);
   const setShade: Rgb01 = [keyMul[0] * shade[0], keyMul[1] * shade[1], keyMul[2] * shade[2]];
   const shadeMul = mixRgb(base.shadeMul, setShade, SET_HUE);
+  // skin keeps to skin: the light's hue on it is held to a little (a blue night or a violet gloom would grey it to
+  // ash), and at night the warmth of the lamp nearest the action is on it, as the lamp's rim is on its edge
+  const lamp = base.night ? warmest(base, set) : null;
+  const warmth = lamp ? partWay(scaleTo(lamp, 1), SKIN_LAMP) : ([1, 1, 1] as Rgb01);
+  const skinMul = times3(held(partWay(keyMul, 0.6), SKIN_HUE), warmth);
+  const skinShadeMul = times3(held(partWay(shadeMul, 0.7), SKIN_SHADE_HUE), partWay(warmth, 0.5));
   const rimRgb = scaleTo(set.rim, 1);
   const rim =
     base.rim ??
@@ -305,6 +316,31 @@ export const sceneLightIn3d = (base: SceneLight, set: SetLight, axes: LensAxes):
     screenKey,
     keyMul,
     shadeMul,
+    skinMul,
+    skinShadeMul,
     ...(rim ? { rim } : {}),
   };
+};
+
+/** How much of a light's own hue skin takes, lit and in shade (of the way from grey). */
+const SKIN_HUE = 0.25;
+const SKIN_SHADE_HUE = 0.4;
+/** How far toward a warm lamp's colour skin goes at night. */
+const SKIN_LAMP = 0.03;
+
+/** A colour held to `t` of its hue: the way from its own grey (same luma) to it. */
+const held = (c: Rgb01, t: number): Rgb01 => {
+  const y = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+  return [y + (c[0] - y) * t, y + (c[1] - y) * t, y + (c[2] - y) * t];
+};
+const times3 = (a: Rgb01, b: Rgb01): Rgb01 => [a[0] * b[0], a[1] * b[1], a[2] * b[2]];
+
+/** The night's warm lamp: the scene's own lantern, else the set's strongest lamp that is warm (red over blue). */
+const warmest = (base: SceneLight, set: SetLight): Rgb01 | null => {
+  const own = base.points[0]?.color;
+  if (own && own[0] > own[2]) {
+    return own;
+  }
+  const lamp = (set.practicals ?? []).find((p) => p.color[0] > p.color[2] * 1.15);
+  return lamp ? lamp.color : null;
 };
