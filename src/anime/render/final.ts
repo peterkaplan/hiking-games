@@ -888,12 +888,13 @@ export const drawCast = (
         lctx.fillStyle = light.wash;
         lctx.fillRect(0, 0, layer.width, layer.height);
       }
-      // cel light: the side turned from the key falls into one flat shadow tone with a hard edge
+      // cel light: the side turned from the key falls into one flat shadow tone with a hard edge (unless the set
+      // lights the figures in their print, body3d/index.ts, with its shadow shapes)
       const cx = place.x * base.a + base.e;
       const dir = place.turn < 0 ? -1 : 1;
       const edge = cx - dir * place.u * 1.9 * pixel;
       lctx.globalCompositeOperation = "source-atop";
-      lctx.fillStyle = "rgba(60,36,110,0.2)";
+      lctx.fillStyle = figureLightOf(shot.location) ? "rgba(0,0,0,0)" : "rgba(60,36,110,0.2)";
       lctx.beginPath();
       lctx.moveTo(edge, 0);
       lctx.lineTo(edge - dir * place.u * 0.5 * pixel, layer.height);
@@ -924,7 +925,8 @@ export const drawCast = (
       lctx.fillRect(0, 0, layer.width, layer.height);
       lctx.globalCompositeOperation = "source-over";
     }
-    if (past) {
+    // (a set that lights its figures in their print keeps a backlit rim on the nearest one too)
+    if (past && !(cel && figureLightOf(shot.location))) {
       // nearest the lens and out of the light: one step down, so the eye goes past it
       lctx.globalCompositeOperation = "source-atop";
       lctx.fillStyle = cel ? "rgba(20,12,40,0.45)" : "rgba(30,22,62,0.34)";

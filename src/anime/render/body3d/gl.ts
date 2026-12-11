@@ -89,7 +89,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /** How far the light's view of a surface is flattened top to bottom: a little, so tops and undersides still turn. */
 const FLATTEN = 0.8;
 /** Where the shadow starts, as N.L: wide enough that every turned side is in shadow. */
-const TERMINATOR = 0.25;
+const TERMINATOR = 0.32;
+/** How far a backlit set's rim goes toward its own colour, inside the line on the side facing the light. */
+const RIM_STRENGTH = 0.75;
 /** Depth is written as 0..1 over this many head radii either side of the figure's middle. */
 const DEPTH_SPAN = 8;
 /** Line weights, as the drawn body's: the outline, a line inside the figure, a fold. */
@@ -145,11 +147,11 @@ out float vBias;
 out float vPlate;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
-  // across a plate, counted from its edge nearer the key: the way round it the normal turns, against the light
+  // across a plate, counted from its edge on the key's side of the picture: the way round it the normal turns
   vPlate = -1.0;
   if (aPlate.x >= 0.0) {
     vec3 across = mat3(modelMatrix) * vec3(cos(aPlate.y), 0.0, -sin(aPlate.y));
-    vPlate = dot(across, uLight) > 0.0 ? 1.0 - aPlate.x : aPlate.x;
+    vPlate = across.x * uLight.x > 0.0 ? 1.0 - aPlate.x : aPlate.x;
   }
   vW = w.xyz;
   vP = position;
@@ -208,6 +210,7 @@ uniform sampler2D tMat;
 uniform vec2 uDrape;
 uniform float uFoldHalf;
 uniform float uVideo;
+uniform float uUnit;
 in vec3 vP;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
@@ -269,15 +272,20 @@ void main() {
   float spec = dot(n, normalize(uLight + vec3(0.0, 0.0, 1.0)));
   bool gloss = false;
   if (mat == ${MAT.metal}) {
+    // a key from well round the side still glances off a plate facing the lens: the half way is taken nearer it
+    vec3 glance = normalize(uLight + vec3(0.0, 0.0, 2.0));
+    spec = dot(n, glance);
     // on video a plate is lighter than the cloth under it, so it reads as metal and its edge as an edge
     lit = mix(vFill, vec3(1.0), 0.28 * uVideo);
-    // one streak down each plate, three tenths of the way across from its lit edge, only where the key reaches,
-    // widest where the glance is brightest and running out to points; not on the narrow lames (pauldrons, faulds,
-    // tassets, a gorget), whose few facets would step it
+    // one streak down each plate, a quarter of the way across from its edge on the key's side of the picture; a
+    // lens shape, widest where the plate bulges up a
+    // little toward the key (the top of a breastplate) and running out to points above and below; not on the
+    // narrow lames (pauldrons, faulds, tassets, a gorget), whose few facets would step it
     int id = int(round(vId));
     bool lame = (id >= ${ID.fauld} && id <= ${ID.pauldron2R}) || id == ${ID.gorget};
-    float halfWidth = 0.06 * smoothstep(0.85, 0.97, spec);
-    gloss = !lame && !inside && !dark && vPlate >= 0.0 && abs(vPlate - 0.3) < halfWidth;
+    float across = abs(vPlate - 0.25);
+    float halfWidth = 0.045 * smoothstep(-0.1, 0.12, n.y) * (1.0 - smoothstep(0.3, 0.55, n.y));
+    gloss = !lame && !inside && !dark && vPlate >= 0.0 && across < halfWidth;
   } else if (mat == ${MAT.leather}) {
     // darker than cloth, with a sheen and a stitch line set in from the edge
     lit = mix(vFill, vShade, 0.45);
@@ -582,6 +590,9 @@ void main() {
   float sr = 0.0;
   float sb = 0.0;
   float sw = 0.0;
+  // and every piece's, for a sliver
+  float ar = 0.0;
+  float aw = 0.0;
   float k2 = -0.5 / (uSigma * uSigma);
   for (int k = -uRadius; k <= uRadius; k++) {
     ivec2 q = p + dir * k;
@@ -589,15 +600,23 @@ void main() {
       continue;
     }
     vec4 t = texelFetch(tSrc, q, 0);
-    if (abs(t.g - c.g) > 0.5 / 255.0) {
+    if (t.g <= 0.0) {
       continue;
     }
     float w = exp(float(k * k) * k2);
+    ar += t.r * w;
+    aw += w;
+    if (abs(t.g - c.g) > 0.5 / 255.0) {
+      continue;
+    }
     sr += t.r * w;
     sb += t.b * w;
     sw += w;
   }
-  oMask = vec4(sr / sw, c.g, sb / sw, 1.0);
+  // a sliver of a piece showing between two others (a waistband under a hem) is too thin to have a shadow of its
+  // own: it takes the shadow round it, or it is a broken line of light along the seam
+  float own = smoothstep(0.12, 0.3, sw / aw);
+  oMask = vec4(mix(ar / aw, sr / sw, own), c.g, sb / sw, 1.0);
 }
 `;
 
@@ -626,6 +645,7 @@ uniform float uFoldK;
 uniform float uScreen;
 uniform float uInnerK;
 uniform vec3 uLight;
+uniform sampler2D tShade;
 out vec4 oEdge;
 ${MATERIAL_OF}
 ${READ}
@@ -678,8 +698,11 @@ void main() {
         w = max(w, uWeight.y);
       }
     } else if (id1 != id0) {
-      // sewn pieces: a line where one stands clear of the other, or where it turns away at its own edge
-      float sewn = uWeight.y * max(smoothstep(uJoin, uJoin * 3.0, gap), smoothstep(0.4, 0.15, abs(n0.z)));
+      // sewn pieces: a line where one stands clear of the other, or where it turns away at its own edge; on the
+      // screen from a smaller gap, so a hem lying close on the cloth under it is one line, not a dash wherever it
+      // happens to stand clear
+      float join = uScreen > 0.5 ? uJoin * 0.3 : uJoin;
+      float sewn = uWeight.y * max(smoothstep(join, uJoin * 3.0, gap), smoothstep(0.4, 0.15, abs(n0.z)));
       if (same) {
         seam = max(seam, sewn);
       } else {
@@ -696,7 +719,8 @@ void main() {
   vec3 inkHere = k0.rgb;
   if (seam > w) {
     w = seam;
-    inkHere = mix(c0, k0.rgb, 0.75);
+    // on the screen from the shadow tone, so a seam in shadow is never lighter than the shadow round it
+    inkHere = mix(uScreen > 0.5 ? texelFetch(tShade, p, 0).rgb : c0, k0.rgb, 0.75);
   }
   if (mat == ${MAT.cloth} || mat == ${MAT.leather}) {
     // a fold: a crest of the valley, one pixel wide, its weight fading out where the valley
@@ -840,7 +864,7 @@ void main() {
     }
     if (uRim.a > 0.0) {
       // the set's light behind the figure: a band inside the outline wherever the outline faces it
-      for (int k = 1; k <= 12; k++) {
+      for (int k = 1; k <= 24; k++) {
         float t = float(k);
         if (t > uRimReach) {
           break;
@@ -975,6 +999,7 @@ const setup = (): Gl => {
       uDrape: { value: new Vector2() },
       uFoldHalf: { value: (HOUSE_LINE * WEIGHT.fold) / 2 },
       uVideo: { value: 1 },
+      uUnit: { value: 100 },
     },
     side: DoubleSide,
   });
@@ -1051,6 +1076,7 @@ const setup = (): Gl => {
     uScreen: { value: 1 },
     uInnerK: { value: 0.69 },
     uLight: light,
+    tShade: { value: target.textures[3] },
   });
   const row = pass(ROW_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size }, uReach: reach, uHalf: half });
   const line = pass(LINE_FRAG, {
@@ -1164,12 +1190,12 @@ const cardSlot = (g: Gl, i: number, side: number): CardSlot => {
 const PLATE_TURN = 0.3;
 
 /**
- * Where one plate's vertices [a, b) sit across it: the angle each normal turns round the vertical from the
- * plate's own middle, as 0..1 from one edge to the other, and that middle's angle (model space). A plate
- * wraps the body or a limb, so across it is round it, and a streak drawn at one share of the way across runs
- * down its length as the light's glance off a curved plate does.
+ * Where one plate's vertices [a, b) sit across it: how far along the plate's own horizontal (square to its
+ * middle normal), as 0..1 from one edge to the other, and that middle's angle (model space). Measured by place,
+ * not by how far the normal has turned, so on a boxy plate whose turn is all at its corners a share of the way
+ * across is still that share of its width; a streak drawn there runs down the plate's length.
  */
-const plateRun = (n: Float32Array, out: Float32Array, a: number, b: number) => {
+const plateRun = (n: Float32Array, pos: readonly number[], out: Float32Array, a: number, b: number) => {
   let sx = 0;
   let sz = 0;
   for (let i = a; i < b; i += 1) {
@@ -1181,10 +1207,16 @@ const plateRun = (n: Float32Array, out: Float32Array, a: number, b: number) => {
   const s = Math.sin(mid);
   let lo = Number.POSITIVE_INFINITY;
   let hi = Number.NEGATIVE_INFINITY;
+  let at0 = Number.POSITIVE_INFINITY;
+  let at1 = Number.NEGATIVE_INFINITY;
   for (let i = a; i < b; i += 1) {
     const x = n[i * 3] ?? 0;
     const z = n[i * 3 + 2] ?? 0;
-    // a normal pointing up or down says nothing about where across the plate it is
+    // where across it the vertex stands, along the plate's own horizontal
+    const at = (pos[i * 3] ?? 0) * c - (pos[i * 3 + 2] ?? 0) * s;
+    at0 = Math.min(at0, at);
+    at1 = Math.max(at1, at);
+    // a normal pointing up or down says nothing about how far the plate turns
     if (Math.hypot(x, z) < 0.3) {
       continue;
     }
@@ -1192,31 +1224,36 @@ const plateRun = (n: Float32Array, out: Float32Array, a: number, b: number) => {
     lo = Math.min(lo, turn);
     hi = Math.max(hi, turn);
   }
-  if (!(hi - lo > PLATE_TURN)) {
+  if (!(hi - lo > PLATE_TURN && at1 > at0)) {
     return;
   }
   for (let i = a; i < b; i += 1) {
-    const x = n[i * 3] ?? 0;
-    const z = n[i * 3 + 2] ?? 0;
-    const turn = Math.atan2(x * c - z * s, z * c + x * s);
-    out[i * 2] = clamp((turn - lo) / (hi - lo), 0, 1);
+    const at = (pos[i * 3] ?? 0) * c - (pos[i * 3 + 2] ?? 0) * s;
+    out[i * 2] = clamp((at - at0) / (at1 - at0), 0, 1);
     out[i * 2 + 1] = mid;
   }
 };
+
+/** Pieces that are halves of one plate (a breastplate in two halves meeting on its ridge): one streak across both. */
+const PLATE_OF: Record<number, number> = { [ID.breastplate2]: ID.breastplate };
 
 /** Each vertex's place across its plate (see plateRun), or -1 off metal; a plate is a run of one metal piece. */
 const platesOf = (m: Built, normals: Float32Array): Float32Array => {
   const count = m.pos.length / 3;
   const out = new Float32Array(count * 2).fill(-1);
+  const plateOf = (v: number) => {
+    const id = Math.round(m.paint[v * PAINT + 9] ?? 0);
+    return PLATE_OF[id] ?? id;
+  };
   let start = 0;
   while (start < count) {
-    const id = m.paint[start * PAINT + 9] ?? 0;
+    const id = plateOf(start);
     let end = start + 1;
-    while (end < count && m.paint[end * PAINT + 9] === id) {
+    while (end < count && plateOf(end) === id) {
       end += 1;
     }
-    if (materialOf(Math.round(id)) === "metal") {
-      plateRun(normals, out, start, end);
+    if (materialOf(id) === "metal") {
+      plateRun(normals, m.pos, out, start, end);
     }
     start = end;
   }
@@ -1576,8 +1613,9 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const px = ctx.canvas.width / 1080;
   const outline = video ? clamp(HALF * scale, PEN.outline[0], PEN.outline[1]) * px : Math.max(HALF * scale, lineFloor() * 0.8);
   const inner = video ? clamp(HALF * scale * 0.69, PEN.inner[0], PEN.inner[1]) * px : outline;
-  if (g.cel.uniforms.uVideo) {
+  if (g.cel.uniforms.uVideo && g.cel.uniforms.uUnit) {
     g.cel.uniforms.uVideo.value = video ? 1 : 0;
+    g.cel.uniforms.uUnit.value = scale * ss;
   }
   // a fold is a fine line, but never finer than the page's floor under the line
   loadFolds(g, o.folds, video ? (PEN.fold * px) / scale : Math.max((HOUSE_LINE * WEIGHT.fold * 1.45) / 2, (lineFloor() * 0.6) / scale));
@@ -1748,7 +1786,7 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const rimOn = Boolean(rim && sk);
   if (rim && sk && u.uRimReach) {
     const c = rimColor(rim.color);
-    (u.uRim?.value as Vector4).set(c[0], c[1], c[2], 0.35 * c[3]);
+    (u.uRim?.value as Vector4).set(c[0], c[1], c[2], RIM_STRENGTH * c[3]);
     const l = Math.hypot(sk[0], sk[1]) || 1;
     (u.uRimDir?.value as Vector2).set(sk[0] / l, sk[1] / l);
     u.uRimReach.value = outline * ss + rim.width * px * ss;

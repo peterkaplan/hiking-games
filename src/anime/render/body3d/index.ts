@@ -40,17 +40,18 @@ export const setFigureLight = (light: FigureLight | null) => {
 };
 
 /**
- * Where each set's key is, seen from the lens, three-quarters in front of the figures as a key is drawn: the windows
+ * Where each set's key is, seen from the lens, well round to one side and a little in front, so a torso turns
+ * into its shadow on the far side and the near side is lit (a key further in front lights a figure flat): the windows
  * of the throne room up to the left, the hall beyond the
  * doors behind the figures (a backlit set, so its warm light is caught inside the line), the truck's lamps at the
  * crossing, the alley's lamp up to the right. A set not here keeps each figure's own key.
  */
 const SET_LIGHT: Record<string, FigureLight> = {
-  "throne-room": { screenKey: [-0.5, 0.6, 0.65] },
-  white: { screenKey: [-0.45, 0.6, 0.65] },
-  "town-street": { screenKey: [-0.5, 0.6, 0.65] },
-  "alley-rain": { screenKey: [0.5, 0.55, 0.65] },
-  doors: { screenKey: [0.45, 0.55, -0.7], rim: { color: "rgba(255,196,124,1)", width: 3 } },
+  "throne-room": { screenKey: [-0.7, 0.6, 0.35] },
+  white: { screenKey: [-0.7, 0.6, 0.35] },
+  "town-street": { screenKey: [-0.7, 0.6, 0.35] },
+  "alley-rain": { screenKey: [0.7, 0.55, 0.35] },
+  doors: { screenKey: [0.45, 0.55, -0.7], rim: { color: "rgba(255,196,124,1)", width: 5 } },
   crossing: { screenKey: [0.75, 0.3, -0.45], rim: { color: "rgba(255,232,186,1)", width: 3 } },
 };
 
