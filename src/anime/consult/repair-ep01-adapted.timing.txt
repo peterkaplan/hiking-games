@@ -1,0 +1,91 @@
+  0    0.00  1.0 F crossing     WS  [kai] snd:SND horn | snd:SND brakes | sfx:SFX HONNNK
+  1    1.00  0.5 F truck        CU  [] snd:SND crash | sfx:SFX CRASH
+  2    1.50  3.4 F crossing     CU  [] snd:SND heartbeat | snd:SND flatline | snd:SND quiet | system:SYSTEM From: Chief / 02:07 | system:SYSTEM Copier's jammed again. Fix it before the 7:00 meeting.
+  3    4.90  2.0 F white        WS  [kai] snd:SND gasp-man
+  4    6.90  3.0 F white        MS  [kai] think:KAI(2.66s) ...I'll be late for the meeting.
+  5    9.90  4.5 F white        MS  [ari+kai] snd:SND choir | tag:TAG Aria [Goddess] | say:ARI(4.18s) Welcome, Grandpa! What a long, full life!
+  6   14.40  2.3 F white        MS  [kai+ari] snd:SND flip | say:KAI(1.49s) ...I'm 28.
+  7   16.70  3.5 F white        CU  [] system:SYSTEM Souls Due Today / Kaito Mizuno, 82 / Cause: old age
+  8   20.20  1.1 F white        CU  [ari] snd:SND gulp | snd:SND quiet | sfx:SFX GULP!!
+  9   21.30  2.4 F white        MS  [ari+kai] say:ARI(2.09s) Oopsie!
+ 10   23.70  1.2 F white        MS  [kai+ari] snd:SND shove | say:KAI(0.94s) OOPSIE?!
+ 11   24.90  2.4 F white        MS  [kai+ari] say:ARI(2.12s) I c-can fix this!
+ 12   27.30  0.9 F white        CU  [kai] snd:SND ding
+ 13   28.20  3.8 F white        MS  [ari+kai] say:ARI(3.47s) A cheat skill! Just... keep this between us?
+ 14   32.00  1.7 F white        MS  [kai] say:KAI(1.36s) Can I get that in writing—
+ 15   33.70  0.8 F white        WS  [kai] snd:SND whoosh
+ 16   34.50  2.5 F white        MS  [ari] say:ARI(2.19s) Perfect timing! Bye-bye!
+ 17   37.00  2.0 F throne-room  WS  [kai+tkb+crowd] snd:SND murmur
+ 18   39.00  2.4 F throne-room  MS  [kai+tkb+crowd] say:TKB(2.14s) No way... ISEKAI!!
+ 19   41.40  1.4 F throne-room  MS  [kng] say:KNG(0.81s) ...Two?
+ 20   42.80  3.3 F throne-room  MS  [kng] tag:TAG King Albrecht III [King] | say:KNG(2.98s) Well? Which of you is my hero?
+ 21   46.10  1.7 F throne-room  MS  [tkb] say:TKB(1.36s) Status, OPEN!
+ 22   47.80  3.0 F throne-room  MS  [tkb] system:SYSTEM Status / Takeru Kurogane, 17 / [Hero] Rank S
+ 23   50.80  1.0 F throne-room  MS  [tak] snd:SND shine
+ 24   51.80  1.2 F throne-room  WS  [nob+tak+lady] snd:SND cheer
+ 25   53.00  2.3 F throne-room  MS  [kai+tak] say:TAK(1.96s) Your turn, old man.
+ 26   55.30  2.2 F throne-room  MS  [kai] say:KAI(1.91s) ...Status... open?
+ 27   57.50  3.0 F throne-room  MS  [kai] snd:SND blip | system:SYSTEM Status / Kaito Mizuno, 28 / [Repair] Rank F
+ 28   60.50  1.4 F throne-room  WS  [nob+kng+lady] 
+ 29   61.90  1.0 F throne-room  MS  [kai] 
+ 30   62.90  0.9 F throne-room  MS  [lady] snd:SND snicker
+ 31   63.80  2.8 F throne-room  WS  [nob+tak+lady+kai] snd:SND laughter | sfx:SFX HAHAHAHA | say:NOB(2.46s) A tinker!
+ 32   66.60  1.9 F throne-room  MS  [lady] say:LADY(1.59s) Fix my chamber pot!
+ 33   68.50  1.4 F throne-room  MS  [kai] 
+ 34   69.90  1.6 F throne-room  MS  [kng] snd:SND thump | snd:SND dread | say:KNG(1.2s) Throw him out.
+ 35   71.50  2.9 F throne-room  MS  [kai] say:KAI(1.91s) ...Is there severance pay?
+ 36   74.40  1.2 F throne-room  MS  [kng] 
+ 37   75.60  1.4 F throne-room  MS  [kai] snd:SND coins
+ 38   77.00  2.7 F throne-room  MS  [kai+tak] say:TAK(2.43s) Go fix yourself a new life.
+ 39   79.70  0.9 F throne-room  MS  [grd+kai+gd2] snd:SND clank
+ 40   80.60  1.2 F doors        WS  [kai+grd] snd:SND rain | snd:SND shove | say:KAI(0.86s) W-wait—!
+ 41   81.80  1.2 F doors        WS  [kai+grd] snd:SND slam
+ 42   83.00  2.6 F throne-room  WS  [nob+tak+lady] snd:SND cheer | say:NOB(2.3s) To the HERO!
+ 43   85.60  2.0 F doors        WS  [kai] 
+ 44   87.60  2.6 F alley-rain   MS  [kai] system:SYSTEM Bakery / BREAD — 5 copper
+ 45   90.20  1.0 F alley-rain   MS  [kai] snd:SND stomach | sfx:SFX GRRRUMBLE
+ 46   91.20  2.0 F alley-rain   WS  [kai] snd:SND creak
+ 47   93.20  1.2 F alley-rain   WS  [kai+srv] snd:SND crash
+ 48   94.40  1.0 F alley-rain   CU  [] snd:SND clatter
+ 49   95.40  1.2 F alley-rain   WS  [kai+srv] snd:SND slam
+ 50   96.60  1.4 F crossing     CU  [] snd:SND buzz | system:SYSTEM From: Chief / 02:07 | system:SYSTEM Copier's jammed again. Fix it before the 7:00 meeting.
+ 51   98.00  3.0 F alley-rain   MS  [kai] system:SYSTEM [Repair] / Broken sword (junk) / Repair?   YES   NO
+ 52  101.00  0.9 F alley-rain   MS  [kai] snd:SND tap | snd:SND quiet | system:SYSTEM YES
+ 53  101.90  1.0 F alley-rain   CU  [kai] 
+ 54  102.90  3.0 F alley-rain   CU  [] snd:SND vwoom | snd:SND miracle | sfx:SFX VWOOOOM
+ 55  105.90  3.0 F alley-rain   MS  [kai] system:SYSTEM Repair complete. / Dragonslayer Gram / Rank: LEGENDARY
+ 56  108.90  1.0 F alley-rain   CU  [] 
+ 57  109.90  1.4 F alley-rain   MS  [kai] snd:SND tink
+ 58  111.30  1.2 F alley-rain   CU  [] snd:SND sword | sfx:SFX SHING!!
+ 59  112.50  1.0 F alley-rain   MS  [kai] 
+ 60  113.50  2.3 F alley-rain   MS  [kai] say:KAI(2.01s) ...Status, open.
+ 61  115.80  1.9 F alley-rain   MS  [kai] system:SYSTEM Status / [Repair] Rank F
+ 62  117.70  3.0 F alley-rain   MS  [kai] snd:SND quiet | system:SYSTEM [Repair] / Restores ANYTHING / to its original state.
+ 63  120.70  1.2 F alley-rain   WS  [kai] 
+ 64  121.90  1.0 F alley-rain   MS  [kai] 
+ 65  122.90  0.9 F alley-rain   MS  [kai] 
+ 66  123.80  1.3 F alley-rain   WS  [kai] 
+ 67  125.10  3.0 F doors        WS  [kai] say:KAI(1.1s) ...Anything?
+total 128.1 68
+0.0 4.9 HOOK
+4.9 5.0 PRESSURE: DEAD
+9.9 11.4 PRESSURE: WRONG SOUL
+21.3 6.9 PRESSURE: OOPSIE
+28.2 8.8 PRESSURE: CHEAT SKILL
+37.0 9.1 PRESSURE: TWIST, TWO SUMMONED
+46.1 11.4 TURN: APPRAISAL
+57.5 12.4 TURN: RANK F
+69.9 10.7 TURN: DOWN, THROWN OUT
+80.6 12.6 TURN: DOWN, THE RAIN
+93.2 7.8 ACTION
+101.0 7.9 PAYOFF: REPAIR
+108.9 6.9 PAYOFF: ONE TAP
+115.8 12.3 CLIFFHANGER
+warn Runtime is 128.1s. Aim for 15 to 40s as a short or 55 to 90s as an episode.
+ok Hook lands in 1.0s with a line on screen.
+ok Average shot is 1.9s across 68 shots.
+ok All five formula beats are present.
+ok 63% of shots are on a face.
+ok A pattern interrupt lands at least every 12s.
+ok 0 of 68 shots are only a face and a line (at most 0 in a row).
+ok Every shot with a figure has something change in it; 40 of 59 have a body move.

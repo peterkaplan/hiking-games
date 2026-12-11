@@ -1,0 +1,253 @@
+TITLE: My Skill Is Only [Repair]?!
+EPISODE: 1
+HANDLE: @gachascope
+HOOKLINE: Killed by Mistake, and My Skill Is [Repair]?
+STYLE: cel
+
+CAST kai = Kaito, kaito
+CAST ari = Aria, goddess
+CAST kng = King Albrecht, king
+CAST tkb = Takeru, heartthrob
+CAST tak = Takeru, takeru
+CAST nob = Noble, duke
+CAST lady = Lady, villainess
+CAST grd = Guard, guard
+CAST gd2 = Guard, guard
+CAST srv = Servant, servant
+
+## HOOK
+> crossing | WS kai(neutral>shock@0.3, text, phone, front, @l, hop@0.3) + truck(lights, mid, @0.62) | shake@0.3, punch-in@0.6 | 1.0
+SND: horn
+SND: brakes +0.3
+SFX: HONNNK
+
+> truck | CU | flash, impact, shake | 0.5
+SND: crash
+SFX: CRASH
+
+> crossing | CU | | object=phone:thread:cracked on=road view=low time=night | 3.4
+SND: heartbeat
+SND: flatline +1.8
+SND: quiet +1.8
+SYSTEM: From: Chief / 02:07
+SYSTEM: Copier's jammed again. Fix it before the 7:00 meeting.
+
+## PRESSURE: DEAD
+> white | WS kai(out>shock@1.4, floor, right, @l, hop@1.4) | zoom-in | 2.0
+SND: gasp-man +1.4
+
+> white | MS kai(shock>grief@0.5, clutch>idle@0.5, chin-down, right) | gloomlines | 2.0
+KAI (thought) [mumbling; deadpan]: ...I'll be late for the meeting. @2.66~03554332000000032333202356787898999346699877665430000
+
+## PRESSURE: WRONG SOUL
+> white | MS ari(smile>laugh@0.3, idle>raise@0.3, left, @r, hop@0.3) + kai(neutral, fg, @l) | flash, sparkle, rise | 2.4
+SND: choir
+TAG: Aria [Goddess]
+ARI [bubbly; beaming]: Welcome, Grandpa! What a long, full life! @4.18~0596207948f99990007563798630009842000000047566534455ff677640000046h7643455655530000
+
+> white | MS kai(neutral>cold@0.2, idle>point@0.25, right, @l) + ari(laugh>smile@0.8, raise>read@0.8, paper, left, @r) | | 2.3
+SND: flip +0.8
+KAI [flat; deadpan]: ...I'm 28. @1.49~047890030000043799985430000000
+
+> white | CU | | object=sheet on=floor view=low | 3.5
+SYSTEM: Souls Due Today / Kaito Mizuno, 82 / Cause: old age
+
+> white | CU ari(smile>dead@0.1, read, paper, left, hop@0.1) | snap-zoom@0.1 | 1.1
+SND: gulp
+SND: quiet
+SFX: GULP!!
+
+## PRESSURE: OOPSIE
+> white | MS ari(dead>laugh@0.15, read>raise@0.15, left, @r, hop@0.15) + kai(cold, fg, @l) | sparkle | 1.1
+ARI [giggly; airy]: Oopsie! @2.09~0940096050000454332000chhc000699887422000
+
+> white | MS kai(cold>fury@0.1, idle>collar@0.2, right, lunge@0.1) + ari(laugh>terror@0.25, left, struggle@0.3) | shake@0.3 | 1.1
+SND: shove +0.3
+KAI [shouting; outraged | OOPSIE?!?!]: OOPSIE?! @0.94~9hic00036665642000
+
+> white | MS kai(fury>shock@1.1, right, @l, recoil@1.1) + ari(terror>panic@0.1>smile@1.0, shield>point@1.0, left, @r, tremble, lunge@1.0) | sparkle | 1.5
+ARI [stammering; panicked]: I c-can fix this! @2.12~003266677709808398400330059960793005965000
+
+> white | CU kai(shock, front) | sparkle, punch-in@0.1 | 0.9
+SND: ding +0.1
+
+## PRESSURE: CHEAT SKILL
+> white | MS ari(smile>happy@0.3, idle>hush@0.2, left, @r, loom@0.3) + kai(shock, fg, @l) | sparkle | 2.4
+ARI [sweet; wheedling]: A cheat skill! Just... keep this between us? @3.47~0254003454973000039999998943200000007700000000006404500053c7899gfb000
+
+> white | MS kai(shock>cold@0.2, idle>offer@0.4, right) | | 1.6
+KAI [deadpan; businesslike]: Can I get that in writing— @1.36~038974840985887i99776530000
+
+> white | WS kai(cold>terror@0.05, offer>reach@0.2, right, @c, hop@0.05, struggle@0.3) | magic-circle, shake | 0.8
+SND: whoosh
+
+> white | MS ari(happy>laugh@0.2, hush>wave@0.2, left) | sparkle, whiteout | 1.3
+ARI [cheery; relieved]: Perfect timing! Bye-bye! @2.19~00299605600288545706543000000483909986540000
+
+## PRESSURE: TWIST, TWO SUMMONED
+> throne-room | WS kai(shock, front, @l, tremble@1.0) + tkb(shock, front, @c) + crowd(shock) | magic-circle@0.1, flash, zoom-out | 2.0
+SND: murmur +0.5
+
+> throne-room | MS kai(shock, right, @l) + tkb(shock>laugh@0.2, idle>fist-pump@0.3, left, @r, hop@0.3) + crowd(shock) | magic-circle | 1.2
+TKB [ecstatic; shouting | No way... ISEKAI!!!]: No way... ISEKAI!! @2.14~5g8658iih777565300002047700980699887652000
+
+> throne-room | MS kng(shock, idle>count@0.2, left, low) | | 1.4
+KNG [baffled; slow]: ...Two? @0.81~03667hiigfg00000
+
+> throne-room | MS kng(shock>laugh@0.2, count@0>point@0.3, left, low) | | 1.9
+TAG: King Albrecht III [King]
+KNG [booming; greedy]: Well? Which of you is my hero? @2.98~0033ef6667779600000000e899348i677i9994899064348985554cb00000
+
+## TURN: APPRAISAL
+> throne-room | MS tkb(laugh, idle>thrust@0.3, right) | | 1.0
+TKB [cocky; shouting]: Status, OPEN! @1.36~069895400000000079id0083000
+
+> throne-room | MS tkb(laugh>happy@0.4, thrust, right) | sparkle, punch-in@0.1 | 3.0
+SYSTEM (status): Status / Takeru Kurogane, 17 / [Hero] Rank S
+
+> throne-room | MS tak(happy>laugh@0.2, idle>raise@0.2, front, hop@0.2) | beta, sparkle, flash | 1.0
+SND: shine
+
+> throne-room | WS nob(happy, idle>raise@0.1, @l) + tak(laugh, idle>fist-pump@0.1, @c) + lady(happy, idle>wave@0.1, @r) | | 1.2
+SND: cheer
+
+> throne-room | MS kai(sad, right, @l, far) + tak(smirk, idle>point@0.3, left, @r, near) | | 1.5
+TAK [smug; mocking]: Your turn, old man. @1.96~046345iii9327i7543206ge4234400333333000
+
+> throne-room | MS kai(sad>panic@0.1, idle>tentative@0.3, right) | | 1.0
+KAI [hesitant; awkward]: ...Status... open? @1.91~08776994000000002323333589900i05530000
+
+## TURN: RANK F
+> throne-room | MS kai(panic>neutral@0.3>dead@2.0, tentative, right) | snap-zoom@2.0 | 3.0
+SND: blip
+SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
+
+> throne-room | WS nob(happy>shock@0.15, @l) + kng(laugh>shock@0.15, left, @c) + lady(happy>shock@0.15, @r) | | 1.4
+
+> throne-room | MS kai(neutral>dead@0.2, tentative>show@0.2, front) | | 1.0
+
+> throne-room | MS lady(shock>laugh@0.3, idle>muffle@0.3, left, tremble@0.3) | | 0.9
+SND: snicker +0.2
+
+> throne-room | WS nob(laugh, idle>point@0.1, @l) + tak(laugh, @c, tremble) + lady(laugh, idle>ohoho@0.2, @r) + kai(sad, fg) | shake | 1.2
+SND: laughter
+SFX: HAHAHAHA
+NOB [jeering; loud]: A tinker! @2.46~0025980079600687000003529882000008774328976553000
+
+> throne-room | MS lady(laugh, idle>ohoho@0.1, left, tremble) | | 1.2
+LADY [shrill; mocking]: Fix my chamber pot! @1.59~09400020050000460008950000hgc000
+
+> throne-room | MS kai(dead>grief@0.2, chin-down, right, high) | gloomlines, zoom-out | 1.4
+
+## TURN: DOWN, THROWN OUT
+> throne-room | MS kng(laugh>smirk@0.5, idle>pound@0.05>shoo@0.6, left, low) | shake@0.1 | 1.6
+SND: thump
+SND: dread +0.3
+KNG [lazy; dismissive]: Throw him out. @1.20~0006hi9976055eeecb332000
+
+> throne-room | MS kai(grief>neutral@0.3, idle>ask@0.4, right) | | 2.9
+KAI [polite; deadpan]: ...Is there severance pay? @1.91~09954899776330029849960000865300000003
+
+> throne-room | MS kng(smirk>laugh@0.6, idle>offer@0.5, drops-coins@0.8, left, low) | | 1.2
+
+> throne-room | MS kai(neutral>shock@0.2>dead@0.9, idle>hold@0.1, takes-coins@0.2, right) | | 1.4
+SND: coins
+
+> throne-room | MS kai(sad, hold, coins, right, @l) + tak(laugh, left, @r, loom@0.4) | | 1.9
+TAK [mocking; sing-song]: Go fix yourself a new life. @2.43~02079i74004920007hd0087930775555ee58966677544000
+
+> throne-room | MS grd(cold, idle>grab@0.1, right, @l) + kai(terror, @c, struggle) + gd2(cold, idle>grab@0.1, left, @r) | shake | 0.9
+SND: clank
+
+## TURN: DOWN, THE RAIN
+> doors | WS kai(terror, floor, idle>reach@0.45, right, @l, cower@0.15) + grd(cold, idle>push@0.05, left, @r, lunge@0.05) | whip | 1.2
+SND: rain
+SND: shove +0.1
+KAI [shouting; desperate]: W-wait—! @0.86~0200355i998850000
+
+> doors | WS kai(terror, reach, fg, @l) + grd(cold, idle>push@0.3, front, silhouette) | shut@0.4, shake@0.4 | 1.2
+SND: slam +0.4
+
+> throne-room | WS nob(happy>laugh@0.1, idle>toast@0.1, goblet, @l) + tak(laugh, idle>toast@0.1, goblet, @c) + lady(happy>laugh@0.1, idle>toast@0.1, goblet, @r) | | 1.3
+SND: cheer
+NOB [toasting; roaring]: To the HERO! @2.30~0046899987654320000000008h55874598788fedc00000
+
+> doors | WS kai(terror>grief@0.6, reach>hug@0.6, floor, @c) | closed, zoom-out | 2.0
+
+> alley-rain | MS kai(tired>sad@0.8, hold, coins, right) | zoom-in | 2.6
+SYSTEM (sign): Bakery / BREAD — 5 copper
+
+> alley-rain | MS kai(sad>wince@0.15, idle>belly@0.15, right, tremble@0.2) | shake@0.15 | 1.0
+SND: stomach
+SFX: GRRRUMBLE
+
+> alley-rain | WS kai(tired>grief@0.9, seat, right, @l, chin-up, tremble@0.9) | | 2.0
+SND: creak +1.5
+
+## ACTION
+> alley-rain | WS kai(grief>shock@0.2>terror@0.6, idle>shield@0.6, seat, right, @l) + srv(neutral, idle>reach@0.3, left, @r, enter-r, drops-sword-broken@0.5) | shake@0.5 | 1.2
+SND: crash +0.5
+
+> alley-rain | CU | | object=sword-broken on=junk time=night | 1.0
+SND: clatter
+
+> alley-rain | WS kai(terror>focus@0.3, shield>hold@0.3, takes-sword-broken@0.3, kneeling, right, @l) + srv(neutral, left, @r, exit-r) | | 1.2
+SND: slam +0.2
+
+> crossing | CU | flashback, flash | object=phone:thread:cracked on=road view=low time=night | 1.4
+SND: buzz
+SYSTEM: From: Chief / 02:07
+SYSTEM: Copier's jammed again. Fix it before the 7:00 meeting.
+
+> alley-rain | MS kai(focus>dead@1.0, hold>proffer@0.1, sword-broken, kneeling, right) | | 3.0
+SYSTEM (status): [Repair] / Broken sword (junk) / Repair?   YES   NO
+
+## PAYOFF: REPAIR
+> alley-rain | MS kai(dead>focus@0.1, hold>count@0.2, sword-broken, kneeling, right) | | 0.9
+SND: tap +0.25
+SND: quiet +0.3
+SYSTEM (status): YES
+
+> alley-rain | CU kai(focus>shock@0.3, front, recoil@0.3) | | 1.0
+
+> alley-rain | CU | repair@0.1 | object=sword-broken on=junk time=night | 3.0
+SND: vwoom
+SND: miracle
+SFX: VWOOOOM
+
+> alley-rain | MS kai(shock>dead@0.4, hold>show@0.5, sword-legendary, right, low) | sparkle | 3.0
+SYSTEM (status): Repair complete. / Dragonslayer Gram / Rank: LEGENDARY
+
+## PAYOFF: ONE TAP
+> alley-rain | CU | | object=helmet on=junk time=night | 1.0
+
+> alley-rain | MS kai(focus, hold>proffer@0.3, sword-legendary, right) | | 1.4
+SND: tink +0.35
+
+> alley-rain | CU | slash@0.1, impact, shake | object=helmet-split on=junk time=night | 1.2
+SND: sword
+SFX: SHING!!
+
+> alley-rain | MS kai(shock>terror@0.1, idle>hold@0.1, sword-legendary, right, back, tremble) | | 1.0
+
+> alley-rain | MS kai(terror>tired@0.2, hold>offer@0.3, sword-legendary, right) | | 1.1
+KAI [weary; flat]: ...Status, open. @2.01~00230399978753333320000004gi000443330000
+
+## CLIFFHANGER
+> alley-rain | MS kai(tired>focus@0.1, offer@0>count@0.2, sword-legendary, right) | | 1.9
+SYSTEM (status): Status / [Repair] Rank F
+
+> alley-rain | MS kai(focus>dead@0.4, sword-legendary, chin-up, right) | snap-zoom@0.4 | 3.0
+SND: quiet
+SYSTEM (status): [Repair] / Restores ANYTHING / to its original state.
+
+> alley-rain | WS kai(shock, fg, @l) | zoom-out | 1.2
+
+> alley-rain | MS kai(neutral>determined@0.4, hold>clutch@0.4, coins, right) | | 1.0
+
+> alley-rain | MS kai(determined, idle>hold@0.15, sword-legendary, right) | punch-in@0.15 | 0.9
+
+> alley-rain | WS kai(determined, sword-legendary, walk, away, @c) | follow | 1.3
+
+> doors | WS kai(determined, sword-legendary, away, @l, advance) | closed, godrays, zoom-in | 3.0
+KAI [whispers; awed]: ...Anything? @1.10~0039975640277640020000

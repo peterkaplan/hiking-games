@@ -110,7 +110,7 @@ export const REPAIR_EP01 = `TITLE: My Skill Is Only [Repair]?!
 EPISODE: 1
 HANDLE: @gachascope
 HOOKLINE: Killed by Mistake, and My Skill Is [Repair]?
-STYLE: print
+STYLE: cel
 
 CAST kai = Kaito, kaito
 CAST ari = Aria, goddess
