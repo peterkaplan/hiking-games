@@ -32,6 +32,8 @@ export type Stage = {
   spots: Partial<Record<"throne" | "doorway", Vec3>>;
   /** a camera stands inside this, x and z (a room's walls), when the set has walls near the action */
   room: { min: [number, number]; max: [number, number] } | null;
+  /** a doorway someone is seen through: the middle of its face on the floor, and how tall its opening is (m) */
+  arch: { face: Vec3; height: number } | null;
 };
 
 const norm = (v: Vec3): Vec3 => {
@@ -118,6 +120,8 @@ const OWN: Record<string, (handle: SetHandle) => Partial<Stage>> = {
   doors: () => ({
     centre: [0, 0, 7.6],
     spots: { doorway: [0, 0, 12.9] },
+    // (set3d/rooms.ts DOORWAY: its face at z 11, 3.2 m wide, the arch springing at 3 m)
+    arch: { face: [0, 0, 11], height: 4.6 },
   }),
 };
 
@@ -144,6 +148,7 @@ export const stageOf = (id: string): Stage => {
     side: [-fwd[0], 0, -fwd[2]],
     spots: {},
     room: null,
+    arch: null,
     ...own,
   };
   stages.set(id, stage);

@@ -108,7 +108,7 @@ const main = async () => {
       loader: "ts",
     },
     bundle: true,
-    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || "") },
+    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || ""), __SETS_ENV__: JSON.stringify(process.env.SETS || "") },
     write: false,
     outdir: "out",
     format: "iife",

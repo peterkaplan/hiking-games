@@ -232,7 +232,12 @@ const pillar = (ctx: Ctx2D, c: Pt, R: number, rise: number, glow: number, time: 
 };
 
 /** Where the floor ring goes: under the figures' feet, as wide as they stand, or the middle of an empty floor. */
-export type CircleSpot = { c: Pt; R: number };
+export type CircleSpot = {
+  c: Pt;
+  R: number;
+  /** how flat the floor is seen: about 0.3 for the 2D sets' lens; a 3D set's lens says (engine/camera.ts) */
+  squash?: number;
+};
 
 /** The floor ring and the back of its pillar, behind the figures. */
 export const drawCircleBack = (ctx: Ctx2D, shot: Shot, spot: CircleSpot, localT: number, time: number) => {
@@ -244,7 +249,7 @@ export const drawCircleBack = (ctx: Ctx2D, shot: Shot, spot: CircleSpot, localT:
   // the dark it glows out of, as the page lays a tone under it: on a pale set light alone would not show
   ctx.save();
   ctx.translate(spot.c.x, spot.c.y);
-  ctx.scale(1, 0.3);
+  ctx.scale(1, spot.squash ?? 0.3);
   const dark = ctx.createRadialGradient(0, 0, spot.R * 0.2, 0, 0, spot.R * 1.45);
   dark.addColorStop(0, `rgba(22,12,48,${(0.55 * grow).toFixed(3)})`);
   dark.addColorStop(0.75, `rgba(22,12,48,${(0.4 * grow).toFixed(3)})`);
@@ -257,7 +262,7 @@ export const drawCircleBack = (ctx: Ctx2D, shot: Shot, spot: CircleSpot, localT:
   // it flares as it lights, then settles to a steady glow that breathes
   const flare = 1 + 0.6 * Math.max(0, 1 - Math.abs(age - 0.8) / 0.6);
   const glow = clamp(grow * 1.4) * (0.85 + 0.15 * Math.sin(time * 3.1)) * flare;
-  ring(ctx, spot.c, spot.R, 0.3, time * 0.35, grow, Math.min(glow, 1.4), `${shot.index}`);
+  ring(ctx, spot.c, spot.R, spot.squash ?? 0.3, time * 0.35, grow, Math.min(glow, 1.4), `${shot.index}`);
   pillar(ctx, spot.c, spot.R * 0.92, clamp((age - 0.25) / 0.5), clamp(glow * 0.9, 0, 1.3), time, `${shot.index}`, false);
 };
 

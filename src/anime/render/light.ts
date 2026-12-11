@@ -223,3 +223,72 @@ export const projectDefault = (p: V3): { x: number; y: number } | null => {
   }
   return { x: 540 + (2380 * p[0]) / p[2], y: 930 + (2380 * (1.08 - p[1])) / p[2] };
 };
+
+// ---------------------------------------------------------------- a 3D set's light
+
+/** The set's light as a 3D set gives it (set3d/index.ts lightOf): only what is read here. */
+export type SetLight = {
+  keyDir: V3;
+  key: Rgb01;
+  fill: Rgb01;
+  shade: Rgb01;
+  rim: Rgb01;
+};
+
+/** A lens's axes in the world: its right, its up, and back toward whoever looks through it. */
+export type LensAxes = { right: V3; up: V3; back: V3 };
+
+const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * How far round toward the lens a figure's key is turned at the least. A set lit from behind its figures (the
+ * throne room's windows behind the cast, the doors' lamps beyond them) would leave every face in its shade; a
+ * painter cheats the key round onto the face and keeps the light from behind as a rim, which is what this does: the
+ * side of the picture the light comes from and how high it is stay the set's.
+ */
+const KEY_TOWARD_LENS = 0.3;
+/** How much of the set's own colour of light the figures take over the house's tuned colours for the location. */
+const SET_HUE = 0.5;
+
+const scaleTo = (c: Rgb01, max: number): Rgb01 => {
+  const m = Math.max(c[0], c[1], c[2], 1e-3);
+  return [(c[0] / m) * max, (c[1] / m) * max, (c[2] / m) * max];
+};
+const mixRgb = (a: Rgb01, b: Rgb01, t: number): Rgb01 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+/**
+ * The scene's light in a 3D set, through one lens: the key's direction from the set's own sun or moon, as the lens
+ * sees it (screenKey, for the figures; turned toward the lens at least KEY_TOWARD_LENS), the colours the figures
+ * take part of the way from the set's light (the key where it falls on the side the lens sees, the fill, the set's
+ * shadow colour), and a rim in the set's light behind them where the key comes from behind. The location's tuned
+ * light (`base`) keeps everything else: the grade, the line tint, the haze, its lamps.
+ */
+export const sceneLightIn3d = (base: SceneLight, set: SetLight, axes: LensAxes): SceneLight => {
+  const k = set.keyDir;
+  const sx = dot3(k, axes.right);
+  const sy = dot3(k, axes.up);
+  const sz = dot3(k, axes.back);
+  const screenKey = norm([sx, Math.max(sy, 0.2), Math.max(sz, KEY_TOWARD_LENS)]);
+  // what the lens sees of a lit figure: the key as much as it falls on the near side, and the fill
+  const w = Math.max(0, Math.min(1, 0.5 + 0.5 * sz));
+  const lit: Rgb01 = [set.key[0] * w + set.fill[0], set.key[1] * w + set.fill[1], set.key[2] * w + set.fill[2]];
+  const keyMax = Math.max(...base.keyMul);
+  const keyMul = mixRgb(base.keyMul, scaleTo(lit, keyMax), SET_HUE);
+  const setShade: Rgb01 = [keyMul[0] * set.shade[0], keyMul[1] * set.shade[1], keyMul[2] * set.shade[2]];
+  const shadeMul = mixRgb(base.shadeMul, setShade, SET_HUE);
+  const rimRgb = scaleTo(set.rim, 1);
+  const rim =
+    base.rim ??
+    (sz < -0.2
+      ? { color: `rgba(${rimRgb.map((c) => Math.round(Math.min(1, c) * 255)).join(",")},1)`, width: 2.5 }
+      : undefined);
+  return {
+    ...base,
+    // (the tuned lights' world is x to the right of the default lens; the 3D sets' x is to its left)
+    key: { dir: norm([-k[0], k[1], k[2]]), color: scaleTo(set.key, 1) },
+    screenKey,
+    keyMul,
+    shadeMul,
+    ...(rim ? { rim } : {}),
+  };
+};

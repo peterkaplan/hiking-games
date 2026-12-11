@@ -10,11 +10,13 @@ import {
   setViewOf,
   W,
 } from "../engine/layout";
+import { axesOf, type FigureIn3d, HEAD_R, placesIn3d, project, type ShotWorld, shotWorldOf } from "../engine/camera";
+import { shotIn3d } from "../engine/marks";
 import { FEMALE, headOf, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, fxTime, hash, rng } from "../engine/util";
-import { DOOR_FLOOR, doorGap, drawBackground, drawCrowd } from "./backgrounds";
+import { DOOR_FLOOR, doorGap, doorOpenAt, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { bodyMode } from "./body-mode";
@@ -24,7 +26,8 @@ import { setRelight, type Paint } from "./body3d/mesh";
 import { lum, mixColor, shadeOf, toRgb } from "./cel";
 import { drawCharacter } from "./character";
 import { drawsBackOfHead } from "./head";
-import { projectDefault, type Rgb01, type SceneLight, sceneLightOf, sceneLook, type V3 } from "./light";
+import { projectDefault, type Rgb01, type SceneLight, sceneLightIn3d, sceneLightOf, sceneLook, type V3 } from "./light";
+import { lightOf, loadSet, renderSet, type WorldCam } from "./set3d/index";
 import { drawWeather, drawWeatherLit, setWeatherLive } from "./weather";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
@@ -48,7 +51,7 @@ import { type PhotoLayers, photograph } from "./photo/compositor";
 import { photograph2d } from "./photo/flat";
 import { lookOf, setMeanOf } from "./photo/light";
 import { photoOn } from "./photo/mode";
-import { baseShadow, castShadow, contactShadow, groundOf, reflection } from "./photo/shadow";
+import { affineOf, baseShadow, castShadow, castShadowOnFloor, contactShadow, groundOf, reflection } from "./photo/shadow";
 import { redSky } from "../page/magic";
 import type { Pen } from "../page/dressing";
 import { betaFlash, gloomLines } from "../page/effects";
@@ -93,6 +96,26 @@ let lampNow: { x: number; y: number; size: number } | null = null;
 /** The last frame's lamp as metered (lookdev prints it): where it is in px of a 1080-wide frame, and the lens size. */
 let lampMetered: { x: number; y: number; size: number } | null = null;
 export const lampMeter = () => lampMetered;
+
+/**
+ * The shot being photographed in its 3D set (engine/camera.ts), while its cast is drawn: the world, each drawn
+ * placement's figure in it, the set's distance from the lens pixel by pixel (for what of a figure the set hides), and
+ * what throws the figures' shadows on the floor. Null for a shot drawn on a 2D set.
+ */
+type World3d = {
+  world: ShotWorld;
+  byPlace: Map<Staged, FigureIn3d>;
+  depth: { data: Float32Array; width: number; height: number } | null;
+  /** toward the light that throws the shadows (unit, world), or a lamp's place; and how dark the shadows are */
+  sun: V3 | null;
+  lamp: V3 | null;
+  strength: number;
+};
+let world3d: World3d | null = null;
+
+declare const __SETS_ENV__: string | undefined;
+/** SETS=2d draws every shot on its 2D set, as before the 3D sets (for comparing, and for timing). */
+const SETS_ENV = typeof __SETS_ENV__ === "string" ? __SETS_ENV__ : "";
 
 let bare = false;
 /** Draw the picture alone, without captions, title or end card: for measuring what the photography made (lookdev --bare). */
@@ -1302,6 +1325,120 @@ const lightByBlade = (dest: Ctx2D, h: BladeHalo, unit: number) => {
 };
 
 /** A kerbstone's own grey, before the scene lights it. */
+// ---------------------------------------------------------------- figures in a 3D set
+
+/** How long a shadow on a 3D set's floor may be, from the feet (m): a low sun or a near lamp would throw it across the set. */
+const SHADOW_REACH = 3;
+/** What of a figure the set hides: whatever of the set is this much nearer the lens than the figure (m). */
+const OCCLUDE_MARGIN = 0.45;
+
+const addV = (a: readonly number[], b: readonly number[]): [number, number, number] => [(a[0] ?? 0) + (b[0] ?? 0), (a[1] ?? 0) + (b[1] ?? 0), (a[2] ?? 0) + (b[2] ?? 0)];
+
+/**
+ * A figure's floor shadows in a 3D set: its shape stood up as a card on its feet and laid down on the floor away
+ * from the light that throws it (the set's sun or moon, or the scene's lamp, a point, so the shadow runs out from
+ * under it), through the lens; the dark under each foot; on a glossy floor, its reflection.
+ */
+const shadowIn3d = (planes: CastPlanes, layer: HTMLCanvasElement, place: Staged, f: FigureIn3d, w: World3d, light: SceneLight, pixel: number) => {
+  const scale = planes.shade.canvas.width / layer.width;
+  const ground = groundOf(layer);
+  if (ground) {
+    contactShadow(planes.shade, ground, place.u * pixel, scale, 1);
+    planes.used.shade = true;
+    if (light.reflect) {
+      reflection(planes.under, layer, ground, light.reflect, pixel);
+      planes.used.under = true;
+    }
+  }
+  if (w.strength <= 0.02) {
+    return;
+  }
+  const feet = f.stood.feet;
+  const tall = f.stood.tall + HEAD_R;
+  // where the top of the figure falls on the floor, as an offset from the feet
+  let off: V3 | null = null;
+  if (w.lamp) {
+    const dx = feet[0] - w.lamp[0];
+    const dz = feet[2] - w.lamp[2];
+    const above = w.lamp[1] - feet[1];
+    const k = above > tall + 0.05 ? tall / (above - tall) : 10;
+    off = [dx * k, 0, dz * k];
+  } else if (w.sun && w.sun[1] > 0.05) {
+    off = [(-w.sun[0] / w.sun[1]) * tall, 0, (-w.sun[2] / w.sun[1]) * tall];
+  }
+  if (!off) {
+    return;
+  }
+  const reach = Math.hypot(off[0], off[2]);
+  if (reach > SHADOW_REACH) {
+    off = [(off[0] * SHADOW_REACH) / reach, 0, (off[2] * SHADOW_REACH) / reach];
+  }
+  // (thrown toward the lens it must stay in front of it)
+  let tip = project(w.world.cam, addV(feet, off));
+  for (let i = 0; i < 4 && (!tip || tip.depth < 0.6); i += 1) {
+    off = [off[0] * 0.5, 0, off[2] * 0.5];
+    tip = project(w.world.cam, addV(feet, off));
+  }
+  if (!tip || tip.depth < 0.6) {
+    return;
+  }
+  const at = (p: { x: number; y: number }) => ({ x: p.x * pixel, y: p.y * pixel });
+  castShadowOnFloor(planes.shade, layer, [at(f.floor), at(f.aside), at(f.top)], [at(f.floor), at(f.aside), at(tip)], scale, w.strength);
+  planes.used.shade = true;
+};
+
+/** Hide what of a figure the set stands in front of (a door's leaf, a pillar): from the set's distance, pixel by pixel. */
+const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<World3d["depth"]>, pixel: number) => {
+  const cw = layer.width;
+  const ch = layer.height;
+  const kx = depth.width / cw;
+  const ky = depth.height / ch;
+  const u = f.place.u * pixel;
+  const x0 = Math.max(0, Math.floor(f.place.x * pixel - 6 * u));
+  const x1 = Math.min(cw, Math.ceil(f.place.x * pixel + 6 * u));
+  const y0 = Math.max(0, Math.floor(f.top.y * pixel - 2 * u));
+  const y1 = Math.min(ch, Math.ceil(f.floor.y * pixel + 1.5 * u));
+  if (x1 <= x0 || y1 <= y0) {
+    return;
+  }
+  const topY = f.top.y * pixel;
+  const footY = f.floor.y * pixel;
+  // the figure is a card standing on its feet: how far off each row of it is
+  const nearest = (y: number) => f.depthTop + (f.depthFeet - f.depthTop) * clamp((y - topY) / Math.max(1, footY - topY)) - OCCLUDE_MARGIN;
+  const setAt = (x: number, y: number) => depth.data[Math.min(depth.height - 1, Math.floor(y * ky)) * depth.width + Math.min(depth.width - 1, Math.floor(x * kx))] ?? 1e9;
+  let any = false;
+  for (let y = y0; y < y1 && !any; y += 4) {
+    const lim = nearest(y);
+    for (let x = x0; x < x1; x += 4) {
+      if (setAt(x, y) < lim) {
+        any = true;
+        break;
+      }
+    }
+  }
+  if (!any) {
+    return;
+  }
+  const lctx = layer.getContext("2d");
+  if (!lctx) {
+    return;
+  }
+  const img = lctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+  const d = img.data;
+  const iw = x1 - x0;
+  for (let y = y0; y < y1; y += 1) {
+    const lim = nearest(y);
+    const row = (y - y0) * iw;
+    for (let x = x0; x < x1; x += 1) {
+      const i = (row + x - x0) * 4 + 3;
+      if ((d[i] ?? 0) > 0 && setAt(x, y) < lim) {
+        d[i] = 0;
+      }
+    }
+  }
+  lctx.putImageData(img, x0, y0);
+};
+
 const STONE = "#99969b";
 
 let seatCanvas: HTMLCanvasElement | null = null;
@@ -1355,10 +1492,15 @@ export const drawCast = (
   const isLying = (pl: Placement) => pl.subject.flags.includes("lying");
   const isDark = (pl: Placement) => pl.subject.flags.includes("silhouette");
   // ...the nearer figure over the farther one...
+  // (in a 3D set by how far off each stands, half a metre at a time, so two side by side keep the layout's order)
+  const nearness = (pl: Staged) => {
+    const f = world3d?.byPlace.get(pl);
+    return f ? -Math.round(f.depth / 0.5) : pl.u;
+  };
   const order = places
     .filter((place) => !place.hidden)
     .reverse()
-    .sort((p1, p2) => p1.u - p2.u)
+    .sort((p1, p2) => nearness(p1) - nearness(p2))
     .sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)))
     // ...and a shape against the light is behind everybody
     .sort((p1, p2) => Number(isDark(p2)) - Number(isDark(p1)));
@@ -1385,7 +1527,9 @@ export const drawCast = (
     // a figure in a 3D set has its shadow laid on the floor by the set (set3d/shot.ts)
     const grounded = !(isLying(place) || silhouette || armsOnly || past || late || place.subject.flags.includes("set3d"));
     // someone waiting in the doorway is seen only through the gap between the leaves
-    const gap = silhouette && shot.location === "doors" ? doorGap(shot, localT) : null;
+    // (in a 3D set the leaves are there to hide it: what of it the set hides goes, below)
+    const gap = silhouette && shot.location === "doors" && !world3d ? doorGap(shot, localT) : null;
+    const fig3 = world3d?.byPlace.get(place) ?? null;
     if (silhouette && !cel) {
       // lit from behind, the figure throws its shadow down the floor towards the lens
       const feet = place.y + place.u * 15.2;
@@ -1431,6 +1575,12 @@ export const drawCast = (
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.clearRect(0, 0, layer.width, layer.height);
     lctx.setTransform(base);
+    if (fig3 && Math.abs(fig3.angle) > 1e-4) {
+      // through a world lens a figure's verticals lean as the set's do, about its hips
+      lctx.translate(fig3.pivot.x, fig3.pivot.y);
+      lctx.rotate(fig3.angle);
+      lctx.translate(-fig3.pivot.x, -fig3.pivot.y);
+    }
     const act = place.act;
     // a loud syllable dips the head a little, so speech carries into the body
     const spec = mouth ? { ...act.spec, tilt: (act.spec.tilt ?? 0) + mouth.open * 0.022 } : act.spec;
@@ -1611,6 +1761,13 @@ export const drawCast = (
         }
       }
     }
+    // in a 3D set: the figure's shape laid on the set's floor along the light, through the lens; dark under each foot
+    if (planes && light && fig3 && world3d && !(isLying(place) || silhouette || armsOnly || past)) {
+      shadowIn3d(planes, layer, place, fig3, world3d, light, pixel);
+    }
+    if (fig3 && world3d?.depth) {
+      occlude(layer, fig3, world3d.depth, pixel);
+    }
     const dest = planes && past ? planes.near : (planes?.mid ?? ctx);
     if (planes && past) {
       planes.used.near = true;
@@ -1674,7 +1831,7 @@ export const drawCast = (
     return;
   }
   // someone standing behind the doors is seen only through the gap, and so is what they hold
-  const gap = shot.location === "doors" ? doorGap(shot, localT) : null;
+  const gap = shot.location === "doors" && !world3d ? doorGap(shot, localT) : null;
   const mended = ageOf(shot, "repair", localT, REPAIR_AT) >= REPAIR_DONE;
   // under the photography a thing in a foreground hand is out of focus with the hand
   const groups = planes
@@ -2356,6 +2513,288 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
   drawChrome(ctx, episode, time);
 };
 
+// ---------------------------------------------------------------- the cel finish in a 3D set
+
+/** How far back the page's vehicles stand (page/vehicle.ts DEPTH), metres from the wide shot's lens. */
+const VEHICLE_DEPTH = { near: 7.5, mid: 13, far: 42 } as const;
+
+/**
+ * The vehicles written among a shot's subjects, in a 3D set: the page's drawing of each (page/vehicle.ts, in the
+ * wide shot's lens) laid into the shot's lens on the plane it stands on, fitted at three points of that plane. The
+ * vehicle stays a drawing; its place, size and the way the lens sees its plane are the world's. Returns its lit
+ * headlights in frame px.
+ */
+const drawVehicles3d = (sctx: Ctx2D, shot: Shot, cam: WorldCam, floorY: number, pixel: number) => {
+  const night = shot.fx.includes("dark") || !shot.location.endsWith("-dawn");
+  const lamps: { x: number; y: number; r: number }[] = [];
+  // the page's wide lens stood where this one stands, at its eye height, looking level the way this one looks: the
+  // vehicle keeps its place across the frame and its distance, as the script wrote them
+  const { right, back } = axesOf(cam);
+  const rLen = Math.hypot(right[0], right[2]) || 1;
+  const bLen = Math.hypot(back[0], back[2]) || 1;
+  const eye = cam.pos[1] - floorY;
+  for (const spot of shot.vehicles ?? []) {
+    const z = VEHICLE_DEPTH[spot.depth];
+    // a point of the wide shot's set (px) on the plane z metres in front of its lens, in the world
+    const world = (px: number, py: number): [number, number, number] => {
+      const across = ((px - W / 2) * z) / 2380;
+      const up = eye - ((py - 930) * z) / 2380;
+      return [cam.pos[0] + (right[0] / rLen) * across - (back[0] / bLen) * z, floorY + up, cam.pos[2] + (right[2] / rLen) * across - (back[2] / bLen) * z];
+    };
+    const cx = spot.x * W;
+    const from = [
+      { x: cx - 300, y: 930 },
+      { x: cx + 300, y: 930 },
+      { x: cx, y: 330 },
+    ] as const;
+    const to = from.map((p) => project(cam, world(p.x, p.y)));
+    const [a, b, c] = to;
+    if (!(a && b && c)) {
+      continue;
+    }
+    const m = affineOf(from, [a, b, c]);
+    if (!m) {
+      continue;
+    }
+    const k = Math.hypot(m[0], m[1]);
+    sctx.save();
+    sctx.setTransform(m[0] * pixel, m[1] * pixel, m[2] * pixel, m[3] * pixel, m[4] * pixel, m[5] * pixel);
+    const lit = drawVehicle(sctx, { kind: spot.kind, lights: spot.lights, depth: spot.depth, low: spot.low, x: spot.x, driverWords: [], door: false }, vehiclePen(2 / k), night);
+    sctx.restore();
+    if (spot.lights) {
+      lamps.push(...lit.lamps.map((p) => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5], r: lit.r * k })));
+    }
+  }
+  return lamps;
+};
+
+/** The floor ring of a summoning in a 3D set: round the feet of everyone standing, on the floor as the lens sees it. */
+const circleSpot3d = (w: ShotWorld): CircleSpot | null => {
+  const standing = w.figures.filter((f) => !f.place.subject.flags.includes("fg"));
+  if (standing.length === 0) {
+    return null;
+  }
+  const n = standing.length;
+  const centre: [number, number, number] = [0, 0, 0];
+  for (const f of standing) {
+    centre[0] += f.stood.feet[0] / n;
+    centre[1] += f.stood.feet[1] / n;
+    centre[2] += f.stood.feet[2] / n;
+  }
+  const { right, back } = axesOf(w.cam);
+  const r = Math.hypot(right[0], right[2]) || 1;
+  const across: [number, number, number] = [right[0] / r, 0, right[2] / r];
+  const b = Math.hypot(back[0], back[2]) || 1;
+  const toward: [number, number, number] = [back[0] / b, 0, back[2] / b];
+  const spread = Math.max(...standing.map((f) => Math.abs((f.stood.feet[0] - centre[0]) * across[0] + (f.stood.feet[2] - centre[2]) * across[2])));
+  const R = Math.max(spread + 0.5, 0.6);
+  const at = (dx: number, dz: number) => project(w.cam, addV(centre, [across[0] * dx + toward[0] * dz, 0, across[2] * dx + toward[2] * dz]));
+  const c = at(0, 0);
+  const l = at(-R, 0);
+  const rr = at(R, 0);
+  const near = at(0, R);
+  const far = at(0, -R);
+  if (!(c && l && rr && near && far)) {
+    return null;
+  }
+  const half = Math.abs(rr.x - l.x) / 2;
+  return { c: { x: c.x, y: (near.y + far.y) / 2 }, R: half, squash: clamp(Math.abs(near.y - far.y) / (2 * half), 0.12, 1) };
+};
+
+/** The figure in focus: whoever is speaking, else the one the layout leads with. Metres along the lens's axis. */
+const focusDepthOf = (w: ShotWorld, shot: Shot, localT: number) => {
+  const said = shot.lines.find((l) => l.kind === "say" && localT >= l.start && localT < l.end);
+  const speaker = said ? w.figures.find((f) => f.place.subject.id === said.speakerId && !f.place.subject.flags.includes("fg")) : undefined;
+  return speaker?.depth ?? w.focusDepth ?? w.figures.find((f) => !f.place.subject.flags.includes("fg"))?.depth ?? null;
+};
+
+/** The set's softness behind the figure in focus, by framing: frame px (at 1080 wide) of what is very far behind. */
+const SET_BLUR: Record<string, number> = { WS: 0.8, MS: 2.5, CU: 5, ECU: 7 };
+
+let set3dCanvas: HTMLCanvasElement | null = null;
+let set3dKey = "";
+let set3dSerial = 0;
+
+/**
+ * The cel finish in a 3D set (render/set3d): the set painted through the shot's one world lens (engine/camera.ts),
+ * its depth of field on the figure in focus; the figures stood on its floor where the lens sees them, leaning as its
+ * verticals do, lit by its light (light.ts sceneLightIn3d), their shadows laid on its floor along that light, hidden
+ * where the set stands in front of them; then the effects, the rain in front, and the photography, as on a 2D set.
+ */
+const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number, time: number, base: SceneLight) => {
+  const drawnT = shot.fx.includes("freeze") ? localT : Math.floor(localT * 12) / 12;
+  const { width, height } = ctx.canvas;
+  const pixel = width / W;
+  const has = (name: string) => shot.fx.includes(name);
+  const staged = stageAt(shot, drawnT);
+  const world = shotWorldOf(episode, shot, localT, staged);
+  const handle = loadSet(world.setId);
+  const setLight = lightOf(handle);
+  const light = sceneLightIn3d(base, setLight, axesOf(world.rest));
+  scene = light;
+  const byPlace = new Map<Staged, FigureIn3d>();
+  const seenStaged = staged.map((st, i) => {
+    const f = world.figures.find((g) => g.index === i);
+    if (!f) {
+      return st;
+    }
+    byPlace.set(f.place, f);
+    return f.place;
+  });
+  const places = seenStaged as Placement[];
+
+  // the set through the lens, in focus on whoever is speaking, the rain behind the figures only
+  set3dCanvas = set3dCanvas ?? document.createElement("canvas");
+  if (set3dCanvas.width !== width || set3dCanvas.height !== height) {
+    set3dCanvas.width = width;
+    set3dCanvas.height = height;
+  }
+  const sctx = set3dCanvas.getContext("2d");
+  if (!sctx) {
+    throw new Error("final: no 2D context for the 3D set");
+  }
+  const focus = focusDepthOf(world, shot, localT);
+  const front = world.figures.filter((f) => !f.place.subject.flags.includes("fg")).map((f) => Math.min(f.depthFeet, f.depth));
+  const blur = focus === null ? 0 : (SET_BLUR[shot.framing] ?? 2.5);
+  const painted = renderSet(handle, world.cam, time, sctx, {
+    depth: true,
+    moving: world.moving,
+    ...(focus === null || blur === 0 ? {} : { focus, blur }),
+    ...(handle.animated && front.length > 0 ? { rain: { from: Math.max(0, Math.min(...front) - 0.3) } } : {}),
+  });
+  if (!painted.timing.cached || set3dKey === "") {
+    set3dSerial += 1;
+    set3dKey = world.moving ? "" : `3d:${set3dSerial}`;
+  }
+  // a vehicle among the subjects stands on the set's floor
+  setLamps = shot.vehicles?.length ? drawVehicles3d(sctx, shot, world.cam, world.stage.centre[1], pixel) : [];
+  const depthData = painted.depth ?? null;
+  let depth: World3d["depth"] = null;
+  if (depthData) {
+    const k = Math.sqrt(depthData.length / (width * height));
+    const dw = Math.round(width * k);
+    depth = { data: depthData, width: dw, height: Math.round(depthData.length / dw) };
+  }
+  // what throws the figures' shadows: the scene's lamp where it has one (the alley's lantern), else the set's sun or
+  // moon, as dark as that light is strong against the rest (and through the doors only as far as they are open)
+  const lamp3: [number, number, number] | null = light.points[0] ? [-light.points[0].pos[0], light.points[0].pos[1], light.points[0].pos[2]] : null;
+  const keyLum = setLight.key[0] * 0.3 + setLight.key[1] * 0.59 + setLight.key[2] * 0.11;
+  const fillLum = setLight.fill[0] * 0.3 + setLight.fill[1] * 0.59 + setLight.fill[2] * 0.11;
+  const doorway = shot.location === "doors" ? doorOpenAt(shot, localT) : 1;
+  const strength = lamp3 ? 0.55 : clamp((keyLum / Math.max(0.05, keyLum + fillLum)) * 1.2, 0, 0.7) * doorway;
+  world3d = { world, byPlace, depth, sun: lamp3 ? null : setLight.keyDir, lamp: lamp3, strength };
+
+  const planes = photoPlanes(ctx);
+  const { under, mid, near, fx, glow, shade } = planes;
+  const used = { under: false, near: false, shade: false, glow: false };
+  const lead = focusOf(places);
+
+  // on the set, under the cast: a crowd, bokeh, focus lines, a circle's back
+  const crowded = shot.subjects.some((s) => s.id === "crowd");
+  if (crowded) {
+    drawCrowd(under, shot, time);
+  }
+  if (has("bokeh")) {
+    drawBokeh(under, shot.index, time, "#fff0c8");
+  }
+  drawMangaBackdrop(under, shot, places);
+  if (has("speedlines") || has("snap-zoom")) {
+    const dark = shot.location === "sky" || shot.location === "black";
+    drawFocusLines(under, lead ? lead.x : W / 2, lead ? lead.y : H * 0.45, shot.index, time, focusColor("cel", dark, has("speedlines") || has("impact") || has("shake")));
+  }
+  const spot = circleSpot3d(world) ?? circleSpot(places);
+  drawCircleBack(under, shot, spot, localT, time);
+  if (lead) {
+    drawCircleAir(under, shot, { x: lead.x, y: lead.y + lead.u * 0.4 }, lead.u * 2.8, localT, time);
+  }
+  // rain in the near air the set leaves out (a set without rain of its own keeps the drawn rain behind the figures too)
+  const rainFar = handle.animated ? false : drawWeather(under, shot, localT, "far");
+  // the scene's lamp, where the lens sees it: its warm edge on whoever stands near it (drawCast)
+  const lampAt = lamp3 ? project(world.cam, lamp3) : null;
+  lampNow = lampAt ? { x: lampAt.x, y: lampAt.y, size: (world.focal * 4) / (2380 * Math.max(1, focus ?? 4)) } : null;
+
+  // the cast, each figure on its plane, its shadows under it
+  const castUsed = { near: false, under: false, shade: false, glow: false };
+  const being = summoned(shot, localT);
+  setSwordLight(true);
+  bladeHalo = null;
+  if (being >= 1) {
+    drawCast(mid, episode, shot, seenStaged, localT, time, drawnT, { mid, near, under, shade, glow, used: castUsed });
+  } else if (being > 0) {
+    drawSummoned(mid, episode, shot, seenStaged, localT, time, drawnT, being);
+  }
+  setSwordLight(false);
+  used.near = castUsed.near;
+  used.shade = castUsed.shade;
+  used.glow = castUsed.glow;
+
+  // light over the figures: headlights with their flare, shafts of sun
+  if (setLamps.length > 0) {
+    drawLamps(glow, cameraOf(shot, localT), true);
+    used.glow = true;
+  }
+  if (has("godrays")) {
+    drawGodrays(glow, shot, localT);
+    used.glow = true;
+  }
+
+  // over everything: a circle's front, the [Repair], overlays, the slash, the near rain
+  drawCircleFront(fx, shot, spot, localT, time);
+  const repairAge = ageOf(shot, "repair", localT, REPAIR_AT);
+  if (repairAge > -90) {
+    drawRepairFlash(fx, repairSpot(episode, shot, seenStaged, drawnT, places), lead ? lead.u * 0.5 : 40, repairAge, time, `${shot.index}`);
+  }
+  drawOverlays(fx, shot, places, localT, time);
+  drawSlash(fx, shot, localT);
+  const rainNear = drawWeather(fx, shot, localT, "near");
+  if (bladeHalo) {
+    drawWeatherLit(fx, shot, localT, "near", bladeHalo);
+    bladeHalo = null;
+  }
+  world3d = null;
+
+  const figures = places.length > 0 && being > 0;
+  const underUsed = rainFar || castUsed.under || crowded || FX_UNDER.some(has);
+  const fxUsed = rainNear || repairAge > -90 || FX_OVER.some(has);
+  const layers: PhotoLayers = {
+    set: set3dCanvas,
+    setKey: set3dKey,
+    setMatrix: [1, 0, 0, 1, 0, 0],
+    under: underUsed ? (planeCanvases.under ?? null) : null,
+    mid: figures ? (planeCanvases.mid ?? null) : null,
+    near: used.near ? (planeCanvases.near ?? null) : null,
+    fx: fxUsed ? (planeCanvases.fx ?? null) : null,
+    glow: used.glow ? (planeCanvases.glow ?? null) : null,
+    shade: used.shade ? (planeCanvases.shade ?? null) : null,
+  };
+  // (the set is in focus where it should be already, and exposed as its painter left it: the photography adds no blur
+  // of its own to it and does not bend its mid curve to the 2D set's median)
+  const look = { ...lookOf(shot, light, setMeanOf(set3dCanvas, set3dKey), { figures, seed: Math.round(time * 30), lamp: null }), bgBlur: 0, gammaRange: [1, 1] as const };
+  lampMetered = lampNow;
+  lampNow = null;
+  if (photoOn()) {
+    photograph(ctx, layers, look);
+  } else {
+    photograph2d(ctx, layers, look);
+  }
+  if (has("freeze")) {
+    drawFreeze(ctx, localT);
+  }
+  if (has("flashback")) {
+    drawMemory(ctx);
+  }
+  drawTransitions(ctx, shot, localT);
+  if (bare) {
+    return;
+  }
+  if (has("end")) {
+    drawEndCard(ctx, episode, localT);
+    return;
+  }
+  drawLines(ctx, episode, shot, localT, time, placesIn3d(episode, shot, localT, captionPlaces(shot)));
+  drawChrome(ctx, episode, time);
+};
+
 /** Which frame of the render this is, when the caller knows: for what is drawn fresh every frame (rain, dither). */
 export type FinalOpts = { frame?: number; fps?: number };
 
@@ -2373,6 +2812,8 @@ export const drawFinal = (
   if (scene) {
     if (shot.object) {
       drawInsertPhotographed(ctx, episode, shot, localT, time, scene);
+    } else if (SETS_ENV !== "2d" && shotIn3d(shot)) {
+      drawPhotographed3d(ctx, episode, shot, localT, time, scene);
     } else {
       drawPhotographed(ctx, episode, shot, localT, time, scene);
     }

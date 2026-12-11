@@ -67,7 +67,7 @@ window.frame = async (n, bare) => {
   c.height = 1920;
   drawFrame(c.getContext("2d"), ep, s.start + Math.min(s.duration * 0.7, s.duration - 0.05), { mode: "final" });
   const m = photoLast;
-  window.metered = m ? ["median", m.median.toFixed(3), "gamma", m.gamma.toFixed(3), "fig", m.figGamma.toFixed(3), "glow x" + m.glowGain.toFixed(2), m.highKeyed ? "high-key" : "", lampMeter() ? `lamp ${lampMeter().x.toFixed(0)},${lampMeter().y.toFixed(0)} size ${lampMeter().size.toFixed(2)}` : ""].join(" ").trim() : "";
+  window.metered = m ? ["median", m.median.toFixed(3), "gamma", m.gamma.toFixed(3), "fig", m.figGamma.toFixed(3), "glow x" + m.glowGain.toFixed(2), m.highKeyed ? "high-key" : "", lampMeter() ? "lamp " + lampMeter().x.toFixed(0) + "," + lampMeter().y.toFixed(0) + " size " + lampMeter().size.toFixed(2) : ""].join(" ").trim() : "";
   return c.toDataURL("image/png");
 };
 // --time=N: draw N consecutive frames (at 30 fps) ending at the lookdev frame, after one untimed frame, and time each
@@ -136,7 +136,7 @@ const main = async () => {
   const built = await esbuild.build({
     stdin: { contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)).replace("__BODY__", JSON.stringify(BODY)), resolveDir: root, loader: "ts" },
     bundle: true,
-    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || "") },
+    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || ""), __SETS_ENV__: JSON.stringify(process.env.SETS || "") },
     write: false,
     outdir: "out",
     format: "iife",

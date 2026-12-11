@@ -56,6 +56,12 @@ const WIDE_HEIGHT = 1.3;
 const UNDER_HEAD: Record<string, number> = { MS: 0.2, CU: 0.12, ECU: 0.06 };
 const LOW = 0.55;
 const HIGH = 2.7;
+/** An over-the-shoulder lens stands at most this far over the head it looks past (m). */
+const OTS_ABOVE = 0.3;
+/** A lens looking past a lone figure in the foreground stands this far over its head (m). */
+const PAST_ABOVE = 0.1;
+/** How much of the frame's height a doorway someone is seen through fills. */
+const DOORWAY_FILL = 0.62;
 
 export type V3 = Vec3;
 
@@ -152,13 +158,15 @@ type Setup = {
   right: V3;
   /** the placements the lens was set up for (placeSubjects) */
   base: Placement[];
+  /** the figure seen past in the foreground (index), and how far from the lens it stands at its size in the layout */
+  past: { index: number; depth: number } | null;
 };
 
 const setups = new WeakMap<Shot, Setup>();
 
-/** Where a placement (x across, u its size) stands through a lens at rest: on the floor, so far off. */
-const standOf = (s: Pick<Setup, "rest" | "focal" | "fwd" | "right" | "stage">, x: number, u: number, tall: number): Stood => {
-  const depth = (HEAD_R * s.focal) / Math.max(1, u);
+/** Where a placement (x across, u its size) stands through a lens at rest: on the floor, so far off (or `far` metres). */
+const standOf = (s: Pick<Setup, "rest" | "focal" | "fwd" | "right" | "stage">, x: number, u: number, tall: number, far: number | null = null): Stood => {
+  const depth = far ?? (HEAD_R * s.focal) / Math.max(1, u);
   const across = ((x - W / 2) / s.focal) * depth;
   const at = add(add(s.rest.pos, mul(s.fwd, depth)), mul(s.right, across));
   const y = floorAt(s.stage.handle, at[0], at[2]);
@@ -172,7 +180,7 @@ const emptySetup = (stage: Stage, shot: Shot): Setup => {
   const focal = focalOf(view) * k;
   const rest: WorldCam = { pos: view.pos, target: view.target, fovY: fovOf(focal) };
   const { right, back } = axesOf(rest);
-  return { stage, rest, focal, focus: -1, focusHead: rest.target, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base: [] };
+  return { stage, rest, focal, focus: -1, focusHead: rest.target, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base: [], past: null };
 };
 
 const setupOf = (episode: Episode, shot: Shot): Setup => {
@@ -189,6 +197,8 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     return s;
   }
   const focus = base.indexOf(lead);
+  // a figure alone in the foreground: the shot is what it looks at, seen past it from just behind its head
+  const alonePast = isFg(lead);
   const focal = FOCAL[shot.framing] ?? 3000;
   const fovY = fovOf(focal);
   const build = buildOf(episode, lead.subject.id);
@@ -201,9 +211,10 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   // the middle as the layout spreads it
   const look = episode.cast[lead.subject.id]?.look ?? "";
   let anchor: V3;
+  const inDoorway = flags.includes("silhouette") && Boolean(stage.spots.doorway);
   if (look === "king" && stage.spots.throne) {
     anchor = stage.spots.throne;
-  } else if (flags.includes("silhouette") && stage.spots.doorway) {
+  } else if (inDoorway && stage.spots.doorway) {
     anchor = stage.spots.doorway;
   } else {
     const across = ((lead.x - W / 2) / lead.u) * HEAD_R;
@@ -214,11 +225,14 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   const head = add(anchor, [0, tall, 0]);
   // the side the lens looks from: square to the line, swung toward the way a lone figure faces (behind the
   // shoulder of one in the foreground)
-  const facing = lead.turn === 0 || flags.includes("front") ? 0 : Math.sign(lead.turn);
+  const facing = lead.turn === 0 || flags.includes("front") || alonePast ? 0 : Math.sign(lead.turn);
   const swing = past ? OTS_SWING : cast.length === 1 ? (SWING[shot.framing] ?? 0.4) : 0;
   const a = swing * facing;
   const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
-  const depth = (HEAD_R * focal) / lead.u;
+  // (a shape seen through a doorway is as far off as the doorway needs to stand whole in the frame, not as big as the
+  // layout drew it)
+  const arch = inDoorway ? stage.arch : null;
+  const depth = arch ? Math.abs(dot(sub(head, arch.face), toCam)) + (focal * arch.height) / (DOORWAY_FILL * H) : (HEAD_R * focal) / lead.u;
   const ground = anchor[1];
   const heightFor = (): number => {
     if (flags.includes("low")) {
@@ -226,6 +240,9 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     }
     if (flags.includes("high")) {
       return ground + HIGH;
+    }
+    if (alonePast) {
+      return head[1] + PAST_ABOVE;
     }
     if (shot.framing === "WS") {
       return ground + WIDE_HEIGHT;
@@ -236,30 +253,44 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     const pos: V3 = [head[0] + toCam[0] * depth, h, head[2] + toCam[2] * depth];
     const rest = aimAt(pos, head, lead.x, lead.y, fovY);
     const { right, back } = axesOf(rest);
-    return { stage, rest, focal, focus, focusHead: head, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base };
+    return { stage, rest, focal, focus, focusHead: head, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base, past: null };
   };
   let s = at(heightFor());
-  if (past && !flags.includes("low") && !flags.includes("high")) {
-    // over the shoulder: the lens rises until the shoulder in front sits where the layout puts it, low in a corner
+  if (past && !alonePast && !flags.includes("low") && !flags.includes("high")) {
+    // over the shoulder: the lens rises until the shoulder in front sits where the layout puts it, low in a corner,
+    // but no more than a little over that head; the rest of the way the shoulder comes nearer the lens
     const pastTall = buildOf(episode, past.subject.id).floorY * HEAD_R;
-    const miss = (h: number) => {
-      const t = at(h);
-      const stood = standOf(t, past.x, past.u, pastTall);
+    const headY = (t: Setup, far: number | null) => {
+      const stood = standOf(t, past.x, past.u, pastTall, far);
       const q = project(t.rest, add(stood.feet, [0, pastTall, 0]));
-      return q ? q.y - past.y : 1e3;
+      return q ? q.y : -1e3;
     };
     let lo = head[1] - 0.3;
     let hi = head[1] + 1.2;
     for (let i = 0; i < 18; i += 1) {
       const mid = (lo + hi) / 2;
       // the higher the lens, the lower in the frame the shoulder in front of it
-      if (miss(mid) < 0) {
+      if (headY(at(mid), null) < past.y) {
         lo = mid;
       } else {
         hi = mid;
       }
     }
-    s = at((lo + hi) / 2);
+    const pastHead = standOf(at(lo), past.x, past.u, pastTall).feet[1] + pastTall;
+    s = at(Math.min((lo + hi) / 2, pastHead + OTS_ABOVE));
+    // how near the shoulder stands so that it sits where the layout has it, from 0.4 m to where the layout's size puts it
+    const sized = (HEAD_R * s.focal) / Math.max(1, past.u);
+    let best = sized;
+    let miss = Math.abs(headY(s, sized) - past.y);
+    for (let i = 0; i <= 48; i += 1) {
+      const far = 0.4 * (sized / 0.4) ** (i / 48);
+      const m = Math.abs(headY(s, far) - past.y);
+      if (m < miss - 0.5) {
+        miss = m;
+        best = far;
+      }
+    }
+    s = { ...s, past: { index: base.indexOf(past), depth: best } };
   }
   setups.set(shot, s);
   return s;
@@ -372,11 +403,16 @@ export type FigureIn3d = {
   place: Staged;
   /** distance of its hips from the lens along its axis, metres */
   depth: number;
+  /** ...of its feet, and of the top of its head */
+  depthFeet: number;
+  depthTop: number;
   /** the angle its verticals lean at in the frame (radians, clockwise), about `pivot` */
   angle: number;
   pivot: { x: number; y: number };
-  /** the floor under its feet, in the frame */
+  /** the floor under its feet, in the frame; the top of its head; a point half a metre along the floor to the lens's right */
   floor: { x: number; y: number };
+  top: { x: number; y: number };
+  aside: { x: number; y: number };
   /** how the lens sees it: above it looking down (+) or below (-), and how much nearer parts grow per head radius */
   pitch: number;
   persp: number;
@@ -405,6 +441,66 @@ export const shotCamOf = (episode: Episode, shot: Shot, localT: number): WorldCa
   return movedCam(shot, s, localT, shot.fx.includes("follow") ? stageAt(shot, localT) : null);
 };
 
+/** Flags a figure seen through a world lens is drawn with: exactly how far above or below the lens is, and how near. */
+const lensFlags = (flags: readonly string[], pitch: number, persp: number) => [
+  ...flags.filter((f) => !(f.startsWith("pitch:") || f.startsWith("persp:"))),
+  "set3d",
+  `pitch:${pitch.toFixed(4)}`,
+  `persp:${persp.toFixed(5)}`,
+];
+
+/** One placement of the 2D staging stood on the floor and seen through `cam`. */
+const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: number, st: Staged): FigureIn3d | null => {
+  const tall = buildOf(episode, st.subject.id).floorY * HEAD_R;
+  // where it stands: read through the lens at rest from where the 2D staging has it now (its moves included),
+  // without the hop or the settle, which go on after; a shoulder seen past stands where the setup put it
+  const was = s.base[index];
+  let far = s.past?.index === index && was ? s.past.depth * (was.u / Math.max(1, st.u)) : null;
+  // a shape seen through the doors stands in the doorway, behind the leaves, whatever size the layout drew it
+  const doorway = s.stage.spots.doorway;
+  if (doorway && st.subject.flags.includes("silhouette")) {
+    far = Math.max(0.5, dot(sub(doorway, s.rest.pos), s.fwd));
+  }
+  const stood = standOf(s, st.x, st.u, tall, far);
+  const hips = add(stood.feet, [0, tall - 6 * HEAD_R, 0]);
+  const q = project(cam, hips);
+  if (!q) {
+    return null;
+  }
+  const u = (HEAD_R * focal) / q.depth;
+  const up = project(cam, add(hips, [0, 0.5, 0]));
+  const angle = up ? Math.atan2(up.x - q.x, q.y - up.y) : 0;
+  const feet = project(cam, stood.feet);
+  const floor = feet ?? { x: q.x, y: q.y + 9 * u };
+  const topQ = project(cam, add(stood.feet, [0, tall + HEAD_R, 0]));
+  const { right } = axesOf(cam);
+  const aside = project(cam, add(stood.feet, mul(unit([right[0], 0, right[2]]), 0.5))) ?? { x: floor.x + 5 * u, y: floor.y };
+  // the lens above it or below it, and how near: from its chest
+  const chest = add(hips, [0, 3 * HEAD_R, 0]);
+  const toCam = sub(cam.pos, chest);
+  const pitch = Math.atan2(toCam[1], Math.hypot(toCam[0], toCam[2]));
+  const persp = HEAD_R / len(toCam);
+  // the hop, the bob, the settle: what the 2D staging drew it off its spot by, at its size here
+  const drop = ((st.drop ?? 0) / Math.max(1, st.u)) * u;
+  const subject = { ...st.subject, flags: lensFlags(st.subject.flags, pitch, persp) };
+  const place: Staged = { ...st, subject, x: q.x, y: q.y - 6 * u + drop, u };
+  return {
+    index,
+    stood,
+    place,
+    depth: q.depth,
+    depthFeet: feet?.depth ?? q.depth,
+    depthTop: topQ?.depth ?? q.depth,
+    angle,
+    pivot: { x: q.x, y: q.y },
+    floor,
+    top: topQ ?? { x: q.x, y: q.y - 7 * u },
+    aside,
+    pitch,
+    persp,
+  };
+};
+
 /**
  * The whole world of a shot at an instant: the set, the lens, and every figure of `staged` (stageAt at the drawn
  * time) stood on the floor and seen through the lens.
@@ -419,37 +515,34 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
   const figures: FigureIn3d[] = [];
   let focusDepth: number | null = null;
   for (const [index, st] of staged.entries()) {
-    const was = s.base[index];
-    if (!was) {
+    if (!s.base[index]) {
       continue;
     }
-    const tall = buildOf(episode, st.subject.id).floorY * HEAD_R;
-    // where it stands: read through the lens at rest from where the 2D staging has it now (its moves included),
-    // without the hop or the settle, which go on after
-    const stood = standOf(s, st.x, st.u, tall);
-    const hips = add(stood.feet, [0, tall - 6 * HEAD_R, 0]);
-    const q = project(cam, hips);
-    if (!q) {
+    const f = seen(episode, s, cam, focal, index, st);
+    if (!f) {
       continue;
     }
-    const u = (HEAD_R * focal) / q.depth;
-    const up = project(cam, add(hips, [0, 0.5, 0]));
-    const angle = up ? Math.atan2(up.x - q.x, q.y - up.y) : 0;
-    const floor = project(cam, stood.feet) ?? { x: q.x, y: q.y + 9 * u };
-    // the lens above it or below it, and how near: from its chest
-    const chest = add(hips, [0, 3 * HEAD_R, 0]);
-    const toCam = sub(cam.pos, chest);
-    const pitch = Math.atan2(toCam[1], Math.hypot(toCam[0], toCam[2]));
-    const persp = HEAD_R / len(toCam);
-    // the hop, the bob, the settle: what the 2D staging drew it off its spot by, at its size here
-    const drop = ((st.drop ?? 0) / Math.max(1, st.u)) * u;
-    const place: Staged = { ...st, x: q.x, y: q.y - 6 * u + drop, u };
-    figures.push({ index, stood, place, depth: q.depth, angle, pivot: { x: q.x, y: q.y }, floor, pitch, persp });
+    figures.push(f);
     if (index === s.focus) {
-      focusDepth = q.depth;
+      focusDepth = f.depth;
     }
   }
   return { stage: s.stage, setId: setIdOf(episode, shot, localT), cam, rest: s.rest, focal, moving, focusDepth, figures };
+};
+
+/**
+ * Placements of the shot's layout (placeSubjects' order: captions, balloons) as the world lens of `localT` sees them,
+ * where it stands them.
+ */
+export const placesIn3d = <P extends Placement>(episode: Episode, shot: Shot, localT: number, places: P[]): P[] => {
+  const s = setupOf(episode, shot);
+  const cam = movedCam(shot, s, localT, shot.fx.includes("follow") ? stageAt(shot, localT) : null);
+  const focal = focalOf(cam);
+  return places.map((p, index) => {
+    const st = { ...p, drop: 0 } as unknown as Staged;
+    const f = s.base[index] ? seen(episode, s, cam, focal, index, st) : null;
+    return f ? { ...p, x: f.place.x, y: f.place.y, u: f.place.u } : p;
+  });
 };
 
 /** The resting lens's setup, for tools: the episode's key, the scene's set and where it looks. */

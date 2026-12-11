@@ -244,3 +244,72 @@ export const reflection = (into: Ctx2D, layer: HTMLCanvasElement, g: Ground, str
   into.drawImage(mirror, 0, 0);
   into.restore();
 };
+
+type P2 = { x: number; y: number };
+
+/** The affine map taking the three points `a` to the three points `b`, as a canvas transform [a, b, c, d, e, f]. */
+export const affineOf = (a: readonly [P2, P2, P2], b: readonly [P2, P2, P2]) => {
+  const [p0, p1, p2] = a;
+  const [q0, q1, q2] = b;
+  const ux = p1.x - p0.x;
+  const uy = p1.y - p0.y;
+  const vx = p2.x - p0.x;
+  const vy = p2.y - p0.y;
+  const det = ux * vy - uy * vx;
+  if (Math.abs(det) < 1e-6) {
+    return null;
+  }
+  // source vectors to target vectors: M [u v] = [u' v']
+  const sx = q1.x - q0.x;
+  const sy = q1.y - q0.y;
+  const tx = q2.x - q0.x;
+  const ty = q2.y - q0.y;
+  const ma = (sx * vy - tx * uy) / det;
+  const mc = (tx * ux - sx * vx) / det;
+  const mb = (sy * vy - ty * uy) / det;
+  const md = (ty * ux - sy * vx) / det;
+  return [ma, mb, mc, md, q0.x - ma * p0.x - mc * p0.y, q0.y - mb * p0.x - md * p0.y] as const;
+};
+
+/**
+ * A figure's shadow on a 3D set's floor: its drawing stood up as a card on its feet and laid down on the floor along
+ * the light, through the lens. `card` is where the card's foot (its middle), a point along its foot and its top are
+ * in the frame; `cast` where the same three fall on the floor (the foot stays where it is). The map between them is
+ * fitted as an affine one, which holds for a shadow a few metres long. Softened, and lighter as it leaves the feet.
+ * Coverage drawn into `into` at `scale` of the frame's size.
+ */
+export const castShadowOnFloor = (into: Ctx2D, layer: HTMLCanvasElement, card: readonly [P2, P2, P2], cast: readonly [P2, P2, P2], scale: number, strength: number) => {
+  const m = affineOf(card, cast);
+  if (!m) {
+    return;
+  }
+  const w = into.canvas.width;
+  const h = into.canvas.height;
+  temp = canvasOf(temp, w, h);
+  const tctx = temp.getContext("2d");
+  if (!tctx) {
+    return;
+  }
+  tctx.setTransform(1, 0, 0, 1, 0, 0);
+  tctx.globalCompositeOperation = "source-over";
+  tctx.globalAlpha = 1;
+  tctx.clearRect(0, 0, w, h);
+  tctx.filter = `blur(${Math.max(1, 2.5 * scale).toFixed(2)}px)`;
+  tctx.setTransform(m[0] * scale, m[1] * scale, m[2] * scale, m[3] * scale, m[4] * scale, m[5] * scale);
+  tctx.drawImage(layer, 0, 0);
+  tctx.filter = "none";
+  tctx.setTransform(1, 0, 0, 1, 0, 0);
+  tctx.globalCompositeOperation = "destination-in";
+  const [foot, , top] = cast;
+  const grad = tctx.createLinearGradient(foot.x * scale, foot.y * scale, top.x * scale, top.y * scale);
+  grad.addColorStop(0, "rgba(0,0,0,1)");
+  grad.addColorStop(1, "rgba(0,0,0,0.35)");
+  tctx.fillStyle = grad;
+  tctx.fillRect(0, 0, w, h);
+  tctx.globalCompositeOperation = "source-over";
+  into.save();
+  into.setTransform(1, 0, 0, 1, 0, 0);
+  into.globalAlpha = strength;
+  into.drawImage(temp, 0, 0);
+  into.restore();
+};
