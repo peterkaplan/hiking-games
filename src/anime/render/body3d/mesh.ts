@@ -353,7 +353,8 @@ export const roundedPath = (pts: V3[], radius: number, per: number): V3[] => {
     for (let k = 1; k <= steps; k += 1) {
       out.push(madd(prev, sub(p0, prev), k / steps));
     }
-    const turn = 6;
+    // the corner as finely as the straight runs (a joint's folds live there), never fewer than six steps
+    const turn = Math.max(6, Math.round((Math.hypot(...sub(p0, b)) + Math.hypot(...sub(p2, b))) / per));
     for (let k = 1; k <= turn; k += 1) {
       const t = k / turn;
       const u = 1 - t;
