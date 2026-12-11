@@ -157,7 +157,7 @@ const COURTYARD: SetRig = {
     clock: { pattern: "plain", albedo: "#ffffff" },
     "tower.door": { pattern: "planks", albedo: "#6a4c54", albedo2: "#3a2a30", turn: true },
     trunk: { pattern: "bark", albedo: "#6a4c54" },
-    blossom: { pattern: "foliage", albedo: "#eaaabb", albedo2: "#b97a8e" },
+    blossom: { pattern: "foliage", albedo: "#f0b4c4", albedo2: "#c48499", smooth: true },
   },
   light: {
     sun: [0.35, 1.0, -0.45],

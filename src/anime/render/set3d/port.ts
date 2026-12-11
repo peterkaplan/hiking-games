@@ -54,6 +54,8 @@ export type MatEntry = MatSpec & {
   noShadow?: boolean;
   /** texture coordinates across the face from 0 to 1 (a window's panes), not in metres */
   unit?: boolean;
+  /** shaded round, not facet by facet: the normals where faces meet averaged (a tree's crown) */
+  smooth?: boolean;
 };
 
 /** A scope's materials: one for all its tones, or one per tone. */
@@ -499,7 +501,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
   let triangles = 0;
   let meshes = 0;
   for (const g of groups.values()) {
-    const geo = mergeGeometry(g.faces, g.rods, Boolean(g.spec.unit));
+    const geo = mergeGeometry(g.faces, g.rods, Boolean(g.spec.unit), Boolean(g.spec.smooth));
     if (!geo) {
       continue;
     }
@@ -636,7 +638,30 @@ const layerFaces = (faces: Face[], eye: V3) => {
   }
 };
 
-const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean): BufferGeometry | null => {
+/** Each vertex's normal the mean of the normals of every face that meets at its point. */
+const smoothNormals = (pos: number[], nor: number[]) => {
+  const key = (i: number) => `${Math.round((pos[i] ?? 0) * 500)},${Math.round((pos[i + 1] ?? 0) * 500)},${Math.round((pos[i + 2] ?? 0) * 500)}`;
+  const sum = new Map<string, Vector3>();
+  for (let i = 0; i < pos.length; i += 3) {
+    const k = key(i);
+    const v = sum.get(k) ?? new Vector3();
+    v.x += nor[i] ?? 0;
+    v.y += nor[i + 1] ?? 0;
+    v.z += nor[i + 2] ?? 0;
+    sum.set(k, v);
+  }
+  for (let i = 0; i < pos.length; i += 3) {
+    const v = sum.get(key(i));
+    if (v && v.lengthSq() > 1e-8) {
+      v.normalize();
+      nor[i] = v.x;
+      nor[i + 1] = v.y;
+      nor[i + 2] = v.z;
+    }
+  }
+};
+
+const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean, smooth = false): BufferGeometry | null => {
   const pos: number[] = [];
   const nor: number[] = [];
   const uv: number[] = [];
@@ -724,6 +749,9 @@ const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean): BufferGeometr
   }
   if (pos.length === 0) {
     return null;
+  }
+  if (smooth) {
+    smoothNormals(pos, nor);
   }
   const geo = new BufferGeometry();
   geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));

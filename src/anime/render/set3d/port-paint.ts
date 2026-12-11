@@ -475,11 +475,16 @@ void main() {
     float fold = sin(p.x * 18.0 + vnoise(p * 2.0) * 3.0);
     alb *= 0.88 + 0.12 * fold;
   } else if (uPattern == ${PATTERN.foliage}) {
-    vec3 c = cells(p / 0.35);
-    float tier = c.z;
-    alb = tier < 0.33 ? uAlbedo2 : (tier < 0.7 ? uAlbedo : uAlbedo * 1.35);
-    alb *= 0.9 + 0.2 * (1.0 - c.x);
-    joint = smoothstep(0.1, 0.0, c.y - c.x) * 0.6;
+    // leaf or blossom in soft masses: clumps of the lit colour over the deep one, each clump tilting the
+    // surface so the key's edge wanders round it as a brush would, a scatter of lighter flecks
+    vec3 fq = vW * 1.7;
+    float m = fbm(fq.xz + fq.y * 0.8);
+    float e = 0.12;
+    vec3 g = vec3(fbm(fq.xz + vec2(e, 0.0) + fq.y * 0.8) - m, fbm(fq.xz + (fq.y + e) * 0.8) - m, fbm(fq.xz + vec2(0.0, e) + fq.y * 0.8) - m) / e;
+    bump = -g * 0.22;
+    alb = mix(uAlbedo2, uAlbedo, smoothstep(0.36, 0.6, m));
+    vec3 fc = cells(p / 0.07);
+    alb = mix(alb, min(uAlbedo * 1.25, vec3(1.0)), step(0.82, fc.z) * smoothstep(0.32, 0.12, fc.x) * 0.7);
   } else if (uPattern == ${PATTERN.bark}) {
     alb *= 0.8 + 0.3 * vnoise(vec2(p.x * 14.0, p.y * 0.9));
   } else if (uPattern == ${PATTERN.earth}) {
