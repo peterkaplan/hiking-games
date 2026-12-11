@@ -1458,6 +1458,10 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key:
   for (const strand of sheet.combed ?? []) {
     brush(ctx, spline(strand, false, 12), { w: [0.006, 0.018, 0.016, 0.004], color: comb });
   }
+  // a lock line inside each clump of the crown, from near its tip back down it
+  for (const strand of sheet.tipLines ?? []) {
+    brush(ctx, spline(strand, false, 8), { w: [0, 0.016, 0.014, 0], color: line });
+  }
   // the flow over the crown: curved lines that start clear of the whorl and taper at both ends
   for (const strand of sheet.strands) {
     brush(ctx, trimStart(spline(strand, false, 12), 0.2), { w: [0, 0.012, 0.016, 0.012, 0], color: line });
