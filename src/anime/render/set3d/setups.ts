@@ -25,13 +25,21 @@ import { HALL } from "./throne";
 
 const KAITO: [number, number, number] = [1.8, 0, 13.0];
 const KING: [number, number, number] = [0, HALL.dais, 21.9];
-const TAK: [number, number, number] = [0.4, 0, 15.2];
+/**
+ * Takeru 2.6 m from Kaito as before, swung a little toward the hall's middle, so that looking over his shoulder at
+ * Kaito the lens sees, behind Kaito, the curtained bay of the third window rather than the pillar beside it.
+ */
+const TAK: [number, number, number] = [-0.2, 0, 14.66];
 
 /** Kaito turned toward the king on his dais. */
 const kaitoToKing = Math.atan2(KING[0] - KAITO[0], KING[2] - KAITO[2]);
-/** The lens 0.61 rad round from where Kaito faces, toward his right: he is turned 0.6 to screen right, as the episode has him. */
+/**
+ * The lens 0.72 rad round from where Kaito faces, toward his right: he is turned a little more than the episode's
+ * 0.6 to screen right, so that what stands behind him is the curtained bay of the third window (its left curtain
+ * and the window over his shoulder), not the bare pilaster between two bays.
+ */
 const eyeLens = (): [number, number, number] => {
-  const a = kaitoToKing - 0.61;
+  const a = kaitoToKing - 0.72;
   return [KAITO[0] + 2.5 * Math.sin(a), 1.45, KAITO[2] + 2.5 * Math.cos(a)];
 };
 

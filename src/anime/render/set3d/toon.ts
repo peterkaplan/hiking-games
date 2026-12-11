@@ -96,6 +96,8 @@ export type Paint = {
   albedo2?: string;
   /** a picture on the mesh's own uv (banners, crests, stained glass, a runner) */
   picture?: Texture;
+  /** glass: what the key takes in with it, when the picture also shows what lies beyond (the view without the garden) */
+  through?: Texture;
   glow?: number;
   /** lay this texture instead of the kind's painted one */
   texture?: Texture;
@@ -166,6 +168,11 @@ export type Lighting = {
   shadeSat?: number;
   /** the soft shoulder's knee: values above it roll off, keeping their hue (default 0.8) */
   knee?: number;
+  /**
+   * the floor's light thrown up the walls (a painter's gradient on every upright surface): `color` at the foot,
+   * gone by `height` metres; a lit floor makes the foot of a wall light and warm, the wall cooling as it rises
+   */
+  wallBounce?: { color: [number, number, number]; height: number };
 };
 
 export type SetOpts = {
@@ -258,6 +265,7 @@ uniform int uKind;
 uniform vec3 uAlbedo;
 uniform vec3 uAlbedo2;
 uniform sampler2D tTex;
+uniform sampler2D tThru;
 uniform int uMap;
 uniform vec2 uScale;
 uniform float uRot;
@@ -281,6 +289,7 @@ uniform float uAmbK;
 uniform float uTexel;
 uniform vec4 uRise;
 uniform float uShadeSat;
+uniform vec4 uWallBounce;
 uniform highp sampler3D tFill;
 uniform vec3 uFillMin;
 uniform vec3 uFillSize;
@@ -356,7 +365,8 @@ void main() {
     float h = hash12(vec2(col, row) + uId * 0.37);
     float h2 = hash12(vec2(row * 1.7, col * 3.1) + 3.1);
     albedo *= 0.968 + 0.064 * h;
-    albedo *= vec3(1.0 + (h2 - 0.5) * 0.05, 1.0, 1.0 - (h2 - 0.5) * 0.06);
+    // and its own warmth, a little toward ochre or toward grey-blue (±0.04)
+    albedo *= vec3(1.0 + (h2 - 0.5) * 0.08, 1.0 + (h2 - 0.5) * 0.02, 1.0 - (h2 - 0.5) * 0.08);
   }
   // pigment pooled broadly across a big surface: value and warmth drift together
   // (read from the light grid's fourth channel, with the soft lights)
@@ -392,7 +402,7 @@ void main() {
       // what the key becomes through it: the panes' colours, read from a coarse mip so the quarries' fine lead
       // averages into the light instead of printing a blotchy lattice on the floor
       if (uMap == 2 && uKind == ${SHADER.glass}) {
-        c = texture(tTex, vUv * uScale, 3.0).rgb;
+        c = texture(tThru, vUv * uScale, 3.0).rgb;
       }
       float m = max(max(uAlbedo.r, uAlbedo.g), max(uAlbedo.b, 0.3));
       vec3 t = clamp(c / m, 0.0, 1.0);
@@ -440,7 +450,10 @@ void main() {
   // the soft lights (windows, lamps, candles), gathered ahead into a grid round the room: one read
   vec3 fill = grid.rgb;
   vec3 key = uSunColor * uSunK * (0.8 + 0.2 * ndl) * lit * through;
-  vec3 col = albedo * (amb + fill * rise + key);
+  // the floor's light up the walls: strongest at the foot, gone by uWallBounce.w
+  float foot = 1.0 - smoothstep(0.0, uWallBounce.w, vW.y);
+  vec3 wall = uWallBounce.rgb * upright * foot * foot;
+  vec3 col = albedo * (amb + (fill + wall) * rise + key);
   float ndv = max(dot(n, toEye), 0.0);
   // velvet and cloth: light gathers along the rim
   if (uResp.z > 0.0) {
@@ -749,9 +762,10 @@ void main() {
     oColor = vec4(texture(tRefl, vUv).rgb, 1.0);
     return;
   }
-  // the shafts of light, a soft knee so they glow and never fog
+  // the shafts of light, a soft knee so they glow and never fog; the lit air takes the colour of what it lies over
+  // (over the carpet a warm scarlet glow, not a white veil that turns it pink)
   vec3 sh = uSunColor * air.rgb * uShafts;
-  c += sh / (1.0 + luma(sh) * 1.5);
+  c += sh * mix(vec3(1.0), c / max(luma(c), 1e-3), 0.6) / (1.0 + luma(sh) * 1.5);
   // glow round lamps and flames, behind nothing nearer than them
   for (int g = 0; g < ${MAXG}; g++) {
     if (g >= uGlows) {
@@ -769,7 +783,12 @@ void main() {
   float lum = luma(c);
   float rolled = lum > uKnee ? uKnee + (lum - uKnee) / (1.0 + (lum - uKnee) * 2.2) : lum;
   c *= rolled / max(lum, 1e-4);
-  c = c / (1.0 + max(c - 0.92, 0.0) * 1.5);
+  // and whatever still runs past the top is scaled by its largest channel, keeping its hue, then let go toward a
+  // warm white as it burns (a flame orange with a white heart; never a channel clipped alone, which turns it lime)
+  float mx = max(c.r, max(c.g, c.b));
+  if (mx > 0.95) {
+    c = mix(c / mx * 0.95, vec3(0.98, 0.96, 0.9), smoothstep(0.95, 1.6, mx));
+  }
   oColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
 `;
@@ -1076,6 +1095,7 @@ const SHARED = {
   uTexel: { value: 1 / SHADOW_SIZE },
   uRise: { value: new Vector4(0, 1, 0, 0) },
   uShadeSat: { value: 0 },
+  uWallBounce: { value: new Vector4(0, 0, 0, 1) },
   tFill: { value: null as Texture | null },
   uFillMin: { value: new Vector3() },
   uFillSize: { value: new Vector3(1, 1, 1) },
@@ -1097,7 +1117,7 @@ export const paint = (p: Paint): RawShaderMaterial => {
   const legacyFlute = p.kind === "marble" && p.albedo2 === "#010000";
   const a2 = legacyFlute ? (def.albedo2 ?? p.albedo) : (p.albedo2 ?? def.albedo2 ?? p.albedo);
   const seed = p.seed ?? 1;
-  const own = p.texture ?? p.picture;
+  const own = p.texture ?? p.picture ?? p.through;
   const key = own ? null : JSON.stringify({ ...p, albedo2: a2 });
   if (key) {
     const had = MATS.get(key);
@@ -1134,6 +1154,7 @@ export const paint = (p: Paint): RawShaderMaterial => {
       uAlbedo2: { value: hex(a2) },
       uKind: { value: p.kind === "carpet" && map === "none" ? SHADER.plain : def.shader },
       tTex: { value: tex },
+      tThru: { value: p.through ?? tex },
       uMap: { value: map === "world" ? 1 : map === "uv" ? 2 : 0 },
       uScale: { value: v2(scale) },
       uRot: { value: p.rot ?? (p.kind === "floor" ? Math.PI / 4 : 0) },
@@ -1343,6 +1364,8 @@ const setLight = (light: Lighting) => {
   SHARED.uSunK.value = light.sunStrength ?? 0.6;
   SHARED.uAmbK.value = light.ambient ?? 1;
   SHARED.uShadeSat.value = light.shadeSat ?? 0;
+  const wb = light.wallBounce;
+  SHARED.uWallBounce.value.set(wb?.color[0] ?? 0, wb?.color[1] ?? 0, wb?.color[2] ?? 0, Math.max(0.01, wb?.height ?? 1));
   const rise = light.rise ?? { from: 0, to: 1, amount: 0 };
   SHARED.uRise.value.set(rise.from, rise.to, rise.amount, 0);
   const fill = fillOf(light.points ?? [], light.centre, light.half);

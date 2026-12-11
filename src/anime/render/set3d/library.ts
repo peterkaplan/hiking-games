@@ -13,18 +13,19 @@ import { LAYER, type Lighting, paint } from "./toon";
 export const LIBRARY_LIGHT: Lighting = {
   sun: [0.55, 0.72, -0.42],
   sunColor: [1.0, 0.95, 0.85],
-  shade: [0.78, 0.7, 0.86],
-  sky: [0.96, 1.0, 1.08],
-  bounce: [1.05, 0.98, 0.92],
+  shade: [0.72, 0.78, 0.88],
+  sky: [0.99, 1.0, 1.03],
+  bounce: [1.03, 1.0, 0.95],
   haze: [0.92, 0.9, 0.86],
   hazeDensity: 1 / 120,
   hazeDistance: 120,
   shafts: 0,
   centre: [0, 1, 0],
   half: 9,
-  sunStrength: 0.45,
-  ambient: 1.0,
-  shadeChroma: 0.35,
+  sunStrength: 0.7,
+  ambient: 0.6,
+  shadeChroma: 0.6,
+  knee: 0.9,
 };
 
 const COLS = 6;
