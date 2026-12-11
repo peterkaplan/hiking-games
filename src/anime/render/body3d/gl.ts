@@ -151,6 +151,7 @@ in float pid;
 in float aBias;
 in vec3 aPlate;
 in vec3 aRound;
+in vec4 aLame;
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
@@ -167,8 +168,10 @@ out float vBias;
 out float vPlate;
 out float vPlateV;
 out vec3 vRound;
+out vec4 vLame;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
+  vLame = vec4(mat3(modelMatrix) * aLame.xyz, aLame.w);
   // across a plate, counted from its edge on the key's side of the picture: the way round it the normal turns
   vPlate = -1.0;
   vPlateV = aPlate.z;
@@ -223,8 +226,19 @@ const LIMB_INNER = { from: 0.1, to: 0.6, depth: 0.4, far: 0.35 } as const;
 /** A key turned to one side of the body by more than this (its sideways component along the hips) puts the leg on the other side in shadow. */
 const KEY_SIDE = 0.15;
 
-/** A plate's streak on video: its half width (as a share of the plate's width) and where down the plate it starts and ends. */
-const STREAK = { half: 0.03, top: 0.1, bottom: 0.7 } as const;
+/**
+ * A plate's streak on video: its half width (as a share of the plate's width), where down the plate it starts and
+ * ends (a lens a third of the plate long, tapering to points at both ends), and how far its colour goes to white.
+ */
+const STREAK = { half: 0.03, top: 0.2, bottom: 0.55, white: 0.6 } as const;
+/** The mask's blur group of lame k (1..63): past every piece number, so each lame is a group of its own. */
+const LAME_GROUP = 160;
+/**
+ * How the cel pass numbers lames and narrow pieces for the mask (the low six bits of its shade target's alpha): lames
+ * 1..55, narrow pieces the 8 after. Each is a group of its own in the mask's blur and has no crevice; a narrow piece
+ * takes no cast shadow either, so its one tone is its normal's.
+ */
+const LAME_NO = { lames: 55, narrow: 8 } as const;
 
 /**
  * A plate's shadow against the plate as it is seen lit: this share of its lightness (OKLab) and this much more of
@@ -265,6 +279,7 @@ in float vZ;
 in float vBias;
 in float vPlate;
 in float vPlateV;
+in vec4 vLame;
 in vec3 vRound;
 uniform vec3 uLight;
 uniform float uMirror;
@@ -345,6 +360,14 @@ void main() {
   int mat = materialOf(int(round(vId)));
   // N.L, pushed on or off by the shadow bias painted on the mesh
   float d = dot(seen, uLight) + vBias;
+  // on video a lame is shaded from its normal along its length only, and a narrow piece from one normal for all of it
+  int lameNo = 0;
+  if (uVideo > 0.5 && dot(vLame.xyz, vLame.xyz) > 1e-6) {
+    vec3 ln = normalize(vLame.xyz);
+    ln.z = abs(ln.z);
+    d = dot(normalize(vec3(ln.x, ln.y * uFlatten, ln.z)), uLight) + vBias;
+    lameNo = int(round(vLame.w));
+  }
   int pid = int(round(vId));
   // the line placed to shape the figure is the torso's; a limb is a tube, and a tube under a raised line is lit
   // only down its middle, a stripe with shadow on both sides. On video a limb keeps the house line and its side
@@ -420,7 +443,7 @@ void main() {
   oCol = vec4(lit, 1.0);
   oInfo = vec4(vId / 255.0, n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, z.x);
   oInk = vec4(vInk, z.y);
-  oShade = vec4(shade, ((dark ? ${DARK_BIT}.0 : 0.0) + (gloss ? ${GLOSS_BIT}.0 : 0.0)) / 255.0);
+  oShade = vec4(shade, ((dark ? ${DARK_BIT}.0 : 0.0) + (gloss ? ${GLOSS_BIT}.0 : 0.0) + float(lameNo)) / 255.0);
 }
 `;
 
@@ -615,6 +638,13 @@ void main() {
   float code = round(texelFetch(tShade, p, 0).a * 255.0);
   float dark = code >= ${DARK_BIT}.0 ? 1.0 : 0.0;
   float gloss = mod(code, ${DARK_BIT}.0) >= ${GLOSS_BIT}.0 ? 1.0 : 0.0;
+  // which lame this is (cel pass, video only): its own group in the blur, so no shadow runs from one lame onto the
+  // next, and no crevice where each stands over the next
+  int lameNo = int(mod(code, ${GLOSS_BIT}.0));
+  if (lameNo > 0) {
+    g = ${LAME_GROUP} + lameNo;
+  }
+  bool narrow = lameNo > ${LAME_NO.lames};
   float z0 = depthAt(p);
   vec3 n0 = normalOf(info);
   // what the figure sits on or holds (a kerb, a car seat, a wheel) is a set piece, not cloth: no shadow falls on
@@ -623,7 +653,7 @@ void main() {
     oMask = vec4(dark, float(g + 1) / 255.0, gloss, 1.0);
     return;
   }
-  if (dark < 1.0 && uShadowOn > 0.5) {
+  if (dark < 1.0 && uShadowOn > 0.5 && !narrow) {
     // what the key cannot see: the point in figure space, carried into the key's depth map
     vec2 w = ((vec2(p) + 0.5) / uSize * 2.0 - 1.0 - uT) * (1.0 - uPersp * z0);
     vec2 xy = vec2(uInv.x * w.x + uInv.y * w.y, uInv.z * w.x + uInv.w * w.y);
@@ -643,7 +673,7 @@ void main() {
     }
     dark = max(dark, hit / 9.0);
   }
-  if (dark < 1.0 && uRing >= 1.0) {
+  if (dark < 1.0 && uRing >= 1.0 && lameNo == 0) {
     // a crevice: nearer cloth standing over the surface's own tangent plane on enough of a ring round it
     float nz = max(n0.z, 0.35);
     float count = 0.0;
@@ -943,6 +973,7 @@ uniform vec4 uMaskUv;
 uniform vec4 uRim;
 uniform vec2 uRimDir;
 uniform float uRimReach;
+uniform float uMetalWhite;
 out vec4 oColor;
 ${MATERIAL_OF}
 int groupOf(int id) {
@@ -984,7 +1015,7 @@ void main() {
     if (groupOf(id) != 255) {
       base = mix(c0.rgb, texelFetch(tShade, p, 0).rgb, shadow);
       if (gloss > 0.0) {
-        float white = materialOf(id) == ${MAT.metal} ? 0.85 : 0.45;
+        float white = materialOf(id) == ${MAT.metal} ? uMetalWhite : 0.45;
         base = mix(base, mix(c0.rgb, vec3(1.0), white), gloss * (1.0 - shadow));
       }
     }
@@ -1224,6 +1255,7 @@ const setup = (): Gl => {
     uRim: { value: new Vector4() },
     uRimDir: { value: new Vector2() },
     uRimReach: { value: 0 },
+    uMetalWhite: { value: 0.85 },
   });
   const tri = new BufferGeometry();
   tri.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -1399,6 +1431,195 @@ const platesOf = (m: Built, normals: Float32Array): Float32Array => {
   return out;
 };
 
+/** Bands of plate, each standing over the next: on video each is shaded from a normal that turns only along its length. */
+const LAMES = new Set<number>([ID.fauld, ID.fauld2, ID.tasset, ID.tasset2, ID.pauldronL, ID.pauldronR, ID.pauldron2L, ID.pauldron2R, ID.gorget]);
+/** A plate thinner than this (head radii), or any trim, takes one tone on video: its few facets would step its shadow. */
+const NARROW = 0.08;
+
+/** The unit axis along which a symmetric 3x3 matrix (row major) is least: Jacobi sweeps. */
+const leastAxis = (c: number[]): [number, number, number] => {
+  const a = [...c];
+  const v = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  for (let sweep = 0; sweep < 8; sweep += 1) {
+    for (const [p, q] of [
+      [0, 1],
+      [0, 2],
+      [1, 2],
+    ] as const) {
+      const apq = a[p * 3 + q] ?? 0;
+      if (Math.abs(apq) < 1e-12) {
+        continue;
+      }
+      const app = a[p * 3 + p] ?? 0;
+      const aqq = a[q * 3 + q] ?? 0;
+      const th = 0.5 * Math.atan2(2 * apq, aqq - app);
+      const cs = Math.cos(th);
+      const sn = Math.sin(th);
+      for (let k = 0; k < 3; k += 1) {
+        const akp = a[k * 3 + p] ?? 0;
+        const akq = a[k * 3 + q] ?? 0;
+        a[k * 3 + p] = cs * akp - sn * akq;
+        a[k * 3 + q] = sn * akp + cs * akq;
+      }
+      for (let k = 0; k < 3; k += 1) {
+        const apk = a[p * 3 + k] ?? 0;
+        const aqk = a[q * 3 + k] ?? 0;
+        a[p * 3 + k] = cs * apk - sn * aqk;
+        a[q * 3 + k] = sn * apk + cs * aqk;
+      }
+      for (let k = 0; k < 3; k += 1) {
+        const vkp = v[k * 3 + p] ?? 0;
+        const vkq = v[k * 3 + q] ?? 0;
+        v[k * 3 + p] = cs * vkp - sn * vkq;
+        v[k * 3 + q] = sn * vkp + cs * vkq;
+      }
+    }
+  }
+  const d = [a[0] ?? 0, a[4] ?? 0, a[8] ?? 0];
+  const i = d.indexOf(Math.min(...d));
+  return [v[i] ?? 0, v[3 + i] ?? 0, v[6 + i] ?? 0];
+};
+
+/** The spread of a set of vectors about their mean, as a row-major 3x3, and that mean. */
+const spreadOf = (at: (k: number) => [number, number, number], verts: number[]) => {
+  const mean = [0, 0, 0];
+  for (const k of verts) {
+    const p = at(k);
+    mean[0] += p[0];
+    mean[1] += p[1];
+    mean[2] += p[2];
+  }
+  const n = Math.max(1, verts.length);
+  const m: [number, number, number] = [(mean[0] ?? 0) / n, (mean[1] ?? 0) / n, (mean[2] ?? 0) / n];
+  const c = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (const k of verts) {
+    const p = at(k);
+    const d = [p[0] - m[0], p[1] - m[1], p[2] - m[2]];
+    for (let i = 0; i < 3; i += 1) {
+      for (let j = 0; j < 3; j += 1) {
+        c[i * 3 + j] = (c[i * 3 + j] ?? 0) + (d[i] ?? 0) * (d[j] ?? 0);
+      }
+    }
+  }
+  return { c, m };
+};
+
+/**
+ * The normal each vertex of a lame or a narrow piece is shaded from on video (xyz; 0 elsewhere), and which one it
+ * is (w, see LAME_NO; 0 for none), so the mask's blur keeps each one's shadow to itself. A lame (a band of plate round a
+ * shoulder, the hips, the neck) is shaded from its normal with the turn down its height taken out, so the shadow
+ * crosses it as one cut from edge to edge; a piece thinner than NARROW from the mean of its normals turned to the
+ * lens, so it is all lit or all in shadow. A piece is one connected run of triangles of one piece number.
+ */
+const lamesOf = (m: Built, normals: Float32Array): Float32Array => {
+  const count = m.pos.length / 3;
+  const out = new Float32Array(count * 4);
+  const idOf = (v: number) => Math.round(m.paint[v * PAINT + 9] ?? 0);
+  const wanted = (id: number) => LAMES.has(id) || id === ID.trim || materialOf(id) === "metal";
+  const parent = new Int32Array(count).map((_, i) => i);
+  const find = (i: number) => {
+    let r = i;
+    while (parent[r] !== r) {
+      r = parent[r] ?? r;
+    }
+    let k = i;
+    while (parent[k] !== r) {
+      const next = parent[k] ?? r;
+      parent[k] = r;
+      k = next;
+    }
+    return r;
+  };
+  for (let t = 0; t + 2 < m.idx.length; t += 3) {
+    const a = m.idx[t] ?? 0;
+    const id = idOf(a);
+    if (!wanted(id)) {
+      continue;
+    }
+    for (const b of [m.idx[t + 1] ?? 0, m.idx[t + 2] ?? 0]) {
+      if (idOf(b) === id) {
+        parent[find(b)] = find(a);
+      }
+    }
+  }
+  const pieces = new Map<number, number[]>();
+  for (let v = 0; v < count; v += 1) {
+    if (wanted(idOf(v))) {
+      const r = find(v);
+      const list = pieces.get(r);
+      if (list) {
+        list.push(v);
+      } else {
+        pieces.set(r, [v]);
+      }
+    }
+  }
+  const pos = (k: number): [number, number, number] => [m.pos[k * 3] ?? 0, m.pos[k * 3 + 1] ?? 0, m.pos[k * 3 + 2] ?? 0];
+  const nrm = (k: number): [number, number, number] => [normals[k * 3] ?? 0, normals[k * 3 + 1] ?? 0, normals[k * 3 + 2] ?? 0];
+  let lame = 0;
+  let narrow = 0;
+  for (const verts of pieces.values()) {
+    if (verts.length < 3) {
+      continue;
+    }
+    const id = idOf(verts[0] ?? 0);
+    // how thin it is: its extent along the way it is least
+    const ps = spreadOf(pos, verts);
+    const thin = leastAxis(ps.c);
+    let lo = Number.POSITIVE_INFINITY;
+    let hi = Number.NEGATIVE_INFINITY;
+    for (const k of verts) {
+      const p = pos(k);
+      const t = p[0] * thin[0] + p[1] * thin[1] + p[2] * thin[2];
+      lo = Math.min(lo, t);
+      hi = Math.max(hi, t);
+    }
+    if (hi - lo < NARROW || id === ID.trim) {
+      // one tone: the mean of its normals, each counted by how square it faces the lens (a tube's would all cancel)
+      let sx = 0;
+      let sy = 0;
+      let sz = 0;
+      for (const k of verts) {
+        const n = nrm(k);
+        const w = Math.max(0, n[2]);
+        sx += n[0] * w;
+        sy += n[1] * w;
+        sz += n[2] * w;
+      }
+      const l = Math.hypot(sx, sy, sz);
+      if (l > 1e-6) {
+        narrow = (narrow + 1) % LAME_NO.narrow;
+        for (const k of verts) {
+          out.set([sx / l, sy / l, sz / l, LAME_NO.lames + 1 + narrow], k * 4);
+        }
+      }
+      continue;
+    }
+    if (!LAMES.has(id)) {
+      continue;
+    }
+    // a band's normals all stand square to its axis; what turns along the axis (down its height) is taken out
+    const axis = leastAxis(spreadOf(nrm, verts).c);
+    let along = 0;
+    for (const k of verts) {
+      const n = nrm(k);
+      along += n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2];
+    }
+    along /= verts.length;
+    lame = (lame % LAME_NO.lames) + 1;
+    for (const k of verts) {
+      const n = nrm(k);
+      const t = n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2] - along;
+      const x = n[0] - t * axis[0];
+      const y = n[1] - t * axis[1];
+      const z = n[2] - t * axis[2];
+      const l = Math.hypot(x, y, z) || 1;
+      out.set([x / l, y / l, z / l, lame], k * 4);
+    }
+  }
+  return out;
+};
+
 /**
  * A built mesh as a three geometry with the paint attributes the cel pass reads. A mesh may carry `bias` (one
  * number per vertex, added to N.L: below zero pulls the shadow over the vertex, above pushes it off), painted
@@ -1413,6 +1634,7 @@ export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array; n
   geo.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
   geo.setAttribute("normal", new BufferAttribute(normals, 3));
   geo.setAttribute("aPlate", new BufferAttribute(platesOf(m, normals), 3));
+  geo.setAttribute("aLame", new BufferAttribute(lamesOf(m, normals), 4));
   const paint = new InterleavedBuffer(new Float32Array(m.paint), PAINT);
   geo.setAttribute("fill", new InterleavedBufferAttribute(paint, 3, 0));
   geo.setAttribute("shade", new InterleavedBufferAttribute(paint, 3, 3));
@@ -1865,6 +2087,9 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const inner = video ? clamp(HALF * scale * 0.69, PEN.inner[0], PEN.inner[1]) * px : outline;
   if (g.cel.uniforms.uVideo) {
     g.cel.uniforms.uVideo.value = video ? 1 : 0;
+  }
+  if (g.line.uniforms.uMetalWhite) {
+    g.line.uniforms.uMetalWhite.value = video ? STREAK.white : 0.85;
   }
   // a fold is a fine line, but never finer than the page's floor under the line
   loadFolds(g, o.folds, video ? (PEN.fold * px) / scale : Math.max((HOUSE_LINE * WEIGHT.fold * 1.45) / 2, (lineFloor() * 0.6) / scale));
