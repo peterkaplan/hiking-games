@@ -148,6 +148,15 @@ const HEAD_PROXY = { r: [0.82, 0.98, 0.8], hair: 1.12 } as const;
  * these a line flickers along its length into dots.
  */
 const INNER_FIRM = { crease: 0.5, valley: 2.3 } as const;
+/** Segment slots: upper and lower bone of the left arm, the right arm, the left leg, the right leg. */
+const LIMB_SEGS = 8;
+/**
+ * On the screen an arm raised (its upper bone rising by `raised`, as the rise of its unit direction) has the root of
+ * its sleeve, the first `root` of the bone, set back from the lens by up to `back` (figure units): the root's
+ * underside, stretched down past the armpit, otherwise stands through a cape or a robe lying over the shoulder as a
+ * flap of sleeve. The cloth over the shoulder covers the root, and the sleeve comes out from under it.
+ */
+const SLEEVE_ROOT = { raised: [0.1, 0.6], root: [0.12, 0.4], back: 0.2 } as const;
 const CEL_VERT = `
 precision highp float;
 in vec3 position;
@@ -167,6 +176,10 @@ uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
 uniform vec3 uLight;
+uniform float uVideo;
+uniform vec3 uSegA[${LIMB_SEGS}];
+uniform vec3 uSegB[${LIMB_SEGS}];
+uniform vec4 uSegF[${LIMB_SEGS}];
 flat out float vLimb;
 out float vDrape;
 out vec2 vDrapeAt;
@@ -211,6 +224,19 @@ void main() {
   vShade = shade;
   vInk = ink;
   vId = pid;
+  // a raised arm's sleeve root set back under the cloth over the shoulder (SLEEVE_ROOT), on the screen
+  int piece = int(round(pid));
+  int arm = int(round(aLimb));
+  if (uVideo > 0.5 && (arm == 1 || arm == 2) && (piece == ${ID.sleeveL} || piece == ${ID.sleeveR})) {
+    int j = (arm - 1) * 2;
+    if (uSegF[j].w >= 0.0) {
+      vec3 ab = uSegB[j] - uSegA[j];
+      float l2 = max(dot(ab, ab), 1e-6);
+      float raised = smoothstep(${SLEEVE_ROOT.raised[0].toFixed(2)}, ${SLEEVE_ROOT.raised[1].toFixed(2)}, ab.y / sqrt(l2));
+      float t = dot(w.xyz - uSegA[j], ab) / l2;
+      w.z -= ${SLEEVE_ROOT.back.toFixed(3)} * raised * (1.0 - smoothstep(${SLEEVE_ROOT.root[0].toFixed(2)}, ${SLEEVE_ROOT.root[1].toFixed(2)}, t));
+    }
+  }
   vZ = w.z;
   vBias = aBias;
   vRound = mat3(modelMatrix) * aRound;
@@ -281,8 +307,6 @@ const DRAPE_CODE = 8;
  * (figure units) below it, unless that stands more than `gap` further from the lens.
  */
 const DRAPE_CAST = { reach: 0.14, gap: 0.05 } as const;
-/** Segment slots: upper and lower bone of the left arm, the right arm, the left leg, the right leg. */
-const LIMB_SEGS = 8;
 /**
  * The cel pass marks a limb's pixels by its alpha: 1 - (code + 1) / LIMB_CODE, the code being the limb (0..3 as the
  * slots go) plus 4 within RIM_ACROSS of the limb's own outline as the lens sees it; 1 off the limbs.
@@ -889,6 +913,66 @@ void main() {
 `;
 
 /** Reading the cel pass back: the piece, its group, its normal, its depth in head radii. */
+/**
+ * On the screen a cape seen only as a thin strip between the open card and a piece standing in front of it (the
+ * cape over a shoulder turned from the lens, past its pauldron; its lining over the collar) is not drawn: no fill and
+ * no outline round it. The strip is at most `wide` across (figure units) and the piece in front stands at least `gap`
+ * nearer (figure units): the pauldron's own outline is the edge there. (A strip faded out by its width left its
+ * outline standing as a ghost line; cut, it is gone whole.)
+ */
+const CAPE_SLIVER = { wide: 0.12, gap: 0.0, steps: 12 } as const;
+const SLIVER_OF = `
+float packedDepth(ivec2 q) {
+  return texelFetch(tInfo, q, 0).a + texelFetch(tInk, q, 0).a / 255.0;
+}
+bool capeOf(int id) {
+  return id == ${ID.cape} || id == ${ID.capeLining} || id == ${ID.capeCollar};
+}
+/** 1 where a cape's pixel is in a strip past a nearer piece (CAPE_SLIVER), else 0. */
+float capeSliver(ivec2 p, ivec2 size) {
+  if (uSliver <= 0.0 || !capeOf(int(round(texelFetch(tInfo, p, 0).r * 255.0)))) {
+    return 0.0;
+  }
+  float z = packedDepth(p);
+  float step = uSliver / ${CAPE_SLIVER.steps}.0;
+  for (int k = 0; k < 16; k++) {
+    float a = float(k) * 0.3926991;
+    vec2 dir = vec2(cos(a), sin(a));
+    float open = -1.0;
+    for (int j = 1; j <= ${CAPE_SLIVER.steps}; j++) {
+      ivec2 q = p + ivec2(round(dir * step * float(j)));
+      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || texelFetch(tCol, q, 0).a < 0.5) {
+        open = step * float(j);
+        break;
+      }
+      if (!capeOf(int(round(texelFetch(tInfo, q, 0).r * 255.0)))) {
+        break;
+      }
+    }
+    if (open < 0.0) {
+      continue;
+    }
+    for (int j = 1; j <= ${CAPE_SLIVER.steps}; j++) {
+      float t = step * float(j);
+      if (open + t > uSliver) {
+        break;
+      }
+      ivec2 q = p - ivec2(round(dir * t));
+      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || texelFetch(tCol, q, 0).a < 0.5) {
+        break;
+      }
+      if (!capeOf(int(round(texelFetch(tInfo, q, 0).r * 255.0)))) {
+        if (packedDepth(q) > z + uSliverGap) {
+          return 1.0;
+        }
+        break;
+      }
+    }
+  }
+  return 0.0;
+}
+`;
+
 const READ = `
 vec3 normalOf(vec4 info) {
   vec2 xy = info.gb * 2.0 - 1.0;
@@ -1279,10 +1363,13 @@ uniform float uScreen;
 uniform float uInnerK;
 uniform vec3 uLight;
 uniform sampler2D tShade;
+uniform float uSliver;
+uniform float uSliverGap;
 out vec4 oEdge;
 ${MATERIAL_OF}
 ${READ}
 ${LIMB_OF}
+${SLIVER_OF}
 const ivec2 NEXT[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 void main() {
   ivec2 size = ivec2(uSize);
@@ -1294,7 +1381,8 @@ void main() {
   vec4 i0 = texelFetch(tInfo, p, 0);
   int id0 = pieceOf(i0);
   int g0 = groupOf(id0);
-  if (g0 == 255) {
+  float hide0 = capeSliver(p, size);
+  if (g0 == 255 || hide0 >= 1.0) {
     return;
   }
   vec4 k0 = texelFetch(tInk, p, 0);
@@ -1308,7 +1396,7 @@ void main() {
   float seam = 0.0;
   for (int k = 0; k < 4; k++) {
     ivec2 q = p + NEXT[k];
-    if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || texelFetch(tCol, q, 0).a < 0.5) {
+    if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || texelFetch(tCol, q, 0).a < 0.5 || capeSliver(q, size) > hide0) {
       w = max(w, uWeight.x);
       continue;
     }
@@ -1475,11 +1563,15 @@ uniform vec2 uRimDir;
 uniform float uRimReach;
 uniform float uMetalWhite;
 uniform float uDebug;
+uniform sampler2D tInk;
+uniform float uSliver;
+uniform float uSliverGap;
 out vec4 oColor;
 ${MATERIAL_OF}
 int groupOf(int id) {
   return int(round(texelFetch(tGroup, ivec2(id, 0), 0).r * 255.0));
 }
+${SLIVER_OF}
 /** A threshold at a half, antialiased over the pixel. */
 float cut(float v) {
   return clamp((v - 0.5) / max(fwidth(v), 1e-3) + 0.5, 0.0, 1.0);
@@ -1509,7 +1601,8 @@ void main() {
     }
   }
   vec4 c0 = texelFetch(tCol, p, 0);
-  bool here = c0.a > 0.5;
+  float sliver = c0.a > 0.5 ? capeSliver(p, size) : 0.0;
+  bool here = c0.a > 0.5 && sliver < 1.0;
   vec3 base = c0.rgb;
   if (here) {
     int id = int(round(texelFetch(tInfo, p, 0).r * 255.0));
@@ -1535,17 +1628,21 @@ void main() {
       }
     }
   }
-  if (uDebug > 0.5 && here) {
+  if (uDebug > 2.5 && c0.a > 0.5 && capeOf(int(round(texelFetch(tInfo, p, 0).r * 255.0)))) {
+    oColor = vec4(mix(vec3(0.0, 1.0, 1.0), vec3(1.0, 0.0, 1.0), capeSliver(p, size)), 1.0);
+    return;
+  }
+  if (uDebug > 0.5 && uDebug < 2.5 && here) {
     int did = int(round(texelFetch(tInfo, p, 0).r * 255.0));
     vec3 hc = fract(vec3(0.37, 0.61, 0.83) * float(did) * 7.13 + 0.2);
     base = uDebug > 1.5 ? mix(vec3(0.85), vec3(0.3), shadow) : mix(hc, hc * 0.35, shadow);
   }
   if (cover <= 0.0) {
-    oColor = here ? vec4(base, 1.0) : vec4(0.0);
+    oColor = here ? vec4(base, 1.0 - sliver) : vec4(0.0);
     return;
   }
   vec3 ink = texelFetch(tEdge, from, 0).rgb;
-  oColor = here ? vec4(mix(base, ink, cover), 1.0) : vec4(ink, cover);
+  oColor = here ? vec4(mix(base, ink, cover), mix(1.0 - sliver, 1.0, cover)) : vec4(ink, cover);
 }
 `;
 
@@ -1748,6 +1845,8 @@ const setup = (): Gl => {
     uWideRadius: { value: 1 },
     uWideSigma: { value: 1 },
   });
+  // a cape's strip past a nearer piece (CAPE_SLIVER), in print pixels; 0 off the screen
+  const sliver = { value: 0 };
   const edge = pass(EDGE_FRAG, {
     ...read,
     // a fold of one piece over itself, and two pieces sewn together standing apart, in head radii
@@ -1760,9 +1859,14 @@ const setup = (): Gl => {
     uInnerK: { value: 0.69 },
     uLight: light,
     tShade: { value: target.textures[3] },
+    uSliver: sliver,
+    uSliverGap: { value: CAPE_SLIVER.gap * depthScale.value },
   });
   const row = pass(ROW_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size }, uReach: reach, uHalf: half });
   const line = pass(LINE_FRAG, {
+    tInk: { value: target.textures[2] },
+    uSliver: sliver,
+    uSliverGap: { value: CAPE_SLIVER.gap * depthScale.value },
     tNear: { value: rows.texture },
     tEdge: { value: edges.texture },
     tCol: { value: target.textures[0] },
@@ -2966,6 +3070,9 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   if (e.uFoldReach && e.uFoldK) {
     e.uFoldReach.value = Math.max(2, Math.round(perUnit * 0.05));
     e.uFoldK.value = perUnit;
+  }
+  if (e.uSliver) {
+    e.uSliver.value = video ? CAPE_SLIVER.wide * perUnit : 0;
   }
   if (mu.uQ && mu.uRing && mu.uPersp) {
     mu.uQ.value = mw / w;

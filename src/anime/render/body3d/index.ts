@@ -267,17 +267,34 @@ const capeOf = (m: Mesh, shoulderY: number): Cape | null => {
  * creasing where the pushed points meet the rest. Its sway takes hold only from `from` to `to` of the way down, so
  * the line over the shoulders stays put while the hem swings.
  */
-const CAPE_CLEAR = { gap: 0.04 * HEAD_R, lining: 0.02 * HEAD_R, soft: 0.04 * HEAD_R, from: 0.15, to: 0.6, sleeve: 1.3, top: [0.2, 0.7] } as const;
+const CAPE_CLEAR = {
+  gap: 0.04 * HEAD_R,
+  lining: 0.02 * HEAD_R,
+  soft: 0.04 * HEAD_R,
+  from: 0.15,
+  to: 0.6,
+  sleeve: 1.3,
+  top: [0.2, 0.7],
+  far: [0.05, 0.3],
+} as const;
 
 /**
  * What a shoulder fills, in the torso's own frame: the run from `a` to `b` (one point for a pauldron) and how far
  * out from it a point must stand, by the direction it stands in (0 where nothing is there to clear).
  */
-type Shoulder = { a: V3; b: V3; reach: (d: V3) => number };
+type Shoulder = { a: V3; b: V3; reach: (d: V3) => number; far: number; cam: V3 };
 
-const shouldersOf = (g: Garments, arms: Arm3[], toTorso: (p: V3) => V3): Shoulder[] =>
+/**
+ * A shoulder turned from the lens (CAPE_CLEAR.far, by its outside's way against the lens's): the cape over it is
+ * seen past the pauldron, so it is pushed back along the lens's line, not out round the pauldron, where it would
+ * stand above the pauldron's edge as a sliver of cloth and lining with an outline round it.
+ */
+const farOf = (side: number, cam: V3) => smoothstep(CAPE_CLEAR.far[0], CAPE_CLEAR.far[1], -side * cam[0]);
+
+const shouldersOf = (g: Garments, arms: Arm3[], toTorso: (p: V3) => V3, cam: V3): Shoulder[] =>
   arms.map((arm) => {
     const side = arm.side < 0 ? -1 : 1;
+    const far = farOf(side, cam);
     const r = (g.build.armW / 2) * g.arm.ease;
     const p = g.arm.pauldron;
     if (p) {
@@ -297,6 +314,8 @@ const shouldersOf = (g: Garments, arms: Arm3[], toTorso: (p: V3) => V3): Shoulde
       return {
         a: at,
         b: at,
+        far,
+        cam,
         reach: (d: V3) => {
           const th = Math.acos(Math.max(-1, Math.min(1, dot(d, T))));
           const psi = Math.atan2(dot(d, Y) * side, dot(d, X));
@@ -315,7 +334,7 @@ const shouldersOf = (g: Garments, arms: Arm3[], toTorso: (p: V3) => V3): Shoulde
     const inward = arm.inward ?? norm([-arm.shoulder[0], 0, -arm.shoulder[2]]);
     const s = toTorso(madd(add(arm.shoulder, [0, -0.1, 0]), inward, 0.06));
     // round its outside and below, not over its top, where a collar (the King's ermine) lies on the cape
-    return { a: s, b: s, reach: (d: V3) => r * CAPE_CLEAR.sleeve * (1 - smoothstep(CAPE_CLEAR.top[0], CAPE_CLEAR.top[1], d[1])) };
+    return { a: s, b: s, far, cam, reach: (d: V3) => r * CAPE_CLEAR.sleeve * (1 - smoothstep(CAPE_CLEAR.top[0], CAPE_CLEAR.top[1], d[1])) };
   });
 
 /** Push the cape's points out of what the shoulders fill (CAPE_CLEAR), in place. */
@@ -323,7 +342,7 @@ const clearShoulders = (out: Float32Array | number[], cape: Cape, shoulders: Sho
   for (const [i, v] of cape.at.entries()) {
     const gap = cape.lining[i] ? CAPE_CLEAR.lining : CAPE_CLEAR.gap;
     let p: V3 = [out[v * 3] ?? 0, out[v * 3 + 1] ?? 0, out[v * 3 + 2] ?? 0];
-    for (const { a, b, reach } of shoulders) {
+    for (const { a, b, reach, far, cam } of shoulders) {
       const ab = sub(b, a);
       const l2 = dot(ab, ab);
       const q = l2 > 1e-9 ? madd(a, ab, Math.max(0, Math.min(1, dot(sub(p, a), ab) / l2))) : a;
@@ -337,7 +356,14 @@ const clearShoulders = (out: Float32Array | number[], cape: Cape, shoulders: Sho
       // a soft max of where it is and where it must be, over `soft` either side
       const x = (l - need - gap) / CAPE_CLEAR.soft;
       if (need > 0 && x < 1) {
-        p = madd(q, d, need + gap + CAPE_CLEAR.soft * (x < -1 ? 0 : (x + 1) ** 2 / 4));
+        const out1 = madd(q, d, need + gap + CAPE_CLEAR.soft * (x < -1 ? 0 : (x + 1) ** 2 / 4));
+        // turned from the lens: back along the lens's line until it is clear of the shoulder (round it as a ball of
+        // the reach in this way), so it stays where it was on the print, behind the pauldron
+        const rho = need + gap;
+        const oc = dot(off, cam);
+        const back = l < rho ? oc + Math.sqrt(Math.max(0, oc * oc - l * l + rho * rho)) : 0;
+        const out2 = madd(p, cam, -back);
+        p = far > 0 ? add(mul(out1, 1 - far), mul(out2, far)) : out1;
       }
     }
     out[v * 3] = p[0];
@@ -1061,7 +1087,8 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   const video = lineFloor() === 0;
   const torsoMesh = skinned(capeSwung(k, o.swayParts?.cape ?? 0, video), skin);
   if (video && k.cape) {
-    clearShoulders(torsoMesh.pos, k.cape, shouldersOf(g, pose.arms, (p) => p));
+    const cam = new Vector3(0, 0, 1).transformDirection(toLens.clone().invert());
+    clearShoulders(torsoMesh.pos, k.cape, shouldersOf(g, pose.arms, (p) => p, [cam.x, cam.y, cam.z]));
   }
   const torso = geometryOf({ ...torsoMesh, round: skinnedRound(k, skin), fur: true });
   // standing, with the cloth below the hips going with the pelvis (see skinner), the coat is the rest coat tipped
@@ -1198,7 +1225,9 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     pose.yaw,
     pose.legs.map((leg) => [leg.hip, leg.knee, 0.56] as [V3, V3, number])
   );
-  swingCape(k, o.swayParts?.cape ?? 0, lineFloor() === 0 ? shouldersOf(g, pose.arms, (p) => yawed(p, -pose.yaw)) : []);
+  // the lens's way, in the torso's own frame
+  const cam = yawed([0, 0, o.back ? -1 : 1], -pose.yaw);
+  swingCape(k, o.swayParts?.cape ?? 0, lineFloor() === 0 ? shouldersOf(g, pose.arms, (p) => yawed(p, -pose.yaw), cam) : []);
   const [left, right] = pose.arms;
   // a sleeve with no drawn hand at its mouth (hands joined, or none) is closed, so it never shows its inside
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
