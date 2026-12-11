@@ -102,23 +102,105 @@ const drum = (ctx: Ctx2D, x: number, z: number, rad: number, y0: number, y1: num
   ctx.stroke();
 };
 
-/** The 3D port's blade: the same sliver as a flat plate in the set, w metres across, its guard and grip as bars. */
-const blade3 = (a: V3, b: V3, w: number, broken: boolean) => {
+/** A box turned any way, for the 3D port: its centre and the half of each of its three edges, as captured faces in scope `mat`. */
+const obox3 = (c: V3, a: V3, b: V3, k: V3, mat: string, tone: "ink" | "dark" | "mid" | "light" = "ink") => {
+  const at = (i: number, j: number, l: number): V3 => [c[0] + a[0] * i + b[0] * j + k[0] * l, c[1] + a[1] * i + b[1] * j + k[1] * l, c[2] + a[2] * i + b[2] * j + k[2] * l];
+  const faces: V3[][] = [
+    [at(-1, -1, -1), at(1, -1, -1), at(1, 1, -1), at(-1, 1, -1)],
+    [at(-1, -1, 1), at(1, -1, 1), at(1, 1, 1), at(-1, 1, 1)],
+    [at(-1, -1, -1), at(-1, 1, -1), at(-1, 1, 1), at(-1, -1, 1)],
+    [at(1, -1, -1), at(1, 1, -1), at(1, 1, 1), at(1, -1, 1)],
+    [at(-1, -1, -1), at(1, -1, -1), at(1, -1, 1), at(-1, -1, 1)],
+    [at(-1, 1, -1), at(1, 1, -1), at(1, 1, 1), at(-1, 1, 1)],
+  ];
+  for (const pts of faces) {
+    captureItem({ k: "poly", pts, tone, fill: I.ink, mat });
+  }
+};
+
+const unit3 = (v: V3): V3 => {
+  const l = Math.hypot(...v) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+
+const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+const scale3 = (v: V3, k: number): V3 => [v[0] * k, v[1] * k, v[2] * k];
+
+/**
+ * The 3D port's blade: steel tapering from the guard to its point (or to
+ * where it snapped), ground to a ridge down its middle so each side of the
+ * ridge takes the light its own way, `w` metres from the ridge to an edge; a
+ * squared crossguard, a wrapped grip and a pommel behind `a`.
+ */
+const blade3 = (a: V3, b: V3, w: number, broken: boolean, lying = false) => {
   const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const c: V3 = [d[1], -d[0], 0];
+  const along = unit3(d);
+  // the blade's breadth: across the frame as the 2D set drew it, or flat along the ground for one lying there
+  const c: V3 = lying ? [d[2], 0, -d[0]] : [d[1], -d[0], 0];
   const cl = Math.hypot(...c) || 1;
   const n: V3 = cl > 1e-6 ? [(c[0] / cl) * w, (c[1] / cl) * w, 0] : [w, 0, 0];
-  const at = (t: number, s: number): V3 => [a[0] + d[0] * t + n[0] * s, a[1] + d[1] * t + n[1] * s, a[2] + d[2] * t + n[2] * s];
-  const pts: V3[] = broken ? [at(0, 1), at(0.62, 1), at(0.67, 0.2), at(0.59, -0.4), at(0.62, -1), at(0, -1)] : [at(0, 1), at(0.92, 0.8), at(1, 0), at(0.92, -0.8), at(0, -1)];
-  captureItem({ k: "poly", pts, tone: "paper", fill: I.paper, mat: "blade" });
-  captureItem({ k: "line", a: at(0, 3), b: at(0, -3), px: 3, tone: "ink", mat: "blade.guard" });
-  captureItem({ k: "line", a, b: at(-0.22, 0), px: 3, tone: "ink", mat: "blade.grip" });
+  // the blade's face, and the ridge standing off it
+  const face = unit3(cross3(along, n));
+  const ridge = scale3(face, Math.max(0.003, w * 0.12));
+  const at = (t: number, s: number, up = 0): V3 => [a[0] + d[0] * t + n[0] * s + ridge[0] * up, a[1] + d[1] * t + n[1] * s + ridge[1] * up, a[2] + d[2] * t + n[2] * s + ridge[2] * up];
+  // the edge from the guard to the tip, tapering; the ridge down the middle
+  const edge: [number, number][] = broken
+    ? [
+        [0, 1],
+        [0.3, 0.92],
+        [0.62, 0.84],
+        [0.665, 0.25],
+        [0.6, -0.35],
+        [0.63, -0.84],
+        [0.3, -0.92],
+        [0, -1],
+      ]
+    : [
+        [0, 1],
+        [0.45, 0.88],
+        [0.82, 0.72],
+        [1, 0],
+        [0.82, -0.72],
+        [0.45, -0.88],
+        [0, -1],
+      ];
+  const tip = broken ? 0.63 : 1;
+  for (const up of [1, -1]) {
+    for (const side of [1, -1]) {
+      // one bevel: from the ridge out to this side's edge
+      const rim = edge.filter(([, s]) => Math.sign(s) === side || s === 0).map(([t, s]) => at(t, s));
+      const pts: V3[] = side > 0 ? [at(0, 0, up), ...rim, at(tip, 0, up)] : [at(tip, 0, up), ...rim, at(0, 0, up)];
+      captureItem({ k: "poly", pts, tone: "paper", fill: I.paper, mat: "blade" });
+    }
+  }
+  // the light along the edge a painter gives steel: a thin bright line down the side the light comes from
+  const lit = edge.filter(([, s]) => s > 0);
+  for (let i = 0; i + 1 < lit.length; i += 1) {
+    const [t0, s0] = lit[i] as [number, number];
+    const [t1, s1] = lit[i + 1] as [number, number];
+    captureItem({ k: "poly", pts: [at(t0, s0), at(t1, s1), at(t1, s1 - 0.16, 0.6), at(t0, s0 - 0.16, 0.6)], tone: "paper", fill: I.paper, mat: "blade.edge" });
+  }
+  // the crossguard: a squared bar across the blade at the hilt, 0.22 by 0.04 by 0.04
+  const across = unit3(n);
+  obox3(a, scale3(across, 0.11), scale3(along, 0.02), scale3(face, 0.02), "blade.guard");
+  // the grip, 0.14 m, and its pommel
+  const g1: V3 = [a[0] - along[0] * 0.02, a[1] - along[1] * 0.02, a[2] - along[2] * 0.02];
+  const g2: V3 = [a[0] - along[0] * 0.16, a[1] - along[1] * 0.16, a[2] - along[2] * 0.16];
+  captureItem({ k: "line", a: g1, b: g2, px: 3, tone: "ink", mat: "blade.grip" });
+  obox3([a[0] - along[0] * 0.18, a[1] - along[1] * 0.18, a[2] - along[2] * 0.18], scale3(across, 0.025), scale3(along, 0.022), scale3(face, 0.025), "blade.guard");
 };
 
 /** A blade lying from `a` to `b` in the set: a pale sliver with an inked edge, snapped short if `broken`, its guard and grip at `a`. */
 const blade = (ctx: Ctx2D, a: V3, b: V3, w: number, broken: boolean) => {
   if (capturing()) {
-    blade3(a, b, w / scaleAt(Math.max(ahead(a[0], a[2]), NEAR)), broken);
+    const wm = w / scaleAt(Math.max(ahead(a[0], a[2]), NEAR));
+    if (broken) {
+      blade3(a, b, wm, true);
+    } else {
+      // in the round the low end is buried in the heap: a whole blade is stuck in it point first, its hilt up where it is seen
+      blade3(b, [a[0] - (b[0] - a[0]) * 0.08, a[1] - (b[1] - a[1]) * 0.08, a[2] - (b[2] - a[2]) * 0.08], wm, false);
+    }
     return;
   }
   const [ax, ay] = P(...a);
@@ -408,17 +490,61 @@ const throneRoom = (ctx: Ctx2D, span: Span) => {
 
 const ALLEY_HUE: Rgb = [70, 90, 150];
 
-/** The 3D port's round shield, leaning back `tilt` radians against what it is propped on: its board and its boss. */
+/**
+ * The 3D port's round shield, leaning back `tilt` radians against what it is
+ * propped on: its boards painted in quarters of two colours, an iron rim
+ * round it and a domed iron boss in the middle.
+ */
 const shield3 = (c: V3, rad: number, tilt: number) => {
   const v: V3 = [0, Math.cos(tilt), Math.sin(tilt)];
   const n: V3 = [0, Math.sin(tilt), -Math.cos(tilt)];
-  const ring = (r: number, lift: number): V3[] =>
-    Array.from({ length: 24 }, (_, i) => {
-      const a = (i / 24) * TAU;
-      return [c[0] + Math.cos(a) * r * 0.92, c[1] + Math.sin(a) * r * v[1] + n[1] * lift, c[2] + Math.sin(a) * r * v[2] + n[2] * lift] as V3;
-    });
-  captureItem({ k: "poly", pts: ring(rad, 0), tone: "mid", fill: I.mid, mat: "junk.shield" });
-  captureItem({ k: "poly", pts: ring(rad * 0.22, 0.04), tone: "light", fill: I.light, mat: "junk.shield" });
+  const pt = (a: number, r: number, lift: number): V3 => [c[0] + Math.cos(a) * r * 0.92, c[1] + Math.sin(a) * r * v[1] + n[1] * lift, c[2] + Math.sin(a) * r * v[2] + n[2] * lift];
+  // the boards in four quarters, the colours alternating
+  for (let q = 0; q < 4; q += 1) {
+    const pts: V3[] = [pt(0, 0, 0)];
+    for (let i = 0; i <= 8; i += 1) {
+      pts.push(pt(((q + i / 8) * TAU) / 4 + 0.35, rad - 0.035, 0));
+    }
+    captureItem({ k: "poly", pts, tone: q % 2 === 0 ? "mid" : "dark", fill: I.mid, mat: "junk.shield" });
+  }
+  // the iron rim, 4 cm, standing a little proud of the boards and wrapping their edge
+  const seg = 32;
+  for (let i = 0; i < seg; i += 1) {
+    const a0 = (i / seg) * TAU;
+    const a1 = ((i + 1) / seg) * TAU;
+    captureItem({ k: "poly", pts: [pt(a0, rad - 0.045, 0.012), pt(a1, rad - 0.045, 0.012), pt(a1, rad, 0.012), pt(a0, rad, 0.012)], tone: "ink", fill: I.ink, mat: "junk.shield.rim" });
+    captureItem({ k: "poly", pts: [pt(a0, rad, 0.012), pt(a1, rad, 0.012), pt(a1, rad, -0.02), pt(a0, rad, -0.02)], tone: "ink", fill: I.ink, mat: "junk.shield.rim" });
+  }
+  // the boss: a low dome of iron
+  for (let ring = 0; ring < 3; ring += 1) {
+    const r0 = rad * 0.2 * Math.cos((ring / 3) * (Math.PI / 2));
+    const r1 = rad * 0.2 * Math.cos(((ring + 1) / 3) * (Math.PI / 2));
+    const h0 = 0.07 * Math.sin((ring / 3) * (Math.PI / 2)) + 0.004;
+    const h1 = 0.07 * Math.sin(((ring + 1) / 3) * (Math.PI / 2)) + 0.004;
+    for (let i = 0; i < 16; i += 1) {
+      const a0 = (i / 16) * TAU;
+      const a1 = ((i + 1) / 16) * TAU;
+      captureItem({ k: "poly", pts: [pt(a0, r0, h0), pt(a1, r0, h0), pt(a1, Math.max(r1, 0.002), h1), pt(a0, Math.max(r1, 0.002), h1)], tone: "light", fill: I.light, mat: "junk.shield.boss" });
+    }
+  }
+};
+
+/** The 3D port's lantern glass: glazing bars of wood across each of its four sides, `k` out from its middle. */
+const muntins3 = (lx: number, y0: number, y1: number, lz: number, k: number) => {
+  const was = setMat("lantern.wood");
+  const ym = (y0 + y1) / 2;
+  for (const [dx, dz] of [
+    [0, -k],
+    [0, k],
+    [-k, 0],
+    [k, 0],
+  ] as const) {
+    captureItem({ k: "line", a: [lx + dx, y0, lz + dz], b: [lx + dx, y1, lz + dz], px: 2, tone: "ink" });
+    const ax: V3 = dx === 0 ? [lx - k, ym, lz + dz] : [lx + dx, ym, lz - k];
+    const bx: V3 = dx === 0 ? [lx + k, ym, lz + dz] : [lx + dx, ym, lz + k];
+    captureItem({ k: "line", a: ax, b: bx, px: 2, tone: "ink" });
+  }
+  setMat(was);
 };
 
 /** The 3D alley's roofs, which the 2D lens never looked up at: eaves out over the lane, a slope of slates back from them. */
@@ -575,6 +701,7 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
     ] as const) {
       captureItem({ k: "line", a: [lx + dx, 2.3, lz + dz], b: [lx + dx, 2.7, lz + dz], px: 2, tone: "ink" });
     }
+    muntins3(lx, 2.3, 2.7, lz, 0.126);
   }
   rays(ctx, ...P(lx, 2.5, lz), 20, scaleAt(ahead(lx, lz)) * 1.2, 16, "alley-lamp", 0.8);
   setMat("pool");
@@ -606,6 +733,8 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
   // a round shield propped against the heap, a spear shaft across it
   if (solid) {
     shield3([jx - 0.2, 0.42, jz - 0.78], 0.42, 0.4);
+    // and in the round, a sword leant against the end of the fallen barrel, its point on the stones, its hilt up
+    blade3([jx - 0.6, 1.0, jz - 0.45], [jx - 0.88, 0.0, jz - 1.0], 0.03, false);
   }
   const [sx, sy] = P(jx - 0.15, 0.45, jz - 0.5);
   const sr = scaleAt(ahead(jx, jz - 0.5)) * 0.42;

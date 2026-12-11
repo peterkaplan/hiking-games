@@ -63,7 +63,9 @@ const ALLEY: SetRig = {
     "wall.window.bar": { pattern: "plain", albedo: "#000000", skip: true },
     "wall.roof": { pattern: "roof", albedo: "#3c4764", albedo2: "#161b2c", wet: 0.7 },
     "lantern.iron": { pattern: "metal", albedo: "#1e2230", line: { as: "rod", r: 0.022 } },
-    lantern: { pattern: "glow", albedo: "#ffb65c", glow: 1.6, noShadow: true },
+    // amber glass round a flame whose core clips, behind wooden glazing bars
+    lantern: { pattern: "lamp", albedo: "#ff9a3c", albedo2: "#b8541a", glow: 2.0, noShadow: true, unit: true },
+    "lantern.wood": { pattern: "timber", albedo: "#3a2418", noShadow: true, line: { as: "rod", r: 0.011 } },
     "junk.crate": { pattern: "planks", albedo: "#6a5444", albedo2: "#2c241e", wet: 0.35, line: { as: "strip", w: 0.07, relief: 0.025 } },
     "junk.barrel": {
       light: { pattern: "planks", albedo: "#7a5c44", albedo2: "#2c241e", wet: 0.35, scale: 0.6 },
@@ -71,13 +73,18 @@ const ALLEY: SetRig = {
       default: { pattern: "timber", albedo: "#3a2c24", wet: 0.4 },
     },
     "junk.barrel.hoop": { pattern: "metal", albedo: "#2a2c34" },
-    blade: { pattern: "metal", albedo: "#c9d3de", gloss: 0.9 },
-    "blade.guard": { pattern: "metal", albedo: "#3a3a44", line: { as: "rod", r: 0.014 } },
-    "blade.grip": { pattern: "timber", albedo: "#3a2a22", line: { as: "rod", r: 0.016 } },
+    blade: { pattern: "metal", albedo: "#c9d3de", gloss: 0.9, wet: 0.3 },
+    "blade.edge": { pattern: "plain", albedo: "#e6eeff", glow: 0.55, noShadow: true },
+    "blade.guard": { pattern: "metal", albedo: "#9a7a44", gloss: 0.8 },
+    "blade.grip": { pattern: "cloth", albedo: "#4a2a20", line: { as: "rod", r: 0.016 } },
+    // a shield painted in quarters, red and a faded cream, its iron rim and boss
     "junk.shield": {
-      mid: { pattern: "planks", albedo: "#6e4a3a", albedo2: "#2c1e18", wet: 0.3, scale: 0.5 },
-      default: { pattern: "metal", albedo: "#b8a070", gloss: 0.7 },
+      mid: { pattern: "planks", albedo: "#8a3428", albedo2: "#3a1a14", wet: 0.3, scale: 0.45, turn: true },
+      dark: { pattern: "planks", albedo: "#b8a07a", albedo2: "#4a3e30", wet: 0.3, scale: 0.45, turn: true },
+      default: { pattern: "metal", albedo: "#5a5650", gloss: 0.7 },
     },
+    "junk.shield.rim": { pattern: "metal", albedo: "#3c3a38", gloss: 0.6, wet: 0.3 },
+    "junk.shield.boss": { pattern: "metal", albedo: "#6a665e", gloss: 0.8, wet: 0.3 },
     "junk.spear": { pattern: "timber", albedo: "#5a4232", line: { as: "rod", r: 0.02 } },
   },
   light: {
@@ -92,7 +99,7 @@ const ALLEY: SetRig = {
   haze: { color: "#2a3450", distance: 60 },
   sky: NIGHT_SKY,
   lights: {
-    lantern: { color: "#ffb65c", intensity: 2.6, radius: 10, halo: 0.9 },
+    lantern: { color: "#ffa850", intensity: 3.5, radius: 6, halo: 1.6 },
     window: { color: "#ffbf78", intensity: 0.8, radius: 4.5 },
     arch: { color: "#ffc98a", intensity: 2.6, radius: 12 },
     spill: { color: "#ffc88a", intensity: 0.9, radius: 5.5 },

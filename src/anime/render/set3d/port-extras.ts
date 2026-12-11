@@ -33,6 +33,17 @@ export const wallLantern = (x: number, z: number, y = 2.5) => {
   }
   setMat("lantern");
   box([lx - 0.12, lx + 0.12], [y - 0.2, y + 0.2], [z - 0.12, z + 0.12], "paper");
+  // its glazing bars: one up and one across each side
+  setMat("lantern.wood");
+  for (const [dx, dz] of [
+    [0, -0.126],
+    [0, 0.126],
+    [-0.126, 0],
+    [0.126, 0],
+  ] as const) {
+    rod([lx + dx, y - 0.2, z + dz], [lx + dx, y + 0.2, z + dz], 2);
+    rod(dx === 0 ? [lx - 0.126, y, z + dz] : [lx + dx, y, z - 0.126], dx === 0 ? [lx + 0.126, y, z + dz] : [lx + dx, y, z + 0.126], 2);
+  }
   light3([lx, y, z], "lantern");
   setMat(was);
 };

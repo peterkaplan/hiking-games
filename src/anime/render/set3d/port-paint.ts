@@ -48,7 +48,8 @@ export type Pattern =
   | "shutter"
   | "glow"
   | "board"
-  | "checker";
+  | "checker"
+  | "lamp";
 
 const PATTERN: Record<Pattern, number> = {
   plain: 0,
@@ -80,6 +81,7 @@ const PATTERN: Record<Pattern, number> = {
   glow: 26,
   board: 27,
   checker: 28,
+  lamp: 29,
 };
 
 /** A painted material: what it is, its own colour, and how it takes the light. */
@@ -581,6 +583,14 @@ void main() {
     vec2 e = min(f, 1.0 - f);
     joint = 1.0 - smoothstep(0.004, 0.012, min(e.x, e.y));
     alb *= 1.0 - joint * 0.25;
+  } else if (uPattern == ${PATTERN.lamp}) {
+    // a lantern's glass (texture coordinates across each pane 0..1): the flame's core in its middle so bright it
+    // clips, the glass deepening to amber toward the frame
+    vec2 f = vUv - 0.5;
+    float r = length(f * vec2(1.0, 0.8)) * 2.0;
+    float core = exp(-r * r * 2.4);
+    alb = mix(uAlbedo2, uAlbedo, smoothstep(1.25, 0.15, r));
+    glow *= 0.45 + 1.25 * core;
   } else if (uPattern == ${PATTERN.board}) {
     // a painted board: a rim of the second colour
     vec2 f = fract(p);
