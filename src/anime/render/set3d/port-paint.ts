@@ -1,4 +1,19 @@
-import { DataTexture, DoubleSide, GLSL3, Matrix4, NearestFilter, RawShaderMaterial, RGBAFormat, type Texture, UnsignedByteType, Vector3, Vector4 } from "three";
+import {
+  CanvasTexture,
+  DataTexture,
+  DoubleSide,
+  GLSL3,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Matrix4,
+  NearestFilter,
+  RawShaderMaterial,
+  RGBAFormat,
+  type Texture,
+  UnsignedByteType,
+  Vector3,
+  Vector4,
+} from "three";
 import { custom, pieceOf, SHARED_LIGHT } from "./toon";
 
 /**
@@ -131,6 +146,79 @@ const emptyTiles = () => {
   t.minFilter = NearestFilter;
   t.magFilter = NearestFilter;
   t.needsUpdate = true;
+  return t;
+};
+
+/**
+ * The words on the signs over a street: each four characters, read down a sign from the top (the kanji pattern picks
+ * one a sign, by the sign's seed and place).
+ */
+const SIGN_WORDS = [
+  "居酒屋台",
+  "焼肉食堂",
+  "カラオケ",
+  "ラーメン",
+  "中華料理",
+  "歯科医院",
+  "不動産屋",
+  "深夜営業",
+  "薬局本店",
+  "珈琲喫茶",
+  "寿司割烹",
+  "漫画書店",
+  "駐車場有",
+  "大衆酒場",
+  "焼鳥串揚",
+  "パチンコ",
+];
+const GLYPH_LEN = 4;
+const GLYPH_WORDS = SIGN_WORDS.length;
+/** the atlas is this many characters square */
+const GLYPH_GRID = 8;
+const GLYPH_PX = 64;
+let glyphs: Texture | undefined;
+
+/** The sign words drawn once, white on black, a character to a 64 px cell, row after row. */
+const glyphAtlas = (): Texture => {
+  if (glyphs) {
+    return glyphs;
+  }
+  if (typeof document === "undefined") {
+    glyphs = emptyTiles();
+    return glyphs;
+  }
+  const c = document.createElement("canvas");
+  c.width = GLYPH_GRID * GLYPH_PX;
+  c.height = GLYPH_GRID * GLYPH_PX;
+  const g = c.getContext("2d");
+  if (g) {
+    g.fillStyle = "#000000";
+    g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "#ffffff";
+    g.font = `bold ${Math.round(GLYPH_PX * 0.84)}px "IPAGothic", "IPAPGothic", "Noto Sans CJK JP", "WenQuanYi Zen Hei", sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    let slot = 0;
+    for (const word of SIGN_WORDS) {
+      for (const ch of [...word].slice(0, GLYPH_LEN)) {
+        const x = (slot % GLYPH_GRID) * GLYPH_PX + GLYPH_PX / 2;
+        const y = Math.floor(slot / GLYPH_GRID) * GLYPH_PX + GLYPH_PX / 2;
+        // the long-vowel bar stands upright in a column of writing
+        if (ch === "ー") {
+          g.fillRect(x - GLYPH_PX * 0.06, y - GLYPH_PX * 0.36, GLYPH_PX * 0.12, GLYPH_PX * 0.72);
+        } else {
+          g.fillText(ch, x, y + GLYPH_PX * 0.02);
+        }
+        slot += 1;
+      }
+    }
+  }
+  const t = new CanvasTexture(c);
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  glyphs = t;
   return t;
 };
 
@@ -308,6 +396,7 @@ uniform vec3 uDeckGlow;
 uniform float uWeather;
 uniform int uHasPicture;
 uniform sampler2D tPicture;
+uniform sampler2D tGlyphs;
 uniform vec4 uPoints[${MAX_POINTS}];
 uniform vec3 uPointCol[${MAX_POINTS}];
 uniform vec4 uPointDir[${MAX_POINTS}];
@@ -664,48 +753,22 @@ void main() {
     alb = mix(uAlbedo2, uAlbedo, smoothstep(1.25, 0.15, r));
     glow *= 0.45 + 1.25 * core;
   } else if (uPattern == ${PATTERN.kanji}) {
-    // a sign hung out over a pavement (texture coordinates across it and up it, 0..1): a column of 1/scale characters,
-    // each a few strokes on a grid (a bar across, a bar down, a sweep), in the first colour on the second, a pale rim
+    // a sign hung out over a pavement (texture coordinates across it and up it, 0..1): a column of 1/scale characters
+    // read from the top, a word of the shop's (one a sign, by its seed: the atlas of SIGN_WORDS) in the first colour on
+    // the second, a pale rim
     float nGl = max(1.0, floor(1.0 / uScale + 0.5));
     vec2 f = vUv;
     float cell = floor(f.y * nGl);
-    vec2 g = vec2(f.x, fract(f.y * nGl));
-    vec2 q = (g - vec2(0.17, 0.14)) / vec2(0.66, 0.72);
-    float id = cell * 7.0 + floor(vSeed * 97.0) * 13.0 + floor(vW.x * 3.0 + vW.z * 5.0);
-    float aa = max(fwidth(q.x), fwidth(q.y)) * 0.8 + 1e-4;
-    float sw = 0.055;
-    float ink = 0.0;
-    for (int j = 0; j < 4; j++) {
-      float fj = float(j);
-      if (hash12(vec2(id, fj * 3.1 + 1.0)) > 0.4 || j == 1) {
-        float yy = (fj + 0.5) / 4.0;
-        float a = floor(hash12(vec2(id, fj + 11.0)) * 2.0) * 0.4;
-        float b = 1.0 - floor(hash12(vec2(id, fj + 23.0)) * 2.0) * 0.4;
-        float d = max(abs(q.y - yy) - sw, max(a - q.x, q.x - b));
-        ink = max(ink, 1.0 - smoothstep(0.0, aa, d));
-      }
-    }
-    for (int j = 0; j < 3; j++) {
-      float fj = float(j);
-      if (hash12(vec2(id, fj * 5.7 + 40.0)) > 0.45) {
-        float xx = (fj + 0.5) / 3.0;
-        float a = floor(hash12(vec2(id, fj + 51.0)) * 2.0) * 0.375;
-        float b = 1.0 - floor(hash12(vec2(id, fj + 63.0)) * 2.0) * 0.375;
-        float d = max(abs(q.x - xx) - sw, max(a - q.y, q.y - b));
-        ink = max(ink, 1.0 - smoothstep(0.0, aa, d));
-      }
-    }
-    if (hash12(vec2(id, 77.0)) > 0.5) {
-      // a sweep down to the left from the top
-      vec2 sa = vec2(0.5, 1.0);
-      vec2 sb = vec2(0.02, 0.08);
-      vec2 pa = q - sa;
-      vec2 ba = sb - sa;
-      float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-      ink = max(ink, 1.0 - smoothstep(0.0, aa, length(pa - ba * h) - sw * (1.1 - 0.5 * h)));
-    }
-    ink *= step(-0.12, q.x) * step(q.x, 1.12) * step(-0.12, q.y) * step(q.y, 1.12);
-    alb = mix(uAlbedo2, uAlbedo, ink);
+    // a face whose texture runs right to left on the screen is seen from its back: read it the right way round
+    vec2 g = vec2(dFdx(f.x) < 0.0 ? 1.0 - f.x : f.x, fract(f.y * nGl));
+    float word = floor(hash12(vec2(floor(vSeed * 997.0) + 0.5, 7.5)) * ${GLYPH_WORDS}.0);
+    float slot = word * ${GLYPH_LEN}.0 + mod(nGl - 1.0 - cell, ${GLYPH_LEN}.0);
+    vec2 at = vec2(mod(slot, ${GLYPH_GRID}.0), floor(slot / ${GLYPH_GRID}.0));
+    vec2 guv = vec2((at.x + g.x) / ${GLYPH_GRID}.0, 1.0 - (at.y + 1.0 - g.y) / ${GLYPH_GRID}.0);
+    // the gradient of the unbroken coordinate, so the jump from one character to the next is not a seam
+    vec2 cu = vec2(f.x, f.y * nGl) / ${GLYPH_GRID}.0;
+    float ink = textureGrad(tGlyphs, guv, dFdx(cu), dFdy(cu)).r;
+    alb = mix(uAlbedo2, uAlbedo, smoothstep(0.25, 0.75, ink));
     vec2 e = min(f, 1.0 - f);
     float rim = 1.0 - smoothstep(0.035, 0.06, min(e.x, e.y * nGl * 0.9));
     alb = mix(alb, vec3(0.92, 0.9, 0.86), rim * 0.6);
@@ -719,26 +782,55 @@ void main() {
     float col = floor(p.x / 0.105);
     float fx = fract(p.x / 0.105);
     float can = (1.0 - smoothstep(0.32, 0.4, abs(fx - 0.5))) * step(0.24, fy) * step(fy, 0.86);
-    vec3 hue = 0.55 + 0.45 * cos(6.2832 * (hash12(vec2(col, row + 5.0)) + vec3(0.0, 0.33, 0.67)));
+    // a can in the colours of a drinks maker (red, cream, blue, green, orange, a coffee brown), under the plastic's
+    // white, a silver lid and a pale band of its label
+    vec3 vpal[6] = vec3[6](vec3(0.8, 0.26, 0.22), vec3(0.93, 0.88, 0.74), vec3(0.3, 0.46, 0.72), vec3(0.36, 0.6, 0.4), vec3(0.9, 0.58, 0.24), vec3(0.5, 0.34, 0.24));
+    vec3 hue = mix(vpal[int(floor(hash12(vec2(col, row + 5.0)) * 5.99))], vec3(0.85), 0.18);
+    hue = mix(hue, vec3(0.96, 0.95, 0.92), step(0.52, fy) * step(fy, 0.62) * 0.7);
+    hue = mix(hue, vec3(0.82, 0.84, 0.88), step(0.8, fy));
     vec3 inner = mix(uAlbedo, hue * uAlbedo, can * 0.85);
     float btn = step(0.07, fy) * step(fy, 0.15) * (1.0 - step(0.14, abs(fx - 0.5)));
     inner = mix(inner, vec3(1.0, 0.42, 0.25), btn * 0.9);
     alb = mix(uAlbedo2, inner, win);
     glow *= win;
   } else if (uPattern == ${PATTERN.goods}) {
-    // a shop's lit window (metres: along it, and up): shelves of goods behind the glass, every packet its own colour,
-    // each shelf's lip, the bright ceiling and its strip lights over them
+    // a shop's lit window (metres: along it, and up): shelves behind the glass, each faced with runs of one product
+    // (bottles, boxes or bags, a run of the same packet side by side with a label band across them), in the muted
+    // colours of packets under strip light, the shelf's lip with its price strip, the shade under the shelf above,
+    // the bright ceiling and its strip lights
     float y = p.y;
+    float shelves = step(0.22, y) * step(y, 1.82);
     float row = floor((y - 0.22) / 0.4);
     float fy = fract((y - 0.22) / 0.4);
-    float col = floor(p.x / 0.085);
-    float fx = fract(p.x / 0.085);
-    float hh = hash12(vec2(col, row + 7.0));
-    float shelves = step(0.22, y) * step(y, 1.82);
-    float packet = step(0.12, fx) * step(fx, 0.9) * step(0.12, fy) * step(fy, 0.3 + 0.55 * hh) * step(0.12, hash12(vec2(col * 0.37, row)));
-    vec3 hue = 0.6 + 0.4 * cos(6.2832 * (hash12(vec2(col * 1.3, row)) + vec3(0.0, 0.33, 0.67)));
-    alb = mix(uAlbedo, uAlbedo * hue, packet * shelves * 0.75);
-    alb *= 1.0 - 0.18 * (1.0 - step(0.08, fy)) * shelves;
+    float kind = floor(hash12(vec2(row + 3.0, floor(p.x / 2.4) + 0.5)) * 3.0);
+    float wid = kind < 0.5 ? 0.075 : (kind < 1.5 ? 0.11 : 0.14);
+    // a bay of 0.66 m holds two products, split at a point of its own
+    float bay = floor(p.x / 0.66);
+    float bx = fract(p.x / 0.66);
+    float prod = bay * 2.0 + step(0.3 + 0.4 * hash12(vec2(bay, row + 17.0)), bx);
+    float ph = hash12(vec2(prod, row + 29.0));
+    float fx = fract(p.x / wid);
+    float side = min(fx, 1.0 - fx);
+    float top = 0.12 + (0.45 + 0.3 * hash12(vec2(prod, row + 41.0))) * 0.8;
+    float packet = step(0.07, side) * step(0.1, fy) * step(fy, top) * step(0.07, hash12(vec2(prod, row + 53.0)));
+    // a bottle narrows to its neck; a bag's top is crimped
+    float neck = kind < 0.5 ? step(top - 0.09, fy) : 0.0;
+    packet *= 1.0 - neck * step(side, 0.3);
+    vec3 pal[6] = vec3[6](vec3(0.78, 0.32, 0.27), vec3(0.92, 0.86, 0.7), vec3(0.45, 0.58, 0.74), vec3(0.42, 0.62, 0.45), vec3(0.88, 0.6, 0.3), vec3(0.55, 0.4, 0.3));
+    vec3 col = mix(pal[int(floor(ph * 5.99))], vec3(0.82), 0.22);
+    float h = (fy - 0.1) / max(top - 0.1, 0.01);
+    float label = step(0.38, h) * step(h, 0.64);
+    col = mix(col, vec3(0.97, 0.95, 0.9), label * 0.75);
+    col = mix(col, vec3(0.92, 0.92, 0.94), neck * step(top - 0.025, fy));
+    // the bay's back is the window's own colour, a little in shade; the packets are lit
+    vec3 back = uAlbedo * 0.78;
+    vec3 goods = mix(back, uAlbedo * col, packet);
+    // the shelf's lip and its price strip, and the shelf above shading the tops
+    float lip = 1.0 - step(0.08, fy);
+    goods = mix(goods, vec3(0.98, 0.96, 0.86) * uAlbedo, lip * step(0.025, fy));
+    goods = mix(goods, uAlbedo * 0.35, lip * (1.0 - step(0.025, fy)));
+    goods *= 1.0 - 0.28 * smoothstep(0.82, 1.0, fy);
+    alb = mix(uAlbedo, goods, shelves);
     glow *= 0.82 + 0.5 * (1.0 - smoothstep(0.0, 0.05, abs(y - 2.3)));
   } else if (uPattern == ${PATTERN.board}) {
     // a painted board: a rim of the second colour
@@ -1027,6 +1119,7 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
       uWeather: { value: spec.weather ?? 0.1 },
       uHasPicture: { value: picture ? 1 : 0 },
       tPicture: { value: picture ?? null },
+      tGlyphs: { value: spec.pattern === "kanji" ? glyphAtlas() : null },
       // three.js's x is town.ts's mirrored
       uDeck: { value: new Vector4(-(spec.ringGlow?.x ?? 0), spec.ringGlow?.z ?? 0, spec.ringGlow?.r ?? 0, spec.ringGlow ? 1 : 0) },
       uDeckGlow: { value: hex(spec.ringGlow?.color ?? "#000000") },
