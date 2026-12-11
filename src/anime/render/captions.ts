@@ -342,7 +342,11 @@ const drawTag = (ctx: Ctx2D, episode: Episode, line: Line, age: number, places: 
   const slide = easeOutExpo(age / 0.3);
   ctx.save();
   ctx.globalAlpha = clamp(age * 6);
+  // (the name kept clear of the Reels/Shorts buttons down the right: a long name is set smaller)
+  const room = W - SAFE.right - SAFE.left - 26 - 64;
   ctx.font = `400 50px ${FONT_IMPACT}`;
+  const headSize = Math.min(50, Math.floor((50 * room) / Math.max(1, ctx.measureText(head).width)));
+  ctx.font = `400 ${headSize}px ${FONT_IMPACT}`;
   const headW = ctx.measureText(head).width;
   const tailBody = tail ? letter(ctx, tail, 38, 600, `italic 700 SIZEpx ${FONT_COMIC}`) : null;
   const bw = Math.max(headW, tailBody?.width ?? 0) + 64;
@@ -354,7 +358,7 @@ const drawTag = (ctx: Ctx2D, episode: Episode, line: Line, age: number, places: 
   paperBox(ctx, 0, -bh, bw, bh, accent);
   ctx.textAlign = "left";
   ctx.fillStyle = INK;
-  ctx.font = `400 50px ${FONT_IMPACT}`;
+  ctx.font = `400 ${headSize}px ${FONT_IMPACT}`;
   ctx.fillText(head, 32, -bh + 66);
   if (tailBody) {
     ctx.fillRect(32, -bh + 84, bw - 64, 3);
