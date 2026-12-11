@@ -79,10 +79,10 @@ const checkPace = (episode: Episode, out: Diagnostic[]) => {
       level: "warn",
       message: `Runtime is ${duration.toFixed(1)}s. A short wants 15 to 40s.`,
     });
-  } else if (!short && (duration < 55 || duration > 90)) {
+  } else if (!short && (duration < 55 || duration > 180)) {
     out.push({
       level: "warn",
-      message: `Runtime is ${duration.toFixed(1)}s. Aim for 15 to 40s as a short or 55 to 90s as an episode.`,
+      message: `Runtime is ${duration.toFixed(1)}s. Aim for 15 to 40s as a short or 55s to 3 minutes as an episode.`,
     });
   } else {
     out.push({ level: "ok", message: `Runtime ${duration.toFixed(1)}s.` });
