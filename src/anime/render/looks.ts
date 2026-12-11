@@ -531,6 +531,16 @@ const CAST: Record<string, Look> = {
   }),
 };
 
+/**
+ * What a look gets wrong for the screen: hair whose shade is too close to its base to read as a shadow (their lumas
+ * less than 0.07 apart). The charsheet prints these.
+ */
+export const checkLooks = (): string[] =>
+  Object.entries(LOOK_TABLE).flatMap(([id, look]) => {
+    const gap = Math.abs(lum(look.hair) - lum(look.hairShade));
+    return gap < 0.07 ? [`${id}: hair ${look.hair} and its shade ${look.hairShade} are only ${gap.toFixed(3)} apart in luma`] : [];
+  });
+
 /** The Hello Mart vest, its stripe, and what the trainee's badge says. */
 export const MART = { vest: "#3f8f6a", shade: "#2a6a4c", stripe: "#f0a040" };
 

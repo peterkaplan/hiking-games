@@ -6,9 +6,16 @@
  *   npm run charsheet                              the cast of the default episode looks
  *   npm run charsheet -- --looks=saintess,knight   chosen looks (names in looks.ts)
  *   npm run charsheet -- --poses=idle,point,pray   chosen poses (names in vocab.ts)
+ *   npm run charsheet -- --flags=profile           subject flags on every figure (as a script writes them)
+ *   npm run charsheet -- --bg=none                 a transparent card, for measuring the figures' masks
+ *   npm run charsheet -- --arms-only               only the arms (a figure's second pass), for taking them out of a mask
  *   BODY=2d npm run charsheet                      the old drawn body, for comparison (the modelled one is the default)
  *
- * Writes out/charsheet.png (full figures) and out/charsheet-bust.png.
+ * Full figures stand on one floor line (each placed by its own build's floorY, looks.ts buildOf), so heights compare
+ * across the sheet; the bust pins every head at one height. With one pose the looks stand side by side in a line-up.
+ *
+ * Writes out/charsheet.png (full figures), out/charsheet-bust.png, and out/charsheet.json (where each figure was put:
+ * card, head centre, unit, floor, shoulder and waist rows in px, its chin). Prints checkLooks() (looks.ts).
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -22,48 +29,64 @@ const arg = (name, fallback) => {
 };
 const LOOKS = arg("looks", "saintess,knight,priest,nurse").split(",");
 const POSES = arg("poses", "idle,point,pray,raise,strike,hips").split(",");
+const FLAGS = arg("flags", "").split(",").filter(Boolean);
+const PLAIN = arg("bg", "card") === "none";
+const ARMS = process.argv.includes("--arms-only");
 // which body: the modelled one (src/anime/render/body3d) is the default; `BODY=2d npm run charsheet` draws the old 2D body
 const BODY = process.env.BODY || "3d";
 
 const PAGE = `
 import { EXPRESSIONS, POSES } from "./src/anime/engine/vocab";
 import { drawCharacter } from "./src/anime/render/character";
-import { LOOK_TABLE } from "./src/anime/render/looks";
+import { buildOf, checkLooks, LOOK_TABLE } from "./src/anime/render/looks";
+import { EYE_LINE, FACE_SCALE, neckOf } from "./src/anime/render/head";
 import { setBodyMode } from "./src/anime/render/body-mode";
 setBodyMode(__BODY__);
-window.sheet = (looks, poses, u, cw, ch, headY) => {
+window.checks = () => checkLooks();
+// cells: [{ look, pose, col, row }]; floor: px from the card's top to the floor line, or null to pin the head at headY
+window.sheet = (cells, flags, u, cw, ch, headY, floor, plain, armsOnly) => {
+  const cols = Math.max(...cells.map((c) => c.col)) + 1;
+  const rows = Math.max(...cells.map((c) => c.row)) + 1;
   const sheet = document.createElement("canvas");
-  sheet.width = cw * poses.length;
-  sheet.height = ch * looks.length;
+  sheet.width = cw * cols;
+  sheet.height = ch * rows;
   const ctx = sheet.getContext("2d");
-  for (const [r, name] of looks.entries()) {
-    for (const [c, pose] of poses.entries()) {
-      const look = LOOK_TABLE[name];
-      ctx.save();
-      ctx.translate(c * cw, r * ch);
-      ctx.beginPath();
-      ctx.rect(0, 0, cw, ch);
-      ctx.clip();
+  const placed = [];
+  for (const { look: name, pose, col, row } of cells) {
+    const look = LOOK_TABLE[name];
+    ctx.save();
+    ctx.translate(col * cw, row * ch);
+    ctx.beginPath();
+    ctx.rect(0, 0, cw, ch);
+    ctx.clip();
+    if (!plain) {
       const g = ctx.createLinearGradient(0, 0, 0, ch);
       g.addColorStop(0, "#cfc4e6");
       g.addColorStop(1, "#ead9c6");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, cw, ch);
-      if (look) {
-        drawCharacter(
-          ctx,
-          { subject: { id: name, expr: "neutral", pose, flags: [] }, x: cw / 2, y: headY, u, turn: 1, pose: POSES[pose] },
-          look,
-          { time: 1.3, talking: false, spec: EXPRESSIONS.neutral, silhouette: false, seed: name }
-        );
-      }
+    }
+    if (look) {
+      const b = buildOf(look, flags);
+      const y = floor === null ? headY : floor - b.floorY * u;
+      drawCharacter(
+        ctx,
+        { subject: { id: name, expr: "neutral", pose, flags }, x: cw / 2, y, u, turn: 1, pose: POSES[pose] },
+        look,
+        { time: 1.3, talking: false, spec: EXPRESSIONS.neutral, silhouette: false, seed: name, ...(armsOnly ? { armsOnly: true } : {}) }
+      );
+      // the chin, as character.ts sets the drawn head on the neck (HEAD 1.27, NECK 0.2)
+      const chin = 1.2 + 1.27 * (EYE_LINE - 1 + FACE_SCALE * neckOf(look).chinY);
+      placed.push({ look: name, pose, x: col * cw, y: row * ch, w: cw, h: ch, head: y, u, floor: y + b.floorY * u, shoulder: y + b.shoulderY * u, waist: y + b.waistY * u, hip: y + b.hipY * u, chin: y + chin * u, build: b });
+    }
+    if (!plain) {
       ctx.fillStyle = "#333";
       ctx.font = "16px sans-serif";
       ctx.fillText(name + " / " + pose, 8, ch - 10);
-      ctx.restore();
     }
+    ctx.restore();
   }
-  return sheet.toDataURL("image/png");
+  return { url: sheet.toDataURL("image/png"), placed };
 };
 `;
 
@@ -83,14 +106,23 @@ const main = async () => {
   await page.addScriptTag({ content: js });
   const out = path.join(root, "out");
   fs.mkdirSync(out, { recursive: true });
-  for (const [file, u, cw, ch, headY] of [
-    ["charsheet.png", 56, 440, 960, 110],
-    ["charsheet-bust.png", 150, 560, 760, 250],
+  for (const line of await page.evaluate(() => window.checks())) {
+    console.log(`checkLooks: ${line}`);
+  }
+  // one pose: the looks stand side by side, a line-up; else a row of poses for each look
+  const lineup = POSES.length === 1;
+  const cells = LOOKS.flatMap((look, r) => POSES.map((pose, c) => (lineup ? { look, pose, col: r, row: 0 } : { look, pose, col: c, row: r })));
+  const meta = {};
+  for (const [file, u, cw, ch, headY, floor] of [
+    ["charsheet.png", 50, 440, 1060, 110, 1020],
+    ["charsheet-bust.png", 150, 560, 760, 250, null],
   ]) {
-    const url = await page.evaluate(([l, p, a, b, c, d]) => window.sheet(l, p, a, b, c, d), [LOOKS, POSES, u, cw, ch, headY]);
-    fs.writeFileSync(path.join(out, file), Buffer.from(url.split(",")[1], "base64"));
+    const res = await page.evaluate(([c, f, a, b, d, e, g, p, k]) => window.sheet(c, f, a, b, d, e, g, p, k), [cells, FLAGS, u, cw, ch, headY, floor, PLAIN, ARMS]);
+    fs.writeFileSync(path.join(out, file), Buffer.from(res.url.split(",")[1], "base64"));
+    meta[file] = res.placed;
     console.log(`wrote out/${file}`);
   }
+  fs.writeFileSync(path.join(out, "charsheet.json"), JSON.stringify(meta, null, 1));
   await browser.close();
 };
 
