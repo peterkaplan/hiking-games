@@ -126,6 +126,13 @@ const SHADOW_BIAS = 0.03;
  * lying on the coat would cast a ragged sliver the drawing has no use for.
  */
 const SHADOW_BIAS_SCREEN = 0.08;
+/**
+ * The shirt showing in a V between lapels or a vest's fronts is a narrow inset of white: on the screen the form's
+ * line turns it to shade only when it is turned well past that line (`slack`, as N.L), and only a caster standing
+ * further off it than the lapels beside it do (`clear`, head radii: the head) shadows it, so it reads white below a
+ * short shadow under the chin instead of a grey strip from collar to button.
+ */
+const INSET = { slack: 0.22, clear: 0.14 } as const;
 /** A crevice: nearer cloth standing this far (head radii) over the surface round a pixel, on a ring this wide, on this share of it. */
 const CREVICE = { ring: 0.12, near: 0.04, share: 0.35 } as const;
 /** The mask's blur, in head radii: what rounds the shadow's shapes. */
@@ -300,7 +307,8 @@ void main() {
     (pid >= ${ID.shirtCuffL} && pid <= ${ID.trouserR}) || (pid >= ${ID.gauntletL} && pid <= ${ID.kneeR}) ||
     pid == ${ID.bootL} || pid == ${ID.bootR} || pid == ${ID.bracerL} || pid == ${ID.bracerR});
   bool limbVideo = limb && uVideo > 0.5;
-  bool dark = inside || d < (limbVideo ? ${TERMINATOR.toFixed(2)} : uTerminator);
+  bool inset = uVideo > 0.5 && pid == ${ID.shirt};
+  bool dark = inside || d < (limbVideo ? ${TERMINATOR.toFixed(2)} : inset ? uTerminator - ${INSET.slack.toFixed(2)} : uTerminator);
   if (limbVideo && !inside && length(n.xy) > 0.2 && dot(normalize(n.xy), uLight.xy) > 0.0) {
     dark = false;
   }
@@ -509,6 +517,7 @@ uniform float uDepthScale;
 uniform mat4 uLightMat;
 uniform float uShadowOn;
 uniform float uBias;
+uniform float uInsetClear;
 uniform float uRing;
 uniform float uNear;
 uniform float uShare;
@@ -563,7 +572,7 @@ void main() {
     ivec2 s0 = ivec2(floor(st + 0.5));
     float here = lp.z * 0.5 + 0.5;
     // a surface turned from the key needs more room before it shadows itself
-    float bias = uBias * (1.0 + 2.0 * (1.0 - n0.z));
+    float bias = uBias * (1.0 + 2.0 * (1.0 - n0.z)) + (id == ${ID.shirt} ? uInsetClear : 0.0);
     float hit = 0.0;
     for (int j = -1; j <= 1; j++) {
       for (int i = -1; i <= 1; i++) {
@@ -1091,6 +1100,7 @@ const setup = (): Gl => {
     uLightMat: { value: new Matrix4() },
     uShadowOn: { value: 1 },
     uBias: { value: 0 },
+    uInsetClear: { value: 0 },
     uRing: { value: 0 },
     uNear: { value: CREVICE.near },
     uShare: { value: CREVICE.share },
@@ -1813,6 +1823,9 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     // the bias, as a share of the map's depth range (the lens maps it onto -1..1)
     if (mu.uBias) {
       mu.uBias.value = (video ? SHADOW_BIAS_SCREEN : SHADOW_BIAS) * Math.hypot(lens.elements[2] ?? 0, lens.elements[6] ?? 0, lens.elements[10] ?? 0) * 0.5;
+    }
+    if (mu.uInsetClear) {
+      mu.uInsetClear.value = video ? INSET.clear * Math.hypot(lens.elements[2] ?? 0, lens.elements[6] ?? 0, lens.elements[10] ?? 0) * 0.5 : 0;
     }
   }
   // the shot's key carried into the rig's units (y down) under this transform, as a card's own unmirrored
