@@ -913,9 +913,87 @@ const rimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, light: SceneLight, u: numb
 };
 
 /**
- * A figure near the scene's lamp catches it along the edge that faces it: a warm rim, as wide as the key's rim on a
- * figure past the lens and fading out to nothing 700 px (of the wide shot) from the lamp. The key's rim (the 3D
- * body's own) follows the key; this one follows the lamp, wherever it hangs.
+ * The band of a layer's shape just inside its line on the side facing (nx, ny) (one unit long): every pixel at
+ * least `inset` canvas px in from the edge that way and less than `inset + width`, in `color`, on the scratch
+ * canvas edgeBand uses. The ink line stays dark; the light lands on the fill inside it.
+ */
+const insetBand = (layer: HTMLCanvasElement, nx: number, ny: number, inset: number, width: number, color: string) => {
+  const band = edgeBand(layer, nx * (inset + width), ny * (inset + width), color);
+  const e = band?.getContext("2d");
+  if (!(band && e)) {
+    return null;
+  }
+  // less the edge's own first `inset` px, then kept inside the shape
+  e.globalCompositeOperation = "destination-in";
+  e.drawImage(layer, -nx * inset, -ny * inset);
+  e.drawImage(layer, 0, 0);
+  e.globalCompositeOperation = "source-over";
+  return band;
+};
+
+/** How much of the scene's lamp reaches a figure `d` px (of the wide shot) from it: all of it at the lamp, half at LAMP_HALF. */
+const lampFalloff = (d: number) => 1 / (1 + (d / LAMP_HALF) ** 2);
+const LAMP_HALF = 700;
+
+/**
+ * What the lamp does to a surface it falls on, channel by channel, at full strength: skin and a white shirt go warm
+ * (red up, blue down), dark cloth stays dark, because a light multiplies what it falls on.
+ */
+const LAMP_TINT = [1.2, 1.03, 0.88] as const;
+/** Its hot edge, just inside the line on the side facing it. */
+const LAMP_EDGE = "rgb(255,222,175)";
+
+let lampCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Multiply a layer's own colours by `tint` (each channel 0-2) where `f` is 1, falling to no change where it is 0, as
+ * a light falling on what it lights: `f` is drawn by `paint` as a gradient on a scratch canvas (alpha 1 at full).
+ */
+const tintBy = (lctx: Ctx2D, layer: HTMLCanvasElement, tint: readonly [number, number, number], paint: (into: Ctx2D, color: (k: number) => string) => void) => {
+  const { width: w, height: h } = layer;
+  lampCanvas = lampCanvas ?? document.createElement("canvas");
+  if (lampCanvas.width !== w || lampCanvas.height !== h) {
+    lampCanvas.width = w;
+    lampCanvas.height = h;
+  }
+  const t = lampCanvas.getContext("2d");
+  if (!t) {
+    return;
+  }
+  t.setTransform(1, 0, 0, 1, 0, 0);
+  t.globalAlpha = 1;
+  t.filter = "none";
+  // the channels a light takes down: times 1 - f (1 - tint), as opaque colours, multiplied over the shape
+  const down = tint.map((c) => Math.min(1, c));
+  t.globalCompositeOperation = "copy";
+  t.fillStyle = "#fff";
+  t.fillRect(0, 0, w, h);
+  t.globalCompositeOperation = "source-over";
+  paint(t, (k) => `rgb(${down.map((c) => Math.round(255 * (1 - k * (1 - c)))).join(",")})`);
+  t.globalCompositeOperation = "destination-in";
+  t.drawImage(layer, 0, 0);
+  lctx.globalCompositeOperation = "multiply";
+  lctx.drawImage(lampCanvas, 0, 0);
+  // the channels it puts up: the layer times f (tint - 1), added
+  const up = tint.map((c) => Math.max(0, c - 1));
+  if (up.some((c) => c > 0)) {
+    t.globalCompositeOperation = "copy";
+    t.drawImage(layer, 0, 0);
+    t.globalCompositeOperation = "multiply";
+    paint(t, (k) => `rgb(${up.map((c) => Math.round(255 * k * c)).join(",")})`);
+    t.globalCompositeOperation = "destination-in";
+    t.drawImage(layer, 0, 0);
+    lctx.globalCompositeOperation = "lighter";
+    lctx.drawImage(lampCanvas, 0, 0);
+  }
+  lctx.globalCompositeOperation = "source-over";
+};
+
+/**
+ * A figure near the scene's lamp is lit by it: its own colours go warm, most on the side nearest the lamp and
+ * less with distance, as the lamp's light falls off (a light multiplies: skin and a white shirt warm, dark cloth
+ * stays dark), and a thin hot edge runs just inside the line on the side that faces it, added, as a light adds.
+ * The key's rim (the 3D body's own) follows the key; this follows the lamp.
  */
 const lampRimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, place: { x: number; y: number; u: number }, pixel: number) => {
   if (!lampNow) {
@@ -926,16 +1004,36 @@ const lampRimOf = (lctx: Ctx2D, layer: HTMLCanvasElement, place: { x: number; y:
   const dx = lampNow.x - at.x / pixel;
   const dy = lampNow.y - at.y / pixel;
   const far = Math.hypot(dx, dy);
-  const reach = 700 * lampNow.size;
-  if (far >= reach || far < 1) {
+  const size = lampNow.size;
+  const k = lampFalloff(far / size);
+  if (k < 0.03 || far < 1) {
     return;
   }
-  const near = 1 - far / reach;
   // in the layer's px, through the camera
-  const w = place.u * 0.09 * Math.hypot(m.a, m.b);
-  // light added to the cloth, not a brown line: the edge first in the lamp's colour, then its hot middle over it
-  layBand(lctx, edgeBand(layer, (dx / far) * w, (dy / far) * w, "#ffb46e"), 0.95 * near ** 0.35, w * 0.2);
-  layBand(lctx, edgeBand(layer, (dx / far) * w * 0.45, (dy / far) * w * 0.45, "#ffe2b8"), 0.8 * near ** 0.5, w * 0.1);
+  const unit = place.u * Math.hypot(m.a, m.b);
+  const lx = lampNow.x * pixel;
+  const ly = lampNow.y * pixel;
+  lctx.save();
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  // the light on the figure's own colours, falling off round the lamp
+  const R = LAMP_HALF * 5 * size * pixel;
+  tintBy(lctx, layer, LAMP_TINT, (into, color) => {
+    const g = into.createRadialGradient(lx, ly, 0, lx, ly, R);
+    for (const t of [0, 0.04, 0.08, 0.12, 0.17, 0.23, 0.3, 0.4, 0.55, 0.75, 1]) {
+      g.addColorStop(t, color(lampFalloff((t * R) / pixel / size) * (1 - t)));
+    }
+    into.fillStyle = g;
+    into.fillRect(0, 0, layer.width, layer.height);
+  });
+  // the hot edge, inside the line, on the side facing the lamp
+  const band = insetBand(layer, dx / far, dy / far, unit * 0.045, Math.max(1.5, unit * 0.02), LAMP_EDGE);
+  if (band) {
+    lctx.globalCompositeOperation = "lighter";
+    // (a tighter fall than the warmth's: an edge catches the lamp only near it)
+    lctx.globalAlpha = Math.min(1, 1.2 / (1 + (far / size / 350) ** 2));
+    lctx.drawImage(band, 0, 0);
+  }
+  lctx.restore();
 };
 
 /** A blade made legendary gives off light: its own shape, blurred tight and wide, into the light layer the photography blooms. */
@@ -1672,19 +1770,30 @@ const drawLamp = (
     under.translate(pool.x, pool.y);
     under.scale(1, pool.ry / pool.rx);
     const p = under.createRadialGradient(0, 0, 0, 0, 0, pool.rx);
-    p.addColorStop(0, rgba01(warm, 0.55));
-    p.addColorStop(0.45, rgba01(color, 0.3));
-    p.addColorStop(1, rgba01(color, 0));
+    // brightest under the lamp and falling away as a point's light does on a floor, so it is a pool, not a band
+    for (const [t, a] of [
+      [0, 0.5],
+      [0.12, 0.42],
+      [0.25, 0.28],
+      [0.4, 0.15],
+      [0.6, 0.06],
+      [0.8, 0.02],
+      [1, 0],
+    ] as const) {
+      p.addColorStop(t, rgba01(t < 0.2 ? warm : color, a));
+    }
     under.fillStyle = p;
     under.fillRect(-pool.rx, -pool.rx, pool.rx * 2, pool.rx * 2);
     under.restore();
   }
-  const R = 200 * size;
+  // the wet air round it: white-hot at the glass, the lamp's colour further out, falling off smoothly to nothing
+  const R = LAMP_AIR * size;
   const g = under.createRadialGradient(x, y, 0, x, y, R);
   g.addColorStop(0, rgba01(core, 1));
-  g.addColorStop(0.16, rgba01([1, 0.88, 0.7], 1));
-  g.addColorStop(0.32, rgba01(warm, 0.7));
-  g.addColorStop(0.6, rgba01(color, 0.26));
+  g.addColorStop(0.05, rgba01(core, 1));
+  g.addColorStop(0.15, rgba01(warm, 0.6));
+  g.addColorStop(0.4, rgba01(color, 0.22));
+  g.addColorStop(0.7, rgba01(color, 0.08));
   g.addColorStop(1, rgba01(color, 0));
   under.fillStyle = g;
   under.fillRect(x - R, y - R, R * 2, R * 2);
@@ -1700,6 +1809,9 @@ const drawLamp = (
   glow.fillRect(x - r, y - r, r * 2, r * 2);
   glow.restore();
 };
+
+/** How far a lamp's glow in the wet air reaches, in px of the wide shot. */
+const LAMP_AIR = 520;
 
 let insertCanvas: HTMLCanvasElement | null = null;
 
@@ -1799,10 +1911,10 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
   if (lamp && lampPoint) {
     const [px, py, pz] = lampPoint.pos;
     const c = frameOf([px + 0.3, 0, pz], view, lens, pixel);
-    const side = frameOf([px + 1.3, 0, pz], view, lens, pixel);
-    const back = frameOf([px + 0.3, 0, pz + 1], view, lens, pixel);
-    const front = frameOf([px + 0.3, 0, Math.max(0.5, pz - 1)], view, lens, pixel);
-    const pool = c && side && back && front ? { x: c[0], y: c[1], rx: Math.abs(side[0] - c[0]) * 1.2, ry: Math.abs(front[1] - back[1]) * 0.6 } : null;
+    const side = frameOf([px + 2, 0, pz], view, lens, pixel);
+    const back = frameOf([px + 0.3, 0, pz + 1.6], view, lens, pixel);
+    const front = frameOf([px + 0.3, 0, Math.max(0.5, pz - 1.6)], view, lens, pixel);
+    const pool = c && side && back && front ? { x: c[0], y: c[1], rx: Math.abs(side[0] - c[0]), ry: Math.abs(front[1] - back[1]) * 0.5 } : null;
     drawLamp(under, glow, lamp, pool, lampPoint.color, lampNow?.size ?? 1);
     used.glow = true;
   }
@@ -1869,7 +1981,7 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
     glow: used.glow ? (planeCanvases.glow ?? null) : null,
     shade: used.shade ? (planeCanvases.shade ?? null) : null,
   };
-  const look = lookOf(shot, light, setMeanOf(set, setKey), { figures, seed: Math.round(time * 30), lamp });
+  const look = lookOf(shot, light, setMeanOf(set, setKey), { figures, seed: Math.round(time * 30), lamp, lampSize: lampNow?.size ?? 1 });
   lampNow = null;
   if (photoOn()) {
     photograph(ctx, layers, look);

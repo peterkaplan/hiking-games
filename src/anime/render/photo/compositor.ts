@@ -87,6 +87,10 @@ export type PhotoLook = {
   gradR: number;
   gradCol: Rgb;
   gradK: number;
+  /** 0 for a broad fall from the source; over 0, a lamp's (inverse square), half strength at this many px */
+  gradFall: number;
+  /** how much of the gradient falls on a figure (0-1) */
+  gradFig: number;
   farK: number;
   /** where the grade puts the frame's median luma; null keeps the mid curve straight */
   median: number | null;
@@ -485,6 +489,8 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
     gradR: look.gradR * px,
     gradCol: look.gradCol,
     gradK: look.gradK,
+    gradFall: look.gradFall * px,
+    gradFig: look.gradFig,
     farK: look.farK,
     shadeMul: look.shadeMul,
   };

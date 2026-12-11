@@ -458,11 +458,17 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
   const lz = 7;
   seg(ctx, [-w, 2.9, lz], [lx, 2.9, lz], 2);
   seg(ctx, [lx, 2.9, lz], [lx, 2.7, lz], 1.2);
-  glow2(ctx, ...P(lx, 2.5, lz), scaleAt(ahead(lx, lz)) * 0.45, [I.mid, I.light, I.paper]);
+  // (on video in the cel finish its glow, rays and pool are light, laid by the photography: final.ts drawLamp)
+  const inked = !weatherLive();
+  if (inked) {
+    glow2(ctx, ...P(lx, 2.5, lz), scaleAt(ahead(lx, lz)) * 0.45, [I.mid, I.light, I.paper]);
+  }
   box3(ctx, [lx - 0.12, lx + 0.12], [2.3, 2.7], [lz - 0.12, lz + 0.12], { front: I.paper, side: I.light }, 1.4);
-  rays(ctx, ...P(lx, 2.5, lz), 20, scaleAt(ahead(lx, lz)) * 1.2, 16, "alley-lamp", 0.8);
-  fill3(ctx, disc(lx + 0.3, 0.005, lz, 1.0, 22), I.mid);
-  fill3(ctx, disc(lx + 0.3, 0.006, lz, 0.45, 18), I.light);
+  if (inked) {
+    rays(ctx, ...P(lx, 2.5, lz), 20, scaleAt(ahead(lx, lz)) * 1.2, 16, "alley-lamp", 0.8);
+    fill3(ctx, disc(lx + 0.3, 0.005, lz, 1.0, 22), I.mid);
+    fill3(ctx, disc(lx + 0.3, 0.006, lz, 0.45, 18), I.light);
+  }
   // the junk heap against the right wall: barrels, a crate, a shield, broken blades sticking out
   const jx = w - 0.75;
   const jz = 5.2;

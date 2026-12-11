@@ -76,13 +76,26 @@ uniform vec3 gradCol;
 uniform float gradK;
 uniform float farK;
 uniform vec3 shadeMul;
+// 0: a broad smooth fall from the source (a window, the sky); over 0, a lamp's: 1 / (1 + (d / gradFall)^2), the
+// tail taken off so it is 0 at gradR
+uniform float gradFall;
+// how much of the gradient lands on a figure (a figure is lit by the scene's light already: the rest would haze it)
+uniform float gradFig;
 vec3 screen(vec3 a, vec3 b) { return 1.0 - (1.0 - a) * (1.0 - b); }
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-vec3 gradient(vec3 col, vec2 px) {
-  float g = clamp(1.0 - distance(px, gradAt) / gradR, 0.0, 1.0);
-  g = g * g * (3.0 - 2.0 * g);
-  col = screen(col, gradCol * (g * gradK));
-  return col * mix(vec3(1.0), shadeMul, (1.0 - g) * farK);
+vec3 gradient(vec3 col, vec2 px, float fig) {
+  float d = distance(px, gradAt);
+  float g;
+  if (gradFall > 0.0) {
+    float q = d / gradFall;
+    float tail = 1.0 / (1.0 + (gradR / gradFall) * (gradR / gradFall));
+    g = max(0.0, (1.0 / (1.0 + q * q) - tail) / (1.0 - tail));
+  } else {
+    g = clamp(1.0 - d / gradR, 0.0, 1.0);
+    g = g * g * (3.0 - 2.0 * g);
+  }
+  vec3 lit = screen(col, gradCol * (g * gradK)) * mix(vec3(1.0), shadeMul, (1.0 - g) * farK);
+  return mix(col, lit, mix(1.0, gradFig, fig));
 }
 `;
 
@@ -160,7 +173,7 @@ void main() {
     lights = box(glow).rgb * glowK * (1.0 - nearA * NEAR_AIR);
     col = screen(col, lights);
   }
-  col = gradient(col, uv * size);
+  col = gradient(col, uv * size, fig);
   // alpha: how much of the pixel the meter reads (the foreground is out of the exposure, as a camera's meter
   // reads the scene past a shoulder)
   o = vec4(col, 1.0 - nearA);
@@ -298,7 +311,7 @@ void main() {
   if (hasGlow > 0.5) {
     col = screen(col, texture(glow, uv).rgb * glowK * (1.0 - nearA * NEAR_AIR));
   }
-  col = gradient(clamp(col, 0.0, 1.0), uv * size);
+  col = gradient(clamp(col, 0.0, 1.0), uv * size, fig);
   if (hasBloom > 0.5) {
     // the bloom is light spilling past a bright edge: where the pixel is as bright as the light around it there is
     // no spill, so a white wall or a pale face is not hazed, only what is next to a light is lit by it

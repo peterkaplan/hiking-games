@@ -53,20 +53,28 @@ const FRAMING_BLUR: Record<string, number> = { ECU: 12, CU: 9, MCU: 6, MS: 4, ML
 const NEAR_BLUR = 9;
 
 /**
+ * How much of the light gradient (a window's cream, a lamp's warmth, the sky's) lands on a figure: the figures are
+ * lit in the scene's colours already, and the whole of it over them hazes dark cloth to grey felt.
+ */
+const GRAD_FIG = 0.25;
+
+/**
  * Where the scene's light comes into the frame and how: a window's cream
  * from the window side, a lantern's warmth round the lantern, the sky's from
  * the top of a day exterior. `lamp` is the scene's first point of light in
  * frame pixels, when the caller has projected it.
  */
-const gradientOf = (location: string, light: SceneLight, lamp: readonly [number, number] | null) => {
+const gradientOf = (location: string, light: SceneLight, lamp: readonly [number, number] | null, size: number) => {
   const c = (r: number, g: number, b: number): Rgb => [r / 255, g / 255, b / 255];
   if (location === "throne-room") {
     const side = light.screenKey[0] < 0 ? -1 : 1;
     return { gradAt: [540 + side * 820, 380] as const, gradR: 1500, gradCol: c(255, 240, 210), gradK: 0.25 };
   }
   if (lamp) {
+    // a lamp lights what is round it as a point does, falling off with the square of the distance, through rain
+    // that carries its light a long way (sized by the lens: a longer lens sees the same fall over more of the frame)
     const color = light.points[0]?.color ?? [1, 0.75, 0.5];
-    return { gradAt: lamp, gradR: 500, gradCol: [color[0], color[1], color[2]] as Rgb, gradK: 0.2 };
+    return { gradAt: lamp, gradR: LAMP_REACH * size, gradFall: LAMP_HALF * size, gradCol: [color[0], color[1], color[2]] as Rgb, gradK: LAMP_K };
   }
   if (location === "doors") {
     return { gradAt: [540, 880] as const, gradR: 900, gradCol: c(255, 200, 140), gradK: 0.15 };
@@ -83,6 +91,11 @@ const gradientOf = (location: string, light: SceneLight, lamp: readonly [number,
   return { gradAt: [540, -700] as const, gradR: 2100, gradCol: c(255, 250, 235), gradK: location === "town-street" ? 0.1 : 0.2 };
 };
 
+/** A lamp's light on what is round it: half strength this far off (px of the wide shot), none past the reach, this strong at the lamp. */
+const LAMP_HALF = 340;
+const LAMP_REACH = 1500;
+const LAMP_K = 0.4;
+
 let override: Partial<PhotoLook> = {};
 /** Change any of the photography's settings for every frame from now on (for tuning a look; `{}` puts the house look back). */
 export const setPhotoLook = (values: Partial<PhotoLook>) => {
@@ -94,7 +107,7 @@ export const lookOf = (
   shot: Shot,
   light: SceneLight,
   setMean: Rgb,
-  opts: { figures: boolean; seed: number; lamp: readonly [number, number] | null }
+  opts: { figures: boolean; seed: number; lamp: readonly [number, number] | null; lampSize?: number }
 ): PhotoLook => {
   const graded = shot.location !== "black";
   // a high-key scene (the white void) is nearly all over the usual bloom threshold, and its blacks sit higher
@@ -120,7 +133,9 @@ export const lookOf = (
     gammaRange: GAMMA_RANGE,
     figureGammaMax: 1.45,
     farK: graded ? 0.15 : 0,
-    ...gradientOf(shot.location, light, opts.lamp),
+    gradFall: 0,
+    gradFig: GRAD_FIG,
+    ...gradientOf(shot.location, light, opts.lamp, opts.lampSize ?? 1),
     median: graded ? light.grade.median : null,
     black: graded ? black : 0,
     vignette: light.night ? 0.08 : 0,
