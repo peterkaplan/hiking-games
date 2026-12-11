@@ -19,7 +19,8 @@
  *                                                "moving" (the API paints it at 0.75), then the last one held
  *                                                (settle: painted again at full size; held: from the cache);
  *                                                with --scale=0.5 the moving frames at that fraction instead
- *                                                (demo-timing-0.5.json)
+ *                                                (demo-timing-0.5.json); with --keep also the last moving frame
+ *                                                and the held one at full size (demo-<id>-moving.png, -held.png)
  *   node scripts/sets3d.cjs --marks=white        where people stand on each set id (or all) and floorAt under them
  *
  * Writes <set>-2d.png, <set>-<view>.png, a sheet per set (<set>-sheet.png),
@@ -91,6 +92,11 @@ const main = async () => {
       const r = await page.evaluate(([i, k, s]) => window.sets3d.demo(i, k, s), [id, n, scale]);
       const strip = await page.evaluate(([p, l, t]) => window.sets3d.sheet(p, l, 0.3, t), [r.pngs, r.pngs.map((_, i) => (i === r.pngs.length - 1 ? "held" : `frame ${i * Math.max(1, Math.round(n / 3))}`)), `${id}: the API, a moving camera`]);
       fs.writeFileSync(path.join(OUT, `demo-${id.replace(":", "@")}.png`), png(strip));
+      if (process.argv.includes("--keep")) {
+        // the last moving frame and the held one at full size, the same lens: what painting at less than full size costs
+        fs.writeFileSync(path.join(OUT, `demo-${id.replace(":", "@")}-moving.png`), png(r.pngs.at(-2)));
+        fs.writeFileSync(path.join(OUT, `demo-${id.replace(":", "@")}-held.png`), png(r.pngs.at(-1)));
+      }
       const moving = r.moving.slice(1).map((t) => t.total).sort((a, b) => a - b);
       rows[id] = {
         build: Math.round(r.build),
