@@ -1,7 +1,7 @@
 import { Box3, type Mesh, type Object3D, PerspectiveCamera, Raycaster, type Scene, Vector3 } from "three";
 import { parseScript } from "../../engine/parse";
 import { EPISODES } from "../../episodes/index";
-import { canPort, forgetShadow, type PortedSet, portLocation, printPorted, type SetRig } from "./port";
+import { canPort, forgetShadow, type PortedSet, portLocation, printPorted } from "./port";
 import { rainWindow } from "./port-rain";
 import { rigFor } from "./port-sets";
 import { prepareSet, readDepth, renderSet as paintSet, renderShadow, setLens, type Timing } from "./toon";
@@ -185,13 +185,6 @@ export const setIds = (): string[] => {
   return [...seen, ...VARIANTS];
 };
 
-/** An outdoor set's sky and air turned the colour of a storm of blood (the `red-sky` effect). */
-const redSky = (rig: SetRig): SetRig => ({
-  ...rig,
-  sky: { ...rig.sky, zenith: "#3c0a12", horizon: "#c8402e", sunGlow: "#ff7048", cloudLit: "#e86a50", cloudShade: "#5a1418", clouds: Math.max(rig.sky.clouds ?? 0, 0.55) },
-  haze: { ...rig.haze, color: "#8a3028" },
-});
-
 const v3 = (v: Vector3): Vec3 => [v.x, v.y, v.z];
 
 /** The set's own view, as a WorldCam. */
@@ -285,9 +278,7 @@ export const loadSet = (location: string, variant?: string): SetHandle => {
     scene = throneRoom();
     view = THRONE_VIEW;
   } else if (canPort(loc)) {
-    const base = rigFor(loc, fx);
-    const rig = v?.split("+").includes("red-sky") ? redSky(base) : base;
-    ported = portLocation(loc, rig, fx);
+    ported = portLocation(loc, rigFor(loc, (v ?? "").split("+")), fx);
     scene = ported.scene;
     view = portView(ported);
     skip.add(ported.sky);

@@ -498,15 +498,37 @@ const RIGS: Record<string, SetRig> = {
   ...ROOM_RIGS,
 };
 
-/** A location's rig, or a variant's own where it has one ("doors" with fx ["church"]: the rig "doors:church"). */
+/** An outdoor set's sky and air turned the colour of a storm of blood (the `red-sky` effect). */
+const redSky = (rig: SetRig): SetRig => ({
+  ...rig,
+  sky: {
+    ...rig.sky,
+    zenith: "#3c0a12",
+    horizon: "#c8402e",
+    sunGlow: "#ff7048",
+    cloudLit: "#e86a50",
+    cloudShade: "#5a1418",
+    clouds: Math.max(rig.sky.clouds ?? 0, 0.55),
+    // the hills under it take its light: the far range red in the air, the near swells dark
+    hills: rig.sky.hills ? { ...rig.sky.hills, lit: "#9a5a40", shade: "#4a2224", far: "#b04a38" } : undefined,
+  },
+  haze: { ...rig.haze, color: "#8a3028" },
+});
+
+/**
+ * A location's rig for the states in fx: a variant's own where it has one ("doors" with fx ["church"]: the rig
+ * "doors:church"), and with "red-sky" its sky and air turned red.
+ */
 export const rigFor = (location: string, fx: string[] = []): SetRig => {
+  let rig = RIGS[location] ?? GENERIC;
   for (const f of fx) {
     const own = RIGS[`${location}:${f}`];
     if (own) {
-      return own;
+      rig = own;
+      break;
     }
   }
-  return RIGS[location] ?? GENERIC;
+  return fx.includes("red-sky") ? redSky(rig) : rig;
 };
 
 export const hasRig = (location: string) => location in RIGS;
