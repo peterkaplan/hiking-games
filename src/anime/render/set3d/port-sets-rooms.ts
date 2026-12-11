@@ -38,13 +38,13 @@ const SPRING: Sky = {
 /** The ballroom by night: polished peach marble, cream and gold, crimson drapes, the chandeliers' warm light. */
 const BALLROOM: SetRig = {
   materials: {
-    floor: { pattern: "checker", albedo: "#f6dcb4", albedo2: "#eac39c", scale: 1.1, gloss: 0.55 },
-    wall: { pattern: "plaster", albedo: "#f3d6a6", albedo2: "#e9c48e" },
+    floor: { pattern: "checker", albedo: "#f4e6ce", albedo2: "#e6d2b4", scale: 1.1, gloss: 0.55 },
+    wall: { pattern: "plaster", albedo: "#f2dfbc", albedo2: "#e8cfa4" },
     "wall.reveal": { pattern: "plaster", albedo: "#e6c18e", albedo2: "#d8ae78" },
     ceiling: { pattern: "plaster", albedo: "#e8c494", albedo2: "#d8b07c" },
     window: { pattern: "plain", albedo: "#ffffff", glow: 1.0, noShadow: true },
     "window.gold": { pattern: "gold", albedo: "#e9c877", gloss: 0.9, line: { as: "rod", r: 0.03 } },
-    pillar: { pattern: "marble", albedo: "#fbf1df", albedo2: "#e6d0ae" },
+    pillar: { pattern: "marble", albedo: "#f2e4c8", albedo2: "#dcc29c" },
     "pillar.base": { pattern: "gold", albedo: "#e5b84a", gloss: 0.8 },
     cornice: { pattern: "gold", albedo: "#e2b44c", gloss: 0.6 },
     drape: {
@@ -57,15 +57,16 @@ const BALLROOM: SetRig = {
   light: {
     sun: [-0.25, 0.75, -0.6],
     sunColor: [1.05, 0.9, 0.72],
-    shade: [0.82, 0.7, 0.78],
-    sky: [0.85, 0.72, 0.7],
-    bounce: [0.9, 0.74, 0.56],
-    haze: [0.97, 0.85, 0.72],
+    shade: [0.8, 0.74, 0.88],
+    sky: [0.84, 0.78, 0.86],
+    bounce: [0.9, 0.8, 0.68],
+    haze: [0.97, 0.88, 0.8],
     shafts: 0,
   },
-  haze: { color: "#f6d2b0", distance: 55 },
+  haze: { color: "#ecd6cc", distance: 90 },
   sky: NIGHT,
-  lights: { chandelier: { color: "#ffe7b0", intensity: 2.6, radius: 9, halo: 1.5 } },
+  // warm, but not so strong the cream and gold bleach to white round each chandelier
+  lights: { chandelier: { color: "#ffe2a8", intensity: 1.5, radius: 8, halo: 1.0 } },
   shadowHalf: 20,
   floorAo: 0.25,
 };
