@@ -513,11 +513,43 @@ const RIGS: Record<string, SetRig> = {
   ...ROOM_RIGS,
 };
 
-/** An outdoor set's sky and air turned the colour of a storm of blood (the `red-sky` effect). */
+/** A colour "#rrggbb" as 0..1 channels, times k. */
+const rgb = (h: string, k = 1): [number, number, number] => {
+  const c = (i: number) => (Number.parseInt(h.slice(i, i + 2), 16) / 255) * k;
+  return [c(1), c(3), c(5)];
+};
+
+/** The red sky's sun: the rig's own bearing, brought down to 15 degrees over the horizon. */
+const lowSun = (sun: [number, number, number]): [number, number, number] => {
+  const h = Math.hypot(sun[0], sun[2]);
+  const [hx, hz] = h > 1e-3 ? [sun[0] / h, sun[2] / h] : [0.83, -0.55];
+  const e = (15 * Math.PI) / 180;
+  return [hx * Math.cos(e), Math.sin(e), hz * Math.cos(e)];
+};
+
+/** The red sky's shadow on a white wall, and its fill from the sky: the shade is the one over the other. */
+const RED_FILL = rgb("#7a2a2a");
+const RED_SHADOW = rgb("#4a1e2e");
+
+/**
+ * An outdoor set's sky and air turned the colour of a storm of blood (the `red-sky` effect), and the ground lit by it:
+ * the key a low red-orange sun (#ff8a5c at 0.8, 15 degrees up, from the rig's own bearing), the fill the sky's dark
+ * red (#7a2a2a), a white wall in shadow #4a1e2e, the air the sky's red.
+ */
 const redSky = (rig: SetRig): SetRig => ({
   ...rig,
+  light: {
+    ...rig.light,
+    sun: lowSun(rig.light.sun),
+    sunColor: rgb("#ff8a5c", 0.8),
+    sky: RED_FILL,
+    bounce: rgb("#7a2a2a", 0.7),
+    shade: [RED_SHADOW[0] / RED_FILL[0], RED_SHADOW[1] / RED_FILL[1], RED_SHADOW[2] / RED_FILL[2]],
+    haze: rgb("#b03a2c"),
+  },
   sky: {
     ...rig.sky,
+    sunDir: lowSun(rig.light.sun),
     zenith: "#3c0a12",
     horizon: "#c8402e",
     sunGlow: "#ff7048",
@@ -527,7 +559,8 @@ const redSky = (rig: SetRig): SetRig => ({
     // the hills under it take its light: the far range red in the air, the near swells dark
     hills: rig.sky.hills ? { ...rig.sky.hills, lit: "#9a5a40", shade: "#4a2224", far: "#b04a38" } : undefined,
   },
-  haze: { ...rig.haze, color: "#8a3028" },
+  // the air the sky's own red, so the far ground melts into its horizon
+  haze: { ...rig.haze, color: "#b03a2c" },
 });
 
 /**
