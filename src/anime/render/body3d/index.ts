@@ -11,6 +11,7 @@ import { garmentsFor } from "./costume";
 import { clothPaint, type Garments, ID, MODELLED } from "./outfit";
 import { type Mesh, PAINT, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
 import { type Pose3, poseOf } from "./pose";
+import { type Section, sectionAt } from "./shape";
 
 /**
  * The modelled body (the default; `BODY=2d` draws the old one): a 3D body and clothes posed from the rig and
@@ -113,6 +114,8 @@ type Cape = { at: Uint32Array; s: Float32Array; rest: Float32Array; swung: boole
 type Kept = {
   garments: Garments;
   torso: BufferGeometry;
+  /** the torso's round normals at rest (roundOf) */
+  round: Float32Array;
   skirt: BufferGeometry | null;
   rest: Float32Array | null;
   cape: Cape | null;
@@ -222,15 +225,40 @@ export const modelAlso = (outfits: readonly Look["outfit"][]) => {
 };
 export const modelled = (look: Look) => MODELLED.has(look.outfit) || alsoModelled.has(look.outfit);
 
+/**
+ * At each vertex of a torso, the normal its body's section would have there were the section a plain ellipse
+ * (figure space, y up, flat round the upright): what the cel light turns a boxy cut's normal toward (gl.ts), so the
+ * shadow wraps the front in a curve.
+ */
+const roundOf = (m: Mesh, stations: Section[]): Float32Array => {
+  const out = new Float32Array(m.pos.length);
+  for (let i = 0; i < m.pos.length; i += 3) {
+    const x = m.pos[i] ?? 0;
+    const z = m.pos[i + 2] ?? 0;
+    const s = sectionAt(stations, -(m.pos[i + 1] ?? 0));
+    const dz = z - s.cz;
+    const depth = Math.max(0.05, dz >= 0 ? s.zf : s.zb);
+    const rx = Math.max(0.05, s.rx);
+    const nx = x / (rx * rx);
+    const nz = dz / (depth * depth);
+    const l = Math.hypot(nx, nz) || 1;
+    out[i] = nx / l;
+    out[i + 2] = nz / l;
+  }
+  return out;
+};
+
 const keptFor = (look: Look, sk: Skeleton): Kept => {
   const key = keyOf(look);
   let k = kept.get(key);
   if (!k) {
     const garments = garmentsFor(look, sk.build);
     const skirt = garments.skirt ? geometryOf(garments.skirt.mesh) : null;
+    const round = roundOf(garments.torso, garments.stations);
     k = {
       garments,
-      torso: geometryOf(garments.torso),
+      torso: geometryOf({ ...garments.torso, round }),
+      round,
       skirt,
       rest: skirt ? Float32Array.from(garments.skirt?.mesh.pos ?? []) : null,
       cape: capeOf(garments.torso, sk.build.shoulderY),
@@ -379,6 +407,21 @@ const skinned = (mesh: Mesh, skin: (p: V3) => V3): Mesh => {
     pos[v + 2] = q[2];
   }
   return { ...mesh, pos };
+};
+
+/** The torso's round normals (roundOf) carried by the skin: each the way a short step along it at rest is carried. */
+const skinnedRound = (k: Kept, skin: (p: V3) => V3): Float32Array => {
+  const rest = k.garments.torso.pos;
+  const out = new Float32Array(k.round.length);
+  for (let v = 0; v < rest.length; v += 3) {
+    const p: V3 = [rest[v] ?? 0, rest[v + 1] ?? 0, rest[v + 2] ?? 0];
+    const r: V3 = [k.round[v] ?? 0, 0, k.round[v + 2] ?? 0];
+    const d = norm(sub(skin(madd(p, r, 0.08)), skin(p)));
+    out[v] = d[0];
+    out[v + 1] = d[1];
+    out[v + 2] = d[2];
+  }
+  return out;
 };
 
 /** The skirt on a posed body: swung, carried with the pelvis and the thighs, and pushed off the legs. */
@@ -588,7 +631,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   poseSkirt(k, o.swayParts?.skirt ?? o.sway, skinner(body, sk.build, true), pose.legs, body.sat > 0);
   const [left, right] = pose.arms;
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
-  const torso = geometryOf(skinned(capeSwung(k, o.swayParts?.cape ?? 0), skin));
+  const torso = geometryOf({ ...skinned(capeSwung(k, o.swayParts?.cape ?? 0), skin), round: skinnedRound(k, skin) });
   const fresh = [torso, geometryOf(legMesh(g, pose.legs)), geometryOf(armMesh(g, left, !holds(-1))), geometryOf(armMesh(g, right, !holds(1)))];
   const [, legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;

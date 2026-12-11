@@ -90,6 +90,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const FLATTEN = 0.8;
 /** Where the shadow starts, as N.L: wide enough that every turned side is in shadow. */
 const TERMINATOR = 0.32;
+/** How far a torso's light turns from its cut toward a round section (see CEL_FRAG). */
+const ROUND = 0.85;
+/** And how much of its tip up or down it keeps there: a torso's shadow runs down it more than across it. */
+const ROUND_TIP = 0.5;
 /** How far a backlit set's rim goes toward its own colour, inside the line on the side facing the light. */
 const RIM_STRENGTH = 0.75;
 /** Depth is written as 0..1 over this many head radii either side of the figure's middle. */
@@ -114,6 +118,11 @@ const MAX_SIDE = 4096;
 /** The key's depth map: its side, and how far behind what the key sees a surface must be to be in its shadow (head radii). */
 const SHADOW_MAP = 1024;
 const SHADOW_BIAS = 0.03;
+/**
+ * On the screen only what stands well off a surface casts on it (an arm, the head, a hand): a lapel or a pocket flap
+ * lying on the coat would cast a ragged sliver the drawing has no use for.
+ */
+const SHADOW_BIAS_SCREEN = 0.08;
 /** A crevice: nearer cloth standing this far (head radii) over the surface round a pixel, on a ring this wide, on this share of it. */
 const CREVICE = { ring: 0.12, near: 0.04, share: 0.35 } as const;
 /** The mask's blur, in head radii: what rounds the shadow's shapes. */
@@ -131,6 +140,7 @@ in vec3 ink;
 in float pid;
 in float aBias;
 in vec2 aPlate;
+in vec3 aRound;
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
@@ -145,6 +155,7 @@ out float vId;
 out float vZ;
 out float vBias;
 out float vPlate;
+out vec3 vRound;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   // across a plate, counted from its edge on the key's side of the picture: the way round it the normal turns
@@ -162,6 +173,7 @@ void main() {
   vId = pid;
   vZ = w.z;
   vBias = aBias;
+  vRound = mat3(modelMatrix) * aRound;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -201,6 +213,7 @@ in float vId;
 in float vZ;
 in float vBias;
 in float vPlate;
+in vec3 vRound;
 uniform vec3 uLight;
 uniform float uMirror;
 uniform float uFlatten;
@@ -261,7 +274,18 @@ void main() {
   bool inside = back || lining;
   // the normal as seen: always toward the lens (a rim's normal can tip a little past it)
   n.z = abs(n.z);
-  vec3 seen = normalize(vec3(n.x, n.y * uFlatten, n.z));
+  // the light reads a torso as rounder than its boxy cut: round the upright, its normal turns part of the way to
+  // the one its body's own section has there, keeping how far it tips up or down, so the shadow comes in across
+  // the front as a curve instead of stopping at the side seams
+  vec3 nl = n;
+  if (dot(vRound, vRound) > 0.25) {
+    vec3 r = normalize(vec3(vRound.x, 0.0, vRound.z));
+    r.z = abs(r.z);
+    float tip = n.y * ${ROUND_TIP.toFixed(2)};
+    vec3 ring = vec3(r.x, 0.0, r.z) * sqrt(max(0.0, 1.0 - tip * tip)) + vec3(0.0, tip, 0.0);
+    nl = normalize(mix(n, ring, ${ROUND.toFixed(2)}));
+  }
+  vec3 seen = normalize(vec3(nl.x, nl.y * uFlatten, nl.z));
   int mat = materialOf(int(round(vId)));
   // N.L, pushed on or off by the shadow bias painted on the mesh
   float d = dot(seen, uLight) + vBias;
@@ -1265,7 +1289,7 @@ const platesOf = (m: Built, normals: Float32Array): Float32Array => {
  * number per vertex, added to N.L: below zero pulls the shadow over the vertex, above pushes it off), painted
  * where the cloth tucks under (a collar, an armpit, a hem) or faces the light square on; without it, 0.
  */
-export const geometryOf = (m: Built & { bias?: number[] }): BufferGeometry => {
+export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array }): BufferGeometry => {
   const geo = new BufferGeometry();
   const normals = normalsOf(m);
   geo.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
@@ -1282,6 +1306,8 @@ export const geometryOf = (m: Built & { bias?: number[] }): BufferGeometry => {
     bias.set(m.bias.slice(0, count));
   }
   geo.setAttribute("aBias", new BufferAttribute(bias, 1));
+  // a torso's round section's normal at each vertex, which the light turns its own toward (0: none)
+  geo.setAttribute("aRound", new BufferAttribute(m.round && m.round.length === count * 3 ? m.round : new Float32Array(count * 3), 3));
   geo.setIndex(new BufferAttribute(new Uint32Array(m.idx), 1));
   return geo;
 };
@@ -1556,8 +1582,9 @@ const printKey = (g: Gl, parts: Part[], head: HeadProxy | null | undefined, lens
 
 const RGBA_FN = /^rgba?\(([^)]+)\)$/i;
 
-/** What each print since the last call cost: its milliseconds and the print's size in pixels (for measuring). */
-const times: { ms: number; w: number; h: number }[] = [];
+/** What each print since the last call cost: its milliseconds, the print's size in pixels and its shadow line (for measuring). */
+const times: { ms: number; w: number; h: number; t: number }[] = [];
+let lastTerminator = TERMINATOR;
 export const printTimes = () => times.splice(0, times.length);
 
 /**
@@ -1568,7 +1595,7 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
   const t0 = performance.now();
   const size = print(ctx, parts, which, o);
   if (size) {
-    times.push({ ms: performance.now() - t0, w: size[0], h: size[1] });
+    times.push({ ms: performance.now() - t0, w: size[0], h: size[1], t: lastTerminator });
     if (times.length > 256) {
       times.shift();
     }
@@ -1576,6 +1603,103 @@ export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: 
 };
 
 const keyNow = new Vector3();
+/**
+ * On the screen what casts a shadow casts it from higher and further in front than the key that turns the forms
+ * (its side scaled, a floor under its height, a step toward the lens): an arm or the head throws a short shape below
+ * and beside it, and a glancing key does not drag a long ragged one off every lapel and flap.
+ */
+const CAST = { side: 0.55, high: 0.6, front: 0.45 } as const;
+const castKey = new Vector3();
+
+/** The share of a figure's torso the shadow covers by the key's turn alone (casts and crevices add to it), and how far the line may move to get it. */
+const SHADE_SHARE = 0.45;
+const TERMINATOR_RANGE = [-0.15, 0.55] as const;
+/** How far round its front (the sine of the turn from the lens) the torso counts as seen between the arms. */
+const FRONT = 0.75;
+
+/**
+ * Where the shadow line falls on this figure, as N.L: so that about SHADE_SHARE of its visible surface (by its area
+ * on the screen) is turned from the key, whichever way it stands to it. A key in the figure's face would light it
+ * flat and one behind it would leave a sliver lit; the line is a drawing's, placed where it shapes the figure.
+ */
+const designedTerminator = (parts: Part[], key: Vector3): number => {
+  const ds: number[] = [];
+  const ws: number[] = [];
+  const n = new Vector3();
+  const r = new Vector3();
+  const a = new Vector3();
+  const b = new Vector3();
+  const c = new Vector3();
+  for (const part of parts) {
+    if (part.card) {
+      continue;
+    }
+    const pos = part.geo.getAttribute("position");
+    const nor = part.geo.getAttribute("normal");
+    const rnd = part.geo.getAttribute("aRound");
+    const pid = part.geo.getAttribute("pid");
+    const index = part.geo.getIndex();
+    // the torso is the mass the eye reads the light on (limbs are tubes, half in shadow whatever the key)
+    if (!(pos && nor && index && rnd) || (rnd.count > 0 && rnd.getX(0) === 0 && rnd.getZ(0) === 0)) {
+      continue;
+    }
+    const m = part.matrix;
+    const e = m.elements;
+    for (let t = 0; t + 2 < index.count; t += 3) {
+      const i0 = index.getX(t);
+      const i1 = index.getX(t + 1);
+      const i2 = index.getX(t + 2);
+      const id = pid ? Math.round(pid.getX(i0)) : 0;
+      if (id === ID.seat || id === ID.wheel || id === ID.hub) {
+        continue;
+      }
+      a.fromBufferAttribute(pos, i0).applyMatrix4(m);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(m);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(m);
+      const area = Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2;
+      if (area <= 0) {
+        continue;
+      }
+      n.fromBufferAttribute(nor, i0).add(r.fromBufferAttribute(nor, i1)).add(r.fromBufferAttribute(nor, i2));
+      n.set(e[0] * n.x + e[4] * n.y + e[8] * n.z, e[1] * n.x + e[5] * n.y + e[9] * n.z, e[2] * n.x + e[6] * n.y + e[10] * n.z).normalize();
+      // only what faces the lens is seen
+      if (n.z <= 0.05) {
+        continue;
+      }
+      if (rnd) {
+        r.fromBufferAttribute(rnd, i0);
+        if (r.lengthSq() > 0.25) {
+          r.set(e[0] * r.x + e[4] * r.y + e[8] * r.z, 0, e[2] * r.x + e[6] * r.y + e[10] * r.z).normalize();
+          // the front between the arms is what is seen of it: its sides are mostly behind the sleeves
+          if (Math.abs(r.x) > FRONT) {
+            continue;
+          }
+          r.z = Math.abs(r.z);
+          const tip = n.y * ROUND_TIP;
+          const flat = Math.sqrt(Math.max(0, 1 - tip * tip));
+          r.set(r.x * flat, tip, r.z * flat);
+          n.lerp(r, ROUND).normalize();
+        }
+      }
+      const d = (n.x * key.x + n.y * FLATTEN * key.y + n.z * key.z) / Math.hypot(n.x, n.y * FLATTEN, n.z);
+      ds.push(d);
+      ws.push(area);
+    }
+  }
+  if (ds.length === 0) {
+    return TERMINATOR;
+  }
+  const order = ds.map((_, i) => i).sort((p, q) => (ds[p] ?? 0) - (ds[q] ?? 0));
+  const total = ws.reduce((sum, w) => sum + w, 0);
+  let run = 0;
+  for (const i of order) {
+    run += ws[i] ?? 0;
+    if (run >= total * SHADE_SHARE) {
+      return clamp(ds[i] ?? TERMINATOR, TERMINATOR_RANGE[0], TERMINATOR_RANGE[1]);
+    }
+  }
+  return TERMINATOR;
+};
 
 const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", o: PrintOpts): [number, number] | null => {
   const persp = o.persp ?? 0;
@@ -1660,8 +1784,13 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     keyNow.copy(LIGHT);
   }
   (g.cel.uniforms.uLight?.value as Vector3).copy(keyNow);
+  if (g.cel.uniforms.uTerminator) {
+    // on the screen the shadow line is placed to shape the figure; the page keeps the house line
+    lastTerminator = video ? designedTerminator(parts, keyNow) : TERMINATOR;
+    g.cel.uniforms.uTerminator.value = lastTerminator;
+  }
   // the key's depth map, from everything that casts
-  const lens = keyLens(parts, o.head, keyNow);
+  const lens = keyLens(parts, o.head, video ? castKey.set(keyNow.x * CAST.side, Math.max(keyNow.y, CAST.high), keyNow.z + CAST.front) : keyNow);
   const mu = g.mask.uniforms;
   if (mu.uShadowOn) {
     mu.uShadowOn.value = lens ? 1 : 0;
@@ -1671,7 +1800,7 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     (mu.uLightMat?.value as Matrix4).copy(lens);
     // the bias, as a share of the map's depth range (the lens maps it onto -1..1)
     if (mu.uBias) {
-      mu.uBias.value = SHADOW_BIAS * Math.hypot(lens.elements[2] ?? 0, lens.elements[6] ?? 0, lens.elements[10] ?? 0) * 0.5;
+      mu.uBias.value = (video ? SHADOW_BIAS_SCREEN : SHADOW_BIAS) * Math.hypot(lens.elements[2] ?? 0, lens.elements[6] ?? 0, lens.elements[10] ?? 0) * 0.5;
     }
   }
   // the shot's key carried into the rig's units (y down) under this transform, as a card's own unmirrored
