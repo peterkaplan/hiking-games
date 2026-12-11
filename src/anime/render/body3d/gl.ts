@@ -149,7 +149,7 @@ in vec3 shade;
 in vec3 ink;
 in float pid;
 in float aBias;
-in vec2 aPlate;
+in vec3 aPlate;
 in vec3 aRound;
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
@@ -165,11 +165,13 @@ out float vId;
 out float vZ;
 out float vBias;
 out float vPlate;
+out float vPlateV;
 out vec3 vRound;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   // across a plate, counted from its edge on the key's side of the picture: the way round it the normal turns
   vPlate = -1.0;
+  vPlateV = aPlate.z;
   if (aPlate.x >= 0.0) {
     vec3 across = mat3(modelMatrix) * vec3(cos(aPlate.y), 0.0, -sin(aPlate.y));
     vPlate = across.x * uLight.x > 0.0 ? 1.0 - aPlate.x : aPlate.x;
@@ -212,6 +214,36 @@ int materialOf(int id) {
 const DARK_BIT = 128;
 const GLOSS_BIT = 64;
 
+/** A plate's streak on video: its half width (as a share of the plate's width) and where down the plate it starts and ends. */
+const STREAK = { half: 0.03, top: 0.1, bottom: 0.7 } as const;
+
+/**
+ * A plate's shadow against the plate as it is seen lit: this share of its lightness (OKLab) and this much more of
+ * its own colour, in its own hue, so a steel plate shades to a deeper blue-grey of itself, not to the navy cloth
+ * under it.
+ */
+const METAL_SHADE_TONE = { light: 0.72, chroma: 1.5 } as const;
+
+/** A plate's shadow tone (see METAL_SHADE_TONE), worked in OKLab. */
+const METAL_SHADE = `
+vec3 toLinear(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+vec3 toSrgb(vec3 c) {
+  c = max(c, vec3(0.0));
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+vec3 metalShade(vec3 fill) {
+  vec3 c = toLinear(fill);
+  vec3 lms = pow(mat3(0.4122214708, 0.2119034982, 0.0883024619, 0.5363325363, 0.6806995451, 0.2817188376, 0.0514459929, 0.1073969566, 0.6299787005) * c, vec3(1.0 / 3.0));
+  vec3 lab = mat3(0.2104542553, 1.9779984951, 0.0259040371, 0.7936177850, -2.4285922050, 0.7827717662, -0.0040720468, 0.4505937099, -0.8086757660) * lms;
+  lab *= vec3(${METAL_SHADE_TONE.light.toFixed(2)}, ${METAL_SHADE_TONE.chroma.toFixed(2)}, ${METAL_SHADE_TONE.chroma.toFixed(2)});
+  vec3 l3 = mat3(1.0, 1.0, 1.0, 0.3963377774, -0.1055613458, -0.0894841775, 0.2158037573, -0.0638541728, -1.2914855480) * lab;
+  vec3 back = mat3(4.0767416621, -1.2684380046, -0.0041960863, -3.3077115913, 2.6097574011, -0.7034186147, 0.2309699292, -0.3413193965, 1.7076147010) * (l3 * l3 * l3);
+  return toSrgb(back);
+}
+`;
+
 const CEL_FRAG = `
 precision highp float;
 in vec3 vN;
@@ -223,6 +255,7 @@ in float vId;
 in float vZ;
 in float vBias;
 in float vPlate;
+in float vPlateV;
 in vec3 vRound;
 uniform vec3 uLight;
 uniform float uMirror;
@@ -267,6 +300,7 @@ float drapeFolds(vec3 p, float px) {
   float hw = uFoldHalf * (0.25 + 0.75 * smoothstep(0.0, 0.35, t));
   return clamp((hw - e) / px + 0.5, 0.0, 1.0);
 }
+${METAL_SHADE}
 void main() {
   vec3 n = normalize(vN);
   // the inside of a skirt or a cuff, seen past its edge, is in shadow: a triangle seen from its back (a mirrored
@@ -321,16 +355,22 @@ void main() {
     // a key from well round the side still glances off a plate facing the lens: the half way is taken nearer it
     vec3 glance = normalize(uLight + vec3(0.0, 0.0, 2.0));
     spec = dot(n, glance);
-    // on video a plate is lighter than the cloth under it, so it reads as metal and its edge as an edge
+    // on video a plate is lighter than the cloth under it, so it reads as metal and its edge as an edge, and its
+    // shadow is its own colour darkened, not the cloth's under it
     lit = mix(vFill, vec3(1.0), 0.28 * uVideo);
-    // one streak down each plate, a quarter of the way across from its edge on the key's side of the picture; a
-    // lens shape, widest where the plate bulges up a
-    // little toward the key (the top of a breastplate) and running out to points above and below; not on the
-    // narrow lames (pauldrons, faulds, tassets, a gorget), whose few facets would step it
+    if (uVideo > 0.5) {
+      shade = metalShade(lit);
+    }
+    // one streak down each plate, a quarter of the way across from its edge on the key's side of the picture: on
+    // video a lens running out to points a tenth of the way down the plate and seven tenths of the way, widest
+    // between, the same on every plate; on the page, widest where the plate bulges up a little toward the key. Not
+    // on the narrow lames (pauldrons, faulds, tassets, a gorget), whose few facets would step it
     int id = pid;
     bool lame = (id >= ${ID.fauld} && id <= ${ID.pauldron2R}) || id == ${ID.gorget};
     float across = abs(vPlate - 0.25);
-    float halfWidth = 0.045 * smoothstep(-0.1, 0.12, n.y) * (1.0 - smoothstep(0.3, 0.55, n.y));
+    float halfWidth = uVideo > 0.5
+      ? ${STREAK.half.toFixed(3)} * sin(3.14159265 * clamp((vPlateV - ${STREAK.top.toFixed(2)}) / ${(STREAK.bottom - STREAK.top).toFixed(2)}, 0.0, 1.0))
+      : 0.045 * smoothstep(-0.1, 0.12, n.y) * (1.0 - smoothstep(0.3, 0.55, n.y));
     gloss = !lame && !inside && !dark && vPlate >= 0.0 && across < halfWidth;
   } else if (mat == ${MAT.leather}) {
     // darker than cloth, with a sheen and a stitch line set in from the edge
@@ -1240,7 +1280,8 @@ const PLATE_TURN = 0.3;
  * Where one plate's vertices [a, b) sit across it: how far along the plate's own horizontal (square to its
  * middle normal), as 0..1 from one edge to the other, and that middle's angle (model space). Measured by place,
  * not by how far the normal has turned, so on a boxy plate whose turn is all at its corners a share of the way
- * across is still that share of its width; a streak drawn there runs down the plate's length.
+ * across is still that share of its width; a streak drawn there runs down the plate's length. Third, how far down
+ * the plate the vertex is (0 at its top, 1 at its foot), so the streak's lens is placed on the plate itself.
  */
 const plateRun = (n: Float32Array, pos: readonly number[], out: Float32Array, a: number, b: number) => {
   let sx = 0;
@@ -1274,20 +1315,29 @@ const plateRun = (n: Float32Array, pos: readonly number[], out: Float32Array, a:
   if (!(hi - lo > PLATE_TURN && at1 > at0)) {
     return;
   }
+  // and how far down it, 0 at its top and 1 at its foot
+  let y0 = Number.POSITIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  for (let i = a; i < b; i += 1) {
+    const y = pos[i * 3 + 1] ?? 0;
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+  }
   for (let i = a; i < b; i += 1) {
     const at = (pos[i * 3] ?? 0) * c - (pos[i * 3 + 2] ?? 0) * s;
-    out[i * 2] = clamp((at - at0) / (at1 - at0), 0, 1);
-    out[i * 2 + 1] = mid;
+    out[i * 3] = clamp((at - at0) / (at1 - at0), 0, 1);
+    out[i * 3 + 1] = mid;
+    out[i * 3 + 2] = y1 > y0 ? (y1 - (pos[i * 3 + 1] ?? 0)) / (y1 - y0) : 0;
   }
 };
 
 /** Pieces that are halves of one plate (a breastplate in two halves meeting on its ridge): one streak across both. */
 const PLATE_OF: Record<number, number> = { [ID.breastplate2]: ID.breastplate };
 
-/** Each vertex's place across its plate (see plateRun), or -1 off metal; a plate is a run of one metal piece. */
+/** Each vertex's place across and down its plate (see plateRun), or -1 off metal; a plate is a run of one metal piece. */
 const platesOf = (m: Built, normals: Float32Array): Float32Array => {
   const count = m.pos.length / 3;
-  const out = new Float32Array(count * 2).fill(-1);
+  const out = new Float32Array(count * 3).fill(-1);
   const plateOf = (v: number) => {
     const id = Math.round(m.paint[v * PAINT + 9] ?? 0);
     return PLATE_OF[id] ?? id;
@@ -1317,7 +1367,7 @@ export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array })
   const normals = normalsOf(m);
   geo.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
   geo.setAttribute("normal", new BufferAttribute(normals, 3));
-  geo.setAttribute("aPlate", new BufferAttribute(platesOf(m, normals), 2));
+  geo.setAttribute("aPlate", new BufferAttribute(platesOf(m, normals), 3));
   const paint = new InterleavedBuffer(new Float32Array(m.paint), PAINT);
   geo.setAttribute("fill", new InterleavedBufferAttribute(paint, 3, 0));
   geo.setAttribute("shade", new InterleavedBufferAttribute(paint, 3, 3));
