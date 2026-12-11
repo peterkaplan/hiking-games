@@ -171,15 +171,22 @@ type HandSpec = {
   thumb: { out: number; curl: number };
   /** how far back from the tips the fingers lying together are parted (share of each finger) */
   parting?: number;
+  /**
+   * A hand hanging loose: how far each finger (index to little) is bent in the picture at half its length, toward
+   * the palm, in place of the curl's own turn. The fingers lie side by side and end in a stepped row of tips.
+   */
+  bend?: [number, number, number, number];
 };
 
 const HAND_SPECS: Record<Exclude<Grip, "none">, HandSpec> = {
   // a hand with nothing to do: the fingers together in a gentle curl, the thumb lying along them, never splayed
   // (a thumb's `out` below 0 lays it over the side of the index finger)
   // (each finger curled a little more than the one before it, so no two tips end level: a row of tips is a paddle)
-  relaxed: { view: 0.55, curl: [0.1, 0.25, 0.38, 0.54], fan: 0.03, thumb: { out: -0.14, curl: 0.18 }, parting: 0.85 },
+  // (each finger bent at its middle joint toward the palm, a little more than the one before it, so the hand ends in
+  // a stepped row of rounded tips and not in a point; a row of level tips is a paddle)
+  relaxed: { view: 0.88, curl: [0.2, 0.22, 0.24, 0.27], fan: 0.02, thumb: { out: -0.14, curl: 0.18 }, parting: 0.6, bend: [0.42, 0.46, 0.5, 0.56] },
   // hanging off a wrist with no work to do: the back of the hand to the lens, fingers loosely bent, thumb along the hand
-  limp: { view: 0.62, curl: [0.08, 0.22, 0.34, 0.5], fan: 0.035, thumb: { out: -0.16, curl: 0.2 }, parting: 0.85 },
+  limp: { view: 0.9, curl: [0.22, 0.24, 0.26, 0.3], fan: 0.02, thumb: { out: -0.16, curl: 0.2 }, parting: 0.6, bend: [0.48, 0.52, 0.56, 0.62] },
   // (neighbouring fingers of an open hand stay within about five degrees of each other: a hand, not a fan of sticks)
   open: { view: 0.95, curl: [0.04, 0.03, 0.05, 0.08], fan: 0.09, thumb: { out: 0.95, curl: 0 } },
   flat: { view: 0.85, curl: [0.02, 0.02, 0.03, 0.05], fan: 0.025, thumb: { out: 0.35, curl: 0.05 } },
@@ -219,10 +226,11 @@ const waveMarks = (ctx: Ctx2D, line: string) => {
  * The middle finger is 0.95 of the palm's length (wrist to knuckles).
  */
 const FINGERS = [
-  { y: 0.135, x: 0.43, len: 0.44, w: 0.054 },
+  // index 0.92 of the middle, ring 0.9, little 0.72
+  { y: 0.135, x: 0.43, len: 0.45, w: 0.054 },
   { y: 0.045, x: 0.455, len: 0.49, w: 0.056 },
-  { y: -0.045, x: 0.44, len: 0.455, w: 0.053 },
-  { y: -0.13, x: 0.395, len: 0.355, w: 0.047 },
+  { y: -0.045, x: 0.44, len: 0.441, w: 0.053 },
+  { y: -0.13, x: 0.395, len: 0.353, w: 0.047 },
 ];
 /** Each finger's three bones, as shares of its length, and how far each joint closes in a full curl. */
 const BONES = [0.46, 0.3, 0.24];
@@ -341,7 +349,7 @@ const sideToward = (near: Digit, other: P) => {
 type Finger = { pts: P[]; w: number; c: number; d: Digit };
 
 /** Where neighbouring fingers lie together: the nearer one's edge, from its tip back `share` of it. */
-const fingerPartings = (ctx: Ctx2D, fingers: Finger[], line: string, share = 0.6) => {
+const fingerPartings = (ctx: Ctx2D, fingers: Finger[], line: string, share = 0.6, together = false) => {
   for (let i = 0; i < fingers.length - 1; i += 1) {
     const near = fingers[i];
     const far = fingers[i + 1];
@@ -351,7 +359,7 @@ const fingerPartings = (ctx: Ctx2D, fingers: Finger[], line: string, share = 0.6
     const a = near.pts.at(-1) ?? [0, 0];
     const b = far.pts.at(-1) ?? [0, 0];
     // apart (a spread hand), the outline already parts them
-    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > (near.w + far.w) * 1.05 && near.c < 0.6) {
+    if (!together && Math.hypot(a[0] - b[0], a[1] - b[1]) > (near.w + far.w) * 1.05 && near.c < 0.6) {
       continue;
     }
     parting(ctx, edgeOf(near.d, sideToward(near.d, far.pts[0] ?? [0, 0]), share, 0.1), line);
@@ -359,23 +367,76 @@ const fingerPartings = (ctx: Ctx2D, fingers: Finger[], line: string, share = 0.6
 };
 
 /** The fingers posed for a hand, index to little. */
+/** Points turned by `a` about `o`. */
+const turnAbout = (pts: P[], o: P, a: number): P[] =>
+  pts.map(([x, y]) => [o[0] + (x - o[0]) * Math.cos(a) - (y - o[1]) * Math.sin(a), o[1] + (x - o[0]) * Math.sin(a) + (y - o[1]) * Math.cos(a)]);
+
+/** The tips of a hand hanging loose lie side by side across its end, spread over this share of the palm's width. */
+const TIP_ROW = 0.55;
+
+/**
+ * A hand hanging loose (spec.bend): each finger turned about its knuckle so the tips lie side by side across the end
+ * of the hand, evenly spread over TIP_ROW of the palm's width, instead of each bent finger ending behind the next.
+ */
+const rowTips = (chains: P[][], width: number): P[][] => {
+  const mid = chains[1] ?? [];
+  const a = mid.at(-1) ?? [1, 0];
+  const b = mid.at(-2) ?? [0, 0];
+  const end = Math.atan2(a[1] - b[1], a[0] - b[0]);
+  const n: P = [-Math.sin(end), Math.cos(end)];
+  const across = (p: P) => p[0] * n[0] + p[1] * n[1];
+  const tips = chains.map((c) => across(c.at(-1) ?? [0, 0]));
+  const centre = tips.reduce((x, y) => x + y, 0) / Math.max(1, tips.length);
+  const step = (width * TIP_ROW) / Math.max(1, chains.length - 1);
+  return chains.map((c, i) => {
+    const want = centre + (1.5 - i) * step;
+    let pts = c;
+    for (let k = 0; k < 3; k += 1) {
+      const root = pts[0] ?? [0, 0];
+      const tip = pts.at(-1) ?? root;
+      // how far the tip moves across for a small turn about the root
+      const lever = across([-(tip[1] - root[1]), tip[0] - root[0]]);
+      if (Math.abs(lever) < 1e-6) {
+        break;
+      }
+      pts = turnAbout(pts, root, (want - across(tip)) / lever);
+    }
+    return pts;
+  });
+};
+
+/** The fingers posed for a hand, index to little. */
 const fingersFor = (spec: HandSpec): Finger[] => {
   const v = spec.view;
   // side on the fingers stack close; square on they lie side by side
   const spread = 0.3 + 0.7 * v;
-  return FINGERS.map((f, i) => {
+  const posed = FINGERS.map((f, i) => {
     const c = spec.curl[i] ?? 0;
     // a finger curling away from the lens (seen square on) shortens instead of turning in the picture
     const turn = 1 - v * 0.75;
     const shorten = 1 - v * c * 0.62;
     const lens = BONES.map((b) => b * f.len * shorten);
-    const bends = CLOSE.map((k) => k * c * turn);
+    const bend = spec.bend?.[i];
+    // hanging loose, a finger bends a little at the knuckle, most at its middle joint, and less again at the last
+    const bends = bend === undefined ? CLOSE.map((k) => k * c * turn) : [bend * 0.3, bend * 0.8, bend * 0.4];
     const dir = (i - 1.5) * -spec.fan;
     const at: P = [f.x - 0.06 * (1 - spread), f.y * spread];
-    const pts = chain(at, dir, lens, bends);
-    const w = f.w * (0.85 + 0.15 * spread);
-    return { pts, w, c, d: digitOf(pts, w * 1.08, w * 1.08 * TAPER) };
+    return { pts: chain(at, dir, lens, bends), w: f.w * (0.85 + 0.15 * spread), c };
   });
+  if (spec.bend) {
+    // the palm's width, as palmFor makes it
+    const k0 = posed[0]?.pts[0] ?? [0, 0.13];
+    const k3 = posed[3]?.pts[0] ?? [0, -0.13];
+    const width = Math.max(0.16, k0[1] + 0.05) - Math.min(-0.15, k3[1] - 0.05);
+    const rowed = rowTips(
+      posed.map((f) => f.pts),
+      width
+    );
+    for (const [i, f] of posed.entries()) {
+      f.pts = rowed[i] ?? f.pts;
+    }
+  }
+  return posed.map(({ pts, w, c }) => ({ pts, w, c, d: digitOf(pts, w * 1.08, w * 1.08 * TAPER) }));
 };
 
 /** The palm: from the wrist, out to the knuckles under the fingers' roots; and how far it reaches up and down. */
@@ -457,7 +518,8 @@ export const drawHandShape = (ctx: Ctx2D, kind: Exclude<Grip, "none">, fill: str
   const thumbBends = [0.05 + spec.thumb.curl * 0.62, 0.08 + spec.thumb.curl * 0.82];
   // about two thirds of the index finger's length beyond the palm; held out from an open hand, where all of it shows
   // against the sky, a little shorter, so it stays two thirds of the index and not as long as the fingers
-  const reach = held ? 0.86 : 1;
+  // laid along the fingers of a hanging hand, to the index finger's middle joint
+  const reach = held ? 0.86 : spec.bend ? 1.12 : 1;
   const thumbPts = chain(thumbAt, thumbDir, [0.14, 0.13, 0.1].map((l) => l * reach * (1 - spec.thumb.curl * 0.2)), [0, ...thumbBends]);
   const thumb = digitOf(thumbPts, 0.075, 0.075 * 0.7);
   // the thumb is behind the palm when it closes across it seen square on, in front otherwise
@@ -479,7 +541,8 @@ export const drawHandShape = (ctx: Ctx2D, kind: Exclude<Grip, "none">, fill: str
     shade,
     [...fingers.map((f) => f.d), ...over, thumb]
   );
-  fingerPartings(ctx, fingers, line, spec.parting);
+  // a hanging hand's fingers lie together however far their tips are stepped
+  fingerPartings(ctx, fingers, line, spec.parting, spec.bend !== undefined);
   // a closed finger over the palm: its edge toward the wrist
   for (const d of over) {
     parting(ctx, edgeOf(d, -1, 0.65, 0.1), line);
