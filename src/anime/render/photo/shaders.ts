@@ -168,6 +168,19 @@ void main() {
   bright = vec4(col * b * surf * mix(1.0, figSurf, fig) + lights * 0.6, 1.0);
 }`;
 
+/**
+ * The small picture with its bloom on it, as the full-size pass will lay it (added), taken down to the meter's
+ * size: what the lights do to the frame's median, measured before it is printed.
+ */
+export const LIT = `${HEAD}
+uniform sampler2D small;
+uniform sampler2D bloom;
+out vec4 o;
+void main() {
+  vec4 c = texture(small, uv);
+  o = vec4(c.rgb + texture(bloom, uv).rgb, c.a);
+}`;
+
 /** The two blooms, a tight one and a wide one, laid together and tinted by the key: one tap in the full-size pass. */
 export const BLOOM = `${HEAD}
 uniform sampler2D tight;

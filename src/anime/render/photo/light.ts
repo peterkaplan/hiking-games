@@ -115,8 +115,8 @@ export const lookOf = (
     bloomSurface: 0.5,
     bloomFigures: 0,
     highKey: 0.75,
-    // shafts of sun may lift the frame a little, never haze it
-    glowCap: shot.fx.includes("godrays") ? 0.03 : 0,
+    // shafts of sun, a lamp, a blade may light the frame a little, never haze it
+    glowCap: 0.03,
     gammaRange: GAMMA_RANGE,
     figureGammaMax: 1.45,
     farK: graded ? 0.15 : 0,

@@ -1,5 +1,5 @@
-import { gammaFor, LUT_N, lutFor, medianOf } from "./grade";
-import { BLOOM, BLUR, DOWN, FINAL, SMALL, VERTEX } from "./shaders";
+import { gammaFor, LUT_N, lutFor, medianOf, toneOf } from "./grade";
+import { BLOOM, BLUR, DOWN, FINAL, LIT, SMALL, VERTEX } from "./shaders";
 
 /**
  * The photography stage on the GPU (WebGL2): the frame's layers go up as
@@ -73,7 +73,10 @@ export type PhotoLook = {
    * only from `HIGH_KEY_THRESHOLD`
    */
   highKey: number;
-  /** the most the screened lights (shafts of sun, lamps) may lift the frame's median, bloom included; 0 for no limit */
+  /**
+   * the most the screened lights (shafts of sun, lamps, a blade's glow) may lift the frame's median, bloom
+   * included, as printed (through the grade); 0 for no limit. The exposure is read off the scene without them.
+   */
   glowCap: number;
   /** how far the grade's mid curve may bend to reach `median`: the exponent's range */
   gammaRange: readonly [number, number];
@@ -100,8 +103,6 @@ export type PhotoMeter = { median: number; gamma: number; figGamma: number; glow
 
 /** A high-key frame's bloom threshold: only its whitest whites. */
 const HIGH_KEY_THRESHOLD = 0.9;
-/** How much of the screened lights' level the bloom adds on top (0.6 of them blurred, at the two blooms' 0.35 + 0.25). */
-const GLOW_BLOOM = 1.36;
 
 const TEXEL = { tight: 6, wide: 24 } as const;
 
@@ -122,7 +123,7 @@ type State = {
   gl: GL;
   w: number;
   h: number;
-  progs: Record<"down" | "blur" | "small" | "bloom" | "final", WebGLProgram>;
+  progs: Record<"down" | "blur" | "small" | "bloom" | "lit" | "final", WebGLProgram>;
   uniforms: Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>;
   layer: Record<"under" | "mid" | "near" | "fx" | "glow", Tex>;
   shade: Tex;
@@ -222,7 +223,7 @@ const setup = (w: number, h: number): State => {
   if (!gl) {
     throw new Error("photo: WebGL2 is not available");
   }
-  const progs = { down: compile(gl, DOWN), blur: compile(gl, BLUR), small: compile(gl, SMALL), bloom: compile(gl, BLOOM), final: compile(gl, FINAL) };
+  const progs = { down: compile(gl, DOWN), blur: compile(gl, BLUR), small: compile(gl, SMALL), bloom: compile(gl, BLOOM), lit: compile(gl, LIT), final: compile(gl, FINAL) };
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const buf = gl.createBuffer();
@@ -513,36 +514,40 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
         glowK,
       }
     );
-  // the meter: the frame's median below the title band, from an eighth-size copy of the small picture
-  const meter = () => {
-    down(s, s.small, s.meter);
+  // the meter: the frame's median below the title band, from an eighth-size copy of the small picture (or of the
+  // small picture with its bloom on it)
+  const meter = (lit = false) => {
+    if (lit) {
+      pass(s, s.progs.lit, s.meter, { small: s.small, bloom: s.bloom }, {});
+    } else {
+      down(s, s.small, s.meter);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.meter.fb);
     gl.readPixels(0, 0, s.meter.w, s.meter.h, gl.RGBA, gl.UNSIGNED_BYTE, s.meterPx);
     return medianOf(s.meterPx, s.meter.w, s.meter.h, Math.ceil((420 / 1920) * s.meter.h));
   };
+  // bloom: the brights blurred tight at a quarter and wide at an eighth
+  const bloomOn = look.bloomTight > 0 || look.bloomWide > 0;
+  const bloom = () => {
+    pass(s, s.progs.down, s.tight, { src: s.bright }, { texel: [0.25 / s.bright.w, 0.25 / s.bright.h] });
+    blur(s, s.tight, s.smallTmp, (TEXEL.tight * px) / 4);
+    down(s, s.bright, s.wide);
+    blur(s, s.wide, s.wideTmp, Math.sqrt((TEXEL.wide * px) ** 2 - baseSigma(8) ** 2) / 8);
+    pass(s, s.progs.bloom, s.bloom, { tight: s.tight, wide: s.wide }, { tightK: look.bloomTight, wideK: look.bloomWide, tint: look.keyMul });
+  };
   let thr = look.bloomThreshold;
   let surf = look.bloomSurface;
   let glowGain = 1;
-  if (has.glow && look.glowCap > 0) {
-    // how far the lights lift the frame: metered without them and with them, and turned down to the cap
-    smallPass(thr, surf, 1, false);
-    const without = meter();
-    smallPass(thr, surf, 1, true);
-    const lift = (meter() - without) * GLOW_BLOOM;
-    if (lift > look.glowCap) {
-      glowGain = look.glowCap / lift;
-    }
-  }
-  smallPass(thr, surf, glowGain, true);
-  lap("small");
-  // (the picture metered does not change with what blooms: no need to meter it again below)
+  // the exposure is read off the scene, not its lights: a shaft of sun or a lamp lights the frame, it does not
+  // turn the rest of it down
+  smallPass(thr, surf, 1, false);
   const median = meter();
+  lap("small");
   const highKeyed = look.median !== null && median > look.highKey && (surf > 0 || thr < HIGH_KEY_THRESHOLD);
   if (highKeyed) {
     // a pale set in full light: its surfaces stop blooming, and the lights bloom only from their whitest
     thr = Math.max(thr, HIGH_KEY_THRESHOLD);
     surf = 0;
-    smallPass(thr, surf, glowGain, true);
   }
   const gamma = look.median === null ? 1 : gammaFor(median, look.median, look.black, look.gammaRange);
   const load = (tex: WebGLTexture, gammaOf: number, was: string) => {
@@ -564,14 +569,36 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
     s.lutFigKey = load(s.lutFig, figGamma, s.lutFigKey);
   }
   lap("meter");
-  // bloom: the brights blurred tight at a quarter and wide at an eighth
-  const bloomOn = look.bloomTight > 0 || look.bloomWide > 0;
-  if (bloomOn) {
-    pass(s, s.progs.down, s.tight, { src: s.bright }, { texel: [0.25 / s.bright.w, 0.25 / s.bright.h] });
-    blur(s, s.tight, s.smallTmp, (TEXEL.tight * px) / 4);
-    down(s, s.bright, s.wide);
-    blur(s, s.wide, s.wideTmp, Math.sqrt((TEXEL.wide * px) ** 2 - baseSigma(8) ** 2) / 8);
-    pass(s, s.progs.bloom, s.bloom, { tight: s.tight, wide: s.wide }, { tightK: look.bloomTight, wideK: look.bloomWide, tint: look.keyMul });
+  if (has.glow && look.glowCap > 0) {
+    // what the lights add to the median as printed, bloom included, turned down to the cap
+    const printed = (m: number) => (look.median === null ? m : toneOf(m, gamma, look.black));
+    smallPass(thr, surf, 1, false);
+    if (bloomOn) {
+      bloom();
+    }
+    const without = printed(meter(bloomOn));
+    smallPass(thr, surf, 1, true);
+    if (bloomOn) {
+      bloom();
+    }
+    let lift = printed(meter(bloomOn)) - without;
+    // (twice: through the tone curve's shoulder the lift is not quite in proportion to the light)
+    for (let i = 0; i < 2 && lift > look.glowCap * 1.02; i += 1) {
+      glowGain *= look.glowCap / lift;
+      smallPass(thr, surf, glowGain, true);
+      if (bloomOn) {
+        bloom();
+      }
+      lift = i === 0 ? printed(meter(bloomOn)) - without : 0;
+    }
+  } else {
+    if (has.glow || highKeyed) {
+      // (the picture metered had no lights in it, or bloomed from another threshold)
+      smallPass(thr, surf, 1, true);
+    }
+    if (bloomOn) {
+      bloom();
+    }
   }
   lap("bloom");
   const deep = set.deep;
