@@ -1,5 +1,7 @@
 import type { SetRig } from "./port";
 import { alleyExtras } from "./port-extras";
+import type { MirrorSpec } from "./port-paint";
+import { WHITE_RING } from "./rooms";
 import { ROOM_RIGS } from "./port-sets-rooms";
 
 /**
@@ -268,21 +270,34 @@ const TOWN_STREET: SetRig = {
 };
 
 /**
- * The god's white space: a still mirror of a floor running out to a soft
- * horizon, a pale periwinkle sky with low white clouds in it and in the floor,
- * a far colonnade of white marble and its reflection, everything lit soft.
+ * The god's white space: a polished floor, pale where the lens looks down at
+ * it and all mirror toward the horizon, running out to a thin line of light;
+ * a periwinkle sky of hard-edged white cumulus, lilac underneath, seen again
+ * in the floor; giant white columns far off rising out of the frame; a ring
+ * of gold glowing on the floor under the goddess, soft ripples round it.
  */
+const WHITE_MIRROR: MirrorSpec = {
+  strength: 0.85,
+  f0: 0.25,
+  tint: "#e6e8fa",
+  // the floor's own colour about as bright as the light of the place (the finish rolls paper white toward grey), lilac left in it
+  gain: 1.3,
+  ripple: { x: WHITE_RING.x, z: WHITE_RING.z, r: WHITE_RING.r, reach: 4, glow: "#ffc24a" },
+  line: 0.55,
+};
+
 const WHITE: SetRig = {
   materials: {
     // the floor is the mirror: what stands on it is seen again in it (rig.mirror), the sky below the horizon
     floor: { pattern: "plain", albedo: "#000000", skip: true },
+    ring: { pattern: "glow", albedo: "#ffd77a", glow: 1.7, noShadow: true, noMirror: true, noLayer: true },
     column: { pattern: "marble", albedo: "#fbf9ff", albedo2: "#e8e2f6" },
-    "column.base": { pattern: "marble", albedo: "#f2eefa", albedo2: "#e4def2" },
+    "column.base": { pattern: "marble", albedo: "#f6f3fd", albedo2: "#e4def2" },
     "column.lintel": { pattern: "marble", albedo: "#f6f3fd", albedo2: "#e8e2f6" },
   },
   // the lit side brighter than paper (the finish rolls anything near white off toward grey), a clear lilac in the shade
   light: {
-    // from behind the lens's shoulder, so the colonnade's fluted faces turn from cream to lilac
+    // from behind the lens's shoulder, so the columns' flutes turn from cream to lilac
     sun: [-0.5, 0.55, -0.65],
     sunColor: [2.1, 2.05, 1.95],
     shade: [0.8, 0.78, 0.98],
@@ -291,27 +306,26 @@ const WHITE: SetRig = {
     haze: [0.97, 0.96, 1.0],
     shafts: 0,
   },
-  haze: { color: "#f2f0ff", distance: 200, gain: 1.2 },
+  haze: { color: "#eef0ff", distance: 520, gain: 1.15 },
   sky: {
-    zenith: "#3f66c4",
-    horizon: "#f4f6ff",
+    zenith: "#5574dc",
+    horizon: "#e4eaff",
     ground: "#f4f2fa",
     curve: 0.45,
-    // the light of the place: all along the horizon, brighter than paper, and a soft warmth behind the colonnade
     sunDir: [0, 0.06, 1],
     sunGlow: "#5c5850",
     sunSize: 0,
-    gain: 1.04,
-    bloom: 1.5,
-    bloomWidth: 8,
-    clouds: 0.1,
+    bloom: 1.2,
+    bloomWidth: 30,
+    clouds: 0.3,
     cloudLit: "#ffffff",
-    cloudShade: "#c9c4e8",
-    cloudGain: 1.8,
-    cloudLow: 0.12,
-    mirror: { strength: 0.85, tint: "#e8e8f6" },
+    cloudShade: "#d9d6f0",
+    cloudGain: 1.9,
+    cloudLow: 0.02,
+    cumulus: true,
+    gain: 0.98,
   },
-  mirror: { strength: 0.72, tint: "#e8e8f6" },
+  mirror: WHITE_MIRROR,
   lights: {},
   shadowHalf: 40,
   floorAo: 0.1,

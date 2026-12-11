@@ -1,6 +1,6 @@
 import { TAU } from "../../engine/util";
 import { lens, light3, type SetCtx, setMat, type V3 } from "../town";
-import { box, column, flatDisc, poly, type Room, rod } from "./room-kit";
+import { box, column, flatDisc, lathe, poly, quad, type Room, rod } from "./room-kit";
 import { MORE_ROOMS } from "./rooms-more";
 
 /**
@@ -16,30 +16,112 @@ import { MORE_ROOMS } from "./rooms-more";
 
 // ---------------------------------------------------------------- the god's white space
 
+/** Where the gold ring lies on the floor of the white space: under the goddess, its radius and width. */
+export const WHITE_RING = { x: 0.3, z: 5.5, r: 1.6, w: 0.05 };
+
+/**
+ * A fluted column standing at (x, z): a square plinth, a moulded base, a
+ * shaft of `flutes` grooves narrowing a little as it rises, a capital and its
+ * abacus, `h` metres to the abacus's top. Its pieces in `<mat>` and
+ * `<mat>.base`.
+ */
+const flutedColumn = (x: number, z: number, rad: number, h: number, mat: string, flutes = 20) => {
+  setMat(`${mat}.base`);
+  const plinth = rad * 1.45;
+  box([x - plinth, x + plinth], [0, rad * 0.55], [z - plinth, z + plinth], "light");
+  const y0 = rad * 0.55;
+  lathe(
+    x,
+    z,
+    [
+      [rad * 1.3, y0],
+      [rad * 1.36, y0 + rad * 0.14],
+      [rad * 1.3, y0 + rad * 0.28],
+      [rad * 1.12, y0 + rad * 0.36],
+      [rad * 1.18, y0 + rad * 0.46],
+      [rad, y0 + rad * 0.56],
+    ],
+    "light",
+    24
+  );
+  const s0 = y0 + rad * 0.56;
+  const s1 = h - rad * 1.15;
+  const top = rad * 0.86;
+  // the shaft: each flute a shallow groove between two arrises
+  setMat(mat);
+  const n = flutes;
+  const deep = rad * 0.06;
+  const at = (a: number, r: number, y: number): V3 => [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+  for (let k = 0; k < n; k += 1) {
+    const a0 = (k / n) * TAU;
+    const am = ((k + 0.5) / n) * TAU;
+    const a1 = ((k + 1) / n) * TAU;
+    quad(at(a0, rad, s0), at(am, rad - deep, s0), at(am, top - deep * 0.86, s1), at(a0, top, s1), "light");
+    quad(at(am, rad - deep, s0), at(a1, rad, s0), at(a1, top, s1), at(am, top - deep * 0.86, s1), "light");
+  }
+  // the capital: a necking, the echinus swelling out to the square abacus
+  setMat(`${mat}.base`);
+  lathe(
+    x,
+    z,
+    [
+      [top, s1],
+      [top * 1.06, s1 + rad * 0.1],
+      [top, s1 + rad * 0.2],
+      [top * 1.12, s1 + rad * 0.42],
+      [rad * 1.3, s1 + rad * 0.72],
+      [rad * 1.38, s1 + rad * 0.8],
+    ],
+    "light",
+    24
+  );
+  const ab = rad * 1.42;
+  box([x - ab, x + ab], [s1 + rad * 0.8, h], [z - ab, z + ab], "light");
+};
+
 /**
  * Where the dead are met: a pale floor running out to a horizon that melts
- * into a white sky, a ring of tall white columns far behind, a faint circle of
- * gold under where the goddess stands. Luminous, soft, nothing in it casts a
- * hard shadow but what stands on the floor.
+ * into the sky, polished so that toward the horizon it is all mirror; giant
+ * fluted columns far off under their entablature, too tall for the frame; a
+ * thin ring of gold glowing on the floor under where the goddess stands.
+ * The floor itself is the rig's mirror (SetRig.mirror): what stands on it
+ * is seen again in it, the sky below the horizon.
  */
 const white: Room = () => {
   lens(540);
-  // the floor: a pool of light where the figures stand, paling out to the horizon
   setMat("floor");
   poly(flatDisc(0, 0, 10, 420, 64), "light");
-  light3([0, 2.6, 6], "pool", 1);
-  // the colonnade, a half ring behind, far enough that the air softens it, a lintel from capital to capital
-  const at = (i: number): V3 => {
-    const a = -1.45 + (i / 24) * 2.9;
-    return [Math.sin(a) * 120, 16, 20 + Math.cos(a) * 120];
-  };
-  for (let i = 0; i < 25; i += 1) {
-    const [x, , z] = at(i);
-    column(x, z, 1.25, 16, "column");
+  // the ring of gold, lying on the floor
+  setMat("ring");
+  const { x: rx, z: rz, r: rr, w: rw } = WHITE_RING;
+  const segs = 128;
+  for (let i = 0; i < segs; i += 1) {
+    const a0 = (i / segs) * TAU;
+    const a1 = ((i + 1) / segs) * TAU;
+    const p = (a: number, r: number): V3 => [rx + Math.cos(a) * r, 0.004, rz + Math.sin(a) * r];
+    quad(p(a0, rr - rw / 2), p(a1, rr - rw / 2), p(a1, rr + rw / 2), p(a0, rr + rw / 2), "light");
   }
+  // the colonnade: thirteen columns on an arc 160 m out round the lens, 8 degrees apart, so three or four stand in the frame
+  const R = 160;
+  const H = 60;
+  const rad = 2.2;
+  const step = (8 * Math.PI) / 180;
+  const first = -6 * step;
+  for (let i = 0; i < 13; i += 1) {
+    const a = first + i * step;
+    flutedColumn(Math.sin(a) * R, Math.cos(a) * R, rad, H, "column");
+  }
+  // the entablature on their heads, an architrave and a cornice standing out over it, in 96 straight lengths
+  const ring = (a: number, y: number): V3 => [Math.sin(a) * R, y, Math.cos(a) * R];
+  const a0 = first - step * 0.75;
+  const a1 = first + 12 * step + step * 0.75;
   setMat("column.lintel");
-  for (let i = 0; i < 24; i += 1) {
-    beam(at(i), at(i + 1), 1.9, 1.5);
+  for (let i = 0; i < 96; i += 1) {
+    const b0 = a0 + ((a1 - a0) * i) / 96;
+    const b1 = a0 + ((a1 - a0) * (i + 1)) / 96;
+    beam(ring(b0, H), ring(b1, H), rad * 2.7, 3.4);
+    beam(ring(b0, H + 3.4), ring(b1, H + 3.4), rad * 2.6, 3.0);
+    beam(ring(b0, H + 6.4), ring(b1, H + 6.4), rad * 3.2, 1.3);
   }
 };
 

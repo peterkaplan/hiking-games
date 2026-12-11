@@ -15,7 +15,7 @@ import {
 import { H, W } from "../../engine/layout";
 import { drawFantasySet, isFantasySet } from "../fantasy";
 import { type CapturedItem, type CapturedLens, type CaptureSink, captureSet, drawInkedSet, drawTownSet, isTownSet, type ToneName, type V3 } from "../town";
-import { type MatSpec, MAX_POINTS, PORT_SHARED, portMaterial, type SkySpec, skyMaterial, toVec3 } from "./port-paint";
+import { type MatSpec, MAX_POINTS, type MirrorSpec, PORT_SHARED, portMaterial, type SkySpec, skyMaterial, toVec3 } from "./port-paint";
 import { aimRain, buildRain, type Rain, type RainSpec } from "./port-rain";
 import { isRoom, buildRoom } from "./rooms";
 import { LAYER, type Lighting, renderSet, renderShadow, type Timing } from "./toon";
@@ -57,6 +57,10 @@ export type MatEntry = MatSpec & {
   unit?: boolean;
   /** shaded round, not facet by facet: the normals where faces meet averaged (a tree's crown) */
   smooth?: boolean;
+  /** not seen again in a mirror floor (it lies on the floor: its reflection would be itself) */
+  noMirror?: boolean;
+  /** its pieces lie side by side, not one drawn over another: never lifted off the face they share */
+  noLayer?: boolean;
 };
 
 /** A scope's materials: one for all its tones, or one per tone. */
@@ -91,8 +95,8 @@ export type SetRig = {
   floorAo?: number;
   /** extra geometry only the 3D set has (a roof the 2D lens never saw) */
   extra?: () => void;
-  /** the floor (y = 0) is a still mirror: everything above it is seen again below it, faded into its tint */
-  mirror?: { strength: number; tint: string };
+  /** the floor (y = 0) is a still mirror: everything above it is seen again below it, and the sky */
+  mirror?: MirrorSpec;
   /** it is raining: streaks in the air, rings on the ground */
   rain?: RainSpec;
 };
@@ -372,7 +376,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       if (spec.skip) {
         continue;
       }
-      faces.push({ pts: it.pts as V3[], key: spec.key, spec, seed: jitter(it.order), order: it.order, layered: true });
+      faces.push({ pts: it.pts as V3[], key: spec.key, spec, seed: jitter(it.order), order: it.order, layered: !spec.noLayer });
     } else if (it.k === "box") {
       const f = boxFaces(it.x, it.y, it.z);
       const on = it.y[0] <= 0.001;
@@ -524,7 +528,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
     mesh.updateMatrixWorld();
     scene.add(mesh);
     meshes += 1;
-    if (rig.mirror) {
+    if (rig.mirror && !g.spec.noMirror) {
       // its reflection in the floor: the same piece turned over the floor's plane, seen through the floor's tint
       const flipped = geo.clone();
       flipped.applyMatrix4(new Matrix4().makeScale(1, -1, 1));
@@ -539,7 +543,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
     }
   }
   const sd = rig.sky.sunDir;
-  const sky = new Mesh(new SphereGeometry(900, 48, 24), skyMaterial({ ...rig.sky, sunDir: [-sd[0], sd[1], sd[2]] }));
+  const sky = new Mesh(new SphereGeometry(900, 48, 24), skyMaterial({ ...rig.sky, mirror: rig.sky.mirror ?? rig.mirror, sunDir: [-sd[0], sd[1], sd[2]] }));
   sky.layers.set(LAYER.glass);
   sky.frustumCulled = false;
   sky.renderOrder = 10;

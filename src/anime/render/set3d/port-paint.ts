@@ -173,6 +173,51 @@ float fbm(vec2 p) {
 }
 `;
 
+/** A still mirror of a floor: how much it gives back looking straight down (f0) and at grazing (strength), its own lit colour, the ring of rings round a spot. */
+export type MirrorSpec = {
+  /** reflectance at grazing */
+  strength: number;
+  /** reflectance looking straight down (default: strength) */
+  f0?: number;
+  /** the floor's own colour, lit */
+  tint: string;
+  /** how much brighter than paper white the floor's own colour is (the finish rolls white off toward grey) */
+  gain?: number;
+  /** soft ripples round a ring on the floor (town.ts axes): its centre, radius, how far out they reach, and the ring's glow on the floor */
+  ripple?: { x: number; z: number; r: number; reach: number; glow?: string };
+  /** a thin line of light along the horizon, where the floor meets the sky */
+  line?: number;
+};
+
+/** The soft ripples of a mirror floor round a ring: the shading band, and the tilt of the surface. */
+const RIPPLE = `
+uniform vec4 uRipple;
+uniform vec3 uRingGlow;
+float uPool = 0.0;
+float rippleAt(vec2 p, out vec2 tilt, out float glowK) {
+  tilt = vec2(0.0);
+  glowK = 0.0;
+  if (uRipple.w <= 0.0) {
+    return 0.0;
+  }
+  vec2 dp = p - uRipple.xy;
+  float r = length(dp);
+  float off = r - uRipple.z;
+  float fall = 1.0 - smoothstep(0.0, uRipple.w, abs(off));
+  fall *= fall;
+  // rings going out from the gold ring, each a little wider apart, fading by four metres
+  float ph = off * 7.5 - off * abs(off) * 0.4;
+  tilt = dp / max(r, 1e-3) * cos(ph) * 0.05 * fall;
+  glowK = exp(-abs(off) / 0.18) * 0.7 + exp(-abs(off) / 0.9) * 0.25;
+  // the light of the place pooling on the floor where they stand: a negative band says "brighter" to the caller
+  uPool = exp(-dot(dp, dp) / 45.0);
+  return sin(ph) * fall;
+}
+float fresnelOf(float cosv, float f0, float f90) {
+  return f0 + (f90 - f0) * pow(1.0 - clamp(cosv, 0.0, 1.0), 5.0);
+}
+`;
+
 const VERT = `
 precision highp float;
 in vec3 position;
@@ -243,10 +288,12 @@ uniform vec3 uSkyHorizon;
 uniform float uKeyOn;
 uniform float uFloorAo;
 uniform float uReflect;
+uniform float uReflectF0;
 uniform vec3 uReflectTint;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
+${RIPPLE}
 /**
  * The sun's shadow: a 3x3 filter over the sun's depth, each tap weighed by
  * where the point falls between texels (so the edge is a soft ramp, never a
@@ -663,9 +710,15 @@ void main() {
   col = mix(col, uHazeCol, haze);
   // nothing in a set is black: black is the figures' line
   if (uReflect > 0.0) {
-    // seen in the floor: the floor's own tint over it, more the further below the floor it lies
-    float under = max(0.0, -vW.y);
-    col = mix(uReflectTint, col, uReflect * exp(-under * 0.06));
+    // seen in the floor: where the line of sight meets the floor, the floor gives back more the more it grazes it,
+    // its own pale colour the rest, broken into soft rings round the gold ring
+    vec3 dv = normalize(vW - cameraPos);
+    vec3 fp = cameraPos + dv * (cameraPos.y / max(-dv.y, 1e-4));
+    vec2 tilt;
+    float gk;
+    float band = rippleAt(fp.xz, tilt, gk);
+    float fr = fresnelOf(-dv.y, uReflectF0, uReflect);
+    col = mix(uReflectTint * (1.0 + 0.05 * band + 0.14 * uPool), col * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
   }
   col = max(col, vec3(0.03, 0.03, 0.045));
   oCol = vec4(col, 1.0);
@@ -676,7 +729,20 @@ void main() {
 let nextId = 1;
 
 /** A ported surface's material. Each gets its own number, so the line finds where one piece meets another. */
-export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: { strength: number; tint: string }): RawShaderMaterial => {
+/** A mirror floor's uniforms, shared by what it reflects and by the sky below the horizon. */
+const mirrorUniforms = (m?: MirrorSpec) => {
+  const rp = m?.ripple;
+  return {
+    uReflect: { value: m?.strength ?? 0 },
+    uReflectF0: { value: m?.f0 ?? m?.strength ?? 0 },
+    uReflectTint: { value: hex(m?.tint ?? "#000000").multiplyScalar(m?.gain ?? 1) },
+    // three.js's x is town.ts's mirrored
+    uRipple: { value: new Vector4(-(rp?.x ?? 0), rp?.z ?? 0, rp?.r ?? 0, rp?.reach ?? 0) },
+    uRingGlow: { value: rp?.glow ? hex(rp.glow) : new Vector3() },
+  };
+};
+
+export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorSpec): RawShaderMaterial => {
   const id = nextId;
   nextId = (nextId % 60) + 1;
   return new RawShaderMaterial({
@@ -699,8 +765,7 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: { stren
       uHasPicture: { value: picture ? 1 : 0 },
       tPicture: { value: picture ?? null },
       cameraPos: { value: new Vector3() },
-      uReflect: { value: reflect?.strength ?? 0 },
-      uReflectTint: { value: hex(reflect?.tint ?? "#000000") },
+      ...mirrorUniforms(reflect),
     },
   });
 };
@@ -745,23 +810,118 @@ uniform vec3 uHillLit;
 uniform vec3 uHillShade;
 uniform vec3 uHillFar;
 uniform float uHillHeight;
-uniform float uMirror;
-uniform vec3 uMirrorTint;
 uniform float uBloom;
 uniform float uBloomWidth;
 uniform float uSkyCurve;
 uniform float uCloudGain;
 uniform float uCloudLow;
 uniform float uGroundSoft;
+uniform float uCumulus;
+uniform vec3 cameraPos;
+uniform float uReflect;
+uniform float uReflectF0;
+uniform vec3 uReflectTint;
+uniform float uHorizonLine;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
+${RIPPLE}
+/**
+ * Cumulus as an anime background painter lays them round the horizon: banks
+ * of heaps, each heap a few round puffs on a flat bottom, painted in two flat
+ * tones with a hard edge: the lit body, and the shade colour on the side of
+ * each puff away from the light and along the flat underside.
+ * Returns (how far inside the cloud, in puffs; 1 where it is in shade).
+ */
+/** How far inside a bank's heaps a point (u, v) is, in heap units: each heap a broad dome, two shoulders and a tower on one flat bottom. */
+float bankAt(vec2 p, int j, out float tallOut) {
+  float best = -9.0;
+  tallOut = 1.0;
+  float cu = floor(p.x);
+  for (int k = -1; k <= 1; k++) {
+    float cell = cu + float(k);
+    float h1 = hash12(vec2(cell, float(j) * 7.1 + 1.3));
+    if (h1 < (j == 0 ? 0.35 : 0.6)) {
+      continue;
+    }
+    float h2 = hash12(vec2(cell, float(j) * 3.7 + 5.1));
+    float h3 = hash12(vec2(cell, float(j) * 9.3 + 2.2));
+    float wide = 0.55 + 0.45 * h2;
+    float tall = 0.6 + 0.6 * h3;
+    float cx = cell + 0.5 + (h1 - 0.65) * 0.5;
+    for (int m = 0; m < 5; m++) {
+      vec2 c;
+      float r;
+      if (m == 0) {
+        c = vec2(cx, 0.12 * tall);
+        r = 0.3 * wide + 0.05;
+      } else if (m == 1) {
+        c = vec2(cx - 0.3 * wide, 0.06 * tall);
+        r = 0.19 * wide + 0.03;
+      } else if (m == 2) {
+        c = vec2(cx + 0.31 * wide, 0.05 * tall);
+        r = 0.2 * wide + 0.03;
+      } else if (m == 3) {
+        c = vec2(cx - 0.06 + 0.12 * h2, 0.34 * tall + 0.08);
+        r = 0.19 * wide + 0.03;
+      } else {
+        c = vec2(cx + 0.13 - 0.1 * h3, 0.5 * tall + 0.1);
+        r = 0.12 * wide + 0.03;
+      }
+      float dd = min(r - length(p - c), p.y * 0.8);
+      if (dd > best) {
+        best = dd;
+        tallOut = tall;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Cumulus as an anime background painter lays them round the horizon: a low
+ * bank of big heaps far apart, a few smaller ones higher, each in two flat
+ * tones with a hard edge: the body lit from high on the left, and the shade
+ * colour wherever the light would have to pass through cloud to get there,
+ * and along the flat underside. Returns (how far inside, 1 in shade).
+ */
+vec2 heapsAt(float az, float el) {
+  float best = -9.0;
+  float shade = 0.0;
+  vec2 toLight = normalize(vec2(-0.55, 1.0)) * 0.3;
+  for (int j = 0; j < 2; j++) {
+    float s = j == 0 ? 0.2 : 0.13;
+    float base = j == 0 ? 0.012 : 0.2;
+    // (three.js's azimuth runs to the left of the lens: turned round, so the light comes from the frame's left)
+    vec2 p = vec2(-az / s + float(j) * 17.0, (el - base) / s);
+    if (p.y < -0.2 || p.y > 1.6) {
+      continue;
+    }
+    float tall;
+    float dd = bankAt(p, j, tall);
+    if (dd > best) {
+      best = dd;
+      float t2;
+      shade = (bankAt(p + toLight, j, t2) > 0.0 || p.y < 0.05 * tall + 0.02) ? 1.0 : 0.0;
+    }
+  }
+  return vec2(best, shade);
+}
 void main() {
   vec3 d = normalize(vDir);
-  // over a mirror floor, below the horizon is the sky above it, seen in the floor
-  bool mirrored = uMirror > 0.0 && d.y < 0.0;
+  float el0 = d.y;
+  // over a mirror floor, below the horizon is the sky above it, seen in the floor, a little rippled round the ring
+  bool mirrored = uReflect > 0.0 && d.y < 0.0;
+  float fr = 1.0;
+  float band = 0.0;
+  float gk = 0.0;
   if (mirrored) {
-    d.y = -d.y;
+    vec3 fp = cameraPos + d * (cameraPos.y / max(-d.y, 1e-4));
+    vec2 tilt;
+    band = rippleAt(fp.xz, tilt, gk);
+    fr = fresnelOf(-d.y, uReflectF0, uReflect);
+    d = reflect(d, normalize(vec3(tilt.x, 1.0, tilt.y)));
+    d.y = max(abs(d.y), 1e-4);
   }
   float el = d.y;
   // the dome: deep overhead, pale toward the horizon, the land's glow below it
@@ -775,7 +935,15 @@ void main() {
   c += uSunGlow * (pow(s, 8.0) * 0.35 + pow(s, 90.0) * 0.6);
   c = mix(c, uSunGlow * 1.3 + vec3(0.1), smoothstep(1.0 - uSunSize * 1.15, 1.0 - uSunSize, s));
   // painted clouds: soft heaps on a plane over the land, lit on top, lilac beneath
-  if (uClouds > 0.0 && el > 0.015) {
+  if (uClouds > 0.0 && el > 0.0 && uCumulus > 0.5) {
+    vec2 hp = heapsAt(atan(d.x, d.z), el);
+    float aa = fwidth(hp.x) * 0.8 + 1e-4;
+    float shape = smoothstep(-aa, aa, hp.x);
+    vec3 cc = mix(uCloudLit * uCloudGain, uCloudShade, hp.y);
+    // the lowest heaps melt into the glow of the horizon
+    shape *= smoothstep(0.0, 0.02 + uCloudLow, el);
+    c = mix(c, cc, shape);
+  } else if (uClouds > 0.0 && el > 0.015) {
     vec2 q = d.xz / el * uCloudHeight;
     float f = fbm(q * 0.0028 + vec2(3.0, 1.0));
     float shape = smoothstep(0.6 - uClouds * 0.25, 0.74 - uClouds * 0.25, f + 0.06 * fbm(q * 0.012));
@@ -821,11 +989,14 @@ void main() {
   }
   // a glow along the horizon, brighter than paper, as if the light of the place came from there
   c *= 1.0 + uBloom * exp(-abs(el) * uBloomWidth);
+  c *= uGain;
   if (mirrored) {
-    // the floor's tint over what it mirrors, a little more at the horizon, where it meets the sky in a line
-    c = mix(uMirrorTint, c, uMirror * (0.82 + 0.18 * smoothstep(0.0, 0.06, el)));
+    // the floor's own colour where it gives back little (looking down at it), the sky where it grazes
+    c = mix(uReflectTint * (1.0 + 0.05 * band + 0.14 * uPool), c * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
   }
-  oCol = vec4(c * uGain, 1.0);
+  // a thin line of light where the floor meets the sky
+  c += vec3(uHorizonLine) * exp(-abs(el0) / 0.0016);
+  oCol = vec4(c, 1.0);
   // far away, facing the lens, a piece of its own
   oInfo = vec4(0.5, 0.5, 63.0 / 64.0, -vV.z);
 }
@@ -850,8 +1021,8 @@ export type SkySpec = {
   stars?: number;
   /** hills round the horizon: the near range's lit and shaded green, the far range's colour, and how high they stand (radians) */
   hills?: { lit: string; shade: string; far: string; height: number };
-  /** a mirror floor: how much of the sky it gives back, and its own tint */
-  mirror?: { strength: number; tint: string };
+  /** a mirror floor: the sky below the horizon seen in it */
+  mirror?: MirrorSpec;
   /** a glow along the horizon: how much brighter than the gradient it is there */
   bloom?: number;
   /** how quickly the glow fades going up from the horizon (per sine of elevation) */
@@ -864,6 +1035,8 @@ export type SkySpec = {
   cloudLow?: number;
   /** how far below the horizon (in sine of elevation) the ground's colour takes over: wide for a void with no horizon */
   groundSoft?: number;
+  /** clouds as hard-edged cumulus in two flat tones, the lit body over the shade colour underneath */
+  cumulus?: boolean;
 };
 
 export const skyMaterial = (s: SkySpec) =>
@@ -891,14 +1064,16 @@ export const skyMaterial = (s: SkySpec) =>
       uHillShade: { value: hex(s.hills?.shade ?? "#000000") },
       uHillFar: { value: hex(s.hills?.far ?? "#000000") },
       uHillHeight: { value: s.hills?.height ?? 0 },
-      uMirror: { value: s.mirror?.strength ?? 0 },
-      uMirrorTint: { value: hex(s.mirror?.tint ?? "#000000") },
+      ...mirrorUniforms(s.mirror),
+      uHorizonLine: { value: s.mirror?.line ?? 0 },
+      cameraPos: { value: new Vector3() },
       uBloom: { value: s.bloom ?? 0 },
       uBloomWidth: { value: s.bloomWidth ?? 12 },
       uSkyCurve: { value: s.curve ?? 0.55 },
       uCloudGain: { value: s.cloudGain ?? 1 },
       uCloudLow: { value: s.cloudLow ?? 0 },
       uGroundSoft: { value: s.groundSoft ?? 0.08 },
+      uCumulus: { value: s.cumulus ? 1 : 0 },
     },
   });
 
