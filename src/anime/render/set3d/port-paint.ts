@@ -793,29 +793,15 @@ void main() {
       c = mix(uHillFar * 0.92, uHillFar, k);
     }
     if (el < near) {
-      vec2 q = vec2(az * 120.0, el * 260.0);
-      vec3 cl = vec3(0.0);
-      vec2 ii = floor(q);
-      vec2 ff = fract(q);
-      // clumps: the nearest of a few jittered centres, lit from above
-      float best = 8.0;
-      vec2 rel = vec2(0.0);
-      for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-          vec2 g = vec2(float(x), float(y));
-          vec2 o = vec2(hash12(ii + g), hash12(ii + g + 9.1)) * 0.8 + 0.1;
-          vec2 r = g + o - ff;
-          float dd = dot(r, r);
-          if (dd < best) {
-            best = dd;
-            rel = r;
-          }
-        }
-      }
-      float top = clamp(-rel.y * 1.8 + 0.45, 0.0, 1.0);
-      cl = mix(uHillShade, uHillLit, smoothstep(0.3, 0.7, top));
-      // the foot of the range in the valley's haze
-      cl = mix(cl, uHillFar, 0.25 + 0.5 * smoothstep(near - uHillHeight * 0.2, near - uHillHeight * 1.2, el));
+      // the wood in soft masses: the upper side of each mass lit, its underside in the green shade,
+      // the whole range paler toward its foot where the valley's air lies
+      vec2 hq = vec2(az * 38.0, el * 95.0);
+      float m = fbm(hq);
+      float top = m - fbm(hq + vec2(0.0, 0.45));
+      float litK = smoothstep(0.0, 0.07, top) * smoothstep(0.35, 0.5, m);
+      vec3 cl = mix(uHillShade, uHillLit, litK);
+      cl *= 0.94 + 0.1 * vnoise(hq * 4.0);
+      cl = mix(cl, uHillFar, 0.2 + 0.55 * smoothstep(near - uHillHeight * 0.2, near - uHillHeight * 1.1, el));
       c = cl;
     }
   }

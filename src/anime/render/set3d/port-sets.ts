@@ -259,7 +259,7 @@ const TOWN_STREET: SetRig = {
   },
   haze: { color: "#d3eaf8", distance: 380 },
   // the hills beyond the palisade: low wooded swells, a bluer range behind, far off
-  sky: { ...DAY_SKY, hills: { lit: "#9cc27a", shade: "#5f8a62", far: "#a9c8d6", height: 0.05 } },
+  sky: { ...DAY_SKY, hills: { lit: "#a4c47c", shade: "#5e8664", far: "#a9c8d6", height: 0.04 } },
   lights: {},
   shadowHalf: 34,
   floorAo: 0.25,
