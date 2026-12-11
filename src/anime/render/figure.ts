@@ -505,8 +505,11 @@ const drawHand = (ctx: Ctx2D, arm: Arm, side: number, kind: HandKind, size: numb
 
 /** What closes its own fingers round its grip (props.ts, cel.ts fistOnGrip): the hand that holds one is only its back. */
 const OWN_FIST = new Set(["sword", "sword-broken", "sword-legendary", "goblet"]);
-/** The other hand within this of that fist (head radii) is on the grip too: a two-handed hold. */
-const HILT_REACH = 1.1;
+/**
+ * The other hand within this of that fist (head radii) is on the grip too: a two-handed hold. Further off it is a
+ * hand of its own (counting, open): stretched to the fist, its back would read as a bare forearm.
+ */
+const HILT_REACH = 0.62;
 
 const step01 = (v: number) => {
   const t = Math.min(1, Math.max(0, v));

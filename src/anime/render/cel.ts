@@ -1,4 +1,4 @@
-import { brush, LINE, type P, pxPerUnit, SCREEN_LINE, screenPx, setScreenPen, smooth, trace } from "./pen";
+import { brush, LINE, type P, pxPerUnit, SCREEN_LINE, screenPx, setScreenPen, smooth, spline, trace } from "./pen";
 
 /**
  * Cel drawing: every piece of a figure is one closed shape that is filled
@@ -298,19 +298,100 @@ export const oneShape = (ctx: Ctx2D, pieces: ((c: Ctx2D) => void)[], o: OneShape
   ctx.restore();
 };
 
-/** The fingers round a grip, index to little: how far each comes round from the knuckles, and how deep it is. */
+/**
+ * The fingers round a grip, index to little, in the grip's units: where each finger's end bulges out on the far
+ * side of the grip, the middle of its band, and the band's half height. Each is a little shorter than the one above
+ * and its end a little lower than its knuckle, so the ends run down a diagonal and the fist narrows to the little
+ * finger (about four fifths of the index): a rounded trapezoid, not a stack of bricks.
+ */
 const GRIP_FINGERS = [
-  [0.33, 0.14],
-  [0.31, 0.14],
-  [0.28, 0.135],
-  [0.24, 0.125],
+  { end: 0.17, y: -0.045, h: 0.064 },
+  { end: 0.147, y: 0.075, h: 0.062 },
+  { end: 0.124, y: 0.19, h: 0.058 },
+  { end: 0.1, y: 0.298, h: 0.052 },
 ] as const;
+/** The knuckle side of the fist (the back of the hand's), and how far its ends fall from their knuckles. */
+const GRIP_KNUCKLE = -0.165;
+const GRIP_SLOPE = 0.035;
+
+/** A fist's outline, wrist side up the left: one rounded shape, the fingers' ends as bulges down the right. */
+const fistOutline = (): P[] => {
+  const pts: P[] = [];
+  const first = GRIP_FINGERS[0];
+  const last = GRIP_FINGERS[3];
+  // over the top of the index finger from the knuckles, to its end
+  pts.push([GRIP_KNUCKLE + 0.04, first.y - first.h - 0.006], [0.03, first.y - first.h + GRIP_SLOPE * 0.4]);
+  for (const f of GRIP_FINGERS) {
+    // the end of each finger: a rounded bulge, a little squarer than a half circle, dropping toward the tip
+    const cx = f.end - f.h;
+    const cy = f.y + GRIP_SLOPE;
+    for (const deg of [-90, -55, -20, 15, 50, 85]) {
+      const a = (deg * Math.PI) / 180;
+      pts.push([cx + Math.cos(a) ** 0.8 * f.h * 1.02, cy + Math.sin(a) * f.h]);
+    }
+  }
+  // under the little finger, back to the heel of the hand, and up the knuckle side
+  pts.push(
+    [last.end - last.h - 0.06, last.y + last.h + GRIP_SLOPE * 0.7],
+    [GRIP_KNUCKLE + 0.03, last.y + last.h + 0.005],
+    [GRIP_KNUCKLE - 0.035, last.y - 0.02],
+    [GRIP_KNUCKLE - 0.045, 0.12],
+    [GRIP_KNUCKLE - 0.03, first.y + 0.005],
+    [GRIP_KNUCKLE - 0.005, first.y - first.h + 0.012]
+  );
+  return spline(pts, true, 4);
+};
+
+/** The thumb wrapped over the index finger, from the knuckle side to its tip on the index's band. */
+const fistThumb = (): { shape: P[]; under: P[] } => {
+  // its centre line arches over the top of the fist and comes down onto the index finger
+  const centre = smooth(
+    [
+      [GRIP_KNUCKLE + 0.02, -0.06],
+      [-0.07, -0.085],
+      [0.02, -0.078],
+      [0.095, -0.045],
+    ],
+    4
+  );
+  const n = centre.length;
+  const half = (t: number) => (t < 0.4 ? 0.042 + 0.05 * t : 0.062 - 0.022 * ((t - 0.4) / 0.6));
+  const upper: P[] = [];
+  const lower: P[] = [];
+  for (const [i, c] of centre.entries()) {
+    const a = centre[Math.max(0, i - 1)] ?? c;
+    const b = centre[Math.min(n - 1, i + 1)] ?? c;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    // +n is the lower side, toward the index finger's band
+    const nx = -(b[1] - a[1]) / l;
+    const ny = (b[0] - a[0]) / l;
+    const w = half(i / (n - 1));
+    upper.push([c[0] - nx * w, c[1] - ny * w]);
+    lower.push([c[0] + nx * w, c[1] + ny * w]);
+  }
+  const tip = centre.at(-1) ?? [0, 0];
+  const prev = centre.at(-2) ?? tip;
+  const l = Math.hypot(tip[0] - prev[0], tip[1] - prev[1]) || 1;
+  const dx = (tip[0] - prev[0]) / l;
+  const dy = (tip[1] - prev[1]) / l;
+  const w = half(1);
+  // round the tip from its upper side to its lower, a little flatter across the end than a half circle
+  const cap: P[] = [-60, -25, 10, 45, 75].map((deg) => {
+    const a = (deg * Math.PI) / 180;
+    return [tip[0] + dx * Math.cos(a) ** 0.8 * w - dy * Math.sin(a) * w, tip[1] + dy * Math.cos(a) ** 0.8 * w + dx * Math.sin(a) * w];
+  });
+  const shape = [...upper, ...cap, ...[...lower].reverse()];
+  // its edge where it lies over the index finger: round its end and back along its underside, half its length
+  const under: P[] = [...cap.slice(1), ...[...lower].reverse().slice(0, Math.ceil(n * 0.55))];
+  return { shape, under };
+};
 
 /**
- * A fist round a sword's grip (sword.ts units, the grip running down the middle): four fingers across it and the
- * thumb over the top one, laid down as one shape, the fingers parted by open strokes from their ends. The back of
- * the hand is on the side the wrist is (`wrist`, in the same units; the left without one). On a page the line
- * keeps the page's weight.
+ * A fist round a sword's grip (sword.ts units, the grip running down the middle): one rounded shape whose fingers'
+ * ends bulge down the far side of the grip, each shorter than the one above, with the thumb wrapped over the index
+ * finger. Inside it only short open strokes part the fingers, from the bulges in two fifths of the way, and the
+ * thumb's edge where it lies over the index. The back of the hand is on the side the wrist is (`wrist`, in the same
+ * units; the left without one). On a page the line keeps the page's weight.
  */
 export const fistOnGrip = (ctx: Ctx2D, skin: string, shade: string, line: string, wrist?: readonly [number, number]) => {
   ctx.save();
@@ -318,31 +399,35 @@ export const fistOnGrip = (ctx: Ctx2D, skin: string, shade: string, line: string
     ctx.scale(-1, 1);
   }
   const width = screenPx(ctx) === null ? 0.013 : lineWidthOf(ctx, 1.15, 0.6);
-  // the knuckles line up on the hand's side (-x); the fingers' ends come round the grip, each shorter than the one above
-  const knuckle = -0.17;
-  const fingers = GRIP_FINGERS.map(([w, h], i) => (c: Ctx2D) => c.roundRect(knuckle, -0.1 + i * 0.13, w, h, 0.03));
-  const thumb = (c: Ctx2D) => c.roundRect(-0.21, -0.19, 0.27, 0.11, 0.05);
-  // the back of the hand, from the knuckles back toward the wrist: the fist is a hand's, not a stack on the grip
-  const back = (c: Ctx2D) => {
-    // turning the way roundRect does, so the pieces add up where they overlap
-    c.moveTo(knuckle + 0.06, -0.14);
-    c.lineTo(knuckle + 0.06, 0.38);
-    c.lineTo(knuckle - 0.11, 0.4);
-    c.quadraticCurveTo(knuckle - 0.17, 0.18, knuckle - 0.12, -0.04);
+  const outline = fistOutline();
+  const thumb = fistThumb();
+  const piece = (pts: P[]) => (c: Ctx2D) => {
+    trace(c, signedArea(pts) < 0 ? [...pts].reverse() : pts);
     c.closePath();
   };
-  oneShape(ctx, [back, ...fingers, thumb], { fill: skin, shade, line, width, shift: 0.05, erode: width * 1.5 });
-  // where each finger meets the one above it (the top one, the thumb), from the lower one's end three fifths across
-  for (let i = 0; i < 4; i += 1) {
-    const y = i === 0 ? -0.085 : -0.095 + i * 0.13;
-    const from = i === 0 ? 0.05 : knuckle + (GRIP_FINGERS[i]?.[0] ?? 0.3) - 0.012;
-    const reach = i === 0 ? 0.2 : (GRIP_FINGERS[i]?.[0] ?? 0.3) * 0.6;
-    brush(ctx, [
-      [from, y],
-      [from - reach / 2, y + 0.002],
-      [from - reach, y + 0.006],
-    ], { w: [0, 0.024, 0.014, 0], color: line });
+  oneShape(ctx, [piece(outline), piece(thumb.shape)], { fill: skin, shade, line, width, shift: 0.05, erode: width * 1.5 });
+  // where each finger lies on the one below: from the notch between their ends, two fifths of the way in
+  for (let i = 0; i < 3; i += 1) {
+    const a = GRIP_FINGERS[i];
+    const b = GRIP_FINGERS[i + 1];
+    if (!(a && b)) {
+      continue;
+    }
+    const y = (a.y + a.h + b.y - b.h) / 2 + GRIP_SLOPE;
+    const x0 = (a.end + b.end) / 2 - 0.012;
+    const reach = (a.end - GRIP_KNUCKLE) * 0.4;
+    brush(
+      ctx,
+      [
+        [x0, y],
+        [x0 - reach * 0.5, y - GRIP_SLOPE * 0.3],
+        [x0 - reach, y - GRIP_SLOPE * 0.5],
+      ],
+      { w: [0, 0.02, 0.012, 0], color: line }
+    );
   }
+  // the thumb's edge over the index finger
+  brush(ctx, thumb.under, { w: [0.004, 0.02, 0.018, 0.012, 0], color: line });
   ctx.restore();
 };
 
