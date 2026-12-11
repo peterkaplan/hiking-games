@@ -337,6 +337,41 @@ vec2 faceCoords(vec3 n) {
   }
   return a.x > a.z ? vW.zy : vW.xy;
 }
+/**
+ * The brush: dry-brush dabs laid on the surface in its own metres, two layers of short strokes 3 to 8 cm long at
+ * two angles, each a flat step of value with a hard edge (about ±6% in all); where a stroke would be under three
+ * pixels on screen they let go, so a far wall is flat paint rather than grain. Returns the change of value.
+ */
+float dabs(vec2 q) {
+  float px = max(length(fwidth(q)), 1e-5);
+  float keep = 1.0 - smoothstep(0.01, 0.018, px);
+  if (keep <= 0.0) {
+    return 0.0;
+  }
+  float v = 0.0;
+  for (int k = 0; k < 2; k++) {
+    float fk = float(k);
+    // strokes dragged along the face, about three times as long as they are wide: 8 by 2.7 cm, and a second
+    // layer across them at a slant, 6 by 2 cm
+    vec2 size = k == 0 ? vec2(0.08, 0.027) : vec2(0.06, 0.02);
+    vec2 r = k == 0 ? q : vec2(q.x * 0.91 - q.y * 0.42, q.x * 0.42 + q.y * 0.91) + 3.7;
+    vec2 g = r / size;
+    float row = floor(g.y);
+    // each row of strokes starts at its own place, as a brush is dragged across again
+    g.x += hash12(vec2(row, fk + 2.0)) * 3.0;
+    vec2 c = vec2(floor(g.x), row);
+    vec2 f = g - c - 0.5;
+    float h = hash12(c + fk * 17.0 + uId * 0.131);
+    float h2 = hash12(c.yx * 1.31 + 5.3 + fk);
+    vec2 o = (f - vec2(h - 0.5, h2 - 0.5) * vec2(0.3, 0.2)) * vec2(1.0, 1.25);
+    float d = length(o);
+    float aa = fwidth(d) * 0.7 + 1e-3;
+    float inside = 1.0 - smoothstep(0.45 - aa, 0.45 + aa, d);
+    // only some strokes stand out from the ground they lie on
+    v += inside * step(0.45, h2) * (h - 0.5) * (k == 0 ? 0.07 : 0.05);
+  }
+  return v * keep;
+}
 /** Running bond: (the block's own number, how far to the nearest joint in metres, the course). */
 vec3 blocks(vec2 p, vec2 size) {
   float row = floor(p.y / size.y);
@@ -422,19 +457,14 @@ void main() {
   if (uPattern == ${PATTERN.plaster}) {
     // render: each building its own wash, soft clouds of tone, rain streaks running down
     alb = mix(alb, uAlbedo2, vSeed * 0.6);
-    alb *= 0.93 + 0.1 * fbm(p * 0.45 + vSeed * 9.0);
-    // weather: soft streaks running down from every ledge, darker toward the foot of the wall
+    // weather: streaks run down from every ledge, laid as a painter lays them, with an edge (not a soft cloud)
     float streak = vnoise(vec2(p.x * 3.1 + vSeed * 17.0, p.y * 0.12)) * vnoise(vec2(p.x * 9.0, p.y * 0.3 + 3.0));
-    alb *= 1.0 - uWeather * smoothstep(0.25, 0.6, streak);
-    // broad damp patches, soft-edged washes of the second colour, never a line
-    float damp = smoothstep(0.5, 0.75, fbm(p * 0.35 + vec2(4.0, vSeed * 3.0)));
-    alb = mix(alb, uAlbedo2, damp * 0.35);
+    alb *= 1.0 - uWeather * smoothstep(0.4, 0.46, streak);
   } else if (uPattern == ${PATTERN.ashlar}) {
     // dressed stone in courses, each stone its own length and tone, a little warmer or cooler
     vec3 b = courses(p, vec2(0.62, 0.31));
     alb *= 0.84 + 0.28 * b.x;
     alb *= mix(vec3(1.03, 1.0, 0.95), vec3(0.96, 0.99, 1.05), hash12(vec2(b.x * 31.0, 2.0)));
-    alb *= 0.94 + 0.12 * vnoise(p * 7.0 + b.x * 20.0);
     // the rain has darkened each stone toward its foot
     alb *= 0.93 + 0.07 * smoothstep(0.0, 0.7, b.z);
     // fine mortar joints, the stones' arrises worn round
@@ -467,7 +497,6 @@ void main() {
   } else if (uPattern == ${PATTERN.flags}) {
     vec3 b = blocks(p, vec2(0.9, 0.6));
     alb *= 0.88 + 0.2 * b.x;
-    alb *= 0.95 + 0.1 * vnoise(p * 6.0);
     joint = 1.0 - smoothstep(0.004, 0.014, b.y);
     alb = mix(alb, uAlbedo2, joint * 0.8);
     // shallow water in a few hollows; the joints only damp (a joint full of glints reads as a painted line)
@@ -483,11 +512,11 @@ void main() {
     alb *= 0.84 + 0.22 * vnoise(vec2(p.x * 1.3, p.y * 34.0) + vSeed * 13.0);
     alb *= 0.94 + 0.08 * vnoise(vec2(p.x * 9.0, p.y * 3.0));
   } else if (uPattern == ${PATTERN.asphalt}) {
-    alb *= 0.86 + 0.16 * fbm(p * 1.3) + 0.1 * (hash12(floor(p * 90.0)) - 0.5);
+    alb *= 0.94 + 0.06 * (hash12(floor(p * 90.0)) - 0.5);
     water = smoothstep(0.61, 0.67, fbm(vW.xz * 0.22 + 1.7)) * 0.8;
   } else if (uPattern == ${PATTERN.concrete}) {
     vec3 b = blocks(p, vec2(1.6, 1.6));
-    alb *= 0.92 + 0.1 * b.x + 0.08 * (fbm(p * 2.0) - 0.5);
+    alb *= 0.92 + 0.1 * b.x;
     joint = 1.0 - smoothstep(0.006, 0.014, b.y);
     alb = mix(alb, uAlbedo2, joint);
   } else if (uPattern == ${PATTERN.tiles}) {
@@ -554,9 +583,9 @@ void main() {
   } else if (uPattern == ${PATTERN.bark}) {
     alb *= 0.8 + 0.3 * vnoise(vec2(p.x * 14.0, p.y * 0.9));
   } else if (uPattern == ${PATTERN.earth}) {
-    alb *= 0.88 + 0.18 * fbm(p * 1.1) + 0.06 * (hash12(floor(p * 40.0)) - 0.5);
+    alb *= 0.96 + 0.06 * (hash12(floor(p * 40.0)) - 0.5);
   } else if (uPattern == ${PATTERN.grass}) {
-    alb *= 0.8 + 0.3 * vnoise(vec2(p.x * 40.0, p.y * 6.0)) * fbm(p * 0.8);
+    alb *= 0.86 + 0.2 * vnoise(vec2(p.x * 40.0, p.y * 6.0));
   } else if (uPattern == ${PATTERN.water}) {
     water = 1.0;
   } else if (uPattern == ${PATTERN.marking}) {
@@ -572,9 +601,11 @@ void main() {
     alb = mix(uAlbedo, uAlbedo2, s * 0.6);
   } else if (uPattern == ${PATTERN.marble}) {
     // veins of the second colour (none when it is the first)
-    float vein = smoothstep(0.86, 1.0, abs(sin((p.y * 0.7 + fbm(p * 1.3) * 4.0) * 3.1416)));
-    alb = mix(alb, uAlbedo2, vein * 0.5);
-    shine = max(shine, 0.4);
+    // veins of the second colour (none when it is the first): thin lines with an edge, not a cloud
+    float vs = abs(sin((p.y * 0.7 + fbm(p * 1.3) * 4.0) * 3.1416));
+    float vw = fwidth(vs) + 0.004;
+    float vein = smoothstep(0.985 - vw, 0.985 + vw, vs);
+    alb = mix(alb, uAlbedo2, vein * 0.45);
   } else if (uPattern == ${PATTERN.gold}) {
     shine = max(shine, 1.0);
   } else if (uPattern == ${PATTERN.carpet}) {
@@ -700,12 +731,10 @@ void main() {
   }
   // each piece a little its own: a plank, a stone, a sign
   alb *= 0.94 + 0.12 * vSeed;
-  // the brush: broad pools of pigment, a finer mottle, the hue drifting warm and cool
+  // the brush: dry dabs with an edge in the surface's own metres (no cloud of soft noise)
   vec2 fc = faceCoords(n0);
-  float broad = fbm(fc * 0.3 + vec2(vSeed * 7.0, uId));
-  float mottle = fbm(fc * 1.7 + vec2(11.0, uId));
-  alb *= 0.9 + 0.17 * broad + 0.06 * (mottle - 0.5);
-  alb = mix(alb, alb * vec3(1.05, 0.98, 0.92), clamp((broad - 0.45) * 2.0, -1.0, 1.0) * 0.45);
+  float dab = glow > 0.0 ? 0.0 : dabs(fc);
+  alb *= 1.0 + dab;
   float dist = length(cameraPos - vW);
   float haze = 1.0 - exp(-dist * uHazeDen);
   if (glow > 0.0) {
@@ -738,7 +767,7 @@ void main() {
   }
   // the key: two tones, the cut wavering as a brush edge does
   float ndl = dot(nb, uSun);
-  float edge = 0.05 + (broad - 0.5) * 0.16;
+  float edge = 0.05 + dab * 0.6;
   float lit = smoothstep(edge - 0.035, edge + 0.035, ndl) * sunAt(vS, n0) * uKeyOn;
   vec3 amb = mix(uBounce, uSky, n0.y * 0.5 + 0.5);
   // occlusion: walls darken toward the floor, joints hold shade
@@ -954,7 +983,6 @@ uniform float uClouds;
 uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform float uStars;
-uniform float uCloudHeight;
 uniform float uGain;
 uniform float uHills;
 uniform vec3 uHillLit;
@@ -980,13 +1008,31 @@ layout(location = 1) out vec4 oInfo;
 ${NOISE}
 ${RIPPLE}
 /**
- * Cumulus as an anime background painter lays them round the horizon: banks
- * of heaps, each heap a few round puffs on a flat bottom, painted in two flat
- * tones with a hard edge: the lit body, and the shade colour on the side of
- * each puff away from the light and along the flat underside.
- * Returns (how far inside the cloud, in puffs; 1 where it is in shade).
+ * A heap of cumulus as an anime background painter lays it: a crown of lobes of unequal size along the top of a low
+ * body, all on one flat base (heap units: the heap is wide across and tall high at its middle). Returns how far
+ * inside it a point is (above zero: inside).
  */
-/** How far inside a bank's heaps a point (u, v) is, in heap units: each heap a broad dome, two shoulders and a tower on one flat bottom. */
+float heapAt(vec2 p, float cx, float wide, float tall, float seed) {
+  float best = -9.0;
+  for (int m = 0; m < 7; m++) {
+    float fm = float(m);
+    float u = fm / 3.0 - 1.0;
+    float hs = hash12(vec2(seed, fm * 3.7 + 1.1));
+    float hx = hash12(vec2(seed * 1.3, fm + 9.0));
+    // lobes larger toward the middle, each its own size; their tops follow a dome, a little ragged
+    float r = (0.06 + 0.1 * hs) * wide * (1.0 - 0.4 * u * u) + 0.015;
+    float x = cx + u * 0.4 * wide + (hx - 0.5) * 0.07 * wide;
+    float y = tall * (0.3 + 0.12 * hx) * (1.0 - 0.75 * u * u) + r * 0.35;
+    best = max(best, r - length(p - vec2(x, y)));
+  }
+  // the body under the crown, its ends rounded
+  vec2 q = (p - vec2(cx, 0.0)) / vec2(0.47 * wide, 0.2 * tall + 0.04);
+  best = max(best, (1.0 - length(q)) * 0.08);
+  // the flat base
+  return min(best, p.y * 0.8);
+}
+
+/** How far inside a bank's heaps a point is: a heap or none in each cell along the bank. */
 float bankAt(vec2 p, int j, out float tallOut) {
   float best = -9.0;
   tallOut = 1.0;
@@ -999,49 +1045,27 @@ float bankAt(vec2 p, int j, out float tallOut) {
     }
     float h2 = hash12(vec2(cell, float(j) * 3.7 + 5.1));
     float h3 = hash12(vec2(cell, float(j) * 9.3 + 2.2));
-    float wide = 0.55 + 0.45 * h2;
-    float tall = 0.6 + 0.6 * h3;
+    float wide = 0.6 + 0.4 * h2;
+    float tall = 0.55 + 0.6 * h3;
     float cx = cell + 0.5 + (h1 - 0.65) * 0.5;
-    for (int m = 0; m < 5; m++) {
-      vec2 c;
-      float r;
-      if (m == 0) {
-        c = vec2(cx, 0.12 * tall);
-        r = 0.3 * wide + 0.05;
-      } else if (m == 1) {
-        c = vec2(cx - 0.3 * wide, 0.06 * tall);
-        r = 0.19 * wide + 0.03;
-      } else if (m == 2) {
-        c = vec2(cx + 0.31 * wide, 0.05 * tall);
-        r = 0.2 * wide + 0.03;
-      } else if (m == 3) {
-        c = vec2(cx - 0.06 + 0.12 * h2, 0.34 * tall + 0.08);
-        r = 0.19 * wide + 0.03;
-      } else {
-        c = vec2(cx + 0.13 - 0.1 * h3, 0.5 * tall + 0.1);
-        r = 0.12 * wide + 0.03;
-      }
-      float dd = min(r - length(p - c), p.y * 0.8);
-      if (dd > best) {
-        best = dd;
-        tallOut = tall;
-      }
+    float dd = heapAt(p, cx, wide, tall, cell * 1.7 + float(j) * 5.0);
+    if (dd > best) {
+      best = dd;
+      tallOut = tall;
     }
   }
   return best;
 }
 
 /**
- * Cumulus as an anime background painter lays them round the horizon: a low
- * bank of big heaps far apart, a few smaller ones higher, each in two flat
- * tones with a hard edge: the body lit from high on the left, and the shade
- * colour wherever the light would have to pass through cloud to get there,
- * and along the flat underside. Returns (how far inside, 1 in shade).
+ * Cumulus round the horizon: a low bank of big heaps far apart, a few smaller ones higher, each in two flat tones
+ * with a hard edge: the body lit from high on the left, and the shade colour wherever the light would have to pass
+ * through cloud to get there, and along the flat underside. Returns (how far inside, 1 in shade).
  */
 vec2 heapsAt(float az, float el) {
   float best = -9.0;
   float shade = 0.0;
-  vec2 toLight = normalize(vec2(-0.55, 1.0)) * 0.3;
+  vec2 toLight = normalize(vec2(-0.55, 1.0)) * 0.11;
   for (int j = 0; j < 2; j++) {
     float s = j == 0 ? 0.2 : 0.13;
     float base = j == 0 ? 0.012 : 0.2;
@@ -1055,10 +1079,47 @@ vec2 heapsAt(float az, float el) {
     if (dd > best) {
       best = dd;
       float t2;
-      shade = (bankAt(p + toLight, j, t2) > 0.0 || p.y < 0.05 * tall + 0.02) ? 1.0 : 0.0;
+      shade = (bankAt(p + toLight, j, t2) > 0.035 || p.y < 0.05 * tall + 0.02) ? 1.0 : 0.0;
     }
   }
   return vec2(best, shade);
+}
+
+/**
+ * Thin streaks of high cloud: long, tapering at both ends, a little slanted, hard-edged, with a thin line of the
+ * shade colour along the underside. Returns (how far inside, in sine of elevation; 1 on the underside).
+ */
+vec3 streaksAt(float az, float el) {
+  vec2 g = vec2(-az / 0.5, el / 0.05);
+  // a pixel's height in these units (worked out before the loop, where every pixel still runs together)
+  float px = max(fwidth(g.y), 1e-5);
+  vec2 c = floor(g);
+  float best = -1e4;
+  float under = 0.0;
+  float thick = 0.0;
+  for (int k = -1; k <= 1; k++) {
+    vec2 cc = c + vec2(float(k), 0.0);
+    if (hash12(cc + 41.0) < 1.0 - uClouds * 0.8) {
+      continue;
+    }
+    float len = 0.18 + 0.32 * hash12(cc + 7.0);
+    float x0 = cc.x + 0.5 + (hash12(cc + 3.0) - 0.5) * 0.5;
+    float y0 = cc.y + 0.3 + 0.4 * hash12(cc + 5.0);
+    float dx = (g.x - x0) / len;
+    if (abs(dx) > 1.0) {
+      continue;
+    }
+    float th = (0.035 + 0.06 * hash12(cc + 11.0)) * (1.0 - dx * dx);
+    float dy = g.y - y0 - dx * 0.25 * (hash12(cc + 13.0) - 0.5);
+    // in pixels: inside the streak by how many, and how thick it is there
+    float inside = (th - abs(dy)) / px;
+    if (inside > best) {
+      best = inside;
+      thick = th / px;
+      under = dy < -th * 0.35 ? 1.0 : 0.0;
+    }
+  }
+  return vec3(best, under, thick);
 }
 void main() {
   vec3 d = normalize(vDir);
@@ -1089,24 +1150,27 @@ void main() {
   float s = max(dot(d, normalize(uSunDir)), 0.0);
   c += uSunGlow * (pow(s, 8.0) * 0.35 + pow(s, 90.0) * 0.6);
   c = mix(c, uSunGlow * 1.3 + vec3(0.1), smoothstep(1.0 - uSunSize * 1.15, 1.0 - uSunSize, s));
-  // painted clouds: soft heaps on a plane over the land, lit on top, lilac beneath
-  if (uClouds > 0.0 && el > 0.0 && uCumulus > 0.5) {
-    vec2 hp = heapsAt(atan(d.x, d.z), el);
-    float aa = fwidth(hp.x) * 0.8 + 1e-4;
-    float shape = smoothstep(-aa, aa, hp.x);
-    vec3 cc = mix(uCloudLit * uCloudGain, uCloudShade, hp.y);
-    // the lowest heaps melt into the glow of the horizon
-    shape *= smoothstep(0.0, 0.02 + uCloudLow, el);
-    c = mix(c, cc, shape);
-  } else if (uClouds > 0.0 && el > 0.015) {
-    vec2 q = d.xz / el * uCloudHeight;
-    float f = fbm(q * 0.0028 + vec2(3.0, 1.0));
-    float shape = smoothstep(0.6 - uClouds * 0.25, 0.74 - uClouds * 0.25, f + 0.06 * fbm(q * 0.012));
-    float top = fbm(q * 0.0028 + vec2(3.0, 1.0) + vec2(0.0, 0.05));
-    vec3 cc = mix(uCloudShade, uCloudLit * uCloudGain, smoothstep(-0.04, 0.08, f - top + 0.02));
-    // far clouds melt into the horizon
-    shape *= smoothstep(0.015, 0.12 + uCloudLow, el);
-    c = mix(c, cc, shape);
+  // painted clouds, hard-edged in two flat tones: heaps of cumulus round the horizon (when the sky has them), and
+  // thin streaks of high cloud
+  if (uClouds > 0.0 && el > 0.0) {
+    float az = atan(d.x, d.z);
+    if (uCumulus > 0.5) {
+      vec2 hp = heapsAt(az, el);
+      float aa = fwidth(hp.x) * 0.8 + 1e-4;
+      float shape = smoothstep(-aa, aa, hp.x);
+      vec3 cc = mix(uCloudLit * uCloudGain, uCloudShade, hp.y);
+      // the lowest heaps melt into the glow of the horizon
+      shape *= smoothstep(0.0, 0.02 + uCloudLow, el);
+      c = mix(c, cc, shape);
+    }
+    if (el > 0.06) {
+      vec3 st = streaksAt(az, el);
+      // a hard edge a pixel wide; where a streak thins under two pixels (its tapering ends) it lets go, rather than
+      // breaking into a dotted line
+      float shape = clamp(st.x + 0.5, 0.0, 1.0) * smoothstep(1.0, 2.5, st.z) * smoothstep(0.06, 0.16 + uCloudLow, el);
+      vec3 cc = mix(uCloudLit * mix(1.0, uCloudGain, 0.6), mix(uCloudLit, uCloudShade, 0.7), st.y);
+      c = mix(c, cc, shape * 0.92);
+    }
   }
   if (uHills > 0.0) {
     // two ranges of hills round the horizon: a far blue one, and a near one wooded in clumps,
@@ -1219,7 +1283,6 @@ export const skyMaterial = (s: SkySpec) =>
       uCloudLit: { value: hex(s.cloudLit ?? "#ffffff") },
       uCloudShade: { value: hex(s.cloudShade ?? "#d9d2ea") },
       uStars: { value: s.stars ?? 0 },
-      uCloudHeight: { value: 900 },
       uGain: { value: s.gain ?? 1 },
       uHills: { value: s.hills ? 1 : 0 },
       uHillLit: { value: hex(s.hills?.lit ?? "#000000") },

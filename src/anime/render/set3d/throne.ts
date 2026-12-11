@@ -90,6 +90,10 @@ export const THRONE_LIGHT: Lighting = {
   shadeChroma: 1,
   shadeSat: 0.5,
   knee: 0.9,
+  // the polish is a painted one, not a mirror: the room is seen in it at a quarter of its strength at most (the
+  // floors' 0.3 times 0.8, a little under that looking down at it), the foot of a pillar or the dais and not its top
+  reflect: 0.8,
+  mirrorFade: 1.6,
   // the sunlit floor lights the foot of every wall and pillar near white, a breath warm, fading as they rise
   wallBounce: { color: [0.46, 0.45, 0.42], height: 8 },
   rise: { from: 3, to: 16, amount: 0.3 },

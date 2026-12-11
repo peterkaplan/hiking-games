@@ -175,6 +175,11 @@ export type Lighting = {
   /** what lies wholly above this height (m) is left out of the floor's reflection (default 7.5) */
   mirrorTop?: number;
   /**
+   * how far up (m) a thing stays seen in the floor's polish: its reflection fades as exp(−height / mirrorFade)
+   * (default 3.5); a painted polish shows the foot of a pillar and lets its top go
+   */
+  mirrorFade?: number;
+  /**
    * how much of the shade's hue a painted surface takes (default 0.55): a
    * background painter keeps the shade's value and leans it cool, rather than
    * dyeing the whole set the shade's colour. Figures take all of it.
@@ -466,10 +471,15 @@ void main() {
   albedo *= 1.0 - uGrime * upright * (1.0 - smoothstep(0.0, 1.9, vW.y));
   // flutes round a column: each catches the light on one side
   if (uFlute > 0.0) {
+    // painted, each flute a lit half and a shaded half with a clean edge between (a square wave, its edge as soft as
+    // the flute is small on screen), not a rendered ripple
     float a = vUv.x * 6.2832 * uFlute;
+    float fs = sin(a);
+    float fw = fwidth(fs) + 0.12;
+    float sq = smoothstep(-fw, fw, fs) * 2.0 - 1.0;
     vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4));
-    n = normalize(n + t * sin(a) * 0.55);
-    albedo *= 0.95 + 0.05 * cos(a);
+    n = normalize(n + t * sq * 0.42);
+    albedo *= 0.965 + 0.035 * sq;
   }
   vec3 viewN = (viewMatrix * vec4(n, 0.0)).xyz;
   // glass, sky and flame give light rather than take it
@@ -529,8 +539,10 @@ void main() {
   }
   // THE LIGHT
   float ndl = dot(n, uSun);
-  // a painted terminator: the turn into shade is a short soft gradient, not a cut
-  float facing = smoothstep(-0.04, 0.32, ndl);
+  // a painted terminator: a lit tone and a shade tone with a clean edge between (a short soft turn only on velvet
+  // and cloth, whose pile rounds it), never the smooth ramp of a rendered cylinder
+  bool soft = uKind == ${SHADER.velvet};
+  float facing = soft ? smoothstep(-0.04, 0.32, ndl) : smoothstep(-0.02, 0.06, ndl);
   float vis = facing > 0.0 ? sunAt(vS, n) : 0.0;
   float lit = facing * vis;
   vec3 through = lit > 0.0 ? glassAt(vS) : vec3(1.0);
@@ -541,14 +553,28 @@ void main() {
   vec3 amb = uShade * hemi * uAmbK * rise;
   // the soft lights (windows, lamps, candles), gathered ahead into a grid round the room: one read
   vec3 fill = grid.rgb * ${FILL_RANGE.toFixed(2)};
-  vec3 key = uSunColor * uSunK * (0.8 + 0.2 * ndl) * lit * through;
+  // the lit side in two flat steps: full where the key strikes square, a half-tone band a step darker before the
+  // terminator (a painter's three values: lit, half-tone, shade); a floor under a high sun keeps the 0.94 it had
+  float kf = soft ? 0.8 + 0.2 * ndl : 0.94 * mix(0.86, 1.0, smoothstep(0.3, 0.36, ndl));
+  vec3 key = uSunColor * uSunK * kf * lit * through;
   // the floor's light up the walls: strongest at the foot, gone by uWallBounce.w
   float foot = 1.0 - smoothstep(0.0, uWallBounce.w, vW.y);
   vec3 wall = uWallBounce.rgb * upright * foot * foot;
   // where the sun falls, a warm pigment goes toward yellow as a painter mixes it (a red runner's pool is
   // scarlet-orange, not a paler pink); cool and neutral pigments keep their hue, and velvet's deep pile less
   vec3 sunAlb = albedo + vec3(0.0, 0.35, -0.15) * max(albedo.r - albedo.g, 0.0) * (1.0 - min(uResp.z, 0.8));
-  vec3 col = albedo * (amb + (fill + wall) * rise) + sunAlb * key;
+  // a round thing (a column, a torus of its base) is painted in the shade as it is in the sun: a lit side, a shade
+  // side a clean step darker away from the key, one bright band down the side toward it; not the smooth ramp the
+  // soft lights alone would leave round it. A flat wall, whose normal does not turn, takes none of it.
+  vec3 ng = normalize(vN);
+  float curv = length(fwidth(ng)) / max(length(fwidth(vW)), 1e-4);
+  float round = soft ? 0.0 : smoothstep(0.6, 1.6, curv) * upright;
+  float form = 1.0;
+  if (round > 0.0) {
+    float side = dot(normalize(n.xz + vec2(1e-4)), normalize(uSun.xz + vec2(1e-4)));
+    form = mix(1.0, mix(0.84, 1.0, smoothstep(-0.3, -0.22, side)) * (1.0 + 0.08 * smoothstep(0.78, 0.84, side)), round);
+  }
+  vec3 col = albedo * (amb + (fill + wall) * rise) * form + sunAlb * key;
   float ndv = max(dot(n, toEye), 0.0);
   // velvet and cloth: light gathers along the rim
   if (uResp.z > 0.0) {
@@ -561,12 +587,15 @@ void main() {
     col += albedo * uSunColor * max(-ndl, 0.0) * 0.35 * vis;
   }
   // a painted highlight: a band with a hard edge where the key glints, laid on, not rendered
-  if (uResp.y > 0.0) {
+  bool metallic = uKind == ${SHADER.gold} || uKind == ${SHADER.metal};
+  // stone, plaster, wood, a column take one hard band and nothing else: no ramp of a specular round it; a floor
+  // takes none (its polish is the mirror's), only gold and metal (and glass, water, wet ground) shine
+  if (uResp.y > 0.0 && (metallic || n.y < 0.7)) {
     vec3 h = normalize(uSun + toEye);
     float s = pow(max(dot(n, h), 0.0), uResp.x);
-    float band = smoothstep(0.42, 0.5, s) + 0.35 * s;
+    float band = metallic ? smoothstep(0.42, 0.5, s) + 0.35 * s : smoothstep(0.44, 0.5, s) * 0.8;
     col += uSunColor * band * uResp.y * (0.25 + 0.75 * lit) * through;
-    if (uKind == ${SHADER.gold} || uKind == ${SHADER.metal}) {
+    if (metallic) {
       // metal shows the bright room above it and the darker floor below
       vec3 r = reflect(-toEye, n);
       float env = smoothstep(-0.15, 0.5, r.y);
@@ -813,6 +842,7 @@ uniform sampler2D tGlow;
 uniform int uDebug;
 uniform float uKnee;
 uniform vec2 uBurn;
+uniform float uMirrorFade;
 out vec4 oColor;
 ${NOISE}
 vec3 normalOf(vec4 i) {
@@ -904,7 +934,7 @@ void main() {
     vec3 v = normalize(vRay);
     float graze = pow(1.0 - abs(dot(n0, v)), 2.0);
     // alpha is the reflected thing's height plus one; below one, partly or wholly nothing
-    float k = m0.g * uReflect * mix(0.35, 1.0, graze) * exp(-max(r.a - 1.0, 0.0) / 3.5) * smoothstep(0.3, 1.0, r.a);
+    float k = m0.g * uReflect * mix(0.35, 1.0, graze) * exp(-max(r.a - 1.0, 0.0) / uMirrorFade) * smoothstep(0.3, 1.0, r.a);
     c = mix(c, r.rgb, clamp(k, 0.0, 0.85));
   }
   // the room's air between the lens and the surface
@@ -1126,6 +1156,7 @@ const setup = (): Gl => {
     uDebug: { value: 0 },
     uKnee: { value: 0.8 },
     uBurn: { value: new Vector2(0.95, 1.6) },
+    uMirrorFade: { value: 3.5 },
   });
   const blurMat = quadPass(BLUR_FRAG, {
     tSharp: { value: sharp.texture },
@@ -1900,6 +1931,9 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
     f.uKnee.value = light.knee ?? 0.8;
   }
   (f.uBurn?.value as Vector2).set(...(light.burn ?? [0.95, 1.6]));
+  if (f.uMirrorFade) {
+    f.uMirrorFade.value = light.mirrorFade ?? 3.5;
+  }
   if (f.uHazeDist && f.uShafts && f.uLine && f.uReflect) {
     f.uHazeDist.value = light.hazeDistance ?? 1 / Math.max(1e-4, light.hazeDensity);
     f.uShafts.value = light.shafts;

@@ -31,6 +31,7 @@ const SPRING: Sky = {
   clouds: 0.4,
   cloudLit: "#ffffff",
   cloudShade: "#dcd6ec",
+  cumulus: true,
 };
 
 
@@ -237,10 +238,10 @@ const CATHEDRAL: SetRig = {
     sky: [0.9, 0.86, 1.0],
     bounce: [0.95, 0.85, 0.8],
     haze: [0.9, 0.86, 0.95],
-    // a breath of lit air down the nave, not a fog over the window
-    shafts: 0.02,
+    // no lit air in the nave: the lilac veil it laid over the walls read as fog, not a painting
+    shafts: 0,
   },
-  haze: { color: "#e8dcec", distance: 110 },
+  haze: { color: "#e8dcec", distance: 0 },
   sky: NAVE_SKY,
   lights: {
     candle: { color: "#ffc878", intensity: 0.8, radius: 1.6, halo: 0.2 },

@@ -36,6 +36,7 @@ const DAY_SKY = {
   clouds: 0.45,
   cloudLit: "#ffffff",
   cloudShade: "#d9d2ea",
+  cumulus: true,
 };
 
 /** The rainy alley at night: wet dark stone, timber and slate, one warm lantern, a few lit windows, the lit street through the arch. */
