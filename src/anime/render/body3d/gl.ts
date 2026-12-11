@@ -92,7 +92,10 @@ const FLATTEN = 0.8;
 const TERMINATOR = 0.32;
 /** How far a torso's light turns from its cut toward a round section (see CEL_FRAG). */
 const ROUND = 0.85;
-/** And how much of its tip up or down it keeps there: a torso's shadow runs down it more than across it. */
+/**
+ * And how much of its tip up it keeps there (a torso's shadow runs down it more than across it); turned down, as a
+ * hem flares, it keeps none, so the hem's facets do not saw the shadow's edge.
+ */
 const ROUND_TIP = 0.5;
 /** How far a backlit set's rim goes toward its own colour, inside the line on the side facing the light. */
 const RIM_STRENGTH = 0.75;
@@ -281,7 +284,7 @@ void main() {
   if (dot(vRound, vRound) > 0.25) {
     vec3 r = normalize(vec3(vRound.x, 0.0, vRound.z));
     r.z = abs(r.z);
-    float tip = n.y * ${ROUND_TIP.toFixed(2)};
+    float tip = max(n.y, 0.0) * ${ROUND_TIP.toFixed(2)};
     vec3 ring = vec3(r.x, 0.0, r.z) * sqrt(max(0.0, 1.0 - tip * tip)) + vec3(0.0, tip, 0.0);
     nl = normalize(mix(n, ring, ${ROUND.toFixed(2)}));
   }
@@ -1675,7 +1678,7 @@ const designedTerminator = (parts: Part[], key: Vector3): number => {
             continue;
           }
           r.z = Math.abs(r.z);
-          const tip = n.y * ROUND_TIP;
+          const tip = Math.max(n.y, 0) * ROUND_TIP;
           const flat = Math.sqrt(Math.max(0, 1 - tip * tip));
           r.set(r.x * flat, tip, r.z * flat);
           n.lerp(r, ROUND).normalize();
