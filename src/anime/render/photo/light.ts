@@ -92,9 +92,9 @@ const gradientOf = (location: string, light: SceneLight, lamp: readonly [number,
 };
 
 /** A lamp's light on what is round it: half strength this far off (px of the wide shot), none past the reach, this strong at the lamp. */
-const LAMP_HALF = 340;
-const LAMP_REACH = 1500;
-const LAMP_K = 0.4;
+const LAMP_HALF = 160;
+const LAMP_REACH = 600;
+const LAMP_K = 0.55;
 
 /**
  * How far the grade's mid curve may bend for the figures, either way: they are lit in the scene's colours already,

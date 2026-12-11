@@ -39,7 +39,7 @@ import { parseScript } from "./src/anime/engine/parse";
 import { EPISODES } from "./src/anime/episodes/index";
 import { setBodyMode } from "./src/anime/render/body-mode";
 import { drawFrame, loadFonts } from "./src/anime/render/index";
-import { setBare } from "./src/anime/render/final";
+import { lampMeter, setBare } from "./src/anime/render/final";
 import { photoLast, photoTimes, setPhotoProfiling } from "./src/anime/render/photo/compositor";
 import { setPhotoLook } from "./src/anime/render/photo/light";
 const ep = parseScript(EPISODES[__EPISODE__]);
@@ -67,7 +67,7 @@ window.frame = async (n, bare) => {
   c.height = 1920;
   drawFrame(c.getContext("2d"), ep, s.start + Math.min(s.duration * 0.7, s.duration - 0.05), { mode: "final" });
   const m = photoLast;
-  window.metered = m ? ["median", m.median.toFixed(3), "gamma", m.gamma.toFixed(3), "fig", m.figGamma.toFixed(3), "glow x" + m.glowGain.toFixed(2), m.highKeyed ? "high-key" : ""].join(" ").trim() : "";
+  window.metered = m ? ["median", m.median.toFixed(3), "gamma", m.gamma.toFixed(3), "fig", m.figGamma.toFixed(3), "glow x" + m.glowGain.toFixed(2), m.highKeyed ? "high-key" : "", lampMeter() ? `lamp ${lampMeter().x.toFixed(0)},${lampMeter().y.toFixed(0)} size ${lampMeter().size.toFixed(2)}` : ""].join(" ").trim() : "";
   return c.toDataURL("image/png");
 };
 // --time=N: draw N consecutive frames (at 30 fps) ending at the lookdev frame, after one untimed frame, and time each

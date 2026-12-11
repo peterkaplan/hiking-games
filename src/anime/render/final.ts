@@ -89,6 +89,9 @@ let scene: SceneLight | null = null;
 /** Where the scene's lamp is in the frame being photographed (px of a 1080-wide frame), or null. */
 /** The scene's lamp while its cast is drawn, in px of a 1080-wide frame, and how much longer the lens is than the wide shot's. */
 let lampNow: { x: number; y: number; size: number } | null = null;
+/** The last frame's lamp as metered (lookdev prints it): where it is in px of a 1080-wide frame, and the lens size. */
+let lampMetered: { x: number; y: number; size: number } | null = null;
+export const lampMeter = () => lampMetered;
 
 let bare = false;
 /** Draw the picture alone, without captions, title or end card: for measuring what the photography made (lookdev --bare). */
@@ -2098,9 +2101,10 @@ const drawLamp = (
     }
     under.restore();
   }
-  // the wet air round it: white-hot at the glass, the lamp's colour further out, falling off smoothly to nothing
-  // (painted at a quarter of its size and laid in smoothed: a canvas dithers a gradient this wide, and the grade shows it)
-  const R = LAMP_AIR * size;
+  // the wet air round it: white-hot at the glass, the lamp's colour just round it, gone by a third of its reach, so
+  // the night past it stays night (painted at a quarter of its size and laid in smoothed: a canvas dithers a wide
+  // gradient, and the grade shows it)
+  const R = LAMP_AIR * AIR_END * size;
   const side = Math.max(8, Math.ceil(((R * 2) / AIR_COARSE) * Math.hypot(under.getTransform().a, under.getTransform().b)));
   lampAir = lampAir ?? document.createElement("canvas");
   lampAir.width = side;
@@ -2109,12 +2113,17 @@ const drawLamp = (
   if (actx) {
     const h = side / 2;
     const g = actx.createRadialGradient(h, h, 0, h, h, h);
-    g.addColorStop(0, rgba01(core, 1));
-    g.addColorStop(0.05, rgba01(core, 1));
-    g.addColorStop(0.15, rgba01(warm, 0.6));
-    g.addColorStop(0.4, rgba01(color, 0.22));
-    g.addColorStop(0.7, rgba01(color, 0.08));
-    g.addColorStop(1, rgba01(color, 0));
+    // (the stops are of the air's own radius: the core a twentieth of the reach, the warm at 0.15 of it)
+    for (const [t, c, a] of [
+      [0, core, 1],
+      [0.05, core, 1],
+      [0.15, warm, 0.6],
+      [0.2, color, 0.34],
+      [0.25, color, 0.12],
+      [0.3, color, 0],
+    ] as const) {
+      g.addColorStop(t / AIR_END, rgba01(c, a));
+    }
     actx.fillStyle = g;
     actx.fillRect(0, 0, side, side);
     under.imageSmoothingQuality = "high";
@@ -2135,6 +2144,8 @@ const drawLamp = (
 
 /** How far a lamp's glow in the wet air reaches, in px of the wide shot. */
 const LAMP_AIR = 520;
+/** Where the air ends, a part of LAMP_AIR: past it the lamp lights only what it falls on (the pool, the figures). */
+const AIR_END = 0.3;
 /** How much coarser than the frame the air is painted before it is laid in. */
 const AIR_COARSE = 4;
 let lampAir: HTMLCanvasElement | null = null;
@@ -2316,6 +2327,7 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
     shade: used.shade ? (planeCanvases.shade ?? null) : null,
   };
   const look = lookOf(shot, light, setMeanOf(set, setKey), { figures, seed: Math.round(time * 30), lamp, lampSize: lampNow?.size ?? 1 });
+  lampMetered = lampNow;
   lampNow = null;
   if (photoOn()) {
     photograph(ctx, layers, look);
