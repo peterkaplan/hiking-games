@@ -17,7 +17,7 @@ import {
   TorusGeometry,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { css, painting, pictureTexture, type Rgb, rgbOf, shadeOf, tone, vary } from "./textures";
+import { css, mixRgb, painting, pictureTexture, type Rgb, rgbOf, shadeOf, tone, vary } from "./textures";
 import { LAYER, type Lighting, type Paint, type PointLight, paint } from "./toon";
 
 /**
@@ -62,8 +62,10 @@ export const THRONE_LIGHT: Lighting = {
   sun: SUN,
   sunColor: [1.0, 0.95, 0.85],
   shade: [0.78, 0.7, 0.86],
-  sky: [0.96, 1.0, 1.08],
-  bounce: [1.05, 0.98, 0.92],
+  // indoors the "sky" over a surface is the cream vault and the walls, not the blue: near neutral, a breath cool;
+  // the bounce off the floor and the carpet is warm (the table's ground, red-warm)
+  sky: [0.99, 1.0, 1.03],
+  bounce: [1.08, 1.0, 0.86],
   haze: [0xea / 255, 0xdf / 255, 0xcf / 255],
   hazeDensity: 1 / 80,
   hazeDistance: 80,
@@ -71,9 +73,11 @@ export const THRONE_LIGHT: Lighting = {
   shaftTop: 11,
   centre: [0, 6, 12],
   half: 17,
-  sunStrength: 0.42,
-  ambient: 1.0,
-  shadeChroma: 0.35,
+  sunStrength: 0.4,
+  ambient: 0.94,
+  // the set leans only a little of the lilac (the figures take it all); its shadows keep their own colour
+  shadeChroma: 0.2,
+  shadeSat: 0.3,
   rise: { from: 3, to: 16, amount: 0.3 },
   points: [
     ...HALL.windows.map((z) => windowLight(1, z)),
@@ -93,6 +97,7 @@ const VEIN = "#cdbfb8";
 // the border marble: a slate blue-grey that sits with the royal blue, and keeps the cream from going pink in the shade
 const SLATE = "#76819a";
 const ROSSO = "#9a4c4a";
+const DADO = "#a75e55";
 const GOLD = "#d4ad5a";
 const CRIMSON = "#ad4a52";
 const ROYAL = "#4a64a0";
@@ -665,7 +670,8 @@ const dadoPicture = () =>
       const W = 512;
       const H = 416;
       const cream = rgbOf("#ece2d2");
-      const rose = rgbOf(SLATE);
+      // rose marble, the carpet's kin a shade browner: the hall's lower wall carries colour into every close shot
+      const rose = rgbOf(DADO);
       c.fillStyle = ink(cream);
       c.fillRect(0, 0, W, H);
       painting.wash(c, W, H, cream, r, 14, 80, 0.04);
@@ -683,7 +689,7 @@ const dadoPicture = () =>
       for (let i = 0; i < 6; i += 1) {
         c.save();
         c.translate(x0, y0);
-        painting.vein(c, pw, ph, r, tone(rose, 1.25), 0.3, 1.2 + r() * 1.5, 16, 22);
+        painting.vein(c, pw, ph, r, mixRgb(rose, [246, 226, 214], 0.45), 0.45, 1.2 + r() * 1.8, 16, 22);
         c.restore();
       }
       c.restore();
@@ -834,14 +840,13 @@ const inlayPicture = () =>
     512,
     (c, r) => {
       const R = 256;
-      c.translate(R, R);
       const rose = rgbOf(ROSSO);
       const cream = rgbOf("#f1e9dc");
       const grey = rgbOf(SLATE);
+      // the ring's colour out to the corners, so the disc's edge never samples an empty (black) texel
       c.fillStyle = ink(rose);
-      c.beginPath();
-      c.arc(0, 0, R - 2, 0, Math.PI * 2);
-      c.fill();
+      c.fillRect(0, 0, R * 2, R * 2);
+      c.translate(R, R);
       c.fillStyle = ink(cream);
       c.beginPath();
       c.arc(0, 0, R - 26, 0, Math.PI * 2);

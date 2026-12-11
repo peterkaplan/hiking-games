@@ -162,6 +162,10 @@ export type Lighting = {
    * dyeing the whole set the shade's colour. Figures take all of it.
    */
   shadeChroma?: number;
+  /** how much a painted surface's chroma is lifted where the key does not reach it (default 0: as lit) */
+  shadeSat?: number;
+  /** the soft shoulder's knee: values above it roll off, keeping their hue (default 0.8) */
+  knee?: number;
 };
 
 export type SetOpts = {
@@ -276,6 +280,7 @@ uniform float uSunK;
 uniform float uAmbK;
 uniform float uTexel;
 uniform vec4 uRise;
+uniform float uShadeSat;
 uniform highp sampler3D tFill;
 uniform vec3 uFillMin;
 uniform vec3 uFillSize;
@@ -292,13 +297,15 @@ float sunAt(vec4 s, vec3 n) {
     // in the floor's reflection, and far off where an edge is a pixel or two, one tap is plenty
     return texture(tShadow, vec3(p.xy, z));
   }
-  // the edge of a cast shadow wavers a little, as a brush edge does; each tap compares four texels and blends them
-  vec2 jit = texture(tNoise, vW.xz * 0.41 + vW.y * 0.23).zw;
-  vec2 c = p.xy + (jit - 0.5) * uTexel * 1.6;
-  float u = uTexel * 1.1;
-  float lit = texture(tShadow, vec3(c + vec2(-u, -u * 0.4), z));
-  lit += texture(tShadow, vec3(c + vec2(u, u * 0.4), z));
-  return lit * 0.5;
+  // a clean, slightly soft edge, as a painter cuts a patch of light: two fixed taps, each comparing four
+  // texels and blending them (a jittered edge read as a saw-tooth, not as a brush)
+  // four taps on a turned grid: the map's texel stairs melt into a penumbra of a few centimetres, as the sun's own
+  float u = uTexel * 1.05;
+  float lit = texture(tShadow, vec3(p.xy + vec2(-u, -u * 0.35), z));
+  lit += texture(tShadow, vec3(p.xy + vec2(u, u * 0.35), z));
+  lit += texture(tShadow, vec3(p.xy + vec2(u * 0.35, -u), z));
+  lit += texture(tShadow, vec3(p.xy + vec2(-u * 0.35, u), z));
+  return lit * 0.25;
 }
 /** The colour the key has after passing glass on its way in (white where it passed none). */
 vec3 glassAt(vec4 s) {
@@ -382,7 +389,11 @@ void main() {
       c *= smoothstep(0.0, 0.05, lead) * 0.5 + 0.5;
     }
     if (uPass == 1) {
-      // what the key becomes through it: the pane's colour, the lead nearly black
+      // what the key becomes through it: the panes' colours, read from a coarse mip so the quarries' fine lead
+      // averages into the light instead of printing a blotchy lattice on the floor
+      if (uMap == 2 && uKind == ${SHADER.glass}) {
+        c = texture(tTex, vUv * uScale, 3.0).rgb;
+      }
       float m = max(max(uAlbedo.r, uAlbedo.g), max(uAlbedo.b, 0.3));
       vec3 t = clamp(c / m, 0.0, 1.0);
       // old glass warms the light a little on its way through
@@ -454,6 +465,10 @@ void main() {
       col += mix(albedo, vec3(1.0, 0.96, 0.86), 0.45) * env * uResp.y * 0.28;
     }
   }
+  // the shade keeps its local colour: a painter mixes a shadow from the surface's own pigment, so where the key
+  // does not reach the colour is lifted in chroma (not greyed toward the shade's tint)
+  float shaded = 1.0 - lit;
+  col = max(mix(vec3(luma(col)), col, 1.0 + uShadeSat * shaded), 0.0);
   col += albedo * uGlow;
   if (uPass == 2) {
     // in the floor's reflection alpha is the height above the floor plus one (zero: nothing there)
@@ -552,7 +567,8 @@ void main() {
   vec3 o = (uViewInv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec3 d = normalize((uViewInv * vec4(dir, 0.0)).xyz);
   const int N = 10;
-  float jitter = hash12(gl_FragCoord.xy + uSeed);
+  // interleaved-gradient jitter: an even, fine pattern the air's own blur pass melts away (white noise left grain)
+  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed * 7.0, vec2(0.06711056, 0.00583715))));
   vec3 sum = vec3(0.0);
   for (int i = 0; i < N; i++) {
     float t = (float(i) + jitter) / float(N) * len;
@@ -582,7 +598,8 @@ void main() {
     vec3 N3 = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
     vec3 T = normalize(abs(N3.y) < 0.9 ? cross(N3, vec3(0.0, 1.0, 0.0)) : cross(N3, vec3(1.0, 0.0, 0.0)));
     vec3 B = cross(N3, T);
-    float rot = hash12(gl_FragCoord.xy * 1.3 + 0.7) * 6.2832;
+    // one fixed spiral for every pixel: neighbours agree, so the shading is smooth (a random turn per pixel left grain)
+    float rot = 0.7;
     float occ = 0.0;
     const int K = 8;
     for (int k = 0; k < K; k++) {
@@ -609,6 +626,21 @@ void main() {
 }
 `;
 
+/** The air softened: a tent over three by three of its quarter-size texels, so the march's jitter and the occlusion's spiral leave no grain. */
+const AIR_SOFT_FRAG = `
+precision highp float;
+in vec2 vUv;
+uniform sampler2D tAir;
+uniform vec2 uStep;
+out vec4 oAir;
+void main() {
+  vec2 d = uStep * 0.5;
+  vec4 s = texture(tAir, vUv + vec2(-d.x, -d.y)) + texture(tAir, vUv + vec2(d.x, -d.y));
+  s += texture(tAir, vUv + vec2(-d.x, d.y)) + texture(tAir, vUv + vec2(d.x, d.y));
+  oAir = s * 0.25;
+}
+`;
+
 /** The finish: the background's line, occlusion, the floor's reflection, the air, the shafts, the glows. */
 const FINISH_FRAG = `
 precision highp float;
@@ -631,6 +663,7 @@ uniform vec4 uGlowAt[${MAXG}];
 uniform vec4 uGlowCol[${MAXG}];
 uniform int uGlows;
 uniform int uDebug;
+uniform float uKnee;
 out vec4 oColor;
 ${NOISE}
 vec3 normalOf(vec4 i) {
@@ -725,8 +758,12 @@ void main() {
     }
     c += uGlowCol[g].rgb * (exp(-r * r * 3.0) * 0.55 + exp(-r * 9.0) * 0.6);
   }
-  // a soft shoulder so the brightest things never clip flat
-  c = c / (1.0 + max(c - 0.8, 0.0) * 0.6);
+  // a soft shoulder so the brightest things never clip flat: rolled off by value, so a lit cream stays cream
+  // instead of bleaching toward white channel by channel
+  float lum = luma(c);
+  float rolled = lum > uKnee ? uKnee + (lum - uKnee) / (1.0 + (lum - uKnee) * 2.2) : lum;
+  c *= rolled / max(lum, 1e-4);
+  c = c / (1.0 + max(c - 0.92, 0.0) * 1.5);
   oColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
 `;
@@ -753,12 +790,13 @@ void main() {
   vec3 sum = vec3(0.0);
   float wsum = 0.0;
   const int K = 12;
-  float rot = hash12(gl_FragCoord.xy) * 6.2832;
+  // one fixed spiral, at least as wide as the four by four pixels this texel stands for: a smooth blur, never grain
+  float reach = max(coc, 2.6);
   for (int k = 0; k < K; k++) {
     float fk = float(k) + 0.5;
     float r = sqrt(fk / float(K));
-    float a = rot + fk * 2.39996;
-    vec2 o = vec2(cos(a), sin(a)) * r * coc / uFull;
+    float a = 0.4 + fk * 2.39996;
+    vec2 o = vec2(cos(a), sin(a)) * r * reach / uFull;
     vec2 uv = vUv + o;
     // a nearer, sharper pixel does not spill onto a blurred one behind it
     float w = smoothstep(0.0, 1.0, cocAt(uv) / max(coc, 0.5) + 0.25);
@@ -799,10 +837,12 @@ type Gl = {
   gbuf: WebGLRenderTarget;
   refl: WebGLRenderTarget;
   air: WebGLRenderTarget;
+  airSoft: WebGLRenderTarget;
   sharp: WebGLRenderTarget;
   blur: WebGLRenderTarget;
   depthMat: RawShaderMaterial;
   airMat: RawShaderMaterial;
+  airSoftMat: RawShaderMaterial;
   finishMat: RawShaderMaterial;
   blurMat: RawShaderMaterial;
   composeMat: RawShaderMaterial;
@@ -854,6 +894,7 @@ const setup = (): Gl => {
   const gbuf = new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: true });
   const refl = new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
   const air = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  const airSoft = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const sharp = new WebGLRenderTarget(4, 4, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const blur = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const depthMat = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, side: DoubleSide });
@@ -872,10 +913,11 @@ const setup = (): Gl => {
     uTop: { value: 13 },
     uAoRadius: { value: 0.7 },
   });
+  const airSoftMat = quadPass(AIR_SOFT_FRAG, { tAir: { value: air.texture }, uStep: { value: new Vector2() } });
   const finishMat = quadPass(FINISH_FRAG, FINISH_VERT, {
     tCol: { value: gbuf.textures[0] },
     tInfo: { value: gbuf.textures[1] },
-    tAir: { value: air.texture },
+    tAir: { value: airSoft.texture },
     tRefl: { value: refl.textures[0] },
     tMat: { value: MAT_TEX },
     uSize: { value: new Vector2() },
@@ -891,6 +933,7 @@ const setup = (): Gl => {
     uGlowCol: { value: Array.from({ length: MAXG }, () => new Vector4()) },
     uGlows: { value: 0 },
     uDebug: { value: 0 },
+    uKnee: { value: 0.8 },
   });
   const blurMat = quadPass(BLUR_FRAG, {
     tSharp: { value: sharp.texture },
@@ -923,10 +966,12 @@ const setup = (): Gl => {
     gbuf,
     refl,
     air,
+    airSoft,
     sharp,
     blur,
     depthMat,
     airMat,
+    airSoftMat,
     finishMat,
     blurMat,
     composeMat,
@@ -1024,6 +1069,7 @@ const SHARED = {
   uAmbK: { value: 1 },
   uTexel: { value: 1 / SHADOW_SIZE },
   uRise: { value: new Vector4(0, 1, 0, 0) },
+  uShadeSat: { value: 0 },
   tFill: { value: null as Texture | null },
   uFillMin: { value: new Vector3() },
   uFillSize: { value: new Vector3(1, 1, 1) },
@@ -1290,6 +1336,7 @@ const setLight = (light: Lighting) => {
   SHARED.uBounce.value.copy(v3(light.bounce));
   SHARED.uSunK.value = light.sunStrength ?? 0.6;
   SHARED.uAmbK.value = light.ambient ?? 1;
+  SHARED.uShadeSat.value = light.shadeSat ?? 0;
   const rise = light.rise ?? { from: 0, to: 1, amount: 0 };
   SHARED.uRise.value.set(rise.from, rise.to, rise.amount, 0);
   const fill = fillOf(light.points ?? [], light.centre, light.half);
@@ -1316,7 +1363,7 @@ export const prepareSet = (scene: Scene, camera: PerspectiveCamera, light: Light
   camera.layers.enable(LAYER.glass);
   camera.layers.enable(LAYER.mirror);
   g.renderer.compile(scene, camera);
-  for (const m of [g.airMat, g.finishMat, g.blurMat, g.composeMat]) {
+  for (const m of [g.airMat, g.airSoftMat, g.finishMat, g.blurMat, g.composeMat]) {
     g.quad.material = m;
     g.renderer.compile(g.quad, g.quadCam);
   }
@@ -1381,6 +1428,7 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   const ah = Math.max(1, Math.round(H / 4));
   if (g.air.width !== aw || g.air.height !== ah) {
     g.air.setSize(aw, ah);
+    g.airSoft.setSize(aw, ah);
     g.refl.setSize(aw, ah);
     g.blur.setSize(aw, ah);
   }
@@ -1487,7 +1535,11 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   g.quad.material = g.airMat;
   g.renderer.setRenderTarget(g.air);
   g.renderer.render(g.quad, g.quadCam);
-  sync(g.air);
+  (g.airSoftMat.uniforms.uStep?.value as Vector2).set(1 / aw, 1 / ah);
+  g.quad.material = g.airSoftMat;
+  g.renderer.setRenderTarget(g.airSoft);
+  g.renderer.render(g.quad, g.quadCam);
+  sync(g.airSoft);
   t.air = now() - t0;
   t0 = now();
   if (MAT_TEX.needsUpdate) {
@@ -1503,6 +1555,9 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   for (const [i, gw] of glows.entries()) {
     (f.uGlowAt?.value as Vector4[])[i]?.copy(gw.at);
     (f.uGlowCol?.value as Vector4[])[i]?.copy(gw.col);
+  }
+  if (f.uKnee) {
+    f.uKnee.value = light.knee ?? 0.8;
   }
   if (f.uHazeDist && f.uShafts && f.uLine && f.uGlows && f.uReflect) {
     f.uHazeDist.value = light.hazeDistance ?? 1 / Math.max(1e-4, light.hazeDensity);
