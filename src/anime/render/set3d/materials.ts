@@ -40,6 +40,7 @@ export type Kind =
   | "stone"
   | "timber"
   | "velvet"
+  | "tufted"
   | "cloth"
   | "stained"
   | "brick"
@@ -176,6 +177,8 @@ export const KINDS: Record<Kind, KindDef> = {
     ao: 0.6,
   },
   velvet: { ...base, albedo: "#a3213a", painter: (a, _b, s) => velvet({ base: a, seed: s }), scale: [0.6, 0.6], map: "world", shader: SHADER.velvet, sheen: 0.55, line: 0.8 },
+  // button-tufted velvet (a throne's back, a cushion): three pillows across a half-metre tile
+  tufted: { ...base, albedo: "#a3213a", painter: (a, _b, s) => velvet({ base: a, seed: s, tuft: 3 }), scale: [0.5, 0.5], map: "world", shader: SHADER.velvet, sheen: 0.45, line: 0.8 },
   cloth: { ...base, albedo: "#2f4e9e", painter: (a, _b, s) => plaster({ base: a, seed: s, amount: 0.6 }), scale: [1.5, 1.5], map: "world", shader: SHADER.velvet, sheen: 0.25 },
   timber: { ...base, albedo: "#8a5a3a", painter: (a, _b, s) => timber({ wood: a, planks: 4, seed: s, vertical: true }), scale: [1.2, 1.2], map: "world", shader: SHADER.pattern, gloss: 20, spec: 0.08 },
   wood: { ...base, albedo: "#8a5a3a", painter: (a, _b, s) => timber({ wood: a, planks: 4, seed: s, vertical: true }), scale: [1.2, 1.2], map: "world", shader: SHADER.pattern, gloss: 20, spec: 0.08 },

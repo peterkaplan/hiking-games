@@ -928,11 +928,12 @@ const dadoPicture = () =>
       c.beginPath();
       c.rect(x0, y0, pw, ph);
       c.clip();
-      painting.wash(c, W, H, rose, r, 20, 70, 0.08);
-      for (let i = 0; i < 6; i += 1) {
+      // the rose marble: a cloudy drift and three broad feathered veins, lighter than the stone
+      painting.drift(c, x0, y0, pw, ph, rose, r, 0.05, false);
+      for (let i = 0; i < 3; i += 1) {
         c.save();
         c.translate(x0, y0);
-        painting.vein(c, pw, ph, r, mixRgb(rose, [246, 226, 214], 0.45), 0.45, 1.2 + r() * 1.8, 16, 22);
+        painting.featherVein(c, pw, ph, r, mixRgb(rose, [246, 226, 214], 0.55), 0.1 + r() * 0.04, 8 + r() * 6, 10, 40);
         c.restore();
       }
       c.restore();
@@ -1499,7 +1500,7 @@ const throne = (scene: Scene) => {
   const y = HALL.dais;
   const z = 23.25;
   const gilt: Paint = { kind: "gold", albedo: GOLD, scale: [0.35, 0.35] };
-  const velvet: Paint = { kind: "velvet", albedo: CRIMSON, scale: [0.5, 0.5] };
+  const velvet: Paint = { kind: "tufted", albedo: CRIMSON, scale: [0.5, 0.5] };
   const back = new Shape();
   back.moveTo(-0.8, 0);
   back.lineTo(0.8, 0);

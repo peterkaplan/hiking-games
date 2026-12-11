@@ -467,7 +467,8 @@ void main() {
   if (uResp.z > 0.0) {
     float rim = pow(1.0 - ndv, 2.2) * uResp.z;
     col += albedo * rim * (amb + key * 0.8 + vec3(0.25, 0.2, 0.2));
-    col *= 1.0 - 0.25 * uResp.z * ndv * ndv;
+    // and the pile facing the eye is its darkest: the core
+    col *= 1.0 - 0.45 * uResp.z * ndv * ndv;
   }
   if (uKind == ${SHADER.foliage}) {
     col += albedo * uSunColor * max(-ndl, 0.0) * 0.35 * vis;
@@ -484,6 +485,16 @@ void main() {
       float env = smoothstep(-0.15, 0.5, r.y);
       col = mix(col, col * 0.72, (1.0 - env) * 0.5);
       col += mix(albedo, vec3(1.0, 0.96, 0.86), 0.45) * env * uResp.y * 0.28;
+      if (uKind == ${SHADER.gold}) {
+        // gilding as it is painted: over that gradient, two hard bright bands laid by the turn of the form as the
+        // eye sees it (two stripes down a round, from any height of lens); a slow drift with position makes them
+        // cross a flat face on a slant rather than light it whole
+        float t = dot(viewN.xy, vec2(0.6, 0.8)) + 0.3 * sin(dot(vW, vec3(1.3, 0.9, 1.1)));
+        col *= 0.8 + 0.32 * smoothstep(-0.5, 0.4, t);
+        float b1 = smoothstep(-0.16, -0.13, t) - smoothstep(-0.07, -0.04, t);
+        float b2 = smoothstep(0.2, 0.23, t) - smoothstep(0.27, 0.3, t);
+        col = mix(col, mix(albedo, vec3(1.0, 0.97, 0.88), 0.7) * 1.12, b1 * 0.8 + b2 * 0.55);
+      }
     }
   }
   // the shade keeps its local colour: a painter mixes a shadow from the surface's own pigment, so where the key

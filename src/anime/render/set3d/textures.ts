@@ -182,6 +182,67 @@ const vein = (ctx: Ctx, w: number, h: number, r: Rand, c: Rgb, a: number, width:
   }
 };
 
+/**
+ * A broad feathered vein, as a painter lays marble: a wide soft stroke of the vein's colour sweeping across
+ * the stone, its edges blurred away, with a narrower, slightly stronger heart. Wraps round the tile.
+ */
+const featherVein = (ctx: Ctx, w: number, h: number, r: Rand, c: Rgb, a: number, width: number, steps: number, stepLen: number) => {
+  let x = r() * w;
+  let y = r() * h;
+  let ang = r() * Math.PI * 2;
+  const pts: [number, number][] = [[x, y]];
+  for (let i = 0; i < steps; i += 1) {
+    ang += (r() - 0.5) * 0.55;
+    x += Math.cos(ang) * stepLen;
+    y += Math.sin(ang) * stepLen;
+    pts.push([x, y]);
+  }
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const [wk, ak, blur] of [
+    [1, 1, 0.45],
+    [0.35, 0.6, 0.15],
+  ] as [number, number, number][]) {
+    ctx.filter = `blur(${(width * blur).toFixed(1)}px)`;
+    ctx.strokeStyle = css(c, a * ak);
+    ctx.lineWidth = width * wk;
+    for (const dx of [-w, 0, w]) {
+      for (const dy of [-h, 0, h]) {
+        ctx.beginPath();
+        ctx.moveTo((pts[0]?.[0] ?? 0) + dx, (pts[0]?.[1] ?? 0) + dy);
+        // through the midpoints, so the vein bends smoothly rather than in kinks
+        for (let i = 1; i < pts.length - 1; i += 1) {
+          const p = pts[i] ?? [0, 0];
+          const q = pts[i + 1] ?? p;
+          ctx.quadraticCurveTo(p[0] + dx, p[1] + dy, (p[0] + q[0]) / 2 + dx, (p[1] + q[1]) / 2 + dy);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.filter = "none";
+  ctx.restore();
+};
+
+/**
+ * The cloudy drift in a stone's value, in three octaves (broad, middling, small), each a scatter of soft
+ * blotches a little lighter or darker: about `amount` either way in all. Over (x0, y0, w, h); wraps when `tile`.
+ */
+const drift = (ctx: Ctx, x0: number, y0: number, w: number, h: number, base: Rgb, r: Rand, amount: number, tile: boolean) => {
+  const big = Math.max(w, h);
+  for (const [frac, n] of [
+    [0.5, 5],
+    [0.22, 14],
+    [0.09, 44],
+  ] as [number, number][]) {
+    for (let i = 0; i < n; i += 1) {
+      const v = (r() - 0.5) * 2 * amount;
+      blotch(ctx, w, h, x0 + r() * w, y0 + r() * h, big * frac * (0.6 + r() * 0.8), vary(base, v, (r() - 0.5) * amount * 0.6), 0.55, tile);
+    }
+  }
+};
+
 const roundRect = (ctx: Ctx, x: number, y: number, w: number, h: number, rad: number) => {
   const q = Math.min(rad, w / 2, h / 2);
   ctx.beginPath();
@@ -327,15 +388,16 @@ export const flags = (o: FlagsOpts) => {
       ctx.clip();
       ctx.fillStyle = css(col);
       ctx.fillRect(x, y, s, s);
-      for (let k = 0; k < 6; k += 1) {
-        blotch(ctx, 0, 0, x + r() * s, y + r() * s, s * (0.2 + r() * 0.4), vary(col, (r() - 0.5) * 0.09, (r() - 0.5) * 0.05), 0.4, false);
-      }
-      // veins drift across the flag
-      const vc = o.vein ? rgbOf(o.vein) : shadeOf(col, 0.82);
-      for (let k = 0; k < 3; k += 1) {
+      // a cloudy drift in value, about 5% either way, in three octaves
+      drift(ctx, x, y, s, s, col, r, 0.05, false);
+      // two or three broad feathered veins sweep across the flag, faint: polished stone, not cracks
+      const vc = o.vein ? rgbOf(o.vein) : shadeOf(col, 0.55);
+      const k1 = s / 512;
+      const nv = r() < 0.5 ? 2 : 3;
+      for (let k = 0; k < nv; k += 1) {
         ctx.save();
         ctx.translate(x, y);
-        vein(ctx, s, s, r, vc, 0.18 + r() * 0.2, 0.8 + r() * 2.2, 14, s / 10);
+        featherVein(ctx, s, s, r, vc, 0.08 + r() * 0.04, (6 + r() * 8) * k1 * 1.4, 9, s / 7);
         ctx.restore();
       }
       // the polish: a soft lighter sweep across one corner
@@ -363,13 +425,12 @@ export const marble = (o: MarbleOpts) => {
   const base = rgbOf(o.base);
   ctx.fillStyle = css(base);
   ctx.fillRect(0, 0, S, S);
-  wash(ctx, S, S, base, r, o.cloud ?? 26, S * 0.22, 0.05);
+  // a cloudy drift in value, about 5% either way, in three octaves; then a few broad feathered veins
+  drift(ctx, 0, 0, S, S, base, r, o.cloud ?? 0.05, true);
   const vc = rgbOf(o.vein);
-  for (let i = 0; i < (o.veins ?? 7); i += 1) {
-    vein(ctx, S, S, r, vc, 0.12 + r() * 0.22, 0.6 + r() * 2.4, 22, S / 16);
-  }
-  for (let i = 0; i < 10; i += 1) {
-    vein(ctx, S, S, r, tone(vc, 1.1), 0.08, 0.5, 10, S / 30);
+  const k1 = S / 512;
+  for (let i = 0; i < (o.veins ?? 3); i += 1) {
+    featherVein(ctx, S, S, r, vc, 0.08 + r() * 0.04, (6 + r() * 8) * k1, 12, S / 9);
   }
   return c;
 };
@@ -440,55 +501,96 @@ export const timber = (o: TimberOpts) => {
 
 export type CarpetOpts = { field: string; border: string; size?: number; seed?: number; along?: number };
 
-/** A woven runner, u across (0 to 1 is the whole width), v along: crimson field, damask, gold borders. */
+/** Wool's mottle: every pixel a little lighter or darker by a soft noise about `amount` either way, wrapping. */
+const mottle = (ctx: Ctx, w: number, h: number, r: Rand, amount: number, cellPx: number) => {
+  const gw = Math.max(1, Math.round(w / cellPx));
+  const gh = Math.max(1, Math.round(h / cellPx));
+  const grid = new Float32Array(gw * gh);
+  for (let i = 0; i < grid.length; i += 1) {
+    grid[i] = (r() - 0.5) * 2 * amount;
+  }
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let y = 0; y < h; y += 1) {
+    const gy = (y / h) * gh;
+    const y0 = Math.floor(gy) % gh;
+    const y1 = (y0 + 1) % gh;
+    const fy = gy - Math.floor(gy);
+    for (let x = 0; x < w; x += 1) {
+      const gx = (x / w) * gw;
+      const x0 = Math.floor(gx) % gw;
+      const x1 = (x0 + 1) % gw;
+      const fx = gx - Math.floor(gx);
+      const a0 = (grid[y0 * gw + x0] ?? 0) * (1 - fx) + (grid[y0 * gw + x1] ?? 0) * fx;
+      const a1 = (grid[y1 * gw + x0] ?? 0) * (1 - fx) + (grid[y1 * gw + x1] ?? 0) * fx;
+      const k = 1 + a0 * (1 - fy) + a1 * fy;
+      const o = (y * w + x) * 4;
+      d[o] = (d[o] ?? 0) * k;
+      d[o + 1] = (d[o + 1] ?? 0) * k;
+      d[o + 2] = (d[o + 2] ?? 0) * k;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+};
+
+/**
+ * A woven runner, u across (0 to 1 is the whole width), v along: the field in a dense half-drop repeat of small
+ * medallions (about 0.12 m apart on a 2.3 m runner) in three values (the field, a deep red quatrefoil, a light
+ * heart and spacer), gold borders with a running lozenge, and the wool's mottle over all, about 6% either way.
+ */
 export const carpet = (o: CarpetOpts) => {
-  const W = o.size ?? 512;
+  const W = o.size ?? 1024;
   const H = W * (o.along ?? 2);
   const [c, ctx] = canvasOf(W, H);
   const r = rand(o.seed ?? 67);
   const field = rgbOf(o.field);
   const gold = rgbOf(o.border);
-  const deep = shadeOf(field, 0.72);
+  const deep = shadeOf(field, 0.7);
+  const light = tone(mixRgb(field, gold, 0.4), 1.12);
   ctx.fillStyle = css(field);
   ctx.fillRect(0, 0, W, H);
-  wash(ctx, W, H, field, r, 30, W * 0.25, 0.04);
-  // damask: medallions in a darker red, a fine lighter rim, in a half-drop repeat (a hand's width apart,
-  // as a woven runner's pattern is: fine enough to read as weave, not as stamps)
-  const step = W * 0.2;
-  for (let row = -1; row < H / step + 1; row += 1) {
-    for (let col = 0; col < 5; col += 1) {
-      const cx = W * 0.5 + (col - 2) * step + (row % 2 === 0 ? 0 : step * 0.5);
-      const cy = row * step + step * 0.5;
-      if (cx < W * 0.16 || cx > W * 0.84) {
+  drift(ctx, 0, 0, W, H, field, r, 0.03, true);
+  // the field's repeat: a whole number of rows along the tile (and an even one, for the half drop)
+  const rows = 2 * Math.round(H / (W * 0.0522) / 2);
+  const step = H / rows;
+  const fx0 = W * 0.155;
+  const fx1 = W * 0.845;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(fx0, 0, fx1 - fx0, H);
+  ctx.clip();
+  const cols = Math.ceil(W / step) + 2;
+  for (let row = -1; row <= rows; row += 1) {
+    for (let col = -1; col < cols; col += 1) {
+      const cx = W * 0.5 + (col - cols / 2) * step + (row % 2 === 0 ? 0 : step * 0.5);
+      const cy = row * step;
+      if (cx < fx0 - step || cx > fx1 + step) {
         continue;
       }
-      for (const dy of [0, H, -H]) {
-        ctx.save();
-        ctx.translate(cx, cy + dy);
-        ctx.fillStyle = css(deep, 0.55);
-        ctx.beginPath();
-        for (let k = 0; k < 4; k += 1) {
-          const a = (k * Math.PI) / 2;
-          ctx.ellipse(Math.cos(a) * step * 0.13, Math.sin(a) * step * 0.13, step * 0.12, step * 0.07, a, 0, Math.PI * 2);
-        }
-        ctx.fill();
-        ctx.fillStyle = css(mixRgb(field, gold, 0.45), 0.5);
-        ctx.beginPath();
-        ctx.arc(0, 0, step * 0.05, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = css(tone(field, 1.25), 0.35);
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, -step * 0.36);
-        ctx.lineTo(step * 0.2, 0);
-        ctx.lineTo(0, step * 0.36);
-        ctx.lineTo(-step * 0.2, 0);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.restore();
+      // the deep tier: a quatrefoil round a lozenge
+      ctx.fillStyle = css(deep, 0.85);
+      ctx.beginPath();
+      for (let k = 0; k < 4; k += 1) {
+        const a = (k * Math.PI) / 2;
+        ctx.moveTo(cx + Math.cos(a) * step * 0.17 + step * 0.13, cy + Math.sin(a) * step * 0.17);
+        ctx.arc(cx + Math.cos(a) * step * 0.17, cy + Math.sin(a) * step * 0.17, step * 0.13, 0, Math.PI * 2);
       }
+      ctx.fill();
+      // the light tier: the heart, and a small spacer cross between each medallion and the next
+      ctx.fillStyle = css(light, 0.9);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - step * 0.1);
+      ctx.lineTo(cx + step * 0.1, cy);
+      ctx.lineTo(cx, cy + step * 0.1);
+      ctx.lineTo(cx - step * 0.1, cy);
+      ctx.closePath();
+      ctx.fill();
+      const sx = cx + step * 0.5;
+      ctx.fillRect(sx - step * 0.07, cy - step * 0.018, step * 0.14, step * 0.036);
+      ctx.fillRect(sx - step * 0.018, cy - step * 0.07, step * 0.036, step * 0.14);
     }
   }
+  ctx.restore();
   // the borders: a deep red edge, a gold band with a running lozenge, a fine gold line inside
   for (const side of [0, 1]) {
     const x0 = side === 0 ? 0 : W;
@@ -501,12 +603,13 @@ export const carpet = (o: CarpetOpts) => {
     ctx.fillRect(Math.min(bx, bx + dir * bw), 0, bw, H);
     const mid = bx + dir * bw * 0.5;
     ctx.fillStyle = css(shadeOf(gold, 0.66), 0.85);
-    for (let y = 0; y < H; y += bw * 1.2) {
+    const lz = H / Math.round(H / (bw * 1.2));
+    for (let y = 0; y < H; y += lz) {
       ctx.beginPath();
       ctx.moveTo(mid, y);
-      ctx.lineTo(mid + bw * 0.32, y + bw * 0.6);
-      ctx.lineTo(mid, y + bw * 1.2);
-      ctx.lineTo(mid - bw * 0.32, y + bw * 0.6);
+      ctx.lineTo(mid + bw * 0.32, y + lz * 0.5);
+      ctx.lineTo(mid, y + lz);
+      ctx.lineTo(mid - bw * 0.32, y + lz * 0.5);
       ctx.closePath();
       ctx.fill();
     }
@@ -514,26 +617,22 @@ export const carpet = (o: CarpetOpts) => {
     ctx.fillRect(Math.min(bx, bx + dir * bw), 0, bw, 2);
     const lx = bx + dir * (bw + W * 0.03);
     ctx.fillStyle = css(gold, 0.85);
-    ctx.fillRect(lx - 2, 0, 4, H);
+    ctx.fillRect(lx - W / 256, 0, W / 128, H);
   }
-  // the weave: very fine, faint cross-hatching that the mip levels melt into the colour
-  ctx.globalAlpha = 0.05;
-  for (let y = 0; y < H; y += 3) {
-    ctx.fillStyle = y % 6 === 0 ? css(tone(field, 1.3)) : css(deep);
-    ctx.fillRect(0, y, W, 1);
-  }
-  ctx.globalAlpha = 1;
+  // the wool: a soft mottle a few threads across, about 6% either way
+  mottle(ctx, W, H, r, 0.06, W / 160);
   return c;
 };
 
 export type GoldOpts = { base: string; size?: number; seed?: number; scroll?: boolean };
 
 /**
- * Gilding as a background painter lays it: a warm gold wash, long burnish
- * streaks (lighter and darker gold, as a polished, slightly uneven leaf
- * catches the room), and carving suggested by soft flowing relief (acanthus
- * runs, beading) in a shade of the gold only a little darker, never stamped
- * glyphs. Tiles both ways.
+ * Gilding as a background painter lays it: a warm gold wash and long soft
+ * burnish streaks, lighter and darker gold, as a polished, slightly uneven
+ * leaf catches the room. The value gradient and the two hard bright bands
+ * that make it read as metal follow the form, so they are laid in the
+ * shader, not here. Carved relief (acanthus runs, beading) only when asked
+ * with `scroll`. Tiles both ways.
  */
 export const gold = (o: GoldOpts) => {
   const S = o.size ?? 512;
@@ -542,11 +641,11 @@ export const gold = (o: GoldOpts) => {
   const base = rgbOf(o.base);
   ctx.fillStyle = css(base);
   ctx.fillRect(0, 0, S, S);
-  wash(ctx, S, S, base, r, 18, S * 0.25, 0.06);
+  wash(ctx, S, S, base, r, 18, S * 0.25, 0.05);
   // burnish: long soft streaks along the piece, warm light and a deeper ochre
-  dryBrush(ctx, S, S, tone(base, 1.12), r, 26, S * 0.7, S * 0.03, 0.05, 0.04, 0.16);
-  dryBrush(ctx, S, S, shadeOf(base, 0.86), r, 18, S * 0.6, S * 0.035, 0.05, 0.04, 0.12);
-  if (o.scroll !== false) {
+  dryBrush(ctx, S, S, tone(base, 1.1), r, 22, S * 0.8, S * 0.04, 0.05, 0.03, 0.12);
+  dryBrush(ctx, S, S, shadeOf(base, 0.88), r, 14, S * 0.7, S * 0.045, 0.05, 0.03, 0.1);
+  if (o.scroll === true) {
     // carved relief: two running acanthus scrolls, each a soft shade under a lit edge, low in contrast
     const deep = shadeOf(base, 0.8);
     const lit = tone(base, 1.14);
@@ -602,7 +701,11 @@ export const gold = (o: GoldOpts) => {
 
 export type VelvetOpts = { base: string; size?: number; seed?: number; tuft?: number };
 
-/** Button-tufted velvet: soft puffs between creases, a button at each crossing. */
+/**
+ * Velvet: a deep pile with a broad soft drift and the nap brushed one way, no pattern (the shader darkens its
+ * core and lights its rim). With `tuft` (cells across the tile), button tufting: diamond pillows, each full in
+ * the middle and sinking into soft valleys, a dimple and a button where four meet, short pleats out of each.
+ */
 export const velvet = (o: VelvetOpts) => {
   const S = o.size ?? 512;
   const [c, ctx] = canvasOf(S, S);
@@ -610,52 +713,80 @@ export const velvet = (o: VelvetOpts) => {
   const base = rgbOf(o.base);
   ctx.fillStyle = css(base);
   ctx.fillRect(0, 0, S, S);
-  const n = o.tuft ?? 4;
+  drift(ctx, 0, 0, S, S, base, r, 0.05, true);
+  // the nap: long faint strokes brushed down the pile
+  dryBrush(ctx, S, S, tone(base, 1.08), r, 40, S * 0.5, S * 0.012, Math.PI / 2, 0.03, 0.12);
+  dryBrush(ctx, S, S, shadeOf(base, 0.9), r, 30, S * 0.45, S * 0.014, Math.PI / 2, 0.03, 0.1);
+  const n = o.tuft ?? 0;
+  if (n <= 0) {
+    return c;
+  }
   const cell = S / n;
+  const h = cell / 2;
+  const lit = tone(base, 1.22);
+  const deep = shadeOf(base, 0.62);
+  // the pillows: one centred between every four buttons, lighter toward its upper middle, sinking at its edges
   for (let i = -1; i <= n; i += 1) {
-    for (let j = -1; j <= n * 2; j += 1) {
-      const cx = (i + (j % 2 === 0 ? 0 : 0.5)) * cell;
-      const cy = (j * cell) / 2;
-      // the puff: lighter at its top left
-      const g = ctx.createRadialGradient(cx - cell * 0.12, cy - cell * 0.12, 0, cx, cy, cell * 0.55);
-      g.addColorStop(0, css(tone(base, 1.18), 0.55));
-      g.addColorStop(1, css(base, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, cell * 0.5, cell * 0.28, 0, 0, Math.PI * 2);
-      ctx.fill();
+    for (let j = -1; j <= n; j += 1) {
+      for (const [px, py] of [
+        [(i + 0.5) * cell, j * cell],
+        [i * cell, (j + 0.5) * cell],
+      ] as [number, number][]) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(px, py - h);
+        ctx.lineTo(px + h, py);
+        ctx.lineTo(px, py + h);
+        ctx.lineTo(px - h, py);
+        ctx.closePath();
+        ctx.clip();
+        const g = ctx.createRadialGradient(px - h * 0.15, py - h * 0.25, 0, px, py, h * 0.95);
+        g.addColorStop(0, css(lit, 0.5));
+        g.addColorStop(0.45, css(base, 0.12));
+        g.addColorStop(0.8, css(shadeOf(base, 0.82), 0.35));
+        g.addColorStop(1, css(deep, 0.55));
+        ctx.fillStyle = g;
+        ctx.fillRect(px - h, py - h, cell, cell);
+        ctx.restore();
+      }
     }
   }
-  ctx.strokeStyle = css(shadeOf(base, 0.62), 0.55);
-  ctx.lineWidth = S / 180;
-  for (let k = -n * 2; k <= n * 2; k += 1) {
-    ctx.beginPath();
-    ctx.moveTo(k * cell, 0);
-    ctx.lineTo(k * cell + S, S);
-    ctx.moveTo(k * cell + S, 0);
-    ctx.lineTo(k * cell, S);
-    ctx.stroke();
-  }
+  // at each button: a dimple, four short soft pleats running out along the valleys, the button
+  const pleat = (x0: number, y0: number, x1: number, y1: number) => {
+    ctx.filter = `blur(${(cell * 0.02).toFixed(1)}px)`;
+    stroke(ctx, x0, y0, x1, y1, cell * 0.05, deep, 0.45, 0.04);
+    ctx.filter = "none";
+  };
   for (let i = 0; i <= n; i += 1) {
     for (let j = 0; j <= n; j += 1) {
-      const x = i * cell;
-      const y = j * cell;
-      for (const [dx, dy] of [
-        [0, 0],
-        [cell / 2, cell / 2],
-      ]) {
-        ctx.fillStyle = css(shadeOf(base, 0.55));
+      for (const [bx, by] of [
+        [i * cell, j * cell],
+        [(i + 0.5) * cell, (j + 0.5) * cell],
+      ] as [number, number][]) {
+        const d = ctx.createRadialGradient(bx, by, 0, bx, by, cell * 0.16);
+        d.addColorStop(0, css(deep, 0.7));
+        d.addColorStop(1, css(deep, 0));
+        ctx.fillStyle = d;
+        ctx.fillRect(bx - cell * 0.16, by - cell * 0.16, cell * 0.32, cell * 0.32);
+        for (const [sx, sy] of [
+          [1, 1],
+          [1, -1],
+          [-1, 1],
+          [-1, -1],
+        ] as [number, number][]) {
+          pleat(bx, by, bx + sx * h * 0.42, by + sy * h * 0.42);
+        }
+        ctx.fillStyle = css(shadeOf(base, 0.5));
         ctx.beginPath();
-        ctx.arc(x + (dx ?? 0), y + (dy ?? 0), S / 110, 0, Math.PI * 2);
+        ctx.arc(bx, by, cell * 0.035, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = css(tone(base, 1.35), 0.6);
+        ctx.fillStyle = css(tone(base, 1.4), 0.7);
         ctx.beginPath();
-        ctx.arc(x + (dx ?? 0) - S / 400, y + (dy ?? 0) - S / 400, S / 300, 0, Math.PI * 2);
+        ctx.arc(bx - cell * 0.01, by - cell * 0.012, cell * 0.014, 0, Math.PI * 2);
         ctx.fill();
       }
     }
   }
-  wash(ctx, S, S, base, r, 12, S * 0.3, 0.04);
   return c;
 };
 
@@ -955,4 +1086,4 @@ export const pictureTexture = (w: number, h: number, draw: (ctx: Ctx, r: Rand) =
   return texture(key ?? `picture:${w}x${h}:${seed}:${draw.toString().length}`, make, { repeat, mip: true });
 };
 
-export const painting = { blotch, wash, stroke, dryBrush, vein, wrapped, roundRect };
+export const painting = { blotch, wash, stroke, dryBrush, vein, featherVein, drift, wrapped, roundRect };
