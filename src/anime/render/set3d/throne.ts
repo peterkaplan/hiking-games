@@ -53,15 +53,17 @@ export const HALL = { half: 6.5, back: 24, wall: 9.5, pillarX: 4.4, pillars: [4.
 const SUN: [number, number, number] = [0.62, 0.7, -0.35];
 
 /**
- * Daylight from a window, as a soft fill: warm on the sunny side (the sun's own light bounced about the
- * embrasure), cool sky on the far side. Strong enough to lay the gradient a painter puts across a wall:
- * lighter round each window, falling off between them and into the corners.
+ * Daylight a window gives the room, as a soft fill. The wall a window is in faces away from it, so the fill
+ * stands out in the room, where that window's light goes, and the window wall is left the darker wall with
+ * bright openings in it (the contre-jour a painter keeps). On the sunny side it is the warm bounce off the
+ * pools the sun lays on the floor (low, a few metres in and on toward the dais, where the pools fall); on
+ * the far side the cooler sky through the openings, lighting the wall that faces them. Lighter low on each
+ * wall, where it sees the bright floor, falling off up into the vault and into the corners.
  */
-const windowLight = (side: number, z: number): PointLight => ({
-  pos: [side * (HALL.half - 0.6), 5.0, z],
-  color: side > 0 ? [0.44, 0.38, 0.28] : [0.24, 0.27, 0.36],
-  radius: 7,
-});
+const windowLight = (side: number, z: number): PointLight =>
+  side > 0
+    ? { pos: [HALL.half - 2.6, 2.4, z + 1.6], color: [0.4, 0.33, 0.22], radius: 6.5 }
+    : { pos: [-(HALL.half - 1.8), 3.2, z], color: [0.22, 0.24, 0.28], radius: 6.5 };
 
 export const THRONE_LIGHT: Lighting = {
   sun: SUN,
@@ -74,7 +76,7 @@ export const THRONE_LIGHT: Lighting = {
   haze: [0xea / 255, 0xdf / 255, 0xcf / 255],
   hazeDensity: 1 / 80,
   hazeDistance: 80,
-  shafts: 0.065,
+  shafts: 0.05,
   shaftTop: 11,
   centre: [0, 6, 12],
   half: 17,

@@ -714,8 +714,13 @@ void main() {
   c = mix(c, ink, clamp(edge, 0.0, 1.0) * 0.8);
   // occlusion in corners and under ledges, cooler where the key does not reach
   vec4 air = texture(tAir, vUv);
-  float ao = mix(1.0, air.a, m0.b);
-  c *= mix(vec3(1.0), uShade * 0.92, (1.0 - ao) * (1.0 - 0.6 * c0.a) * 0.85);
+  // (squared: a corner closes in darkly, an open wall stays clean)
+  // The dark is a glaze of the surface's own colour leaning to the shade's, not a grey: a cream corner goes a
+  // deeper warm stone, not lilac dirt.
+  float ao = mix(1.0, air.a * air.a, m0.b);
+  vec3 own = c / max(max(c.r, max(c.g, c.b)), 1e-3);
+  vec3 glaze = mix(uShade, own, 0.6) * 0.78;
+  c *= mix(vec3(1.0), glaze, (1.0 - ao) * (1.0 - 0.55 * c0.a));
   // the polished floor: the room reflected, softly, strongest at a grazing look
   if (m0.g > 0.0) {
     vec4 r = texture(tRefl, vUv);
@@ -912,7 +917,7 @@ const setup = (): Gl => {
     uSeed: { value: 0 },
     uFull: { value: new Vector2() },
     uTop: { value: 13 },
-    uAoRadius: { value: 0.7 },
+    uAoRadius: { value: 0.85 },
   });
   const airSoftMat = quadPass(AIR_SOFT_FRAG, { tAir: { value: air.texture }, uStep: { value: new Vector2() } });
   const finishMat = quadPass(FINISH_FRAG, FINISH_VERT, {
