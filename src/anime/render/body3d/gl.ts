@@ -1978,27 +1978,21 @@ void main() {
   if (uRun <= 0.0 || kindAt(p, size) != 1) {
     return;
   }
-  // the longest of the four ways through this block, and how near it is to that way's nearer end
-  float most = -1.0;
-  float end = 0.0;
+  // the first of the four ways through this block that runs long enough, and how near this is to its nearer end: a
+  // stroke tapers to a point over its last INNER_RUN taper of its length (an end running into an outline is not an
+  // end: its walk comes back past uRun)
   for (int k = 0; k < 4; k++) {
     float a = 0.7853982 * float(k);
     vec2 dir = vec2(cos(a), sin(a));
     float ahead = runFrom(p, dir, size);
     float behind = runFrom(p, -dir, size);
     float len = ahead + behind + 1.0;
-    if (len > most) {
-      most = len;
-      end = min(ahead, behind);
+    if (len >= uRun) {
+      oKeep = vec4(1.0, clamp((min(ahead, behind) + 0.5) / max(${INNER_RUN.taper.toFixed(2)} * len, 1.0), 0.0, 1.0), 0.0, 1.0);
+      return;
     }
   }
-  if (most < uRun) {
-    oKeep = vec4(0.0, 0.0, 0.0, 1.0);
-    return;
-  }
-  // a stroke tapers to a point over its last INNER_RUN taper of its length (an end running into an outline is not an
-  // end: its walk comes back past uRun)
-  oKeep = vec4(1.0, clamp((end + 0.5) / max(${INNER_RUN.taper.toFixed(2)} * most, 1.0), 0.0, 1.0), 0.0, 1.0);
+  oKeep = vec4(0.0, 0.0, 0.0, 1.0);
 }
 `;
 
