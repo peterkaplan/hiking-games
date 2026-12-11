@@ -1,4 +1,4 @@
-import { BackSide, GLSL3, Matrix4, RawShaderMaterial, type Texture, Vector3, Vector4 } from "three";
+import { DoubleSide, GLSL3, Matrix4, RawShaderMaterial, type Texture, Vector3, Vector4 } from "three";
 import { custom, pieceOf, SHARED_LIGHT } from "./toon";
 
 /**
@@ -677,6 +677,13 @@ void main() {
     col *= 1.0 - wet * 0.3 - water * 0.3;
     float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, toEye), 0.0), 5.0);
     vec3 skyR = mix(uSkyHorizon, uSkyZenith, clamp(rr.y * 1.6, 0.0, 1.0));
+    if (ground) {
+      // wet ground holds the set itself, upside down (toon's mirror, painted first): the walls, the lamps and the lit
+      // windows, broken a little by the rain's shiver where the water is thin, still where it stands
+      vec2 shiver = (nr.xz - n0.xz) * mix(0.06, 0.012, water);
+      vec4 m = mirrorAt(vec2(shiver.x, -shiver.y));
+      skyR = mix(skyR, m.rgb, smoothstep(0.3, 1.0, m.a));
+    }
     col += skyR * wet * (fr * 0.22 + water * (0.25 + 0.6 * fr));
   }
   // the lamps: each lights what is near it; on wet ground each lays a long broken streak toward the lens,
@@ -804,6 +811,8 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
     fragment: FRAG,
     line: edgeOf(spec),
     ao: (spec.glow ?? 0) > 0 ? 0 : 1,
+    // wet ground mirrors the set
+    mirror: (spec.wet ?? 0) > 0 && (spec.glow ?? 0) <= 0,
     uniforms: {
       ...PORT_SHARED,
       uAlbedo: { value: hex(spec.albedo) },
@@ -1102,7 +1111,8 @@ export const skyMaterial = (s: SkySpec) =>
     glslVersion: GLSL3,
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
-    side: BackSide,
+    // both sides: the floor's mirror sees the dome through a lens turned inside out, which turns its faces round
+    side: DoubleSide,
     depthWrite: true,
     uniforms: {
       uZenith: { value: hex(s.zenith) },

@@ -9,6 +9,8 @@
  *   node scripts/sets3d.cjs --frames=4           frames per set for the timing (0: none)
  *   node scripts/sets3d.cjs --views=eye,high     which views
  *   node scripts/sets3d.cjs --fx=ajar            a shot's effects, joined by + (files named <set>@<fx>)
+ *   node scripts/sets3d.cjs --debug=4            a buffer instead (1 shafts, 2 depth, 3 occlusion, 4 mirror, 5 line)
+ *   node scripts/sets3d.cjs --time=1.5           seconds into the shot (rain, flicker)
  *   OUT=dir node scripts/sets3d.cjs              where to write (default out/sets3d)
  *
  * Writes <set>-2d.png, <set>-<view>.png, a sheet per set (<set>-sheet.png),
@@ -63,6 +65,8 @@ const main = async () => {
   const scale = Number(arg("scale", "1"));
   const fxArg = arg("fx", "");
   const fx = fxArg ? fxArg.split("+") : [];
+  const debug = Number(arg("debug", "0"));
+  const time = Number(arg("time", "0"));
   const tag = (name) => (fxArg ? `${name}@${fxArg}` : name);
   const report = {};
   const sheets = [];
@@ -81,7 +85,7 @@ const main = async () => {
     let stats = null;
     for (const view of views) {
       const t0 = Date.now();
-      const first = await page.evaluate(([n, v, s, f]) => window.sets3d.frame(n, v, { scale: s, fx: f, rebuild: v === "eye" }), [name, view, scale, fx]);
+      const first = await page.evaluate(([n, v, s, f, d, tm]) => window.sets3d.frame(n, v, { scale: s, fx: f, rebuild: v === "eye", debug: d, time: tm }), [name, view, scale, fx, debug, time]);
       const wall = Date.now() - t0;
       stats = first.stats;
       fs.writeFileSync(path.join(OUT, `${tag(name)}-${view}.png`), png(first.png));

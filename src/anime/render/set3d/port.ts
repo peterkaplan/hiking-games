@@ -522,7 +522,13 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       tex.generateMipmaps = false;
     }
     const mesh = new Mesh(geo, portMaterial(g.spec, tex));
-    mesh.layers.set(g.spec.noShadow || (g.spec.glow ?? 0) > 0 || g.picture ? LAYER.nocast : LAYER.solid);
+    if (!geo.boundingBox) {
+      geo.computeBoundingBox();
+    }
+    // the ground (all of it lying within a kerb's height of the floor) is what the floor's mirror is seen in, not
+    // a thing seen in it; it casts nothing worth a shadow
+    const flat = (geo.boundingBox?.max.y ?? 1) <= 0.2;
+    mesh.layers.set(flat ? LAYER.mirror : g.spec.noShadow || (g.spec.glow ?? 0) > 0 || g.picture ? LAYER.nocast : LAYER.solid);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     mesh.updateMatrixWorld();

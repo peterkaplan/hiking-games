@@ -6,6 +6,7 @@ import { drawBackground } from "../backgrounds";
 import { loadFonts } from "../index";
 import { cameraFor, canPort, type PortedSet, type PrintTiming, portLocation, printPorted, type View } from "./port";
 import { hasRig, rigFor } from "./port-sets";
+import { debugView } from "./toon";
 
 /**
  * Browser half of `node scripts/sets3d.cjs`: each location's 2D set, and its
@@ -60,7 +61,7 @@ const ported = (location: string, fx: string[], fresh: boolean) => {
   return set;
 };
 
-type FrameOpts = { fx?: string[]; png?: boolean; scale?: number; rebuild?: boolean; nudge?: number };
+type FrameOpts = { fx?: string[]; png?: boolean; scale?: number; rebuild?: boolean; nudge?: number; debug?: number; time?: number };
 
 /** Every location any episode shoots in, with the episodes that use it. */
 const locations = () => {
@@ -143,7 +144,8 @@ const api: Api = {
     const at: [number, number] = v.at ?? [set.lens.ox, set.lens.oz];
     const cam = cameraFor(set.lens, { ...v, at: [at[0] + (opts.nudge ?? 0), at[1] + (opts.nudge ?? 0) * 0.5] });
     const { c, ctx } = canvas();
-    const timing = printPorted(set, cam, ctx, opts.scale ?? 1);
+    debugView(opts.debug ?? 0);
+    const timing = printPorted(set, cam, ctx, opts.scale ?? 1, 0, opts.time ?? 0);
     return { png: opts.png === false ? "" : c.toDataURL("image/png"), timing, stats: set.stats };
   },
 };
