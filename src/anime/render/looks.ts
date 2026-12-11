@@ -1,5 +1,9 @@
+import { type Build, FEMALE, MALE } from "../engine/rig";
 import type { ExprSpec } from "../engine/vocab";
 import { lum, mixColor } from "./cel";
+
+/** A character's own body: the house build for its sex with this one's measurements over it, and a belly. */
+export type CastBuild = Build & { belly?: number };
 
 export type Look = {
   /** an extra in a crowd: the print finish keeps their hair pale, so no extra reads as one of the leads */
@@ -35,7 +39,15 @@ export type Look = {
   cut?: string;
   /** the bones of this one face, over the build its sex and age give it (turnhead.ts); 1 is the build's own */
   face?: FaceShape;
+  /** this character's own body, over the house build for its sex (rig.ts MALE, FEMALE): height, taper, girth */
+  build?: Partial<Build> & { belly?: number };
 };
+
+/**
+ * The body a look is drawn on: the house build for its sex with the look's own measurements over it. Every place
+ * that poses, draws or measures a figure takes its build from here, so the king is short and broad everywhere.
+ */
+export const buildOf = (look: Look, _flags: readonly string[] = []): CastBuild => ({ ...(look.male ? MALE : FEMALE), ...look.build });
 
 /**
  * One person's face, as scales on the house build: what tells two people apart with their hats off. Every field is
@@ -581,4 +593,16 @@ export type CharState = {
   pose?: string;
   /** back to the lens: nothing worn on the front is drawn */
   back?: boolean;
+  /** where the eyes look, -1..1 each way (+ toward where the head is turned, and down) */
+  gaze?: [number, number];
+  /** the upper lids, 0 open to 1 shut; without it the head blinks on its own */
+  lid?: number;
+  /** which mouth drawing is up: 0 shut, 1 half, 2 open (mouth.round picks the 'o' set) */
+  mouthLevel?: 0 | 1 | 2;
+  /** the key light on screen for this figure, already mirrored with it */
+  key?: [number, number];
+  /** each loose part's swing (hair, skirt, cape), worked out by the caller; given, the figure has no idle sway of its own */
+  swayParts?: { hair: number; skirt: number; cape: number };
+  /** squash and stretch about the feet */
+  squash?: { sx: number; sy: number };
 };

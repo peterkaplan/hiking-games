@@ -1,9 +1,9 @@
 import type { Placement } from "../engine/layout";
-import { FEMALE, MALE, type Skeleton, skeleton } from "../engine/rig";
+import { type Skeleton, skeleton } from "../engine/rig";
 import { hash, noise, TAU } from "../engine/util";
 import { drawEmotes, drawHeadBack, drawHeadFront, EYE_LINE, FACE_SCALE, neckOf } from "./head";
 import { designOf, drawPortraitBack, drawPortraitFront } from "./portrait";
-import type { CharState, Look } from "./looks";
+import { buildOf, type CharState, type Look } from "./looks";
 import type { NeckRig } from "./body3d/limbs";
 import { bodyMode } from "./body-mode";
 import { modelled } from "./body3d/index";
@@ -432,7 +432,7 @@ export const drawCharacter = (
 ) => {
   const facing = place.turn < 0 ? -1 : 1;
   const solid = bodyMode() === "3d";
-  const sk = skeleton({ ...place, turn: 1 }, look.male ? MALE : FEMALE, { turn: place.turn, back: Boolean(state.back), modelled: solid && modelled(look) });
+  const sk = skeleton({ ...place, turn: 1 }, buildOf(look, place.subject.flags), { turn: place.turn, back: Boolean(state.back), modelled: solid && modelled(look) });
   // looking back over the shoulder: the body is seen from behind, the face turned back to the lens
   const lookBack = Boolean(state.back) && place.subject.flags.includes("look-back");
   // hair and skirts drift, and swing through after every move before settling
@@ -458,7 +458,16 @@ export const drawCharacter = (
   // a head that turns draws its own neck behind the body (turnhead.ts), so the body brings none
   const neck = !(design || state.back || view) && drawsNeck ? neckFor(look, breathe, view) : null;
   const shift = bodyShift(breathe);
-  const body = { pose: state.pose ?? place.subject.pose, sway, armsOnly: false, back: Boolean(state.back), turn: place.turn, neck, shift };
+  const body = {
+    pose: state.pose ?? place.subject.pose,
+    sway,
+    armsOnly: false,
+    back: Boolean(state.back),
+    turn: place.turn,
+    neck,
+    shift,
+    ...(state.swayParts ? { swayParts: state.swayParts } : {}),
+  };
   // the drawn head goes to the top of the posed neck, turned with it (a bow, a slump); standing, this is no move at all
   const head = lookBack && !view ? { ...sk.head, x: sk.head.x + 0.5, y: sk.head.y + 0.3, roll: sk.head.roll - 0.14 } : sk.head;
   const toHead = (c: Ctx2D) => {

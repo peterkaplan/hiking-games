@@ -24,7 +24,12 @@ export const markPaint = (color: string): Paint => ({ fill: color, shade: color,
 /** Floats per vertex of paint: fill rgb, shade rgb, ink rgb, piece number. */
 export const PAINT = 10;
 
-export type Mesh = { pos: number[]; paint: number[]; idx: number[] };
+/**
+ * A surface: points, their paint and triangles. `bias`, when there is one, is a number per vertex the cel pass adds
+ * to N.L (below zero pulls the shadow over the vertex, above pushes it off): painted where cloth tucks under (a
+ * collar, an armpit, the inside of an elbow, a hem) and where a plane faces the light square on.
+ */
+export type Mesh = { pos: number[]; paint: number[]; idx: number[]; bias?: number[] };
 
 export const newMesh = (): Mesh => ({ pos: [], paint: [], idx: [] });
 
