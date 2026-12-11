@@ -142,6 +142,12 @@ const SIGMA = 0.05;
 /** The drawn head's stand-in: its radii as shares of the head's radius, and the hair over it. */
 const HEAD_PROXY = { r: [0.82, 0.98, 0.8], hair: 1.12 } as const;
 
+/**
+ * On video, how firm a line inside a figure must be to be drawn at all: a crease between facets by how far its
+ * normals part (0 to 1 of the crease's full weight), a fold by its valley's depth (the page draws from 1.6). Below
+ * these a line flickers along its length into dots.
+ */
+const INNER_FIRM = { crease: 0.5, valley: 2.3 } as const;
 const CEL_VERT = `
 precision highp float;
 in vec3 position;
@@ -1181,7 +1187,12 @@ void main() {
     } else {
       w = max(w, uWeight.y * smoothstep(uDepth, uDepth * 2.0, gap));
       if (!drawnLimb) {
-        w = max(w, uWeight.z * smoothstep(uCrease, uCrease - 0.35, dot(n0, normalOf(i1))));
+        // on the screen a crease is drawn only where it is firm (INNER_FIRM): a weak one comes and goes along its
+        // length as the facets turn, a line of dots
+        float crease = smoothstep(uCrease, uCrease - 0.35, dot(n0, normalOf(i1)));
+        if (uScreen < 0.5 || crease > ${INNER_FIRM.crease.toFixed(2)}) {
+          w = max(w, uWeight.z * crease);
+        }
       }
     }
   }
@@ -1198,7 +1209,7 @@ void main() {
     // a fold: a crest of the valley, one pixel wide, its weight fading out where the valley
     // shallows, so each stroke tapers at both ends
     float v0 = valley(p, id0, size);
-    if (v0 > 1.6) {
+    if (v0 > (uScreen > 0.5 ? ${INNER_FIRM.valley.toFixed(2)} : 1.6)) {
       // the crest is the highest across the valley, which is the way the valley bends most sharply; along it
       // the valley hardly changes, and a crest looked for that way too is a scatter of dots
       float xa = valley(p + ivec2(1, 0), id0, size);
