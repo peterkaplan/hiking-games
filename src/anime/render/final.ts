@@ -2070,34 +2070,56 @@ const drawLamp = (
     under.save();
     under.translate(pool.x, pool.y);
     under.scale(1, pool.ry / pool.rx);
-    const p = under.createRadialGradient(0, 0, 0, 0, 0, pool.rx);
-    // brightest under the lamp and falling away as a point's light does on a floor, so it is a pool, not a band
-    for (const [t, a] of [
-      [0, 0.5],
-      [0.12, 0.42],
-      [0.25, 0.28],
-      [0.4, 0.15],
-      [0.6, 0.06],
-      [0.8, 0.02],
-      [1, 0],
-    ] as const) {
-      p.addColorStop(t, rgba01(t < 0.2 ? warm : color, a));
+    // (coarse and laid in smoothed, as the air is below)
+    const side = Math.max(8, Math.ceil(((pool.rx * 2) / AIR_COARSE) * Math.hypot(under.getTransform().a, under.getTransform().b)));
+    lampPool = lampPool ?? document.createElement("canvas");
+    lampPool.width = side;
+    lampPool.height = side;
+    const pctx = lampPool.getContext("2d");
+    if (pctx) {
+      const h = side / 2;
+      const p = pctx.createRadialGradient(h, h, 0, h, h, h);
+      // brightest under the lamp and falling away as a point's light does on a floor, so it is a pool, not a band
+      for (const [t, a] of [
+        [0, 0.5],
+        [0.12, 0.42],
+        [0.25, 0.28],
+        [0.4, 0.15],
+        [0.6, 0.06],
+        [0.8, 0.02],
+        [1, 0],
+      ] as const) {
+        p.addColorStop(t, rgba01(t < 0.2 ? warm : color, a));
+      }
+      pctx.fillStyle = p;
+      pctx.fillRect(0, 0, side, side);
+      under.imageSmoothingQuality = "high";
+      under.drawImage(lampPool, -pool.rx, -pool.rx, pool.rx * 2, pool.rx * 2);
     }
-    under.fillStyle = p;
-    under.fillRect(-pool.rx, -pool.rx, pool.rx * 2, pool.rx * 2);
     under.restore();
   }
   // the wet air round it: white-hot at the glass, the lamp's colour further out, falling off smoothly to nothing
+  // (painted at a quarter of its size and laid in smoothed: a canvas dithers a gradient this wide, and the grade shows it)
   const R = LAMP_AIR * size;
-  const g = under.createRadialGradient(x, y, 0, x, y, R);
-  g.addColorStop(0, rgba01(core, 1));
-  g.addColorStop(0.05, rgba01(core, 1));
-  g.addColorStop(0.15, rgba01(warm, 0.6));
-  g.addColorStop(0.4, rgba01(color, 0.22));
-  g.addColorStop(0.7, rgba01(color, 0.08));
-  g.addColorStop(1, rgba01(color, 0));
-  under.fillStyle = g;
-  under.fillRect(x - R, y - R, R * 2, R * 2);
+  const side = Math.max(8, Math.ceil(((R * 2) / AIR_COARSE) * Math.hypot(under.getTransform().a, under.getTransform().b)));
+  lampAir = lampAir ?? document.createElement("canvas");
+  lampAir.width = side;
+  lampAir.height = side;
+  const actx = lampAir.getContext("2d");
+  if (actx) {
+    const h = side / 2;
+    const g = actx.createRadialGradient(h, h, 0, h, h, h);
+    g.addColorStop(0, rgba01(core, 1));
+    g.addColorStop(0.05, rgba01(core, 1));
+    g.addColorStop(0.15, rgba01(warm, 0.6));
+    g.addColorStop(0.4, rgba01(color, 0.22));
+    g.addColorStop(0.7, rgba01(color, 0.08));
+    g.addColorStop(1, rgba01(color, 0));
+    actx.fillStyle = g;
+    actx.fillRect(0, 0, side, side);
+    under.imageSmoothingQuality = "high";
+    under.drawImage(lampAir, x - R, y - R, R * 2, R * 2);
+  }
   under.restore();
   glow.save();
   glow.globalCompositeOperation = "lighter";
@@ -2113,6 +2135,10 @@ const drawLamp = (
 
 /** How far a lamp's glow in the wet air reaches, in px of the wide shot. */
 const LAMP_AIR = 520;
+/** How much coarser than the frame the air is painted before it is laid in. */
+const AIR_COARSE = 4;
+let lampAir: HTMLCanvasElement | null = null;
+let lampPool: HTMLCanvasElement | null = null;
 
 let insertCanvas: HTMLCanvasElement | null = null;
 
