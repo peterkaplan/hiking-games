@@ -146,7 +146,7 @@ const daisAt = (x: number, z: number) => {
 };
 
 /** How far round a wide shot of the throne room's line-up looks along the hall (radians from square). */
-const ALONG_HALL = 1.15;
+const ALONG_HALL = 1.32;
 
 const OWN: Record<string, (handle: SetHandle) => Partial<Stage>> = {
   "throne-room": (h) => ({
