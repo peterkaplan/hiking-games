@@ -56,7 +56,7 @@ const ported = (location: string, fx: string[], fresh: boolean) => {
   const key = `${location}|${fx.join(",")}`;
   let set = built.get(key);
   if (!set || fresh) {
-    set = portLocation(location, rigFor(location), fx);
+    set = portLocation(location, rigFor(location, fx), fx);
     built.set(key, set);
   }
   return set;

@@ -498,7 +498,16 @@ const RIGS: Record<string, SetRig> = {
   ...ROOM_RIGS,
 };
 
-export const rigFor = (location: string): SetRig => RIGS[location] ?? GENERIC;
+/** A location's rig, or a variant's own where it has one ("doors" with fx ["church"]: the rig "doors:church"). */
+export const rigFor = (location: string, fx: string[] = []): SetRig => {
+  for (const f of fx) {
+    const own = RIGS[`${location}:${f}`];
+    if (own) {
+      return own;
+    }
+  }
+  return RIGS[location] ?? GENERIC;
+};
 
 export const hasRig = (location: string) => location in RIGS;
 

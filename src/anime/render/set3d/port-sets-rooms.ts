@@ -267,6 +267,56 @@ const FUNERAL: SetRig = {
   haze: { color: "#c8bcd8", distance: 55 },
 };
 
+/**
+ * The great doors as a church's west doors on the funeral's grey day (doors:church), seen from inside: the nave's
+ * pale stone and checkered floor dim on this side, dark oak leaves, the churchyard's daylight beyond coming in
+ * through the doorway and lying on the floor.
+ */
+const DOORS_CHURCH: SetRig = {
+  materials: {
+    ground: { pattern: "checker", albedo: "#fbeedd", albedo2: "#ecccc4", scale: 0.9, gloss: 0.35 },
+    step: { pattern: "marble", albedo: "#f1e8e4", albedo2: "#d8cede" },
+    wall: { pattern: "ashlar", albedo: "#e6dce6", albedo2: "#cdc2d8" },
+    vault: { pattern: "plaster", albedo: "#e6dcea", albedo2: "#d4c8dc" },
+    arch: {
+      light: { pattern: "plain", albedo: "#f6f0f2", smooth: 40, even: true, noLayer: true },
+      default: { pattern: "plain", albedo: "#e2d8e6", smooth: 40, even: true, noLayer: true },
+    },
+    "arch.reveal": {
+      light: { pattern: "plain", albedo: "#dcd2e2", smooth: 30, even: true, noLayer: true },
+      default: { pattern: "plain", albedo: "#cbbfd6", smooth: 30, even: true, noLayer: true },
+    },
+    "arch.gold": { pattern: "gold", albedo: "#c9a04a", gloss: 0.8, line: { as: "rod", r: 0.03 } },
+    door: {
+      mid: { pattern: "planks", albedo: "#5e3424", albedo2: "#26120c", turn: true, scale: 0.7 },
+      default: { pattern: "timber", albedo: "#3a1a12" },
+    },
+    "door.gold": { pattern: "metal", albedo: "#3a3640", gloss: 0.5 },
+    // the churchyard in daylight
+    yard: { pattern: "grass", albedo: "#9cb88a", albedo2: "#6e8e62" },
+    path: { pattern: "flags", albedo: "#e2dcd4", albedo2: "#b8b0a8", scale: 0.6 },
+    "yard.wall": { pattern: "ashlar", albedo: "#d4ccd0", albedo2: "#a8a0a8", scale: 0.5 },
+    yew: { pattern: "foliage", albedo: "#3e5a40", albedo2: "#24382a" },
+  },
+  light: {
+    // the key is the day outside, coming in through the doorway toward the lens
+    sun: [0.15, 0.45, 1],
+    sunColor: [1.25, 1.24, 1.3],
+    shade: [0.62, 0.58, 0.8],
+    sky: [0.62, 0.6, 0.78],
+    bounce: [0.62, 0.56, 0.66],
+    haze: [0.86, 0.84, 0.92],
+    shafts: 0,
+  },
+  haze: { color: "#d8d0e4", distance: 90 },
+  sky: { ...NAVE_SKY, sunDir: [0.15, 0.45, 1] },
+  lights: {
+    doorway: { color: "#eef0ff", intensity: 1.0, radius: 6 },
+  },
+  shadowHalf: 30,
+  floorAo: 0.25,
+};
+
 /** The coffin up close: the nave gone dark and soft behind, the candles burning round the bier. */
 const COFFIN: SetRig = {
   ...FUNERAL,
@@ -383,6 +433,7 @@ export const ROOM_RIGS: Record<string, SetRig> = {
   cathedral: CATHEDRAL,
   funeral: FUNERAL,
   coffin: COFFIN,
+  "doors:church": DOORS_CHURCH,
   ward: WARD,
   gloom: GLOOM,
   black: BLACK,

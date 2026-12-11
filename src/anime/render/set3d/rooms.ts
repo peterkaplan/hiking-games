@@ -326,6 +326,91 @@ const leaf = (side: -1 | 1, angle: number) => {
 };
 
 /**
+ * The doors as a church's (the `church` variant), from inside the nave: its
+ * floor and vault on this side of the wall, and through the doorway the
+ * churchyard in daylight, a flagged path between grass to a low wall and a
+ * hedge under the sky. The day is the key, coming in through the doorway.
+ */
+const churchyard = (z: number, back: number, half: number, open: number) => {
+  // the nave's vault over the lens, so a low lens sees stone, not sky, above the wall
+  setMat("vault");
+  poly(
+    [
+      [-18, 16, z - 30],
+      [18, 16, z - 30],
+      [18, 16, z],
+      [-18, 16, z],
+    ],
+    "light"
+  );
+  // the threshold under the doorway, stone, the leaves swinging out over it
+  setMat("step");
+  poly(
+    [
+      [-half, 0.16, z],
+      [half, 0.16, z],
+      [half, 0.16, back],
+      [-half, 0.16, back],
+    ],
+    "mid"
+  );
+  poly(
+    [
+      [-half, 0, back],
+      [half, 0, back],
+      [half, 0.16, back],
+      [-half, 0.16, back],
+    ],
+    "dark"
+  );
+  // the churchyard: grass, and a path of flags from the door
+  setMat("yard");
+  poly(
+    [
+      [-40, 0, back],
+      [40, 0, back],
+      [40, 0, back + 60],
+      [-40, 0, back + 60],
+    ],
+    "mid"
+  );
+  setMat("path");
+  poly(
+    [
+      [-1.3, 0.01, back],
+      [1.3, 0.01, back],
+      [1.3, 0.01, back + 14],
+      [-1.3, 0.01, back + 14],
+    ],
+    "light"
+  );
+  // a low wall across the yard with its gate gap where the path meets it, the open grass and the sky beyond
+  const wz = back + 14;
+  setMat("yard.wall");
+  for (const s of [-1, 1]) {
+    box(s < 0 ? [-30, -1.4] : [1.4, 30], [0, 1.1], [wz, wz + 0.5], "mid");
+    box([s * 1.4 - 0.25, s * 1.4 + 0.25], [0, 1.45], [wz - 0.05, wz + 0.55], "light");
+  }
+  // yews either side of the path, dark against the day
+  setMat("yew");
+  for (const [x, zz, h] of [
+    [-3.4, back + 6, 4.2],
+    [3.8, back + 8, 3.6],
+    [-6.5, back + 11, 5],
+  ] as const) {
+    for (let k = 0; k < 4; k += 1) {
+      const y0 = (h * k) / 4;
+      const r = 0.9 * (1 - k / 4) + 0.2;
+      box([x - r, x + r], [y0, y0 + h / 4 + 0.05], [zz - r, zz + r], "mid");
+    }
+  }
+  // the day coming in through the doorway (shut leaves hide it)
+  if (open > 0.02) {
+    light3([0, 2, z + 0.3], "doorway", open);
+  }
+};
+
+/**
  * The castle's great doors at night, from the courtyard: a tall wall of dark
  * ashlar, the round-headed doorway in its paler moulding and gold, the oak
  * leaves standing open into the lit hall (or shut, or ajar on a line of warm
@@ -336,6 +421,8 @@ const doors: Room = (fx) => {
   lens(540);
   const { half, spring, z, deep } = DOORWAY;
   const open = doorOpenOf(fx);
+  // `church`: the same doorway in a church's west wall seen from the nave, the daylight of a churchyard beyond
+  const church = fx.includes("church");
   // the courtyard's flags, and a broad step up to the door
   setMat("ground");
   poly(
@@ -434,6 +521,10 @@ const doors: Room = (fx) => {
   const angle = Math.acos(1 - 0.8 * open);
   leaf(-1, angle);
   leaf(1, angle);
+  if (church) {
+    churchyard(z, back, half, open);
+    return;
+  }
   // the hall within: its floor and red runner, pillars, the far wall full of light
   setMat("hall.floor");
   poly(
