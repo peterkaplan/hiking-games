@@ -1,6 +1,7 @@
 import type { Build } from "../../engine/rig";
 import { mixColor, shadeOf } from "../cel";
 import type { Look } from "../looks";
+import { printing } from "../style";
 import { MATERIALS } from "./material";
 import { lerp, smoothstep, type V3 } from "./math";
 import { ellipsoid, markPaint, type Mesh, newMesh, type Paint, sheet, tubeAlong } from "./mesh";
@@ -434,10 +435,11 @@ const king = (look: Look, b: Build, st: Section[]): Garments => {
   const m = g.torso;
   const sy = b.shoulderY;
   cape(m, st, b, { hem: b.floorY - 0.4, ease: 0.3, flare: 1.4, folds: 8, depth: 0.36, wrapTop: 0.7, wrapLow: 1.6, fill: mixColor(look.cloth, "#000000", 0.15), lining: look.trim, collar: 0 });
-  // the ermine collar: a thick roll of fur round the shoulders, open at the throat
+  // the ermine collar: a thick roll of fur round the shoulders, open at the throat; on the screen one roll right
+  // round, across the throat (its ends meet at the back)
   const ys = sy - 0.1;
   const s = eased(sectionAt(st, ys), 0.55);
-  const roll = spread(0.45, Math.PI * 2 - 0.45, 40).map((phi) => onSection(s, phi));
+  const roll = (printing() ? spread(0.45, Math.PI * 2 - 0.45, 40) : spread(Math.PI, Math.PI * 3, 48)).map((phi) => onSection(s, phi));
   tubeAlong(m, roll, roll.map(() => 0.3), clothPaint("#f6f3ea", ID.ermine), { sides: 12, capStart: 0.2, capEnd: 0.2 });
   ermineSpots(
     m,

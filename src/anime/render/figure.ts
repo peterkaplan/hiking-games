@@ -8,6 +8,7 @@ import { handSizeOf, MUFFLE_SCALE, muffleCentre, muffleHand } from "./body3d/pos
 import { capsule, cel, circle, ellipse, inkOf, inkRing, lineWidthOf, lum, mixColor, oneShape, pathOf, pointingFist, shadeOf, type Tube, tube } from "./cel";
 import type { Look } from "./looks";
 import { brush, type P, smooth, trace } from "./pen";
+import { printing } from "./style";
 
 /**
  * The body and its clothes. Everything here is drawn the way a key animator
@@ -53,11 +54,91 @@ const furClump = (j: number): [number, number, number] => {
 const furLen = (c: number) => FUR.len[0] + (FUR.len[1] - FUR.len[0]) * hash(`furc${c}`);
 
 /**
+ * A fur mantle's edge on the screen, drawn as locks rather than teeth: `clumps` locks along each band, their widths
+ * wandering by `wide` of the mean, each its own length (`len`, a share of the mean, by hash). A lock's lower edge
+ * swells out from the notch before it in a curve, runs to a point `tip` of the band's depth (times its length) below,
+ * set `hook` of the lock's width on toward the shoulder's end, and turns back up to the next notch in a hooked curve;
+ * its top edge the same, shallower (`top`). The shade is one shape over the lower part of the band and the locks
+ * (`shade` across, from the band's top edge at -0.24 to the notches at `notch`): its top edge one scallop per lock,
+ * highest between locks and `scallop` lower at a lock's middle, where it turns most to the light.
+ */
+const FUR_SCREEN = {
+  clumps: 6,
+  wide: 0.25,
+  len: [0.6, 1.4],
+  notch: 0.26,
+  tip: 0.34,
+  hook: 0.3,
+  top: [-0.22, -0.3, 0.06],
+  shade: 0.12,
+  scallop: 0.08,
+  steps: 6,
+} as const;
+
+/** Where each lock of a mantle's edge starts, as k (0 at the neck, 1 at the shoulder's end), and where the last ends. */
+const furLocks = (): number[] => {
+  const n = FUR_SCREEN.clumps;
+  const w = Array.from({ length: n }, (_, c) => 1 + FUR_SCREEN.wide * (2 * hash(`furw${c}`) - 1));
+  const sum = w.reduce((a, b) => a + b, 0);
+  const at = [0];
+  for (const x of w) {
+    at.push((at.at(-1) ?? 0) + x / sum);
+  }
+  return at;
+};
+
+/** A quadratic from a through control c to b, `FUR_SCREEN.steps` points after a. */
+const quad = (a: [number, number], c: [number, number], b: [number, number]): [number, number][] =>
+  Array.from({ length: FUR_SCREEN.steps }, (_, i) => {
+    const t = (i + 1) / FUR_SCREEN.steps;
+    const u = 1 - t;
+    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+  });
+
+const furScreen = (edge: "top" | "hem" | "shade"): [number, number][] => {
+  const at = furLocks();
+  const n = FUR_SCREEN.clumps;
+  const out: [number, number][] = [];
+  if (edge === "shade") {
+    for (let c = 0; c < n; c += 1) {
+      const a = at[c] ?? 0;
+      const b = at[c + 1] ?? 1;
+      for (let i = c === 0 ? 0 : 1; i <= 8; i += 1) {
+        const local = i / 8;
+        out.push([a + (b - a) * local, FUR_SCREEN.shade + FUR_SCREEN.scallop * Math.sin(Math.PI * local) ** 0.7]);
+      }
+    }
+    return out;
+  }
+  const [notchTop, tipTop, longTop] = FUR_SCREEN.top;
+  let from: [number, number] = [0, edge === "top" ? notchTop : FUR_SCREEN.notch];
+  out.push(from);
+  for (let c = 0; c < n; c += 1) {
+    const a = at[c] ?? 0;
+    const b = at[c + 1] ?? 1;
+    const w = b - a;
+    const len = FUR_SCREEN.len[0] + (FUR_SCREEN.len[1] - FUR_SCREEN.len[0]) * hash(`furc${edge}${c}`);
+    const notch = edge === "top" ? notchTop : FUR_SCREEN.notch;
+    const tipOff = edge === "top" ? tipTop - longTop * len : 0.3 + FUR_SCREEN.tip * len;
+    const tip: [number, number] = [a + w * (0.5 + FUR_SCREEN.hook), tipOff];
+    const next: [number, number] = [b, notch];
+    // the lock swells out from the notch before it, then hooks back up to the next
+    out.push(...quad(from, [a + 0.1 * w, notch + 0.75 * (tipOff - notch)], tip));
+    out.push(...quad(tip, [b - 0.08 * w, notch + 0.45 * (tipOff - notch)], next));
+    from = next;
+  }
+  return edge === "top" ? out : out.reverse();
+};
+
+/**
  * The points of one edge of a fur mantle with `tufts` tufts along it, as [k, off]: k from 0 at the neck to 1 at
  * the shoulder's end, off across the band (FUR). "top" runs from the neck out; "hem" runs back from the shoulder's
  * end to the neck; "shade" is the top of the shadow under the fur, from the neck out.
  */
 export const furLine = (edge: "top" | "hem" | "shade", tufts: number): [number, number][] => {
+  if (!printing()) {
+    return furScreen(edge);
+  }
   const out: [number, number][] = [];
   if (edge === "shade") {
     const m = tufts * 6;

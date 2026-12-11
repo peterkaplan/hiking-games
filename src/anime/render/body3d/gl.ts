@@ -357,26 +357,31 @@ const ARM_SHADE = { reach: 0.14, gap: 0.02, side: -0.35 } as const;
  * An ermine collar on video, drawn instead of shaded: its lower edge is cut into pointed tufts `spacing` apart along
  * the roll (figure units, wandering by `jitter` of that), each `len` of the strip below `cut` long (cut as a normal's
  * downward share; the top edge the same, shallower, above `top`), its point hooked `hook` of a spacing outward from
- * the body; the shadow under the roll hangs in one lobe per tuft, `lobe` deeper at its middle, and over its face the
- * tufts lie in staggered rows `row` apart (as a normal's upward share), each turning to the key as a small ball, so
- * the key's shadow edge runs over the roll as a row of tuft shapes; and roughly every
+ * the body, its sides swelling and its tip curving out; the shadow is one shape over the roll's lower part, below
+ * `shade` (a normal's upward share), its top edge one scallop per `clump` (figure units) along the roll, `scallop`
+ * lower at a clump's middle, and the side turned from the key; and roughly every
  * `every`th tuft carries a black tail, a teardrop `tail` wide and tall (figure units) with its point up, in place of
  * the modelled spots (`color`, flagged by geometryOf `fur`).
  */
 const ERMINE = {
+  clump: 0.5,
+  shade: -0.3,
+  scallop: 0.15,
   spacing: 0.2,
   jitter: 0.3,
   len: [0.55, 1.0],
   cut: 0.45,
   top: 0.8,
   hook: 0.3,
-  lobe: 0.35,
   every: 0.3,
-  row: 0.5,
   tail: [0.075, 0.16],
   color: [26, 26, 34],
   roll: -2,
   spot: -1,
+  band: -3,
+  foot: 0.16,
+  bandShade: 0.2,
+  tailAt: 0.27,
 } as const;
 
 /**
@@ -564,8 +569,6 @@ void main() {
     discard;
   }
   bool roll = uVideo > 0.5 && limbMesh == ${ERMINE.roll};
-  float rollLobe = 0.0;
-  float rollU = 0.0;
   bool rollTail = false;
   if (roll) {
     // tufts along the roll: its lower and upper edge cut into points, hooked outward
@@ -582,13 +585,11 @@ void main() {
       float c = c0 + float(k);
       float at = (c + 0.5 + ${ERMINE.jitter.toFixed(2)} * (2.0 * hash(vec2(c, 5.0)) - 1.0)) * sp;
       float len = mix(${ERMINE.len[0].toFixed(2)}, ${ERMINE.len[1].toFixed(2)}, hash(vec2(c, 11.0)));
-      float x = s - at - hook * ${ERMINE.hook.toFixed(2)} * sp * low;
-      keep = keep || (low > 0.0 && abs(x) < wide * (1.0 - low / len));
+      // the tip curves out toward the hook as it narrows, its sides swelling (a lock, not a tooth)
+      float f = min(low / len, 1.0);
+      float x = s - at - hook * ${ERMINE.hook.toFixed(2)} * sp * f * f;
+      keep = keep || (low > 0.0 && abs(x) < wide * (1.0 - pow(f, 1.6)));
       keep = keep || (high > 0.0 && abs(s - at) < wide * (1.0 - high / (0.6 * len)));
-      float lobe = 1.0 - pow(min(abs(s - at) / wide, 1.0), 2.0);
-      if (lobe > rollLobe) {
-        rollLobe = lobe;
-      }
       // a black tail, its point up, hanging from every so many tufts, on the side seen
       if (hash(vec2(c, 9.0)) < ${ERMINE.every.toFixed(2)} && n.z > 0.35) {
         float v0 = 0.12 + 0.18 * hash(vec2(c, 13.0));
@@ -600,13 +601,38 @@ void main() {
     if (!keep) {
       discard;
     }
-    // over the face of the roll the tufts lie in staggered rows: where this point falls in its tuft, -1 to 1 each way
-    float row = floor((ny + 1.0) / ${ERMINE.row.toFixed(2)});
-    float w = (ny + 1.0) / ${ERMINE.row.toFixed(2)} - row - 0.5;
-    float sr = s + 0.5 * sp * mod(row, 2.0);
-    float cr = floor(sr / sp);
-    float ar = (cr + 0.5 + ${ERMINE.jitter.toFixed(2)} * (2.0 * hash(vec2(cr, row + 21.0)) - 1.0)) * sp;
-    rollU = clamp(1.0 - pow((sr - ar) / wide, 2.0) - 4.0 * w * w, -1.0, 1.0);
+  }
+  // an ermine band round a skirt's hem: its foot cut into the same hooked tufts as the collar's (foot deep), its
+  // lower part in one scalloped shade, black tails in place of the modelled spots
+  bool furBand = uVideo > 0.5 && limbMesh == ${ERMINE.band};
+  float bandSc = 0.0;
+  if (furBand) {
+    float h = -2.0 - vDrape;
+    float s = vW.x;
+    float hook = vW.x < uMidAt.x ? -1.0 : 1.0;
+    float sp = ${ERMINE.spacing.toFixed(3)};
+    float wide = 0.5 * sp;
+    float low = clamp((${ERMINE.foot.toFixed(2)} - h) / ${ERMINE.foot.toFixed(2)}, 0.0, 1.0);
+    bool keep = low <= 0.0;
+    float c0 = floor(s / sp);
+    for (int k = -1; k <= 1; k++) {
+      float c = c0 + float(k);
+      float at = (c + 0.5 + ${ERMINE.jitter.toFixed(2)} * (2.0 * hash(vec2(c, 5.0)) - 1.0)) * sp;
+      float len = mix(${ERMINE.len[0].toFixed(2)}, ${ERMINE.len[1].toFixed(2)}, hash(vec2(c, 11.0)));
+      float f = min(low / len, 1.0);
+      float x = s - at - hook * ${ERMINE.hook.toFixed(2)} * sp * f * f;
+      keep = keep || (low > 0.0 && low < len && abs(x) < wide * (1.0 - pow(f, 1.6)));
+      if (hash(vec2(c, 9.0)) < ${ERMINE.every.toFixed(2)}) {
+        float dy = (h - ${ERMINE.tailAt.toFixed(2)}) / ${(ERMINE.tail[1] / 2).toFixed(3)};
+        float dx = (s - at) / ${(ERMINE.tail[0] / 2).toFixed(3)};
+        rollTail = rollTail || (dy < 0.0 ? dx * dx + dy * dy < 1.0 : dy < 1.0 && abs(dx) < pow(1.0 - dy, 1.3));
+      }
+    }
+    if (!keep) {
+      discard;
+    }
+    float lc = fract(s / ${ERMINE.clump.toFixed(3)} + 0.37);
+    bandSc = ${ERMINE.bandShade.toFixed(2)} - 0.07 * pow(sin(3.14159265 * lc), 0.7) - h;
   }
   // the inside of a skirt or a cuff, seen past its edge, is in shadow: a triangle seen from its back (a mirrored
   // drawing turns every triangle over), decided once for the whole triangle, so it never flickers pixel by pixel
@@ -748,12 +774,19 @@ void main() {
   vec3 lit = vFill;
   vec3 shade = vShade;
   if (roll) {
-    // the shadow under an ermine roll in one lobe per tuft, and its side away from the key edged by the tufts
-    // each tuft turns to the light as a small ball of its own, so the edge of the key's shadow runs over the roll as
-    // a row of scallops, one per tuft
-    // (only near that edge: a tuft's far half is in shadow where the roll is already turning from the key)
-    float db = d + 0.2 * (rollU - 0.2);
-    dark = inside || normalize(vN).y < -0.05 - ${ERMINE.lobe.toFixed(2)} * rollLobe || db < uTerminator;
+    // the shadow on an ermine roll is one shape: over its lower part (below the shade line as a normal's upward share), its
+    // top edge a scallop per clump of tufts, lowest at a clump's middle where it turns most to the light; and the
+    // side turned from the key, along the key's own edge (a tuft-by-tuft edge left lit islands in the shade)
+    float lc = fract(vW.x / ${ERMINE.clump.toFixed(3)} + 0.37);
+    float sc = pow(sin(3.14159265 * lc), 0.7);
+    dark = inside || normalize(vN).y < ${ERMINE.shade.toFixed(2)} - ${ERMINE.scallop.toFixed(2)} * sc || d < uTerminator;
+    if (rollTail) {
+      lit = vec3(${ERMINE.color.map((c) => (c / 255).toFixed(3)).join(", ")});
+      shade = lit;
+    }
+  }
+  if (furBand) {
+    dark = dark || bandSc > 0.0;
     if (rollTail) {
       lit = vec3(${ERMINE.color.map((c) => (c / 255).toFixed(3)).join(", ")});
       shade = lit;
@@ -2557,6 +2590,33 @@ const furOf = (m: Built, limb: Float32Array) => {
 };
 
 /**
+ * The ermine on a skirt (a band round the hem, one down the front), flagged for the cel pass (ERMINE.band) with each
+ * vertex's height over the band's foot (figure units) in its drape slot as -2 less the height (a drape slot under -1
+ * is not hanging cloth); the modelled spots on it, as on the collar.
+ */
+const bandOf = (m: Built, limb: Float32Array, drape: Float32Array) => {
+  let y0 = Number.POSITIVE_INFINITY;
+  for (let v = 0; v < limb.length; v += 1) {
+    if (m.paint[v * PAINT + 9] === ID.ermine) {
+      y0 = Math.min(y0, m.pos[v * 3 + 1] ?? 0);
+    }
+  }
+  if (!Number.isFinite(y0)) {
+    return;
+  }
+  const spots = new Float32Array(limb.length);
+  furOf(m, spots);
+  for (let v = 0; v < limb.length; v += 1) {
+    if (spots[v] === ERMINE.spot) {
+      limb[v] = ERMINE.spot;
+    } else if (m.paint[v * PAINT + 9] === ID.ermine) {
+      limb[v] = ERMINE.band;
+      drape[v * 3] = -2 - ((m.pos[v * 3 + 1] ?? 0) - y0);
+    }
+  }
+};
+
+/**
  * A built mesh as a three geometry with the paint attributes the cel pass reads. A mesh may carry `bias` (one
  * number per vertex, added to N.L: below zero pulls the shadow over the vertex, above pushes it off), painted
  * where the cloth tucks under (a collar, an armpit, a hem) or faces the light square on; without it, 0. It may carry
@@ -2653,8 +2713,12 @@ export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array; n
   if (m.fur) {
     furOf(m, limb);
   }
+  const drape = drapeOf(m, Boolean(m.skirt));
+  if (m.skirt) {
+    bandOf(m, limb, drape);
+  }
   geo.setAttribute("aLimb", new BufferAttribute(limb, 1));
-  geo.setAttribute("aDrape", new BufferAttribute(drapeOf(m, Boolean(m.skirt)), 3));
+  geo.setAttribute("aDrape", new BufferAttribute(drape, 3));
   geo.setIndex(new BufferAttribute(new Uint32Array(m.idx), 1));
   return geo;
 };
