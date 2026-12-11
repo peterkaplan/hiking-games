@@ -3611,7 +3611,6 @@ const drawFall = (ctx: Ctx2D, look: Look, paint: HairPaint & { line: string }, d
   const right = side(1).reverse();
   const tipsOut = flicks.slice();
   const outline = joined([left, ...hemRuns, right]).map(hangAt);
-  // console.log("DBGFALL", JSON.stringify({ top, bottom, L, hb, tips, hemNotches, n: outline.length, left: left.slice(0, 3), sample: outline.filter((_, i) => i % 15 === 0) }));
   // the drills hang at both sides, behind the fall
   if (fall.drills) {
     for (const s of [-1, 1]) {
@@ -3658,8 +3657,9 @@ const drawFall = (ctx: Ctx2D, look: Look, paint: HairPaint & { line: string }, d
   }
   // a line up each lock from near its point, fading toward the top
   const lockLine = (root: P, tip: P, bow: number) => {
-    const spine = arcTo(root, tip, bow, 16);
-    brush(ctx, spine.slice(8, 16).reverse().map(hangAt), { w: [0, 0.016, 0.02, 0.008], color: line });
+    // from 0.92 of the way to the tip back to halfway up the lock
+    const spine = arcTo(root, tip, bow, 50);
+    brush(ctx, spine.slice(25, 47).reverse().map(hangAt), { w: [0, 0.016, 0.02, 0.008], color: line });
   };
   for (const [i, p] of points.entries()) {
     const tip = tips[i] ?? p;
