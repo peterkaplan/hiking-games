@@ -280,7 +280,8 @@ void main() {
   // the one its body's own section has there, keeping how far it tips up or down, so the shadow comes in across
   // the front as a curve instead of stopping at the side seams
   vec3 nl = n;
-  if (dot(vRound, vRound) > 0.25) {
+  bool rounded = dot(vRound, vRound) > 0.25;
+  if (rounded) {
     vec3 r = normalize(vec3(vRound.x, 0.0, vRound.z));
     r.z = abs(r.z);
     float tip = max(n.y, 0.0) * ${ROUND_TIP.toFixed(2)};
@@ -291,7 +292,18 @@ void main() {
   int mat = materialOf(int(round(vId)));
   // N.L, pushed on or off by the shadow bias painted on the mesh
   float d = dot(seen, uLight) + vBias;
-  bool dark = inside || d < uTerminator;
+  int pid = int(round(vId));
+  // the line placed to shape the figure is the torso's; a limb is a tube, and a tube under a raised line is lit
+  // only down its middle, a stripe with shadow on both sides. On video a limb keeps the house line and its side
+  // toward the key stays lit, so it has one shadow edge, on its far side.
+  bool limb = !rounded && ((pid >= ${ID.legL} && pid <= ${ID.sockR}) || (pid >= ${ID.trousers} && pid <= ${ID.cuffR}) ||
+    (pid >= ${ID.shirtCuffL} && pid <= ${ID.trouserR}) || (pid >= ${ID.gauntletL} && pid <= ${ID.kneeR}) ||
+    pid == ${ID.bootL} || pid == ${ID.bootR} || pid == ${ID.bracerL} || pid == ${ID.bracerR});
+  bool limbVideo = limb && uVideo > 0.5;
+  bool dark = inside || d < (limbVideo ? ${TERMINATOR.toFixed(2)} : uTerminator);
+  if (limbVideo && !inside && length(n.xy) > 0.2 && dot(normalize(n.xy), uLight.xy) > 0.0) {
+    dark = false;
+  }
   vec3 lit = vFill;
   vec3 shade = vShade;
   // where the key glances straight back at the lens: metal's streak, leather's sheen
@@ -307,7 +319,7 @@ void main() {
     // lens shape, widest where the plate bulges up a
     // little toward the key (the top of a breastplate) and running out to points above and below; not on the
     // narrow lames (pauldrons, faulds, tassets, a gorget), whose few facets would step it
-    int id = int(round(vId));
+    int id = pid;
     bool lame = (id >= ${ID.fauld} && id <= ${ID.pauldron2R}) || id == ${ID.gorget};
     float across = abs(vPlate - 0.25);
     float halfWidth = 0.045 * smoothstep(-0.1, 0.12, n.y) * (1.0 - smoothstep(0.3, 0.55, n.y));
