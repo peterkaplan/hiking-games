@@ -298,28 +298,94 @@ const shareOf = (shade: string, base: string) => {
   return `rgb(${ch(0)},${ch(1)},${ch(2)})`;
 };
 
-const drawHeadwear = (ctx: Ctx2D, look: Look) => {
-  if (look.extras.includes("helmet")) {
+/** The brim's shadow: its lower edge follows the brim's curve, lowest under the middle where the brim stands out. */
+const brimShadowPath = (ctx: Ctx2D) => {
+  ctx.beginPath();
+  ctx.moveTo(-1.4, -0.3);
+  ctx.lineTo(1.4, -0.3);
+  ctx.lineTo(1.4, 0.02);
+  ctx.bezierCurveTo(0.8, 0.2, 0.4, 0.27, 0.04, 0.27);
+  ctx.bezierCurveTo(-0.4, 0.27, -0.8, 0.2, -1.4, 0.02);
+  ctx.closePath();
+};
+
+/** Draws the head (back hair and front) into another context, under the transform that context already has. */
+type HeadInto = (into: Ctx2D) => void;
+
+let brimLayer: HTMLCanvasElement | undefined;
+
+/**
+ * The brim's shadow over the brow and the eyes: one hard shape of shade laid over the face and the hair alike as a
+ * multiply that takes the skin exactly to its shade, so the hair under it darkens by the same share. It falls only
+ * where the head is painted: the head is drawn again into a layer the size of the shadow's box, the shadow's colour
+ * kept where that layer has paint, and the layer multiplied over the frame, so none of it lands on the background
+ * past the hair whichever way the head is turned or tipped. Without a way to draw the head it is clipped to an
+ * ellipse inside the head.
+ */
+const drawBrimShadow = (ctx: Ctx2D, look: Look, headInto?: HeadInto) => {
+  const shade = shareOf(mixColor(look.skinShade, look.hairLine, 0.2), look.skin);
+  const m = ctx.getTransform();
+  const corners = [
+    [-1.4, -0.3],
+    [1.4, -0.3],
+    [1.4, 0.3],
+    [-1.4, 0.3],
+  ].map(([x = 0, y = 0]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] as const);
+  const xs = corners.map((p) => p[0]);
+  const ys = corners.map((p) => p[1]);
+  const x0 = Math.floor(Math.min(...xs)) - 2;
+  const y0 = Math.floor(Math.min(...ys)) - 2;
+  const w = Math.ceil(Math.max(...xs)) + 2 - x0;
+  const h = Math.ceil(Math.max(...ys)) + 2 - y0;
+  const lc = headInto && w > 0 && h > 0 && w < 4096 && h < 4096 ? layerFor(w, h) : null;
+  if (!(headInto && lc)) {
     ctx.save();
     ctx.beginPath();
-    // the brim's shadow over the brow and the eyes: one hard shape of shade, its lower edge following the brim's
-    // curve (lowest under the middle, where the brim stands furthest out), laid over the face and the hair alike as
-    // a multiply that takes the skin exactly to its shade, so the hair under it darkens by the same share
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(0.02, 0.2, 1.12, 1.3, 0, 0, TAU);
+    ctx.ellipse(-0.08, 0.2, 0.99, 1.3, 0, 0, TAU);
     ctx.clip();
     ctx.globalCompositeOperation = "multiply";
-    ctx.fillStyle = shareOf(mixColor(look.skinShade, look.hairLine, 0.2), look.skin);
-    ctx.beginPath();
-    ctx.moveTo(-1.4, -0.3);
-    ctx.lineTo(1.4, -0.3);
-    ctx.lineTo(1.4, 0.02);
-    ctx.bezierCurveTo(0.8, 0.2, 0.4, 0.27, 0.04, 0.27);
-    ctx.bezierCurveTo(-0.4, 0.27, -0.8, 0.2, -1.4, 0.02);
-    ctx.closePath();
+    ctx.fillStyle = shade;
+    brimShadowPath(ctx);
     ctx.fill();
     ctx.restore();
+    return;
+  }
+  lc.setTransform(m.a, m.b, m.c, m.d, m.e - x0, m.f - y0);
+  headInto(lc);
+  lc.globalCompositeOperation = "source-in";
+  lc.fillStyle = shade;
+  brimShadowPath(lc);
+  lc.fill();
+  lc.globalCompositeOperation = "source-over";
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.drawImage(lc.canvas, 0, 0, w, h, x0, y0, w, h);
+  ctx.restore();
+};
+
+/** The reused layer, cleared, at least `w` by `h`. */
+const layerFor = (w: number, h: number) => {
+  brimLayer = brimLayer ?? document.createElement("canvas");
+  if (brimLayer.width < w || brimLayer.height < h) {
+    brimLayer.width = Math.max(brimLayer.width, w);
+    brimLayer.height = Math.max(brimLayer.height, h);
+  }
+  const lc = brimLayer.getContext("2d");
+  if (!lc) {
+    return null;
+  }
+  lc.setTransform(1, 0, 0, 1, 0, 0);
+  lc.globalCompositeOperation = "source-over";
+  lc.globalAlpha = 1;
+  lc.clearRect(0, 0, brimLayer.width, brimLayer.height);
+  return lc;
+};
+
+const drawHeadwear = (ctx: Ctx2D, look: Look, headInto?: HeadInto) => {
+  if (look.extras.includes("helmet")) {
+    ctx.save();
+    drawBrimShadow(ctx, look, headInto);
     ctx.beginPath();
     ctx.moveTo(-1.16, -0.18);
     ctx.bezierCurveTo(-1.24, -1.62, 1.24, -1.62, 1.16, -0.18);
@@ -406,8 +472,8 @@ const drawCrown = (ctx: Ctx2D) => {
   ctx.restore();
 };
 
-const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton) => {
-  drawHeadwear(ctx, look);
+const drawAccessories = (ctx: Ctx2D, look: Look, sk: Skeleton, headInto?: HeadInto) => {
+  drawHeadwear(ctx, look, headInto);
   if (look.extras.includes("crown")) {
     drawCrown(ctx);
   }
@@ -647,7 +713,17 @@ export const drawCharacter = (
         drawEmotes(ctx, state.spec, state.time);
       }
     } else if (!faceState.back) {
-      drawAccessories(ctx, look, sk);
+      // the head again, for headwear whose shadow falls only on the head as drawn
+      const headInto: HeadInto = (into) => {
+        if (design) {
+          drawPortraitBack(into, look, design, sway, false);
+          drawPortraitFront(into, look, design, faceState, sway);
+        } else {
+          drawHeadBack(into, look, sway, false, false);
+          drawHeadFront(into, look, faceState, sway);
+        }
+      };
+      drawAccessories(ctx, look, sk, headInto);
       drawEmotes(ctx, state.spec, state.time);
     }
     ctx.restore();
