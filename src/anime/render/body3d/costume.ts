@@ -3,14 +3,15 @@ import { mixColor, shadeOf } from "../cel";
 import type { Look } from "../looks";
 import { printing } from "../style";
 import { MATERIALS } from "./material";
-import { lerp, smoothstep, type V3 } from "./math";
-import { ellipsoid, markPaint, type Mesh, newMesh, type Paint, sheet, tubeAlong } from "./mesh";
+import { cross, dot, len, lerp, smoothstep, sub, type V3 } from "./math";
+import { ellipsoid, framesAlong, markPaint, type Mesh, newMesh, type Paint, sheet, tubeAlong } from "./mesh";
 import {
   around,
   badge,
   blouse,
   buildSkirt,
   clothPaint,
+  coat,
   type Garments,
   garmentsFor as baseGarments,
   halves,
@@ -26,7 +27,7 @@ import {
   skirtSection,
   stud,
 } from "./outfit";
-import { bodySections, eased, onSection, type Section, sectionAt, spread } from "./shape";
+import { bodySections, eased, onSection, phiAt, type Section, sectionAt, spread } from "./shape";
 
 /**
  * The fantasy cast's costumes, modelled as the sword is: hard separate pieces
@@ -42,6 +43,7 @@ import { bodySections, eased, onSection, type Section, sectionAt, spread } from 
  *   kit:thief      Mimi: a cropped jacket over a band top, a short skirt, a sash, boots
  *   kit:guild      Sarah: a blouse, a bodice, a long gored skirt with a hem band
  *   kit:demon      Lilith: an oversized cape with a high collar over her robe
+ *   kit:noble      the noble: his frock coat, a cape to the calf, a fox-fur collar
  *
  * With the `nocape` extra a kit is worn without its cape (indoors, or to see the body's own line on a model sheet).
  */
@@ -75,6 +77,7 @@ for (const id of [ID.belt, ID.pouch, ID.bootL, ID.bootR, ID.vest, ID.bracerL, ID
   MATERIALS.set(id, "leather");
 }
 MATERIALS.set(ID.ermine, "fur");
+MATERIALS.set(ID.mantle, "fur");
 
 const pairOf = (fill: string, l: number, r: number): Pair => [clothPaint(fill, l), clothPaint(fill, r)];
 
@@ -396,23 +399,29 @@ const plate = (look: Look, b: Build, st: Section[], p: Plate): Garments => {
 
 // the plate is the look's own cloth (looks.ts `takeru`): a mid steel that prints in the figure's indigo, not the
 // cream of skin; its rolled edges are thick and gold, so the plate's edge reads against the doublet
+/**
+ * The Hero's colours on video: bright steel plate, a royal-blue cape lined in gold. The print keeps the look's own
+ * mid steel and its cape (looks.ts `takeru`), which print in the figures' indigo, not the cream of skin.
+ */
+const HERO_VIDEO = { metal: "#c9d1de", dark: "#5a6478", cape: "#2a4fb8" } as const;
+
 const hero = (look: Look, b: Build, st: Section[]) =>
   plate(look, b, st, {
-    metal: look.cloth,
-    dark: look.clothShade,
+    metal: printing() ? look.cloth : HERO_VIDEO.metal,
+    dark: printing() ? look.clothShade : HERO_VIDEO.dark,
     trim: "#e0b850",
     rim: 0.085,
     box: 2.3,
     ridge: 0.14,
     bulk: 0.16,
-    pauldron: 1.75,
-    lames: 3,
-    fin: false,
-    armhole: 0.95,
+    pauldron: 2.3,
+    lames: 2,
+    fin: true,
+    armhole: 1.1,
     tassets: 2,
     greave: 1.0,
     gorget: false,
-    cape: { hem: b.floorY - 0.9, ease: 0.42, flare: 0.6 * b.shoulderW, folds: 7, depth: 0.38, wrapTop: 1.0, wrapLow: 1.75, fill: look.trim, lining: "#f2e6c8", collar: 0 },
+    cape: { hem: b.floorY - 0.9, ease: 0.42, flare: 0.6 * b.shoulderW, folds: 7, depth: 0.38, wrapTop: 0.75, wrapLow: 1.75, fill: printing() ? look.trim : HERO_VIDEO.cape, lining: "#e0b850", collar: 0.35 },
   });
 
 const knight = (look: Look, b: Build, st: Section[]) =>
@@ -442,28 +451,73 @@ const ermineSpots = (m: Mesh, pts: V3[], every: number) => {
   }
 };
 
+/**
+ * Fur's edge on a roll of fur along `path`: the radius scalloped into tufts round the roll, the tufts twisting
+ * along it (r·(1 + 0.12·|sin(8φ + 5s)|), φ round the roll, s along it).
+ */
+const furred = (path: V3[]) => {
+  const { tangents, normals } = framesAlong(path);
+  const along: number[] = [0];
+  for (let i = 1; i < path.length; i += 1) {
+    along.push((along[i - 1] ?? 0) + len(sub(path[i] as V3, path[i - 1] as V3)));
+  }
+  return (i: number, d: V3) => {
+    const n = normals[i] ?? [1, 0, 0];
+    const bi = cross(n, tangents[i] ?? [0, 1, 0]);
+    const phi = Math.atan2(dot(d, bi), dot(d, n));
+    return 1 + 0.12 * Math.abs(Math.sin(8 * phi + 5 * (along[i] ?? 0)));
+  };
+};
+
+const ERMINE = "#f6f3ea";
+// a hair off the collar's tail colour, so the cel pass keeps these as modelled marks
+const ERMINE_TAIL = "#1c1a24";
+
+/**
+ * The King's ermine mantle: one shell of white fur over the shoulders and the tops of the arms to below the chest,
+ * open down the front, its hem scalloped in tufts, the black tail tips set in it in staggered rows.
+ */
+const mantle = (m: Mesh, st: Section[], b: Build) => {
+  const sy = b.shoulderY;
+  const y0 = sy - 0.5;
+  const y1 = sy + 1.35;
+  const at = (y: number): Section => {
+    // over the cape's top (its ease 0.34 there), and out over the tops of the arms, so they come out from under it
+    const s = eased(sectionAt(st, y), 0.42 + 0.2 * smoothstep(y0, y1, y));
+    return { ...s, rx: s.rx + 0.32 * smoothstep(sy - 0.45, sy + 0.25, y) };
+  };
+  const ys = spread(y0, y1, Math.round((y1 - y0) / 0.1));
+  // open down the front by a hand's breadth (an angle on a squared section is not a width: take it from the width)
+  const rows = ys.map((y, k) =>
+    spread(phiAt(at(y), 0.16), Math.PI * 2 - phiAt(at(y), 0.16), 72).map((phi) => {
+      const p = onSection(at(y), phi);
+      // the hem falls in tufts
+      return k === ys.length - 1 ? ([p[0], p[1] - 0.08 * Math.abs(Math.sin(9 * phi)), p[2]] as V3) : p;
+    })
+  );
+  sheet(m, rows, clothPaint(ERMINE, ID.mantle), false);
+  // the tail tips, every 0.35 rad round and 0.4 down, each row set half a step over: small, modelled marks (not the
+  // collar's drawn tails)
+  for (let r = 0; r < 4; r += 1) {
+    const y = sy - 0.15 + r * 0.4;
+    for (let phi = 0.4 + (r % 2) * 0.175; phi < Math.PI * 2 - 0.3; phi += 0.35) {
+      const p = onSection(eased(at(y), 0.025), phi);
+      ellipsoid(m, p, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.045, 0.09, 0.045], clothPaint(ERMINE_TAIL, ID.button), 6);
+    }
+  }
+};
+
 const king = (look: Look, b: Build, st: Section[]): Garments => {
   const g = robe(look, b, st);
   const m = g.torso;
-  const sy = b.shoulderY;
   cape(m, st, b, { hem: b.floorY - 0.4, ease: 0.3, flare: 0.6 * b.shoulderW + 0.2, folds: 8, depth: 0.36, wrapTop: 0.7, wrapLow: 1.6, fill: mixColor(look.cloth, "#000000", 0.15), lining: look.trim, collar: 0 });
-  // the ermine collar: a thick roll of fur round the shoulders, open at the throat; on the screen one roll right
-  // round, across the throat (its ends meet at the back)
-  const ys = sy - 0.1;
-  const s = eased(sectionAt(st, ys), 0.55);
-  const roll = (printing() ? spread(0.45, Math.PI * 2 - 0.45, 40) : spread(Math.PI, Math.PI * 3, 48)).map((phi) => onSection(s, phi));
-  tubeAlong(m, roll, roll.map(() => 0.3), clothPaint("#f6f3ea", ID.ermine), { sides: 12, capStart: 0.2, capEnd: 0.2 });
-  ermineSpots(
-    m,
-    roll.map((p) => outward(p, 0, 0.29)),
-    3
-  );
+  mantle(m, st, b);
   // an ermine band down the front of the robe and round its hem, on the skirt so it swings with it
   const skirt = g.skirt;
   if (skirt) {
     const cut: SkirtCut = robeCut(look, b);
     const sec = skirtSection(st, b, cut);
-    const fur = clothPaint("#f6f3ea", ID.ermine);
+    const fur = clothPaint(ERMINE, ID.ermine);
     const sm = skirt.mesh;
     const hemRows = spread(cut.hem - 0.45, cut.hem + 0.02, 3).map((y) => {
       const ss = sec(y);
@@ -685,6 +739,21 @@ const guild = (look: Look, b: Build, st: Section[]): Garments => {
   };
 };
 
+/**
+ * The noble: his frock coat, a cape from the shoulders to the calf in a darker shade of the coat lined in the trim's
+ * silver, a collar of grey fox fur round the shoulders, open at the throat.
+ */
+const noble = (look: Look, b: Build, st: Section[]): Garments => {
+  const g = coat(look, b, st);
+  const m = g.torso;
+  const sy = b.shoulderY;
+  cape(m, st, b, { hem: b.floorY - 2.0, ease: 0.34, flare: 0.5 * b.shoulderW, folds: 7, depth: 0.3, wrapTop: 0.95, wrapLow: 1.7, fill: mixColor(look.cloth, "#000000", 0.3), lining: mixColor(look.trim, look.cloth, 0.3), collar: 0 });
+  const s = eased(sectionAt(st, sy - 0.12), 0.46);
+  const roll = spread(0.5, Math.PI * 2 - 0.5, 48).map((phi) => onSection(s, phi));
+  tubeAlong(m, roll, roll.map(() => 0.36), clothPaint("#c8c4bc", ID.mantle), { sides: 16, capStart: 0.24, capEnd: 0.24, shape: furred(roll) });
+  return { ...g, torso: m };
+};
+
 const demon = (look: Look, b: Build, st: Section[]): Garments => {
   const g = robe(look, b, st);
   const m = g.torso;
@@ -702,6 +771,7 @@ const KITS: Record<string, (look: Look, b: Build, st: Section[]) => Garments> = 
   "kit:thief": thief,
   "kit:guild": guild,
   "kit:demon": demon,
+  "kit:noble": noble,
 };
 
 /** The look's kit, if it wears one. */

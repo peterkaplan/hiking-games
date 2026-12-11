@@ -330,7 +330,8 @@ const derive = (from: string, over: Partial<Look>): Look => ({ ...(BASE[from] as
 const hair = (h: [string, string, string, string]): Partial<Look> => ({ hair: h[0], hairShade: h[1], hairLight: h[2], hairLine: h[3] });
 const eyes = (e: [string, string, string]): Partial<Look> => ({ eye: e[0], eyeDark: e[1], eyeLight: e[2] });
 
-const BLACK: [string, string, string, string] = ["#2c2a36", "#1a1822", "#6a6880", "#07060c"];
+// black hair is a blue-black with a lit tone, so it reads as hair and not a hole at a phone's size
+const BLACK: [string, string, string, string] = ["#3a3e54", "#252838", "#8088a8", "#191a28"];
 const BROWN: [string, string, string, string] = ["#5a4038", "#3a2822", "#94786a", "#20120e"];
 const CHESTNUT: [string, string, string, string] = ["#a0603e", "#74401f", "#d59a72", "#40200e"];
 const SILVER: [string, string, string, string] = ["#c9ccd8", "#9a9eb2", "#f4f5fa", "#4c5068"];
@@ -357,9 +358,18 @@ const HERO_BUILD = { shoulderW: 2.08, waistY: 5.45, waistW: 1.12, hipY: 6.6, hip
 const CAST: Record<string, Look> = {
   ...BASE,
   // the lady: narrow shoulders, a small waist
-  villainess: { ...(BASE.villainess as Look), build: { shoulderW: 1.22, waistW: 0.74 } },
-  // the noble: the tallest in the room, and thin
-  duke: { ...(BASE.duke as Look), build: { shoulderW: 1.8, waistW: 1.1, hipW: 1.2, floorY: 16.4 } },
+  // (colour key) a violet gown trimmed in gold: no red, which is the King's
+  villainess: { ...(BASE.villainess as Look), cloth: "#5a2a7a", clothShade: "#361650", trim: "#d9bd7a", build: { shoulderW: 1.22, waistW: 0.74 } },
+  // the noble: the tallest in the room, and thin; ash hair and a bottle-green frock coat, so he never reads as Kaito,
+  // with a cape and a fox-fur collar modelled (costume.ts kit:noble)
+  duke: {
+    ...(BASE.duke as Look),
+    ...hair(["#8a7a62", "#5e5040", "#c8b898", "#2a2018"]),
+    cloth: "#2f4a3a",
+    clothShade: "#1c3024",
+    extras: ["fur", "kit:noble"],
+    build: { shoulderW: 1.8, waistW: 1.1, hipW: 1.2, floorY: 16.4 },
+  },
   // a hotel night cleaner in a plain work dress and apron
   cleaner: derive("saintess", { ...hair(BROWN), ...eyes(BROWN_EYES), outfit: "plain", cloth: "#8fa3c8", clothShade: "#5f7096", trim: "#ffffff", accent: "#7fb2ff", extras: ["apron"] }),
   // a plain young wife: cream cardigan, long skirt
@@ -471,31 +481,33 @@ const CAST: Record<string, Look> = {
   // the goddess: pale hair to her waist, a white robe, a light round her; the biggest eyes in the cast, lifted at the
   // corners, the biggest irises, fine high brows, a small nose and a small round chin, no line on her
   goddess: derive("saintess", {
+    // pearl hair with a pink cast: a different family of hue from Takeru's gold
+    ...hair(["#f8ecf2", "#dcc0d2", "#ffffff", "#8a5a74"]),
     cut: "flowing",
     outfit: "robe",
     cloth: "#fbf7ee",
     clothShade: "#ddd3c0",
     trim: "#d6ac4a",
     accent: "#ffe08a",
-    extras: ["glow"],
+    extras: ["glow", "halo"],
     build: { floorY: 15.2, waistY: 5.0, hipY: 6.3, waistW: 0.78 },
     face: { eyeH: 1.12, eyeW: 1.06, iris: 1.12, slant: -0.12, brow: 0.7, browTilt: -0.05, browUp: 0.04, nose: 0.85, jaw: 0.97, chin: 0.94, mouth: 0.85, lines: 0 },
   }),
   // ---- My Skill Is Only [Repair]?! (harem/plan.md). Told apart by outline first: ears, tail, horns, a crown,
   // capes of four lengths, plate on the shoulders, a belt with a hammer. The parts are extras any look can take.
   // Kaito Mizuno, 28: messy black hair, a tired office suit (the tie is the house tie: see LIMITS.md)
-  kaito: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), age: 0.6, back: "short", bangs: "messy", sides: "none", outfit: "suit", cloth: "#4a4e5c", clothShade: "#30333e", trim: "#8a2a3a", accent: "#9fc0ff", extras: ["tired", "loosetie"], build: KAITO_BUILD }),
+  kaito: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), age: 0.6, back: "short", bangs: "messy", sides: "none", outfit: "suit", cloth: "#4a4e5c", clothShade: "#30333e", trim: "#b8203a", accent: "#9fc0ff", extras: ["tired", "loosetie"], build: KAITO_BUILD }),
   // the same man in the other world: a plain tunic, a travelling cloak, a belt with a hammer at the hip
   adventurer: derive("knight", { ...hair(BLACK), ...eyes(BROWN_EYES), age: 0.6, back: "short", bangs: "messy", sides: "none", outfit: "plain", cloth: "#8a7458", clothShade: "#5e4c38", trim: "#e8dcc4", accent: "#9fc0ff", extras: ["cloak", "hammer", "boots", "kit:adventurer"], build: KAITO_BUILD }),
   // Takeru Kurogane, 17, the Hero: spiky light hair, plate, a red cape. The plate is a mid steel (its cloth: the kit
   // plates in it, costume.ts) so it prints in the figures' indigo, darker than Kaito's suit (style.ts styleLook maps
   // a cloth's luma ~64 to a mid tone); pale, it printed cream like skin, and he read as a shirtless boy
-  takeru: derive("prince", { ...hair(BLONDE), ...eyes(GOLD_EYES), age: 0.1, back: "short", bangs: "messy", sides: "none", outfit: "plain", cloth: "#394050", clothShade: "#232836", trim: "#c0283a", accent: "#ffd24d", extras: ["plate", "cape", "kit:hero"], build: HERO_BUILD }),
+  takeru: derive("prince", { ...hair(["#f5c542", "#d08a1e", "#fff0b0", "#6a4010"]), ...eyes(GOLD_EYES), age: 0.1, back: "short", bangs: "messy", sides: "none", outfit: "plain", cloth: "#394050", clothShade: "#232836", trim: "#c0283a", accent: "#ffd24d", extras: ["plate", "cape", "kit:hero"], build: HERO_BUILD }),
   // the castle's servant: shorter than the cast, ash-grey hair under a cloth cap, stubble, a brown tunic; never Kaito
-  servant: derive("duke", { ...hair(["#a49e94", "#6e685e", "#d6d0c6", "#2a2620"]), ...eyes(BROWN_EYES), age: 0.7, back: "short", bangs: "parted", sides: "none", outfit: "plain", cloth: "#5e4e3a", clothShade: "#3e3224", trim: "#d8ccb0", accent: "#c8b088", extras: ["servcap", "stubble"], build: { shoulderY: 1.85, shoulderW: 1.6, waistW: 1.42, floorY: 13.9 } }),
-  // a castle guard: an iron kettle helmet over chestnut hair (it prints grey, not Kaito's black), a dark blue livery
-  // tunic; three of them are three guards, not three Kaitos
-  guard: derive("knight", { ...hair(CHESTNUT), ...eyes(GREY_EYES), age: 0.5, back: "short", bangs: "parted", sides: "none", outfit: "plain", cloth: "#2e3a56", clothShade: "#1c2438", trim: "#b8324a", accent: "#c4d0e4", extras: ["helmet"], build: { shoulderW: 2.2, waistW: 1.6, hipW: 1.55, floorY: 15.7, armW: 0.78 } }),
+  servant: derive("duke", { ...hair(["#a49e94", "#6e685e", "#d6d0c6", "#2a2620"]), ...eyes(BROWN_EYES), age: 0.7, back: "short", bangs: "parted", sides: "none", outfit: "plain", extra: true, cloth: mixColor("#5e4e3a", "#808080", 0.35), clothShade: mixColor("#3e3224", "#808080", 0.35), trim: "#d8ccb0", accent: "#c8b088", extras: ["servcap", "stubble"], build: { shoulderY: 1.85, shoulderW: 1.6, waistW: 1.42, floorY: 13.9 } }),
+  // a castle guard: an iron kettle helmet over chestnut hair (it prints grey, not Kaito's black), a slate livery
+  // tunic, the brim's shadow over the eyes; three of them are three guards, not three Kaitos, and none a lead
+  guard: derive("knight", { ...hair(CHESTNUT), ...eyes(GREY_EYES), age: 0.5, back: "short", bangs: "parted", sides: "none", outfit: "plain", extra: true, cloth: "#4a5260", clothShade: "#2e3440", trim: "#9aa2b4", accent: "#c4d0e4", extras: ["helmet"], build: { shoulderW: 2.2, waistW: 1.6, hipW: 1.55, floorY: 15.7, armW: 0.78 } }),
   // King Albrecht III: crown, grey beard, red robe under an ermine mantle
   king: derive("priest", { ...hair(["#a8a4a0", "#7a7670", "#dcd8d2", "#3a3630"]), ...eyes(GREY_EYES), age: 1, back: "short", bangs: "parted", outfit: "robe", cloth: "#9a2030", clothShade: "#661420", trim: "#e0b850", accent: "#ffd24d", extras: ["crown", "beard", "fur", "aged", "kit:king"], build: { shoulderW: 1.95, waistY: 5.4, waistW: 1.9, hipY: 6.5, hipW: 1.8, floorY: 14.2, armW: 0.76, belly: 0.5 } }),
   // Elowen, the elf archer: long straight pale hair, pointed ears, a short green cape, a quiver

@@ -170,7 +170,9 @@ const pauldronOn = (m: Mesh, p: Pauldron, a: Arm3, i: number, r: number) => {
   const e1 = norm(sub(out0, mul(top, dot(out0, top))));
   const e2 = norm(cross(top, e1));
   const R = r * p.size;
-  const c = madd(madd(a.shoulder, top, -R * 0.42), [-side, 0, 0], R * 0.12);
+  // the cap sits on the point of the shoulder and out past it, so its top is at the shoulder's line and its edge
+  // stands clear of the arm, not over the chest
+  const c = madd(madd(a.shoulder, top, R * 0.05), [side, 0, 0], R * 0.2);
   const at = (rad: number, th: number, psi: number): V3 =>
     add(add(madd(c, e1, rad * Math.sin(th) * Math.cos(psi)), mul(e2, rad * Math.sin(th) * Math.sin(psi) * side)), mul(top, rad * Math.cos(th)));
   // round the outside of the shoulder, front and back, not over to the neck
@@ -339,6 +341,19 @@ export const armMesh = (g: Garments, a: Arm3, closed: boolean): Mesh => {
     tubeAlong(m, sub2, gr, glove.pair[i] as Paint, { sides: 18, ...lid(true), shape: gFolds, ...(bias ? { bias: (k: number, d: V3) => (bias(k + from, d) ?? 0) } : {}) });
     const top = sub2.slice(0, 3);
     tubeAlong(m, top, top.map((_, k) => (gr[k] ?? r) + 0.02), glove.pair[i] as Paint, { sides: 18 });
+  }
+  const short = g.arm.short;
+  if (short) {
+    // a short sleeve over the bare arm: full from the armhole, open at its mouth above the elbow
+    const to = Math.max(2, ts.findIndex((t) => t >= short.to));
+    const part = path.slice(0, to + 1);
+    tubeAlong(
+      m,
+      part,
+      part.map((_, k) => (radii[k] ?? r) * (1.22 + 0.06 * smoothstep(0, to, k)) + 0.012),
+      short.pair[i] as Paint,
+      { sides: 18, capStart: r * 0.95 }
+    );
   }
   if (cuff) {
     // a band round the mouth, a hair proud of the sleeve
