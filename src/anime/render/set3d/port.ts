@@ -956,13 +956,16 @@ const halos = (set: PortedSet, cam: PerspectiveCamera, out: CanvasRenderingConte
         continue;
       }
     }
-    const c = l.color.clone().multiplyScalar(1 / Math.max(l.color.x, l.color.y, l.color.z, 1e-3));
-    const rgb = `${Math.round(c.x * 255)},${Math.round(c.y * 255)},${Math.round(c.z * 255)}`;
+    // the glow is deeper than the lamp (its colour squared toward its strongest channel), and light over the bulb,
+    // which already burns: added at full strength over warm glass, an orange glow clips red and climbs green to lemon
+    const m = Math.max(l.color.x, l.color.y, l.color.z, 1e-3);
+    const deep = (v: number) => Math.round((v / m) ** 1.6 * 255);
+    const rgb = `${deep(l.color.x)},${deep(l.color.y)},${deep(l.color.z)}`;
     const g = out.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${rgb},1)`);
-    g.addColorStop(0.06, `rgba(${rgb},0.8)`);
-    g.addColorStop(0.2, `rgba(${rgb},0.34)`);
-    g.addColorStop(0.45, `rgba(${rgb},0.12)`);
+    g.addColorStop(0, `rgba(${rgb},0.42)`);
+    g.addColorStop(0.08, `rgba(${rgb},0.36)`);
+    g.addColorStop(0.2, `rgba(${rgb},0.24)`);
+    g.addColorStop(0.45, `rgba(${rgb},0.09)`);
     g.addColorStop(1, `rgba(${rgb},0)`);
     out.fillStyle = g;
     out.fillRect(x - r, y - r, r * 2, r * 2);
