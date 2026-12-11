@@ -1831,7 +1831,6 @@ uniform vec4 uRim;
 uniform vec2 uRimDir;
 uniform float uRimReach;
 uniform float uMetalWhite;
-uniform float uDebug;
 uniform sampler2D tInk;
 uniform sampler2D tSliver;
 uniform float uIsland;
@@ -1840,7 +1839,6 @@ ${MATERIAL_OF}
 int groupOf(int id) {
   return int(round(texelFetch(tGroup, ivec2(id, 0), 0).r * 255.0));
 }
-${CAPE_OF}
 ${ISLAND_OF}
 /** A threshold at a half, antialiased over the pixel. */
 float cut(float v) {
@@ -1897,15 +1895,6 @@ void main() {
         }
       }
     }
-  }
-  if (uDebug > 2.5 && c0.a > 0.5 && capeOf(int(round(texelFetch(tInfo, p, 0).r * 255.0)))) {
-    oColor = vec4(mix(vec3(0.0, 1.0, 1.0), vec3(1.0, 0.0, 1.0), capeCut(p, size)), 1.0);
-    return;
-  }
-  if (uDebug > 0.5 && uDebug < 2.5 && here) {
-    int did = int(round(texelFetch(tInfo, p, 0).r * 255.0));
-    vec3 hc = fract(vec3(0.37, 0.61, 0.83) * float(did) * 7.13 + 0.2);
-    base = uDebug > 1.5 ? mix(vec3(0.85), vec3(0.3), shadow) : mix(hc, hc * 0.35, shadow);
   }
   if (cover <= 0.0) {
     oColor = here ? vec4(base, 1.0 - sliver) : vec4(0.0);
@@ -2171,7 +2160,6 @@ const setup = (): Gl => {
     uRimDir: { value: new Vector2() },
     uRimReach: { value: 0 },
     uMetalWhite: { value: 0.85 },
-    uDebug: { value: 0 },
   });
   const tri = new BufferGeometry();
   tri.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -3247,9 +3235,6 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const inner = video ? clamp(HALF * scale * 0.69, PEN.inner[0], PEN.inner[1]) * px : outline;
   if (g.cel.uniforms.uVideo) {
     g.cel.uniforms.uVideo.value = video ? 1 : 0;
-  }
-  if (g.line.uniforms.uDebug) {
-    g.line.uniforms.uDebug.value = (globalThis as { __celDebug?: number }).__celDebug ?? 0;
   }
   if (g.line.uniforms.uMetalWhite) {
     g.line.uniforms.uMetalWhite.value = video ? STREAK.white : 0.85;
