@@ -171,6 +171,11 @@ export type Lighting = {
   /** the soft shoulder's knee: values above it roll off, keeping their hue (default 0.8) */
   knee?: number;
   /**
+   * where a colour still past the top after the shoulder lets go toward a warm white, by its largest channel
+   * (default [0.95, 1.6]: a flame orange with a white heart); a night street's red signal wants it later
+   */
+  burn?: [number, number];
+  /**
    * the floor's light thrown up the walls (a painter's gradient on every upright surface): `color` at the foot,
    * gone by `height` metres; a lit floor makes the foot of a wall light and warm, the wall cooling as it rises
    */
@@ -788,6 +793,7 @@ uniform float uReflect;
 uniform sampler2D tGlow;
 uniform int uDebug;
 uniform float uKnee;
+uniform vec2 uBurn;
 out vec4 oColor;
 ${NOISE}
 vec3 normalOf(vec4 i) {
@@ -916,7 +922,7 @@ void main() {
   // warm white as it burns (a flame orange with a white heart; never a channel clipped alone, which turns it lime)
   float mx = max(c.r, max(c.g, c.b));
   if (mx > 0.95) {
-    c = mix(c / mx * 0.95, vec3(0.98, 0.96, 0.9), smoothstep(0.95, 1.6, mx));
+    c = mix(c / mx * 0.95, vec3(0.98, 0.96, 0.9), smoothstep(uBurn.x, uBurn.y, mx));
   }
   oColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
@@ -1100,6 +1106,7 @@ const setup = (): Gl => {
     uProjInv: { value: new Matrix4() },
     uDebug: { value: 0 },
     uKnee: { value: 0.8 },
+    uBurn: { value: new Vector2(0.95, 1.6) },
   });
   const blurMat = quadPass(BLUR_FRAG, {
     tSharp: { value: sharp.texture },
@@ -1356,6 +1363,8 @@ export type Custom = {
   /** which faces are drawn (default both) */
   side?: Side;
   transparent?: boolean;
+  /** it discards where its picture is clear (a sign's letters, a decal): kept out of the depth laid first */
+  cutout?: boolean;
 };
 
 /**
@@ -1379,6 +1388,7 @@ export const custom = (c: Custom): RawShaderMaterial => {
     },
   });
   m.userData.toonMirror = Boolean(c.mirror);
+  m.userData.toonCut = Boolean(c.cutout);
   return m;
 };
 
@@ -1716,7 +1726,7 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
     }
     // cut-outs (which a depth alone cannot cut), small dense pieces (which hide little) and what is laid over the
     // picture (rain: it hides nothing) wait for the paint
-    if (m?.defines?.ALPHA_TEST || m?.transparent || denseOf(mesh)) {
+    if (m?.defines?.ALPHA_TEST || m?.transparent || m?.userData?.toonCut || denseOf(mesh)) {
       cut.push(mesh);
     }
     // what hangs high is too faint in the polish to be worth painting there; nor what asks to be left out of it
@@ -1848,6 +1858,7 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   if (f.uKnee) {
     f.uKnee.value = light.knee ?? 0.8;
   }
+  (f.uBurn?.value as Vector2).set(...(light.burn ?? [0.95, 1.6]));
   if (f.uHazeDist && f.uShafts && f.uLine && f.uReflect) {
     f.uHazeDist.value = light.hazeDistance ?? 1 / Math.max(1e-4, light.hazeDensity);
     f.uShafts.value = light.shafts;

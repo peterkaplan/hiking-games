@@ -864,6 +864,10 @@ export const lightingFor = (set: PortedSet, cam: PerspectiveCamera): Lighting =>
   const c = cam.position.clone().addScaledVector(f, half * 0.7);
   const l = set.rig.light;
   return {
+    // the port's own shoulder (a rig may set its own): the night's lamps keep their colour well past paper
+    // white before they burn toward white, and lit plaster rolls off late
+    knee: 0.85,
+    burn: [1.3, 2.6],
     ...l,
     sun: v3(l.sun),
     hazeDensity: 0,

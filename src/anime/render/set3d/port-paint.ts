@@ -813,6 +813,8 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
     ao: (spec.glow ?? 0) > 0 ? 0 : 1,
     // wet ground mirrors the set
     mirror: (spec.wet ?? 0) > 0 && (spec.glow ?? 0) <= 0,
+    // a picture is cut out where it is clear, so what it lies on shows through
+    cutout: Boolean(picture),
     uniforms: {
       ...PORT_SHARED,
       uAlbedo: { value: hex(spec.albedo) },
