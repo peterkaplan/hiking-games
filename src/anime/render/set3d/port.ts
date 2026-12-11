@@ -558,10 +558,10 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
   let rain: Rain | null = null;
   if (rig.rain) {
     rain = buildRain(rig.rain, LAYER.nocast);
-    for (const m of [rain.streaks, ...rain.splashes]) {
+    for (const m of [...rain.streaks, ...rain.splashes]) {
       m.userData.noMirror = true;
     }
-    scene.add(rain.streaks, ...rain.splashes);
+    scene.add(...rain.streaks, ...rain.splashes);
   }
   return {
     location,
@@ -897,6 +897,8 @@ export const printPorted = (set: PortedSet, cam: PerspectiveCamera, out: CanvasR
   u.uSkyHorizon.value.copy(toVec3(rig.sky.horizon));
   u.uKeyOn.value = rig.keyOn ?? 1;
   u.uFloorAo.value = rig.floorAo ?? 0.3;
+  u.uRainTime.value = time;
+  u.uRainRings.value = set.rain && !set.rain.spec.below ? 1 : 0;
   if (set.rain) {
     aimRain(set.rain, cam, (out.canvas.height * scaleBy) / 2 / Math.tan((cam.fov * Math.PI) / 360), time);
   }

@@ -132,6 +132,9 @@ export const PORT_SHARED = {
   uSkyHorizon: { value: new Vector3(0.85, 0.9, 0.95) },
   uKeyOn: { value: 1 },
   uFloorAo: { value: 0.3 },
+  /** rain: the time (seconds) its rings in standing water have run, and whether it rains (0 or 1) */
+  uRainTime: { value: 0 },
+  uRainRings: { value: 0 },
 };
 
 const NOISE = `
@@ -265,8 +268,37 @@ uniform float uFloorAo;
 uniform float uReflect;
 uniform float uReflectF0;
 uniform vec3 uReflectTint;
+uniform float uRainTime;
+uniform float uRainRings;
 ${NOISE}
 ${RIPPLE}
+/**
+ * Rain on standing water: rings opening where drops strike, a few to each half metre, each living about two
+ * thirds of a second. Returns the tilt they give the surface (xy) and how much ring crest is here (z).
+ */
+vec3 rainRings(vec2 p) {
+  vec2 g = vec2(0.0);
+  float crest = 0.0;
+  vec2 cell = floor(p / 0.45);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 c = cell + vec2(float(i), float(j));
+      float life = uRainTime * 1.5 + hash12(c * 1.7 + 3.1) * 9.0;
+      float cyc = floor(life);
+      float ph = fract(life);
+      vec2 at = (c + vec2(hash12(c + cyc * 0.37), hash12(c.yx + cyc * 0.71 + 5.0))) * 0.45;
+      vec2 dv = p - at;
+      float d = length(dv);
+      // a crest and a fainter one following it in, wide enough to read when the water is seen at a slant
+      float x = (d - 0.03 - ph * 0.32) * 16.0;
+      float x2 = x + 2.2;
+      float w = (exp(-x * x) + 0.5 * exp(-x2 * x2)) * (1.0 - ph) * (1.0 - ph);
+      g += dv / max(d, 1e-3) * (-x * exp(-x * x) - 0.5 * x2 * exp(-x2 * x2)) * (1.0 - ph) * (1.0 - ph);
+      crest = max(crest, w);
+    }
+  }
+  return vec3(g, crest);
+}
 vec2 faceCoords(vec3 n) {
   vec3 a = abs(n);
   if (a.y > a.x && a.y > a.z) {
@@ -655,6 +687,16 @@ void main() {
     nr = normalize(n0 + bump * 0.25 + vec3(r.x, 0.0, r.y) * 0.1 * (1.0 - water * 0.8));
     n = normalize(n0 + vec3(r.x, 0.0, r.y) * 0.04);
   }
+  // rain rings on the standing water: they break the lamps' streaks and the set mirrored in it
+  float rings = 0.0;
+  vec2 ringTilt = vec2(0.0);
+  if (uRainRings > 0.0 && water > 0.05 && n0.y > 0.7) {
+    vec3 rg = rainRings(vW.xz);
+    nr = normalize(nr + vec3(rg.x, 0.0, rg.y) * 0.35 * water);
+    n = normalize(n + vec3(rg.x, 0.0, rg.y) * 0.2 * water);
+    rings = rg.z * water;
+    ringTilt = rg.xy * water;
+  }
   // the key: two tones, the cut wavering as a brush edge does
   float ndl = dot(nb, uSun);
   float edge = 0.05 + (broad - 0.5) * 0.16;
@@ -680,11 +722,13 @@ void main() {
     if (ground) {
       // wet ground holds the set itself, upside down (toon's mirror, painted first): the walls, the lamps and the lit
       // windows, broken a little by the rain's shiver where the water is thin, still where it stands
-      vec2 shiver = (nr.xz - n0.xz) * mix(0.06, 0.012, water);
+      vec2 shiver = (nr.xz - n0.xz) * mix(0.06, 0.012, water) + ringTilt * 0.05;
       vec4 m = mirrorAt(vec2(shiver.x, -shiver.y));
       skyR = mix(skyR, m.rgb, smoothstep(0.3, 1.0, m.a));
     }
     col += skyR * wet * (fr * 0.22 + water * (0.25 + 0.6 * fr));
+    // each ring's crest catches the light of the sky a little
+    col += (skyR + uSkyHorizon * 0.2) * rings * 0.6;
   }
   // the lamps: each lights what is near it; on wet ground each lays a long broken streak toward the lens,
   // as a wet street at night does, and polished things take a highlight. A lamp with a direction (a

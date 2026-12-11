@@ -27,6 +27,13 @@ import { MAX_POINTS, PORT_SHARED, toVec3 } from "./port-paint";
  * (a streak at night is lit water, never a dark line) and leave the
  * normal, piece and distance the line pass reads untouched, so no outline is
  * drawn round a drop.
+ *
+ * They fall in three bands of depth, as a background painter lays rain: near
+ * the lens a few long, broad, soft streaks (out of focus, smeared by their
+ * speed), in the middle the ordinary strokes, and far off many short fine
+ * ones that are more a veil than strokes. A window of distance from the lens
+ * (`rainWindow`) lets the picture hold only the rain behind the figures and
+ * paint the rest over them afterwards.
  */
 
 /** How it rains in a set. */
@@ -58,7 +65,16 @@ export type RainSpec = {
   splashFar?: number;
   /** no floor stops them: they fall on past where it would be (a void) */
   below?: boolean;
+  /** where the near band ends and the far band begins, metres from the lens */
+  nearEnd?: number;
+  farFrom?: number;
 };
+
+/**
+ * A band of streaks: how dense against the spec's count spread through the whole depth (`dense`), and their
+ * length, width and light against the spec's.
+ */
+type Band = { from: number; to: number; dense: number; len: number; width: number; alpha: number; soft: number };
 
 const RAIN_VERT = `
 precision highp float;
@@ -78,6 +94,7 @@ uniform float uFocal;
 uniform float uAlpha;
 uniform float uTime;
 uniform float uSpeed;
+uniform vec2 uWindow;
 uniform vec3 uCool;
 uniform vec3 uWarm;
 uniform float uWarmReach;
@@ -132,6 +149,9 @@ void main() {
   float k;
   vec3 col = lampTint(centre, k);
   float a = uAlpha * (uWidth / w) * exp(-d * uHazeDen) * smoothstep(0.6, 2.0, d);
+  // only the rain asked for: a window of distance from the lens (behind the figures, or in front of them)
+  float along = dot(centre - cameraPos, uFwd);
+  a *= step(uWindow.x, along) * step(along, uWindow.y);
   vCol = col * a;
   vST = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -142,11 +162,13 @@ const RAIN_FRAG = `
 precision highp float;
 in vec3 vCol;
 in vec2 vST;
+uniform float uSoft;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 void main() {
-  float across = 1.0 - vST.x * vST.x;
-  float along = smoothstep(0.0, 0.25, vST.y) * smoothstep(1.0, 0.7, vST.y);
+  // a sharp drop is a hard bright core; a near one, out of focus, is a soft wide smear
+  float across = mix(1.0 - vST.x * vST.x, exp(-vST.x * vST.x * 3.0) * 0.8, uSoft);
+  float along = smoothstep(0.0, mix(0.25, 0.45, uSoft), vST.y) * smoothstep(1.0, mix(0.7, 0.5, uSoft), vST.y);
   oCol = vec4(vCol * across * along, 0.0);
   // the line pass reads what is behind the drop
   oInfo = vec4(0.0);
@@ -166,6 +188,7 @@ uniform vec2 uRange;
 uniform float uUpright;
 uniform float uTime;
 uniform float uAlpha;
+uniform vec2 uWindow;
 uniform vec3 uCool;
 uniform vec3 uWarm;
 uniform float uWarmReach;
@@ -217,7 +240,7 @@ void main() {
   float f = mix(uRange.x, uRange.y, sqrt(h.y));
   float r = (h.x * 2.0 - 1.0) * (f * 0.24 + 0.25);
   vec3 centre = vec3(cameraPos.x, 0.0, cameraPos.z) + uRight * r + uFwd * f;
-  float size = mix(0.05, 0.1, aSeed.z);
+  float size = mix(0.04, 0.11, hash12(aSeed.xz * 17.0 + cycle));
   // the ring lies on the ground; the crown the drop throws up stands on it, turned to the lens
   vec3 p = uUpright > 0.5
     ? centre + uRight * position.x * size * 0.9 + vec3(0.0, (position.y * 0.5 + 0.5) * size * 0.7, 0.0) + uFwd * -0.01
@@ -225,7 +248,7 @@ void main() {
   float k;
   vec3 col = lampTint(centre + vec3(0.0, 0.3, 0.0), k);
   float d = length(cameraPos - p);
-  vCol = col * uAlpha * exp(-d * uHazeDen);
+  vCol = col * uAlpha * exp(-d * uHazeDen) * step(uWindow.x, f) * step(f, uWindow.y);
   vXY = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
@@ -240,34 +263,31 @@ in float vCrown;
 uniform float uUpright;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
-float seg(vec2 p, vec2 a, vec2 b) {
-  vec2 pa = p - a;
-  vec2 ba = b - a;
-  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-  return length(pa - ba * h);
-}
 void main() {
   float a = 0.0;
   if (uUpright > 0.5) {
-    // the crown, in the first third of the ring's life: three flicks thrown up and out, a bead at each tip
-    float t = vPhase / 0.32;
+    // the crown, in the first fifth of the ring's life: a cup of five beads thrown up and out from where the
+    // drop struck, rising and spreading, then gone; only some drops throw one
+    float t = vPhase / 0.2;
     if (t > 1.0) {
       discard;
     }
     vec2 q = vec2(vXY.x, vXY.y * 0.5 + 0.5);
-    float rise = 0.35 + 0.65 * sqrt(t);
-    float d = min(seg(q, vec2(-0.18, 0.0), vec2(-0.62, 0.7 * rise)), seg(q, vec2(0.18, 0.0), vec2(0.62, 0.7 * rise)));
-    d = min(d, seg(q, vec2(0.0, 0.0), vec2(0.04, 0.95 * rise)) + 0.02);
-    float flick = 1.0 - smoothstep(0.035, 0.07, d);
-    float bead = 1.0 - smoothstep(0.05, 0.09, min(length(q - vec2(-0.66, 0.78 * rise)), length(q - vec2(0.66, 0.78 * rise))));
-    // most drops only ring the water; a few throw a crown, faint
-    a = max(flick * 0.9, bead) * (1.0 - t * t) * 0.55 * step(vCrown, 0.4);
+    float spread = 0.25 + 0.55 * sqrt(t);
+    float lift = 0.6 * sqrt(t) - 0.35 * t * t;
+    float bead = 0.0;
+    for (int i = 0; i < 5; i++) {
+      float u = (float(i) - 2.0) / 2.0;
+      vec2 c = vec2(u * spread, lift * (1.0 - 0.45 * u * u) + 0.08);
+      bead = max(bead, 1.0 - smoothstep(0.03, 0.075, length(q - c)));
+    }
+    a = bead * (1.0 - t) * 0.5 * step(vCrown, 0.3);
   } else {
-    // the ring opening out on the water and fading
+    // the ring opening out on the water and fading, thinner as it widens
     float rr = length(vXY);
-    float radius = mix(0.3, 1.0, sqrt(vPhase));
-    float band = 1.0 - smoothstep(0.0, 0.09, abs(rr - radius));
-    a = band * pow(1.0 - vPhase, 1.6) * 0.6;
+    float radius = mix(0.25, 1.0, sqrt(vPhase));
+    float band = 1.0 - smoothstep(0.0, mix(0.1, 0.05, vPhase), abs(rr - radius));
+    a = band * pow(1.0 - vPhase, 2.0) * 0.5;
   }
   if (a < 0.003) {
     discard;
@@ -311,7 +331,7 @@ const seeds = (n: number, salt: number) => {
   return new InstancedBufferAttribute(a, 4);
 };
 
-export type Rain = { streaks: Mesh; splashes: Mesh[]; spec: Required<RainSpec> };
+export type Rain = { streaks: Mesh[]; splashes: Mesh[]; spec: Required<RainSpec>; bands: Band[] };
 
 const DEFAULTS: Required<RainSpec> = {
   count: 4800,
@@ -329,7 +349,16 @@ const DEFAULTS: Required<RainSpec> = {
   splashNear: 1.6,
   splashFar: 8,
   below: false,
+  nearEnd: 3,
+  farFrom: 10,
 };
+
+/** The three bands: near (few, long, broad, soft), mid (as the spec says), far (many, short, fine, faint). */
+const bandsOf = (s: Required<RainSpec>): Band[] => [
+  { from: 0.3, to: s.nearEnd, dense: 8, len: 2.2, width: 3, alpha: 0.4, soft: 1 },
+  { from: s.nearEnd, to: s.farFrom, dense: 2.5, len: 1, width: 1, alpha: 1, soft: 0 },
+  { from: s.farFrom, to: Math.max(s.far, s.farFrom + 1), dense: 1, len: 0.7, width: 0.8, alpha: 0.75, soft: 0 },
+];
 
 /** Build the rain of a set: its streaks and its splashes, in the glass layer (painted, casting nothing). */
 export const buildRain = (given: RainSpec, layer: number): Rain => {
@@ -348,37 +377,45 @@ export const buildRain = (given: RainSpec, layer: number): Rain => {
     uPointDir: PORT_SHARED.uPointDir,
     uNumPoints: PORT_SHARED.uNumPoints,
   };
-  const geo = new InstancedBufferGeometry();
-  quad(geo, [-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]);
-  geo.setAttribute("aSeed", seeds(spec.count, 0));
-  geo.instanceCount = spec.count;
   // the way they fall: down, driven `tilt` degrees along the wind (town.ts x mirrored into three.js)
   const t = Math.tan((spec.tilt * Math.PI) / 180);
   const wind = new Vector3(-spec.wind[0], 0, spec.wind[2]).normalize();
   const fall = new Vector3(0, -1, 0).addScaledVector(wind, t).normalize();
-  const streaks = new Mesh(
-    geo,
-    new RawShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: RAIN_VERT,
-      fragmentShader: RAIN_FRAG,
-      ...additive,
-      uniforms: {
-        ...shared,
-        uBoxLo: { value: new Vector3() },
-        uBoxSize: { value: new Vector3(1, 1, 1) },
-        uFall: { value: fall },
-        uLen: { value: [spec.len[0], spec.len[1]] },
-        uWidth: { value: spec.width },
-        uFocal: { value: 2380 },
-        uAlpha: { value: spec.alpha },
-        uSpeed: { value: spec.speed },
-      },
-    })
-  );
-  streaks.frustumCulled = false;
-  streaks.layers.set(layer);
-  streaks.renderOrder = 20;
+  const bands = bandsOf(spec);
+  const streaks = bands.map((b, i) => {
+    // the count is for one box as deep as the rain reaches; a band's box is as wide and high as the frame at its far edge
+    const n = Math.max(1, Math.round((spec.count * b.dense * b.to * b.to * (b.to - b.from)) / spec.far ** 3));
+    const geo = new InstancedBufferGeometry();
+    quad(geo, [-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]);
+    geo.setAttribute("aSeed", seeds(n, i * 104_729));
+    geo.instanceCount = n;
+    const m = new Mesh(
+      geo,
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: RAIN_VERT,
+        fragmentShader: RAIN_FRAG,
+        ...additive,
+        uniforms: {
+          ...shared,
+          uBoxLo: { value: new Vector3() },
+          uBoxSize: { value: new Vector3(1, 1, 1) },
+          uFall: { value: fall },
+          uLen: { value: [spec.len[0] * b.len, spec.len[1] * b.len] },
+          uWidth: { value: spec.width * b.width },
+          uFocal: { value: 2380 },
+          uAlpha: { value: spec.alpha * b.alpha },
+          uSpeed: { value: spec.speed * (b.soft > 0 ? 1.3 : 1) },
+          uSoft: { value: b.soft },
+          uWindow: { value: [0, 1e6] },
+        },
+      })
+    );
+    m.frustumCulled = false;
+    m.layers.set(layer);
+    m.renderOrder = 20 + i;
+    return m;
+  });
   const splashes: Mesh[] = [];
   if (spec.splashes > 0) {
     const sg = new InstancedBufferGeometry();
@@ -398,16 +435,30 @@ export const buildRain = (given: RainSpec, layer: number): Rain => {
             uRange: { value: [spec.splashNear, spec.splashFar] },
             uUpright: { value: upright },
             uAlpha: { value: spec.alpha * 1.1 },
+            uWindow: { value: [0, 1e6] },
           },
         })
       );
       m.frustumCulled = false;
       m.layers.set(layer);
-      m.renderOrder = 21 + upright;
+      m.renderOrder = 24 + upright;
       splashes.push(m);
     }
   }
-  return { streaks, splashes, spec };
+  return { streaks, splashes, spec, bands };
+};
+
+/**
+ * Keep only the rain from `from` to `to` metres ahead of the lens (along its heading): [0, Infinity] is all of
+ * it; [d, Infinity] the rain behind figures standing d metres off; [0, d] the rain in front of them.
+ */
+export const rainWindow = (rain: Rain, from = 0, to = Number.POSITIVE_INFINITY) => {
+  for (const m of [...rain.streaks, ...rain.splashes]) {
+    const w = (m.material as RawShaderMaterial).uniforms.uWindow;
+    if (w) {
+      w.value = [from, Math.min(to, 1e6)];
+    }
+  }
 };
 
 /**
@@ -426,17 +477,11 @@ export const aimRain = (rain: Rain, cam: PerspectiveCamera, focal: number, time:
   }
   fwd.normalize();
   const right = new Vector3().crossVectors(fwd, new Vector3(0, 1, 0)).normalize();
-  const far = rain.spec.far;
   const half = (cam.fov * Math.PI) / 360;
   const aspect = cam.aspect;
-  const halfW = far * Math.tan(half) * aspect * 1.15 + 0.5;
-  const top = cam.position.y + far * Math.tan(Math.min(1.3, pitch + half));
-  const low = cam.position.y + far * Math.tan(Math.max(-1.3, pitch - half));
-  const bottom = rain.spec.below ? low : Math.max(-0.3, low);
-  const yTop = Math.max(cam.position.y + 2, Math.min(top, 40));
   const p = cam.position;
   const along = (axis: Vector3) => p.x * axis.x + p.y * axis.y + p.z * axis.z;
-  for (const m of [rain.streaks, ...rain.splashes]) {
+  for (const m of [...rain.streaks, ...rain.splashes]) {
     const u = (m.material as RawShaderMaterial).uniforms;
     (u.cameraPos?.value as Vector3).copy(p);
     (u.uRight?.value as Vector3).copy(right);
@@ -445,10 +490,23 @@ export const aimRain = (rain: Rain, cam: PerspectiveCamera, focal: number, time:
       u.uTime.value = time;
     }
   }
-  const u = (rain.streaks.material as RawShaderMaterial).uniforms;
-  (u.uBoxLo?.value as Vector3).set(along(right) - halfW, bottom, along(fwd) + 0.3);
-  (u.uBoxSize?.value as Vector3).set(halfW * 2, Math.max(1, yTop - bottom), far - 0.3);
-  if (u.uFocal) {
-    u.uFocal.value = focal;
+  // each band's box: from its near edge to its far one, as wide and as high as the frame is at its far edge
+  for (const [i, m] of rain.streaks.entries()) {
+    const b = rain.bands[i];
+    if (!b) {
+      continue;
+    }
+    const far = b.to;
+    const halfW = far * Math.tan(half) * aspect * 1.15 + 0.5;
+    const top = p.y + far * Math.tan(Math.min(1.3, pitch + half));
+    const low = p.y + far * Math.tan(Math.max(-1.3, pitch - half));
+    const bottom = rain.spec.below ? low : Math.max(-0.3, low);
+    const yTop = Math.max(p.y + 2, Math.min(top, 40));
+    const u = (m.material as RawShaderMaterial).uniforms;
+    (u.uBoxLo?.value as Vector3).set(along(right) - halfW, bottom, along(fwd) + b.from);
+    (u.uBoxSize?.value as Vector3).set(halfW * 2, Math.max(1, yTop - bottom), far - b.from);
+    if (u.uFocal) {
+      u.uFocal.value = focal;
+    }
   }
 };
