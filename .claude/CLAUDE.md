@@ -351,7 +351,7 @@ Consultants (also in `.claude/agents/`) advise; they are not gates and never edi
 
 Call them when planning an arc, adapting a chapter, or adding a character. Their recommendations are collected in `src/anime/consult/recommendations.md`; how they speak for the Slime team is in `src/anime/consult/playbook.md`.
 
-Two formats, both through the same gates. A **short** is 15 to 40 seconds: it opens on the action, carries one joke or one twist, and ends on a question. An **episode** is 55 to 90 seconds. Cut the short first; make the episode only if the short earns it. The lint knows both and also counts shots that are only a face and a line: a warning there means the cut is people taking turns to speak, which does not hold a scrolling audience.
+Two formats, both through the same gates. A **short** is 15 to 40 seconds: it opens on the action, carries one joke or one twist, and ends on a question. An **episode** runs as long as its story needs to play as a real anime episode, with its beats given air: 55 seconds at the least and no upper limit (the producer's decision, December 2026). Cut the short first; make the episode only if the short earns it. The lint knows both and also counts shots that are only a face and a line: a warning there means the cut is people taking turns to speak, which does not hold a scrolling audience.
 
 Every tool takes `EPISODE=name` (names are in `src/anime/episodes/index.ts`; the default is `ep01`), for example `EPISODE=ep01-short npm run storyboard`. Anything but `ep01` writes its sheets into `out/<name>/` and its video to `out/<name>-voiced.mp4`. Before rewording any spoken line run `node scripts/voice.cjs cost`: each take costs credits and the account can run out mid-episode.
 
