@@ -2209,6 +2209,9 @@ const FRINGE_DROPS: P[] = [
   [0.03, 0.11],
 ];
 
+/** Hair combed back off a bare forehead throws only a thin shadow along its hairline, a little away from the light. */
+const SWEPT_DROPS: P[] = [[-0.04, 0.05]];
+
 /**
  * The shadow the hair throws on the face, and the far cheek turned from the
  * light, in one flat tone. Drawn inside the skin. The hair's shadow is the
@@ -2246,13 +2249,16 @@ const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: 
     ctx.scale(1 / SEAT, 1 / SEAT);
     ctx.translate(-SEAT_X, 0);
   }
-  // a touch deeper than the cheek's shade so the band reads at phone size
-  const tone = mixColor(look.skinShade, look.skinLine, 0.12);
+  // with no fringe the hairline's shadow is a thin line in the cheek's own
+  // shade, or it reads as a band worn round the head
+  const swept = sheet !== undefined && sheet.fringe.length === 0;
+  // a touch deeper than the cheek's shade so the band under a fringe reads at phone size
+  const tone = swept ? look.skinShade : mixColor(look.skinShade, look.skinLine, 0.12);
   const hair = sheet ? frontHair(sheet, sway, look.male && !sheet.uncut, strandCeiling(look, sheet)) : undefined;
   // dropped well down and away from the light; then a narrower band straight
   // under the locks, so the lit side of each tip has its shadow too and the
   // two make one continuous band with a scalloped edge
-  for (const [dx, dy] of FRINGE_DROPS) {
+  for (const [dx, dy] of swept ? SWEPT_DROPS : FRINGE_DROPS) {
     ctx.save();
     ctx.translate(dx, dy);
     if (hair) {
