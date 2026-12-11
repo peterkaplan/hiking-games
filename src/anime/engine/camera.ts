@@ -64,6 +64,9 @@ const PAST_ABOVE = 0.1;
 const DOORWAY_FILL = 0.62;
 /** How far off what a figure alone in the foreground looks at stands, when it is not a doorway (m). */
 const LOOK_AWAY = 14;
+/** How fast a walk and a run on the spot go over the floor (m/s): a stride a second walking, nearly two running. */
+const WALK_SPEED = 1.3;
+const RUN_SPEED = 3.6;
 
 export type V3 = Vec3;
 
@@ -162,6 +165,8 @@ type Setup = {
   base: Placement[];
   /** the figure seen past in the foreground (index), and how far from the lens it stands at its size in the layout */
   past: { index: number; depth: number } | null;
+  /** a walk or a run on the spot: that figure (index) goes forward over the floor at this velocity (m/s), the lens with it */
+  carry: { index: number; v: V3 } | null;
 };
 
 const setups = new WeakMap<Shot, Setup>();
@@ -182,7 +187,34 @@ const emptySetup = (stage: Stage, shot: Shot): Setup => {
   const focal = focalOf(view) * k;
   const rest: WorldCam = { pos: view.pos, target: view.target, fovY: fovOf(focal) };
   const { right, back } = axesOf(rest);
-  return { stage, rest, focal, focus: -1, focusHead: rest.target, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base: [], past: null };
+  return { stage, rest, focal, focus: -1, focusHead: rest.target, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base: [], past: null, carry: null };
+};
+
+/** Seen from behind: it stands with its back to the lens, or runs away from it. */
+const fromBehind = (p: Placement) => (p.subject.moves ?? []).some((m) => m.verb === "away" || m.verb === "flee");
+
+/** Moves that take a figure across the frame or into it: with one of these a walk is not on the spot. */
+const TRAVELS = new Set(["enter-l", "enter-r", "exit-l", "exit-r", "advance", "back", "flee", "approach"]);
+
+/**
+ * A walk or a run on the spot (stage.ts: the figure stays on its mark, the camera moving with it): in a world that
+ * is the figure going forward over the floor, its back to the lens, toward it or across it as it faces, and the lens
+ * keeping pace, so its feet stay where they fall and the set goes by.
+ */
+const carryOf = (lead: Placement, s: Setup): V3 | null => {
+  const verbs = (lead.subject.moves ?? []).map((m) => m.verb);
+  const kind = verbs.includes("run") ? "run" : verbs.includes("walk") ? "walk" : null;
+  if (!kind || verbs.some((v) => TRAVELS.has(v))) {
+    return null;
+  }
+  const speed = kind === "run" ? RUN_SPEED : WALK_SPEED;
+  if (fromBehind(lead)) {
+    return mul(s.fwd, speed);
+  }
+  if (lead.turn === 0 || lead.subject.flags.includes("front")) {
+    return mul(s.fwd, -speed);
+  }
+  return mul(s.right, Math.sign(lead.turn) * speed);
 };
 
 const setupOf = (episode: Episode, shot: Shot): Setup => {
@@ -225,7 +257,7 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   }
   // the side the lens looks from: square to the line, swung toward the way a lone figure faces (behind the
   // shoulder of one in the foreground)
-  const facing = lead.turn === 0 || flags.includes("front") || alonePast ? 0 : Math.sign(lead.turn);
+  const facing = lead.turn === 0 || flags.includes("front") || alonePast || fromBehind(lead) ? 0 : Math.sign(lead.turn);
   const swing = past ? OTS_SWING : cast.length === 1 ? (SWING[shot.framing] ?? 0.4) : 0;
   const a = swing * facing;
   const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
@@ -261,7 +293,7 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     const pos: V3 = [head[0] + toCam[0] * depth + stage.right[0] * aside, h, head[2] + toCam[2] * depth + stage.right[2] * aside];
     const rest = aimAt(pos, head, lead.x, lead.y, fovY);
     const { right, back } = axesOf(rest);
-    return { stage, rest, focal, focus, focusHead: head, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base, past: null };
+    return { stage, rest, focal, focus, focusHead: head, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base, past: null, carry: null };
   };
   let s = at(heightFor());
   if (alonePast && cast.length === 0) {
@@ -318,6 +350,10 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     }
     s = { ...s, past: { index: base.indexOf(past), depth: best } };
   }
+  const v = carryOf(lead, s);
+  if (v) {
+    s = { ...s, carry: { index: focus, v } };
+  }
   setups.set(shot, s);
   return s;
 };
@@ -367,7 +403,8 @@ const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null)
       truck = clamp(((now.x - was.x) / was.u) * HEAD_R * 0.75, -2.2, 2.2);
     }
   }
-  const hold = add(add(pos, [0, lift, 0]), mul(s.right, truck));
+  const carried = s.carry ? mul(s.carry.v, localT) : ([0, 0, 0] as V3);
+  const hold = add(add(add(pos, [0, lift, 0]), mul(s.right, truck)), carried);
   // handheld: a small slow wander of where it stands
   let wander: V3 = [0, 0, 0];
   if (has("handheld")) {
@@ -476,7 +513,7 @@ const lensFlags = (flags: readonly string[], pitch: number, persp: number) => [
 ];
 
 /** One placement of the 2D staging stood on the floor and seen through `cam`. */
-const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: number, st: Staged): FigureIn3d | null => {
+const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: number, st: Staged, localT: number): FigureIn3d | null => {
   const tall = buildOf(episode, st.subject.id).floorY * HEAD_R;
   // where it stands: read through the lens at rest from where the 2D staging has it now (its moves included),
   // without the hop or the settle, which go on after; a shoulder seen past stands where the setup put it
@@ -487,7 +524,12 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
   if (doorway && st.subject.flags.includes("silhouette")) {
     far = Math.max(0.5, dot(sub(doorway, s.rest.pos), s.fwd));
   }
-  const stood = standOf(s, st.x, st.u, tall, far);
+  const spot = standOf(s, st.x, st.u, tall, far);
+  let stood = spot;
+  if (s.carry?.index === index) {
+    const went = add(spot.feet, mul(s.carry.v, localT));
+    stood = { ...spot, feet: [went[0], floorAt(s.stage.handle, went[0], went[2]), went[2]] };
+  }
   const hips = add(stood.feet, [0, tall - 6 * HEAD_R, 0]);
   const q = project(cam, hips);
   if (!q) {
@@ -544,7 +586,7 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
     if (!s.base[index]) {
       continue;
     }
-    const f = seen(episode, s, cam, focal, index, st);
+    const f = seen(episode, s, cam, focal, index, st, localT);
     if (!f) {
       continue;
     }
@@ -572,7 +614,7 @@ export const placesIn3d = <P extends Placement>(episode: Episode, shot: Shot, lo
   const focal = focalOf(cam);
   return places.map((p, index) => {
     const st = { ...p, drop: 0 } as unknown as Staged;
-    const f = s.base[index] ? seen(episode, s, cam, focal, index, st) : null;
+    const f = s.base[index] ? seen(episode, s, cam, focal, index, st, localT) : null;
     return f ? { ...p, x: f.place.x, y: f.place.y, u: f.place.u } : p;
   });
 };

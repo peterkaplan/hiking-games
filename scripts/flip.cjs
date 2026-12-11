@@ -6,6 +6,7 @@
  *   npm run flip                        every shot in which a figure moves or a fantasy effect plays
  *   npm run flip -- --shots=20-25       those shots (numbered from 1)
  *   npm run flip -- --shots=all --frames=8 --mode=wire
+ *   npm run flip -- --shots=lens        every shot in which the lens travels (moving+lens: both)
  *   npm run flip -- --text=scratch.txt  a script from a file instead of an episode
  *   npm run flip -- --scale=0.4         bigger frames (0.22 of full size by default)
  *
@@ -49,6 +50,10 @@ window.pick = (want) => {
   // ...or in which a fantasy effect plays (render/spell.ts)
   const playing = (s) => ["magic-circle", "magic-circle-air", "repair", "slash"].some((f) => s.fx.includes(f));
   if (want === "moving") return ep.shots.filter((s) => s.subjects.some((x) => isAnimated(x)) || playing(s)).map((s) => s.index);
+  // ...or in which the lens travels (a push, a pull, a crane, a truck, a whip: in a 3D set these show parallax)
+  const travels = (s) => ["zoom-in", "zoom-out", "punch-in", "snap-zoom", "rise", "follow", "handheld", "whip"].some((f) => s.fx.includes(f));
+  if (want === "lens") return ep.shots.filter(travels).map((s) => s.index);
+  if (want === "moving+lens") return ep.shots.filter((s) => s.subjects.some((x) => isAnimated(x)) || playing(s) || travels(s)).map((s) => s.index);
   const out = [];
   for (const part of want.split(",")) {
     const [a, b = a] = part.split("-").map(Number);
