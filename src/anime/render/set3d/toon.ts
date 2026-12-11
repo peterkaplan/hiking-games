@@ -1246,7 +1246,7 @@ export const setLens = (opts: SetOpts) => {
 type Fill = { key: string; irr: Data3DTexture; min: Vector3; size: Vector3; ms: number };
 let fillCache: Fill | null = null;
 const FILL_CELL = 0.4;
-const FILL_MAX = 64;
+const FILL_MAX = 40;
 /** a soft light falls on a surface from every side at once, on average: half the turn toward it */
 const FILL_FACING = 0.65;
 
