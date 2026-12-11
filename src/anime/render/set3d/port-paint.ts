@@ -1,0 +1,1174 @@
+import { BackSide, GLSL3, Matrix4, RawShaderMaterial, type Texture, Vector3, Vector4 } from "three";
+import { paint } from "./toon";
+
+/**
+ * The painted surface of a ported set (set3d/port.ts): what each captured
+ * primitive is made of, lit by the set's key, its sky and bounce, and every
+ * lamp, lantern and lit window in it, with wet ground that holds their
+ * reflections.
+ *
+ * It writes the same two targets toon.ts's paint pass writes (the colour; the
+ * normal as the lens sees it, the piece's number and the distance), and it
+ * shares toon.ts's light uniforms (the sun, the shade, the sun's depth), so
+ * toon.ts's renderShadow and renderSet print a ported set exactly as they
+ * print the throne room: the cast shadows, the painter's line, the shafts.
+ * What toon.ts cannot do yet, this does in its own shader: point lights,
+ * night, wet reflections, a sky, and the patterns of a street (plaster,
+ * cobbles, bricks, planks, roof tiles, glass). These are requests for the
+ * set3d renderer; until it has them, the port paints with this.
+ */
+
+/** What a surface is made of: its painted pattern. */
+export type Pattern =
+  | "plain"
+  | "plaster"
+  | "ashlar"
+  | "brick"
+  | "cobble"
+  | "flags"
+  | "planks"
+  | "timber"
+  | "asphalt"
+  | "concrete"
+  | "tiles"
+  | "roof"
+  | "window"
+  | "metal"
+  | "cloth"
+  | "foliage"
+  | "bark"
+  | "earth"
+  | "grass"
+  | "water"
+  | "marking"
+  | "stripes"
+  | "marble"
+  | "gold"
+  | "carpet"
+  | "shutter"
+  | "glow"
+  | "board"
+  | "checker"
+  | "lamp"
+  | "kanji"
+  | "vending"
+  | "goods";
+
+const PATTERN: Record<Pattern, number> = {
+  plain: 0,
+  plaster: 1,
+  ashlar: 2,
+  brick: 3,
+  cobble: 4,
+  flags: 5,
+  planks: 6,
+  timber: 7,
+  asphalt: 8,
+  concrete: 9,
+  tiles: 10,
+  roof: 11,
+  window: 12,
+  metal: 13,
+  cloth: 14,
+  foliage: 15,
+  bark: 16,
+  earth: 17,
+  grass: 18,
+  water: 19,
+  marking: 20,
+  stripes: 21,
+  marble: 22,
+  gold: 23,
+  carpet: 24,
+  shutter: 25,
+  glow: 26,
+  board: 27,
+  checker: 28,
+  lamp: 29,
+  kanji: 30,
+  vending: 31,
+  goods: 32,
+};
+
+/** A painted material: what it is, its own colour, and how it takes the light. */
+export type MatSpec = {
+  pattern: Pattern;
+  /** its local colour */
+  albedo: string;
+  /** a second colour: the joints, the grout, the stripe, the frame */
+  albedo2?: string;
+  /** the pattern's size against its natural one */
+  scale?: number;
+  /** the pattern turned a quarter (planks that run up a door, not across it) */
+  turn?: boolean;
+  /** it gives light: a lit window, a lamp, a sign (1 = as bright as white paper in the sun) */
+  glow?: number;
+  /** wet: darker, the sky and the lamps in it (0 to 1) */
+  wet?: number;
+  /** dry shine: polished stone, metal, glass */
+  gloss?: number;
+};
+
+const hex = (h: string): Vector3 => {
+  const n = Number.parseInt(h.replace("#", ""), 16);
+  // biome-ignore lint/suspicious/noBitwiseOperators: unpacking a colour
+  return new Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+};
+
+export const MAX_POINTS = 24;
+
+/** The light the port adds to toon.ts's: the lamps, the air, the sky the wet ground mirrors. */
+export const PORT_SHARED = {
+  uPoints: { value: Array.from({ length: MAX_POINTS }, () => new Vector4(0, -100, 0, 0.001)) },
+  uPointCol: { value: Array.from({ length: MAX_POINTS }, () => new Vector3()) },
+  /** a lamp's direction and the cosine of its cone's half angle; a w under -1.5 shines every way */
+  uPointDir: { value: Array.from({ length: MAX_POINTS }, () => new Vector4(0, -1, 0, -2)) },
+  uNumPoints: { value: 0 },
+  uHazeCol: { value: new Vector3(1, 1, 1) },
+  uHazeDen: { value: 0 },
+  uSkyZenith: { value: new Vector3(0.4, 0.6, 0.9) },
+  uSkyHorizon: { value: new Vector3(0.85, 0.9, 0.95) },
+  uKeyOn: { value: 1 },
+  uFloorAo: { value: 0.3 },
+};
+
+/** toon.ts's own light uniforms, the very objects its passes update: borrowed from one of its materials. */
+let toonShared: Record<string, { value: unknown }> | null = null;
+const toonLight = () => {
+  if (!toonShared) {
+    const probe = paint({ kind: "plain", albedo: "#000000" });
+    const u = probe.uniforms;
+    toonShared = {
+      tShadow: u.tShadow as { value: unknown },
+      uShadowVP: u.uShadowVP as { value: unknown },
+      uSun: u.uSun as { value: unknown },
+      uSunColor: u.uSunColor as { value: unknown },
+      uShade: u.uShade as { value: unknown },
+      uSky: u.uSky as { value: unknown },
+      uBounce: u.uBounce as { value: unknown },
+      uTexel: u.uTexel as { value: unknown },
+    };
+    probe.dispose();
+  }
+  return toonShared;
+};
+
+const NOISE = `
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash12(i);
+  float b = hash12(i + vec2(1.0, 0.0));
+  float c = hash12(i + vec2(0.0, 1.0));
+  float d = hash12(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+float fbm(vec2 p) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    s += a * vnoise(p);
+    p = p * 2.03 + vec2(17.1, 9.2);
+    a *= 0.5;
+  }
+  return s;
+}
+`;
+
+/** A still mirror of a floor: how much it gives back looking straight down (f0) and at grazing (strength), its own lit colour, the ring of rings round a spot. */
+export type MirrorSpec = {
+  /** reflectance at grazing */
+  strength: number;
+  /** reflectance looking straight down (default: strength) */
+  f0?: number;
+  /** the floor's own colour, lit */
+  tint: string;
+  /** how much brighter than paper white the floor's own colour is (the finish rolls white off toward grey) */
+  gain?: number;
+  /** soft ripples round a ring on the floor (town.ts axes): its centre, radius, how far out they reach, and the ring's glow on the floor */
+  ripple?: { x: number; z: number; r: number; reach: number; glow?: string };
+  /** a thin line of light along the horizon, where the floor meets the sky */
+  line?: number;
+};
+
+/** The soft ripples of a mirror floor round a ring: the shading band, and the tilt of the surface. */
+const RIPPLE = `
+uniform vec4 uRipple;
+uniform vec3 uRingGlow;
+float uPool = 0.0;
+float rippleAt(vec2 p, out vec2 tilt, out float glowK) {
+  tilt = vec2(0.0);
+  glowK = 0.0;
+  if (uRipple.w <= 0.0) {
+    return 0.0;
+  }
+  vec2 dp = p - uRipple.xy;
+  float r = length(dp);
+  float off = r - uRipple.z;
+  float fall = 1.0 - smoothstep(0.0, uRipple.w, abs(off));
+  fall *= fall;
+  // rings going out from the gold ring, each a little wider apart, fading by four metres
+  float ph = off * 7.5 - off * abs(off) * 0.4;
+  tilt = dp / max(r, 1e-3) * cos(ph) * 0.05 * fall;
+  glowK = exp(-abs(off) / 0.18) * 0.7 + exp(-abs(off) / 0.9) * 0.25;
+  // the light of the place pooling on the floor where they stand: a negative band says "brighter" to the caller
+  uPool = exp(-dot(dp, dp) / 45.0);
+  return sin(ph) * fall;
+}
+float fresnelOf(float cosv, float f0, float f90) {
+  return f0 + (f90 - f0) * pow(1.0 - clamp(cosv, 0.0, 1.0), 5.0);
+}
+`;
+
+const VERT = `
+precision highp float;
+in vec3 position;
+in vec3 normal;
+in vec2 uv;
+in float aSeed;
+uniform mat4 modelMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 projectionMatrix;
+uniform mat4 uShadowVP;
+uniform float uReflect;
+out vec3 vW;
+out vec3 vN;
+out vec2 vUv;
+out vec3 vV;
+out vec4 vS;
+out float vSeed;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  vUv = uv;
+  vSeed = aSeed;
+  vec4 v = viewMatrix * w;
+  vV = v.xyz;
+  // a reflection in a mirror floor is lit where the thing it mirrors stands
+  vS = uShadowVP * (uReflect > 0.0 ? vec4(w.x, -w.y, w.z, 1.0) : w);
+  gl_Position = projectionMatrix * v;
+}
+`;
+
+const FRAG = `
+precision highp float;
+in vec3 vW;
+in vec3 vN;
+in vec2 vUv;
+in vec3 vV;
+in vec4 vS;
+in float vSeed;
+uniform mat4 viewMatrix;
+uniform vec3 cameraPos;
+uniform vec3 uAlbedo;
+uniform vec3 uAlbedo2;
+uniform int uPattern;
+uniform int uTurn;
+uniform float uScale;
+uniform float uGlow;
+uniform float uWet;
+uniform float uGloss;
+uniform float uId;
+uniform int uHasPicture;
+uniform sampler2D tPicture;
+uniform sampler2D tShadow;
+uniform vec3 uSun;
+uniform vec3 uSunColor;
+uniform vec3 uShade;
+uniform vec3 uSky;
+uniform vec3 uBounce;
+uniform float uTexel;
+uniform vec4 uPoints[${MAX_POINTS}];
+uniform vec3 uPointCol[${MAX_POINTS}];
+uniform vec4 uPointDir[${MAX_POINTS}];
+uniform int uNumPoints;
+uniform vec3 uHazeCol;
+uniform float uHazeDen;
+uniform vec3 uSkyZenith;
+uniform vec3 uSkyHorizon;
+uniform float uKeyOn;
+uniform float uFloorAo;
+uniform float uReflect;
+uniform float uReflectF0;
+uniform vec3 uReflectTint;
+layout(location = 0) out vec4 oCol;
+layout(location = 1) out vec4 oInfo;
+${NOISE}
+${RIPPLE}
+/**
+ * The sun's shadow: a 3x3 filter over the sun's depth, each tap weighed by
+ * where the point falls between texels (so the edge is a soft ramp, never a
+ * staircase), its line wavering a little as a brush edge does.
+ */
+float sunAt(vec4 s, vec3 n) {
+  vec3 p = s.xyz / s.w * 0.5 + 0.5;
+  if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) {
+    return 1.0;
+  }
+  float bias = 0.0015 + 0.002 * (1.0 - abs(dot(n, uSun)));
+  vec2 j = (vec2(vnoise(vW.xz * 1.7 + vW.y), vnoise(vW.zy * 1.7 + 7.0)) - 0.5) * uTexel * 2.5;
+  vec2 t = (p.xy + j) / uTexel - 0.5;
+  vec2 b = floor(t);
+  vec2 f = t - b;
+  float lit = 0.0;
+  for (int y = 0; y < 4; y++) {
+    float wy = y == 0 ? 1.0 - f.y : (y == 3 ? f.y : 1.0);
+    for (int x = 0; x < 4; x++) {
+      float wx = x == 0 ? 1.0 - f.x : (x == 3 ? f.x : 1.0);
+      vec2 q = (b + vec2(float(x), float(y)) - 0.5) * uTexel;
+      lit += (p.z - bias > texture(tShadow, q).r ? 0.0 : 1.0) * wx * wy;
+    }
+  }
+  return lit / 9.0;
+}
+vec2 faceCoords(vec3 n) {
+  vec3 a = abs(n);
+  if (a.y > a.x && a.y > a.z) {
+    return vW.xz;
+  }
+  return a.x > a.z ? vW.zy : vW.xy;
+}
+/** Running bond: (the block's own number, how far to the nearest joint in metres, the course). */
+vec3 blocks(vec2 p, vec2 size) {
+  float row = floor(p.y / size.y);
+  float x = p.x + mod(row, 2.0) * size.x * 0.5;
+  float col = floor(x / size.x);
+  vec2 f = vec2(fract(x / size.x) * size.x, fract(p.y / size.y) * size.y);
+  float j = min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
+  return vec3(hash12(vec2(col, row) + 0.37), j, row);
+}
+/** Coursed stone: rows of one height, each stone its own length; (the stone's number, to its nearest edge, height up it 0..1). */
+vec3 courses(vec2 p, vec2 size) {
+  float row = floor(p.y / size.y);
+  float x = p.x / size.x + hash12(vec2(row, 7.3)) * 3.0;
+  float k = floor(x);
+  // the joint after stone k sits within the middle half of its cell
+  float e0 = k + 0.25 + 0.5 * hash12(vec2(k, row));
+  float lo;
+  float hi;
+  if (x < e0) {
+    lo = k - 1.0 + 0.25 + 0.5 * hash12(vec2(k - 1.0, row));
+    hi = e0;
+  } else {
+    lo = e0;
+    hi = k + 1.0 + 0.25 + 0.5 * hash12(vec2(k + 1.0, row));
+  }
+  float fy = fract(p.y / size.y);
+  float j = min(min(x - lo, hi - x) * size.x, min(fy, 1.0 - fy) * size.y);
+  return vec3(hash12(vec2(lo, row) + 0.37), j, fy);
+}
+/** Stones: (to the nearest centre, to the second, the stone's own number); rel, the way to the nearest centre. */
+vec3 cellsRel(vec2 p, out vec2 rel) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  float id = 0.0;
+  rel = vec2(0.0);
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 o = vec2(hash12(i + g), hash12(i + g + 17.3)) * 0.8 + 0.1;
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < d1) {
+        d2 = d1;
+        d1 = d;
+        id = hash12(i + g + 3.7);
+        rel = r;
+      } else if (d < d2) {
+        d2 = d;
+      }
+    }
+  }
+  return vec3(sqrt(d1), sqrt(d2), id);
+}
+vec3 cells(vec2 p) {
+  vec2 rel;
+  return cellsRel(p, rel);
+}
+void main() {
+  vec3 n0 = normalize(vN);
+  vec3 toEye = normalize(cameraPos - vW);
+  // whatever way the triangles were wound, the face we see faces us
+  if (dot(n0, toEye) < 0.0) {
+    n0 = -n0;
+  }
+  if (uReflect > 0.0) {
+    // a reflection is lit as the thing it mirrors
+    n0.y = -n0.y;
+  }
+  vec3 n = n0;
+  vec2 p = (uTurn == 1 ? vUv.yx : vUv) / uScale;
+  vec3 alb = uAlbedo;
+  // standing water (mirror), a joint or groove (shaded, holds water), the shine
+  float water = 0.0;
+  float joint = 0.0;
+  float shine = uGloss;
+  float glow = uGlow;
+  // a tilt of the surface the pattern makes (a cobble's rounded top), in world axes
+  vec3 bump = vec3(0.0);
+  bool upright = abs(n0.y) < 0.5;
+  if (uPattern == ${PATTERN.plaster}) {
+    // render: each building its own wash, soft clouds of tone, rain streaks running down
+    alb = mix(alb, uAlbedo2, vSeed * 0.6);
+    alb *= 0.93 + 0.1 * fbm(p * 0.45 + vSeed * 9.0);
+    // weather: soft streaks running down from every ledge, darker toward the foot of the wall
+    float streak = vnoise(vec2(p.x * 3.1 + vSeed * 17.0, p.y * 0.12)) * vnoise(vec2(p.x * 9.0, p.y * 0.3 + 3.0));
+    alb *= 1.0 - 0.1 * smoothstep(0.25, 0.6, streak);
+    // broad damp patches, soft-edged washes of the second colour, never a line
+    float damp = smoothstep(0.5, 0.75, fbm(p * 0.35 + vec2(4.0, vSeed * 3.0)));
+    alb = mix(alb, uAlbedo2, damp * 0.35);
+  } else if (uPattern == ${PATTERN.ashlar}) {
+    // dressed stone in courses, each stone its own length and tone, a little warmer or cooler
+    vec3 b = courses(p, vec2(0.62, 0.31));
+    alb *= 0.84 + 0.28 * b.x;
+    alb *= mix(vec3(1.03, 1.0, 0.95), vec3(0.96, 0.99, 1.05), hash12(vec2(b.x * 31.0, 2.0)));
+    alb *= 0.94 + 0.12 * vnoise(p * 7.0 + b.x * 20.0);
+    // the rain has darkened each stone toward its foot
+    alb *= 0.93 + 0.07 * smoothstep(0.0, 0.7, b.z);
+    // fine mortar joints, the stones' arrises worn round
+    joint = 1.0 - smoothstep(0.003, 0.011, b.y);
+    alb *= 1.0 + 0.06 * (1.0 - smoothstep(0.011, 0.04, b.y));
+    alb = mix(alb, uAlbedo2, joint * 0.85);
+  } else if (uPattern == ${PATTERN.brick}) {
+    vec3 b = blocks(p, vec2(0.23, 0.075));
+    alb *= 0.84 + 0.3 * b.x;
+    joint = 1.0 - smoothstep(0.004, 0.009, b.y);
+    alb = mix(alb, uAlbedo2, joint);
+  } else if (uPattern == ${PATTERN.cobble}) {
+    // setts in rough rows: each stone a little wider than deep, its own tone, its top rounded
+    vec2 rel;
+    vec3 c = cellsRel(vec2(p.x / 0.15, p.y / 0.115), rel);
+    float edge = c.y - c.x;
+    float stone = smoothstep(0.025, 0.11, edge);
+    alb = alb * (0.78 + 0.36 * c.z) * (0.95 + 0.1 * vnoise(p * 23.0));
+    alb *= 0.86 + 0.2 * (1.0 - smoothstep(0.1, 0.62, c.x));
+    alb = mix(uAlbedo2, alb, stone);
+    joint = (1.0 - stone) * 0.7;
+    // each stone's top is rounded: its face tilts outward from its middle, more toward its edge,
+    // so the key, the sky and the lamps each catch a stone on its own side
+    vec2 o = -rel / max(length(rel), 1e-3) * smoothstep(0.12, 0.55, c.x);
+    bump = vec3(o.x, 0.0, o.y) * 0.28 * stone;
+    // puddles where the stones sink: soft-edged, the stones showing through their shallows
+    float pud = smoothstep(0.56, 0.66, fbm(vW.xz * 0.38 + 3.0));
+    water = max(water, pud);
+    alb = mix(alb, uAlbedo2, pud * 0.5);
+  } else if (uPattern == ${PATTERN.flags}) {
+    vec3 b = blocks(p, vec2(0.9, 0.6));
+    alb *= 0.88 + 0.2 * b.x;
+    alb *= 0.95 + 0.1 * vnoise(p * 6.0);
+    joint = 1.0 - smoothstep(0.004, 0.014, b.y);
+    alb = mix(alb, uAlbedo2, joint * 0.8);
+    // shallow water in a few hollows; the joints only damp (a joint full of glints reads as a painted line)
+    water = joint * 0.12 + smoothstep(0.62, 0.7, fbm(vW.xz * 0.35 + 9.0));
+  } else if (uPattern == ${PATTERN.planks}) {
+    vec3 b = blocks(vec2(p.x, p.y), vec2(2.4, 0.16));
+    alb *= 0.86 + 0.24 * b.x;
+    alb *= 0.9 + 0.14 * vnoise(vec2(p.x * 1.4, p.y * 60.0) + b.x * 10.0);
+    joint = 1.0 - smoothstep(0.003, 0.008, b.y);
+    alb = mix(alb, uAlbedo2, joint);
+  } else if (uPattern == ${PATTERN.timber}) {
+    // grain along the piece
+    alb *= 0.84 + 0.22 * vnoise(vec2(p.x * 1.3, p.y * 34.0) + vSeed * 13.0);
+    alb *= 0.94 + 0.08 * vnoise(vec2(p.x * 9.0, p.y * 3.0));
+  } else if (uPattern == ${PATTERN.asphalt}) {
+    alb *= 0.86 + 0.16 * fbm(p * 1.3) + 0.1 * (hash12(floor(p * 90.0)) - 0.5);
+    water = smoothstep(0.61, 0.67, fbm(vW.xz * 0.22 + 1.7)) * 0.8;
+  } else if (uPattern == ${PATTERN.concrete}) {
+    vec3 b = blocks(p, vec2(1.6, 1.6));
+    alb *= 0.92 + 0.1 * b.x + 0.08 * (fbm(p * 2.0) - 0.5);
+    joint = 1.0 - smoothstep(0.006, 0.014, b.y);
+    alb = mix(alb, uAlbedo2, joint);
+  } else if (uPattern == ${PATTERN.tiles}) {
+    vec2 f = fract(p / 0.3);
+    float j = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 0.3;
+    joint = 1.0 - smoothstep(0.003, 0.008, j);
+    alb *= 0.96 + 0.08 * hash12(floor(p / 0.3));
+    alb = mix(alb, uAlbedo2, joint);
+    shine = max(shine, 0.3);
+  } else if (uPattern == ${PATTERN.roof}) {
+    // courses of tiles, each lapping the one below; the lower lip in shadow
+    float row = floor(p.y / 0.22);
+    float fy = fract(p.y / 0.22);
+    float x = p.x + mod(row, 2.0) * 0.14;
+    float fx = fract(x / 0.28);
+    alb *= 0.86 + 0.24 * hash12(vec2(floor(x / 0.28), row));
+    alb *= mix(0.72, 1.0, smoothstep(0.0, 0.25, fy));
+    joint = 1.0 - smoothstep(0.0, 0.05, min(fx, 1.0 - fx));
+    alb = mix(alb, uAlbedo2, joint * 0.7);
+  } else if (uPattern == ${PATTERN.window}) {
+    // a window: glass in a frame of four panes; lit from inside, or dark and full of the sky
+    vec2 f = fract(p);
+    vec2 e = min(f, 1.0 - f);
+    float mull = 1.0 - smoothstep(0.035, 0.05, min(abs(f.x - 0.5), abs(f.y - 0.5)));
+    float frame = 1.0 - smoothstep(0.04, 0.06, min(e.x, e.y));
+    if (glow > 0.0) {
+      // warm room behind: brighter low, a curtain's edge, a shape of furniture
+      alb = mix(uAlbedo, uAlbedo * vec3(1.1, 0.92, 0.75), f.y);
+      float curtain = step(0.72 + 0.2 * vSeed, f.x);
+      alb = mix(alb, uAlbedo * vec3(0.9, 0.6, 0.45), curtain * 0.6);
+      alb = mix(alb, uAlbedo2 * 0.4, max(mull, frame));
+      glow *= 1.0 - max(mull, frame) * 0.85;
+    } else {
+      float r = clamp(reflect(-toEye, n0).y * 1.5 + 0.3, 0.0, 1.0);
+      alb = mix(uAlbedo, mix(uSkyHorizon, uSkyZenith, r) * 0.6, 0.5);
+      alb = mix(alb, uAlbedo2, max(mull, frame));
+      shine = max(shine, 0.6);
+    }
+  } else if (uPattern == ${PATTERN.metal}) {
+    alb *= 0.9 + 0.12 * vnoise(vec2(p.x * 2.0, p.y * 80.0));
+    shine = max(shine, 0.5);
+  } else if (uPattern == ${PATTERN.cloth}) {
+    float fold = sin(p.x * 18.0 + vnoise(p * 2.0) * 3.0);
+    alb *= 0.88 + 0.12 * fold;
+  } else if (uPattern == ${PATTERN.foliage}) {
+    // leaf or blossom in soft masses: clumps of the lit colour over the deep one, each clump tilting the
+    // surface so the key's edge wanders round it as a brush would, a scatter of lighter flecks
+    vec3 fq = vW * 1.7;
+    float m = fbm(fq.xz + fq.y * 0.8);
+    float e = 0.12;
+    vec3 g = vec3(fbm(fq.xz + vec2(e, 0.0) + fq.y * 0.8) - m, fbm(fq.xz + (fq.y + e) * 0.8) - m, fbm(fq.xz + vec2(0.0, e) + fq.y * 0.8) - m) / e;
+    bump = -g * 0.22;
+    alb = mix(uAlbedo2, uAlbedo, smoothstep(0.36, 0.6, m));
+    vec3 fc = cells(p / 0.07);
+    alb = mix(alb, min(uAlbedo * 1.25, vec3(1.0)), step(0.82, fc.z) * smoothstep(0.32, 0.12, fc.x) * 0.7);
+  } else if (uPattern == ${PATTERN.bark}) {
+    alb *= 0.8 + 0.3 * vnoise(vec2(p.x * 14.0, p.y * 0.9));
+  } else if (uPattern == ${PATTERN.earth}) {
+    alb *= 0.88 + 0.18 * fbm(p * 1.1) + 0.06 * (hash12(floor(p * 40.0)) - 0.5);
+  } else if (uPattern == ${PATTERN.grass}) {
+    alb *= 0.8 + 0.3 * vnoise(vec2(p.x * 40.0, p.y * 6.0)) * fbm(p * 0.8);
+  } else if (uPattern == ${PATTERN.water}) {
+    water = 1.0;
+  } else if (uPattern == ${PATTERN.marking}) {
+    // road paint, worn through to the road here and there: the stones of the asphalt show through it,
+    // and the tyres have worn it in bands along the road
+    float wear = smoothstep(0.55, 0.8, fbm(p * 2.5));
+    float grit = vnoise(p * 38.0);
+    float band = smoothstep(0.45, 0.75, vnoise(vec2(vW.x * 0.9, 0.5)));
+    alb = mix(alb, uAlbedo2, clamp(wear * 0.4 + band * 0.18 + smoothstep(0.7, 0.85, grit) * 0.22, 0.0, 1.0));
+    alb *= 0.96 + 0.05 * grit;
+  } else if (uPattern == ${PATTERN.stripes}) {
+    float s = step(0.5, fract(p.x / 0.3));
+    alb = mix(uAlbedo, uAlbedo2, s * 0.6);
+  } else if (uPattern == ${PATTERN.marble}) {
+    // veins of the second colour (none when it is the first)
+    float vein = smoothstep(0.86, 1.0, abs(sin((p.y * 0.7 + fbm(p * 1.3) * 4.0) * 3.1416)));
+    alb = mix(alb, uAlbedo2, vein * 0.5);
+    shine = max(shine, 0.4);
+  } else if (uPattern == ${PATTERN.gold}) {
+    shine = max(shine, 1.0);
+  } else if (uPattern == ${PATTERN.carpet}) {
+    // a woven lozenge lattice in a darker thread, the pile a little uneven
+    vec2 q = p / 0.22;
+    float l1 = abs(fract((q.x + q.y) * 0.5) - 0.5);
+    float l2 = abs(fract((q.x - q.y) * 0.5) - 0.5);
+    float lattice = 1.0 - smoothstep(0.025, 0.06, min(l1, l2));
+    alb *= (1.0 - lattice * 0.2) * (0.95 + 0.08 * vnoise(p * 40.0));
+  } else if (uPattern == ${PATTERN.shutter}) {
+    float rib = fract(p.y / 0.1);
+    alb *= 0.86 + 0.18 * smoothstep(0.0, 0.5, rib) * smoothstep(1.0, 0.6, rib);
+    shine = max(shine, 0.25);
+  } else if (uPattern == ${PATTERN.checker}) {
+    // polished slabs, alternately the first colour and the second, a fine joint between, a vein or two
+    vec2 cell = floor(p);
+    vec2 f = fract(p);
+    float odd = mod(cell.x + cell.y, 2.0);
+    alb = mix(uAlbedo, uAlbedo2, odd);
+    alb *= 0.96 + 0.08 * hash12(cell + 3.1);
+    float vein = smoothstep(0.9, 1.0, abs(sin((p.y * 0.9 + fbm(p * 1.7) * 3.0) * 3.1416)));
+    alb *= 1.0 - vein * 0.05;
+    vec2 e = min(f, 1.0 - f);
+    joint = 1.0 - smoothstep(0.004, 0.012, min(e.x, e.y));
+    alb *= 1.0 - joint * 0.25;
+  } else if (uPattern == ${PATTERN.lamp}) {
+    // a lantern's glass (texture coordinates across each pane 0..1): the flame's core in its middle so bright it
+    // clips, the glass deepening to amber toward the frame
+    vec2 f = vUv - 0.5;
+    float r = length(f * vec2(1.0, 0.8)) * 2.0;
+    float core = exp(-r * r * 2.4);
+    alb = mix(uAlbedo2, uAlbedo, smoothstep(1.25, 0.15, r));
+    glow *= 0.45 + 1.25 * core;
+  } else if (uPattern == ${PATTERN.kanji}) {
+    // a sign hung out over a pavement (texture coordinates across it and up it, 0..1): a column of 1/scale characters,
+    // each a few strokes on a grid (a bar across, a bar down, a sweep), in the first colour on the second, a pale rim
+    float nGl = max(1.0, floor(1.0 / uScale + 0.5));
+    vec2 f = vUv;
+    float cell = floor(f.y * nGl);
+    vec2 g = vec2(f.x, fract(f.y * nGl));
+    vec2 q = (g - vec2(0.17, 0.14)) / vec2(0.66, 0.72);
+    float id = cell * 7.0 + floor(vSeed * 97.0) * 13.0 + floor(vW.x * 3.0 + vW.z * 5.0);
+    float aa = max(fwidth(q.x), fwidth(q.y)) * 0.8 + 1e-4;
+    float sw = 0.055;
+    float ink = 0.0;
+    for (int j = 0; j < 4; j++) {
+      float fj = float(j);
+      if (hash12(vec2(id, fj * 3.1 + 1.0)) > 0.4 || j == 1) {
+        float yy = (fj + 0.5) / 4.0;
+        float a = floor(hash12(vec2(id, fj + 11.0)) * 2.0) * 0.4;
+        float b = 1.0 - floor(hash12(vec2(id, fj + 23.0)) * 2.0) * 0.4;
+        float d = max(abs(q.y - yy) - sw, max(a - q.x, q.x - b));
+        ink = max(ink, 1.0 - smoothstep(0.0, aa, d));
+      }
+    }
+    for (int j = 0; j < 3; j++) {
+      float fj = float(j);
+      if (hash12(vec2(id, fj * 5.7 + 40.0)) > 0.45) {
+        float xx = (fj + 0.5) / 3.0;
+        float a = floor(hash12(vec2(id, fj + 51.0)) * 2.0) * 0.375;
+        float b = 1.0 - floor(hash12(vec2(id, fj + 63.0)) * 2.0) * 0.375;
+        float d = max(abs(q.x - xx) - sw, max(a - q.y, q.y - b));
+        ink = max(ink, 1.0 - smoothstep(0.0, aa, d));
+      }
+    }
+    if (hash12(vec2(id, 77.0)) > 0.5) {
+      // a sweep down to the left from the top
+      vec2 sa = vec2(0.5, 1.0);
+      vec2 sb = vec2(0.02, 0.08);
+      vec2 pa = q - sa;
+      vec2 ba = sb - sa;
+      float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+      ink = max(ink, 1.0 - smoothstep(0.0, aa, length(pa - ba * h) - sw * (1.1 - 0.5 * h)));
+    }
+    ink *= step(-0.12, q.x) * step(q.x, 1.12) * step(-0.12, q.y) * step(q.y, 1.12);
+    alb = mix(uAlbedo2, uAlbedo, ink);
+    vec2 e = min(f, 1.0 - f);
+    float rim = 1.0 - smoothstep(0.035, 0.06, min(e.x, e.y * nGl * 0.9));
+    alb = mix(alb, vec3(0.92, 0.9, 0.86), rim * 0.6);
+  } else if (uPattern == ${PATTERN.vending}) {
+    // a drinks machine's face (metres: along it, and up from the ground): rows of dummy cans lit behind plastic in its
+    // upper half, a button under each, the body's own colour (the second) below
+    float y = p.y;
+    float win = step(0.92, y) * step(y, 1.72);
+    float fy = fract((y - 0.92) / 0.2667);
+    float row = floor((y - 0.92) / 0.2667);
+    float col = floor(p.x / 0.105);
+    float fx = fract(p.x / 0.105);
+    float can = (1.0 - smoothstep(0.32, 0.4, abs(fx - 0.5))) * step(0.24, fy) * step(fy, 0.86);
+    vec3 hue = 0.55 + 0.45 * cos(6.2832 * (hash12(vec2(col, row + 5.0)) + vec3(0.0, 0.33, 0.67)));
+    vec3 inner = mix(uAlbedo, hue * uAlbedo, can * 0.85);
+    float btn = step(0.07, fy) * step(fy, 0.15) * (1.0 - step(0.14, abs(fx - 0.5)));
+    inner = mix(inner, vec3(1.0, 0.42, 0.25), btn * 0.9);
+    alb = mix(uAlbedo2, inner, win);
+    glow *= win;
+  } else if (uPattern == ${PATTERN.goods}) {
+    // a shop's lit window (metres: along it, and up): shelves of goods behind the glass, every packet its own colour,
+    // each shelf's lip, the bright ceiling and its strip lights over them
+    float y = p.y;
+    float row = floor((y - 0.22) / 0.4);
+    float fy = fract((y - 0.22) / 0.4);
+    float col = floor(p.x / 0.085);
+    float fx = fract(p.x / 0.085);
+    float hh = hash12(vec2(col, row + 7.0));
+    float shelves = step(0.22, y) * step(y, 1.82);
+    float packet = step(0.12, fx) * step(fx, 0.9) * step(0.12, fy) * step(fy, 0.3 + 0.55 * hh) * step(0.12, hash12(vec2(col * 0.37, row)));
+    vec3 hue = 0.6 + 0.4 * cos(6.2832 * (hash12(vec2(col * 1.3, row)) + vec3(0.0, 0.33, 0.67)));
+    alb = mix(uAlbedo, uAlbedo * hue, packet * shelves * 0.75);
+    alb *= 1.0 - 0.18 * (1.0 - step(0.08, fy)) * shelves;
+    glow *= 0.82 + 0.5 * (1.0 - smoothstep(0.0, 0.05, abs(y - 2.3)));
+  } else if (uPattern == ${PATTERN.board}) {
+    // a painted board: a rim of the second colour
+    vec2 f = fract(p);
+    vec2 e = min(f, 1.0 - f);
+    alb = mix(alb, uAlbedo2, 1.0 - smoothstep(0.03, 0.05, min(e.x, e.y)));
+  }
+  if (uHasPicture == 1) {
+    vec4 t = texture(tPicture, vUv);
+    if (t.a < 0.5) {
+      discard;
+    }
+    alb = t.rgb;
+  }
+  // each piece a little its own: a plank, a stone, a sign
+  alb *= 0.94 + 0.12 * vSeed;
+  // the brush: broad pools of pigment, a finer mottle, the hue drifting warm and cool
+  vec2 fc = faceCoords(n0);
+  float broad = fbm(fc * 0.3 + vec2(vSeed * 7.0, uId));
+  float mottle = fbm(fc * 1.7 + vec2(11.0, uId));
+  alb *= 0.9 + 0.17 * broad + 0.06 * (mottle - 0.5);
+  alb = mix(alb, alb * vec3(1.05, 0.98, 0.92), clamp((broad - 0.45) * 2.0, -1.0, 1.0) * 0.45);
+  float dist = length(cameraPos - vW);
+  float haze = 1.0 - exp(-dist * uHazeDen);
+  vec4 info = vec4((viewMatrix * vec4(n0, 0.0)).xy * 0.5 + 0.5, uId / 64.0, -vV.z);
+  if (glow > 0.0) {
+    // a light: its own colour, brighter than anything it lights, softened only a little by the air
+    vec3 c = alb * glow;
+    oCol = vec4(mix(c, uHazeCol, haze * 0.5), 1.0);
+    oInfo = info;
+    return;
+  }
+  float wet = clamp(uWet, 0.0, 1.0);
+  water *= wet;
+  // rain on the ground: the surface shivers, except where water stands still; the shiver breaks the lamps'
+  // streaks up (nr), and only tilts the sky it mirrors a little (n)
+  // the pattern's tilt shades and glints (the key, the lamps, their streaks); the sky it mirrors stays smooth
+  vec3 nb = normalize(n0 + bump);
+  vec3 nr = nb;
+  if (wet > 0.0 && n0.y > 0.7) {
+    vec2 r = vec2(vnoise(vW.xz * 5.0), vnoise(vW.xz * 5.0 + 7.0)) - 0.5;
+    nr = normalize(n0 + bump * 0.25 + vec3(r.x, 0.0, r.y) * 0.1 * (1.0 - water * 0.8));
+    n = normalize(n0 + vec3(r.x, 0.0, r.y) * 0.04);
+  }
+  // the key: two tones, the cut wavering as a brush edge does
+  float ndl = dot(nb, uSun);
+  float edge = 0.05 + (broad - 0.5) * 0.16;
+  float lit = smoothstep(edge - 0.035, edge + 0.035, ndl) * sunAt(vS, n0) * uKeyOn;
+  vec3 amb = mix(uBounce, uSky, n0.y * 0.5 + 0.5);
+  // occlusion: walls darken toward the floor, joints hold shade
+  float ao = 1.0;
+  if (upright) {
+    ao *= mix(1.0 - uFloorAo, 1.0, smoothstep(0.0, 0.8, vW.y));
+  }
+  ao *= 1.0 - joint * 0.4;
+  vec3 shade = alb * uShade * amb * ao;
+  vec3 sun = alb * uSunColor * (0.8 + 0.2 * max(ndl, 0.0)) * mix(0.85, 1.0, ao);
+  vec3 col = mix(shade, sun, lit);
+  // wet things are darker, and full of the sky; standing water is mostly sky
+  bool ground = n0.y > 0.7;
+  vec3 rr = reflect(-toEye, n);
+  vec3 rs = reflect(-toEye, nr);
+  if (wet > 0.0) {
+    col *= 1.0 - wet * 0.3 - water * 0.3;
+    float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, toEye), 0.0), 5.0);
+    vec3 skyR = mix(uSkyHorizon, uSkyZenith, clamp(rr.y * 1.6, 0.0, 1.0));
+    col += skyR * wet * (fr * 0.22 + water * (0.25 + 0.6 * fr));
+  }
+  // the lamps: each lights what is near it; on wet ground each lays a long broken streak toward the lens,
+  // as a wet street at night does, and polished things take a highlight. A lamp with a direction (a
+  // headlight) lights only inside its cone.
+  vec3 spec = vec3(0.0);
+  vec3 lampAlb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), 0.55);
+  // (right under the lens a lamp's reflection is out of the frame; what is left there are stray glints: fewer)
+  float streakOn = ground ? wet * (0.16 + 1.4 * water) * mix(0.35, 1.0, smoothstep(1.5, 4.5, length(cameraPos - vW))) : 0.0;
+  float sh = mix(0.045, 0.022, water);
+  float rsAz = atan(rs.x, rs.z);
+  float rsEl = asin(clamp(rs.y, -1.0, 1.0));
+  float sv = mix(0.22, 0.5, water);
+  for (int i = 0; i < ${MAX_POINTS}; i++) {
+    if (i >= uNumPoints) {
+      break;
+    }
+    vec3 lv = uPoints[i].xyz - vW;
+    float r = uPoints[i].w;
+    // out of its reach a lamp only shows in wet ground or a polish: elsewhere, nothing to do
+    if (!(dot(lv, lv) < r * r || streakOn > 0.0 || shine > 0.0)) {
+      continue;
+    }
+    float d = length(lv);
+    vec3 l = lv / max(d, 1e-3);
+    vec4 sd = uPointDir[i];
+    float cone = sd.w < -1.5 ? 1.0 : smoothstep(sd.w, sd.w + 0.12, dot(-l, sd.xyz));
+    // a pool: strong close under the lamp, a long soft tail out to its reach
+    float x = clamp(d / r, 0.0, 1.0);
+    float a = 1.0 - x * x;
+    a = a * a / (1.0 + 9.0 * x * x) * cone;
+    if (a > 0.0) {
+      float wrap = max(0.0, (dot(nb, l) + 0.3) / 1.3);
+      // a painter lays lamplight in the lamp's own hue: the local colour gives up most of its own under it
+      col += lampAlb * uPointCol[i] * a * wrap * mix(0.7, 1.0, ao);
+    }
+    float reach = cone / (1.0 + d * d / (r * r * 1.5));
+    // (a lamp far off the line of the reflection lays nothing on it: skip the trigonometry)
+    if (streakOn > 0.0 && dot(l, rs) > 0.6) {
+      float az = atan(l.x, l.z) - rsAz;
+      az = mod(az + 3.14159, 6.28318) - 3.14159;
+      float el = asin(clamp(l.y, -1.0, 1.0)) - rsEl;
+      float s = exp(-(az * az) / (sh * sh) - (el * el) / (sv * sv));
+      // painted, not photographed: each glint a dab with an edge, a little soft light round them
+      s = smoothstep(0.12, 0.5, s) * 0.85 + s * 0.15;
+      spec += uPointCol[i] * s * reach * streakOn;
+    }
+    if (shine > 0.0) {
+      vec3 h = normalize(l + toEye);
+      float s = pow(max(dot(n, h), 0.0), 120.0);
+      spec += uPointCol[i] * s * reach * shine * 0.6;
+    }
+  }
+  // the key's own highlight on polished things
+  if (shine > 0.0 && uKeyOn > 0.0) {
+    vec3 h = normalize(uSun + toEye);
+    float s = smoothstep(0.35, 0.5, pow(max(dot(n, h), 0.0), 40.0));
+    spec += uSunColor * s * shine * 0.4 * lit;
+  }
+  col += spec;
+  // the air between the lens and the surface
+  col = mix(col, uHazeCol, haze);
+  // nothing in a set is black: black is the figures' line
+  if (uReflect > 0.0) {
+    // seen in the floor: where the line of sight meets the floor, the floor gives back more the more it grazes it,
+    // its own pale colour the rest, broken into soft rings round the gold ring
+    vec3 dv = normalize(vW - cameraPos);
+    vec3 fp = cameraPos + dv * (cameraPos.y / max(-dv.y, 1e-4));
+    vec2 tilt;
+    float gk;
+    float band = rippleAt(fp.xz, tilt, gk);
+    float fr = fresnelOf(-dv.y, uReflectF0, uReflect);
+    col = mix(uReflectTint * (1.0 + 0.05 * band + 0.14 * uPool), col * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
+  }
+  col = max(col, vec3(0.03, 0.03, 0.045));
+  oCol = vec4(col, 1.0);
+  oInfo = info;
+}
+`;
+
+let nextId = 1;
+
+/** A ported surface's material. Each gets its own number, so the line finds where one piece meets another. */
+/** A mirror floor's uniforms, shared by what it reflects and by the sky below the horizon. */
+const mirrorUniforms = (m?: MirrorSpec) => {
+  const rp = m?.ripple;
+  return {
+    uReflect: { value: m?.strength ?? 0 },
+    uReflectF0: { value: m?.f0 ?? m?.strength ?? 0 },
+    uReflectTint: { value: hex(m?.tint ?? "#000000").multiplyScalar(m?.gain ?? 1) },
+    // three.js's x is town.ts's mirrored
+    uRipple: { value: new Vector4(-(rp?.x ?? 0), rp?.z ?? 0, rp?.r ?? 0, rp?.reach ?? 0) },
+    uRingGlow: { value: rp?.glow ? hex(rp.glow) : new Vector3() },
+  };
+};
+
+export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorSpec): RawShaderMaterial => {
+  const id = nextId;
+  nextId = (nextId % 60) + 1;
+  return new RawShaderMaterial({
+    glslVersion: GLSL3,
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    side: 2,
+    uniforms: {
+      ...toonLight(),
+      ...PORT_SHARED,
+      uAlbedo: { value: hex(spec.albedo) },
+      uAlbedo2: { value: hex(spec.albedo2 ?? spec.albedo) },
+      uPattern: { value: PATTERN[spec.pattern] },
+      uScale: { value: spec.scale ?? 1 },
+      uTurn: { value: spec.turn ? 1 : 0 },
+      uGlow: { value: spec.glow ?? 0 },
+      uWet: { value: spec.wet ?? 0 },
+      uGloss: { value: spec.gloss ?? 0 },
+      uId: { value: id },
+      uHasPicture: { value: picture ? 1 : 0 },
+      tPicture: { value: picture ?? null },
+      cameraPos: { value: new Vector3() },
+      ...mirrorUniforms(reflect),
+    },
+  });
+};
+
+// ---------------------------------------------------------------- the sky
+
+const SKY_VERT = `
+precision highp float;
+in vec3 position;
+uniform mat4 modelMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 projectionMatrix;
+out vec3 vDir;
+out vec3 vV;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vDir = normalize(position);
+  vec4 v = viewMatrix * w;
+  vV = v.xyz;
+  gl_Position = projectionMatrix * v;
+}
+`;
+
+const SKY_FRAG = `
+precision highp float;
+in vec3 vDir;
+in vec3 vV;
+uniform vec3 uZenith;
+uniform vec3 uHorizon;
+uniform vec3 uGround;
+uniform vec3 uSunDir;
+uniform vec3 uSunGlow;
+uniform float uSunSize;
+uniform float uClouds;
+uniform vec3 uCloudLit;
+uniform vec3 uCloudShade;
+uniform float uStars;
+uniform float uCloudHeight;
+uniform float uGain;
+uniform float uHills;
+uniform vec3 uHillLit;
+uniform vec3 uHillShade;
+uniform vec3 uHillFar;
+uniform float uHillHeight;
+uniform float uBloom;
+uniform float uBloomWidth;
+uniform float uSkyCurve;
+uniform float uCloudGain;
+uniform float uCloudLow;
+uniform float uGroundSoft;
+uniform float uCumulus;
+uniform vec3 cameraPos;
+uniform float uReflect;
+uniform float uReflectF0;
+uniform vec3 uReflectTint;
+uniform float uHorizonLine;
+layout(location = 0) out vec4 oCol;
+layout(location = 1) out vec4 oInfo;
+${NOISE}
+${RIPPLE}
+/**
+ * Cumulus as an anime background painter lays them round the horizon: banks
+ * of heaps, each heap a few round puffs on a flat bottom, painted in two flat
+ * tones with a hard edge: the lit body, and the shade colour on the side of
+ * each puff away from the light and along the flat underside.
+ * Returns (how far inside the cloud, in puffs; 1 where it is in shade).
+ */
+/** How far inside a bank's heaps a point (u, v) is, in heap units: each heap a broad dome, two shoulders and a tower on one flat bottom. */
+float bankAt(vec2 p, int j, out float tallOut) {
+  float best = -9.0;
+  tallOut = 1.0;
+  float cu = floor(p.x);
+  for (int k = -1; k <= 1; k++) {
+    float cell = cu + float(k);
+    float h1 = hash12(vec2(cell, float(j) * 7.1 + 1.3));
+    if (h1 < (j == 0 ? 0.35 : 0.6)) {
+      continue;
+    }
+    float h2 = hash12(vec2(cell, float(j) * 3.7 + 5.1));
+    float h3 = hash12(vec2(cell, float(j) * 9.3 + 2.2));
+    float wide = 0.55 + 0.45 * h2;
+    float tall = 0.6 + 0.6 * h3;
+    float cx = cell + 0.5 + (h1 - 0.65) * 0.5;
+    for (int m = 0; m < 5; m++) {
+      vec2 c;
+      float r;
+      if (m == 0) {
+        c = vec2(cx, 0.12 * tall);
+        r = 0.3 * wide + 0.05;
+      } else if (m == 1) {
+        c = vec2(cx - 0.3 * wide, 0.06 * tall);
+        r = 0.19 * wide + 0.03;
+      } else if (m == 2) {
+        c = vec2(cx + 0.31 * wide, 0.05 * tall);
+        r = 0.2 * wide + 0.03;
+      } else if (m == 3) {
+        c = vec2(cx - 0.06 + 0.12 * h2, 0.34 * tall + 0.08);
+        r = 0.19 * wide + 0.03;
+      } else {
+        c = vec2(cx + 0.13 - 0.1 * h3, 0.5 * tall + 0.1);
+        r = 0.12 * wide + 0.03;
+      }
+      float dd = min(r - length(p - c), p.y * 0.8);
+      if (dd > best) {
+        best = dd;
+        tallOut = tall;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Cumulus as an anime background painter lays them round the horizon: a low
+ * bank of big heaps far apart, a few smaller ones higher, each in two flat
+ * tones with a hard edge: the body lit from high on the left, and the shade
+ * colour wherever the light would have to pass through cloud to get there,
+ * and along the flat underside. Returns (how far inside, 1 in shade).
+ */
+vec2 heapsAt(float az, float el) {
+  float best = -9.0;
+  float shade = 0.0;
+  vec2 toLight = normalize(vec2(-0.55, 1.0)) * 0.3;
+  for (int j = 0; j < 2; j++) {
+    float s = j == 0 ? 0.2 : 0.13;
+    float base = j == 0 ? 0.012 : 0.2;
+    // (three.js's azimuth runs to the left of the lens: turned round, so the light comes from the frame's left)
+    vec2 p = vec2(-az / s + float(j) * 17.0, (el - base) / s);
+    if (p.y < -0.2 || p.y > 1.6) {
+      continue;
+    }
+    float tall;
+    float dd = bankAt(p, j, tall);
+    if (dd > best) {
+      best = dd;
+      float t2;
+      shade = (bankAt(p + toLight, j, t2) > 0.0 || p.y < 0.05 * tall + 0.02) ? 1.0 : 0.0;
+    }
+  }
+  return vec2(best, shade);
+}
+void main() {
+  vec3 d = normalize(vDir);
+  float el0 = d.y;
+  // over a mirror floor, below the horizon is the sky above it, seen in the floor, a little rippled round the ring
+  bool mirrored = uReflect > 0.0 && d.y < 0.0;
+  float fr = 1.0;
+  float band = 0.0;
+  float gk = 0.0;
+  if (mirrored) {
+    vec3 fp = cameraPos + d * (cameraPos.y / max(-d.y, 1e-4));
+    vec2 tilt;
+    band = rippleAt(fp.xz, tilt, gk);
+    fr = fresnelOf(-d.y, uReflectF0, uReflect);
+    d = reflect(d, normalize(vec3(tilt.x, 1.0, tilt.y)));
+    d.y = max(abs(d.y), 1e-4);
+  }
+  float el = d.y;
+  // the dome: deep overhead, pale toward the horizon, the land's glow below it
+  float t = pow(clamp(el, 0.0, 1.0), uSkyCurve);
+  vec3 c = mix(uHorizon, uZenith, t);
+  if (el < 0.0) {
+    c = mix(uHorizon, uGround, smoothstep(0.0, uGroundSoft, -el));
+  }
+  // the sun or the moon, and the glow round it
+  float s = max(dot(d, normalize(uSunDir)), 0.0);
+  c += uSunGlow * (pow(s, 8.0) * 0.35 + pow(s, 90.0) * 0.6);
+  c = mix(c, uSunGlow * 1.3 + vec3(0.1), smoothstep(1.0 - uSunSize * 1.15, 1.0 - uSunSize, s));
+  // painted clouds: soft heaps on a plane over the land, lit on top, lilac beneath
+  if (uClouds > 0.0 && el > 0.0 && uCumulus > 0.5) {
+    vec2 hp = heapsAt(atan(d.x, d.z), el);
+    float aa = fwidth(hp.x) * 0.8 + 1e-4;
+    float shape = smoothstep(-aa, aa, hp.x);
+    vec3 cc = mix(uCloudLit * uCloudGain, uCloudShade, hp.y);
+    // the lowest heaps melt into the glow of the horizon
+    shape *= smoothstep(0.0, 0.02 + uCloudLow, el);
+    c = mix(c, cc, shape);
+  } else if (uClouds > 0.0 && el > 0.015) {
+    vec2 q = d.xz / el * uCloudHeight;
+    float f = fbm(q * 0.0028 + vec2(3.0, 1.0));
+    float shape = smoothstep(0.6 - uClouds * 0.25, 0.74 - uClouds * 0.25, f + 0.06 * fbm(q * 0.012));
+    float top = fbm(q * 0.0028 + vec2(3.0, 1.0) + vec2(0.0, 0.05));
+    vec3 cc = mix(uCloudShade, uCloudLit * uCloudGain, smoothstep(-0.04, 0.08, f - top + 0.02));
+    // far clouds melt into the horizon
+    shape *= smoothstep(0.015, 0.12 + uCloudLow, el);
+    c = mix(c, cc, shape);
+  }
+  if (uHills > 0.0) {
+    // two ranges of hills round the horizon: a far blue one, and a near one wooded in clumps,
+    // each clump lit on its upper side, the valley between them lost in the air
+    float az = atan(d.x, d.z);
+    float far = uHillHeight * (1.15 + 0.45 * sin(3.0 * az + 1.0) + 0.25 * sin(7.0 * az + 2.0) + 0.1 * sin(17.0 * az));
+    float near = uHillHeight * (0.55 + 0.3 * sin(5.0 * az + 2.0) + 0.15 * sin(11.0 * az + 0.5));
+    // the trees along the near ridge: a row of rounded tops
+    float tq = az * 260.0;
+    float tf = fract(tq) - 0.5;
+    float tree = sqrt(max(0.0, 0.25 - tf * tf)) * 0.9 * (0.6 + 0.8 * hash12(vec2(floor(tq), 3.0)));
+    near += uHillHeight * 0.09 * tree;
+    if (el < far) {
+      float k = smoothstep(far - uHillHeight * 0.9, far, el);
+      c = mix(uHillFar * 0.92, uHillFar, k);
+    }
+    if (el < near) {
+      // the wood in soft masses: the upper side of each mass lit, its underside in the green shade,
+      // the whole range paler toward its foot where the valley's air lies
+      vec2 hq = vec2(az * 38.0, el * 95.0);
+      float m = fbm(hq);
+      float top = m - fbm(hq + vec2(0.0, 0.45));
+      float litK = smoothstep(0.0, 0.07, top) * smoothstep(0.35, 0.5, m);
+      vec3 cl = mix(uHillShade, uHillLit, litK);
+      cl *= 0.94 + 0.1 * vnoise(hq * 4.0);
+      cl = mix(cl, uHillFar, 0.2 + 0.55 * smoothstep(near - uHillHeight * 0.2, near - uHillHeight * 1.1, el));
+      c = cl;
+    }
+  }
+  if (uStars > 0.0 && el > 0.05) {
+    vec2 q = vec2(atan(d.z, d.x) * 180.0, el * 300.0);
+    float h = hash12(floor(q));
+    float star = step(0.997, h) * smoothstep(0.3, 0.0, length(fract(q) - 0.5));
+    c += vec3(star) * uStars * smoothstep(0.05, 0.4, el);
+  }
+  // a glow along the horizon, brighter than paper, as if the light of the place came from there
+  c *= 1.0 + uBloom * exp(-abs(el) * uBloomWidth);
+  c *= uGain;
+  if (mirrored) {
+    // the floor's own colour where it gives back little (looking down at it), the sky where it grazes
+    c = mix(uReflectTint * (1.0 + 0.05 * band + 0.14 * uPool), c * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
+  }
+  // a thin line of light where the floor meets the sky
+  c += vec3(uHorizonLine) * exp(-abs(el0) / 0.0016);
+  oCol = vec4(c, 1.0);
+  // far away, facing the lens, a piece of its own
+  oInfo = vec4(0.5, 0.5, 63.0 / 64.0, -vV.z);
+}
+`;
+
+/** What the sky of a set looks like. */
+export type SkySpec = {
+  zenith: string;
+  horizon: string;
+  /** below the horizon, where no set covers it */
+  ground: string;
+  /** toward the sun (or the moon), world space */
+  sunDir: [number, number, number];
+  sunGlow: string;
+  sunSize?: number;
+  /** how much brighter than paper white the dome is (a luminous void is) */
+  gain?: number;
+  /** cover, 0 clear to 1 overcast */
+  clouds?: number;
+  cloudLit?: string;
+  cloudShade?: string;
+  stars?: number;
+  /** hills round the horizon: the near range's lit and shaded green, the far range's colour, and how high they stand (radians) */
+  hills?: { lit: string; shade: string; far: string; height: number };
+  /** a mirror floor: the sky below the horizon seen in it */
+  mirror?: MirrorSpec;
+  /** a glow along the horizon: how much brighter than the gradient it is there */
+  bloom?: number;
+  /** how quickly the glow fades going up from the horizon (per sine of elevation) */
+  bloomWidth?: number;
+  /** how quickly the zenith's colour comes in going up: below 1 it fills the sky early (default 0.55) */
+  curve?: number;
+  /** how much brighter than paper the clouds' lit tops are */
+  cloudGain?: number;
+  /** how high (in sine of elevation) the clouds keep off the horizon */
+  cloudLow?: number;
+  /** how far below the horizon (in sine of elevation) the ground's colour takes over: wide for a void with no horizon */
+  groundSoft?: number;
+  /** clouds as hard-edged cumulus in two flat tones, the lit body over the shade colour underneath */
+  cumulus?: boolean;
+};
+
+export const skyMaterial = (s: SkySpec) =>
+  new RawShaderMaterial({
+    glslVersion: GLSL3,
+    vertexShader: SKY_VERT,
+    fragmentShader: SKY_FRAG,
+    side: BackSide,
+    depthWrite: true,
+    uniforms: {
+      uZenith: { value: hex(s.zenith) },
+      uHorizon: { value: hex(s.horizon) },
+      uGround: { value: hex(s.ground) },
+      uSunDir: { value: new Vector3(...s.sunDir).normalize() },
+      uSunGlow: { value: hex(s.sunGlow) },
+      uSunSize: { value: s.sunSize ?? 0 },
+      uClouds: { value: s.clouds ?? 0 },
+      uCloudLit: { value: hex(s.cloudLit ?? "#ffffff") },
+      uCloudShade: { value: hex(s.cloudShade ?? "#d9d2ea") },
+      uStars: { value: s.stars ?? 0 },
+      uCloudHeight: { value: 900 },
+      uGain: { value: s.gain ?? 1 },
+      uHills: { value: s.hills ? 1 : 0 },
+      uHillLit: { value: hex(s.hills?.lit ?? "#000000") },
+      uHillShade: { value: hex(s.hills?.shade ?? "#000000") },
+      uHillFar: { value: hex(s.hills?.far ?? "#000000") },
+      uHillHeight: { value: s.hills?.height ?? 0 },
+      ...mirrorUniforms(s.mirror),
+      uHorizonLine: { value: s.mirror?.line ?? 0 },
+      cameraPos: { value: new Vector3() },
+      uBloom: { value: s.bloom ?? 0 },
+      uBloomWidth: { value: s.bloomWidth ?? 12 },
+      uSkyCurve: { value: s.curve ?? 0.55 },
+      uCloudGain: { value: s.cloudGain ?? 1 },
+      uCloudLow: { value: s.cloudLow ?? 0 },
+      uGroundSoft: { value: s.groundSoft ?? 0.08 },
+      uCumulus: { value: s.cumulus ? 1 : 0 },
+    },
+  });
+
+export const toVec3 = hex;
+export const IDENTITY = new Matrix4();

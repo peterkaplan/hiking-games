@@ -4,6 +4,8 @@ import {
   across,
   ahead,
   box3,
+  captureItem,
+  capturing,
   cloud,
   disc,
   fill3,
@@ -14,6 +16,7 @@ import {
   type Inks,
   lens,
   letter,
+  light3,
   NEAR,
   onFace,
   P,
@@ -24,7 +27,9 @@ import {
   type Span,
   scaleAt,
   seg,
+  setMat,
   sideOn,
+  toneOf,
   upright,
   useInks,
   type V3,
@@ -55,6 +60,10 @@ const inks = (hue: Rgb, amount = 0.5) => {
 
 /** An upright drum standing on the ground (a barrel, a well): sides, hoops, the lid's ellipse. */
 const drum = (ctx: Ctx2D, x: number, z: number, rad: number, y0: number, y1: number, body: string, top: string, hoops: number[] = [], bulge = 0) => {
+  if (capturing()) {
+    captureItem({ k: "drum", x, z, rad, y0, y1, tone: toneOf(body), top: toneOf(top), hoops, bulge });
+    return;
+  }
   if (ahead(x, z) < NEAR * 2) {
     return;
   }
@@ -93,8 +102,107 @@ const drum = (ctx: Ctx2D, x: number, z: number, rad: number, y0: number, y1: num
   ctx.stroke();
 };
 
+/** A box turned any way, for the 3D port: its centre and the half of each of its three edges, as captured faces in scope `mat`. */
+const obox3 = (c: V3, a: V3, b: V3, k: V3, mat: string, tone: "ink" | "dark" | "mid" | "light" = "ink") => {
+  const at = (i: number, j: number, l: number): V3 => [c[0] + a[0] * i + b[0] * j + k[0] * l, c[1] + a[1] * i + b[1] * j + k[1] * l, c[2] + a[2] * i + b[2] * j + k[2] * l];
+  const faces: V3[][] = [
+    [at(-1, -1, -1), at(1, -1, -1), at(1, 1, -1), at(-1, 1, -1)],
+    [at(-1, -1, 1), at(1, -1, 1), at(1, 1, 1), at(-1, 1, 1)],
+    [at(-1, -1, -1), at(-1, 1, -1), at(-1, 1, 1), at(-1, -1, 1)],
+    [at(1, -1, -1), at(1, 1, -1), at(1, 1, 1), at(1, -1, 1)],
+    [at(-1, -1, -1), at(1, -1, -1), at(1, -1, 1), at(-1, -1, 1)],
+    [at(-1, 1, -1), at(1, 1, -1), at(1, 1, 1), at(-1, 1, 1)],
+  ];
+  for (const pts of faces) {
+    captureItem({ k: "poly", pts, tone, fill: I.ink, mat });
+  }
+};
+
+const unit3 = (v: V3): V3 => {
+  const l = Math.hypot(...v) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+
+const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+const scale3 = (v: V3, k: number): V3 => [v[0] * k, v[1] * k, v[2] * k];
+
+/**
+ * The 3D port's blade: steel tapering from the guard to its point (or to
+ * where it snapped), ground to a ridge down its middle so each side of the
+ * ridge takes the light its own way, `w` metres from the ridge to an edge; a
+ * squared crossguard, a wrapped grip and a pommel behind `a`.
+ */
+const blade3 = (a: V3, b: V3, w: number, broken: boolean, lying = false) => {
+  const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const along = unit3(d);
+  // the blade's breadth: across the frame as the 2D set drew it, or flat along the ground for one lying there
+  const c: V3 = lying ? [d[2], 0, -d[0]] : [d[1], -d[0], 0];
+  const cl = Math.hypot(...c) || 1;
+  const n: V3 = cl > 1e-6 ? [(c[0] / cl) * w, (c[1] / cl) * w, 0] : [w, 0, 0];
+  // the blade's face, and the ridge standing off it
+  const face = unit3(cross3(along, n));
+  const ridge = scale3(face, Math.max(0.003, w * 0.12));
+  const at = (t: number, s: number, up = 0): V3 => [a[0] + d[0] * t + n[0] * s + ridge[0] * up, a[1] + d[1] * t + n[1] * s + ridge[1] * up, a[2] + d[2] * t + n[2] * s + ridge[2] * up];
+  // the edge from the guard to the tip, tapering; the ridge down the middle
+  const edge: [number, number][] = broken
+    ? [
+        [0, 1],
+        [0.3, 0.92],
+        [0.62, 0.84],
+        [0.665, 0.25],
+        [0.6, -0.35],
+        [0.63, -0.84],
+        [0.3, -0.92],
+        [0, -1],
+      ]
+    : [
+        [0, 1],
+        [0.45, 0.88],
+        [0.82, 0.72],
+        [1, 0],
+        [0.82, -0.72],
+        [0.45, -0.88],
+        [0, -1],
+      ];
+  const tip = broken ? 0.63 : 1;
+  for (const up of [1, -1]) {
+    for (const side of [1, -1]) {
+      // one bevel: from the ridge out to this side's edge
+      const rim = edge.filter(([, s]) => Math.sign(s) === side || s === 0).map(([t, s]) => at(t, s));
+      const pts: V3[] = side > 0 ? [at(0, 0, up), ...rim, at(tip, 0, up)] : [at(tip, 0, up), ...rim, at(0, 0, up)];
+      captureItem({ k: "poly", pts, tone: "paper", fill: I.paper, mat: "blade" });
+    }
+  }
+  // the light along the edge a painter gives steel: a thin bright line down the side the light comes from
+  const lit = edge.filter(([, s]) => s > 0);
+  for (let i = 0; i + 1 < lit.length; i += 1) {
+    const [t0, s0] = lit[i] as [number, number];
+    const [t1, s1] = lit[i + 1] as [number, number];
+    captureItem({ k: "poly", pts: [at(t0, s0), at(t1, s1), at(t1, s1 - 0.16, 0.6), at(t0, s0 - 0.16, 0.6)], tone: "paper", fill: I.paper, mat: "blade.edge" });
+  }
+  // the crossguard: a squared bar across the blade at the hilt, 0.22 by 0.04 by 0.04
+  const across = unit3(n);
+  obox3(a, scale3(across, 0.11), scale3(along, 0.02), scale3(face, 0.02), "blade.guard");
+  // the grip, 0.14 m, and its pommel
+  const g1: V3 = [a[0] - along[0] * 0.02, a[1] - along[1] * 0.02, a[2] - along[2] * 0.02];
+  const g2: V3 = [a[0] - along[0] * 0.16, a[1] - along[1] * 0.16, a[2] - along[2] * 0.16];
+  captureItem({ k: "line", a: g1, b: g2, px: 3, tone: "ink", mat: "blade.grip" });
+  obox3([a[0] - along[0] * 0.18, a[1] - along[1] * 0.18, a[2] - along[2] * 0.18], scale3(across, 0.025), scale3(along, 0.022), scale3(face, 0.025), "blade.guard");
+};
+
 /** A blade lying from `a` to `b` in the set: a pale sliver with an inked edge, snapped short if `broken`, its guard and grip at `a`. */
 const blade = (ctx: Ctx2D, a: V3, b: V3, w: number, broken: boolean) => {
+  if (capturing()) {
+    const wm = w / scaleAt(Math.max(ahead(a[0], a[2]), NEAR));
+    if (broken) {
+      blade3(a, b, wm, true);
+    } else {
+      // in the round the low end is buried in the heap: a whole blade is stuck in it point first, its hilt up where it is seen
+      blade3(b, [a[0] - (b[0] - a[0]) * 0.08, a[1] - (b[1] - a[1]) * 0.08, a[2] - (b[2] - a[2]) * 0.08], wm, false);
+    }
+    return;
+  }
   const [ax, ay] = P(...a);
   const [bx, by] = P(...b);
   const len = Math.hypot(bx - ax, by - ay) || 1;
@@ -382,21 +490,115 @@ const throneRoom = (ctx: Ctx2D, span: Span) => {
 
 const ALLEY_HUE: Rgb = [70, 90, 150];
 
+/**
+ * The 3D port's round shield, leaning back `tilt` radians against what it is
+ * propped on: its boards painted in quarters of two colours, an iron rim
+ * round it and a domed iron boss in the middle.
+ */
+const shield3 = (c: V3, rad: number, tilt: number) => {
+  const v: V3 = [0, Math.cos(tilt), Math.sin(tilt)];
+  const n: V3 = [0, Math.sin(tilt), -Math.cos(tilt)];
+  const pt = (a: number, r: number, lift: number): V3 => [c[0] + Math.cos(a) * r * 0.92, c[1] + Math.sin(a) * r * v[1] + n[1] * lift, c[2] + Math.sin(a) * r * v[2] + n[2] * lift];
+  // the boards in four quarters, the colours alternating
+  for (let q = 0; q < 4; q += 1) {
+    const pts: V3[] = [pt(0, 0, 0)];
+    for (let i = 0; i <= 8; i += 1) {
+      pts.push(pt(((q + i / 8) * TAU) / 4 + 0.35, rad - 0.035, 0));
+    }
+    captureItem({ k: "poly", pts, tone: q % 2 === 0 ? "mid" : "dark", fill: I.mid, mat: "junk.shield" });
+  }
+  // the iron rim, 4 cm, standing a little proud of the boards and wrapping their edge
+  const seg = 32;
+  for (let i = 0; i < seg; i += 1) {
+    const a0 = (i / seg) * TAU;
+    const a1 = ((i + 1) / seg) * TAU;
+    captureItem({ k: "poly", pts: [pt(a0, rad - 0.045, 0.012), pt(a1, rad - 0.045, 0.012), pt(a1, rad, 0.012), pt(a0, rad, 0.012)], tone: "ink", fill: I.ink, mat: "junk.shield.rim" });
+    captureItem({ k: "poly", pts: [pt(a0, rad, 0.012), pt(a1, rad, 0.012), pt(a1, rad, -0.02), pt(a0, rad, -0.02)], tone: "ink", fill: I.ink, mat: "junk.shield.rim" });
+  }
+  // the boss: a low dome of iron
+  for (let ring = 0; ring < 3; ring += 1) {
+    const r0 = rad * 0.2 * Math.cos((ring / 3) * (Math.PI / 2));
+    const r1 = rad * 0.2 * Math.cos(((ring + 1) / 3) * (Math.PI / 2));
+    const h0 = 0.07 * Math.sin((ring / 3) * (Math.PI / 2)) + 0.004;
+    const h1 = 0.07 * Math.sin(((ring + 1) / 3) * (Math.PI / 2)) + 0.004;
+    for (let i = 0; i < 16; i += 1) {
+      const a0 = (i / 16) * TAU;
+      const a1 = ((i + 1) / 16) * TAU;
+      captureItem({ k: "poly", pts: [pt(a0, r0, h0), pt(a1, r0, h0), pt(a1, Math.max(r1, 0.002), h1), pt(a0, Math.max(r1, 0.002), h1)], tone: "light", fill: I.light, mat: "junk.shield.boss" });
+    }
+  }
+};
+
+/** The 3D port's lantern glass: glazing bars of wood across each of its four sides, `k` out from its middle. */
+const muntins3 = (lx: number, y0: number, y1: number, lz: number, k: number) => {
+  const was = setMat("lantern.wood");
+  const ym = (y0 + y1) / 2;
+  for (const [dx, dz] of [
+    [0, -k],
+    [0, k],
+    [-k, 0],
+    [k, 0],
+  ] as const) {
+    captureItem({ k: "line", a: [lx + dx, y0, lz + dz], b: [lx + dx, y1, lz + dz], px: 2, tone: "ink" });
+    const ax: V3 = dx === 0 ? [lx - k, ym, lz + dz] : [lx + dx, ym, lz - k];
+    const bx: V3 = dx === 0 ? [lx + k, ym, lz + dz] : [lx + dx, ym, lz + k];
+    captureItem({ k: "line", a: ax, b: bx, px: 2, tone: "ink" });
+  }
+  setMat(was);
+};
+
+/** The 3D alley's roofs, which the 2D lens never looked up at: eaves out over the lane, a slope of slates back from them. */
+const alleyRoof = (x: number, xu: number, h: number, z0: number, z1: number) => {
+  const s = Math.sign(x);
+  const eave = xu - s * 0.35;
+  const back = x + s * 3.2;
+  const was = setMat("wall.roof");
+  captureItem({
+    k: "poly",
+    pts: [
+      [eave, h - 0.1, z0 - 0.05],
+      [eave, h - 0.1, z1 + 0.05],
+      [back, h + 2.2, z1 + 0.05],
+      [back, h + 2.2, z0 - 0.05],
+    ],
+    tone: "ink",
+    fill: I.ink,
+  });
+  setMat("wall.beam");
+  captureItem({ k: "line", a: [eave, h - 0.1, z0 - 0.05], b: [eave, h - 0.1, z1 + 0.05], px: 3, tone: "ink" });
+  setMat(was);
+};
+
 /** A timber-framed wall side on at x, from z0 to z1: dark plaster between black beams, a window or two. */
 const timberSide = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, plaster: string, seed: string, lit: number) => {
   const r = rng(seed);
-  sideOn(ctx, x, 0, h, z0, z1, plaster, 1.2);
+  const solid = capturing();
+  // the upper floor juts out over the alley; the 2D set draws its face flat, the 3D one stands it on its jetty
+  const jut = -Math.sign(x) * 0.5;
+  const xu = solid ? x + jut : x;
+  const was = setMat("wall");
+  sideOn(ctx, x, 0, solid ? h * 0.5 : h, z0, z1, plaster, 1.2);
+  if (solid) {
+    sideOn(ctx, xu, h * 0.5, h, z0, z1, plaster);
+    alleyRoof(x, xu, h, z0, z1);
+  }
+  setMat("wall.beam");
   for (const y of [0.25, h * 0.45, h * 0.5, h - 0.05]) {
-    seg(ctx, [x, y, z0], [x, y, z1], 2.2);
+    const bx = y > h * 0.47 ? xu : x;
+    seg(ctx, [bx, y, z0], [bx, y, z1], 2.2);
   }
   for (let z = z0; z <= z1 + 0.01; z += 1.6) {
-    seg(ctx, [x, 0, z], [x, h, z], 2.2);
+    if (solid) {
+      seg(ctx, [x, 0, z], [x, h * 0.5, z], 2.2);
+      seg(ctx, [xu, h * 0.5, z], [xu, h, z], 2.2);
+    } else {
+      seg(ctx, [x, 0, z], [x, h, z], 2.2);
+    }
     if (z + 1.6 <= z1 && r() < 0.6) {
-      seg(ctx, [x, h * 0.5, z], [x, h - 0.05, z + 1.6], 1.6);
+      seg(ctx, [xu, h * 0.5, z], [xu, h - 0.05, z + 1.6], 1.6);
     }
   }
-  // the upper floor juts out over the alley
-  const jut = -Math.sign(x) * 0.5;
+  setMat("wall.jut");
   fill3(
     ctx,
     [
@@ -409,11 +611,18 @@ const timberSide = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, pl
   );
   for (let z = z0 + 0.4; z < z1 - 0.9; z += 3.2) {
     const glow = r() < lit;
+    setMat("wall.window");
     sideOn(ctx, x, 1.0, 1.9, z, z + 0.7, glow ? I.paper : I.ink, 1.2);
+    setMat("wall.window.bar");
     seg(ctx, [x, 1.45, z], [x, 1.45, z + 0.7], 1);
     seg(ctx, [x, 1.0, z + 0.35], [x, 1.9, z + 0.35], 1);
+    setMat("wall.window");
     sideOn(ctx, x + jut, h * 0.6, h * 0.85, z + 0.3, z + 0.8, glow ? I.light : I.ink, 1);
+    if (glow) {
+      light3([x - Math.sign(x) * 0.5, 1.5, z + 0.35], "window");
+    }
   }
+  setMat(was);
 };
 
 const alleyRain = (ctx: Ctx2D, span: Span) => {
@@ -422,7 +631,9 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
   fillAll(ctx, span, I.ink);
   const w = 1.9;
   const deep = 40;
+  const solid = capturing();
   // the strip of night sky between the eaves
+  setMat("sky");
   fill3(
     ctx,
     [
@@ -434,12 +645,26 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
     I.dark
   );
   // at the far end, a lit street seen through an arch
+  setMat("end");
   upright(ctx, -w, w, 0, 9, deep, I.ink);
   upright(ctx, -1.0, 1.0, 0, 2.4, deep - 0.01, I.light, 1);
   glow2(ctx, ...P(0, 1.2, deep), scaleAt(deep) * 0.9, [I.mid, I.light, I.paper]);
+  light3([0, 1.6, deep - 1.2], "arch");
+  if (solid) {
+    // the arch's round head, which the 2D set leaves to the glow
+    const head: V3[] = [];
+    for (let i = 0; i <= 16; i += 1) {
+      const a = (i / 16) * Math.PI;
+      head.push([Math.cos(a), 2.4 + Math.sin(a) * 0.8, deep - 0.01]);
+    }
+    captureItem({ k: "poly", pts: head, tone: "light", fill: I.light });
+  }
   // the cobbles, wet, black, broken up by puddles of reflected light
-  ground(ctx, -w, w, NEAR, deep, I.dark, 1);
+  setMat("ground");
+  ground(ctx, -w, w, solid ? -6 : NEAR, deep, I.dark, 1);
+  setMat("ground.joint");
   paving(ctx, -w, w, 0.6, deep, 0.5, 0.45, 0.5);
+  setMat("puddle");
   const pr = rng("alley-puddles");
   for (let i = 0; i < 9; i += 1) {
     const x = (pr() - 0.5) * w * 1.4;
@@ -455,22 +680,48 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
   // a lantern on its bracket on the left wall, its light on the wet stones
   const lx = -w + 0.45;
   const lz = 7;
+  setMat("lantern.iron");
   seg(ctx, [-w, 2.9, lz], [lx, 2.9, lz], 2);
   seg(ctx, [lx, 2.9, lz], [lx, 2.7, lz], 1.2);
   glow2(ctx, ...P(lx, 2.5, lz), scaleAt(ahead(lx, lz)) * 0.45, [I.mid, I.light, I.paper]);
+  setMat("lantern");
   box3(ctx, [lx - 0.12, lx + 0.12], [2.3, 2.7], [lz - 0.12, lz + 0.12], { front: I.paper, side: I.light }, 1.4);
+  light3([lx, 2.5, lz], "lantern");
+  if (solid) {
+    // its iron: a cap, a foot, a post at each corner
+    setMat("lantern.iron");
+    const k = 0.135;
+    captureItem({ k: "box", x: [lx - k - 0.03, lx + k + 0.03], y: [2.7, 2.77], z: [lz - k - 0.03, lz + k + 0.03], tones: { front: "ink", top: "ink", side: "ink", bottom: "ink" } });
+    captureItem({ k: "box", x: [lx - k, lx + k], y: [2.25, 2.3], z: [lz - k, lz + k], tones: { front: "ink", top: "ink", side: "ink", bottom: "ink" } });
+    for (const [dx, dz] of [
+      [-k, -k],
+      [k, -k],
+      [k, k],
+      [-k, k],
+    ] as const) {
+      captureItem({ k: "line", a: [lx + dx, 2.3, lz + dz], b: [lx + dx, 2.7, lz + dz], px: 2, tone: "ink" });
+    }
+    muntins3(lx, 2.3, 2.7, lz, 0.126);
+  }
   rays(ctx, ...P(lx, 2.5, lz), 20, scaleAt(ahead(lx, lz)) * 1.2, 16, "alley-lamp", 0.8);
+  setMat("pool");
   fill3(ctx, disc(lx + 0.3, 0.005, lz, 1.0, 22), I.mid);
   fill3(ctx, disc(lx + 0.3, 0.006, lz, 0.45, 18), I.light);
   // the junk heap against the right wall: barrels, a crate, a shield, broken blades sticking out
   const jx = w - 0.75;
   const jz = 5.2;
+  setMat("junk.crate");
   box3(ctx, [jx - 0.55, jx + 0.15], [0, 0.55], [jz + 0.9, jz + 1.5], { front: I.mid, top: I.light, side: I.dark }, 1.4);
   seg(ctx, [jx - 0.55, 0, jz + 0.9], [jx + 0.15, 0.55, jz + 0.9], 1);
+  setMat("junk.barrel");
   drum(ctx, jx + 0.25, jz + 0.6, 0.38, 0, 1.0, I.mid, I.dark, [0.15, 0.5, 0.85], 0.08);
   drum(ctx, jx - 0.45, jz + 0.1, 0.34, 0, 0.85, I.light, I.dark, [0.15, 0.5, 0.85], 0.08);
   // a barrel on its side, lying across the front of the heap
-  fill3(ctx, disc(jx - 0.1, 0.0, jz - 0.35, 0.55, 20), I.ink);
+  if (solid) {
+    captureItem({ k: "drum", x: jx - 0.1, z: jz - 0.35, rad: 0.3, y0: 0, y1: 0.8, tone: "mid", top: "dark", hoops: [0.15, 0.5, 0.85], bulge: 0.08, lying: true });
+  } else {
+    fill3(ctx, disc(jx - 0.1, 0.0, jz - 0.35, 0.55, 20), I.ink);
+  }
   for (const [a, b, broken] of [
     [[jx - 0.2, 0.6, jz + 0.5], [jx - 0.9, 1.6, jz + 0.3], true],
     [[jx + 0.1, 0.9, jz + 0.9], [jx + 0.4, 2.1, jz + 1.0], true],
@@ -480,6 +731,11 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
     blade(ctx, a, b, scaleAt(ahead(a[0], a[2])) * 0.035, broken);
   }
   // a round shield propped against the heap, a spear shaft across it
+  if (solid) {
+    shield3([jx - 0.2, 0.42, jz - 0.78], 0.42, 0.4);
+    // and in the round, a sword leant against the end of the fallen barrel, its point on the stones, its hilt up
+    blade3([jx - 0.6, 1.0, jz - 0.45], [jx - 0.88, 0.0, jz - 1.0], 0.03, false);
+  }
   const [sx, sy] = P(jx - 0.15, 0.45, jz - 0.5);
   const sr = scaleAt(ahead(jx, jz - 0.5)) * 0.42;
   ctx.beginPath();
@@ -494,6 +750,7 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
   ctx.fillStyle = I.light;
   ctx.fill();
   ctx.stroke();
+  setMat("junk.spear");
   seg(ctx, [jx - 1.1, 0.05, jz - 0.9], [jx + 0.4, 1.3, jz + 0.4], 2.4);
   // the rain over all of it, the splashes on the stones
   splashes(ctx, -w, w, 1.2, 14, 70, "alley-splash");
@@ -505,12 +762,90 @@ const alleyRain = (ctx: Ctx2D, span: Span) => {
 const TOWN_HUE: Rgb = [215, 190, 150];
 const STREET = { half: 4.2, deep: 70 };
 
+/** The 3D house's body behind its front: the ends of the row, eight metres deep. */
+const houseBody = (x: number, z0: number, z1: number, h: number, seed: string) => {
+  const back = x + Math.sign(x) * 8;
+  for (const z of [z0, z1]) {
+    captureItem({
+      k: "poly",
+      pts: [
+        [x, 0, z],
+        [back, 0, z],
+        [back, h, z],
+        [x, h, z],
+      ],
+      tone: "paper",
+      fill: I.paper,
+      mat: "house",
+    });
+  }
+  captureItem({
+    k: "poly",
+    pts: [
+      [back, 0, z0],
+      [back, 0, z1],
+      [back, h, z1],
+      [back, h, z0],
+    ],
+    tone: "paper",
+    fill: I.paper,
+    mat: "house",
+  });
+  // a chimney on some
+  if (rng(`${seed}-chimney`)() < 0.5) {
+    const cz = z0 + (z1 - z0) * 0.3;
+    const cx = x + Math.sign(x) * 4.5;
+    captureItem({ k: "box", x: [Math.min(cx, cx + 0.6), Math.max(cx, cx + 0.6)], y: [h, h + 3.4], z: [cz, cz + 0.6], tones: { front: "mid", top: "ink", side: "mid", bottom: "mid" }, mat: "house.chimney" });
+  }
+};
+
+/** The 3D house's roof over one gable: two slopes running back from the street, the ridge level with the gable's peak. */
+const houseRoof = (x: number, eave: number, h: number, top: number, a: number, b: number, seed: string) => {
+  const back = x + Math.sign(x) * 8.3;
+  const m = (a + b) / 2;
+  const mat = rng(`${seed}-roof`)() < 0.6 ? "house.roof" : "house.slate";
+  for (const [e, f] of [
+    [a - 0.25, h - 0.15],
+    [b + 0.25, h - 0.15],
+  ] as const) {
+    captureItem({
+      k: "poly",
+      pts: [
+        [eave, f, e],
+        [eave, top + 0.2, m],
+        [back, top + 0.2, m],
+        [back, f, e],
+      ],
+      tone: "dark",
+      fill: I.dark,
+      mat,
+    });
+  }
+  // the back gable, closing the roof's far end
+  captureItem({
+    k: "poly",
+    pts: [
+      [back, h, a],
+      [back, h, b],
+      [back, top, m],
+    ],
+    tone: "paper",
+    fill: I.paper,
+    mat: "house",
+  });
+};
+
 /** A timber-framed house facing the street side on, at x (its front), from z0 to z1, a roof sloping away over it. */
 const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: string, sign: "mug" | "sword" | "none") => {
   const r = rng(seed);
   const s = Math.sign(x);
+  const was = setMat("house");
   sideOn(ctx, x, 0, h, z0, z1, I.paper, 1.4);
+  if (capturing()) {
+    houseBody(x, z0, z1, h, seed);
+  }
   // the beams
+  setMat("house.beam");
   for (const y of [0.15, h * 0.5, h]) {
     seg(ctx, [x, y, z0], [x, y, z1], 2);
   }
@@ -524,7 +859,9 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
   }
   // a door and windows with shutters
   const door = z0 + bay * (0.25 + Math.floor(r() * (bays - 1)));
+  setMat("house.door");
   sideOn(ctx, x, 0, 2.0, door, door + 0.9, I.mid, 1.6);
+  setMat("house.window");
   for (let i = 0; i < bays; i += 1) {
     const z = z0 + i * bay + bay * 0.3;
     if (Math.abs(z - door) > 1) {
@@ -541,6 +878,7 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
     const m = (a + b) / 2;
     const top = h + g * 0.55;
     sideOn(ctx, x, h, h, a, b, null);
+    setMat("house");
     fill3(
       ctx,
       [
@@ -551,10 +889,16 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
       I.paper,
       1.4
     );
+    setMat("house.beam");
     seg(ctx, [x, h, m], [x, top, m], 2);
     seg(ctx, [x, h + (top - h) * 0.45, a + g * 0.22], [x, h + (top - h) * 0.45, b - g * 0.22], 1.6);
+    setMat("house.window");
     sideOn(ctx, x, h + (top - h) * 0.15, h + (top - h) * 0.38, m - 0.25, m + 0.25, I.ink, 1);
     const eave = x - s * 0.35;
+    if (capturing()) {
+      houseRoof(x, eave, h, top, a, b, seed);
+    }
+    setMat("house.eave");
     fill3(
       ctx,
       [
@@ -570,6 +914,7 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
     );
   }
   // the beams as broad dark timbers, not hairlines
+  setMat("house.timber");
   for (let i = 0; i <= bays; i += 1) {
     const z = z0 + i * bay;
     sideOn(ctx, x, 0, h, z - 0.08, z + 0.08, I.dark, 0.8);
@@ -579,10 +924,12 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
     // a hanging sign on an iron bracket, out over the street, its face toward the lens
     const sz = door - 0.4;
     const out = x - s * 1.4;
+    setMat("sign.iron");
     seg(ctx, [x, 2.9, sz], [out, 2.9, sz], 2);
     seg(ctx, [out + s * 0.2, 2.9, sz], [out + s * 0.2, 2.75, sz], 1);
     seg(ctx, [out + s * 1.0, 2.9, sz], [out + s * 1.0, 2.75, sz], 1);
     const a = Math.min(out, out + s * 1.2);
+    setMat("sign.board");
     upright(ctx, a, a + 1.2, 2.05, 2.75, sz, I.paper, 1.6);
     onFace(ctx, [a, 2.75, sz - 0.01], [1.2, 0, 0], [0, -0.7, 0], 120, 70, () => {
       ctx.fillStyle = I.ink;
@@ -609,12 +956,14 @@ const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: s
       }
     });
   }
+  setMat(was);
 };
 
 const townStreet = (ctx: Ctx2D, span: Span) => {
   lens(540);
   inks(TOWN_HUE, 0.5);
   const { half, deep } = STREET;
+  const solid = capturing();
   fillAll(ctx, span, I.paper);
   // a high clear sky with a few clouds, the hills beyond the palisade
   const cr = rng("town-sky");
@@ -635,10 +984,14 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
   ctx.stroke();
   // the road: packed earth at the edges, cobbles down the middle
   const [g0, g1] = across(span, deep, 40);
-  ground(ctx, g0, g1, NEAR, deep * 3, I.light);
-  ground(ctx, -half, half, NEAR, deep, I.paper, 1);
+  const was = setMat("earth");
+  ground(ctx, solid ? -300 : g0, solid ? 300 : g1, solid ? -30 : NEAR, deep * 3, I.light);
+  setMat("ground");
+  ground(ctx, -half, half, solid ? -30 : NEAR, deep, I.paper, 1);
+  setMat("ground.joint");
   paving(ctx, -half, half, 0.4, 30, 0.4, 0.5, 0.45);
   // the palisade and its gate across the far end
+  setMat("palisade");
   const pz = deep - 4;
   for (let x = -half - 8; x < half + 8; x += 0.5) {
     if (Math.abs(x) < 1.4) {
@@ -657,6 +1010,7 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
       0.8
     );
   }
+  setMat("gate");
   box3(ctx, [-2, -1.4], [0, 5.2], [pz - 0.3, pz + 0.3], { front: I.dark, side: I.dark }, 1);
   box3(ctx, [1.4, 2], [0, 5.2], [pz - 0.3, pz + 0.3], { front: I.dark, side: I.dark }, 1);
   upright(ctx, -2.2, 2.2, 4.4, 5.0, pz - 0.31, I.dark, 1);
@@ -677,7 +1031,9 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
   // the well, a little off the middle of the street: a stone drum, two posts, a little roof, a bucket
   const wx = 1.7;
   const wz = 8.5;
+  setMat("well");
   drum(ctx, wx, wz, 0.75, 0, 0.85, I.light, I.ink, [0.33, 0.66]);
+  setMat("well.wood");
   // stones on its drum
   const [cx, cy] = P(wx, 0.42, wz);
   const rr = scaleAt(ahead(wx, wz)) * 0.75;
@@ -696,6 +1052,7 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
     box3(ctx, [wx + s * 0.62 - 0.07, wx + s * 0.62 + 0.07], [0.85, 2.3], [wz - 0.07, wz + 0.07], { front: I.mid, side: I.dark }, 1.2);
   }
   seg(ctx, [wx - 0.62, 1.9, wz], [wx + 0.62, 1.9, wz], 2.2);
+  setMat("well.roof");
   fill3(
     ctx,
     [
@@ -707,8 +1064,24 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
     I.dark,
     1.4
   );
+  if (solid) {
+    // the roof's far slope, which the lens never sees from the street
+    fill3(
+      ctx,
+      [
+        [wx - 0.95, 2.75, wz],
+        [wx + 0.95, 2.75, wz],
+        [wx + 0.95, 2.2, wz + 0.5],
+        [wx - 0.95, 2.2, wz + 0.5],
+      ],
+      I.dark
+    );
+  }
+  setMat("well.rope");
   seg(ctx, [wx + 0.1, 1.9, wz], [wx + 0.1, 1.3, wz], 0.8);
+  setMat("well.bucket");
   box3(ctx, [wx - 0.05, wx + 0.25], [1.05, 1.3], [wz - 0.15, wz + 0.15], { front: I.mid, top: I.ink, side: I.dark }, 1.2);
+  setMat(was);
 };
 
 // ---------------------------------------------------------------- the adventurers' guild

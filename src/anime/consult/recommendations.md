@@ -89,3 +89,25 @@ Asked after the arm fix. Simulated consultation (in the manner of the Slime team
 ### Open decisions for the producer
 - Which cut to make: the restage in the current engine, the motion-manga from the pages, or both, then let the viewers choose?
 - Get quotes for a hand-animated [Repair] moment?
+
+## Round 3: 10 December 2026, "Should we render differently?"
+
+Three prototypes were built and judged against the reference frames: A, compositing on the GPU in WebGL2 shaders; B, the throne room as a three.js 3D set with toon shading; C, Blender (headless, CPU) as the body renderer. Comparison sheets: `out/compare/`.
+
+### Art director
+- B moves the frame furthest toward TV anime: a real room, real high and low angles, depth staging. Still pale toon CG until painted.
+- A is a small real gain: no white halo round figures, figures take the set's colour, real defocus in front, the doorway backlights.
+- C barely changes the picture at viewing size and is 10 to 30 times slower. Reject.
+- The gap that remains is in the drawing: painted sets, bodies, faces, line.
+
+### Franchise producer
+Simulated consultation (in the manner of the Slime team; not the company's own words).
+- Now: a browser per render worker (1.3 to 1.8 times faster, no change on screen) and GPU compositing.
+- Later and narrowly: 3D sets for the throne room only. Never: Blender as the renderer.
+- Spend the hours on faces and hair, painted set detail and a warmer grade per set, and line weight.
+
+### Decision (the producer, 10 December 2026)
+- Every set, in every episode, is 3D from now on: three.js scenes painted with code-made textures, designed light and the background's own line. This goes further than the consultant's advice to limit 3D to the throne room.
+- GPU compositing becomes the standard for the cel finish.
+- No Blender.
+- In parallel: figure shading and line, and anime faces, rebuilt; each stream must pass the art director before it merges.
