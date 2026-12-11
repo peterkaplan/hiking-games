@@ -255,6 +255,21 @@ const scaleTo = (c: Rgb01, max: number): Rgb01 => {
   return [(c[0] / m) * max, (c[1] / m) * max, (c[2] / m) * max];
 };
 const mixRgb = (a: Rgb01, b: Rgb01, t: number): Rgb01 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/**
+ * How strong a colour the set's light may lend the figures (its chroma, (max - min) / max). A set lit deep violet or
+ * blue (the gloom, a moonlit night) would otherwise turn skin lavender; the set keeps its hue, the skin stays skin.
+ */
+const SET_CHROMA = 0.3;
+const tamed = (c: Rgb01): Rgb01 => {
+  const hi = Math.max(c[0], c[1], c[2], 1e-3);
+  const chroma = (hi - Math.min(c[0], c[1], c[2])) / hi;
+  if (chroma <= SET_CHROMA) {
+    return c;
+  }
+  const y = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+  const k = SET_CHROMA / chroma;
+  return [y + (c[0] - y) * k, y + (c[1] - y) * k, y + (c[2] - y) * k];
+};
 
 /**
  * The scene's light in a 3D set, through one lens: the key's direction from the set's own sun or moon, as the lens
@@ -273,8 +288,9 @@ export const sceneLightIn3d = (base: SceneLight, set: SetLight, axes: LensAxes):
   const w = Math.max(0, Math.min(1, 0.5 + 0.5 * sz));
   const lit: Rgb01 = [set.key[0] * w + set.fill[0], set.key[1] * w + set.fill[1], set.key[2] * w + set.fill[2]];
   const keyMax = Math.max(...base.keyMul);
-  const keyMul = mixRgb(base.keyMul, scaleTo(lit, keyMax), SET_HUE);
-  const setShade: Rgb01 = [keyMul[0] * set.shade[0], keyMul[1] * set.shade[1], keyMul[2] * set.shade[2]];
+  const keyMul = mixRgb(base.keyMul, scaleTo(tamed(lit), keyMax), SET_HUE);
+  const shade = tamed(set.shade);
+  const setShade: Rgb01 = [keyMul[0] * shade[0], keyMul[1] * shade[1], keyMul[2] * shade[2]];
   const shadeMul = mixRgb(base.shadeMul, setShade, SET_HUE);
   const rimRgb = scaleTo(set.rim, 1);
   const rim =
