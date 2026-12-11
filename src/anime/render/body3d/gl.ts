@@ -1540,6 +1540,98 @@ void main() {
 }
 `;
 
+/**
+ * On the screen a line inside the figure shorter than `run` (figure units: about 0.15 of a head's radius) is
+ * dropped: a crease or fold that comes and goes along its length leaves dashes and dots, not a stroke. The line is
+ * walked both ways from each of its pixels, a step at a time to the neighbour most nearly straight on (turning no
+ * more than a right angle, `cone`, so a lame's edge goes round its corner into the next), and its length is how far
+ * the walk gets from where it set off, up to `most` pixels. A line that runs into an outline is kept however short, as a
+ * fold running in from the silhouette is drawn. A line inside the figure is lighter than `inner` on the screen and an
+ * outline never is (EDGE_FRAG's screen pen: 0.69 of the outline at most).
+ */
+const INNER_RUN = { run: 0.19, inner: 0.695, most: 48, cone: 0.0 } as const;
+const PRUNE_FRAG = `
+precision highp float;
+precision highp int;
+uniform sampler2D tEdge;
+uniform vec2 uSize;
+uniform float uRun;
+out vec4 oEdge;
+// 0: nothing, 1: a line inside the figure, 2: an outline
+int kindAt(ivec2 q, ivec2 size) {
+  if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
+    return 0;
+  }
+  float a = texelFetch(tEdge, q, 0).a;
+  return a <= 0.0 ? 0 : (a >= ${INNER_RUN.inner} ? 2 : 1);
+}
+// how far the line runs from p setting off along dir; past uRun if it meets an outline. The edge of a line can
+// skip a pixel where the stroke drawn over it does not (ROW_FRAG widens it), so a step may cross one empty pixel.
+float runFrom(ivec2 p, vec2 dir, ivec2 size) {
+  ivec2 at = p;
+  float len = 0.0;
+  for (int i = 0; i < ${INNER_RUN.most}; i++) {
+    if (len >= uRun) {
+      break;
+    }
+    ivec2 best = ivec2(0);
+    float most = -2.0;
+    for (int r = 1; r <= 2; r++) {
+      if (most > -1.0) {
+        break;
+      }
+      for (int dy = -r; dy <= r; dy++) {
+        for (int dx = -r; dx <= r; dx++) {
+          if (max(abs(dx), abs(dy)) != r) {
+            continue;
+          }
+          vec2 o = vec2(float(dx), float(dy));
+          float on = dot(o, dir) / length(o);
+          if (on < ${INNER_RUN.cone.toFixed(2)}) {
+            continue;
+          }
+          int got = kindAt(at + ivec2(dx, dy), size);
+          if (got == 2) {
+            return uRun + 1.0;
+          }
+          if (got == 1 && on > most) {
+            most = on;
+            best = ivec2(dx, dy);
+          }
+        }
+      }
+    }
+    if (most < -1.0) {
+      break;
+    }
+    vec2 step = vec2(best);
+    at += best;
+    len = max(len, length(vec2(at - p)));
+    dir = normalize(dir + normalize(step));
+  }
+  return len;
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 e = texelFetch(tEdge, p, 0);
+  oEdge = e;
+  if (uRun <= 0.0 || e.a <= 0.0 || e.a >= ${INNER_RUN.inner}) {
+    return;
+  }
+  ivec2 size = ivec2(uSize);
+  // the longest of the four ways through this pixel
+  for (int k = 0; k < 4; k++) {
+    float a = 0.7853982 * float(k);
+    vec2 dir = vec2(cos(a), sin(a));
+    float ahead = runFrom(p, dir, size);
+    if (ahead + 1.0 >= uRun || ahead + 1.0 + runFrom(p, -dir, size) >= uRun) {
+      return;
+    }
+  }
+  oEdge = vec4(0.0);
+}
+`;
+
 /** Along each row, the edge whose line reaches furthest toward this pixel: its offset and weight. */
 const ROW_FRAG = `
 precision highp float;
@@ -1691,6 +1783,8 @@ type Gl = {
   maskA: WebGLRenderTarget;
   maskB: WebGLRenderTarget;
   edges: WebGLRenderTarget;
+  /** the edges less the short lines inside the figure (INNER_RUN) */
+  pruned: WebGLRenderTarget;
   rows: WebGLRenderTarget;
   out: WebGLRenderTarget;
   scene: Scene;
@@ -1708,6 +1802,7 @@ type Gl = {
   mask: RawShaderMaterial;
   blur: RawShaderMaterial;
   edge: RawShaderMaterial;
+  prune: RawShaderMaterial;
   row: RawShaderMaterial;
   line: RawShaderMaterial;
   quad: Mesh;
@@ -1774,6 +1869,7 @@ const setup = (): Gl => {
   const maskA = flat(1, LinearFilter);
   const maskB = flat(1);
   const edges = flat(1);
+  const pruned = flat(1);
   const rows = flat(1);
   const out = flat(1);
   const depthScale = { value: 0.5 / DEPTH_SPAN };
@@ -1894,13 +1990,14 @@ const setup = (): Gl => {
     uSliver: sliver,
     uSliverGap: { value: CAPE_SLIVER.gap * depthScale.value },
   });
-  const row = pass(ROW_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size }, uReach: reach, uHalf: half });
+  const prune = pass(PRUNE_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size }, uRun: { value: 0 } });
+  const row = pass(ROW_FRAG, { tEdge: { value: pruned.texture }, uSize: { value: size }, uReach: reach, uHalf: half });
   const line = pass(LINE_FRAG, {
     tInk: { value: target.textures[2] },
     uSliver: sliver,
     uSliverGap: { value: CAPE_SLIVER.gap * depthScale.value },
     tNear: { value: rows.texture },
-    tEdge: { value: edges.texture },
+    tEdge: { value: pruned.texture },
     tCol: { value: target.textures[0] },
     tShade: { value: target.textures[3] },
     tMask: { value: maskA.texture },
@@ -1936,6 +2033,7 @@ const setup = (): Gl => {
     maskA,
     maskB,
     edges,
+    pruned,
     rows,
     out,
     scene: new Scene(),
@@ -1951,6 +2049,7 @@ const setup = (): Gl => {
     mask,
     blur,
     edge,
+    prune,
     row,
     line,
     quad,
@@ -3196,6 +3295,10 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     (u.uRim?.value as Vector4).set(0, 0, 0, 0);
   }
   run(g.edge, g.edges);
+  if (g.prune.uniforms.uRun) {
+    g.prune.uniforms.uRun.value = video ? Math.min(INNER_RUN.most, INNER_RUN.run * perUnit) : 0;
+  }
+  run(g.prune, g.pruned);
   run(g.row, g.rows);
   run(g.line, g.out);
   // back onto paper, and down into the drawing, filtered: the antialiasing
