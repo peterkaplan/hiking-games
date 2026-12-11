@@ -67,9 +67,10 @@
  *   the [Repair] prompt (17.2, 17.3).
  * - Moved: Kaito's gloom (11.3) before the king's order; the toast (14.2)
  *   before the hug at the doors, so the cheer runs on over him.
- * - The F rank is a deadpan hold with a snap-zoom on his face, the court
- *   frozen, the king's "...Rank F?", Kaito staring at his empty hands, one
- *   snicker, then the laugh.
+ * - The F rank is a deadpan hold: the window, his own baffled line, then a
+ *   snap-zoom on his dead face once the line is done and a second of it held,
+ *   the court frozen, the king leaning in for "...Rank F?", Kaito staring at
+ *   his empty hands, one snicker, then the laugh.
  * - The tap on the helmet is only a tink: no slash until the SHING on the
  *   split helmet, so the gag is not given away a shot early.
  * - Sound tells part of it: the flatline carries over the cut to white, the
@@ -78,7 +79,9 @@
  * - What a SYSTEM window says is also said aloud, in context, by whoever it
  *   concerns, in their own words (producer's note 3, STORY.md). The windows
  *   stay up for the viewer who reads them. The new lines, none recorded yet:
- *     the boss's text      KAI (thought) "...Who'll fix... the copier...?"
+ *     the boss's text      no new line: two shots on, his "...I'll be late
+ *                          for the meeting." answers it, and in the alley
+ *                          "...Fix it?" says it again
  *     the list             ARI "But it SAYS eighty-two!" ("Welcome, Grandpa!
  *                          What a long, full life!" already says old age)
  *     the cheat skill      no window; Aria's "A cheat skill!" says it
@@ -93,7 +96,9 @@
  *     ANYTHING             KAI "It fixes... ANYTHING?!", which the last
  *                          whisper, "...Anything?", turns on the castle
  *   Their lengths are estimates until they are recorded; the shots holding
- *   them settle to the takes.
+ *   them settle to the takes. In the F-rank shot the dead face and the
+ *   snap-zoom (@3.0 of 4.0) are placed to land about 0.2 s after a take of 2.0
+ *   to 2.6 s ends; set them exactly once the take exists.
  *
  * PENDING THE PRODUCER (defaults used until the producer answers):
  * - The ending is at the closed castle doors at night (`doors`, godrays), and
@@ -170,13 +175,12 @@ SFX: HONNNK
 SND: crash
 SFX: CRASH
 
-> crossing | CU | | object=phone:thread:cracked on=road view=low time=night | 3.6
+> crossing | CU | | object=phone:thread:cracked on=road view=low time=night | 3.4
 SND: heartbeat
-SND: flatline +2.1
-SND: quiet +2.1
+SND: flatline +1.8
+SND: quiet +1.8
 SYSTEM: From: Chief / 02:07
 SYSTEM: Copier's jammed again. Fix it before the 7:00 meeting.
-KAI (thought) [faint; fading]: ...Who'll fix... the copier...?
 
 ## PRESSURE: DEAD
 > white | WS kai(out>shock@1.4, floor, right, @l, hop@1.4) | zoom-in | 2.0
@@ -266,14 +270,14 @@ TAK [smug; mocking]: Your turn, old man. @1.96~046345iii9327i7543206ge4234400333
 KAI [hesitant; awkward]: ...Status... open? @1.91~08776994000000002323333589900i05530000
 
 ## TURN: RANK F
-> throne-room | MS kai(panic>neutral@0.3>dead@2.4, tentative, right) | snap-zoom@2.4 | 3.4
+> throne-room | MS kai(panic>neutral@0.3>dead@3.0, tentative, right) | snap-zoom@3.0 | 4.0
 SND: blip
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
 KAI [deflated; baffled]: My cheat skill is... Repair?
 
-> throne-room | WS nob(happy>shock@0.15, @l) + kng(laugh>shock@0.15, left, @c) + lady(happy>shock@0.15, @r) | | 1.1
+> throne-room | WS nob(happy>shock@0.15, @l) + kng(laugh>shock@0.15, left, @c) + lady(happy>shock@0.15, @r) | | 1.4
 
-> throne-room | MS kng(shock, idle>point@0.3, left, low) | | 1.3
+> throne-room | MS kng(shock>dead@0.2, left, low, loom@0.2) | | 1.3
 KNG [baffled; slow]: ...Rank F?
 
 > throne-room | MS kai(neutral>dead@0.2, tentative>show@0.2, front) | | 1.0
@@ -326,7 +330,7 @@ NOB [toasting; roaring]: To the HERO! @2.30~0046899987654320000000008h5587459878
 
 > doors | WS kai(terror>grief@0.6, reach>hug@0.6, floor, @c) | closed, zoom-out | 2.0
 
-> alley-rain | MS kai(tired>sad@1.4, hold>count@0.5, coins, right) | zoom-in | 3.0
+> alley-rain | MS kai(tired>sad@1.4, hold>count@0.5, coins, right) | | 3.0
 SYSTEM (sign): Bakery / BREAD — 5 copper
 KAI [muttering; deadpan]: Five copper... I have three.
 
