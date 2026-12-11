@@ -16,36 +16,67 @@ import { MORE_ROOMS } from "./rooms-more";
 
 // ---------------------------------------------------------------- the god's white space
 
-/** Where the gold ring lies on the floor of the white space: under the goddess, its radius and width. */
+/** Where the gold ring lies in the white space, under the goddess: its centre, radius and width, on the top of its dais. */
 export const WHITE_RING = { x: 0.3, z: 5.5, r: 1.6, w: 0.05 };
 
+/** The dais the gold ring lies on: three treads, each `rise` high and `tread` deep, round a top `top` metres across. */
+export const WHITE_DAIS = { top: 2.0, rise: 0.1, tread: 0.4, steps: 3 };
+
+/** A torus's half-section in a profile [radius, height]: from its foot, round its outside, to its top. */
+const torusOf = (r: number, y: number, t: number, n = 8): [number, number][] =>
+  Array.from({ length: n + 1 }, (_, i): [number, number] => {
+    const a = -Math.PI / 2 + (i / n) * Math.PI;
+    return [r + Math.cos(a) * t, y + t + Math.sin(a) * t];
+  });
+
+/** A hollow quarter (a scotia, a cavetto) in a profile [radius, height] from (r0, y0) to (r1, y1), its hollow facing out. */
+const hollowOf = (r0: number, y0: number, r1: number, y1: number, n = 6): [number, number][] =>
+  Array.from({ length: n + 1 }, (_, i): [number, number] => {
+    const a = (i / n) * (Math.PI / 2);
+    return [r1 + (r0 - r1) * (1 - Math.sin(a)), y0 + (y1 - y0) * (1 - Math.cos(a))];
+  });
+
+/** An ovolo, the echinus's swelling quarter, in a profile [radius, height] from (r0, y0) out and up to (r1, y1). */
+const ovoloOf = (r0: number, y0: number, r1: number, y1: number, n = 8): [number, number][] =>
+  Array.from({ length: n + 1 }, (_, i): [number, number] => {
+    const a = (i / n) * (Math.PI / 2);
+    return [r0 + (r1 - r0) * Math.sin(a), y0 + (y1 - y0) * (1 - Math.cos(a))];
+  });
+
+/** How many sides a turned moulding has: enough that its outline is a curve from any lens near it. */
+const TURNED = 48;
+
 /**
- * A fluted column standing at (x, z): a square plinth, a moulded base, a
- * shaft of `flutes` grooves narrowing a little as it rises, a capital and its
- * abacus, `h` metres to the abacus's top. Its pieces in `<mat>` and
- * `<mat>.base`.
+ * A fluted column standing at (x, z), `h` metres to its abacus's top: a square plinth; an Attic base (a large
+ * torus, a fillet, the hollow scotia, a smaller torus, a fillet); a shaft of `flutes` grooves narrowing a little
+ * as it rises; a capital of an astragal, the necking, the echinus swelling out under a square abacus. The turned
+ * mouldings in `<mat>.base`, the shaft in `<mat>`.
  */
 const flutedColumn = (x: number, z: number, rad: number, h: number, mat: string, flutes = 20) => {
   setMat(`${mat}.base`);
   const plinth = rad * 1.45;
-  box([x - plinth, x + plinth], [0, rad * 0.55], [z - plinth, z + plinth], "light");
-  const y0 = rad * 0.55;
-  lathe(
-    x,
-    z,
-    [
-      [rad * 1.3, y0],
-      [rad * 1.36, y0 + rad * 0.14],
-      [rad * 1.3, y0 + rad * 0.28],
-      [rad * 1.12, y0 + rad * 0.36],
-      [rad * 1.18, y0 + rad * 0.46],
-      [rad, y0 + rad * 0.56],
-    ],
-    "light",
-    24
-  );
-  const s0 = y0 + rad * 0.56;
-  const s1 = h - rad * 1.15;
+  const y0 = rad * 0.5;
+  box([x - plinth, x + plinth], [0, y0], [z - plinth, z + plinth], "light");
+  const big = rad * 0.17;
+  const small = rad * 0.12;
+  const yScotia = y0 + big * 2 + rad * 0.03;
+  const yTop = yScotia + rad * 0.16;
+  const base: [number, number][] = [
+    [rad * 1.22, y0],
+    ...torusOf(rad * 1.22, y0, big),
+    [rad * 1.16, y0 + big * 2],
+    [rad * 1.16, y0 + big * 2 + rad * 0.03],
+    ...hollowOf(rad * 1.16, yScotia, rad * 1.1, yTop),
+    ...torusOf(rad * 1.1, yTop, small),
+    [rad * 1.02, yTop + small * 2],
+    [rad * 1.02, yTop + small * 2 + rad * 0.04],
+    [rad, yTop + small * 2 + rad * 0.1],
+  ];
+  lathe(x, z, base, "light", TURNED);
+  const s0 = yTop + small * 2 + rad * 0.1;
+  const ab = rad * 1.42;
+  const abacus = rad * 0.28;
+  const s1 = h - abacus - rad * 0.62;
   const top = rad * 0.86;
   // the shaft: each flute a shallow groove between two arrises
   setMat(mat);
@@ -59,46 +90,135 @@ const flutedColumn = (x: number, z: number, rad: number, h: number, mat: string,
     quad(at(a0, rad, s0), at(am, rad - deep, s0), at(am, top - deep * 0.86, s1), at(a0, top, s1), "light");
     quad(at(am, rad - deep, s0), at(a1, rad, s0), at(a1, top, s1), at(am, top - deep * 0.86, s1), "light");
   }
-  // the capital: a necking, the echinus swelling out to the square abacus
+  // the capital: an astragal round the shaft's top, the plain necking, the echinus swelling out to the abacus
   setMat(`${mat}.base`);
-  lathe(
-    x,
-    z,
-    [
-      [top, s1],
-      [top * 1.06, s1 + rad * 0.1],
-      [top, s1 + rad * 0.2],
-      [top * 1.12, s1 + rad * 0.42],
-      [rad * 1.3, s1 + rad * 0.72],
-      [rad * 1.38, s1 + rad * 0.8],
-    ],
-    "light",
-    24
-  );
-  const ab = rad * 1.42;
-  box([x - ab, x + ab], [s1 + rad * 0.8, h], [z - ab, z + ab], "light");
+  const astr = rad * 0.06;
+  const yNeck = s1 + astr * 2;
+  const yEch = yNeck + rad * 0.22;
+  const cap: [number, number][] = [
+    [top, s1],
+    ...torusOf(top, s1, astr, 6).map(([r, y]): [number, number] => [r + astr * 0.2, y]),
+    [top, yNeck],
+    [top, yEch],
+    [top * 1.04, yEch],
+    ...ovoloOf(top * 1.04, yEch, ab * 0.97, h - abacus),
+  ];
+  lathe(x, z, cap, "light", TURNED);
+  box([x - ab, x + ab], [h - abacus, h], [z - ab, z + ab], "light");
 };
 
 /**
- * Where the dead are met: a pale floor running out to a horizon that melts
- * into the sky, polished so that toward the horizon it is all mirror; giant
- * fluted columns far off under their entablature, too tall for the frame; a
- * thin ring of gold glowing on the floor under where the goddess stands.
- * The floor itself is the rig's mirror (SetRig.mirror): what stands on it
- * is seen again in it, the sky below the horizon.
+ * A section [out from the arc, height] swept along an arc of radius `r` round (0, 0) from angle a0 to a1 in `n`
+ * lengths, as one ring: each edge of the section a band of n quads sharing their seams, its two ends closed.
+ */
+const sweepArc = (section: [number, number][], r: number, a0: number, a1: number, n: number) => {
+  const at = (a: number, d: number, y: number): V3 => [Math.sin(a) * (r + d), y, Math.cos(a) * (r + d)];
+  for (let i = 0; i < section.length; i += 1) {
+    const [d0, y0] = section[i] as [number, number];
+    const [d1, y1] = section[(i + 1) % section.length] as [number, number];
+    for (let k = 0; k < n; k += 1) {
+      const b0 = a0 + ((a1 - a0) * k) / n;
+      const b1 = a0 + ((a1 - a0) * (k + 1)) / n;
+      quad(at(b0, d0, y0), at(b1, d0, y0), at(b1, d1, y1), at(b0, d1, y1), "light");
+    }
+  }
+  poly(section.map(([d, y]) => at(a0, d, y)), "light");
+  poly(section.map(([d, y]) => at(a1, d, y)).reverse(), "light");
+};
+
+/**
+ * The entablature's section, `w` its architrave's half-width (out from the columns' axis either way) and y0 its
+ * foot: the architrave in three fascias, each standing a little proud of the one under it, under a taenia; the
+ * plain frieze set back; the cornice's bed moulding and corona overhanging both faces. Anticlockwise from the
+ * soffit's inner edge, the inner face (toward the lens, negative) first.
+ */
+const entablatureSection = (w: number, y0: number): [number, number][] => {
+  const half: [number, number][] = [
+    [w, y0],
+    [w, y0 + 1.0],
+    [w + 0.1, y0 + 1.0],
+    [w + 0.1, y0 + 2.1],
+    [w + 0.2, y0 + 2.1],
+    [w + 0.2, y0 + 3.05],
+    [w + 0.38, y0 + 3.05],
+    [w + 0.38, y0 + 3.4],
+    [w - 0.05, y0 + 3.4],
+    [w - 0.05, y0 + 6.3],
+    [w + 0.25, y0 + 6.3],
+    [w + 0.55, y0 + 6.6],
+    [w + 1.05, y0 + 6.75],
+    [w + 1.05, y0 + 7.45],
+    [w + 1.2, y0 + 7.45],
+    [w + 1.2, y0 + 7.7],
+    [w + 0.6, y0 + 8.1],
+  ];
+  // the inner face (negative) from the soffit up, then the outer face (positive) from the top down
+  return [...half.map(([d, y]): [number, number] => [-d, y]), ...[...half].reverse()];
+};
+
+/**
+ * Where the dead are met: a pale floor of great slabs running out to a horizon that melts into the sky, polished
+ * so that toward the horizon it is all mirror; giant fluted columns far off under their entablature, too tall for
+ * the frame; a dais of three treads, and on its top a thin ring of gold glowing where the goddess stands.
+ * The floor itself is the rig's mirror (SetRig.mirror): what stands on it is seen again in it, the sky below the
+ * horizon.
  */
 const white: Room = () => {
   lens(540);
   setMat("floor");
   poly(flatDisc(0, 0, 10, 420, 64), "light");
-  // the ring of gold, lying on the floor
-  setMat("ring");
+  // the dais: three round treads, the top one carrying the ring
   const { x: rx, z: rz, r: rr, w: rw } = WHITE_RING;
+  const { top, rise, tread, steps } = WHITE_DAIS;
+  const nose = 0.025;
+  for (let s = 0; s < steps; s += 1) {
+    const r = top + (steps - 1 - s) * tread;
+    const y1 = (s + 1) * rise;
+    setMat("dais.riser");
+    lathe(
+      rx,
+      rz,
+      [
+        [r, y1 - rise],
+        [r, y1 - nose],
+      ],
+      "light",
+      96
+    );
+    setMat("dais");
+    lathe(
+      rx,
+      rz,
+      [
+        [r, y1],
+        [0.001, y1],
+      ],
+      "light",
+      96
+    );
+    // the nosing: a band of gold along the tread's edge, standing a breath proud of the riser
+    setMat("dais.nosing");
+    lathe(
+      rx,
+      rz,
+      [
+        [r, y1 - nose],
+        [r + 0.006, y1 - nose],
+        [r + 0.006, y1],
+        [r, y1],
+      ],
+      "light",
+      96
+    );
+  }
+  const deck = steps * rise;
+  // the ring of gold, lying on the dais's top
+  setMat("ring");
   const segs = 128;
   for (let i = 0; i < segs; i += 1) {
     const a0 = (i / segs) * TAU;
     const a1 = ((i + 1) / segs) * TAU;
-    const p = (a: number, r: number): V3 => [rx + Math.cos(a) * r, 0.004, rz + Math.sin(a) * r];
+    const p = (a: number, r: number): V3 => [rx + Math.cos(a) * r, deck + 0.006, rz + Math.sin(a) * r];
     quad(p(a0, rr - rw / 2), p(a1, rr - rw / 2), p(a1, rr + rw / 2), p(a0, rr + rw / 2), "light");
   }
   // the colonnade: thirteen columns on an arc 160 m out round the lens, 8 degrees apart, so three or four stand in the frame
@@ -111,34 +231,9 @@ const white: Room = () => {
     const a = first + i * step;
     flutedColumn(Math.sin(a) * R, Math.cos(a) * R, rad, H, "column");
   }
-  // the entablature on their heads, an architrave and a cornice standing out over it, in 96 straight lengths
-  const ring = (a: number, y: number): V3 => [Math.sin(a) * R, y, Math.cos(a) * R];
-  const a0 = first - step * 0.75;
-  const a1 = first + 12 * step + step * 0.75;
+  // the entablature on their heads: one ring, swept along the arc in 128 lengths
   setMat("column.lintel");
-  for (let i = 0; i < 96; i += 1) {
-    const b0 = a0 + ((a1 - a0) * i) / 96;
-    const b1 = a0 + ((a1 - a0) * (i + 1)) / 96;
-    beam(ring(b0, H), ring(b1, H), rad * 2.7, 3.4);
-    beam(ring(b0, H + 3.4), ring(b1, H + 3.4), rad * 2.6, 3.0);
-    beam(ring(b0, H + 6.4), ring(b1, H + 6.4), rad * 3.2, 1.3);
-  }
-};
-
-/** A squared beam lying from a to b (their tops), `w` wide and `h` deep. */
-const beam = (a: V3, b: V3, w: number, h: number) => {
-  const dx = b[0] - a[0];
-  const dz = b[2] - a[2];
-  const l = Math.hypot(dx, dz) || 1;
-  const sx = (-dz / l) * (w / 2);
-  const sz = (dx / l) * (w / 2);
-  const c = (p: V3, s: number, y: number): V3 => [p[0] + sx * s, y, p[2] + sz * s];
-  const top = a[1] + h;
-  const bot = a[1];
-  poly([c(a, -1, top), c(b, -1, top), c(b, 1, top), c(a, 1, top)], "light");
-  poly([c(a, -1, bot), c(b, -1, bot), c(b, 1, bot), c(a, 1, bot)], "light");
-  poly([c(a, -1, bot), c(b, -1, bot), c(b, -1, top), c(a, -1, top)], "light");
-  poly([c(a, 1, bot), c(b, 1, bot), c(b, 1, top), c(a, 1, top)], "light");
+  sweepArc(entablatureSection(rad * 1.36, H), R, first - step * 0.75, first + 12 * step + step * 0.75, 128);
 };
 
 // ---------------------------------------------------------------- the castle doors

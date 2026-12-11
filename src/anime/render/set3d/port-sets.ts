@@ -317,19 +317,20 @@ const TOWN_STREET: SetRig = {
  * of gold glowing on the floor under the goddess, soft ripples round it.
  */
 const WHITE_MIRROR: MirrorSpec = {
-  strength: 0.85,
-  f0: 0.25,
-  tint: "#e6e8fa",
+  // a third of the sky looking down at it, nearly all of it grazing: the polish of a temple floor, the colonnade and
+  // the clouds seen whole in it, sharp, far down the frame
+  strength: 0.9,
+  f0: 0.35,
+  tint: "#eef0fa",
   // the floor's own colour about as bright as the light of the place (the finish rolls paper white toward grey), lilac left in it
-  gain: 1.3,
+  gain: 1.12,
   ripple: { x: WHITE_RING.x, z: WHITE_RING.z, r: WHITE_RING.r, reach: 4, glow: "#ffc24a" },
   line: 0.55,
-  // a polished floor, not a pool: the columns' feet are seen in it, fading by ten metres down, not the sky (what
-  // a column hides in the floor would show as its pale ghost), and great slabs' joints run off to the horizon,
-  // so the lower frame is floor
-  fade: 10,
-  sky: 0,
-  slab: 1.5,
+  // a polish so even that what stands on it is seen in it nearly whole: a column 60 m tall still clear at its head
+  fade: 140,
+  sky: 1,
+  // great slabs 1.2 m square, their joints running off to the horizon
+  slab: 1.2,
 };
 
 const WHITE: SetRig = {
@@ -338,8 +339,22 @@ const WHITE: SetRig = {
     floor: { pattern: "plain", albedo: "#000000", skip: true },
     ring: { pattern: "glow", albedo: "#ffd77a", glow: 1.7, noShadow: true, noMirror: true, noLayer: true },
     column: { pattern: "marble", albedo: "#fbf9ff", albedo2: "#e8e2f6" },
-    "column.base": { pattern: "marble", albedo: "#f6f3fd", albedo2: "#e4def2" },
-    "column.lintel": { pattern: "marble", albedo: "#f6f3fd", albedo2: "#e8e2f6" },
+    // turned and swept: round along the turn or the sweep, the corners of the mouldings kept
+    // (one surface each, its faces meeting edge to edge: none lifted off another)
+    "column.base": { pattern: "marble", albedo: "#f6f3fd", albedo2: "#e4def2", smooth: 40, even: true, noLayer: true },
+    "column.lintel": { pattern: "plain", albedo: "#f6f3fd", smooth: 5, even: true, noLayer: true },
+    // the dais's treads, white, their risers a step into the lilac, each nosed in gold, the ring of gold inlaid in its top
+    dais: {
+      pattern: "marble",
+      albedo: "#f4f2fb",
+      albedo2: "#e6e1f4",
+      smooth: 20,
+      even: true,
+      noLayer: true,
+      ringGlow: { x: WHITE_RING.x, z: WHITE_RING.z, r: WHITE_RING.r, color: "#ffc24a" },
+    },
+    "dais.riser": { pattern: "plain", albedo: "#dcd7ef", smooth: 20, even: true, noLayer: true },
+    "dais.nosing": { pattern: "gold", albedo: "#e8bf5c", gloss: 0.7, smooth: 30, even: true, noLayer: true },
   },
   // the lit side brighter than paper (the finish rolls anything near white off toward grey), a clear lilac in the shade
   light: {
@@ -352,7 +367,8 @@ const WHITE: SetRig = {
     haze: [0.97, 0.96, 1.0],
     shafts: 0,
   },
-  haze: { color: "#eef0ff", distance: 520, gain: 1.15 },
+  // thin air: the colonnade 160 m off, and what the floor shows of it, under a fifth of it
+  haze: { color: "#eef0ff", distance: 820, gain: 1.15 },
   sky: {
     zenith: "#5574dc",
     horizon: "#e4eaff",
@@ -365,7 +381,7 @@ const WHITE: SetRig = {
     bloomWidth: 30,
     clouds: 0.3,
     cloudLit: "#ffffff",
-    cloudShade: "#d9d6f0",
+    cloudShade: "#cdc8ee",
     cloudGain: 1.9,
     cloudLow: 0.02,
     cumulus: true,

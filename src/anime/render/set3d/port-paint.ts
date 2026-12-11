@@ -111,6 +111,8 @@ export type MatSpec = {
   edge?: number;
   /** render only: how deep the weather's streaks run down from the ledges (default 0.1, an old town's; a clean school's 0.03) */
   weather?: number;
+  /** a ring of light lying on it (town.ts axes): its centre, radius and colour, glowing out a little either side */
+  ringGlow?: { x: number; z: number; r: number; color: string };
 };
 
 const hex = (h: string): Vector3 => {
@@ -283,6 +285,8 @@ uniform float uScale;
 uniform float uGlow;
 uniform float uWet;
 uniform float uGloss;
+uniform vec4 uDeck;
+uniform vec3 uDeckGlow;
 uniform float uWeather;
 uniform int uHasPicture;
 uniform sampler2D tPicture;
@@ -856,6 +860,11 @@ void main() {
     spec += uSunColor * s * shine * 0.4 * lit;
   }
   col += spec;
+  // a ring of light lying on it: its glow on the surface either side
+  if (uDeck.w > 0.0) {
+    float off = abs(length(vW.xz - uDeck.xy) - uDeck.z);
+    col += uDeckGlow * (exp(-off / 0.12) * 0.6 + exp(-off / 0.7) * 0.22);
+  }
   // the air between the lens and the surface
   col = mix(col, uHazeCol, haze);
   // nothing in a set is black: black is the figures' line
@@ -946,6 +955,9 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
       uWeather: { value: spec.weather ?? 0.1 },
       uHasPicture: { value: picture ? 1 : 0 },
       tPicture: { value: picture ?? null },
+      // three.js's x is town.ts's mirrored
+      uDeck: { value: new Vector4(-(spec.ringGlow?.x ?? 0), spec.ringGlow?.z ?? 0, spec.ringGlow?.r ?? 0, spec.ringGlow ? 1 : 0) },
+      uDeckGlow: { value: hex(spec.ringGlow?.color ?? "#000000") },
       ...mirrorUniforms(reflect),
     },
   });
@@ -1012,8 +1024,12 @@ ${RIPPLE}
  * body, all on one flat base (heap units: the heap is wide across and tall high at its middle). Returns how far
  * inside it a point is (above zero: inside).
  */
-float heapAt(vec2 p, float cx, float wide, float tall, float seed) {
+float heapAt(vec2 p, float cx, float wide, float tall, float seed, out float lit) {
   float best = -9.0;
+  lit = -9.0;
+  // toward the light, high on the left; each lobe's lit part is the lobe and its own copy moved that way, so its
+  // shade is a crescent on the far side, cut across by the lit lobes in front of it
+  vec2 toLight = normalize(vec2(-0.55, 1.0));
   for (int m = 0; m < 7; m++) {
     float fm = float(m);
     float u = fm / 3.0 - 1.0;
@@ -1023,19 +1039,27 @@ float heapAt(vec2 p, float cx, float wide, float tall, float seed) {
     float r = (0.06 + 0.1 * hs) * wide * (1.0 - 0.4 * u * u) + 0.015;
     float x = cx + u * 0.4 * wide + (hx - 0.5) * 0.07 * wide;
     float y = tall * (0.3 + 0.12 * hx) * (1.0 - 0.75 * u * u) + r * 0.35;
-    best = max(best, r - length(p - vec2(x, y)));
+    vec2 c = vec2(x, y);
+    float d = r - length(p - c);
+    best = max(best, d);
+    lit = max(lit, min(d, r * 0.96 - length(p - c - toLight * r * 0.42)));
   }
-  // the body under the crown, its ends rounded
+  // the body under the crown, its ends rounded: in shade but for its top
   vec2 q = (p - vec2(cx, 0.0)) / vec2(0.47 * wide, 0.2 * tall + 0.04);
-  best = max(best, (1.0 - length(q)) * 0.08);
-  // the flat base
+  float body = (1.0 - length(q)) * 0.08;
+  best = max(best, body);
+  vec2 q2 = (p - vec2(cx - 0.05 * wide, 0.12 * tall)) / vec2(0.4 * wide, 0.2 * tall + 0.04);
+  lit = max(lit, min(body, (1.0 - length(q2)) * 0.08));
+  // the flat base, and a band of shade along it
+  lit = min(lit, (p.y - 0.06 * tall - 0.02) * 0.8);
   return min(best, p.y * 0.8);
 }
 
-/** How far inside a bank's heaps a point is: a heap or none in each cell along the bank. */
-float bankAt(vec2 p, int j, out float tallOut) {
+/** How far inside a bank's heaps a point is: a heap or none in each cell along the bank; lit how far inside its lit part. */
+float bankAt(vec2 p, int j, out float tallOut, out float litOut) {
   float best = -9.0;
   tallOut = 1.0;
+  litOut = -9.0;
   float cu = floor(p.x);
   for (int k = -1; k <= 1; k++) {
     float cell = cu + float(k);
@@ -1048,10 +1072,12 @@ float bankAt(vec2 p, int j, out float tallOut) {
     float wide = 0.6 + 0.4 * h2;
     float tall = 0.55 + 0.6 * h3;
     float cx = cell + 0.5 + (h1 - 0.65) * 0.5;
-    float dd = heapAt(p, cx, wide, tall, cell * 1.7 + float(j) * 5.0);
+    float lit;
+    float dd = heapAt(p, cx, wide, tall, cell * 1.7 + float(j) * 5.0, lit);
     if (dd > best) {
       best = dd;
       tallOut = tall;
+      litOut = lit;
     }
   }
   return best;
@@ -1059,13 +1085,12 @@ float bankAt(vec2 p, int j, out float tallOut) {
 
 /**
  * Cumulus round the horizon: a low bank of big heaps far apart, a few smaller ones higher, each in two flat tones
- * with a hard edge: the body lit from high on the left, and the shade colour wherever the light would have to pass
- * through cloud to get there, and along the flat underside. Returns (how far inside, 1 in shade).
+ * with a hard edge: each lobe lit from high on the left with a crescent of the shade colour on its far side, and a
+ * band of shade along the flat underside. Returns (how far inside, how far inside the lit part).
  */
 vec2 heapsAt(float az, float el) {
   float best = -9.0;
-  float shade = 0.0;
-  vec2 toLight = normalize(vec2(-0.55, 1.0)) * 0.11;
+  float lit = -9.0;
   for (int j = 0; j < 2; j++) {
     float s = j == 0 ? 0.2 : 0.13;
     float base = j == 0 ? 0.012 : 0.2;
@@ -1075,14 +1100,14 @@ vec2 heapsAt(float az, float el) {
       continue;
     }
     float tall;
-    float dd = bankAt(p, j, tall);
+    float l;
+    float dd = bankAt(p, j, tall, l);
     if (dd > best) {
       best = dd;
-      float t2;
-      shade = (bankAt(p + toLight, j, t2) > 0.035 || p.y < 0.05 * tall + 0.02) ? 1.0 : 0.0;
+      lit = l;
     }
   }
-  return vec2(best, shade);
+  return vec2(best, lit);
 }
 
 /**
@@ -1158,7 +1183,8 @@ void main() {
       vec2 hp = heapsAt(az, el);
       float aa = fwidth(hp.x) * 0.8 + 1e-4;
       float shape = smoothstep(-aa, aa, hp.x);
-      vec3 cc = mix(uCloudLit * uCloudGain, uCloudShade, hp.y);
+      float la = fwidth(hp.y) * 0.8 + 1e-4;
+      vec3 cc = mix(uCloudShade, uCloudLit * uCloudGain, smoothstep(-la, la, hp.y));
       // the lowest heaps melt into the glow of the horizon
       shape *= smoothstep(0.0, 0.02 + uCloudLow, el);
       c = mix(c, cc, shape);

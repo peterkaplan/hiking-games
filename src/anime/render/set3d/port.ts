@@ -55,12 +55,17 @@ export type MatEntry = MatSpec & {
   noShadow?: boolean;
   /** texture coordinates across the face from 0 to 1 (a window's panes), not in metres */
   unit?: boolean;
-  /** shaded round, not facet by facet: the normals where faces meet averaged (a tree's crown) */
-  smooth?: boolean;
+  /**
+   * shaded round, not facet by facet: the normals where faces meet averaged (a tree's crown); a number averages
+   * only faces meeting at less than that many degrees, so a turned or swept moulding is round and its corners sharp
+   */
+  smooth?: boolean | number;
   /** not seen again in a mirror floor (it lies on the floor: its reflection would be itself) */
   noMirror?: boolean;
   /** its pieces lie side by side, not one drawn over another: never lifted off the face they share */
   noLayer?: boolean;
+  /** one piece built of many faces (a turned or swept moulding): every face the same tone, not each its own */
+  even?: boolean;
 };
 
 /** A scope's materials: one for all its tones, or one per tone. */
@@ -509,7 +514,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
   let triangles = 0;
   let meshes = 0;
   for (const g of groups.values()) {
-    const geo = mergeGeometry(g.faces, g.rods, Boolean(g.spec.unit), Boolean(g.spec.smooth));
+    const geo = mergeGeometry(g.faces, g.rods, Boolean(g.spec.unit), g.spec.smooth ?? false);
     if (!geo) {
       continue;
     }
@@ -662,30 +667,48 @@ const layerFaces = (faces: Face[], eye: V3) => {
   }
 };
 
-/** Each vertex's normal the mean of the normals of every face that meets at its point. */
-const smoothNormals = (pos: number[], nor: number[]) => {
+/**
+ * Each vertex's normal the mean of the normals of the faces that meet at its point, or, given a crease angle
+ * (degrees), only of those within that angle of its own face's: a turned moulding shades round while the corner
+ * where it meets a plinth stays a corner.
+ */
+const smoothNormals = (pos: number[], nor: number[], crease = 180) => {
   const key = (i: number) => `${Math.round((pos[i] ?? 0) * 500)},${Math.round((pos[i + 1] ?? 0) * 500)},${Math.round((pos[i + 2] ?? 0) * 500)}`;
-  const sum = new Map<string, Vector3>();
+  const at = new Map<string, number[]>();
   for (let i = 0; i < pos.length; i += 3) {
     const k = key(i);
-    const v = sum.get(k) ?? new Vector3();
-    v.x += nor[i] ?? 0;
-    v.y += nor[i + 1] ?? 0;
-    v.z += nor[i + 2] ?? 0;
-    sum.set(k, v);
+    const list = at.get(k);
+    if (list) {
+      list.push(i);
+    } else {
+      at.set(k, [i]);
+    }
   }
-  for (let i = 0; i < pos.length; i += 3) {
-    const v = sum.get(key(i));
-    if (v && v.lengthSq() > 1e-8) {
-      v.normalize();
-      nor[i] = v.x;
-      nor[i + 1] = v.y;
-      nor[i + 2] = v.z;
+  const own = nor.slice();
+  const near = Math.cos((Math.min(crease, 180) * Math.PI) / 180) - 1e-6;
+  const v = new Vector3();
+  for (const list of at.values()) {
+    for (const i of list) {
+      v.set(0, 0, 0);
+      for (const j of list) {
+        const d = (own[i] ?? 0) * (own[j] ?? 0) + (own[i + 1] ?? 0) * (own[j + 1] ?? 0) + (own[i + 2] ?? 0) * (own[j + 2] ?? 0);
+        if (d >= near) {
+          v.x += own[j] ?? 0;
+          v.y += own[j + 1] ?? 0;
+          v.z += own[j + 2] ?? 0;
+        }
+      }
+      if (v.lengthSq() > 1e-8) {
+        v.normalize();
+        nor[i] = v.x;
+        nor[i + 1] = v.y;
+        nor[i + 2] = v.z;
+      }
     }
   }
 };
 
-const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean, smooth = false): BufferGeometry | null => {
+const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean, smooth: boolean | number = false): BufferGeometry | null => {
   const pos: number[] = [];
   const nor: number[] = [];
   const uv: number[] = [];
@@ -735,7 +758,7 @@ const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean, smooth = false
     };
     for (const t of tris) {
       for (const i of t) {
-        push(pts[i] as V3, n, uvOf(i), f.seed);
+        push(pts[i] as V3, n, uvOf(i), f.spec.even ? 0.5 : f.seed);
       }
     }
   }
@@ -774,8 +797,8 @@ const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean, smooth = false
   if (pos.length === 0) {
     return null;
   }
-  if (smooth) {
-    smoothNormals(pos, nor);
+  if (smooth !== false) {
+    smoothNormals(pos, nor, smooth === true ? 180 : smooth);
   }
   const geo = new BufferGeometry();
   geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
