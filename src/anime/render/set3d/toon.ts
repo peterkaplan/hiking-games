@@ -584,8 +584,9 @@ void main() {
     }
     vec4 g = texture(tTrans, q.xy);
     vec3 through = q.z - 0.003 > g.a ? g.rgb : vec3(1.0);
-    // the dust is thicker low in the room and thins toward the roof
-    sum += through * lit * (1.0 - smoothstep(1.5, uTop, p.y) * 0.7);
+    // the dust is thicker low in the room and thins toward the roof; and a beam is not painted across the lens
+    // itself (the air in the first few metres, lit, would lay a white plume over the picture's foot)
+    sum += through * lit * (1.0 - smoothstep(1.5, uTop, p.y) * 0.7) * smoothstep(0.8, 3.5, t);
   }
   vec3 amount = sum / float(N) * len;
   // more light scattered toward the lens when looking into the sun

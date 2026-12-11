@@ -484,6 +484,51 @@ const bannerPicture = (crest: "crown" | "lion") =>
     `throne:banner:${crest}`,
   );
 
+/** A fleur-de-lis woven in gold: a tall middle petal, two petals curling out and down, a band, a small foot; `k` scales it (1: 26 px tall). */
+const fleur = (c: CanvasRenderingContext2D, x: number, y: number, k: number, col: Rgb, under: Rgb) => {
+  c.save();
+  c.translate(x, y);
+  c.scale(k, k);
+  // a faint darker weave under it, so it sits in the cloth
+  c.fillStyle = ink(under, 0.35);
+  c.beginPath();
+  c.ellipse(1, 2, 11, 14, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = ink(col);
+  c.beginPath();
+  // the middle petal
+  c.moveTo(0, -13);
+  c.quadraticCurveTo(6, -6, 2.5, 2);
+  c.lineTo(-2.5, 2);
+  c.quadraticCurveTo(-6, -6, 0, -13);
+  c.fill();
+  for (const sx of [-1, 1]) {
+    // a side petal: out from the band, up and over, its tip curling down
+    c.beginPath();
+    c.moveTo(sx * 2, 2);
+    c.quadraticCurveTo(sx * 4, -7, sx * 9, -6);
+    c.quadraticCurveTo(sx * 12.5, -4.5, sx * 10, 0.5);
+    c.quadraticCurveTo(sx * 8, -3, sx * 6, -1);
+    c.quadraticCurveTo(sx * 4.5, 1.5, sx * 4, 3);
+    c.closePath();
+    c.fill();
+  }
+  // the band, and the foot below it
+  c.fillRect(-6, 2, 12, 2.6);
+  c.beginPath();
+  c.moveTo(-1.8, 4.6);
+  c.lineTo(1.8, 4.6);
+  c.lineTo(0, 10);
+  c.closePath();
+  c.fill();
+  for (const sx of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(sx * 4, 6.5, 2.2, 1.6, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+};
+
 /** The great hanging behind the throne: royal blue tapestry, a broad gold border, the kingdom's crown over its shield, a field of fleurs, a fringe. */
 const hangingPicture = () =>
   pictureTexture(
@@ -498,19 +543,14 @@ const hangingPicture = () =>
       c.fillStyle = ink(royal);
       c.fillRect(0, 0, W, foot);
       painting.wash(c, W, foot, royal, r, 50, 120, 0.06);
-      // the woven field: fleurs in a half-drop
-      c.fillStyle = ink(gold, 0.85);
+      // the woven field: fleurs-de-lis in a half-drop
       for (let y = 140; y < foot - 60; y += 64) {
         for (let x = 90; x < W - 60; x += 72) {
           const xx = x + ((y / 64) % 2 === 0 ? 0 : 36);
           if (xx > W - 80) {
             continue;
           }
-          c.beginPath();
-          c.ellipse(xx, y, 5, 11, 0, 0, Math.PI * 2);
-          c.ellipse(xx - 8, y + 4, 4, 7, -0.8, 0, Math.PI * 2);
-          c.ellipse(xx + 8, y + 4, 4, 7, 0.8, 0, Math.PI * 2);
-          c.fill();
+          fleur(c, xx, y, 1, gold, shadeOf(royal, 0.75));
         }
       }
       // the arms in the middle: a shield, the crown over it
@@ -543,22 +583,45 @@ const hangingPicture = () =>
       c.fill();
       c.fillRect(-118, -146, 236, 26);
       c.restore();
-      // the border: gold band, a deep blue meander in it, a fine gold line inside
+      // the border: a gold band woven with a running chain of blue lozenges and gold-centred roundels between them
       c.strokeStyle = ink(gold);
       c.lineWidth = 36;
       c.strokeRect(18, 18, W - 36, foot - 18);
-      c.strokeStyle = ink(shadeOf(royal, 0.7));
-      c.lineWidth = 4;
-      for (let x = 30; x < W - 30; x += 24) {
-        for (const y of [18, foot]) {
+      const deep = shadeOf(royal, 0.8);
+      const lozenges = (x0: number, y0: number, x1: number, y1: number) => {
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const n = Math.round(len / 30);
+        for (let i = 0; i < n; i += 1) {
+          const t = (i + 0.5) / n;
+          const x = x0 + (x1 - x0) * t;
+          const y = y0 + (y1 - y0) * t;
+          const along = Math.atan2(y1 - y0, x1 - x0);
+          c.save();
+          c.translate(x, y);
+          c.rotate(along);
+          c.fillStyle = ink(deep);
           c.beginPath();
-          c.moveTo(x, y - 8);
-          c.lineTo(x + 12, y - 8);
-          c.lineTo(x + 12, y + 8);
-          c.lineTo(x + 24, y + 8);
-          c.stroke();
+          c.moveTo(-10, 0);
+          c.lineTo(0, -9);
+          c.lineTo(10, 0);
+          c.lineTo(0, 9);
+          c.closePath();
+          c.fill();
+          c.fillStyle = ink(tone(gold, 1.12));
+          c.beginPath();
+          c.arc(0, 0, 2.6, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = ink(deep);
+          c.beginPath();
+          c.arc(15, 0, 2.4, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
         }
-      }
+      };
+      lozenges(18, 18, W - 18, 18);
+      lozenges(18, foot, W - 18, foot);
+      lozenges(18, 18, 18, foot);
+      lozenges(W - 18, 18, W - 18, foot);
       c.strokeStyle = ink(gold);
       c.lineWidth = 4;
       c.strokeRect(54, 54, W - 108, foot - 90);
