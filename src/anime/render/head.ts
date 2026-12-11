@@ -2133,20 +2133,22 @@ const tufted = (guide: P[], tufts: Tuft[], from = 0, to = 1, inset: (s: number) 
 
 /** The beard's outer edge, from the near sideburn round the chin to the far one. */
 const BEARD_OUT: P[] = spline(
-  [[-0.95, 0.1], [-0.95, 0.5], [-0.85, 0.88], [-0.6, 1.18], [-0.26, 1.38], [0.12, 1.47], [0.44, 1.33], [0.7, 1.04], [0.89, 0.62], [0.97, 0.12]],
+  [[-0.95, 0.1], [-0.96, 0.5], [-0.86, 0.88], [-0.6, 1.18], [-0.26, 1.38], [0.12, 1.47], [0.45, 1.33], [0.73, 1.05], [0.93, 0.62], [0.99, 0.12]],
   false,
   10
 );
 
 /** Its tufts: smaller at the jaw corners, the longest at the chin, all flowing to the point of the chin. */
 const BEARD_TUFTS: Tuft[] = [
+  { s: 0.17, e: 0.26, depth: 0.05, hook: 0.25 },
   { s: 0.26, e: 0.35, depth: 0.07, hook: 0.22 },
   { s: 0.35, e: 0.45, depth: 0.1, hook: 0.22 },
   { s: 0.45, e: 0.54, depth: 0.13, hook: 0.16 },
   { s: 0.54, e: 0.62, depth: 0.14, hook: -0.12 },
   { s: 0.62, e: 0.71, depth: 0.1, hook: -0.22 },
   { s: 0.71, e: 0.8, depth: 0.07, hook: -0.24 },
-  { s: 0.84, e: 0.93, depth: 0.05, hook: -0.25 },
+  { s: 0.8, e: 0.88, depth: 0.06, hook: -0.25 },
+  { s: 0.88, e: 0.96, depth: 0.05, hook: -0.25 },
 ];
 
 /** The cheek edges, sideburn to the corner of the moustache, bowed out over the cheek, with a tuft or two pointing up into it. */
