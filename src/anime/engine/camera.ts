@@ -256,8 +256,8 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     anchor = add(stage.centre, mul(stage.right, across + alone));
   }
   // the side the lens looks from: square to the line, swung toward the way a lone figure faces (behind the
-  // shoulder of one in the foreground)
-  const facing = lead.turn === 0 || flags.includes("front") || alonePast || fromBehind(lead) ? 0 : Math.sign(lead.turn);
+  // shoulder of one in the foreground); a shape in a doorway is seen square on, the lit doorway framing it
+  const facing = lead.turn === 0 || flags.includes("front") || alonePast || inDoorway || fromBehind(lead) ? 0 : Math.sign(lead.turn);
   const swing = past ? OTS_SWING : cast.length === 1 ? (SWING[shot.framing] ?? 0.4) : 0;
   const a = swing * facing;
   const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
@@ -269,9 +269,9 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   }
   anchor = [anchor[0], floorAt(stage.handle, anchor[0], anchor[2]), anchor[2]];
   const head = add(anchor, [0, tall, 0]);
-  // (a shape seen through a doorway is as far off as the doorway needs to stand whole in the frame, not as big as the
-  // layout drew it)
-  const arch = inDoorway ? stage.arch : null;
+  // (a shape seen through a doorway in a wide shot, or past someone, is as far off as the doorway needs to stand whole
+  // in the frame, not as big as the layout drew it; a closer framing is of the shape itself, the doorway behind it)
+  const arch = inDoorway && (shot.framing === "WS" || past) ? stage.arch : null;
   const depth = arch ? Math.abs(dot(sub(head, arch.face), toCam)) + (focal * arch.height) / (DOORWAY_FILL * H) : (HEAD_R * focal) / lead.u;
   const ground = anchor[1];
   const heightFor = (): number => {
