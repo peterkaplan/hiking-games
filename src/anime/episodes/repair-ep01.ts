@@ -54,9 +54,9 @@
  *
  * What the adaptation keeps: the chapter's story and its order, its jokes, what
  * is true in it (STORY.md), every recorded line word for word where the plan
- * keeps it, every window's words, both TAGs, the seven lettered sound words
- * (HONNNK, CRASH, GULP!!, HAHAHAHA, GRRRUMBLE, VWOOOOM, SHING!!), and the
- * king's "Throw him out.".
+ * keeps it, every window's words, both TAGs, the eight lettered sound words
+ * (HONNNK, CRASH, GULP!!, HAHAHAHA, GRRRUMBLE, VWOOOOM, the small tink,
+ * SHING!!), and the king's "Throw him out.".
  *
  * What it changes, for the screen (the consultant's plan, 68 shots, plus two):
  * - Time goes where pictures work without words: a hold before each
@@ -78,14 +78,20 @@
  *   Wherever two framings of one man would jump, one is changed: Takeru
  *   wide beside Kaito for "Status, OPEN!", Kaito over Takeru's shoulder for
  *   his own, Kaito wide backing off after the SHING and wide again, small with
- *   the sword, after the ANYTHING window, and the GRRRUMBLE and the Rank F
- *   window seen from above.
+ *   the sword, after the ANYTHING window, and the GRRRUMBLE and both Rank F
+ *   windows seen from above: in the throne room the carpet and the circle
+ *   take the place of the pillars behind him, the court looking down on him,
+ *   and the cut from over Takeru's shoulder is no longer to the same framing.
  * - The F rank is a deadpan hold: the window, his own baffled line, then a
  *   snap-zoom on his dead face once the line is done and a second of it held,
  *   the court frozen, the king leaning in for "...Rank F?", Kaito staring at
- *   his empty hands, one snicker, then the laugh.
- * - The tap on the helmet is only a tink: no slash until the SHING on the
- *   split helmet, so the gag is not given away a shot early.
+ *   his empty hands cupped before him (`cup`, chin down), one snicker, then
+ *   the laugh.
+ * - The tap on the helmet is only a tink, lettered small beside the blade as
+ *   the page letters it (21.1), so the tap reads with the sound off; the
+ *   blade goes out and the tink sounds early to meet the word, which pops as
+ *   the shot opens. No slash until the SHING on the split helmet, so the gag
+ *   is not given away a shot early.
  * - Sound tells part of it: the flatline carries over the cut to white, the
  *   choir stops on the GULP, a blip and no DING on the F window, the rain fades
  *   on the YES, and only the last whisper plays after the ANYTHING window.
@@ -93,8 +99,9 @@
  *   concerns, in their own words (producer's note 3, STORY.md). The windows
  *   stay up for the viewer who reads them. The new lines, none recorded yet:
  *     the boss's text      KAI (thought) "...Gotta fix... the copier...",
- *                          dying on the road; in the alley the memory of
- *                          it is silent, and "...Fix it?" echoes it
+ *                          dying on the road, and again in the alley over
+ *                          the memory of it, the same words and direction
+ *                          so one take serves both; "...Fix it?" answers it
  *     the list             ARI "But it SAYS eighty-two!" ("Welcome, Grandpa!
  *                          What a long, full life!" already says old age)
  *     the cheat skill      no window; Aria's "A cheat skill!" says it
@@ -113,8 +120,9 @@
  *   snap-zoom (@3.0 of 4.0) are placed to land about 0.2 s after a take of 2.0
  *   to 2.6 s ends; on the phone the flatline (+2.3) is placed to land just
  *   after a take of about 1.4 s that the engine starts about 0.7 s in, and the
- *   gasp in the white (+1.5) as the flatline runs out. Set them exactly once
- *   the takes exist.
+ *   gasp in the white (+1.5) as the flatline runs out. The memory in the
+ *   alley (1.4 s) grows to hold the thought once its take exists. Set them
+ *   exactly once the takes exist.
  *
  * PENDING THE PRODUCER (defaults used until the producer answers):
  * - The ending is at the closed castle doors at night (`doors`, godrays), and
@@ -148,7 +156,8 @@
  * - Her fingertip on his forehead (4.4) is her point and lunge at the end of
  *   "I c-can fix this!", then his face in close-up with the sparkle and DING.
  * - The doors are pushed shut by a guard seen in silhouette through the gap.
- * - There is no copier on video: the memory (17.1) replays the boss's text.
+ * - There is no copier on video: the memory (17.1) replays the boss's text
+ *   and his dying thought over it.
  * - There is no hand insert on video: the coins and the sword are held in a
  *   hand in medium shot; the hand on the break (17.2) is the junk sword
  *   lifted beside his face (`show`), so face, sword and window all read; the
@@ -292,7 +301,7 @@ TAK [smug; mocking]: Your turn, old man. @1.96~046345iii9327i7543206ge4234400333
 KAI [hesitant; awkward]: ...Status... open? @1.91~08776994000000002323333589900i05530000
 
 ## TURN: RANK F
-> throne-room | MS kai(panic>neutral@0.3>dead@3.0, tentative, right) | snap-zoom@3.0 | 4.0
+> throne-room | MS kai(panic>neutral@0.3>dead@3.0, tentative, right, high) | snap-zoom@3.0 | 4.0
 SND: blip
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
 KAI [deflated; baffled]: My cheat skill is... Repair?
@@ -302,7 +311,7 @@ KAI [deflated; baffled]: My cheat skill is... Repair?
 > throne-room | MS kng(shock>dead@0.2, left, low, loom@0.2) | | 1.3
 KNG [baffled; slow]: ...Rank F?
 
-> throne-room | MS kai(neutral>dead@0.2, tentative>show@0.2, front) | | 1.0
+> throne-room | MS kai(neutral>dead@0.2, tentative>cup@0.2, chin-down, front) | | 1.0
 
 > throne-room | MS lady(shock>laugh@0.3, idle>muffle@0.3, left, tremble@0.3) | | 0.9
 SND: snicker +0.2
@@ -380,6 +389,7 @@ SND: slam +1.0
 SND: buzz
 SYSTEM: From: Chief / 02:07
 SYSTEM: Copier's jammed again. Fix it before the 7:00 meeting.
+KAI (thought) [fading; dutiful]: ...Gotta fix... the copier...
 
 > alley-rain | MS kai(focus>dead@0.5, hold>show@0.1, sword-broken, right) | | 3.0
 SYSTEM (status): [Repair] / Broken sword (junk) / Repair?   YES   NO
@@ -406,8 +416,9 @@ KAI [breathless; stunned]: Legendary...? It was JUNK.
 ## PAYOFF: ONE TAP
 > alley-rain | CU | | object=helmet on=junk time=night | 1.0
 
-> alley-rain | MS kai(focus, hold>proffer@0.3, sword-legendary, right) | | 1.4
-SND: tink +0.35
+> alley-rain | MS kai(focus, hold>proffer@0.1, sword-legendary, right) | | 1.4
+SND: tink +0.15
+SFX: tink
 
 > alley-rain | CU | slash@0.1, impact, shake | object=helmet-split on=junk time=night | 1.2
 SND: sword
