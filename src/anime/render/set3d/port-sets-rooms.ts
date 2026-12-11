@@ -322,7 +322,8 @@ const WARD: SetRig = {
 
 /** Gloom: violet dark, a wet floor. */
 const GLOOM: SetRig = {
-  materials: { floor: { pattern: "plain", albedo: "#4a2a78", wet: 0.5 } },
+  // a void: no floor to end in a line, the dark coming down from above into a violet glow below
+  materials: { floor: { pattern: "plain", albedo: "#000000", skip: true } },
   light: {
     sun: [0, 0.6, 1],
     sunColor: [0.35, 0.22, 0.55],
@@ -335,21 +336,24 @@ const GLOOM: SetRig = {
   haze: { color: "#2c1650", distance: 60 },
   sky: {
     zenith: "#0c0718",
-    horizon: "#4a2a78",
-    ground: "#2c1650",
+    horizon: "#2c1650",
+    ground: "#4a2a78",
+    groundSoft: 0.45,
+    curve: 0.8,
     sunDir: [0, 0.3, 1],
-    sunGlow: "#4a2a78",
+    sunGlow: "#000000",
     sunSize: 0,
-    clouds: 0.18,
-    cloudLit: "#3a2464",
-    cloudShade: "#1c1036",
+    clouds: 0,
   },
+  // the 2D gloom's long violet streaks falling slowly through it
+  rain: { count: 260, len: [2, 6], width: 0.03, tilt: 0, cool: "#aa8cff", alpha: 0.4, speed: 3, splashes: 0, below: true },
   lights: {},
 };
 
 /** Black: nothing. */
 const BLACK: SetRig = {
-  materials: { floor: { pattern: "plain", albedo: "#07050d" } },
+  // nothing at all: not even a floor to meet the dark in a line
+  materials: { floor: { pattern: "plain", albedo: "#000000", skip: true } },
   keyOn: 0,
   light: {
     sun: [0, 1, 0],

@@ -752,6 +752,7 @@ uniform float uBloomWidth;
 uniform float uSkyCurve;
 uniform float uCloudGain;
 uniform float uCloudLow;
+uniform float uGroundSoft;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
@@ -767,7 +768,7 @@ void main() {
   float t = pow(clamp(el, 0.0, 1.0), uSkyCurve);
   vec3 c = mix(uHorizon, uZenith, t);
   if (el < 0.0) {
-    c = mix(uHorizon, uGround, smoothstep(0.0, 0.08, -el));
+    c = mix(uHorizon, uGround, smoothstep(0.0, uGroundSoft, -el));
   }
   // the sun or the moon, and the glow round it
   float s = max(dot(d, normalize(uSunDir)), 0.0);
@@ -861,6 +862,8 @@ export type SkySpec = {
   cloudGain?: number;
   /** how high (in sine of elevation) the clouds keep off the horizon */
   cloudLow?: number;
+  /** how far below the horizon (in sine of elevation) the ground's colour takes over: wide for a void with no horizon */
+  groundSoft?: number;
 };
 
 export const skyMaterial = (s: SkySpec) =>
@@ -895,6 +898,7 @@ export const skyMaterial = (s: SkySpec) =>
       uSkyCurve: { value: s.curve ?? 0.55 },
       uCloudGain: { value: s.cloudGain ?? 1 },
       uCloudLow: { value: s.cloudLow ?? 0 },
+      uGroundSoft: { value: s.groundSoft ?? 0.08 },
     },
   });
 

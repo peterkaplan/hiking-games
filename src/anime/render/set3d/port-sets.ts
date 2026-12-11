@@ -98,6 +98,7 @@ const ALLEY: SetRig = {
   // a window over the junk heap left lit, so the broken blades catch something
   extraLights: [{ at: [1.5, 3.3, 5.4], kind: "spill" }],
   extra: alleyExtras,
+  rain: {},
   shadowHalf: 24,
   floorAo: 0.35,
 };
@@ -212,6 +213,7 @@ const TRUCK: SetRig = {
   haze: { color: "#262e4a", distance: 70 },
   sky: CITY_NIGHT_SKY,
   lights: { ...STREET_LIGHTS, headlight: { color: "#fff4dc", intensity: 2.6, radius: 16, halo: 2.2, spot: { dir: [0, -0.1, -1], angle: 30 } } },
+  rain: {},
   shadowHalf: 30,
   floorAo: 0.3,
 };

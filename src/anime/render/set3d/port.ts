@@ -16,6 +16,7 @@ import { H, W } from "../../engine/layout";
 import { drawFantasySet, isFantasySet } from "../fantasy";
 import { type CapturedItem, type CapturedLens, type CaptureSink, captureSet, drawInkedSet, drawTownSet, isTownSet, type ToneName, type V3 } from "../town";
 import { type MatSpec, MAX_POINTS, PORT_SHARED, portMaterial, type SkySpec, skyMaterial, toVec3 } from "./port-paint";
+import { aimRain, buildRain, type Rain, type RainSpec } from "./port-rain";
 import { isRoom, buildRoom } from "./rooms";
 import { LAYER, type Lighting, renderSet, renderShadow, type Timing } from "./toon";
 
@@ -92,6 +93,8 @@ export type SetRig = {
   extra?: () => void;
   /** the floor (y = 0) is a still mirror: everything above it is seen again below it, faded into its tint */
   mirror?: { strength: number; tint: string };
+  /** it is raining: streaks in the air, rings on the ground */
+  rain?: RainSpec;
 };
 
 type Face = {
@@ -118,6 +121,7 @@ export type PortedSet = {
   lens: CapturedLens;
   rig: SetRig;
   lights: PortLight[];
+  rain: Rain | null;
   /** counts, for the report */
   stats: { items: number; faces: number; rods: number; decals: number; meshes: number; triangles: number; lights: number; build: number };
 };
@@ -540,6 +544,11 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
   sky.frustumCulled = false;
   sky.renderOrder = 10;
   scene.add(sky);
+  let rain: Rain | null = null;
+  if (rig.rain) {
+    rain = buildRain(rig.rain, LAYER.glass);
+    scene.add(rain.streaks, ...rain.splashes);
+  }
   return {
     location,
     scene,
@@ -547,6 +556,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
     lens,
     rig,
     lights,
+    rain,
     stats: { items: items.length, faces: faces.length, rods: rods.length, decals, meshes, triangles, lights: lights.length, build: performance.now() - t0 },
   };
 };
@@ -855,13 +865,13 @@ export type PrintTiming = Timing & { halo: number; total: number };
  * sun's depth when the lens has moved, toon.ts's passes, then the halos of
  * the lamps the lens can see.
  */
-export const printPorted = (set: PortedSet, cam: PerspectiveCamera, out: CanvasRenderingContext2D, scaleBy = 1, seed = 0): PrintTiming => {
+export const printPorted = (set: PortedSet, cam: PerspectiveCamera, out: CanvasRenderingContext2D, scaleBy = 1, seed = 0, time = 0): PrintTiming => {
   const t0 = performance.now();
   const rig = set.rig;
   set.sky.position.copy(cam.position);
   set.sky.updateMatrix();
   set.sky.updateMatrixWorld();
-  const used = chooseLights(set, cam);
+  chooseLights(set, cam);
   const u = PORT_SHARED;
   u.uHazeCol.value.copy(toVec3(rig.haze.color)).multiplyScalar(rig.haze.gain ?? 1);
   u.uHazeDen.value = rig.haze.distance > 0 ? 1 / rig.haze.distance : 0;
@@ -869,6 +879,9 @@ export const printPorted = (set: PortedSet, cam: PerspectiveCamera, out: CanvasR
   u.uSkyHorizon.value.copy(toVec3(rig.sky.horizon));
   u.uKeyOn.value = rig.keyOn ?? 1;
   u.uFloorAo.value = rig.floorAo ?? 0.3;
+  if (set.rain) {
+    aimRain(set.rain, cam, (out.canvas.height * scaleBy) / 2 / Math.tan((cam.fov * Math.PI) / 360), time);
+  }
   const light = lightingFor(set, cam);
   const key = `${set.location}|${light.centre.map((v) => v.toFixed(2)).join(",")}`;
   let shadow = 0;
