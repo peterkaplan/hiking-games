@@ -1127,24 +1127,30 @@ type BladeHalo = {
 let bladeHalo: BladeHalo | null = null;
 let bladeMap: HTMLCanvasElement | null = null;
 
-/** Where the blade is in what the hands hold: its bright, solid pixels (not its gold or its grip), cell by cell. */
+let bladeCells: HTMLCanvasElement | null = null;
+let bladeWork: HTMLCanvasElement | null = null;
+
+/** Where the blade is in what the hands hold: the cells that come out bright and solid (not its gold or its grip). */
 const bladeCellsOf = (layer: HTMLCanvasElement, s: number) => {
-  const c = layer.getContext("2d");
+  const gw = Math.ceil(layer.width / s);
+  const gh = Math.ceil(layer.height / s);
+  bladeCells = bladeCells ?? document.createElement("canvas");
+  bladeCells.width = gw;
+  bladeCells.height = gh;
+  const c = bladeCells.getContext("2d", { willReadFrequently: true });
   const xs: number[] = [];
   const ys: number[] = [];
   if (!c) {
     return { xs, ys };
   }
-  const { width, height } = layer;
-  const data = c.getImageData(0, 0, width, height).data;
-  for (let gy = 0; gy < Math.ceil(height / s); gy += 1) {
-    const y = Math.min(height - 1, gy * s + s / 2);
-    for (let gx = 0; gx < Math.ceil(width / s); gx += 1) {
-      const i = (y * width + Math.min(width - 1, gx * s + s / 2)) * 4;
-      if ((data[i + 3] ?? 0) > 160 && Math.min(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0) > 200) {
-        xs.push(gx);
-        ys.push(gy);
-      }
+  // the layer filtered down to the grid, and read back there (a cell's colour is its pixels' mean)
+  c.drawImage(layer, 0, 0, gw * s, gh * s, 0, 0, gw, gh);
+  const data = c.getImageData(0, 0, gw, gh).data;
+  for (let o = 0; o < gw * gh; o += 1) {
+    const i = o * 4;
+    if ((data[i + 3] ?? 0) > 160 && Math.min(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0) > 200) {
+      xs.push(o % gw);
+      ys.push(Math.floor(o / gw));
     }
   }
   return { xs, ys };
@@ -1240,7 +1246,16 @@ const lightByBlade = (dest: Ctx2D, h: BladeHalo, unit: number) => {
   if (w <= 0 || ht <= 0) {
     return;
   }
-  const img = dest.getImageData(bx0, by0, w, ht);
+  // worked on a copy of the box, so the plane itself is never read back
+  bladeWork = bladeWork ?? document.createElement("canvas");
+  bladeWork.width = w;
+  bladeWork.height = ht;
+  const work = bladeWork.getContext("2d", { willReadFrequently: true });
+  if (!work) {
+    return;
+  }
+  work.drawImage(dest.canvas, bx0, by0, w, ht, 0, 0, w, ht);
+  const img = work.getImageData(0, 0, w, ht);
   const d = img.data;
   const alphaAt = (x: number, y: number) => {
     const ix = Math.round(x);
@@ -1271,7 +1286,15 @@ const lightByBlade = (dest: Ctx2D, h: BladeHalo, unit: number) => {
       }
     }
   }
-  dest.putImageData(img, bx0, by0);
+  work.putImageData(img, 0, 0);
+  dest.save();
+  dest.setTransform(1, 0, 0, 1, 0, 0);
+  dest.beginPath();
+  dest.rect(bx0, by0, w, ht);
+  dest.clip();
+  dest.globalCompositeOperation = "copy";
+  dest.drawImage(bladeWork, bx0, by0);
+  dest.restore();
 };
 
 /** A kerbstone's own grey, before the scene lights it. */
