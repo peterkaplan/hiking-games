@@ -1001,10 +1001,10 @@ void main() {
  * outline standing as a ghost line; cut, it is gone whole.) A scrap of cape less than `island` across every way, shut
  * in by the strip on two sides or by the open card on one, goes too: what is left of a strip where it widens, the
  * lining seen in the gap under a raised arm. Kept, its outline was a row of dashes floating past the shoulder, or a
- * sticker. Worked out once, in SLIVER_FRAG, and read by the edge and
+ * sticker. Worked out once a pixel, the strip in SLIVER_FRAG and the scraps in ISLAND_FRAG, and read by the edge and
  * line passes.
  */
-const CAPE_SLIVER = { wide: 0.12, gap: 0.0, steps: 12, island: 0.14 } as const;
+const CAPE_SLIVER = { wide: 0.12, gap: 0.0, steps: 12, ways: 16, island: 0.14 } as const;
 const CAPE_OF = `
 bool capeOf(int id) {
   return id == ${ID.cape} || id == ${ID.capeLining} || id == ${ID.capeCollar};
@@ -1021,19 +1021,24 @@ float capeSliver(ivec2 p, ivec2 size) {
   }
   float z = packedDepth(p);
   float step = uSliver / ${CAPE_SLIVER.steps}.0;
-  for (int k = 0; k < 16; k++) {
-    float a = float(k) * 0.3926991;
+  for (int k = 0; k < ${CAPE_SLIVER.ways}; k++) {
+    float a = float(k) * ${((2 * Math.PI) / CAPE_SLIVER.ways).toFixed(7)};
     vec2 dir = vec2(cos(a), sin(a));
     float open = -1.0;
     for (int j = 1; j <= ${CAPE_SLIVER.steps}; j++) {
       ivec2 q = p + ivec2(round(dir * step * float(j)));
-      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || texelFetch(tCol, q, 0).a < 0.5) {
+      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
         open = step * float(j);
         break;
       }
-      if (!capeOf(int(round(texelFetch(tInfo, q, 0).r * 255.0)))) {
-        break;
+      // a cape's pixel is one look; only off the cape is the card told from a piece
+      if (capeOf(int(round(texelFetch(tInfo, q, 0).r * 255.0)))) {
+        continue;
       }
+      if (texelFetch(tCol, q, 0).a < 0.5) {
+        open = step * float(j);
+      }
+      break;
     }
     if (open < 0.0) {
       continue;
@@ -1124,6 +1129,27 @@ float capeCut(ivec2 p, ivec2 size) {
     }
   }
   return strip >= 2 || (open >= 1 && open < 8) ? 1.0 : 0.0;
+}
+`;
+/** ISLAND_OF, once a pixel, for the edge and line passes to read (CUT_OF). */
+const ISLAND_FRAG = `
+precision highp float;
+precision highp int;
+uniform sampler2D tCol;
+uniform sampler2D tSliver;
+uniform vec2 uSize;
+uniform float uIsland;
+out vec4 oCut;
+${ISLAND_OF}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  oCut = vec4(capeCut(p, ivec2(uSize)), 0.0, 0.0, 1.0);
+}
+`;
+/** A cape's pixel not drawn on the screen, as ISLAND_FRAG worked it out. */
+const CUT_OF = `
+float capeCut(ivec2 p, ivec2 size) {
+  return texelFetch(tCut, p, 0).r;
 }
 `;
 
@@ -1517,13 +1543,12 @@ uniform float uScreen;
 uniform float uInnerK;
 uniform vec3 uLight;
 uniform sampler2D tShade;
-uniform sampler2D tSliver;
-uniform float uIsland;
+uniform sampler2D tCut;
 out vec4 oEdge;
 ${MATERIAL_OF}
 ${READ}
 ${LIMB_OF}
-${ISLAND_OF}
+${CUT_OF}
 const ivec2 NEXT[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 void main() {
   ivec2 size = ivec2(uSize);
@@ -1840,14 +1865,13 @@ uniform vec2 uRimDir;
 uniform float uRimReach;
 uniform float uMetalWhite;
 uniform sampler2D tInk;
-uniform sampler2D tSliver;
-uniform float uIsland;
+uniform sampler2D tCut;
 out vec4 oColor;
 ${MATERIAL_OF}
 int groupOf(int id) {
   return int(round(texelFetch(tGroup, ivec2(id, 0), 0).r * 255.0));
 }
-${ISLAND_OF}
+${CUT_OF}
 /** A threshold at a half, antialiased over the pixel. */
 float cut(float v) {
   return clamp((v - 0.5) / max(fwidth(v), 1e-3) + 0.5, 0.0, 1.0);
@@ -1927,6 +1951,8 @@ type Gl = {
   maskB: WebGLRenderTarget;
   /** the cape's pixels not drawn on the screen (SLIVER_FRAG) */
   slivers: WebGLRenderTarget;
+  /** the cape's pixels not drawn on the screen, scraps included (ISLAND_FRAG) */
+  islands: WebGLRenderTarget;
   edges: WebGLRenderTarget;
   /** the edges less the short lines inside the figure (INNER_RUN) */
   pruned: WebGLRenderTarget;
@@ -1947,6 +1973,7 @@ type Gl = {
   mask: RawShaderMaterial;
   blur: RawShaderMaterial;
   cut: RawShaderMaterial;
+  isle: RawShaderMaterial;
   edge: RawShaderMaterial;
   prune: RawShaderMaterial;
   row: RawShaderMaterial;
@@ -2015,6 +2042,7 @@ const setup = (): Gl => {
   const maskA = flat(1, LinearFilter);
   const maskB = flat(1);
   const slivers = flat(1);
+  const islands = flat(1);
   const edges = flat(1);
   const pruned = flat(1);
   const rows = flat(1);
@@ -2131,6 +2159,12 @@ const setup = (): Gl => {
     uSliver: sliver,
     uSliverGap: { value: CAPE_SLIVER.gap * depthScale.value },
   });
+  const isle = pass(ISLAND_FRAG, {
+    tCol: { value: target.textures[0] },
+    tSliver: { value: slivers.texture },
+    uSize: { value: size },
+    uIsland: island,
+  });
   const edge = pass(EDGE_FRAG, {
     ...read,
     // a fold of one piece over itself, and two pieces sewn together standing apart, in head radii
@@ -2143,15 +2177,13 @@ const setup = (): Gl => {
     uInnerK: { value: 0.69 },
     uLight: light,
     tShade: { value: target.textures[3] },
-    tSliver: { value: slivers.texture },
-    uIsland: island,
+    tCut: { value: islands.texture },
   });
   const prune = pass(PRUNE_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size }, uRun: { value: 0 } });
   const row = pass(ROW_FRAG, { tEdge: { value: pruned.texture }, uSize: { value: size }, uReach: reach, uHalf: half });
   const line = pass(LINE_FRAG, {
     tInk: { value: target.textures[2] },
-    tSliver: { value: slivers.texture },
-    uIsland: island,
+    tCut: { value: islands.texture },
     tNear: { value: rows.texture },
     tEdge: { value: pruned.texture },
     tCol: { value: target.textures[0] },
@@ -2188,6 +2220,7 @@ const setup = (): Gl => {
     maskA,
     maskB,
     slivers,
+    islands,
     edges,
     pruned,
     rows,
@@ -2205,6 +2238,7 @@ const setup = (): Gl => {
     mask,
     blur,
     cut,
+    isle,
     edge,
     prune,
     row,
@@ -3390,9 +3424,10 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     e.uFoldK.value = perUnit;
   }
   const cu = g.cut.uniforms;
-  if (cu.uSliver && e.uIsland) {
+  const iu = g.isle.uniforms;
+  if (cu.uSliver && iu.uIsland) {
     cu.uSliver.value = video ? CAPE_SLIVER.wide * perUnit : 0;
-    e.uIsland.value = video ? CAPE_SLIVER.island * perUnit : 0;
+    iu.uIsland.value = video ? CAPE_SLIVER.island * perUnit : 0;
   }
   if (mu.uQ && mu.uRing && mu.uPersp) {
     mu.uQ.value = mw / w;
@@ -3484,6 +3519,7 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     (u.uRim?.value as Vector4).set(0, 0, 0, 0);
   }
   run(g.cut, g.slivers);
+  run(g.isle, g.islands);
   run(g.edge, g.edges);
   if (g.prune.uniforms.uRun) {
     g.prune.uniforms.uRun.value = video ? Math.min(INNER_RUN.most, INNER_RUN.run * perUnit) : 0;
