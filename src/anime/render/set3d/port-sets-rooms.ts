@@ -159,7 +159,7 @@ const COURTYARD: SetRig = {
     clock: { pattern: "plain", albedo: "#ffffff" },
     "tower.door": { pattern: "planks", albedo: "#6a4c54", albedo2: "#3a2a30", turn: true },
     trunk: { pattern: "bark", albedo: "#6a4c54" },
-    blossom: { pattern: "foliage", albedo: "#f0b4c4", albedo2: "#c48499", smooth: true },
+    blossom: { pattern: "foliage", albedo: "#f4a2bc", albedo2: "#c4708e", smooth: true },
   },
   // the sun low enough across the court that the tower and the trees throw shadows on the paving, the shade blue
   light: {
@@ -172,7 +172,8 @@ const COURTYARD: SetRig = {
     shafts: 0,
   },
   haze: { color: "#d8e8f6", distance: 900 },
-  sky: SPRING,
+  // a deeper blue overhead than the rooms' windows show, so the open court has its sky
+  sky: { ...SPRING, zenith: "#5ea4e4" },
   lights: {},
   shadowHalf: 44,
   floorAo: 0.2,
@@ -231,14 +232,15 @@ const CATHEDRAL: SetRig = {
   light: {
     sun: [0.2, 0.6, 1],
     sunColor: [1.25, 1.12, 0.9],
-    shade: [0.74, 0.7, 0.9],
+    // the shade a step deeper and the air thinner, so the aisles and the banners keep a dark under the lavender
+    shade: [0.64, 0.6, 0.86],
     sky: [0.9, 0.86, 1.0],
     bounce: [0.95, 0.85, 0.8],
     haze: [0.9, 0.86, 0.95],
     // a breath of lit air down the nave, not a fog over the window
     shafts: 0.02,
   },
-  haze: { color: "#e8dcec", distance: 70 },
+  haze: { color: "#e8dcec", distance: 110 },
   sky: NAVE_SKY,
   lights: {
     candle: { color: "#ffc878", intensity: 0.8, radius: 1.6, halo: 0.2 },
