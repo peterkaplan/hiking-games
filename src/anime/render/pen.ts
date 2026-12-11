@@ -10,6 +10,51 @@ export type P = [number, number];
 
 export const LINE = 0.02;
 
+/**
+ * The screen's pen (video): no line is wider than this many pixels of a 1080-wide frame, whatever the shot size, as
+ * an animator's line is the same on a close-up as on a wide shot. A manga page turns it off (cel.ts) and keeps the
+ * head's weights.
+ */
+export const SCREEN_LINE = 2.6;
+/** Strokes up to this wide (in the drawing's units) are lines; a wider one (a lash, a shadow laid with the brush) is a shape. */
+const LINE_LIKE = 0.032;
+
+let screenPen = true;
+/** Target pixels per pixel of a 1080-wide frame, while drawing somewhere that is not the frame (a card in the print). */
+let framePx: number | null = null;
+
+export const setScreenPen = (on: boolean) => {
+  screenPen = on;
+};
+
+/** While drawing onto a card printed into the frame: how many of its pixels make one of a 1080-wide frame; null after. */
+export const setFramePx = (px: number | null) => {
+  framePx = px;
+};
+
+/** One pixel of a 1080-wide frame, in the target's pixels; null when the screen's pen is off (a manga page). */
+export const screenPx = (ctx: Ctx2D): number | null => {
+  if (!screenPen) {
+    return null;
+  }
+  return framePx ?? ctx.canvas.width / 1080;
+};
+
+/** The drawing's units to the target's pixels. */
+export const pxPerUnit = (ctx: Ctx2D) => {
+  const m = ctx.getTransform();
+  return Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
+};
+
+/** How much to thin a stroke whose widest point is `w` (units) so it stays inside the screen's pen; 1 for a shape. */
+const capOf = (ctx: Ctx2D, w: number) => {
+  const px = screenPx(ctx);
+  if (px === null || w <= 0 || w > LINE_LIKE) {
+    return 1;
+  }
+  return Math.min(1, (SCREEN_LINE * px) / (w * pxPerUnit(ctx)));
+};
+
 /** Catmull-Rom spline through the given points, sampled to a polyline. */
 export const spline = (pts: P[], closed = false, seg = 10): P[] => {
   const n = pts.length;
@@ -140,6 +185,7 @@ export const pen = (ctx: Ctx2D, pts: P[], o: PenOpts) => {
     lengths.push((lengths[i - 1] ?? 0) + Math.hypot(b[0] - a[0], b[1] - a[1]));
   }
   const total = lengths[n - 1] || 1;
+  const w = o.w * capOf(ctx, o.w);
   const rise = o.in ?? 0.3;
   const fall = o.out ?? 0.3;
   const left: P[] = [];
@@ -154,7 +200,7 @@ export const pen = (ctx: Ctx2D, pts: P[], o: PenOpts) => {
     const t = (lengths[i] ?? 0) / total;
     const up = rise > 0 ? Math.min(1, t / rise) : 1;
     const down = fall > 0 ? Math.min(1, (1 - t) / fall) : 1;
-    const half = (o.w / 2) * Math.sin((up * Math.PI) / 2) ** 0.8 * Math.sin((down * Math.PI) / 2) ** 0.8;
+    const half = (w / 2) * Math.sin((up * Math.PI) / 2) ** 0.8 * Math.sin((down * Math.PI) / 2) ** 0.8;
     left.push([here[0] - (dy / len) * half, here[1] + (dx / len) * half]);
     right.push([here[0] + (dy / len) * half, here[1] - (dx / len) * half]);
   }
@@ -174,7 +220,7 @@ export const ink = (ctx: Ctx2D, fill: string | CanvasGradient, stroke: string, w
   ctx.fillStyle = fill;
   ctx.fill();
   ctx.strokeStyle = stroke;
-  ctx.lineWidth = width;
+  ctx.lineWidth = width * capOf(ctx, width);
   ctx.stroke();
 };
 
@@ -212,12 +258,13 @@ export const brush = (ctx: Ctx2D, pts: P[], o: BrushOpts) => {
     lengths.push((lengths[i - 1] ?? 0) + Math.hypot(b[0] - a[0], b[1] - a[1]));
   }
   const total = lengths[n - 1] || 1;
+  const cap = capOf(ctx, Math.max(...o.w));
   const widthAt = (t: number) => {
     const k = t * (o.w.length - 1);
     const i = Math.min(o.w.length - 1, Math.floor(k));
     const a = o.w[i] ?? 0;
     const b = o.w[Math.min(o.w.length - 1, i + 1)] ?? a;
-    return a + (b - a) * (k - i);
+    return (a + (b - a) * (k - i)) * cap;
   };
   const lifted = (t: number) => (o.gaps ?? []).some(([from, to]) => t > from && t < to);
   ctx.save();

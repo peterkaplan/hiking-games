@@ -4,7 +4,7 @@ import { bodyMode } from "./body-mode";
 import { drawBody3d, modelled, type SwayParts } from "./body3d/index";
 import type { NeckRig } from "./body3d/limbs";
 import { handSizeOf, MUFFLE_SCALE, muffleCentre, muffleHand } from "./body3d/pose";
-import { capsule, cel, circle, ellipse, inkOf, inkRing, lum, mixColor, pathOf, shadeOf, type Tube, tube } from "./cel";
+import { capsule, cel, circle, ellipse, inkOf, inkRing, lineWidthOf, lum, mixColor, oneShape, pathOf, shadeOf, type Tube, tube } from "./cel";
 import type { Look } from "./looks";
 import { brush, type P, smooth, trace } from "./pen";
 
@@ -169,13 +169,19 @@ type HandSpec = {
   fan: number;
   /** the thumb: how far it stands off the hand, and how far it is closed across the palm */
   thumb: { out: number; curl: number };
+  /** how far back from the tips the fingers lying together are parted (share of each finger) */
+  parting?: number;
 };
 
 const HAND_SPECS: Record<Exclude<Grip, "none">, HandSpec> = {
-  relaxed: { view: 0.3, curl: [0.32, 0.42, 0.5, 0.58], fan: 0.04, thumb: { out: 0.45, curl: 0.25 } },
+  // a hand with nothing to do: the fingers together in a gentle curl, the thumb lying along them, never splayed
+  // (a thumb's `out` below 0 lays it over the side of the index finger)
+  // (each finger curled a little more than the one before it, so no two tips end level: a row of tips is a paddle)
+  relaxed: { view: 0.55, curl: [0.1, 0.25, 0.38, 0.54], fan: 0.03, thumb: { out: -0.14, curl: 0.18 }, parting: 0.85 },
   // hanging off a wrist with no work to do: the back of the hand to the lens, fingers loosely bent, thumb along the hand
-  limp: { view: 0.62, curl: [0.18, 0.24, 0.3, 0.36], fan: 0.05, thumb: { out: 0.06, curl: 0.35 } },
-  open: { view: 0.95, curl: [0.04, 0.03, 0.05, 0.08], fan: 0.13, thumb: { out: 0.95, curl: 0 } },
+  limp: { view: 0.62, curl: [0.08, 0.22, 0.34, 0.5], fan: 0.035, thumb: { out: -0.16, curl: 0.2 }, parting: 0.85 },
+  // (neighbouring fingers of an open hand stay within about five degrees of each other: a hand, not a fan of sticks)
+  open: { view: 0.95, curl: [0.04, 0.03, 0.05, 0.08], fan: 0.09, thumb: { out: 0.95, curl: 0 } },
   flat: { view: 0.85, curl: [0.02, 0.02, 0.03, 0.05], fan: 0.025, thumb: { out: 0.35, curl: 0.05 } },
   fist: { view: 0.4, curl: [1, 1, 1, 1], fan: 0.02, thumb: { out: 0.15, curl: 0.75 } },
   point: { view: 0.4, curl: [0, 1, 1, 1], fan: 0.02, thumb: { out: 0.2, curl: 0.7 } },
@@ -187,7 +193,7 @@ const HAND_SPECS: Record<Exclude<Grip, "none">, HandSpec> = {
   // the same hold on the cheek turned from the lens: the hand seen along its edge, its fingers lying up the face
   cup: { view: 0.32, curl: [0.14, 0.17, 0.21, 0.26], fan: 0.03, thumb: { out: 0.28, curl: 0.1 } },
   // a wave: the palm square to the lens, fingers straight and spread, with the swing marked beside it
-  wave: { view: 1, curl: [0.02, 0.02, 0.04, 0.07], fan: 0.15, thumb: { out: 1, curl: 0 } },
+  wave: { view: 1, curl: [0.02, 0.02, 0.04, 0.07], fan: 0.12, thumb: { out: 1, curl: 0 } },
   // shooing someone off: the back of the hand to them, fingers together and nearly straight, the thumb under
   flick: { view: 0.7, curl: [0.08, 0.1, 0.13, 0.18], fan: 0.04, thumb: { out: 0.1, curl: 0.3 } },
 };
@@ -208,16 +214,27 @@ const waveMarks = (ctx: Ctx2D, line: string) => {
   ctx.restore();
 };
 
-/** The fingers, index to little: where each springs from the knuckle line, its length, its half width. */
+/**
+ * The fingers, index to little: where each springs from the knuckle line, its length, its half width at the root.
+ * The middle finger is 0.95 of the palm's length (wrist to knuckles).
+ */
 const FINGERS = [
-  { y: 0.135, x: 0.43, len: 0.4, w: 0.052 },
-  { y: 0.045, x: 0.455, len: 0.44, w: 0.054 },
-  { y: -0.045, x: 0.44, len: 0.41, w: 0.051 },
-  { y: -0.13, x: 0.395, len: 0.32, w: 0.045 },
+  { y: 0.135, x: 0.43, len: 0.44, w: 0.054 },
+  { y: 0.045, x: 0.455, len: 0.49, w: 0.056 },
+  { y: -0.045, x: 0.44, len: 0.455, w: 0.053 },
+  { y: -0.13, x: 0.395, len: 0.355, w: 0.047 },
 ];
 /** Each finger's three bones, as shares of its length, and how far each joint closes in a full curl. */
 const BONES = [0.46, 0.3, 0.24];
 const CLOSE = [1.25, 1.65, 0.95];
+/** A finger narrows from its root to this share at the tip. */
+const TAPER = 0.62;
+/** The hands are drawn this much bigger than the rig's hand size: about four fifths of the face's height. */
+const HAND_SCALE = 1.35;
+/** How far the hand's one shadow is pushed off the shape, toward the side turned from the light (hand units). */
+const HAND_SHADE = 0.06;
+/** A shadow thinner than this many line widths is not drawn: a hand's shadow is a shape, never a sliver along an edge. */
+const HAND_ERODE = 1.5;
 
 /** A chain of bones from `at`, starting along `dir`, each joint turning a further `bends`; its points. */
 const chain = (at: P, dir: number, lens: number[], bends: number[]): P[] => {
@@ -233,30 +250,103 @@ const chain = (at: P, dir: number, lens: number[], bends: number[]): P[] => {
   return pts;
 };
 
-/** A finger or thumb as one closed outline round its bones: rounded at the tip, open at its root. */
-const digit = (pts: P[], w0: number, w1: number): P[] => {
-  const widths = pts.map((_, i) => w0 + ((w1 - w0) * i) / Math.max(1, pts.length - 1));
-  return tube(pts, widths, false, true).pts;
+/** A digit's centre line, smoothed through its joints, with its half width and normal at each station. */
+type Digit = { centre: P[]; half: number[]; normal: P[] };
+
+const digitOf = (pts: P[], w0: number, w1: number): Digit => {
+  const centre = pts.length > 2 ? smooth(pts, 6) : pts;
+  const n = centre.length;
+  // full through the root, narrowing faster toward the tip: a finger, not a stick of one width
+  const half = centre.map((_, i) => w0 + (w1 - w0) * (i / Math.max(1, n - 1)) ** 1.35);
+  const normal = centre.map((_, i): P => {
+    const a = centre[Math.max(0, i - 1)] ?? [0, 0];
+    const b = centre[Math.min(n - 1, i + 1)] ?? [0, 0];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+  });
+  return { centre, half, normal };
 };
 
-const drawHandShape = (ctx: Ctx2D, kind: Exclude<Grip, "none">, fill: string, line: string) => {
-  const spec = HAND_SPECS[kind];
+/** A digit as one closed outline: open at its root, the tip a little squared off as a drawn finger's is. */
+const digitShape = (d: Digit): P[] => {
+  const left: P[] = [];
+  const right: P[] = [];
+  for (const [i, c] of d.centre.entries()) {
+    const [nx, ny] = d.normal[i] ?? [0, 1];
+    const w = d.half[i] ?? 0;
+    left.push([c[0] + nx * w, c[1] + ny * w]);
+    right.push([c[0] - nx * w, c[1] - ny * w]);
+  }
+  const tip = d.centre.at(-1) ?? [0, 0];
+  const [nx, ny] = d.normal.at(-1) ?? [0, 1];
+  const w = d.half.at(-1) ?? 0;
+  // forward along the finger is the normal turned back a quarter
+  const fx = ny;
+  const fy = -nx;
+  const cap: P[] = [80, 45, 15, -15, -45, -80].map((deg) => {
+    const a = (deg * Math.PI) / 180;
+    // a superellipse: flatter across the end than a half circle
+    const ahead = Math.cos(a) ** 0.7 * w * 0.9;
+    const across = Math.sin(a) * w;
+    return [tip[0] + fx * ahead + nx * across, tip[1] + fy * ahead + ny * across];
+  });
+  return [...left, ...cap, ...right.reverse()];
+};
+
+/** Points along a digit's edge on one side (`side` +1 its normal's way), from its tip back over `share` of it. */
+const edgeOf = (d: Digit, side: number, share: number, inset = 0): P[] => {
+  const n = d.centre.length;
+  const from = Math.max(0, Math.floor((n - 1) * (1 - share)));
+  const out: P[] = [];
+  for (let i = n - 1; i >= from; i -= 1) {
+    const c = d.centre[i] ?? [0, 0];
+    const [nx, ny] = d.normal[i] ?? [0, 1];
+    const w = (d.half[i] ?? 0) * (1 - inset);
+    out.push([c[0] + nx * w * side, c[1] + ny * w * side]);
+  }
+  return out;
+};
+
+/** A parting inside the hand: an open stroke that swells from nothing and trails off. */
+const parting = (ctx: Ctx2D, pts: P[], line: string, w = 0.02) => {
+  if (pts.length > 1) {
+    brush(ctx, pts, { w: [0, w, w * 0.6, 0], color: line });
+  }
+};
+
+/** The side of digit `near` that faces the digit springing from `other`, +1 its normal's way. */
+const sideToward = (near: Digit, other: P) => {
+  const root = near.centre[0] ?? [0, 0];
+  const [nx, ny] = near.normal[0] ?? [0, 1];
+  return nx * (other[0] - root[0]) + ny * (other[1] - root[1]) >= 0 ? 1 : -1;
+};
+
+type Finger = { pts: P[]; w: number; c: number; d: Digit };
+
+/** Where neighbouring fingers lie together: the nearer one's edge, from its tip back `share` of it. */
+const fingerPartings = (ctx: Ctx2D, fingers: Finger[], line: string, share = 0.6) => {
+  for (let i = 0; i < fingers.length - 1; i += 1) {
+    const near = fingers[i];
+    const far = fingers[i + 1];
+    if (!(near && far)) {
+      continue;
+    }
+    const a = near.pts.at(-1) ?? [0, 0];
+    const b = far.pts.at(-1) ?? [0, 0];
+    // apart (a spread hand), the outline already parts them
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > (near.w + far.w) * 1.05 && near.c < 0.6) {
+      continue;
+    }
+    parting(ctx, edgeOf(near.d, sideToward(near.d, far.pts[0] ?? [0, 0]), share, 0.1), line);
+  }
+};
+
+/** The fingers posed for a hand, index to little. */
+const fingersFor = (spec: HandSpec): Finger[] => {
   const v = spec.view;
-  const piece = (pts: P[], weight = 1.15) => cel(ctx, pts, { fill, line, shade: 0.035, weight });
-  const crease = (pts: P[], alpha = 0.7) => {
-    ctx.save();
-    ctx.strokeStyle = line;
-    ctx.lineWidth = 0.018;
-    ctx.lineCap = "round";
-    ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    trace(ctx, pts);
-    ctx.stroke();
-    ctx.restore();
-  };
   // side on the fingers stack close; square on they lie side by side
   const spread = 0.3 + 0.7 * v;
-  const fingers = FINGERS.map((f, i) => {
+  return FINGERS.map((f, i) => {
     const c = spec.curl[i] ?? 0;
     // a finger curling away from the lens (seen square on) shortens instead of turning in the picture
     const turn = 1 - v * 0.75;
@@ -265,15 +355,23 @@ const drawHandShape = (ctx: Ctx2D, kind: Exclude<Grip, "none">, fill: string, li
     const bends = CLOSE.map((k) => k * c * turn);
     const dir = (i - 1.5) * -spec.fan;
     const at: P = [f.x - 0.06 * (1 - spread), f.y * spread];
-    return { pts: chain(at, dir, lens, bends), w: f.w * (0.85 + 0.15 * spread), c };
+    const pts = chain(at, dir, lens, bends);
+    const w = f.w * (0.85 + 0.15 * spread);
+    return { pts, w, c, d: digitOf(pts, w * 1.08, w * 1.08 * TAPER) };
   });
-  // the palm: from the wrist, out to the knuckles under the fingers' roots
+};
+
+/** The palm: from the wrist, out to the knuckles under the fingers' roots; and how far it reaches up and down. */
+const palmFor = (fingers: Finger[]) => {
   const k0 = fingers[0]?.pts[0] ?? [0.43, 0.13];
   const k3 = fingers[3]?.pts[0] ?? [0.4, -0.13];
   const top = Math.max(0.16, k0[1] + 0.05);
   const bottom = Math.min(-0.15, k3[1] - 0.05);
-  const palm: P[] = smooth(
+  const pts: P[] = smooth(
     [
+      // the wrist runs back into the sleeve, rounded, so no straight cut across it shows at the cuff
+      [-0.24, bottom * 0.42],
+      [-0.2, bottom * 0.66],
       // narrower at the wrist than across the knuckles, the heel of the hand swelling out under the little finger
       [-0.06, bottom * 0.74 + 0.01],
       [0.16, bottom - 0.02],
@@ -283,60 +381,116 @@ const drawHandShape = (ctx: Ctx2D, kind: Exclude<Grip, "none">, fill: string, li
       [k0[0] - 0.02, top],
       [0.22, top + 0.01],
       [-0.06, top * 0.78 - 0.01],
+      [-0.2, top * 0.68],
+      [-0.24, top * 0.44],
     ],
     5
   );
-  const thumbAt: P = [0.06, top - 0.02];
-  const thumbDir = 0.25 + spec.thumb.out * 0.9 - spec.thumb.curl * 0.2;
-  const thumbBends = [0.15 + spec.thumb.curl * 0.55, 0.2 + spec.thumb.curl * 0.75];
-  const thumb = chain(thumbAt, thumbDir, [0.2, 0.17, 0.13].map((l) => l * (1 - spec.thumb.curl * 0.25)), [0, ...thumbBends]);
+  return { pts, top };
+};
+
+/** A closed outline turned to run anticlockwise, so outlines laid in one path add up rather than cancel where they overlap. */
+const anticlockwise = (pts: P[]): P[] => {
+  let area = 0;
+  for (const [i, a] of pts.entries()) {
+    const b = pts[(i + 1) % pts.length] ?? a;
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  return area < 0 ? [...pts].reverse() : pts;
+};
+
+/** A hand's pieces as one shape (cel.ts oneShape): one outline round the whole, one shadow cut from it. */
+const handShape = (ctx: Ctx2D, pieces: P[][], fill: string, line: string, shade: string, digits: Digit[] = []) => {
+  const path = (pts: P[]) => (c: Ctx2D) => {
+    trace(c, pts);
+    c.closePath();
+  };
+  const width = lineWidthOf(ctx, 1.15, 0.6);
+  const erode = width * HAND_ERODE;
+  // a finger keeps its lit half; where the half left in shadow would be thinner than the erosion again, all of it
+  const keep = digits.map((d) => {
+    const half = d.half[Math.floor(d.half.length / 2)] ?? 0;
+    return { piece: path(anticlockwise(digitShape(d))), shift: half - erode < erode ? 0 : half };
+  });
+  oneShape(ctx, pieces.map(anticlockwise).map(path), { fill, shade, line, width, shift: HAND_SHADE, erode, keep });
+};
+
+/**
+ * A hand as one shape, the way it is drawn: palm, fingers and thumb laid down as one, so only the outside of the
+ * whole hand keeps its line (oneShape). Inside it, fingers lying together are parted by short open strokes from
+ * the tip back, a thumb or a closed finger over the palm by the same, and one shadow is cut from the whole shape
+ * on the side away from the light. In the hand's own frame x runs from the wrist to the fingertips and the thumb
+ * and palm are on +y, the back of the hand on -y; a finger curls toward +y.
+ *
+ * `view` turns the hand from side on (0: the fingers stacked one behind the other, curling in the picture) to the
+ * back or the palm square on (1: the fingers side by side, a curled one folding away out of sight).
+ */
+export const drawHandShape = (ctx: Ctx2D, kind: Exclude<Grip, "none">, fill: string, line: string, shade = shadeOf(fill)) => {
+  const spec = HAND_SPECS[kind];
+  const fingers = fingersFor(spec);
+  const palm = palmFor(fingers);
+  // the thumb leaves the side of the palm a third of the way to the knuckles, not the wrist
+  const thumbAt: P = [0.11, palm.top - 0.03];
+  // a thumb with nothing to do hangs along the index finger, only a little off it, its tip turned in; held out, it
+  // stands about forty degrees off the hand
+  const out = Math.min(spec.thumb.out, 0.3) * 0.9 + Math.max(0, spec.thumb.out - 0.3) * 0.4;
+  const thumbDir = 0.18 + out - spec.thumb.curl * 0.2;
+  const thumbBends = [0.05 + spec.thumb.curl * 0.62, 0.08 + spec.thumb.curl * 0.82];
+  // about two thirds of the index finger's length beyond the palm
+  const thumbPts = chain(thumbAt, thumbDir, [0.14, 0.13, 0.1].map((l) => l * (1 - spec.thumb.curl * 0.2)), [0, ...thumbBends]);
+  const thumb = digitOf(thumbPts, 0.075, 0.075 * 0.7);
   // the thumb is behind the palm when it closes across it seen square on, in front otherwise
-  const thumbBehind = v > 0.7 && spec.thumb.curl > 0.5;
-  if (thumbBehind) {
-    piece(digit(thumb, 0.07, 0.055));
+  const thumbBehind = spec.view > 0.7 && spec.thumb.curl > 0.5;
+  // closed fingers seen side on lie over the palm: the curled part goes down again on top
+  const over = fingers.filter((f) => f.c > 0.6 && spec.view < 0.7).map((f) => digitOf(f.pts.slice(1), f.w * 0.95, f.w * TAPER));
+  handShape(
+    ctx,
+    [
+      ...(thumbBehind ? [digitShape(thumb)] : []),
+      // the far fingers first: the little finger is furthest from a lens on the thumb's side
+      ...[...fingers].reverse().map((f) => digitShape(f.d)),
+      palm.pts,
+      ...over.map(digitShape),
+      ...(thumbBehind ? [] : [digitShape(thumb)]),
+    ],
+    fill,
+    line,
+    shade,
+    [...fingers.map((f) => f.d), ...over, thumb]
+  );
+  fingerPartings(ctx, fingers, line, spec.parting);
+  // a closed finger over the palm: its edge toward the wrist
+  for (const d of over) {
+    parting(ctx, edgeOf(d, -1, 0.65, 0.1), line);
   }
-  // the far fingers first: the little finger is furthest from a lens on the thumb's side
-  for (const f of [...fingers].reverse()) {
-    piece(digit(f.pts, f.w, f.w * 0.82));
-  }
-  piece(palm, 1.25);
   // the knuckles of a closed hand, a row of small bumps across the back
   if (Math.min(...spec.curl) > 0.7) {
     for (const f of fingers) {
       const [x, y] = f.pts[0] ?? [0, 0];
-      crease([[x - 0.035, y - f.w * 0.6], [x + 0.02, y], [x - 0.035, y + f.w * 0.6]], 0.6);
-    }
-  }
-  // fingers that lie over the palm are drawn over it again, so the hand closes in front
-  for (const f of fingers) {
-    if (f.c > 0.6 && v < 0.7) {
-      piece(digit(f.pts.slice(1), f.w * 0.95, f.w * 0.82));
-    }
-  }
-  // a joint line across each straight finger: the knuckle where it bends
-  for (const f of fingers) {
-    if (f.c < 0.5) {
-      const [a, b] = [f.pts[1] ?? [0, 0], f.pts[2] ?? [0, 0]];
-      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2;
-      const m: P = [a[0] + (b[0] - a[0]) * 0.05, a[1] + (b[1] - a[1]) * 0.05];
-      const r = f.w * 0.55;
-      crease([[m[0] - Math.cos(ang) * r, m[1] - Math.sin(ang) * r], [m[0] + Math.cos(ang) * r, m[1] + Math.sin(ang) * r]], 0.5);
+      // a shallow arc over each knuckle, open at both ends
+      const arc: P[] = [-0.9, -0.45, 0, 0.45, 0.9].map((t) => [x + 0.012 - 0.03 * t * t, y + f.w * 0.55 * t]);
+      parting(ctx, arc, line, 0.012);
     }
   }
   if (!thumbBehind) {
-    piece(digit(thumb, 0.075, 0.058));
-    // the thumbnail
-    const tip = thumb.at(-1) ?? [0, 0];
-    const prev = thumb.at(-2) ?? tip;
+    // a thumb in front of the hand: its edge toward the palm, and its nail
+    parting(ctx, edgeOf(thumb, sideToward(thumb, [0.25, 0]), 0.6, 0.1), line);
+    const tip = thumbPts.at(-1) ?? [0, 0];
+    const prev = thumbPts.at(-2) ?? tip;
     const ang = Math.atan2(tip[1] - prev[1], tip[0] - prev[0]);
-    crease([
-      [tip[0] - Math.cos(ang) * 0.07 + Math.sin(ang) * 0.03, tip[1] - Math.sin(ang) * 0.07 - Math.cos(ang) * 0.03],
-      [tip[0] - Math.cos(ang) * 0.015 + Math.sin(ang) * 0.025, tip[1] - Math.sin(ang) * 0.015 - Math.cos(ang) * 0.025],
-    ], 0.55);
+    parting(
+      ctx,
+      [
+        [tip[0] - Math.cos(ang) * 0.07 + Math.sin(ang) * 0.03, tip[1] - Math.sin(ang) * 0.07 - Math.cos(ang) * 0.03],
+        [tip[0] - Math.cos(ang) * 0.015 + Math.sin(ang) * 0.025, tip[1] - Math.sin(ang) * 0.015 - Math.cos(ang) * 0.025],
+      ],
+      line,
+      0.012
+    );
   }
 };
 
-const drawHand = (ctx: Ctx2D, arm: Arm, side: number, kind: HandKind, size: number, fill: string, line: string) => {
+const drawHand = (ctx: Ctx2D, arm: Arm, side: number, kind: HandKind, size: number, fill: string, line: string, shade: string) => {
   if (kind === "none") {
     return;
   }
@@ -348,25 +502,73 @@ const drawHand = (ctx: Ctx2D, arm: Arm, side: number, kind: HandKind, size: numb
   // a hand flicked away shows its back, so its thumb goes under
   const want: P = raisedUp ? [-side, 0] : kind === "flick" ? [-0.55, 0.83] : [0.55, -0.83];
   const flip = -Math.sin(ang) * want[0] + Math.cos(ang) * want[1] >= 0 ? 1 : -1;
+  const k = size * HAND_SCALE;
   ctx.save();
   ctx.translate(arm.hand.x - Math.cos(ang) * 0.04, arm.hand.y - Math.sin(ang) * 0.04);
   ctx.rotate(ang);
-  ctx.scale(size, size * flip);
-  drawHandShape(ctx, kind, fill, line);
+  ctx.scale(k, k * flip);
+  drawHandShape(ctx, kind, fill, line, shade);
   if (kind === "wave") {
     waveMarks(ctx, line);
   }
   ctx.restore();
 };
 
+/** What closes its own fingers round its grip (props.ts, cel.ts fistOnGrip): the hand that holds one is only its back. */
+const OWN_FIST = new Set(["sword", "sword-broken", "sword-legendary", "goblet"]);
+/**
+ * The other hand within this of that fist (head radii) is on the grip too: a two-handed hold. Further off it is a
+ * hand of its own (counting, open): stretched to the fist, its back would read as a bare forearm.
+ */
+const HILT_REACH = 0.62;
+
+const step01 = (v: number) => {
+  const t = Math.min(1, Math.max(0, v));
+  return t * t * (3 - 2 * t);
+};
+
+/** Where the fist round a held thing's grip is, in the figure's units: as stage.ts handPoint places the thing. */
+const fistAt = (arm: Arm, holds: string): P => {
+  const fore = Math.atan2(arm.hand.y - arm.elbow.y, arm.hand.x - arm.elbow.x);
+  if (holds === "goblet") {
+    return [arm.hand.x + Math.cos(fore) * 0.2, arm.hand.y + Math.sin(fore) * 0.2];
+  }
+  const hanging = step01((Math.sin(fore) - 0.3) / 0.6);
+  const atFace = step01((1.6 - arm.hand.y) / 0.4) * step01((1.0 - Math.abs(arm.hand.x)) / 0.3);
+  const down = Math.max(hanging, atFace);
+  return [arm.hand.x + 0.05 + 0.14 * (1 - down), arm.hand.y - 0.42 + 0.82 * down + atFace * 0.1];
+};
+
+/**
+ * The hand round a sword's grip: the back of the hand from the wrist into the fist the sword draws round its grip,
+ * so the sleeve, the hand and the fingers read as one hand and not as a fist beside a fist.
+ */
+const drawHilt = (ctx: Ctx2D, arm: Arm, side: number, fist: P, size: number, fill: string, line: string, shade: string) => {
+  const wrist: P = [arm.hand.x, arm.hand.y];
+  const [fx, fy] = fist;
+  const ang = Math.atan2(fy - wrist[1], fx - wrist[0]);
+  const reach = Math.hypot(fx - wrist[0], fy - wrist[1]);
+  const k = size * HAND_SCALE;
+  const palm = palmFor(fingersFor(HAND_SPECS.fist)).pts;
+  // the palm's knuckle end (about 0.47 along it) tucked a little under the fist
+  const along = Math.max(0.35, (reach + 0.08) / (0.47 * k));
+  const flip = side * Math.cos(ang) >= 0 ? 1 : -1;
+  ctx.save();
+  ctx.translate(wrist[0] - Math.cos(ang) * 0.04, wrist[1] - Math.sin(ang) * 0.04);
+  ctx.rotate(ang);
+  ctx.scale(k * along, k * 0.9 * flip);
+  handShape(ctx, [palm], fill, line, shade);
+  ctx.restore();
+};
+
 /** Two hands clasped in prayer: one wrapped over the other, every finger its own shape. */
-const drawClasp = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: string) => {
+const drawClasp = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: string, shade: string) => {
   const x = (sk.left.hand.x + sk.right.hand.x) / 2;
   const y = (sk.left.hand.y + sk.right.hand.y) / 2 - 0.1;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, size);
-  const piece = (pts: P[]) => cel(ctx, pts, { fill, line, shade: 0.06, weight: 1.4 });
+  const piece = (pts: P[]) => cel(ctx, pts, { fill, line, shade: 0.06, shadeColor: shade, weight: 1.4 });
   // the far hand's back, behind
   piece(
     smooth(
@@ -406,13 +608,13 @@ const drawClasp = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: s
 };
 
 /** Hands stacked for chest compressions: heel of one palm on the back of the other. */
-const drawPress = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: string) => {
+const drawPress = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: string, shade: string) => {
   const x = (sk.left.hand.x + sk.right.hand.x) / 2;
   const y = Math.max(sk.left.hand.y, sk.right.hand.y) + 0.05;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, size);
-  const piece = (pts: P[]) => cel(ctx, pts, { fill, line, shade: 0.08, weight: 1.5 });
+  const piece = (pts: P[]) => cel(ctx, pts, { fill, line, shade: 0.08, shadeColor: shade, weight: 1.5 });
   piece(ellipse(0.06, 0.2, 0.56, 0.26, 0.05, 16));
   piece(ellipse(-0.04, 0.02, 0.5, 0.25, -0.08, 16));
   for (const k of [0, 1, 2]) {
@@ -430,7 +632,7 @@ const drawPress = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: s
 };
 
 /** Two hands laid across the mouth, one over the other, fingers up and inward. */
-const drawMuffle = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: string) => {
+const drawMuffle = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: string, shade: string) => {
   // where the hands go is shared with the modelled arms, which reach up to them (body3d/pose.ts)
   const centre = muffleCentre(sk);
   ctx.save();
@@ -442,7 +644,7 @@ const drawMuffle = (ctx: Ctx2D, sk: Skeleton, size: number, fill: string, line: 
     ctx.translate(hand.dx, hand.dy);
     ctx.scale(-side, 1);
     ctx.rotate(hand.tilt);
-    cel(ctx, ellipse(0, 0, hand.half, 0.27, 0, 16), { fill, line, shade: 0.06, weight: 1.4 });
+    cel(ctx, ellipse(0, 0, hand.half, 0.27, 0, 16), { fill, line, shade: 0.06, shadeColor: shade, weight: 1.4 });
     // the fingers part only toward their tips
     for (const k of [-1, 0, 1]) {
       brush(
@@ -569,8 +771,9 @@ const paintArm = (
   const foreLine = s.lower ? inkOf(s.lower) : upperLine;
   const handSize = handSizeOf(look.male);
   const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
+  const handShade = s.hand === look.skin ? look.skinShade : shadeOf(s.hand);
   // the hand goes under a cuff
-  drawHand(ctx, arm, side, hand, handSize, s.hand, handLine);
+  drawHand(ctx, arm, side, hand, handSize, s.hand, handLine, handShade);
   if (foreOnly) {
     // just the forearm again, on top of a cape: no line where it leaves the upper arm
     ctx.save();
@@ -640,7 +843,7 @@ const paintArm = (
       seam(ctx, [art.fore.at(0.76, 1), art.fore.at(0.74, 0), art.fore.at(0.76, -1)], s.cuff, 0.03);
     }
     // the hand comes out of the opening
-    drawHand(ctx, arm, side, hand, handSize, s.hand, handLine);
+    drawHand(ctx, arm, side, hand, handSize, s.hand, handLine, handShade);
   } else if (s.cuff && s.kind === "long") {
     const band = [art.fore.at(0.86, 1.04), art.fore.at(1, 1.06), art.fore.at(1, -1.06), art.fore.at(0.86, -1.04)];
     cel(ctx, band, { fill: s.cuff, shade: 0.05, weight: 0.9 });
@@ -1626,15 +1829,16 @@ const joinedHands = (ctx: Ctx2D, look: Look, sk: Skeleton, pose: string): (() =>
   const s = sleeveOf(look);
   const handSize = handSizeOf(look.male);
   const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
+  const handShade = s.hand === look.skin ? look.skinShade : shadeOf(s.hand);
   if (pose === "pray" || pose === "beg") {
-    return () => drawClasp(ctx, sk, handSize * 0.92, s.hand, handLine);
+    return () => drawClasp(ctx, sk, handSize * 0.92, s.hand, handLine, handShade);
   }
   if (pose === "pump") {
-    return () => drawPress(ctx, sk, handSize * 1.2, s.hand, handLine);
+    return () => drawPress(ctx, sk, handSize * 1.2, s.hand, handLine, handShade);
   }
   if (pose === "muffle") {
     // two flat hands laid one over the other across the mouth
-    return () => drawMuffle(ctx, sk, handSize * MUFFLE_SCALE, s.hand, handLine);
+    return () => drawMuffle(ctx, sk, handSize * MUFFLE_SCALE, s.hand, handLine, handShade);
   }
   return null;
 };
@@ -1649,7 +1853,9 @@ const drawModelled = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() =>
   const s = sleeveOf(look);
   const handSize = handSizeOf(look.male);
   const handLine = s.hand === look.skin ? look.skinLine : inkOf(s.hand);
+  const handShade = s.hand === look.skin ? look.skinShade : shadeOf(s.hand);
   const [leadHand, rearHand] = handsFor(o.pose);
+  const fist = sk.holds !== undefined && OWN_FIST.has(sk.holds) ? fistAt(sk.leadSide === 1 ? sk.right : sk.left, sk.holds) : null;
   const hands = (
     [
       [sk.left, -1],
@@ -1660,8 +1866,14 @@ const drawModelled = (ctx: Ctx2D, look: Look, sk: Skeleton, o: BodyOpts): (() =>
     // a hand placed on something makes its own shape; a hand holding something closes round it
     const holding = lead && sk.holds ? GRIP_ON[sk.holds] : undefined;
     const kind = holding ?? arm.grip ?? (lead ? leadHand : rearHand);
+    // a sword or a goblet closes its own fingers round its grip: the hand holding it, and the other one when it is
+    // there too, is the back of a hand leading into those fingers
+    const onGrip = fist !== null && (lead || Math.hypot(arm.hand.x - fist[0], arm.hand.y - fist[1]) < HILT_REACH);
+    const paint = onGrip
+      ? (c: Ctx2D) => drawHilt(c, arm, side, fist, handSize, s.hand, handLine, handShade)
+      : (c: Ctx2D) => drawHand(c, arm, side, kind, handSize, s.hand, handLine, handShade);
     // hands that meet are drawn together, below
-    return kind === "none" ? [] : [{ side, paint: (c: Ctx2D) => drawHand(c, arm, side, kind, handSize, s.hand, handLine) }];
+    return kind === "none" ? [] : [{ side, paint }];
   });
   const after = drawBody3d(ctx, look, sk, {
     pose: o.pose,

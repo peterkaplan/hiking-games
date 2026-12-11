@@ -19,7 +19,7 @@ import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { bodyMode } from "./body-mode";
 import { setKeyLight } from "./body3d/gl";
-import { modelled, setFigureLight, setSeatStone } from "./body3d/index";
+import { figureLightOf, modelled, setFigureLight, setSeatStone } from "./body3d/index";
 import { setRelight, type Paint } from "./body3d/mesh";
 import { lum, mixColor, shadeOf, toRgb } from "./cel";
 import { drawCharacter } from "./character";
@@ -1341,6 +1341,8 @@ export const drawCast = (
   const light = cel ? scene : null;
   // a manga page prints a figure once everything that tints it is on, so it comes out in ink and sheets, never grey
   const late = style === "manga";
+  // everyone in the shot lit from the set's side of the picture (body3d/index.ts); a manga page keeps its own
+  setFigureLight(late ? null : figureLightOf(shot.location));
   const base = ctx.getTransform();
   const pixel = Math.hypot(base.a, base.b);
   const framePx = ctx.canvas.width / W;

@@ -1,15 +1,17 @@
 import { BufferAttribute, type BufferGeometry, Matrix4, Vector3 } from "three";
 import { type Body, PITCH_PIVOT, pitched, perspAt, restOf, type Seat, toView, type View } from "../../engine/body";
 import type { Build, Skeleton } from "../../engine/rig";
+import { setScreenKey } from "../cel";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
-import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type Part, printParts } from "./gl";
+import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type HeadProxy, type Part, type PrintOpts, printParts } from "./gl";
 import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
 import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3, yawed } from "./math";
 import { garmentsFor } from "./costume";
 import { clothPaint, type Garments, ID, MODELLED } from "./outfit";
-import { type Mesh, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
-import { type Pose3, poseOf } from "./pose";
+import { type Mesh, PAINT, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
+import { type Arm3, type Pose3, poseOf } from "./pose";
+import { type Section, sectionAt } from "./shape";
 
 /**
  * The modelled body (the default; `BODY=2d` draws the old one): a 3D body and clothes posed from the rig and
@@ -29,10 +31,33 @@ export type FigureLight = { screenKey: readonly [number, number, number]; rim?: 
 
 let figureLight: FigureLight | null = null;
 
-/** Light the next prints by the shot's light; `null` goes back to each figure's own key (ahead of it, above it). */
+/**
+ * Light the next prints by the shot's light; `null` goes back to each figure's own key (ahead of it, above it).
+ * The drawn pieces (cel.ts: hands, a drawn body) take the same key.
+ */
 export const setFigureLight = (light: FigureLight | null) => {
   figureLight = light;
+  setScreenKey(light ? [light.screenKey[0], light.screenKey[1]] : null);
 };
+
+/**
+ * Where each set's key is, seen from the lens, well round to one side and a little in front, so a torso turns
+ * into its shadow on the far side and the near side is lit (a key further in front lights a figure flat): the windows
+ * of the throne room up to the left, the hall beyond the
+ * doors behind the figures (a backlit set, so its warm light is caught inside the line), the truck's lamps at the
+ * crossing, the alley's lamp up to the right. A set not here keeps each figure's own key.
+ */
+const SET_LIGHT: Record<string, FigureLight> = {
+  "throne-room": { screenKey: [-0.7, 0.6, 0.35] },
+  white: { screenKey: [-0.7, 0.6, 0.35] },
+  "town-street": { screenKey: [-0.7, 0.6, 0.35] },
+  "alley-rain": { screenKey: [0.7, 0.55, 0.35] },
+  doors: { screenKey: [0.45, 0.55, -0.7], rim: { color: "rgba(255,196,124,1)", width: 5 } },
+  crossing: { screenKey: [0.75, 0.3, -0.45], rim: { color: "rgba(255,232,186,1)", width: 3 } },
+};
+
+/** The light the figures stand in on a set (see SET_LIGHT), or null for their own. */
+export const figureLightOf = (location: string): FigureLight | null => SET_LIGHT[location] ?? null;
 
 /** The shot's light, if one is set. */
 export const figureLightNow = () => figureLight;
@@ -68,14 +93,163 @@ export type Body3dOpts = {
 /** Which way a label at a point faces, out of the torso. */
 const labelNormal = (g: Garments, p: V3): V3 => (g.labels ?? []).find((l) => l.at === p)?.normal ?? [0, 0, 1];
 
-/** How far round its hand point a drawn hand may reach, in head radii. */
-const HAND_REACH = 1.4;
+/** How far round its hand point a drawn hand may reach, in head radii (figure.ts draws hands 1.35 times the rig's size). */
+const HAND_REACH = 1.9;
+
+/**
+ * A drawn hand cut where it goes into its sleeve: what lies back along the forearm, inside the sleeve's width, is
+ * inside the sleeve. The cut follows the mouth's ellipse as the lens sees it: a forearm toward the lens shows the
+ * wrist inside the mouth, one turned away hides the hand just past the mouth behind its rim. `toPaint` takes a point
+ * of the arm's space to the card's paint units (x right, y down) and its depth (toward the lens is more).
+ */
+const cuffClip = (g: Garments, arm: Arm3, toPaint: (p: V3) => V3) => {
+  const i = arm.side < 0 ? 0 : 1;
+  const r = (g.build.armW / 2) * g.arm.ease;
+  const fore = norm(sub(arm.hand, arm.elbow));
+  // the outermost tube at the mouth: a shirt cuff showing past the sleeve, a band, or the sleeve's own end
+  const shirt = g.arm.shirtCuff?.[i];
+  const radius = shirt ? r * 0.72 : g.arm.cuff?.[i] ? r * 0.9 : r * 0.84;
+  const mouth = toPaint(madd(arm.hand, fore, shirt ? 0.1 : 0.05));
+  const h = toPaint(arm.hand);
+  const ahead = toPaint(madd(arm.hand, fore, 1));
+  const side = toPaint(add(arm.hand, [1, 0, 0]));
+  const scale = Math.hypot(side[0] - h[0], side[1] - h[1]);
+  const f: V3 = norm(sub(ahead, h));
+  const flat = Math.hypot(f[0], f[1]);
+  if (flat < 0.05) {
+    // straight at the lens or away from it: the hand is all in front of its sleeve, or all behind it
+    return null;
+  }
+  const u: [number, number] = [f[0] / flat, f[1] / flat];
+  const v: [number, number] = [-u[1], u[0]];
+  const a = radius * scale;
+  const b = a * Math.abs(f[2]);
+  const toward = f[2] > 0;
+  const [mx, my] = mouth;
+  const at = (s: number, t: number): [number, number] => [mx + u[0] * s + v[0] * t, my + u[1] * s + v[1] * t];
+  return (ctx: CanvasRenderingContext2D) => {
+    ctx.beginPath();
+    // everything, less the sleeve's width back along the forearm from the mouth
+    ctx.rect(mx - 50, my - 50, 100, 100);
+    const strip = [at(0, a * 1.06), at(-4, a * 1.06), at(-4, -a * 1.06), at(0, -a * 1.06)];
+    ctx.moveTo(...(strip[0] as [number, number]));
+    for (const q of strip.slice(1)) {
+      ctx.lineTo(...q);
+    }
+    ctx.closePath();
+    // the half of the mouth's ellipse on the forearm's side (shown again: the wrist seen inside the mouth), or on
+    // the hand's side (hidden: behind the rim)
+    const steps = 16;
+    for (let k = 0; k <= steps; k += 1) {
+      const t = Math.PI / 2 + (Math.PI * k) / steps;
+      const q = at(Math.cos(t) * b * (toward ? 1 : -1), Math.sin(t) * a);
+      if (k === 0) {
+        ctx.moveTo(...q);
+      } else {
+        ctx.lineTo(...q);
+      }
+    }
+    ctx.closePath();
+    ctx.clip("evenodd");
+  };
+};
+
+/** A hand's paint inside its cut at the cuff. */
+const clipped = (paint: (ctx: CanvasRenderingContext2D) => void, clip: ((ctx: CanvasRenderingContext2D) => void) | null) =>
+  clip
+    ? (ctx: CanvasRenderingContext2D) => {
+        ctx.save();
+        clip(ctx);
+        paint(ctx);
+        ctx.restore();
+      }
+    : paint;
+
+/** The drawn head's radius in the rig's units (character.ts's HEAD): its stand-in in the key's view is this big. */
+const HEAD_R = 1.27;
+
+/**
+ * The drawn head as the key sees it, in the body's figure space (y up): its middle is a head's radius above the top
+ * of its neck, rolled with it, at depth `z`.
+ */
+const headProxy = (sk: Skeleton, shift: readonly [number, number] | undefined, z: number): HeadProxy => {
+  const [bx, by] = shift ?? [0, 0];
+  const { x, y, roll, k } = sk.head;
+  const r = HEAD_R * k;
+  return { at: [x + r * Math.sin(roll) - bx, -(y - r * Math.cos(roll) - by), z], r, roll };
+};
+
+/** What one print needs besides its parts: the lens's depth, the cloth's folds, the head, the shot's light. */
+const printOpts = (persp: number, folds: Folds, head: HeadProxy): PrintOpts => {
+  const light = figureLight;
+  return { persp, folds, head, light: light ? { screenKey: light.screenKey, ...(light.rim ? { rim: light.rim } : {}) } : null };
+};
+
+/** A cape's points in the torso mesh, each with how far down the cape it is (0 at the shoulder, 1 at the hem). */
+type Cape = { at: Uint32Array; s: Float32Array; rest: Float32Array; swung: boolean };
 
 type Kept = {
   garments: Garments;
   torso: BufferGeometry;
+  /** the torso's round normals at rest (roundOf) */
+  round: Float32Array;
   skirt: BufferGeometry | null;
   rest: Float32Array | null;
+  cape: Cape | null;
+};
+
+const CAPE_IDS = new Set<number>([ID.cape, ID.capeLining, ID.capeCollar]);
+
+const capeOf = (m: Mesh, shoulderY: number): Cape | null => {
+  const at: number[] = [];
+  for (let v = 0; v < m.pos.length / 3; v += 1) {
+    if (CAPE_IDS.has(m.paint[v * PAINT + 9] ?? -1)) {
+      at.push(v);
+    }
+  }
+  if (at.length === 0) {
+    return null;
+  }
+  // the rig's y runs down: the hem is the cape's greatest y
+  const hem = Math.max(...at.map((v) => m.pos[v * 3 + 1] ?? 0));
+  const s = at.map((v) => Math.min(1, Math.max(0, ((m.pos[v * 3 + 1] ?? 0) - shoulderY) / Math.max(0.1, hem - shoulderY))));
+  return { at: Uint32Array.from(at), s: Float32Array.from(s), rest: Float32Array.from(m.pos), swung: false };
+};
+
+/**
+ * A cape swings as the skirt does (swingSkirt): its points carried across by `sway` more the further down they hang,
+ * and lifted back off the body as it swings. Written into `out`, the torso's points.
+ */
+const capeSwing = (cape: Cape, sway: number, out: Float32Array | number[]) => {
+  for (const [i, v] of cape.at.entries()) {
+    const s = cape.s[i] ?? 0;
+    out[v * 3] = (cape.rest[v * 3] ?? 0) + sway * s ** 1.4;
+    out[v * 3 + 2] = (cape.rest[v * 3 + 2] ?? 0) - 0.3 * Math.abs(sway) * s;
+  }
+};
+
+/** Swing the kept torso's cape (character.ts gives the sway: swayParts.cape). */
+const swingCape = (k: Kept, sway: number) => {
+  const cape = k.cape;
+  if (!cape || (sway === 0 && !cape.swung)) {
+    return;
+  }
+  const attr = k.torso.getAttribute("position") as BufferAttribute;
+  capeSwing(cape, sway, attr.array as Float32Array);
+  attr.needsUpdate = true;
+  k.torso.computeBoundingBox();
+  cape.swung = sway !== 0;
+};
+
+/** The torso mesh with its cape swung, for a posed body that is carried point by point (drawPosed). */
+const capeSwung = (k: Kept, sway: number): Mesh => {
+  const m = k.garments.torso;
+  if (!k.cape || sway === 0) {
+    return m;
+  }
+  const pos = m.pos.slice();
+  capeSwing(k.cape, sway, pos);
+  return { ...m, pos };
 };
 
 const kept = new Map<string, Kept>();
@@ -128,17 +302,43 @@ export const modelAlso = (outfits: readonly Look["outfit"][]) => {
 };
 export const modelled = (look: Look) => MODELLED.has(look.outfit) || alsoModelled.has(look.outfit);
 
+/**
+ * At each vertex of a torso, the normal its body's section would have there were the section a plain ellipse
+ * (figure space, y up, flat round the upright): what the cel light turns a boxy cut's normal toward (gl.ts), so the
+ * shadow wraps the front in a curve.
+ */
+const roundOf = (m: Mesh, stations: Section[]): Float32Array => {
+  const out = new Float32Array(m.pos.length);
+  for (let i = 0; i < m.pos.length; i += 3) {
+    const x = m.pos[i] ?? 0;
+    const z = m.pos[i + 2] ?? 0;
+    const s = sectionAt(stations, -(m.pos[i + 1] ?? 0));
+    const dz = z - s.cz;
+    const depth = Math.max(0.05, dz >= 0 ? s.zf : s.zb);
+    const rx = Math.max(0.05, s.rx);
+    const nx = x / (rx * rx);
+    const nz = dz / (depth * depth);
+    const l = Math.hypot(nx, nz) || 1;
+    out[i] = nx / l;
+    out[i + 2] = nz / l;
+  }
+  return out;
+};
+
 const keptFor = (look: Look, sk: Skeleton): Kept => {
   const key = keyOf(look);
   let k = kept.get(key);
   if (!k) {
     const garments = garmentsFor(look, sk.build);
     const skirt = garments.skirt ? geometryOf(garments.skirt.mesh) : null;
+    const round = roundOf(garments.torso, garments.stations);
     k = {
       garments,
-      torso: geometryOf(garments.torso),
+      torso: geometryOf({ ...garments.torso, round }),
+      round,
       skirt,
       rest: skirt ? Float32Array.from(garments.skirt?.mesh.pos ?? []) : null,
+      cape: capeOf(garments.torso, sk.build.shoulderY),
     };
     if (kept.size >= KEEP) {
       const oldest = kept.keys().next().value;
@@ -284,6 +484,21 @@ const skinned = (mesh: Mesh, skin: (p: V3) => V3): Mesh => {
     pos[v + 2] = q[2];
   }
   return { ...mesh, pos };
+};
+
+/** The torso's round normals (roundOf) carried by the skin: each the way a short step along it at rest is carried. */
+const skinnedRound = (k: Kept, skin: (p: V3) => V3): Float32Array => {
+  const rest = k.garments.torso.pos;
+  const out = new Float32Array(k.round.length);
+  for (let v = 0; v < rest.length; v += 3) {
+    const p: V3 = [rest[v] ?? 0, rest[v + 1] ?? 0, rest[v + 2] ?? 0];
+    const r: V3 = [k.round[v] ?? 0, 0, k.round[v + 2] ?? 0];
+    const d = norm(sub(skin(madd(p, r, 0.08)), skin(p)));
+    out[v] = d[0];
+    out[v + 1] = d[1];
+    out[v + 2] = d[2];
+  }
+  return out;
 };
 
 /** The skirt on a posed body: swung, carried with the pelvis and the thighs, and pushed off the legs. */
@@ -494,7 +709,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   poseSkirt(k, o.swayParts?.skirt ?? o.sway, skinner(body, sk.build, true), pose.legs, body.sat > 0);
   const [left, right] = pose.arms;
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
-  const torso = geometryOf(skinned(g.torso, skin));
+  const torso = geometryOf({ ...skinned(capeSwung(k, o.swayParts?.cape ?? 0), skin), round: skinnedRound(k, skin) });
   const fresh = [torso, geometryOf(legMesh(g, pose.legs)), geometryOf(armMesh(g, left, !holds(-1))), geometryOf(armMesh(g, right, !holds(1)))];
   const [, legs, armL, armR] = fresh as [BufferGeometry, BufferGeometry, BufferGeometry, BufferGeometry];
   const arms = o.armsOnly;
@@ -525,7 +740,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     fresh.push(seat);
     if (seatStone && body.seat.kind === "kerb") {
       seatStone.sink.setTransform(ctx.getTransform());
-      printParts(seatStone.sink, [{ geo: seat, matrix: toLens, late: false }], "body", view.persp);
+      printParts(seatStone.sink, [{ geo: seat, matrix: toLens, late: false }], "body", { persp: view.persp, light: figureLight ? { screenKey: figureLight.screenKey } : null });
     } else {
       parts.push({ geo: seat, matrix: toLens, late: false });
     }
@@ -538,6 +753,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   const persp = view.persp;
   const lensPoint = new Vector3();
   const folds = foldsOf(pose, sk.build, (p) => lensPoint.set(...p).applyMatrix4(toLens).toArray() as V3, k.skirt);
+  const opts = printOpts(persp, folds, headProxy(sk, o.shift, toView(body.neck, [0, 0, 0], view)[2]));
   if (!(view.back || arms)) {
     for (const { card, geo } of labelCards(g, o.turn, (p) => {
       const q = skin(p);
@@ -555,7 +771,19 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     // the drawn hand is painted at the rig's hand point, which the lens has already drawn bigger or smaller
     const kk = perspAt(at[2], view);
     const w = 1 / kk;
-    const card: Card = { paint: hand.paint, x: at[0] * kk, y: -at[1] * kk, z: at[2] + 0.02, reach: HAND_REACH, at: [at[0] * kk * w, at[1] * kk * w], scale: w };
+    const clip = cuffClip(g, arm, (p) => {
+      const q = toView(p, [0, 0, 0], view);
+      return [q[0] * kk, -q[1] * kk, q[2]];
+    });
+    const card: Card = {
+      paint: clipped(hand.paint, clip),
+      x: at[0] * kk,
+      y: -at[1] * kk,
+      z: at[2] + 0.02,
+      reach: HAND_REACH,
+      at: [at[0] * kk * w, at[1] * kk * w],
+      scale: w,
+    };
     const geo = cardGeometry(card);
     fresh.push(geo);
     parts.push({ geo, matrix: new Matrix4(), late: arms || arm.late, card });
@@ -566,17 +794,17 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     }
   };
   if (arms) {
-    printParts(ctx, parts, "late", persp, folds);
+    printParts(ctx, parts, "late", opts);
     done();
     return () => undefined;
   }
-  printParts(ctx, parts, "body", persp, folds);
+  printParts(ctx, parts, "body", opts);
   if (!(left.late || right.late)) {
     done();
     return () => undefined;
   }
   return () => {
-    printParts(ctx, parts, "late", persp, folds);
+    printParts(ctx, parts, "late", opts);
     done();
   };
 };
@@ -600,6 +828,7 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     pose.yaw,
     pose.legs.map((leg) => [leg.hip, leg.knee, 0.56] as [V3, V3, number])
   );
+  swingCape(k, o.swayParts?.cape ?? 0);
   const [left, right] = pose.arms;
   // a sleeve with no drawn hand at its mouth (hands joined, or none) is closed, so it never shows its inside
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
@@ -634,7 +863,9 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   // each drawn hand on a card at its hand point, just in front of the sleeve's mouth
   for (const hand of o.hands) {
     const arm = hand.side < 0 ? left : right;
-    const card = { paint: hand.paint, x: arm.hand[0], y: -arm.hand[1], z: arm.hand[2] + 0.02, reach: HAND_REACH };
+    const flip = o.back ? -1 : 1;
+    const clip = cuffClip(g, arm, (p) => [p[0], -p[1], p[2] * flip]);
+    const card = { paint: clipped(hand.paint, clip), x: arm.hand[0], y: -arm.hand[1], z: arm.hand[2] + 0.02, reach: HAND_REACH };
     const geo = cardGeometry(card);
     fresh.push(geo);
     parts.push({ geo, matrix: root, late: arms || arm.late, card });
@@ -644,18 +875,19 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
       geo.dispose();
     }
   };
+  const opts = printOpts(0, folds, headProxy(sk, o.shift, 0));
   if (arms) {
-    printParts(ctx, parts, "late", 0, folds);
+    printParts(ctx, parts, "late", opts);
     done();
     return () => undefined;
   }
-  printParts(ctx, parts, "body", 0, folds);
+  printParts(ctx, parts, "body", opts);
   if (!(left.late || right.late)) {
     done();
     return () => undefined;
   }
   return () => {
-    printParts(ctx, parts, "late", 0, folds);
+    printParts(ctx, parts, "late", opts);
     done();
   };
 };
