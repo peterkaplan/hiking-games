@@ -4,7 +4,7 @@ import type { Build, Skeleton } from "../../engine/rig";
 import { setScreenKey } from "../cel";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
-import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type HeadProxy, type Part, type PrintOpts, printParts } from "./gl";
+import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type HeadProxy, type Part, type PrintMid, type PrintOpts, printParts } from "./gl";
 import { armMesh, legMesh, type NeckRig, neckMesh } from "./limbs";
 import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, sub, type V3, yawed } from "./math";
 import { garmentsFor } from "./costume";
@@ -172,9 +172,37 @@ const headProxy = (sk: Skeleton, shift: readonly [number, number] | undefined, z
 };
 
 /** What one print needs besides its parts: the lens's depth, the cloth's folds, the head, the shot's light. */
-const printOpts = (persp: number, folds: Folds, head: HeadProxy): PrintOpts => {
+const printOpts = (persp: number, folds: Folds, head: HeadProxy, mid: PrintMid | null = null): PrintOpts => {
   const light = figureLight;
-  return { persp, folds, head, light: light ? { screenKey: light.screenKey, ...(light.rim ? { rim: light.rim } : {}) } : null };
+  return { persp, folds, head, mid, light: light ? { screenKey: light.screenKey, ...(light.rim ? { rim: light.rim } : {}) } : null };
+};
+
+/** Legs whose depths differ by less than this (head radii, averaged down the leg) are side by side: neither is the far one. */
+const FAR_LEG = 0.12;
+
+/**
+ * The body's midline as the printed parts see it (gl.ts PrintMid), from the hips of its two legs carried by `place`
+ * into the parts' space: so a limb's side turned to the body is shaded, and so is most of the leg further from the lens.
+ */
+const midOf = (legs: readonly Leg3[], place: (p: V3) => V3): PrintMid | null => {
+  const a = legs.find((l) => l.side < 0);
+  const b = legs.find((l) => l.side > 0);
+  if (!(a && b)) {
+    return null;
+  }
+  const ha = place(a.hip);
+  const hb = place(b.hip);
+  const dx = hb[0] - ha[0];
+  const dz = hb[2] - ha[2];
+  const l = Math.hypot(dx, dz);
+  if (l < 1e-4) {
+    return null;
+  }
+  // nearer the lens is further along z
+  const depth = (leg: Leg3) => (place(leg.hip)[2] + place(leg.knee)[2] + place(leg.ankle)[2]) / 3;
+  const dd = depth(b) - depth(a);
+  const far = Math.abs(dd) < FAR_LEG ? 0 : dd < 0 ? 1 : -1;
+  return { at: mix(ha, hb, 0.5), side: [dx / l, 0, dz / l], far };
 };
 
 /** A cape's points in the torso mesh, each with how far down the cape it is (0 at the shoulder, 1 at the hem). */
@@ -969,7 +997,12 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   const persp = view.persp;
   const lensPoint = new Vector3();
   const folds = foldsOf(pose, sk.build, (p) => lensPoint.set(...p).applyMatrix4(toLens).toArray() as V3, k.skirt);
-  const opts = printOpts(persp, folds, headProxy(sk, o.shift, toView(body.neck, [0, 0, 0], view)[2]));
+  const opts = printOpts(
+    persp,
+    folds,
+    headProxy(sk, o.shift, toView(body.neck, [0, 0, 0], view)[2]),
+    midOf(pose.legs, (p) => lensPoint.set(...p).applyMatrix4(toLens).toArray() as V3)
+  );
   if (!(view.back || arms)) {
     for (const { card, geo } of labelCards(g, o.turn, (p) => {
       const q = skin(p);
@@ -1091,7 +1124,12 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
       geo.dispose();
     }
   };
-  const opts = printOpts(0, folds, headProxy(sk, o.shift, 0));
+  const opts = printOpts(
+    0,
+    folds,
+    headProxy(sk, o.shift, 0),
+    midOf(pose.legs, (p) => (o.back ? [p[0], p[1], -p[2]] : p))
+  );
   if (arms) {
     printParts(ctx, parts, "late", opts);
     done();

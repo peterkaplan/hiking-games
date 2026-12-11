@@ -214,6 +214,15 @@ int materialOf(int id) {
 const DARK_BIT = 128;
 const GLOSS_BIT = 64;
 
+/**
+ * A limb on video: its side turned to the body's midline is pushed into shadow, by `depth` of N.L as the normal
+ * turns `from`..`to` of the way toward it; the leg in shadow (away from the key, see uFarSide) moves its shadow line
+ * up by `far` and keeps no lit side of its own, so only what turns well to the key stays lit on it.
+ */
+const LIMB_INNER = { from: 0.1, to: 0.6, depth: 0.4, far: 0.35 } as const;
+/** A key turned to one side of the body by more than this (its sideways component along the hips) puts the leg on the other side in shadow. */
+const KEY_SIDE = 0.15;
+
 /** A plate's streak on video: its half width (as a share of the plate's width) and where down the plate it starts and ends. */
 const STREAK = { half: 0.03, top: 0.1, bottom: 0.7 } as const;
 
@@ -266,6 +275,9 @@ uniform sampler2D tMat;
 uniform vec2 uDrape;
 uniform float uFoldHalf;
 uniform float uVideo;
+uniform vec3 uMidAt;
+uniform vec3 uMidSide;
+uniform float uFarSide;
 in vec3 vP;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
@@ -342,8 +354,17 @@ void main() {
     pid == ${ID.bootL} || pid == ${ID.bootR} || pid == ${ID.bracerL} || pid == ${ID.bracerR});
   bool limbVideo = limb && uVideo > 0.5;
   bool inset = uVideo > 0.5 && pid == ${ID.shirt};
-  bool dark = inside || d < (limbVideo ? ${TERMINATOR.toFixed(2)} : inset ? uTerminator - ${INSET.slack.toFixed(2)} : uTerminator);
-  if (limbVideo && !inside && length(n.xy) > 0.2 && dot(normalize(n.xy), uLight.xy) > 0.0) {
+  // a limb's side turned to the body's midline (an arm's toward the torso, a leg's toward the other leg) is in
+  // shadow, and so is most of the leg further from the lens: one shadow between the legs, not a stripe down each
+  bool leg = (pid >= ${ID.legL} && pid <= ${ID.shoeR}) || pid == ${ID.trousers} || pid == ${ID.trouserL} || pid == ${ID.trouserR} ||
+    (pid >= ${ID.greaveL} && pid <= ${ID.kneeR}) || pid == ${ID.bootL} || pid == ${ID.bootR};
+  float side = dot(vW - uMidAt, uMidSide);
+  vec3 nw = normalize(vN);
+  float inner = limbVideo ? smoothstep(${LIMB_INNER.from.toFixed(2)}, ${LIMB_INNER.to.toFixed(2)}, -sign(side) * dot(nw.xz, uMidSide.xz)) : 0.0;
+  bool farLeg = limbVideo && leg && uFarSide != 0.0 && side * uFarSide > 0.0;
+  float limbLine = ${TERMINATOR.toFixed(2)} + (farLeg ? ${LIMB_INNER.far.toFixed(2)} : 0.0);
+  bool dark = inside || (limbVideo ? d - ${LIMB_INNER.depth.toFixed(2)} * inner < limbLine : d < (inset ? uTerminator - ${INSET.slack.toFixed(2)} : uTerminator));
+  if (limbVideo && !farLeg && !inside && inner < 0.25 && length(n.xy) > 0.2 && dot(normalize(n.xy), uLight.xy) > 0.0) {
     dark = false;
   }
   vec3 lit = vFill;
@@ -1104,6 +1125,9 @@ const setup = (): Gl => {
       uDrape: { value: new Vector2() },
       uFoldHalf: { value: (HOUSE_LINE * WEIGHT.fold) / 2 },
       uVideo: { value: 1 },
+      uMidAt: { value: new Vector3() },
+      uMidSide: { value: new Vector3() },
+      uFarSide: { value: 0 },
     },
     side: DoubleSide,
   });
@@ -1461,8 +1485,16 @@ export type HeadProxy = { at: P3; r: number; roll: number };
 /** The light a print stands in, in screen space (x right, y up, z toward the lens), and a backlit set's rim. */
 export type PrintLight = { screenKey: P3; rim?: { color: string; width: number } };
 
+/**
+ * The body's midline, in the printed parts' space: a point on it, the body's own sideways axis (unit, toward its
+ * +1 side), and which side's leg is further from the lens (+1, -1, or 0 for neither).
+ */
+export type PrintMid = { at: P3; side: P3; far: number };
+
 export type PrintOpts = {
   persp?: number;
+  /** where the body's midline is, so a limb's inner side and the far leg are shaded on video */
+  mid?: PrintMid | null;
   folds?: Folds | undefined;
   /** the drawn head, so it shadows the collar and the shoulders */
   head?: HeadProxy | null;
@@ -1877,6 +1909,15 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     keyNow.copy(LIGHT);
   }
   (g.cel.uniforms.uLight?.value as Vector3).copy(keyNow);
+  const mid = o.mid;
+  (g.cel.uniforms.uMidAt?.value as Vector3).set(...(mid?.at ?? ([0, 0, 0] as const)));
+  (g.cel.uniforms.uMidSide?.value as Vector3).set(...(mid?.side ?? ([0, 0, 0] as const)));
+  if (g.cel.uniforms.uFarSide) {
+    // the leg in shadow is the one on the side away from the key, as a drawing lights a pair of legs: one lit, the
+    // other and the gap between them in shadow; with the key nearly in the figure's face, the one deeper from the lens
+    const toward = mid ? mid.side[0] * keyNow.x + mid.side[2] * keyNow.z : 0;
+    g.cel.uniforms.uFarSide.value = Math.abs(toward) > KEY_SIDE ? -Math.sign(toward) : (mid?.far ?? 0);
+  }
   if (g.cel.uniforms.uTerminator) {
     // on the screen the shadow line is placed to shape the figure; the page keeps the house line
     lastTerminator = video ? designedTerminator(parts, keyNow) : TERMINATOR;
