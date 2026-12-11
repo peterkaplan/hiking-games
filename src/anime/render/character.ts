@@ -10,7 +10,7 @@ import { modelled } from "./body3d/index";
 import { drawBody, furLine } from "./figure";
 import { drawTurnBack, drawTurnFront, type HeadView, headViewFor, turningHeads, turnNeckOf } from "./turnhead";
 import { ink, vGrad } from "./pen";
-import { mixColor } from "./cel";
+import { mixColor, toRgb } from "./cel";
 
 type Ctx2D = CanvasRenderingContext2D;
 
@@ -290,22 +290,33 @@ const drawGlow = (ctx: Ctx2D, sk: Skeleton, time: number, seed: string) => {
  * Headwear on the drawn head (the round head has its own, turnhead.ts HATS): `helmet`, a guard's iron kettle
  * helmet down to the brow with a stiff brim and a ridge; `servcap`, a servant's soft cap pulled flat over the hair.
  */
+/** The colour that, multiplied over `base`, gives `shade`: channel by channel their ratio, never over 1. */
+const shareOf = (shade: string, base: string) => {
+  const s = toRgb(shade);
+  const b = toRgb(base);
+  const ch = (k: number) => Math.round(255 * Math.min(1, (s[k] ?? 0) / Math.max(1, b[k] ?? 1)));
+  return `rgb(${ch(0)},${ch(1)},${ch(2)})`;
+};
+
 const drawHeadwear = (ctx: Ctx2D, look: Look) => {
   if (look.extras.includes("helmet")) {
     ctx.save();
     ctx.beginPath();
-    // the brim's shadow over the brow and the eyes: a hard band of shade across the face, kept to the face
+    // the brim's shadow over the brow and the eyes: one hard shape of shade, its lower edge following the brim's
+    // curve (lowest under the middle, where the brim stands furthest out), laid over the face and the hair alike as
+    // a multiply that takes the skin exactly to its shade, so the hair under it darkens by the same share
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(0.02, 0.3, 1.04, 1.25, 0, 0, TAU);
+    ctx.ellipse(0.02, 0.2, 1.12, 1.3, 0, 0, TAU);
     ctx.clip();
-    ctx.globalAlpha *= 0.7;
-    ctx.fillStyle = mixColor(look.skinShade, look.hairLine, 0.35);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = shareOf(mixColor(look.skinShade, look.hairLine, 0.2), look.skin);
     ctx.beginPath();
-    ctx.moveTo(-1.3, -0.3);
-    ctx.lineTo(1.3, -0.3);
-    ctx.lineTo(1.3, 0.1);
-    ctx.quadraticCurveTo(0.04, 0.16, -1.3, 0.1);
+    ctx.moveTo(-1.4, -0.3);
+    ctx.lineTo(1.4, -0.3);
+    ctx.lineTo(1.4, 0.02);
+    ctx.bezierCurveTo(0.8, 0.2, 0.4, 0.27, 0.04, 0.27);
+    ctx.bezierCurveTo(-0.4, 0.27, -0.8, 0.2, -1.4, 0.02);
     ctx.closePath();
     ctx.fill();
     ctx.restore();

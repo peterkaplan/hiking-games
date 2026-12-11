@@ -265,6 +265,8 @@ export type SkirtCut = {
   soft: boolean;
   /** how much further out than a skirt it stands round the hips: a coat's skirt clears the jacket under it */
   ease?: number;
+  /** a train: how far the back of the skirt runs on along the floor behind (rig units) */
+  train?: number;
 };
 
 /** The skirt's section at a height: round the hips from the waist, then flaring straight to the hem. */
@@ -298,6 +300,16 @@ export const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint,
   const sec = skirtSection(st, b, cut);
   const ys = heights(cut.top, cut.hem, 0.16);
   const amp = (y: number) => cut.depth * smoothstep(b.hipY - 0.2, cut.hem, y) ** 0.7;
+  // a train: the back of the skirt comes down to the floor over its last few units and runs on back along it
+  const trained = (q: V3, y: number, phi: number): V3 => {
+    const train = cut.train ?? 0;
+    if (train <= 0) {
+      return q;
+    }
+    const t = smoothstep(cut.hem - 3.2, cut.hem, y);
+    const back = Math.max(0, -Math.cos(phi)) ** 1.5;
+    return [q[0], q[1] - (b.floorY - 0.04 - cut.hem) * back * t, q[2] - train * back * t * t];
+  };
   if (cut.soft) {
     // soft folds: the cloth swells and falls back round the hem, no creases
     const n = 72;
@@ -305,7 +317,7 @@ export const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint,
       const s = sec(y);
       return spread(-Math.PI, Math.PI, n)
         .slice(0, n)
-        .map((phi) => outward(onSection(s, phi), s.cz, amp(y) * (0.5 + 0.5 * Math.cos(phi * cut.pleats + 0.6))));
+        .map((phi) => trained(outward(onSection(s, phi), s.cz, amp(y) * (0.5 + 0.5 * Math.cos(phi * cut.pleats + 0.6))), y, phi));
     });
     sheet(m, rows, paint, true);
     for (const band of bands) {
@@ -313,7 +325,7 @@ export const buildSkirt = (st: Section[], b: Build, cut: SkirtCut, paint: Paint,
         const s = sec(y);
         return spread(-Math.PI, Math.PI, n)
           .slice(0, n)
-          .map((phi) => outward(onSection(s, phi), s.cz, amp(y) * (0.5 + 0.5 * Math.cos(phi * cut.pleats + 0.6)) + 0.014));
+          .map((phi) => trained(outward(onSection(s, phi), s.cz, amp(y) * (0.5 + 0.5 * Math.cos(phi * cut.pleats + 0.6)) + 0.014), y, phi));
       });
       sheet(m, bandRows, band.paint, true);
     }
@@ -1198,7 +1210,7 @@ const cardigan = (look: Look, b: Build, st: Section[]): Garments => {
 export const robeCut = (look: Look, b: Build): SkirtCut => {
   const base: SkirtCut = { top: b.waistY - 0.1, hem: b.floorY - 0.25, hemRx: b.hipW * 1.65, hemZf: 1.8, hemZb: 2.0, pleats: 9, depth: 0.2, soft: true };
   if (look.extras.includes("glow")) {
-    return { ...base, hemRx: 3.1, hemZf: 2.2, hemZb: 3.0, pleats: 12, depth: 0.3 };
+    return { ...base, hemRx: 3.1, hemZf: 2.2, hemZb: 3.0, pleats: 12, depth: 0.3, train: 2.6 };
   }
   // the King's robe falls nearly straight from his girth: the trapezoid is his shoulders and belly, not a flared hem
   return look.extras.includes("kit:king") ? { ...base, hemRx: b.hipW * 1.45 } : base;
@@ -1357,7 +1369,8 @@ export const gown = (look: Look, b: Build, st: Section[]): Garments => {
   const m = newMesh();
   const sy = b.shoulderY;
   const wy = b.waistY;
-  const cut: SkirtCut = { top: wy - 0.05, hem: b.floorY - 0.05, hemRx: b.hipW * 2.0, hemZf: 1.9, hemZb: 2.4, pleats: 10, depth: 0.24, soft: true };
+  // a ball gown: the skirt stands out from the hips over its petticoats and falls wide to the floor in soft rolls
+  const cut: SkirtCut = { top: wy - 0.05, hem: b.floorY - 0.05, hemRx: b.hipW * 2.7, hemZf: 2.6, hemZb: 3.1, pleats: 12, depth: 0.32, soft: true, ease: 0.22 };
   const trim = clothPaint(look.trim, ID.trim);
   const skirt = buildSkirt(st, b, cut, clothPaint(look.cloth, ID.skirt), [{ y0: cut.hem - 0.5, y1: cut.hem - 0.35, paint: trim }]);
   const below = skirtSection(st, b, cut);

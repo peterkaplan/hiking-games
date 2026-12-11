@@ -172,7 +172,7 @@ const pauldronOn = (m: Mesh, p: Pauldron, a: Arm3, i: number, r: number) => {
   const R = r * p.size;
   // the cap sits on the point of the shoulder and out past it, so its top is at the shoulder's line and its edge
   // stands clear of the arm, not over the chest
-  const c = madd(madd(a.shoulder, top, R * 0.05), [side, 0, 0], R * 0.2);
+  const c = madd(madd(a.shoulder, top, R * 0.05), [side, 0, 0], R * 0.3);
   const at = (rad: number, th: number, psi: number): V3 =>
     add(add(madd(c, e1, rad * Math.sin(th) * Math.cos(psi)), mul(e2, rad * Math.sin(th) * Math.sin(psi) * side)), mul(top, rad * Math.cos(th)));
   // round the outside of the shoulder, front and back, not over to the neck
@@ -199,9 +199,9 @@ const pauldronOn = (m: Mesh, p: Pauldron, a: Arm3, i: number, r: number) => {
   if (p.fin) {
     // the haute-piece: a flange of the plate standing up on the neck side of the cap, to turn a blade from the neck;
     // its top edge arched, highest over the shoulder, and rolled in the trim
-    const rise = (psi: number) => R * 0.5 * (1 - 0.65 * (psi / 1.1) ** 2);
+    const rise = (psi: number) => R * 0.3 * (1 - 0.65 * (psi / 1.1) ** 2);
     const point = (h: number, psi: number) => {
-      const base = at(R * 1.02, 0.55, Math.PI - psi * 0.6);
+      const base = at(R * 1.02, 0.5, Math.PI - psi * 0.6);
       return madd(madd(base, top, h * rise(psi)), e1, -h * R * 0.14);
     };
     const psis2 = spread(-1.1, 1.1, 14);

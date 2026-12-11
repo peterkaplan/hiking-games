@@ -359,7 +359,23 @@ const CAST: Record<string, Look> = {
   ...BASE,
   // the lady: narrow shoulders, a small waist
   // (colour key) a violet gown trimmed in gold: no red, which is the King's
-  villainess: { ...(BASE.villainess as Look), cloth: "#5a2a7a", clothShade: "#361650", trim: "#d9bd7a", build: { shoulderW: 1.22, waistW: 0.74 } },
+  // the violet gown, and amethyst for her eyes and jewels: saturated red is kept for the King and Kaito's tie; her silver
+  // hair cooler and a step darker than the Goddess's pearl, so the two white-haired women are told apart by hue
+  villainess: {
+    ...(BASE.villainess as Look),
+    hair: "#c9c6e2",
+    hairShade: "#9893c0",
+    hairLight: "#f4f2ff",
+    hairLine: "#4a4470",
+    eye: "#8a4ab8",
+    eyeDark: "#3a1a5a",
+    eyeLight: "#d0a8f0",
+    accent: "#b070e0",
+    cloth: "#5a2a7a",
+    clothShade: "#361650",
+    trim: "#d9bd7a",
+    build: { shoulderW: 1.22, waistW: 0.74 },
+  },
   // the noble: the tallest in the room, and thin; ash hair and a bottle-green frock coat, so he never reads as Kaito,
   // with a cape and a fox-fur collar modelled (costume.ts kit:noble)
   duke: {
@@ -398,7 +414,7 @@ const CAST: Record<string, Look> = {
   schoolgirl: derive("heroine", { ...hair(CHESTNUT), ...eyes(BROWN_EYES), outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#ff8fa8", extras: [] }),
   schoolboy: derive("prince", { ...hair(BLACK), ...eyes(GREY_EYES), age: 0.05, back: "short", outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#8fb8ff", extras: [] }),
   // the boy the whole year looks at: another face (the duke's sheet), messy fair hair at the nape, so at phone size he is not Jasper bleached
-  heartthrob: derive("duke", { ...hair(BLONDE), ...eyes(GOLD_EYES), age: 0.05, back: "nape", bangs: "messy", outfit: "school", cloth: "#2c3558", clothShade: "#1b2140", trim: "#b8324a", accent: "#ffd27a", extras: [], build: HERO_BUILD }),
+  heartthrob: derive("duke", { ...hair(BLONDE), ...eyes(GOLD_EYES), age: 0.05, back: "nape", bangs: "messy", outfit: "school", cloth: "#2d4a8c", clothShade: "#1c2f5e", trim: "#c9a040", accent: "#ffd27a", extras: [], build: HERO_BUILD }),
   // Look Both Ways. Apart in black and white by hair and outline: Hamada's cap and dark jacket, Kyoko's tied-back
   // black hair and mid-tone vest, One Beer's flat cap and pale cardigan, the salaryman's grey parted hair and suit,
   // the goddess's pale hair to her waist and white robe.
@@ -509,7 +525,7 @@ const CAST: Record<string, Look> = {
   // tunic, the brim's shadow over the eyes; three of them are three guards, not three Kaitos, and none a lead
   guard: derive("knight", { ...hair(CHESTNUT), ...eyes(GREY_EYES), age: 0.5, back: "short", bangs: "parted", sides: "none", outfit: "plain", extra: true, cloth: "#4a5260", clothShade: "#2e3440", trim: "#9aa2b4", accent: "#c4d0e4", extras: ["helmet"], build: { shoulderW: 2.2, waistW: 1.6, hipW: 1.55, floorY: 15.7, armW: 0.78 } }),
   // King Albrecht III: crown, grey beard, red robe under an ermine mantle
-  king: derive("priest", { ...hair(["#a8a4a0", "#7a7670", "#dcd8d2", "#3a3630"]), ...eyes(GREY_EYES), age: 1, back: "short", bangs: "parted", outfit: "robe", cloth: "#9a2030", clothShade: "#661420", trim: "#e0b850", accent: "#ffd24d", extras: ["crown", "beard", "fur", "aged", "kit:king"], build: { shoulderW: 1.95, waistY: 5.4, waistW: 1.9, hipY: 6.5, hipW: 1.8, floorY: 14.2, armW: 0.76, belly: 0.5 } }),
+  king: derive("priest", { ...hair(["#a8a4a0", "#7a7670", "#dcd8d2", "#3a3630"]), ...eyes(GREY_EYES), age: 1, back: "short", bangs: "parted", outfit: "robe", cloth: "#9a2030", clothShade: "#661420", trim: "#e0b850", accent: "#ffd24d", extras: ["crown", "beard", "fur", "aged", "kit:king"], build: { shoulderW: 1.95, waistY: 5.4, waistW: 2.2, hipY: 6.5, hipW: 2.05, floorY: 14.2, armW: 0.76, belly: 0.7 } }),
   // Elowen, the elf archer: long straight pale hair, pointed ears, a short green cape, a quiver
   elowen: derive("saintess", { ...hair(["#eef0e0", "#c4caa8", "#ffffff", "#5a6440"]), ...eyes(["#3f9c5a", "#134a24", "#a8e6b8"]), cut: "flowing", outfit: "plain", cloth: "#4a7a44", clothShade: "#2e5a2c", trim: "#2e5a3a", accent: "#9be0a0", extras: ["elf-ears", "capelet", "quiver", "boots", "kit:ranger"] }),
   // Mimi, the beastkin: short dark hair, cat ears, a tail
