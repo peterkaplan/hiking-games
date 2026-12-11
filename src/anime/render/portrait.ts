@@ -1,10 +1,11 @@
-import { printing } from "./style";
+import { printing, styleNow } from "./style";
 import type { ExprSpec } from "../engine/vocab";
-import { clamp, hash, TAU } from "../engine/util";
-import { mixColor } from "./cel";
-import { drawMouth, EYE_LINE, FACE_SCALE } from "./head";
+import { clamp, TAU } from "../engine/util";
+import { KEY, mixColor } from "./cel";
+import { drawBehind, drawMouth, EYE_LINE, type Fall, FACE_SCALE, type FaceState, lidOf } from "./head";
 import type { CharState, Look } from "./looks";
 import { brush, flat, type P, pen, smooth, spline, trace } from "./pen";
+import { type Behind, LONG_BEHIND, SHORT_BEHIND } from "./sheets";
 
 /**
  * Designed heads. Each head here is one character design drawn on its own:
@@ -81,9 +82,49 @@ type Design = {
   creases?: P[][];
   earring?: P;
   lip?: string;
+  /** the same hair seen from behind */
+  behind: Behind;
+  /** long hair down the back, as seen from behind */
+  fall?: Fall;
 };
 
 // ------------------------------------------------------------------ designs
+
+/** Rin's hair from behind: the long cut over a fall that reaches the shoulder blades, as her back hair does from the front. */
+const LADY_FALL: Fall = { profile: [[0.3, 1.18], [1.0, 1.24], [1.8, 1.3], [2.5, 1.32], [3.05, 1.24]] };
+
+/**
+ * Madam Vale's from behind: drawn up off the nape into the knot, so her locks
+ * gather under it instead of parting at the crown; close to the skull, the ears
+ * and the nape bare, the hairline at the nape in short wisps.
+ */
+const DOWAGER_BEHIND: Behind = {
+  skull: [[-0.9, 0.7], [-0.98, 0.4], [-1.0, -0.1], [-1.08, -0.62], [-1.1, -1.1], [-0.7, -1.56], [0.04, -1.7], [0.74, -1.52], [1.08, -1.08], [1.08, -0.6], [1.0, -0.1], [0.98, 0.4], [0.9, 0.7]],
+  nape: [[0.9, 0.7], [0.72, 0.84], [0.54, 0.76], [0.34, 0.9], [0.14, 0.78], [-0.06, 0.92], [-0.26, 0.78], [-0.46, 0.88], [-0.66, 0.76], [-0.9, 0.7]],
+  sides: [
+    { tip: [-1.12, -0.36], wide: 0.42, bow: 0.16 },
+    { tip: [-1.02, 0.34], wide: 0.4, bow: 0.12 },
+    { tip: [1.02, 0.34], wide: 0.4, bow: 0.12 },
+    { tip: [1.12, -0.34], wide: 0.42, bow: 0.16 },
+  ],
+  edge: [[-1.6, 0.1], [-1.02, 0.34], [-0.62, -0.12], [-0.42, 0.62], [-0.14, 0.0], [0.08, 0.74], [0.3, -0.02], [0.52, 0.64], [0.76, -0.1], [1.02, 0.34], [1.6, 0.1]],
+  ears: true,
+  whorl: [0.04, -1.06],
+};
+
+/** Mr Crane's from behind: the short cut, combed, so its tips lie close to the skull and its points at the nape are short. */
+const COUNSEL_BEHIND: Behind = {
+  ...SHORT_BEHIND,
+  nape: [[0.9, 0.86], [0.72, 1.04], [0.52, 1.18], [0.36, 1.06], [0.14, 1.24], [-0.06, 1.08], [-0.28, 1.22], [-0.46, 1.06], [-0.68, 1.14], [-0.9, 0.86]],
+  sides: [
+    { tip: [-1.14, -0.5], wide: 0.5, bow: 0.24 },
+    { tip: [-1.06, 0.12], wide: 0.46, bow: 0.18 },
+    { tip: [-1.0, 0.62], wide: 0.44, bow: 0.13 },
+    { tip: [1.01, 0.62], wide: 0.44, bow: 0.13 },
+    { tip: [1.08, 0.14], wide: 0.46, bow: 0.18 },
+    { tip: [1.13, -0.46], wide: 0.5, bow: 0.24 },
+  ],
+};
 
 /** Rin: early twenties. A soft oval, large gentle eyes whose outer corners fall, long dark hair parted off-centre. */
 const LADY: Design = {
@@ -190,6 +231,8 @@ const LADY: Design = {
     [[0.44, -1.1], [0.7, -1.3], [0.86, -0.96]],
     [[-1.1, 0.2], [-1.2, 0.9], [-1.14, 1.5]],
   ],
+  behind: LONG_BEHIND,
+  fall: LADY_FALL,
 };
 
 /** Madam Vale: sixties. A long face with high cheekbones and a firm chin, narrow lidded eyes that slant up, silver hair drawn back off the brow. */
@@ -293,6 +336,7 @@ const DOWAGER: Design = {
   ],
   earring: [-0.85, 0.57],
   lip: "#8e3a4e",
+  behind: DOWAGER_BEHIND,
 };
 
 /** Mr Crane: fifties. A long face with a square jaw, small level eyes behind glasses, short hair parted at the side and grey at the temple. */
@@ -396,6 +440,7 @@ const COUNSEL: Design = {
   ],
   // no lines down the cheeks: at this size they read as scratches, not age
   creases: [],
+  behind: COUNSEL_BEHIND,
 };
 
 const DESIGNS: Record<string, Design> = { lady: LADY, dowager: DOWAGER, counsel: COUNSEL };
@@ -445,10 +490,34 @@ const clipTo = (ctx: Ctx2D, shapes: P[][]) => {
   ctx.clip();
 };
 
-/** Hair and neck: what sits behind the shoulders. */
-export const drawPortraitBack = (ctx: Ctx2D, look: Look, d: Design, sway: number) => {
+/**
+ * The neck seen from behind, under a head seen from behind: straight down the
+ * middle, the hair throwing its shadow on the nape in the shape of its points.
+ */
+const drawNapeNeck = (ctx: Ctx2D, look: Look, d: Design) => {
+  const side: P[] = [[0.42, 0.4], [0.4, 1.1], [0.42, 1.6], [0.54, 1.98], [0.88, 2.3], [1.36, 2.5]];
+  const left = spline(side.map(([x, y]): P => [-x, y]), false, 8);
+  const right = spline(side, false, 8);
+  const neck: P[] = [...left, ...right.slice().reverse()];
+  flat(ctx, neck, look.skin);
+  ctx.save();
+  clipTo(ctx, [neck]);
+  // the hair's shadow, cut to its points and dropped a little below them
+  flat(ctx, [[-1.4, -1], [1.4, -1], ...d.behind.nape.map(([x, y]): P => [x, y + 0.16])], look.skinShade);
+  ctx.restore();
+  brush(ctx, left.slice(0, Math.round(left.length * 0.8)), { w: [0, 0.015, 0.013, 0], color: look.skinLine });
+  brush(ctx, right.slice(0, Math.round(right.length * 0.8)), { w: [0, 0.015, 0.013, 0], color: look.skinLine });
+};
+
+/** Hair and neck: what sits behind the shoulders. `behind`: the head is seen from behind, and only its neck is drawn here. */
+export const drawPortraitBack = (ctx: Ctx2D, look: Look, d: Design, sway: number, behind = false) => {
   ctx.save();
   toFace(ctx);
+  if (behind && styleNow() !== "manga") {
+    drawNapeNeck(ctx, look, d);
+    ctx.restore();
+    return;
+  }
   const line = hairInk(look);
   const shapes = [...d.hairBack.map((s) => spline(s, true, 8)), ...d.backLocks.map((l) => lockPoly(l, sway))];
   if (d.bun) {
@@ -532,8 +601,9 @@ const moodOf = (spec: ExprSpec): Mood => {
   };
 };
 
-const lidsFor = (eye: EyeDesign, spec: ExprSpec, blink: boolean): Lids => {
-  if (blink) {
+/** The lids for an expression, with the upper lid `lid` of the way down (0 open, 1 shut). */
+const lidsFor = (eye: EyeDesign, spec: ExprSpec, lid: number): Lids => {
+  if (lid > 0.95) {
     return SHUT;
   }
   if (spec.happyEyes) {
@@ -551,21 +621,23 @@ const lidsFor = (eye: EyeDesign, spec: ExprSpec, blink: boolean): Lids => {
       }
       return [x + dx, y + dy];
     });
-  return { upper: move(eye.upper, "upper"), lower: move(eye.lower, "lower") };
+  const upper = move(eye.upper, "upper");
+  const down = lid > 0 ? upper.map(([x, y], i): P => [x, y + lid * ((SHUT.upper[i] ?? [x, y])[1] - y)]) : upper;
+  return { upper: down, lower: move(eye.lower, "lower") };
 };
 
-const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, blink: boolean, side: -1 | 1) => {
+const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, lid: number, side: -1 | 1) => {
   const eye = d.eye;
   const [cx, cy] = side < 0 ? d.near : d.far;
   const a = eye.a * (side < 0 ? 1 : d.farScale);
   const b = eye.b;
   // eye units to face units: u runs toward the outer corner, whichever side that is
   const at = ([u, v]: P): P => [cx + side * u * a, cy + (v + eye.tilt * u) * b];
-  const lids = lidsFor(eye, spec, blink);
+  const lids = lidsFor(eye, spec, lid);
   const upper = smooth(lids.upper.map(at), 10);
   const lower = smooth(lids.lower.map(at), 10);
   const lashColor = printing() ? "#000000" : mixColor(look.hairShade, "#2a1622", look.male ? 0.75 : 0.62);
-  const closed = blink || Boolean(spec.happyEyes);
+  const closed = lid > 0.95 || Boolean(spec.happyEyes);
   if (!closed) {
     const opening = [...upper, ...lower];
     // the white is never pure: a warm paper white, with the lid's shadow cut hard across the top
@@ -811,11 +883,35 @@ const drawFrontHair = (ctx: Ctx2D, look: Look, d: Design, sway: number) => {
   }
 };
 
+/**
+ * A designed head seen from behind: the same hair turned round, painted as
+ * its front is (flat colour, one shade tone, the shine broken where the locks
+ * part, its own ink), with its fall, its knot, its earrings and its grey.
+ */
+const drawPortraitBehind = (ctx: Ctx2D, look: Look, d: Design, state: FaceState, sway: number) => {
+  ctx.save();
+  toFace(ctx);
+  const paint = { lit: look.hair, shade: look.hairShade, ring: mixColor(look.hair, look.hairLight, 0.72), ringAlpha: 1, dark: true, line: hairInk(look) };
+  drawBehind(ctx, look, d.behind, sway, state.key ?? KEY, {
+    paint,
+    ...(d.fall ? { fall: d.fall } : {}),
+    // seen from behind the knot sits on the middle of the crown, where from the front it sat at the back of the head
+    ...(d.bun ? { bun: { x: 0.04, y: d.bun.y, r: d.bun.r } } : {}),
+    earring: Boolean(d.earring),
+    ...(d.streak ? { streak: mixColor(look.hair, "#d4d6e2", 0.55) } : {}),
+  });
+  ctx.restore();
+};
+
 /** Face, features, and the hair in front of them. */
-export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: CharState, sway: number) => {
+export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: FaceState, sway: number) => {
   const { spec } = state;
-  // nobody blinks through a scream or a fright
-  const blink = (state.time + hash(state.seed) * 3) % 3.4 > 3.26 && !(spec.brow > 0.6 || spec.open > 1.1);
+  if (state.back && styleNow() !== "manga") {
+    drawPortraitBehind(ctx, look, d, state, sway);
+    return;
+  }
+  // the lid, on the cast's blink (none through a scream or a fright)
+  const lid = lidOf(state);
   ctx.save();
   toFace(ctx);
   if (d.ear) {
@@ -903,8 +999,8 @@ export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: Char
   for (const crease of d.creases ?? []) {
     pen(ctx, smooth(crease, 8), { w: 0.013, color: look.skinLine, in: 0.3, out: 0.35, alpha: 0.6 });
   }
-  drawEye(ctx, look, d, spec, blink, 1);
-  drawEye(ctx, look, d, spec, blink, -1);
+  drawEye(ctx, look, d, spec, lid, 1);
+  drawEye(ctx, look, d, spec, lid, -1);
   drawBrow(ctx, look, d, spec, 1, 1);
   drawBrow(ctx, look, d, spec, -1, 1);
   drawNose(ctx, look, d);
