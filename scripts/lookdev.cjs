@@ -7,6 +7,7 @@
  *   npm run lookdev -- --bare       the pictures alone, no captions (to measure the picture), into lookdev-bare/
  *   npm run lookdev -- --time=12    time the drawing of 12 frames a shot instead
  *   npm run lookdev -- --look='{"bloomTight":0}'  one photography setting changed (a PhotoLook), into lookdev-look/
+ *   npm run lookdev -- --at=0.3     the frame that far through each shot (default 0.7), into lookdev-at/
  *
  * Writes out/lookdev.png (our frames in the top row, every image found in
  * out/refs/ in the bottom row) and out/lookdev/shot-N.png at 1080x1920 for
@@ -28,7 +29,9 @@ const REFS = path.join(root, "out", "refs");
 const BARE = process.argv.includes("--bare");
 // --look=<json>: some of the photography's settings changed, to test one setting against the house look
 const LOOK = process.argv.find((a) => a.startsWith("--look="))?.slice(7) ?? "";
-const KIND = (LOOK && "lookdev-look") || (BARE && "lookdev-bare") || "lookdev";
+// --at=<0..1>: how far through each shot its frame is taken (default 0.7)
+const AT = process.argv.find((a) => a.startsWith("--at="))?.slice(5) ?? "";
+const KIND = (LOOK && "lookdev-look") || (BARE && "lookdev-bare") || (AT && "lookdev-at") || "lookdev";
 const OUT = path.join(DIR, KIND);
 const MAX = 6;
 const ROW = 960;
@@ -65,7 +68,7 @@ window.frame = async (n, bare) => {
   const c = document.createElement("canvas");
   c.width = 1080;
   c.height = 1920;
-  drawFrame(c.getContext("2d"), ep, s.start + Math.min(s.duration * 0.7, s.duration - 0.05), { mode: "final" });
+  drawFrame(c.getContext("2d"), ep, s.start + Math.min(s.duration * __AT__, s.duration - 0.05), { mode: "final" });
   const m = photoLast;
   window.metered = m ? ["median", m.median.toFixed(3), "gamma", m.gamma.toFixed(3), "fig", m.figGamma.toFixed(3), "glow x" + m.glowGain.toFixed(2), m.highKeyed ? "high-key" : "", lampMeter() ? "lamp " + lampMeter().x.toFixed(0) + "," + lampMeter().y.toFixed(0) + " size " + lampMeter().size.toFixed(2) : ""].join(" ").trim() : "";
   return c.toDataURL("image/png");
@@ -134,7 +137,7 @@ const dataUrl = (file) => {
 
 const main = async () => {
   const built = await esbuild.build({
-    stdin: { contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)).replace("__BODY__", JSON.stringify(BODY)), resolveDir: root, loader: "ts" },
+    stdin: { contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)).replace("__BODY__", JSON.stringify(BODY)).replace("__AT__", String(Number(AT) || 0.7)), resolveDir: root, loader: "ts" },
     bundle: true,
     define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || ""), __SETS_ENV__: JSON.stringify(process.env.SETS || "") },
     write: false,

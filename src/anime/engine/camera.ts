@@ -1,7 +1,7 @@
-import { floorAt, type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
+import { type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
 import { LOOK_TABLE } from "../render/looks";
 import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
-import { episodeKeyOf, type Stage, setIdOf, stageIdOf, stageOf } from "./marks";
+import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE } from "./rig";
 import { type Staged, stageAt } from "./stage";
 import type { Episode, Shot } from "./types";
@@ -56,8 +56,6 @@ const WIDE_HEIGHT = 1.3;
 const UNDER_HEAD: Record<string, number> = { MS: 0.2, CU: 0.12, ECU: 0.06 };
 const LOW = 0.55;
 const HIGH = 2.7;
-/** An over-the-shoulder lens stands at most this far over the head it looks past (m). */
-const OTS_ABOVE = 0.3;
 /** A lens looking past a lone figure in the foreground stands this far over its head (m). */
 const PAST_ABOVE = 0.1;
 /** How much of the frame's height a doorway someone is seen through fills. */
@@ -158,15 +156,22 @@ type Setup = {
   /** the figure the lens is on (index into the placements), and where its head is */
   focus: number;
   focusHead: V3;
+  /** where the figure in focus stands (its feet): the next shot of it in the scene stands it there again */
+  anchor: V3;
   /** the lens's horizontal axes at rest: what a placement's x and size are read through */
   fwd: V3;
   right: V3;
   /** the placements the lens was set up for (placeSubjects) */
   base: Placement[];
-  /** the figure seen past in the foreground (index), and how far from the lens it stands at its size in the layout */
-  past: { index: number; depth: number } | null;
-  /** a walk or a run on the spot: that figure (index) goes forward over the floor at this velocity (m/s), the lens with it */
-  carry: { index: number; v: V3 } | null;
+  /** the figure seen past in the foreground (index), and where its head stands in the world at rest */
+  past: { index: number; head: V3 } | null;
+  /**
+   * a walk or a run on the spot: that figure (index) goes forward over the floor at `v` (m/s), the lens at `lens`
+   * (with it, for a walk across the frame; a little after it, for one walking away)
+   */
+  carry: { index: number; v: V3; lens: V3 } | null;
+  /** a figure alone in the foreground: the shot is what it looks at, and a push is the lens's, not a dolly into its head */
+  alonePast: boolean;
 };
 
 const setups = new WeakMap<Shot, Setup>();
@@ -176,7 +181,7 @@ const standOf = (s: Pick<Setup, "rest" | "focal" | "fwd" | "right" | "stage">, x
   const depth = far ?? (HEAD_R * s.focal) / Math.max(1, u);
   const across = ((x - W / 2) / s.focal) * depth;
   const at = add(add(s.rest.pos, mul(s.fwd, depth)), mul(s.right, across));
-  const y = floorAt(s.stage.handle, at[0], at[2]);
+  const y = s.stage.floor(at[0], at[2]);
   return { feet: [at[0], y, at[2]], tall };
 };
 
@@ -187,7 +192,20 @@ const emptySetup = (stage: Stage, shot: Shot): Setup => {
   const focal = focalOf(view) * k;
   const rest: WorldCam = { pos: view.pos, target: view.target, fovY: fovOf(focal) };
   const { right, back } = axesOf(rest);
-  return { stage, rest, focal, focus: -1, focusHead: rest.target, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base: [], past: null, carry: null };
+  return {
+    stage,
+    rest,
+    focal,
+    focus: -1,
+    focusHead: rest.target,
+    anchor: rest.target,
+    fwd: unit([-back[0], 0, -back[2]]),
+    right: unit([right[0], 0, right[2]]),
+    base: [],
+    past: null,
+    carry: null,
+    alonePast: false,
+  };
 };
 
 /** Seen from behind: it stands with its back to the lens, or runs away from it. */
@@ -196,12 +214,16 @@ const fromBehind = (p: Placement) => (p.subject.moves ?? []).some((m) => m.verb 
 /** Moves that take a figure across the frame or into it: with one of these a walk is not on the spot. */
 const TRAVELS = new Set(["enter-l", "enter-r", "exit-l", "exit-r", "advance", "back", "flee", "approach"]);
 
+/** How much of a walk away the lens follows: it lets the figure go, so it recedes down the set. */
+const AWAY_FOLLOW = 0.25;
+
 /**
  * A walk or a run on the spot (stage.ts: the figure stays on its mark, the camera moving with it): in a world that
- * is the figure going forward over the floor, its back to the lens, toward it or across it as it faces, and the lens
- * keeping pace, so its feet stay where they fall and the set goes by.
+ * is the figure going forward over the floor, toward the lens or across it as it faces, and the lens keeping pace, so
+ * its feet stay where they fall and the set goes by; walking away, its back to the lens, the lens lets it go and it
+ * gets smaller toward the end of the set, the floor barely moving under it.
  */
-const carryOf = (lead: Placement, s: Setup): V3 | null => {
+const carryOf = (lead: Placement, s: Pick<Setup, "fwd" | "right">): { v: V3; lens: V3 } | null => {
   const verbs = (lead.subject.moves ?? []).map((m) => m.verb);
   const kind = verbs.includes("run") ? "run" : verbs.includes("walk") ? "walk" : null;
   if (!kind || verbs.some((v) => TRAVELS.has(v))) {
@@ -209,13 +231,110 @@ const carryOf = (lead: Placement, s: Setup): V3 | null => {
   }
   const speed = kind === "run" ? RUN_SPEED : WALK_SPEED;
   if (fromBehind(lead)) {
-    return mul(s.fwd, speed);
+    const v = mul(s.fwd, speed);
+    return { v, lens: mul(v, AWAY_FOLLOW) };
   }
-  if (lead.turn === 0 || lead.subject.flags.includes("front")) {
-    return mul(s.fwd, -speed);
-  }
-  return mul(s.right, Math.sign(lead.turn) * speed);
+  const v = lead.turn === 0 || lead.subject.flags.includes("front") ? mul(s.fwd, -speed) : mul(s.right, Math.sign(lead.turn) * speed);
+  return { v, lens: v };
 };
+
+/** How far round a single in a dialogue exchange is seen: from beside the one it speaks to, looking along the line. */
+const EXCHANGE_SWING = 1.05;
+/** A set-up repeated on a cut is stepped round this far (radians, on the same side of the line) and stands this much lower (m). */
+const STEP_SWING = 0.5;
+const STEP_DROP = 0.22;
+/** An over-the-shoulder lens stands at most this far over the head it looks past (m). */
+const OTS_CAP = 0.75;
+/** How clear of the shoulder in front a face is kept: the gap, in the face's head radii. */
+const OTS_CLEAR = 0.25;
+/** How far round its place a shoulder's head seen from above and near is drawn, hair and all, in its head radii. */
+const OTS_HEAD = 1.8;
+
+const placed = new WeakMap<Shot, Placement[]>();
+const placesOf = (shot: Shot) => {
+  const done = placed.get(shot);
+  if (done) {
+    return done;
+  }
+  const p = placeSubjects(shot);
+  placed.set(shot, p);
+  return p;
+};
+
+/** The one figure of a single (one figure, nobody seen past), else null. */
+const singleOf = (shot: Shot): Placement | null => {
+  const base = placesOf(shot);
+  return base.length === 1 && base[0] && !isFg(base[0]) ? base[0] : null;
+};
+
+/** The run of shots in one place that `shot` is in: its scene. */
+const sceneOf = (episode: Episode, shot: Shot): Shot[] => {
+  const all = episode.shots;
+  let a = shot.index;
+  let b = shot.index;
+  while (a > 0 && all[a - 1]?.location === shot.location) {
+    a -= 1;
+  }
+  while (b < all.length - 1 && all[b + 1]?.location === shot.location) {
+    b += 1;
+  }
+  return all.slice(a, b + 1);
+};
+
+/**
+ * A single in a dialogue exchange: someone else in the scene has a closer single of their own facing back the other
+ * way. Each side of it is seen from beside the other, so each has its own piece of the place behind it (the king the
+ * dais and his throne, the one before him the hall and its doors).
+ */
+const inExchange = (episode: Episode, shot: Shot, lead: Placement) =>
+  shot.framing !== "WS" &&
+  lead.turn !== 0 &&
+  sceneOf(episode, shot).some((other) => {
+    if (other === shot || other.framing === "WS" || other.object) {
+      return false;
+    }
+    const o = singleOf(other);
+    return Boolean(o && o.subject.id !== lead.subject.id && o.turn !== 0 && !o.subject.flags.includes("front") && Math.sign(o.turn) === -Math.sign(lead.turn));
+  });
+
+const hasWindow = (shot: Shot) => shot.lines.some((l) => l.kind === "system");
+
+/**
+ * Which set-up of a repeated single this is: a cut from a single to the same single (same place, same framing, same
+ * figure) is a real change of angle, alternating between two, unless all the cut brings is a window popping up over
+ * the held picture, which keeps the lens. 0 for the first set-up, 1 for the other.
+ */
+const stepOf = (episode: Episode, shot: Shot): number => {
+  const prev = episode.shots[shot.index - 1];
+  const lead = singleOf(shot);
+  const was = prev ? singleOf(prev) : null;
+  if (!(prev && lead && was) || prev.location !== shot.location || prev.framing !== shot.framing || was.subject.id !== lead.subject.id || prev.object) {
+    return 0;
+  }
+  const before = stepOf(episode, prev);
+  return hasWindow(shot) && !hasWindow(prev) ? before : 1 - before;
+};
+
+/** The nearest earlier shot of the scene that is on the same figure: it stands there again. */
+const sameLeadBefore = (episode: Episode, shot: Shot, id: string): Shot | null => {
+  for (let i = shot.index - 1; i >= 0; i -= 1) {
+    const other = episode.shots[i];
+    if (!other || other.location !== shot.location) {
+      return null;
+    }
+    if (other.object || !shotIn3d(other)) {
+      continue;
+    }
+    const lead = focusOf(placesOf(other));
+    if (!lead) {
+      continue;
+    }
+    return lead.subject.id === id && !isFg(lead) ? other : null;
+  }
+  return null;
+};
+
+const lookOf = (episode: Episode, p: Placement) => episode.cast[p.subject.id]?.look ?? "";
 
 const setupOf = (episode: Episode, shot: Shot): Setup => {
   const done = setups.get(shot);
@@ -223,7 +342,7 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     return done;
   }
   const stage = stageOf(stageIdOf(episode, shot));
-  const base = placeSubjects(shot);
+  const base = placesOf(shot);
   const lead = focusOf(base);
   if (!lead) {
     const s = emptySetup(stage, shot);
@@ -235,44 +354,66 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   const alonePast = isFg(lead);
   const focal = FOCAL[shot.framing] ?? 3000;
   const fovY = fovOf(focal);
-  const build = buildOf(episode, lead.subject.id);
-  const tall = build.floorY * HEAD_R;
-  const flags = lead.subject.flags;
   const cast = base.filter((p) => !isFg(p));
   const past = base.find(isFg);
-  // where the figure in focus stands: before the throne if it wears the crown, in the doorway if it is a shape
-  // seen through the doors, else on the line of action: a lone figure on the side it faces from, a group about
-  // the middle as the layout spreads it
-  const look = episode.cast[lead.subject.id]?.look ?? "";
-  let anchor: V3;
+  // the figure the lens is stood by: whoever wears the crown, where the set has a throne for them (the rest of the
+  // shot stands round them as the layout spreads them), else the figure in focus
+  const crowned = stage.spots.throne ? cast.find((p) => lookOf(episode, p) === "king") : undefined;
+  const pivot = crowned ?? lead;
+  const flags = pivot.subject.flags;
+  const tall = buildOf(episode, pivot.subject.id).floorY * HEAD_R;
   const inDoorway = flags.includes("silhouette") && Boolean(stage.spots.doorway);
-  if (look === "king" && stage.spots.throne) {
+  const exchange = !past && cast.length === 1 && inExchange(episode, shot, lead);
+  const step = cast.length === 1 && !past ? stepOf(episode, shot) : 0;
+  // the side the lens looks from: square to the line, swung toward the way a lone figure faces (round to beside the
+  // one it speaks to in an exchange; behind the shoulder of one in the foreground); a shape in a doorway is seen
+  // square on, the lit doorway framing it; a wide shot is the scene's master, square to the line whoever is in it,
+  // unless the set sees its line-ups along itself
+  const facing = pivot.turn === 0 || flags.includes("front") || alonePast || inDoorway || fromBehind(pivot) ? 0 : Math.sign(pivot.turn);
+  let a: number;
+  if (past && !alonePast) {
+    a = OTS_SWING * facing;
+  } else if (shot.framing === "WS") {
+    const who = { crowned: Boolean(crowned), count: cast.length, summoning: shot.fx.includes("magic-circle") || shot.subjects.some((x) => x.id === "crowd") };
+    a = (stage.wide?.(who) ?? 0) + 0;
+  } else if (cast.length === 1) {
+    const swing = exchange ? EXCHANGE_SWING : (SWING[shot.framing] ?? 0.4);
+    // (a repeat steps round: toward square in an exchange, further round otherwise)
+    a = (swing + (step ? (exchange ? -STEP_SWING : STEP_SWING) : 0)) * facing;
+  } else {
+    a = 0;
+  }
+  const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
+  // the lens's horizontal right, looking back along toCam
+  const lensRight: V3 = [toCam[2], 0, -toCam[0]];
+  // where the pivot stands: before the throne if it wears the crown, in the doorway if it is a shape seen through the
+  // doors, where it stood in the scene's last shot of it, else on the line of action, a lone figure on the side it
+  // faces from, a group about the middle as the layout spreads it
+  let anchor: V3;
+  const again = pivot === lead && !alonePast ? sameLeadBefore(episode, shot, lead.subject.id) : null;
+  if (crowned && stage.spots.throne) {
     anchor = stage.spots.throne;
   } else if (inDoorway && stage.spots.doorway) {
     anchor = stage.spots.doorway;
+  } else if (again) {
+    anchor = setupOf(episode, again).anchor;
   } else {
-    const across = ((lead.x - W / 2) / lead.u) * HEAD_R;
-    const alone = cast.length === 1 && lead.turn !== 0 ? -Math.sign(lead.turn) * 0.45 : 0;
+    const across = ((pivot.x - W / 2) / pivot.u) * HEAD_R;
+    const alone = cast.length === 1 && pivot.turn !== 0 ? -Math.sign(pivot.turn) * 0.45 : 0;
     anchor = add(stage.centre, mul(stage.right, across + alone));
   }
-  // the side the lens looks from: square to the line, swung toward the way a lone figure faces (behind the
-  // shoulder of one in the foreground); a shape in a doorway is seen square on, the lit doorway framing it
-  const facing = lead.turn === 0 || flags.includes("front") || alonePast || inDoorway || fromBehind(lead) ? 0 : Math.sign(lead.turn);
-  const swing = past ? OTS_SWING : cast.length === 1 ? (SWING[shot.framing] ?? 0.4) : 0;
-  const a = swing * facing;
-  const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
   // a figure alone in the foreground of a set with a doorway looks at the doors: it stands back far enough for the
   // doorway to stand whole in the frame past its head
   if (alonePast && stage.arch && cast.length === 0) {
-    const stand = (focal * stage.arch.height) / (DOORWAY_FILL * H) - (HEAD_R * focal) / lead.u;
+    const stand = (focal * stage.arch.height) / (DOORWAY_FILL * H) - (HEAD_R * focal) / pivot.u;
     anchor = add(sub(anchor, mul(toCam, dot(sub(anchor, stage.arch.face), toCam))), mul(toCam, stand));
   }
-  anchor = [anchor[0], floorAt(stage.handle, anchor[0], anchor[2]), anchor[2]];
+  anchor = [anchor[0], stage.floor(anchor[0], anchor[2]), anchor[2]];
   const head = add(anchor, [0, tall, 0]);
   // (a shape seen through a doorway in a wide shot, or past someone, is as far off as the doorway needs to stand whole
   // in the frame, not as big as the layout drew it; a closer framing is of the shape itself, the doorway behind it)
   const arch = inDoorway && (shot.framing === "WS" || past) ? stage.arch : null;
-  const depth = arch ? Math.abs(dot(sub(head, arch.face), toCam)) + (focal * arch.height) / (DOORWAY_FILL * H) : (HEAD_R * focal) / lead.u;
+  const depth = arch ? Math.abs(dot(sub(head, arch.face), toCam)) + (focal * arch.height) / (DOORWAY_FILL * H) : (HEAD_R * focal) / pivot.u;
   const ground = anchor[1];
   const heightFor = (): number => {
     if (flags.includes("low")) {
@@ -287,20 +428,30 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     if (shot.framing === "WS") {
       return ground + WIDE_HEIGHT;
     }
-    return head[1] - (UNDER_HEAD[shot.framing] ?? 0.15);
+    return head[1] - (UNDER_HEAD[shot.framing] ?? 0.15) - (step ? STEP_DROP : 0);
   };
   const at = (h: number, aside = 0): Setup => {
-    const pos: V3 = [head[0] + toCam[0] * depth + stage.right[0] * aside, h, head[2] + toCam[2] * depth + stage.right[2] * aside];
-    const rest = aimAt(pos, head, lead.x, lead.y, fovY);
+    const pos: V3 = [head[0] + toCam[0] * depth + lensRight[0] * aside, h, head[2] + toCam[2] * depth + lensRight[2] * aside];
+    const rest = aimAt(pos, head, pivot.x, pivot.y, fovY);
     const { right, back } = axesOf(rest);
-    return { stage, rest, focal, focus, focusHead: head, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base, past: null, carry: null };
+    return {
+      stage,
+      rest,
+      focal,
+      focus,
+      focusHead: head,
+      anchor,
+      fwd: unit([-back[0], 0, -back[2]]),
+      right: unit([right[0], 0, right[2]]),
+      base,
+      past: null,
+      carry: null,
+      alonePast,
+    };
   };
-  let s = at(heightFor());
-  if (alonePast && cast.length === 0) {
-    // ...and the lens stands off to the side of the head, so that past it what it looks at stands in the middle of
-    // the frame: the doorway, or the set as its own view runs away from the lens
-    const looked = stage.arch ? add(stage.arch.face, [0, stage.arch.height / 2, 0]) : add(head, mul(toCam, -LOOK_AWAY));
-    const xOf = (aside: number) => project(at(heightFor(), aside).rest, looked)?.x ?? W / 2;
+  /** The lens stood off to the side so that the world point `p` lands mid-frame across, the pivot kept on its mark. */
+  const centring = (p: V3): Setup => {
+    const xOf = (aside: number) => project(at(heightFor(), aside).rest, p)?.x ?? W / 2;
     let lo = -3;
     let hi = 3;
     const rising = xOf(hi) > xOf(lo);
@@ -312,53 +463,129 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
         hi = mid;
       }
     }
-    s = at(heightFor(), (lo + hi) / 2);
+    return at(heightFor(), (lo + hi) / 2);
+  };
+  let s = at(heightFor());
+  if (alonePast && cast.length === 0) {
+    // ...and the lens stands off to the side of the head, so that past it what it looks at stands in the middle of
+    // the frame: the doorway, or the set as its own view runs away from the lens
+    s = centring(stage.arch ? add(stage.arch.face, [0, stage.arch.height / 2, 0]) : add(head, mul(toCam, -LOOK_AWAY)));
+  } else if (shot.framing === "WS" && stage.arch && cast.length === 1 && !past && !inDoorway) {
+    // a figure alone before the doors in a wide shot: the doorway whole and in the middle, the figure at its foot
+    s = centring(add(stage.arch.face, [0, stage.arch.height / 2, 0]));
   }
   if (past && !alonePast && !flags.includes("low") && !flags.includes("high")) {
-    // over the shoulder: the lens rises until the shoulder in front sits where the layout puts it, low in a corner,
-    // but no more than a little over that head; the rest of the way the shoulder comes nearer the lens
-    const pastTall = buildOf(episode, past.subject.id).floorY * HEAD_R;
-    const headY = (t: Setup, far: number | null) => {
-      const stood = standOf(t, past.x, past.u, pastTall, far);
-      const q = project(t.rest, add(stood.feet, [0, pastTall, 0]));
-      return q ? q.y : -1e3;
-    };
-    let lo = head[1] - 0.3;
-    let hi = head[1] + 1.2;
-    for (let i = 0; i < 18; i += 1) {
-      const mid = (lo + hi) / 2;
-      // the higher the lens, the lower in the frame the shoulder in front of it
-      if (headY(at(mid), null) < past.y) {
-        lo = mid;
-      } else {
-        hi = mid;
-      }
-    }
-    const pastHead = standOf(at(lo), past.x, past.u, pastTall).feet[1] + pastTall;
-    s = at(Math.min((lo + hi) / 2, pastHead + OTS_ABOVE));
-    // how near the shoulder stands so that it sits where the layout has it, from 0.4 m to where the layout's size puts it
-    const sized = (HEAD_R * s.focal) / Math.max(1, past.u);
-    let best = sized;
-    let miss = Math.abs(headY(s, sized) - past.y);
-    for (let i = 0; i <= 48; i += 1) {
-      const far = 0.4 * (sized / 0.4) ** (i / 48);
-      const m = Math.abs(headY(s, far) - past.y);
-      if (m < miss - 0.5) {
-        miss = m;
-        best = far;
-      }
-    }
-    s = { ...s, past: { index: base.indexOf(past), depth: best } };
+    s = overShoulder(episode, s, at, head, past, cast, base);
   }
   const v = carryOf(lead, s);
   if (v) {
-    s = { ...s, carry: { index: focus, v } };
+    s = { ...s, carry: { index: focus, ...v } };
   }
   setups.set(shot, s);
   return s;
 };
 
+/**
+ * Over the shoulder: the shoulder in front stands where the layout puts it, at the layout's size, low in its corner,
+ * its feet on the floor: the lens rises until they are (no more than OTS_CAP over that head; past that, the shoulder
+ * stands up the frame instead). Then no face behind may be under it: while one is, the lens trucks away from the
+ * shoulder's side, still aimed at the figure in focus, so the shoulder (near) slides further into its corner than the
+ * faces (far) move.
+ */
+const overShoulder = (
+  episode: Episode,
+  s0: Setup,
+  at: (h: number, aside?: number) => Setup,
+  head: V3,
+  past: Placement,
+  cast: Placement[],
+  base: Placement[]
+): Setup => {
+  const stage = s0.stage;
+  const pastTall = buildOf(episode, past.subject.id).floorY * HEAD_R;
+  const zFg = (HEAD_R * s0.focal) / Math.max(1, past.u);
+  /** the shoulder's head on the ray through its layout place, at its layout size */
+  const fgHead = (t: Setup, py: number): V3 => {
+    const { right, up, back } = axesOf(t.rest);
+    return add(t.rest.pos, add(mul(back, -zFg), add(mul(right, ((past.x - W / 2) / t.focal) * zFg), mul(up, (-(py - H / 2) / t.focal) * zFg))));
+  };
+  /** how far above the floor that head's feet would be */
+  const lift = (t: Setup, py: number) => {
+    const h = fgHead(t, py);
+    return h[1] - pastTall - stage.floor(h[0], h[2]);
+  };
+  let lo = head[1] - 0.3;
+  let hi = head[1] + 1.6;
+  for (let i = 0; i < 26; i += 1) {
+    const mid = (lo + hi) / 2;
+    // the higher the lens, the higher the ray through the corner meets the shoulder's head
+    if (lift(at(mid), past.y) < 0) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  // (a lens over the head it looks past by no more than OTS_CAP: the shoulder's head where it stands then)
+  const floorUnder = stage.floor(fgHead(at(lo), past.y)[0], fgHead(at(lo), past.y)[2]);
+  const h = Math.min((lo + hi) / 2, floorUnder + pastTall + OTS_CAP);
+  let s = at(h);
+  let py = past.y;
+  if (lift(s, py) < -0.005) {
+    // capped: the shoulder stands up the frame until its feet reach the floor
+    let a = past.y - 900;
+    let b = past.y;
+    for (let i = 0; i < 24; i += 1) {
+      const mid = (a + b) / 2;
+      if (lift(s, mid) < 0) {
+        b = mid;
+      } else {
+        a = mid;
+      }
+    }
+    py = (a + b) / 2;
+  }
+  const pastHead = fgHead(s, py);
+  // the faces it must keep clear of stand where the layout has them whatever the lens (each is stood through it), and
+  // the shoulder's head, which stands in the world, lands where the lens sees it
+  const clearOf = (t: Setup) => {
+    // (placed as seen() places a figure: by its hips, the head 6 radii over them; seen from above and near, the drawn
+    // head with its hair spreads about 1.8 of those radii round that place: measured on shots 6 and 33)
+    const q = project(t.rest, add(pastHead, [0, -6 * HEAD_R, 0]));
+    if (!q) {
+      return 1e9;
+    }
+    const uq = (HEAD_R * t.focal) / q.depth;
+    const y = q.y - 6 * uq;
+    let worst = 1e9;
+    for (const p of cast) {
+      // (each face stood on the floor through this lens, as seen() will stand it: where the layout puts it across,
+      // the floor saying how high)
+      const tall = buildOf(episode, p.subject.id).floorY * HEAD_R;
+      const f = project(t.rest, add(standOf(t, p.x, p.u, tall).feet, [0, tall, 0]));
+      if (!f) {
+        continue;
+      }
+      const fu = (HEAD_R * t.focal) / f.depth;
+      const gap = Math.hypot(q.x - f.x, y - f.y) - (OTS_HEAD * uq + 1.1 * fu + OTS_CLEAR * fu);
+      worst = Math.min(worst, gap);
+    }
+    return worst;
+  };
+  const away = past.x < W / 2 ? 1 : -1;
+  let aside = 0;
+  let t = s;
+  while (clearOf(t) < 0 && Math.abs(aside) < 2.5) {
+    aside += 0.05 * away;
+    t = at(h, aside);
+  }
+  return { ...t, past: { index: base.indexOf(past), head: pastHead } };
+};
+
 // ---------------------------------------------------------------- moves
+
+/** Moves a close-up's lens pans after, and how much of the way. */
+const FOLLOWED = new Set(["recoil", "back", "lunge", "stagger", "advance", "loom", "cower"]);
+const PAN_AFTER = 0.7;
 
 /** The lens's resting focal length and position moved by the shot's camera moves at `localT`. */
 const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null): WorldCam => {
@@ -369,7 +596,8 @@ const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null)
   let focal = s.focal;
   const toFocus = sub(s.focusHead, rest.pos);
   const dist = len(toFocus);
-  // a push or a pull: along the line to the head in focus, so it keeps its place in the frame
+  // a push or a pull: along the line to the head in focus, so it keeps its place in the frame; past a figure alone in
+  // the foreground it is the lens's (a dolly would go into the back of its head): what it looks at comes nearer
   let push = 1;
   if (has("zoom-in")) {
     push = lerp(1, 1.16, smooth(p));
@@ -380,7 +608,9 @@ const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null)
   if (has("punch-in")) {
     push *= 1 + 0.16 * easeOutExpo((localT - fxTime(shot, "punch-in", turnTime(shot))) / 0.14);
   }
-  if (push !== 1) {
+  if (push !== 1 && s.alonePast) {
+    focal *= push;
+  } else if (push !== 1) {
     pos = add(pos, mul(toFocus, 1 - 1 / push));
   }
   // a snap-zoom is the lens: from the cut it starts wide and crashes in
@@ -403,7 +633,7 @@ const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null)
       truck = clamp(((now.x - was.x) / was.u) * HEAD_R * 0.75, -2.2, 2.2);
     }
   }
-  const carried = s.carry ? mul(s.carry.v, localT) : ([0, 0, 0] as V3);
+  const carried = s.carry ? mul(s.carry.lens, localT) : ([0, 0, 0] as V3);
   const hold = add(add(add(pos, [0, lift, 0]), mul(s.right, truck)), carried);
   // handheld: a small slow wander of where it stands
   let wander: V3 = [0, 0, 0];
@@ -434,6 +664,17 @@ const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null)
   }
   if (has("whip")) {
     yaw += px((1 - easeOutExpo(localT / 0.24)) * 260);
+  }
+  // a close-up of someone recoiling, backing off or lunging: the lens pans after the head (most of the way, as the
+  // move goes), so the face never goes into the side crops
+  if ((shot.framing === "CU" || shot.framing === "ECU") && s.focus >= 0) {
+    const lead = s.base[s.focus];
+    if (lead && (lead.subject.moves ?? []).some((m) => FOLLOWED.has(m.verb))) {
+      const now = (staged ?? stageAt(shot, localT))[s.focus];
+      if (now && !now.hidden) {
+        yaw += px(-PAN_AFTER * (now.x - lead.x) * (focal / s.focal));
+      }
+    }
   }
   if (has("handheld")) {
     yaw += px(noise(localT * 1.3, shot.index + 21) * 12 + noise(localT * 3.1, shot.index + 22) * 4);
@@ -518,17 +759,24 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
   // where it stands: read through the lens at rest from where the 2D staging has it now (its moves included),
   // without the hop or the settle, which go on after; a shoulder seen past stands where the setup put it
   const was = s.base[index];
-  let far = s.past?.index === index && was ? s.past.depth * (was.u / Math.max(1, st.u)) : null;
+  let far: number | null = null;
   // a shape seen through the doors stands in the doorway, behind the leaves, whatever size the layout drew it
   const doorway = s.stage.spots.doorway;
   if (doorway && st.subject.flags.includes("silhouette")) {
     far = Math.max(0.5, dot(sub(doorway, s.rest.pos), s.fwd));
   }
-  const spot = standOf(s, st.x, st.u, tall, far);
+  let spot = standOf(s, st.x, st.u, tall, far);
+  if (s.past?.index === index && was) {
+    // a shoulder seen past stands where the setup stood it, moved as far as the staging moves it
+    const d = (HEAD_R * s.focal) / Math.max(1, was.u);
+    const moved = sub(standOf(s, st.x, st.u, tall, d * (was.u / Math.max(1, st.u))).feet, standOf(s, was.x, was.u, tall, d).feet);
+    const feet = add(sub(s.past.head, [0, tall, 0]), [moved[0], 0, moved[2]]);
+    spot = { feet: [feet[0], s.stage.floor(feet[0], feet[2]), feet[2]], tall };
+  }
   let stood = spot;
   if (s.carry?.index === index) {
     const went = add(spot.feet, mul(s.carry.v, localT));
-    stood = { ...spot, feet: [went[0], floorAt(s.stage.handle, went[0], went[2]), went[2]] };
+    stood = { ...spot, feet: [went[0], s.stage.floor(went[0], went[2]), went[2]] };
   }
   const hips = add(stood.feet, [0, tall - 6 * HEAD_R, 0]);
   const q = project(cam, hips);

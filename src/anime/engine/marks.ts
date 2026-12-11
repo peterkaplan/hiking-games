@@ -34,7 +34,17 @@ export type Stage = {
   room: { min: [number, number]; max: [number, number] } | null;
   /** a doorway someone is seen through: the middle of its face on the floor, and how tall its opening is (m) */
   arch: { face: Vec3; height: number } | null;
+  /** what a foot meets at (x, z): the set's floorAt, and what it misses (the throne room's upper treads) */
+  floor: (x: number, z: number) => number;
+  /**
+   * how a wide shot of the scene is turned from square to the line (radians toward `right`), by who is in it: the
+   * throne room's line-up is seen along the hall (null: square on)
+   */
+  wide: ((who: WideCast) => number | null) | null;
 };
+
+/** Who a wide shot holds: whether the crowned figure is in it, how many stand in a row, and whether it is the summoning. */
+export type WideCast = { crowned: boolean; count: number; summoning: boolean };
 
 const norm = (v: Vec3): Vec3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
@@ -109,13 +119,47 @@ export const setIdOf = (episode: Episode, shot: Shot, localT: number): string =>
  * The doors' action is on the flags before the doorway (its face at z 11); a figure seen through the gap stands
  * just inside, behind the leaves.
  */
+/**
+ * The throne room's dais (set3d/throne.ts: three treads of 0.28 m, 7.2, 5.6 and 4 m wide, from z 20, 20.7 and 21.4,
+ * the carpet 0.02 m over the middle 2.3 m). floorAt feels down from half a metre over the hall's floor, so it misses
+ * the upper two: their tops are given here.
+ */
+const DAIS: [number, number, number][] = [
+  [7.2, 0, 20],
+  [5.6, 0.28, 20.7],
+  [4.0, 0.56, 21.4],
+];
+const daisAt = (x: number, z: number) => {
+  let top = Number.NEGATIVE_INFINITY;
+  for (const [w, y, z0] of DAIS) {
+    if (Math.abs(x) <= w / 2 && z >= z0 && z <= 24) {
+      top = Math.max(top, y + 0.28 + (Math.abs(x) <= 1.15 ? 0.02 : 0));
+    }
+  }
+  return top;
+};
+
+/** How far round a wide shot of the throne room's line-up looks along the hall (radians from square). */
+const ALONG_HALL = 1.15;
+
 const OWN: Record<string, (handle: SetHandle) => Partial<Stage>> = {
   "throne-room": (h) => ({
     centre: [0.4, floorAt(h, 0.4, 15), 15],
     right: [0, 0, 1],
     side: [-1, 0, 0],
-    spots: { throne: [0, floorAt(h, 0, 21.2), 21.2] },
+    // (whoever wears the crown stands on the top tread, before the throne's seat)
+    spots: { throne: [0, daisAt(0, 22.2), 22.2] },
     room: { min: [-5.6, 1.5], max: [5.6, 23] },
+    floor: (x, z) => Math.max(floorAt(h, x, z), daisAt(x, z)),
+    // the court in a row is seen along the hall: up it to the dais and the throne when the king stands among them,
+    // else down it from the dais, the long carpet and the columns running away to the doors behind them; the
+    // summoning, its circle on the floor, square on
+    wide: (who) => {
+      if (who.crowned) {
+        return -ALONG_HALL;
+      }
+      return who.count >= 3 && !who.summoning ? ALONG_HALL : null;
+    },
   }),
   doors: () => ({
     centre: [0, 0, 7.6],
@@ -149,6 +193,8 @@ export const stageOf = (id: string): Stage => {
     spots: {},
     room: null,
     arch: null,
+    floor: (x, z) => floorAt(handle, x, z),
+    wide: null,
     ...own,
   };
   stages.set(id, stage);
