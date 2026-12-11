@@ -1698,7 +1698,11 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     if (kind.male) {
       brush(ctx, crease.slice(Math.floor(crease.length * 0.4)), { w: [0, 0.008, 0.008, 0], color: look.skinLine, alpha: 0.35 });
     } else {
-      brush(ctx, crease, { w: [0, 0.012, 0.01, 0], color: lash, alpha: 0.5 });
+      // a woman's crease rides just above her lash, over its outer part short of the wing:
+      // traced higher it floated under the brow and read as a second brow
+      const lift = 0.028 / sy;
+      const fold = U0.slice(Math.floor(U0.length * 0.3), Math.ceil(U0.length * 0.9)).map(([x, y]): P => [x, y - thick(tAt(x)) - lift]);
+      brush(ctx, fold, { w: [0, 0.011, 0.01, 0.004], color: lash, alpha: 0.5 });
     }
   }
   if (kind.male) {
