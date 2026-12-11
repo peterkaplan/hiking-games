@@ -32,23 +32,28 @@ const KEYS = ["rx", "zf", "zb", "p", "cz", "bust"] as const;
 
 const station = (y: number, rx: number, zf: number, zb: number, p: number, cz = 0, bust = 0): Section => ({ y, rx, zf, zb, p, cz, bust });
 
-/** The bare torso, neck to crotch. */
-export const bodySections = (b: Build, male: boolean): Section[] => {
+/**
+ * The bare torso, neck to crotch. A man's shoulders carry the deltoid's mass out past the chest, and his chest
+ * tapers to the waist, so a jacket over it is a V and not a tube; a belly (looks.ts CastBuild) stands the front out
+ * from below the chest to below the waist.
+ */
+export const bodySections = (b: Build & { belly?: number }, male: boolean): Section[] => {
   const sy = b.shoulderY;
   const sw = b.shoulderW;
   const d = male ? 1.18 : 1;
   const chestY = sy + 1.3;
-  const chest = sw * (male ? 0.8 : 0.84);
+  const chest = sw * (male ? 0.82 : 0.84);
+  const belly = (b.belly ?? 0) / 0.5;
   return [
     station(sy - 0.95, 0.3, 0.28, 0.3, 2, -0.04),
     station(sy - 0.3, male ? 0.42 : 0.36, 0.33, 0.35, 2, -0.05),
     station(sy - 0.06, sw * 0.6, 0.42 * d, 0.42 * d, 2.4, -0.08),
-    station(sy + 0.22, sw * 0.86, 0.52 * d, 0.5 * d, 3.2, -0.06),
-    station(sy + 0.7, sw * (male ? 0.84 : 0.88), 0.6 * d, 0.54 * d, 3, -0.03),
+    station(sy + 0.22, sw * (male ? 0.93 : 0.86), 0.52 * d, 0.5 * d, 3.2, -0.06),
+    station(sy + 0.7, sw * 0.88, 0.6 * d, 0.54 * d, 3, -0.03),
     station(chestY, chest, 0.66 * d, 0.55 * d, 2.6, 0, male ? 0 : 0.2),
-    station((chestY + b.waistY) / 2, (chest + b.waistW) / 2, 0.6 * d, 0.52 * d, 2.4),
-    station(b.waistY, b.waistW, 0.52 * d, 0.5 * d, 2.3),
-    station((b.waistY + b.hipY) / 2, ((b.waistW + b.hipW) / 2) * 1.03, 0.6 * d, 0.62 * d, 2.3),
+    station((chestY + b.waistY) / 2, (chest + b.waistW) / 2, 0.6 * d + 0.5 * belly, 0.52 * d, 2.4),
+    station(b.waistY, b.waistW, 0.52 * d + 0.55 * belly, 0.5 * d, 2.3),
+    station((b.waistY + b.hipY) / 2, ((b.waistW + b.hipW) / 2) * 1.03, 0.6 * d + 0.3 * belly, 0.62 * d, 2.3),
     station(b.hipY, b.hipW, 0.68 * d, 0.74 * d, 2.4),
     station(b.hipY + 0.7, b.hipW * 0.94, 0.6 * d, 0.68 * d, 2.4),
   ];

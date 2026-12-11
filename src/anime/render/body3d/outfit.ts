@@ -351,22 +351,28 @@ export const school = (look: Look, b: Build, st: Section[], suit = false): Garme
   const yTop = sy - 0.44;
   const yButton = wy - 0.7;
   const yNotch = sy + 0.6;
-  const yHem = hy + (male ? 0.55 : 0.5);
+  // the hem at a share of the leg, so a short man's jacket is not a long man's
+  const yHem = hy + (b.floorY - hy) * (male ? 0.064 : 0.06);
   // the skirt first: the blazer's hem has to hang clear of it
   const cut: SkirtCut = suit
     ? { top: wy - 0.05, hem: hy + 3.3, hemRx: 1.28, hemZf: 0.98, hemZb: 1.1, pleats: 5, depth: 0.05, soft: true }
     : { top: wy - 0.1, hem: hy + 3.1, hemRx: 1.66, hemZf: 1.2, hemZb: 1.3, pleats: 16, depth: 0.12, soft: false };
   const skirt = male ? null : buildSkirt(st, b, cut, clothPaint(grey, ID.skirt));
   const below = male ? (y: number) => eased(body(y), 0.12) : skirtSection(st, b, cut);
+  // a man's suit is tailored: the shoulder padded square past the deltoid, the waist taken in under the chest
+  const tailored = suit && male;
+  const pad = (y: number) => (tailored ? Math.exp(-(((y - (sy + 0.1)) / 0.4) ** 2)) : 0);
   const blazerAt = (y: number): Section => {
-    const own = eased(body(y), 0.1 + 0.02 * smoothstep(sy, chestY, y));
+    const nip = tailored ? -0.06 * Math.exp(-(((y - wy) / 0.8) ** 2)) : 0;
+    const own0 = eased(body(y), 0.1 + 0.02 * smoothstep(sy, chestY, y) + 0.08 * pad(y) + nip);
+    const own = tailored ? { ...own0, p: lerp(own0.p, 3.4, pad(y)) } : own0;
     if (y <= chestY) {
       return own;
     }
     // below the chest the cloth hangs: a boy's blazer straight down, a girl's taken in at the waist
     const chest = eased(body(chestY), 0.12);
-    // a boy's blazer hangs nearly straight from the chest; a girl's is taken in to her waist
-    const fit = male ? 0.3 : 0.94;
+    // a boy's blazer hangs nearly straight from the chest; a girl's is taken in to her waist, a man's suit to his
+    const fit = tailored ? 0.85 : male ? 0.3 : 0.94;
     const out: Section = {
       ...own,
       rx: Math.max(own.rx, chest.rx * (1 - fit) + own.rx * fit),
@@ -1157,6 +1163,19 @@ const cardigan = (look: Look, b: Build, st: Section[]): Garments => {
   };
 };
 
+/**
+ * A robe's skirt: to the floor, as wide at the hem as the hips it hangs from let it be (hipW 1.65, the King's 1.45),
+ * a goddess's wider still, with a train behind and deeper folds.
+ */
+export const robeCut = (look: Look, b: Build): SkirtCut => {
+  const base: SkirtCut = { top: b.waistY - 0.1, hem: b.floorY - 0.25, hemRx: b.hipW * 1.65, hemZf: 1.8, hemZb: 2.0, pleats: 9, depth: 0.2, soft: true };
+  if (look.extras.includes("glow")) {
+    return { ...base, hemRx: 3.1, hemZf: 2.2, hemZb: 3.0, pleats: 12, depth: 0.3 };
+  }
+  // the King's robe falls nearly straight from his girth: the trapezoid is his shoulders and belly, not a flared hem
+  return look.extras.includes("kit:king") ? { ...base, hemRx: b.hipW * 1.45 } : base;
+};
+
 /** A goddess's robe: white to the floor in soft folds, a sash at the waist, wide sleeves. */
 export const robe = (look: Look, b: Build, st: Section[]): Garments => {
   const male = look.male;
@@ -1164,7 +1183,7 @@ export const robe = (look: Look, b: Build, st: Section[]): Garments => {
   const sy = b.shoulderY;
   const wy = b.waistY;
   const hy = b.hipY;
-  const cut: SkirtCut = { top: wy - 0.1, hem: b.floorY - 0.25, hemRx: 2.3, hemZf: 1.8, hemZb: 2.0, pleats: 9, depth: 0.2, soft: true };
+  const cut = robeCut(look, b);
   const skirt = buildSkirt(st, b, cut, clothPaint(look.cloth, ID.skirt));
   const below = skirtSection(st, b, cut);
   const at = hangingFrom(st, b, 0.08, 0.7, below);

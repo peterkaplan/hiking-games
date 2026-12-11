@@ -20,6 +20,7 @@ import {
   type Pair,
   plain,
   robe,
+  robeCut,
   type Skirt,
   type SkirtCut,
   skirtSection,
@@ -41,6 +42,8 @@ import { bodySections, eased, onSection, type Section, sectionAt, spread } from 
  *   kit:thief      Mimi: a cropped jacket over a band top, a short skirt, a sash, boots
  *   kit:guild      Sarah: a blouse, a bodice, a long gored skirt with a hem band
  *   kit:demon      Lilith: an oversized cape with a high collar over her robe
+ *
+ * With the `nocape` extra a kit is worn without its cape (indoors, or to see the body's own line on a model sheet).
  */
 
 for (const id of [
@@ -123,7 +126,13 @@ type CapeCut = {
  * (round on the ridge, sharp in the valley, the way heavy cloth falls), lined
  * in another colour that shows where it turns at the edge.
  */
+// set by garmentsFor while a look with the `nocape` extra is cut
+let capeOff = false;
+
 const cape = (m: Mesh, st: Section[], b: Build, c: CapeCut) => {
+  if (capeOff) {
+    return;
+  }
   const sy = b.shoulderY;
   const top = sy - 0.42;
   const blade = sy + 0.6;
@@ -186,6 +195,9 @@ const cape = (m: Mesh, st: Section[], b: Build, c: CapeCut) => {
 
 /** Two clasps where the cape is fastened at the front of the shoulders, and the cord between them. */
 const clasps = (m: Mesh, st: Section[], b: Build, ease: number, color: string, wrap: number) => {
+  if (capeOff) {
+    return;
+  }
   const y = b.shoulderY - 0.25;
   const s = eased(sectionAt(st, y), ease + 0.06);
   for (const side of [-1, 1]) {
@@ -400,7 +412,7 @@ const hero = (look: Look, b: Build, st: Section[]) =>
     tassets: 2,
     greave: 1.0,
     gorget: false,
-    cape: { hem: b.floorY - 0.9, ease: 0.42, flare: 1.1, folds: 7, depth: 0.38, wrapTop: 1.0, wrapLow: 1.75, fill: look.trim, lining: "#f2e6c8", collar: 0 },
+    cape: { hem: b.floorY - 0.9, ease: 0.42, flare: 0.6 * b.shoulderW, folds: 7, depth: 0.38, wrapTop: 1.0, wrapLow: 1.75, fill: look.trim, lining: "#f2e6c8", collar: 0 },
   });
 
 const knight = (look: Look, b: Build, st: Section[]) =>
@@ -434,7 +446,7 @@ const king = (look: Look, b: Build, st: Section[]): Garments => {
   const g = robe(look, b, st);
   const m = g.torso;
   const sy = b.shoulderY;
-  cape(m, st, b, { hem: b.floorY - 0.4, ease: 0.3, flare: 1.4, folds: 8, depth: 0.36, wrapTop: 0.7, wrapLow: 1.6, fill: mixColor(look.cloth, "#000000", 0.15), lining: look.trim, collar: 0 });
+  cape(m, st, b, { hem: b.floorY - 0.4, ease: 0.3, flare: 0.6 * b.shoulderW + 0.2, folds: 8, depth: 0.36, wrapTop: 0.7, wrapLow: 1.6, fill: mixColor(look.cloth, "#000000", 0.15), lining: look.trim, collar: 0 });
   // the ermine collar: a thick roll of fur round the shoulders, open at the throat; on the screen one roll right
   // round, across the throat (its ends meet at the back)
   const ys = sy - 0.1;
@@ -449,7 +461,7 @@ const king = (look: Look, b: Build, st: Section[]): Garments => {
   // an ermine band down the front of the robe and round its hem, on the skirt so it swings with it
   const skirt = g.skirt;
   if (skirt) {
-    const cut: SkirtCut = { top: b.waistY - 0.1, hem: b.floorY - 0.25, hemRx: 2.3, hemZf: 1.8, hemZb: 2.0, pleats: 9, depth: 0.2, soft: true };
+    const cut: SkirtCut = robeCut(look, b);
     const sec = skirtSection(st, b, cut);
     const fur = clothPaint("#f6f3ea", ID.ermine);
     const sm = skirt.mesh;
@@ -699,5 +711,13 @@ export const kitOf = (look: Look) => look.extras.find((e) => e in KITS);
 export const garmentsFor = (look: Look, b: Build): Garments => {
   const kit = kitOf(look);
   const make = kit ? KITS[kit] : undefined;
-  return make ? make(look, b, bodySections(b, look.male)) : baseGarments(look, b);
+  if (!make) {
+    return baseGarments(look, b);
+  }
+  capeOff = look.extras.includes("nocape");
+  try {
+    return make(look, b, bodySections(b, look.male));
+  } finally {
+    capeOff = false;
+  }
 };
