@@ -124,10 +124,11 @@ const NIGHT_STREET: SetRig["materials"] = {
   marking: { pattern: "marking", albedo: "#d2d4d4", albedo2: "#6e7076", wet: 0.6 },
   bldg: { pattern: "plaster", albedo: "#8a8476", albedo2: "#5c6678", wet: 0.15 },
   // each front its own: a beige render, a brown tile, a grey concrete, a pale grey tile
-  "bldg.v0": { pattern: "plaster", albedo: "#b8a890", albedo2: "#a8987e", wet: 0.15 },
-  "bldg.v1": { pattern: "tiles", albedo: "#8a6a5a", albedo2: "#6a5044", wet: 0.2, scale: 0.4 },
-  "bldg.v2": { pattern: "concrete", albedo: "#6a7078", albedo2: "#555a62", wet: 0.15, scale: 1.2 },
-  "bldg.v3": { pattern: "tiles", albedo: "#c8c8c8", albedo2: "#a4a6aa", wet: 0.2, scale: 0.35 },
+  // (the night's blue light greys them all toward one slate: each is pushed further from the others than by day)
+  "bldg.v0": { pattern: "plaster", albedo: "#d0a87a", albedo2: "#b8946a", wet: 0.15 },
+  "bldg.v1": { pattern: "tiles", albedo: "#7e4c3a", albedo2: "#5e382c", wet: 0.2, scale: 0.4 },
+  "bldg.v2": { pattern: "concrete", albedo: "#4c5258", albedo2: "#3c4248", wet: 0.15, scale: 1.2 },
+  "bldg.v3": { pattern: "tiles", albedo: "#dcdcd8", albedo2: "#b4b6b8", wet: 0.2, scale: 0.35 },
   // signs hung out over the pavements, lit from inside: a column of characters, each in its own colours
   "sign.frame": { pattern: "metal", albedo: "#2a2c32", line: { as: "rod", r: 0.025 } },
   "sign.kanji": {
@@ -158,7 +159,8 @@ const NIGHT_STREET: SetRig["materials"] = {
     default: { pattern: "board", albedo: "#c8c0b0", albedo2: "#6a6460", unit: true },
   },
   "bldg.shop": {
-    light: { pattern: "glow", albedo: "#fff0d8", glow: 0.95, noShadow: true },
+    // a lit shop's window full of its shelves, warmer than the konbini's
+    light: { pattern: "goods", albedo: "#ffe6c4", glow: 0.95, noShadow: true },
     default: { pattern: "window", albedo: "#1c2232", albedo2: "#3a3a40", unit: true, gloss: 0.5 },
   },
   "lamp.pole": { pattern: "metal", albedo: "#5e626c", line: { as: "rod", k: 0.024 } },
@@ -246,7 +248,7 @@ const TRUCK: SetRig = {
     "truck.plate": { pattern: "plain", albedo: "#f4f2ea" },
     "truck.mirror": { pattern: "plain", albedo: "#15161a", gloss: 0.6, line: { as: "rod", r: 0.02 } },
     // each lens hottest at its heart, a little blue toward its rim
-    "truck.lamp": { pattern: "lamp", albedo: "#fffbe8", albedo2: "#b8cce8", glow: 2.4, noShadow: true, unit: true },
+    "truck.lamp": { pattern: "lamp", albedo: "#fffbe8", albedo2: "#9ab4dc", glow: 1.5, noShadow: true, unit: true },
   },
   light: NIGHT_LIGHT,
   haze: { color: "#262e4a", distance: 70 },
