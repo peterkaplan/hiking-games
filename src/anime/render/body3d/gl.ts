@@ -162,11 +162,15 @@ in float aRidge;
 in vec3 aRound;
 in vec4 aLame;
 in float aLimb;
+in vec3 aDrape;
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
 uniform vec3 uLight;
 flat out float vLimb;
+out float vDrape;
+out vec2 vDrapeAt;
+out vec2 vDrapeWay;
 out vec3 vN;
 out vec3 vW;
 out vec3 vP;
@@ -184,6 +188,13 @@ out vec4 vLame;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vLimb = aLimb;
+  // hanging cloth (DRAPE): how far down it, and the way out from its middle there, as it was cut and as it stands
+  // now, with the way round it across the picture
+  vDrape = aDrape.x;
+  vDrapeAt = aDrape.yz;
+  vec3 out1 = mat3(modelMatrix) * vec3(aDrape.y, 0.0, aDrape.z);
+  vec3 round1 = mat3(modelMatrix) * vec3(aDrape.z, 0.0, -aDrape.y);
+  vDrapeWay = vec2(out1.x / max(length(out1.xz), 1e-4), round1.x);
   vLame = vec4(mat3(modelMatrix) * aLame.xyz, aLame.w);
   // across a plate, counted from its edge on the key's side of the picture: the way round it the normal turns
   vPlate = -1.0;
@@ -253,6 +264,23 @@ const KEY_SIDE = 0.15;
  * shadow and the near limbs as lit forms with one shaped band each.
  */
 const LIMB_BAND = { upperArm: 0.4, upperLeg: 0.44, lower: 0.34, end: 0.12, notch: [0.12, 0.34], notchLen: 0.24 } as const;
+/**
+ * Cloth that hangs on video (a skirt or a robe below the waist, a cape), drawn as a key animator draws it rather
+ * than lit from its normals. The side away from the key is chosen once for the figure; the shadow is a band running
+ * in from the outline on that side, `waist` of the half-width at the top widening to `hem` at the hem. Round the
+ * cloth stand `folds` fold wedges, each rising from the hem `len` of the way up (a share of the cloth's length, by
+ * fold), `wide` across at the hem (radians round the cloth) and tapering to a point; each is shade on its side away
+ * from the key with a fine line down its other edge, from the hem to `line` of its length; at its foot the hem is
+ * notched `notch` of the length deep and `notchWide` of the wedge's width across, so the fold breaks the outline.
+ */
+const DRAPE = { waist: 0.15, hem: 0.45, folds: 6, len: [0.3, 0.5], wide: [0.16, 0.26], line: 0.85, notch: 0.045, notchWide: 0.7, lean: 0.2 } as const;
+/** The cel pass's code for hanging cloth (see LIMB_CODE): past every limb's. */
+const DRAPE_CODE = 8;
+/**
+ * Hanging cloth under what lies over it at its top (a belt, a sash, a coat's hem, an arm): in shadow for `reach`
+ * (figure units) below it, unless that stands more than `gap` further from the lens.
+ */
+const DRAPE_CAST = { reach: 0.14, gap: 0.05 } as const;
 /** Segment slots: upper and lower bone of the left arm, the right arm, the left leg, the right leg. */
 const LIMB_SEGS = 8;
 /**
@@ -269,10 +297,14 @@ int limbCode(float a) {
 }
 int limbOf(float a) {
   int c = limbCode(a);
-  return c < 0 ? -1 : c - (c / 4) * 4;
+  return c < 0 || c >= ${DRAPE_CODE} ? -1 : c - (c / 4) * 4;
+}
+bool drapeOf(float a) {
+  return limbCode(a) == ${DRAPE_CODE};
 }
 bool limbRim(float a) {
-  return limbCode(a) >= 4;
+  int c = limbCode(a);
+  return c >= 4 && c < ${DRAPE_CODE};
 }
 `;
 /**
@@ -401,7 +433,11 @@ uniform vec3 uSegB[${LIMB_SEGS}];
 uniform vec3 uSegP[${LIMB_SEGS}];
 uniform vec3 uSegC[${LIMB_SEGS}];
 uniform vec4 uSegF[${LIMB_SEGS}];
+uniform float uDrapeSide;
 flat in float vLimb;
+in float vDrape;
+in vec2 vDrapeAt;
+in vec2 vDrapeWay;
 in vec3 vP;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
@@ -618,6 +654,53 @@ void main() {
       dark = mat == ${MAT.metal} ? dark || f.x > 0.5 : inside || band || notch;
     }
   }
+  // hanging cloth on video (DRAPE): a band in from the outline on the side away from the key, fold wedges from the
+  // hem, a notch at each wedge's foot and a line down its edge; no N.L, no drape folds of the page's
+  bool drape = uVideo > 0.5 && uDrapeSide != 0.0 && vDrape >= 0.0 && (mat == ${MAT.cloth} || mat == ${MAT.leather});
+  float drapeInk = 0.0;
+  if (drape && !inside) {
+    float t = clamp(vDrape, 0.0, 1.0);
+    // across the cloth from its middle: a skirt's from its own middle; a cape, flaring out from the body it hangs
+    // from, by the way it faces, so the part of it standing out on the body's shadow side is shadow
+    vec3 nf = normalize(vN);
+    float across = uDrapeSide * (pid == ${ID.cape} ? nf.x / max(length(nf.xz), 1e-3) : vDrapeWay.x);
+    bool band = across > 1.0 - mix(${DRAPE.waist.toFixed(2)}, ${DRAPE.hem.toFixed(2)}, t);
+    float up = 1.0 - t;
+    float th = atan(vDrapeAt.x, vDrapeAt.y);
+    float tw = max(fwidth(th), 1e-5);
+    float px = max(length(fwidth(vW.xy)), 1e-4);
+    // the way round the cloth that runs away from the key across the picture
+    float away = uDrapeSide * sign(vDrapeWay.y);
+    bool wedge = false;
+    for (int k = 0; k < ${DRAPE.folds}; k++) {
+      float fk = float(k);
+      float len = mix(${DRAPE.len[0].toFixed(2)}, ${DRAPE.len[1].toFixed(2)}, hash(vec2(fk, 31.0)));
+      if (up >= len) {
+        continue;
+      }
+      float at = (fk + 0.5 + 0.35 * (hash(vec2(fk, 37.0)) - 0.5)) * ${((2 * Math.PI) / DRAPE.folds).toFixed(5)} - 3.14159265;
+      float d = th - at - ${DRAPE.lean.toFixed(2)} * up * (hash(vec2(fk, 41.0)) - 0.5);
+      d = d - 6.28318531 * floor(d / 6.28318531 + 0.5);
+      float wide = mix(${DRAPE.wide[0].toFixed(2)}, ${DRAPE.wide[1].toFixed(2)}, hash(vec2(fk, 43.0)));
+      float w = wide * pow(1.0 - up / len, 0.85);
+      // the hem notched at the wedge's foot, so the fold breaks the outline
+      float notch = ${DRAPE.notch.toFixed(3)};
+      if (!back && up < notch && abs(d) < wide * ${DRAPE.notchWide.toFixed(2)} * 0.5 * (1.0 - up / notch)) {
+        discard;
+      }
+      if (d * away > 0.0 && abs(d) < w) {
+        wedge = true;
+      }
+      // the fold's line down the wedge's edge toward the key, from the hem, tapering out
+      float lineTo = len * ${DRAPE.line.toFixed(2)};
+      if (up < lineTo) {
+        float hw = uFoldHalf * (1.0 - up / lineTo);
+        float e = abs(d) / tw * px;
+        drapeInk = max(drapeInk, clamp((hw - e) / px + 0.5, 0.0, 1.0));
+      }
+    }
+    dark = band || wedge;
+  }
   vec3 lit = vFill;
   vec3 shade = vShade;
   if (roll) {
@@ -695,8 +778,11 @@ void main() {
   if ((mat == ${MAT.cloth} || mat == ${MAT.leather} || mat == ${MAT.fur}) && !inside) {
     float px = max(length(fwidth(vW.xy)), 1e-4);
     bool skirt = abs(vId - ${ID.skirt}.0) < 0.5 || abs(vId - ${ID.skirtFold}.0) < 0.5;
-    if (skirt) {
+    if (skirt && !drape) {
       ink = max(ink, drapeFolds(vP, px));
+    }
+    if (drape) {
+      ink = max(ink, drapeInk);
     }
   }
   if (mat == ${MAT.leather} && !inside) {
@@ -710,7 +796,8 @@ void main() {
   shade = mix(shade, vInk, ink);
   vec2 z = depthBytes(vZ);
   // which limb this is, for the passes after (LIMB_CODE): the cast of what stands in front of it, no creases
-  oCol = vec4(lit, bone >= 0 ? 1.0 - float(bone / 2 + (limbRimHere ? 4 : 0) + 1) / ${LIMB_CODE}.0 : 1.0);
+  float code = bone >= 0 ? float(bone / 2 + (limbRimHere ? 4 : 0) + 1) : drape ? ${DRAPE_CODE + 1}.0 : 0.0;
+  oCol = vec4(lit, 1.0 - code / ${LIMB_CODE}.0);
   oInfo = vec4(vId / 255.0, n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, z.x);
   oInk = vec4(vInk, z.y);
   oShade = vec4(shade, ((dark ? ${DARK_BIT}.0 : 0.0) + (gloss ? ${GLOSS_BIT}.0 : 0.0) + float(lameNo)) / 255.0);
@@ -884,6 +971,7 @@ uniform vec2 uKeyFig;
 uniform vec2 uCastPx;
 uniform float uLimbPx;
 uniform float uLimbGap;
+uniform vec2 uUpPx;
 out vec4 oMask;
 ${MATERIAL_OF}
 ${READ}
@@ -967,6 +1055,26 @@ void main() {
     }
     oMask = vec4(dark, float(g + 1) / 255.0, gloss, 1.0);
     return;
+  }
+  bool hangs = drapeOf(texelFetch(tCol, p, 0).a);
+  if (dark < 1.0 && hangs && uLimbPx > 0.0) {
+    // hanging cloth under a belt, a sash, a hem or an arm standing in front of it (DRAPE_CAST)
+    float reach = ${DRAPE_CAST.reach.toFixed(3)} * uLimbPx;
+    for (int k = 1; k <= 24; k++) {
+      float t = reach * float(k) / 24.0;
+      ivec2 q = p + ivec2(round(uUpPx * t));
+      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
+        break;
+      }
+      float aq = texelFetch(tCol, q, 0).a;
+      if (aq < 0.5) {
+        break;
+      }
+      if (!drapeOf(aq) && groupOf(pieceOf(texelFetch(tInfo, q, 0))) != 255 && depthAt(q) > z0 - ${DRAPE_CAST.gap.toFixed(3)}) {
+        dark = 1.0;
+        break;
+      }
+    }
   }
   if (dark < 1.0 && uLimbPx > 0.0 && !narrow && lameNo == 0) {
     // beside an arm lying over this cloth (ARM_SHADE): on the side of it away from the key
@@ -1054,7 +1162,8 @@ void main() {
     }
   }
   int mat = materialOf(id);
-  if (dark < 1.0 && (mat == ${MAT.cloth} || mat == ${MAT.leather})) {
+  // hanging cloth on video has its folds drawn (DRAPE), not found in its normals
+  if (dark < 1.0 && (mat == ${MAT.cloth} || mat == ${MAT.leather}) && !drapeOf(texelFetch(tCol, p, 0).a)) {
     // a valley in the cloth: shadow down its length
     if (valley(p, id, size) > 1.6) {
       dark = 1.0;
@@ -1268,7 +1377,8 @@ void main() {
     // on the screen from the shadow tone, so a seam in shadow is never lighter than the shadow round it
     inkHere = mix(uScreen > 0.5 ? texelFetch(tShade, p, 0).rgb : c0, k0.rgb, 0.75);
   }
-  if ((mat == ${MAT.cloth} || mat == ${MAT.leather}) && !drawnLimb) {
+  // nor does hanging cloth: its folds are drawn as wedges from the hem (DRAPE)
+  if ((mat == ${MAT.cloth} || mat == ${MAT.leather}) && !drawnLimb && !(uScreen > 0.5 && drapeOf(col0.a))) {
     // a fold: a crest of the valley, one pixel wide, its weight fading out where the valley
     // shallows, so each stroke tapers at both ends
     float v0 = valley(p, id0, size);
@@ -1428,7 +1538,7 @@ void main() {
   if (uDebug > 0.5 && here) {
     int did = int(round(texelFetch(tInfo, p, 0).r * 255.0));
     vec3 hc = fract(vec3(0.37, 0.61, 0.83) * float(did) * 7.13 + 0.2);
-    base = mix(hc, hc * 0.35, shadow);
+    base = uDebug > 1.5 ? mix(vec3(0.85), vec3(0.3), shadow) : mix(hc, hc * 0.35, shadow);
   }
   if (cover <= 0.0) {
     oColor = here ? vec4(base, 1.0) : vec4(0.0);
@@ -1556,6 +1666,7 @@ const setup = (): Gl => {
       uMidSide: { value: new Vector3() },
       uFarSide: { value: 0 },
       uLimbOn: { value: 0 },
+      uDrapeSide: { value: 0 },
       uSegA: { value: Array.from({ length: LIMB_SEGS }, () => new Vector3()) },
       uSegB: { value: Array.from({ length: LIMB_SEGS }, () => new Vector3()) },
       uSegP: { value: Array.from({ length: LIMB_SEGS }, () => new Vector3()) },
@@ -1625,6 +1736,7 @@ const setup = (): Gl => {
     uCastPx: { value: new Vector2() },
     uLimbPx: { value: 0 },
     uLimbGap: { value: 0 },
+    uUpPx: { value: new Vector2() },
   });
   const blur = pass(BLUR_FRAG, {
     tSrc: { value: maskA.texture },
@@ -2085,7 +2197,69 @@ const furOf = (m: Built, limb: Float32Array) => {
  * where the cloth tucks under (a collar, an armpit, a hem) or faces the light square on; without it, 0. It may carry
  * its own `normals`.
  */
-export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array; normals?: Float32Array; limb?: number; fur?: boolean }): BufferGeometry => {
+/** Pieces of a skirt's mesh that are not its cloth: trims, fur, belts, marks. */
+const NOT_DRAPE = new Set<number>([ID.ermine, ID.trim, ID.belt, ID.buckle, ID.pouch, ID.sash, MARK, CARD]);
+
+/**
+ * Hanging cloth's place on it (DRAPE): per vertex, how far down it (0 at its top, 1 at its hem) and the way out from
+ * its middle there as it was cut (x and z, unit), or -1 off it. A skirt's mesh is hanging cloth all over but for its
+ * trims; on any mesh, a cape and its lining are.
+ */
+const drapeOf = (m: Built, skirt: boolean): Float32Array => {
+  const count = m.pos.length / 3;
+  const out = new Float32Array(count * 3).fill(0);
+  // a cape is taken round the body it hangs from (the whole mesh's middle), not its own, which a cape over one
+  // shoulder pulls to that side
+  const groups: { on: (id: number) => boolean; vs: number[]; body: boolean }[] = [
+    { on: (id) => skirt && !NOT_DRAPE.has(id), vs: [], body: false },
+    { on: (id) => id === ID.cape || id === ID.capeLining, vs: [], body: true },
+  ];
+  for (let v = 0; v < count; v += 1) {
+    out[v * 3] = -1;
+    const id = m.paint[v * PAINT + 9] ?? 0;
+    const g = groups.find((x) => x.on(id));
+    g?.vs.push(v);
+  }
+  for (const g of groups) {
+    if (g.vs.length === 0) {
+      continue;
+    }
+    let x0 = Number.POSITIVE_INFINITY;
+    let x1 = Number.NEGATIVE_INFINITY;
+    let y0 = Number.POSITIVE_INFINITY;
+    let y1 = Number.NEGATIVE_INFINITY;
+    let z0 = Number.POSITIVE_INFINITY;
+    let z1 = Number.NEGATIVE_INFINITY;
+    for (const v of g.vs) {
+      const y = m.pos[v * 3 + 1] ?? 0;
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+    for (let v = 0; v < count; v += 1) {
+      if (!g.body && m.paint[v * PAINT + 9] !== undefined && !g.on(m.paint[v * PAINT + 9] ?? 0)) {
+        continue;
+      }
+      const x = m.pos[v * 3] ?? 0;
+      const z = m.pos[v * 3 + 2] ?? 0;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    for (const v of g.vs) {
+      const dx = (m.pos[v * 3] ?? 0) - cx;
+      const dz = (m.pos[v * 3 + 2] ?? 0) - cz;
+      const l = Math.hypot(dx, dz) || 1;
+      // the mesh's y is up: its top is its greatest y
+      out.set([clamp((y1 - (m.pos[v * 3 + 1] ?? 0)) / Math.max(1e-6, y1 - y0), 0, 1), dx / l, dz / l], v * 3);
+    }
+  }
+  return out;
+};
+
+export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array; normals?: Float32Array; limb?: number; fur?: boolean; skirt?: boolean }): BufferGeometry => {
   const geo = new BufferGeometry();
   // a mesh moved after it was cut (trousers kept inside a coat) can keep the normals of its cut, so the light reads
   // the cloth as it was cut, not the step it was moved by
@@ -2115,6 +2289,7 @@ export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array; n
     furOf(m, limb);
   }
   geo.setAttribute("aLimb", new BufferAttribute(limb, 1));
+  geo.setAttribute("aDrape", new BufferAttribute(drapeOf(m, Boolean(m.skirt)), 3));
   geo.setIndex(new BufferAttribute(new Uint32Array(m.idx), 1));
   return geo;
 };
@@ -2703,6 +2878,12 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     g.cel.uniforms.uFarSide.value = Math.abs(toward) > KEY_SIDE ? -Math.sign(toward) : (mid?.far ?? 0);
   }
   loadLimbs(g, o.limbs, keyNow, mid, video);
+  if (g.cel.uniforms.uDrapeSide) {
+    // hanging cloth's shadow side (DRAPE): across the figure from the key; with the key nearly in its face, the
+    // side its far leg is on
+    const side = Math.abs(keyNow.x) > KEY_SIDE ? -Math.sign(keyNow.x) : mid?.far ? Math.sign(mid.far * (mid.side[0] || 1)) : -1;
+    g.cel.uniforms.uDrapeSide.value = video ? side : 0;
+  }
   if (g.cel.uniforms.uTerminator) {
     // on the screen the shadow line is placed to shape the figure; the page keeps the house line
     lastTerminator = video ? designedTerminator(parts, keyNow) : TERMINATOR;
@@ -2816,6 +2997,7 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const cy = (kl > 1e-6 ? ky / kl : 0) + (LIMB_CAST.up * uy) / ul;
   const cl = Math.hypot(cx, cy) || 1;
   (mu.uCastPx?.value as Vector2).set(cx / cl, cy / cl);
+  (mu.uUpPx?.value as Vector2).set(ux / ul, uy / ul);
   if (mu.uLimbPx && mu.uLimbGap) {
     mu.uLimbPx.value = video && o.limbs?.length && kl > 1e-6 ? perUnit : 0;
     mu.uLimbGap.value = LIMB_CAST.gap;

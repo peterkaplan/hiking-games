@@ -465,7 +465,7 @@ const keptFor = (look: Look, sk: Skeleton): Kept => {
   let k = kept.get(key);
   if (!k) {
     const garments = garmentsFor(look, sk.build);
-    const skirt = garments.skirt ? geometryOf(garments.skirt.mesh) : null;
+    const skirt = garments.skirt ? geometryOf({ ...garments.skirt.mesh, skirt: true }) : null;
     const round = roundOf(garments.torso, garments.stations);
     k = {
       garments,
