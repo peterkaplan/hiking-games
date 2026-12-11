@@ -44,13 +44,26 @@ import { PAINTED, texture, timed } from "./textures";
  *   paint(p: Paint): Material        a painted surface of a library kind (materials.ts):
  *                                    { kind, albedo, albedo2?, picture?, glow?, ...overrides }
  *   picture(w, h, draw): Texture     a picture painted with the 2D context (crests, signs)
+ *   custom(c: Custom): Material      a surface painted by a set's own shader through every pass
+ *                                    here: its fragment stage follows SURFACE_HEAD (the key,
+ *                                    glass, fill and mirror reads, toonOut), its piece in the
+ *                                    finish's table (line, occlusion), `mirror` to read the
+ *                                    floor's mirror, `cutout` if it discards (kept out of the
+ *                                    depth laid first). The port's sets (port-paint.ts) are
+ *                                    painted this way.
+ *   SURFACE_HEAD, pieceOf(line, reflect?, ao?)
+ *                                    what custom() puts before a fragment stage; a piece number
  *   LAYER                            solid (painted, casts), glass (painted, lets light through,
  *                                    tinting it), caster (casts only: figures' stand-ins),
  *                                    mirror (painted, casts nothing, not seen in reflections:
- *                                    the reflecting floor and what lies flat on it)
+ *                                    the reflecting floor and what lies flat on it), nocast
+ *                                    (painted, casts nothing: lamps, signs, a sky)
  *   Lighting                         the set's light rig (sun or night key, shade, sky and
  *                                    bounce, haze, shafts, points: lamps, candles, windows as
- *                                    soft fills; rise: darker up into a vault)
+ *                                    soft fills; rise: darker up into a vault). Per set, not
+ *                                    global: knee (the shoulder), burn (where a light's colour
+ *                                    lets go to white), aoRadius (occlusion's reach)
+ *   readDepth()                      the last frame's distance from the lens, read back
  *   renderShadow(scene, light)       the key's depth and the glass's colour seen from the key;
  *                                    again only when the set or a stand-in moves
  *   renderSet(scene, cam, light, out, scale?, seed?, opts?)

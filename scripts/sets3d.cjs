@@ -15,7 +15,9 @@
  *   node scripts/sets3d.cjs --demo=all           set3d/index.ts (the API the episode render uses) driven
  *                                                with a moving camera through each set id (or --demo=a,b):
  *                                                demo-<id>.png (a strip of its frames) and demo-timing.json,
- *                                                --frames=N frames each (default 6), then the last one held
+ *                                                --frames=N frames each (default 6), then the last one held;
+ *                                                with --scale=0.75 painted at that fraction of the frame
+ *                                                (demo-timing-0.75.json)
  *
  * Writes <set>-2d.png, <set>-<view>.png, a sheet per set (<set>-sheet.png),
  * a contact sheet of all of them (contact.png) and timing.json: the first
@@ -65,10 +67,11 @@ const main = async () => {
   if (demo) {
     const ids = demo === "all" ? await page.evaluate(() => window.sets3d.ids()) : demo.split(",");
     const n = Number(arg("frames", "6"));
+    const scale = Number(arg("scale", "1"));
     const rows = {};
     for (const id of ids) {
       // biome-ignore lint/performance/noAwaitInLoops: one page, one GL context: in turn
-      const r = await page.evaluate(([i, k]) => window.sets3d.demo(i, k), [id, n]);
+      const r = await page.evaluate(([i, k, s]) => window.sets3d.demo(i, k, s), [id, n, scale]);
       const strip = await page.evaluate(([p, l, t]) => window.sets3d.sheet(p, l, 0.3, t), [r.pngs, r.pngs.map((_, i) => `frame ${i * Math.max(1, Math.round(n / 3))}`), `${id}: the API, a moving camera`]);
       fs.writeFileSync(path.join(OUT, `demo-${id.replace(":", "@")}.png`), png(strip));
       const moving = r.moving.slice(1).map((t) => t.total).sort((a, b) => a - b);
@@ -78,12 +81,13 @@ const main = async () => {
         movingMedian: Math.round(moving[Math.floor(moving.length / 2)] ?? 0),
         movingMax: Math.round(moving.at(-1) ?? 0),
         paintMedian: Math.round(r.moving.slice(1).map((t) => t.paint).sort((a, b) => a - b)[Math.floor(moving.length / 2)] ?? 0),
+        phases: Object.fromEntries(["shadow", "paint", "reflect", "air", "finish", "read", "extra"].map((k) => [k, Math.round(r.moving.slice(1).map((t) => t[k]).sort((a, b) => a - b)[Math.floor(moving.length / 2)] ?? 0)])),
         held: Math.round(r.held.total * 10) / 10,
         heldCached: r.held.cached,
       };
       process.stdout.write(`${id}: build ${rows[id].build} ms, first ${rows[id].first} ms, moving median ${rows[id].movingMedian} ms (max ${rows[id].movingMax}), held ${rows[id].held} ms${r.held.cached ? " (cached)" : ""}\n`);
     }
-    fs.writeFileSync(path.join(OUT, "demo-timing.json"), JSON.stringify(rows, null, 2));
+    fs.writeFileSync(path.join(OUT, scale === 1 ? "demo-timing.json" : `demo-timing-${scale}.json`), JSON.stringify(rows, null, 2));
     await browser.close();
     return;
   }
