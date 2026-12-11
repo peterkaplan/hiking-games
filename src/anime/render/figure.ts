@@ -1,5 +1,6 @@
 import type { Grip } from "../engine/body";
 import type { Arm, Skeleton } from "../engine/rig";
+import { hash } from "../engine/util";
 import { bodyMode } from "./body-mode";
 import { drawBody3d, modelled, type SwayParts } from "./body3d/index";
 import type { NeckRig } from "./body3d/limbs";
@@ -23,6 +24,71 @@ const TURN = 0.1;
 const FAR = 0.88;
 
 const GOLD_DARK = "#8c661a";
+
+/**
+ * A fur mantle's edges (character.ts draws the mantle along a band from the neck over the shoulder), as a drawer
+ * cuts them: the tufts along the hem come in clumps of two or three (`clumps`, cycled), each clump its own length
+ * (`len`, a share of the mean, by hash), the middle tuft of a clump the longest; every tip hooks toward the
+ * shoulder's end by `hook` of a tuft's spacing, and the spacing wanders by `jitter` of it. The notch between two
+ * clumps cuts deeper than the one inside a clump. The top edge carries the same clumps, shallower. The shadow under
+ * the fur is a row of lobes, one per clump, hanging lowest at its middle.
+ */
+const FUR = { clumps: [3, 2, 3, 2], len: [0.6, 1.4], tip: 0.34, hook: 0.35, jitter: 0.3, lobe: [0.07, 0.15] } as const;
+
+/** Which clump tuft j of a mantle edge is in, where that clump starts, and how many tufts it holds. */
+const furClump = (j: number): [number, number, number] => {
+  let at = 0;
+  let c = 0;
+  for (;;) {
+    const size = FUR.clumps[c % FUR.clumps.length] ?? 2;
+    if (j < at + size) {
+      return [c, at, size];
+    }
+    at += size;
+    c += 1;
+  }
+};
+
+/** A clump's length, as a share of the mean tuft (FUR.len). */
+const furLen = (c: number) => FUR.len[0] + (FUR.len[1] - FUR.len[0]) * hash(`furc${c}`);
+
+/**
+ * The points of one edge of a fur mantle with `tufts` tufts along it, as [k, off]: k from 0 at the neck to 1 at
+ * the shoulder's end, off across the band (FUR). "top" runs from the neck out; "hem" runs back from the shoulder's
+ * end to the neck; "shade" is the top of the shadow under the fur, from the neck out.
+ */
+export const furLine = (edge: "top" | "hem" | "shade", tufts: number): [number, number][] => {
+  const out: [number, number][] = [];
+  if (edge === "shade") {
+    const m = tufts * 6;
+    for (let i = 0; i <= m; i += 1) {
+      const u = (i / m) * tufts;
+      const [, at, size] = furClump(Math.min(tufts - 1, Math.floor(u)));
+      const local = Math.min(1, Math.max(0, (u - at) / size));
+      out.push([i / m, FUR.lobe[0] + (FUR.lobe[1] - FUR.lobe[0]) * Math.sin(Math.PI * local) ** 0.7]);
+    }
+    return out;
+  }
+  const n = edge === "top" ? tufts * 2 : tufts * 2 + 1;
+  for (let step = 0; step <= n; step += 1) {
+    const i = edge === "top" ? step : n - step;
+    const j = Math.floor(i / 2);
+    const [c, at, size] = furClump(j);
+    const tip = i % 2 === 0;
+    const wander = tip ? FUR.hook + FUR.jitter * (2 * hash(`furk${edge}${i}`) - 1) : 0;
+    const k = Math.min(1, Math.max(0, (i + wander) / n));
+    if (edge === "top") {
+      out.push([k, tip ? -0.34 - 0.06 * furLen(c) : -0.22 - 0.05 * hash(`fu${i}`)]);
+      continue;
+    }
+    const mid = at + (size - 1) / 2;
+    const long = FUR.tip * furLen(c) * (1 - 0.18 * Math.abs(j - mid)) + 0.04 * hash(`fd${i}`);
+    // a notch inside a clump stays shallow; the one where the next clump starts cuts deep
+    const split = j + 1 >= at + size;
+    out.push([k, tip ? 0.3 + long : split ? 0.24 : 0.36]);
+  }
+  return out;
+};
 
 // ---------------------------------------------------------------- strokes
 

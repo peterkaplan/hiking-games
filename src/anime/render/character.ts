@@ -7,7 +7,7 @@ import type { CharState, Look } from "./looks";
 import type { NeckRig } from "./body3d/limbs";
 import { bodyMode } from "./body-mode";
 import { modelled } from "./body3d/index";
-import { drawBody } from "./figure";
+import { drawBody, furLine } from "./figure";
 import { drawTurnBack, drawTurnFront, type HeadView, headViewFor, turningHeads, turnNeckOf } from "./turnhead";
 import { ink, vGrad } from "./pen";
 import { mixColor } from "./cel";
@@ -52,14 +52,13 @@ const drawFur = (ctx: Ctx2D, sk: Skeleton) => {
     };
     const trace = () => {
       ctx.beginPath();
-      for (let i = 0; i <= tufts * 2; i += 1) {
-        const k = i / (tufts * 2);
-        const [x, y] = edge(k, i % 2 === 0 ? -0.34 : -0.2 - hash(`fu${i}`) * 0.06);
+      // the tufts in clumps, hooked (figure.ts furLine)
+      for (const [k, off] of furLine("top", tufts)) {
+        const [x, y] = edge(k, off);
         ctx.lineTo(x, y);
       }
-      for (let i = tufts * 2 + 1; i >= 0; i -= 1) {
-        const k = i / (tufts * 2 + 1);
-        const [x, y] = edge(k, i % 2 === 0 ? 0.56 + hash(`fd${i}`) * 0.16 : 0.3);
+      for (const [k, off] of furLine("hem", tufts)) {
+        const [x, y] = edge(k, off);
         ctx.lineTo(x - side * 0.08, y);
       }
       ctx.closePath();
@@ -70,8 +69,8 @@ const drawFur = (ctx: Ctx2D, sk: Skeleton) => {
     trace();
     ctx.clip();
     ctx.beginPath();
-    for (let i = 0; i <= tufts; i += 1) {
-      const [x, y] = edge(i / tufts, i % 2 === 0 ? 0.22 : 0.08);
+    for (const [k, off] of furLine("shade", tufts)) {
+      const [x, y] = edge(k, off);
       ctx.lineTo(x, y);
     }
     ctx.lineTo(x1, y1 + 2);

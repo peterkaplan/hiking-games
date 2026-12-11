@@ -373,7 +373,7 @@ const keptFor = (look: Look, sk: Skeleton): Kept => {
     const round = roundOf(garments.torso, garments.stations);
     k = {
       garments,
-      torso: geometryOf({ ...garments.torso, round }),
+      torso: geometryOf({ ...garments.torso, round, fur: true }),
       round,
       skirt,
       rest: skirt ? Float32Array.from(garments.skirt?.mesh.pos ?? []) : null,
@@ -962,7 +962,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   poseSkirt(k, o.swayParts?.skirt ?? o.sway, skinner(body, sk.build, true), pose.legs, body.sat > 0);
   const [left, right] = pose.arms;
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
-  const torso = geometryOf({ ...skinned(capeSwung(k, o.swayParts?.cape ?? 0), skin), round: skinnedRound(k, skin) });
+  const torso = geometryOf({ ...skinned(capeSwung(k, o.swayParts?.cape ?? 0), skin), round: skinnedRound(k, skin), fur: true });
   // standing, with the cloth below the hips going with the pelvis (see skinner), the coat is the rest coat tipped
   // with the pelvis, and the trousers are kept inside it; a seated, kneeling or bowed body's thighs are not under
   // its hem the way a standing body's are
