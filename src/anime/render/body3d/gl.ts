@@ -26,6 +26,8 @@ import {
 } from "three";
 import { lineFloor, screenKeyNow, setScreenKey, toRgb } from "../cel";
 import { LINE as HOUSE_LINE, setFramePx } from "../pen";
+import { styleNow } from "../style";
+import { printHouse, setHouseKeyLight } from "./house";
 import { type Mesh as Built, CARD, MARK, normalsOf, PAINT } from "./mesh";
 import { type Material, MATERIALS, materialOf } from "./material";
 import { GROUPS, ID } from "./outfit";
@@ -78,6 +80,7 @@ const HOUSE_LIGHT = LIGHT.clone();
  * in the light of a set built in 3D (set3d/); `null` puts back the house light.
  */
 export const setKeyLight = (dir: readonly [number, number, number] | null) => {
+  setHouseKeyLight(dir);
   if (dir === null) {
     LIGHT.copy(HOUSE_LIGHT);
     return;
@@ -109,7 +112,7 @@ const HALF = (HOUSE_LINE * WEIGHT.outline * 1.45) / 2;
  * The screen's pen (video): half the outline's width in pixels of a 1080-wide frame, the head's weight held
  * between these, and the same for a line inside the figure and a drape fold.
  */
-const PEN = { outline: [0.8, 1.3], inner: [0.55, 0.9], fold: 0.6 } as const;
+const PEN = { outline: [0.8, 1.3], inner: [0.55, 0.7], fold: 0.6 } as const;
 /** Print up to this many times finer than the canvas and let drawImage filter it down: the antialiasing. */
 const SUPER = 2;
 /** Never print coarser than this, however much of the frame the figure fills. */
@@ -282,16 +285,36 @@ const KEY_SIDE = 0.15;
 /**
  * A limb's shadow on video, drawn as a key animator draws one rather than lit from the limb's normals. The side
  * away from the key is chosen once for each bone (toward the body's middle when the key lies along the bone), and
- * the shadow is a band running in from the limb's outline on that side, whose share of the limb's width follows a
- * profile down the whole limb: from `end` at the shoulder or the hip it widens to `upperArm` or `upperLeg` a third of
- * the way to the elbow or knee, carries on through the joint at `lower` and narrows to `end` again at the wrist or
- * ankle, one shape from end to end and never a stripe floating mid-limb. At the elbow and knee a wedge of shadow
- * notches in from the inside of the bend, `notch` of the width deep
- * (straight to fully bent), `notchLen` long either side of the joint (figure units). A limb on the side of the body
+ * the shadow is a band running in from the limb's outline on that side. On each bone it is a leaf, never a stripe of
+ * one width: its share of the limb's width is `arm` or `leg` times a profile along the bone, `root` of it at the
+ * shoulder or the hip (arm, leg), swelling to `swell` of it over `swellAt` of the bone, easing to `joint` of it at the
+ * elbow or the knee from either side and to `cuff` at the wrist or the ankle, so its edge curves and pinches at the
+ * joint. There a wedge of shadow `notch` of the width deep (straight to fully bent, the straight limb's floor at least)
+ * and `notchLen` long either side (figure units: a quarter of a head's radius at least) runs from the inside of the
+ * bend; on the band's own side it runs on past the band's edge, so even a straight limb breaks at its elbow or knee.
+ * From the wedge's tip a fold line (the pen's fold weight) crosses `crease` of the limb's width, tapering out and
+ * bowing `bow` of the wedge's length toward the hand or the foot. A painted shadow bias (the mesh's `bias`) widens the
+ * band by `bias` of it (a bias of -0.3 under an elbow takes 0.18 more of the width). Bare skin's band is `skin` of
+ * the width times the same profile. A limb on the side of the body
  * away from the key is in shadow all over, so the far arm, the far side of the torso and the far leg read as one
  * shadow and the near limbs as lit forms with one shaped band each.
  */
-const LIMB_BAND = { upperArm: 0.4, upperLeg: 0.44, lower: 0.34, end: 0.12, notch: [0.12, 0.34], notchLen: 0.24 } as const;
+const LIMB_BAND = {
+  arm: 0.3,
+  leg: 0.32,
+  root: [0.6, 0.75],
+  swell: 1.35,
+  swellAt: [0.45, 0.65],
+  joint: 0.9,
+  cuff: 0.85,
+  notch: [0.15, 0.32],
+  notchLen: 0.24,
+  notchMin: 0.25 * 1.27,
+  crease: 0.4,
+  bow: 0.35,
+  bias: 0.6,
+  skin: 0.35,
+} as const;
 /**
  * Cloth that hangs on video (a skirt or a robe below the waist, a cape), drawn as a key animator draws it rather
  * than lit from its normals. The side away from the key is chosen once for the figure; the shadow is a band running
@@ -309,6 +332,11 @@ const DRAPE_CODE = 8;
  * (figure units) below it, unless that stands more than `gap` further from the lens.
  */
 const DRAPE_CAST = { reach: 0.14, gap: 0.05 } as const;
+/**
+ * A leg under hanging cloth (a skirt, a coat's hem): the cloth's shadow straight down it for `reach` (figure units:
+ * 0.18 of a head's radius), `lit` of that on the leg's side toward the key and `shade` of it on the side away.
+ */
+const LEG_CAST = { reach: 0.18 * 1.27, lit: 0.75, shade: 1.25 } as const;
 /**
  * The cel pass marks a limb's pixels by its alpha: 1 - (code + 1) / LIMB_CODE, the code being the limb (0..3 as the
  * slots go) plus 4 within RIM_ACROSS of the limb's own outline as the lens sees it; 1 off the limbs.
@@ -388,6 +416,20 @@ const ERMINE = {
 } as const;
 
 /**
+ * The ermine roll's edge on video: rounded lobes `wide` apart along the roll (figure units, the width wandering by
+ * `wander` of a lobe), hanging `deep` of the way down its underside past ERMINE's `cut` (0.65 to 1: 0.08 to 0.13 of a
+ * head's radius on the screen), so 5 to 7 lobes across a king's shoulders, not a row of teeth; the top in smaller
+ * lobes `topWide` apart, `topDeep` of its top share high.
+ */
+const ROLL_LOBE = { wide: 0.75, wander: 0.18, deep: [0.65, 1.0], topWide: 0.38, topDeep: 0.8 } as const;
+/**
+ * The head's shadow on the roll under the chin: `wide` of the head's radius either side of the chin, set `shift` of
+ * it away from the key, bitten down from the roll's top to `low` (the normal's upward share) at its middle, its
+ * bottom rounded as a U (`round`: the power of its edge's curve).
+ */
+const ROLL_CHIN = { wide: 0.5, shift: 0.25, low: -0.05, round: 2.5 } as const;
+
+/**
  * A plate's streak on video, where the key glints back at the lens: down the plate where its normal turns, round
  * the plate, to the half way between the key and the lens, on the key's half of it; `half` wide either side
  * (figure units) at its widest, from `top` to `bottom` of the plate's length and tapering to points at both, its
@@ -397,7 +439,8 @@ const ERMINE = {
  * plate's colour to white, and only on a plate at least `long` from top to foot (1.2 head radii: a breastplate, a
  * backplate, a greave's shin): on a shorter one (a sabaton's toe, a gauntlet's cuff, a knee cop, 0.4 to 0.9 of a head's
  * radius) it is a white oval, a glint, which only the sword has. Down the
- * breastplate's streak on its shadow side runs one dark band `band` wide, `bandInk` of the way to the ink.
+ * breastplate's streak on its shadow side runs one band in the plate's shadow tone, `band` wide (figure units) but
+ * never under `bandPx[0]` or over `bandPx[1]` pixels at its widest.
  */
 /** How far a plate's normal turns from one edge to the other, taken as the same for every plate (radians). */
 const PLATE_RANGE = 2.2;
@@ -413,7 +456,7 @@ const STREAK = {
   lens: 0.85,
   long: 1.2 * 1.27,
   band: 0.04 * 1.27,
-  bandInk: 0.5,
+  bandPx: [4, 6],
 } as const;
 /** The mask's blur group of lame k (1..63): past every piece number, so each lame is a group of its own. */
 const LAME_GROUP = 160;
@@ -423,6 +466,12 @@ const LAME_GROUP = 160;
  * takes no cast shadow either, so its one tone is its normal's.
  */
 const LAME_NO = { lames: 55, narrow: 8 } as const;
+/**
+ * A lame on video, drawn and not lit by facets: all of it in shadow when the way it faces as a whole is turned from
+ * the key, and on every lame its lower `foot` share (down the plate, platesOf) in the plate's shadow tone, the edge it
+ * stands out over the next by. Each vertex's normal is counted `besides` over how square it faces the front.
+ */
+const LAME_SHADE = { foot: 0.35, besides: 0.25 } as const;
 
 /**
  * A plate's shadow against the plate as it is seen lit: this share of its lightness (OKLab) and this much more of
@@ -480,6 +529,7 @@ uniform vec3 uMidAt;
 uniform vec3 uMidSide;
 uniform float uFarSide;
 uniform float uLimbOn;
+uniform vec4 uHead;
 uniform vec3 uSegA[${LIMB_SEGS}];
 uniform vec3 uSegB[${LIMB_SEGS}];
 uniform vec3 uSegP[${LIMB_SEGS}];
@@ -527,11 +577,13 @@ float drapeFolds(vec3 p, float px) {
 ${METAL_SHADE}
 /** The share of a limb's width its band of shadow covers, a share t of the way along its upper or lower bone (LIMB_BAND). */
 float limbShare(bool arm, bool lower, float t) {
-  if (!lower) {
-    float top = arm ? ${LIMB_BAND.upperArm.toFixed(2)} : ${LIMB_BAND.upperLeg.toFixed(2)};
-    return mix(${LIMB_BAND.end.toFixed(2)}, top, smoothstep(0.0, 0.3, t)) * (1.0 - 0.12 * smoothstep(0.5, 1.0, t));
-  }
-  return mix(${LIMB_BAND.lower.toFixed(2)}, ${LIMB_BAND.end.toFixed(2)}, smoothstep(0.5, 1.0, t));
+  float base = arm ? ${LIMB_BAND.arm.toFixed(3)} : ${LIMB_BAND.leg.toFixed(3)};
+  float from = lower ? ${LIMB_BAND.joint.toFixed(3)} : arm ? ${LIMB_BAND.root[0].toFixed(3)} : ${LIMB_BAND.root[1].toFixed(3)};
+  float to = lower ? ${LIMB_BAND.cuff.toFixed(3)} : ${LIMB_BAND.joint.toFixed(3)};
+  float p = t < ${LIMB_BAND.swellAt[0].toFixed(3)}
+    ? mix(from, ${LIMB_BAND.swell.toFixed(3)}, smoothstep(0.0, ${LIMB_BAND.swellAt[0].toFixed(3)}, t))
+    : mix(${LIMB_BAND.swell.toFixed(3)}, to, smoothstep(${LIMB_BAND.swellAt[1].toFixed(3)}, 1.0, t));
+  return base * p;
 }
 /**
  * Which bone of the limb mesh (vLimb: 1 left arm, 2 right arm, 3 the legs) this point is on: its slot (-1 for
@@ -573,26 +625,29 @@ void main() {
   }
   bool roll = uVideo > 0.5 && limbMesh == ${ERMINE.roll};
   bool rollTail = false;
+  // where along the roll's lobes this is (ROLL_LOBE): -1 to 1 across a lobe, for its edge and its shadow's
+  float lobeU = 0.0;
   if (roll) {
-    // tufts along the roll: its lower and upper edge cut into points, hooked outward
+    // the roll's lower edge in rounded lobes (ROLL_LOBE), its top in smaller ones, with a black tail hanging here and
+    // there
     float s = vW.x;
     float hook = vW.x < uMidAt.x ? -1.0 : 1.0;
     float sp = ${ERMINE.spacing.toFixed(3)};
-    float wide = 0.5 * sp;
     float ny = normalize(vN).y;
     float low = clamp((-ny - ${ERMINE.cut.toFixed(2)}) / ${(1 - ERMINE.cut).toFixed(2)}, 0.0, 1.0);
     float high = clamp((ny - ${ERMINE.top.toFixed(2)}) / ${(1 - ERMINE.top).toFixed(2)}, 0.0, 1.0);
-    bool keep = low <= 0.0 && high <= 0.0;
+    // a lobe's cell, its width wandering a little along the roll
+    float w = s / ${ROLL_LOBE.wide.toFixed(3)} + ${ROLL_LOBE.wander.toFixed(2)} * sin(s * 2.3 + 0.7);
+    float cl = floor(w);
+    lobeU = 2.0 * fract(w) - 1.0;
+    float deep = mix(${ROLL_LOBE.deep[0].toFixed(2)}, ${ROLL_LOBE.deep[1].toFixed(2)}, hash(vec2(cl, 17.0)));
+    float wt = s / ${ROLL_LOBE.topWide.toFixed(3)} + 0.31;
+    float ut = 2.0 * fract(wt) - 1.0;
+    bool keep = low <= deep * sqrt(max(0.0, 1.0 - lobeU * lobeU)) && high <= ${ROLL_LOBE.topDeep.toFixed(2)} * sqrt(max(0.0, 1.0 - ut * ut));
     float c0 = floor(s / sp);
     for (int k = -1; k <= 1; k++) {
       float c = c0 + float(k);
       float at = (c + 0.5 + ${ERMINE.jitter.toFixed(2)} * (2.0 * hash(vec2(c, 5.0)) - 1.0)) * sp;
-      float len = mix(${ERMINE.len[0].toFixed(2)}, ${ERMINE.len[1].toFixed(2)}, hash(vec2(c, 11.0)));
-      // the tip curves out toward the hook as it narrows, its sides swelling (a lock, not a tooth)
-      float f = min(low / len, 1.0);
-      float x = s - at - hook * ${ERMINE.hook.toFixed(2)} * sp * f * f;
-      keep = keep || (low > 0.0 && abs(x) < wide * (1.0 - pow(f, 1.6)));
-      keep = keep || (high > 0.0 && abs(s - at) < wide * (1.0 - high / (0.6 * len)));
       // a black tail, its point up, hanging from every so many tufts, on the side seen
       if (hash(vec2(c, 9.0)) < ${ERMINE.every.toFixed(2)} && n.z > 0.35) {
         float v0 = 0.12 + 0.18 * hash(vec2(c, 13.0));
@@ -667,7 +722,7 @@ void main() {
   int mat = materialOf(int(round(vId)));
   // N.L, pushed on or off by the shadow bias painted on the mesh
   float d = dot(seen, uLight) + vBias;
-  // on video a lame is shaded from its normal along its length only, and a narrow piece from one normal for all of it
+  // on video a lame, and a narrow piece, is shaded from one normal for all of it (LAME_SHADE)
   int lameNo = 0;
   if (uVideo > 0.5 && dot(vLame.xyz, vLame.xyz) > 1e-6) {
     vec3 ln = normalize(vLame.xyz);
@@ -675,6 +730,8 @@ void main() {
     d = dot(normalize(vec3(ln.x, ln.y * uFlatten, ln.z)), uLight) + vBias;
     lameNo = int(round(vLame.w));
   }
+  // and a lame's foot is its shadow, the edge it stands out over the next by
+  bool lameFoot = lameNo > 0 && lameNo <= ${LAME_NO.lames} && vPlateV >= ${(1 - LAME_SHADE.foot).toFixed(2)};
   int pid = int(round(vId));
   // the line placed to shape the figure is the torso's; a limb is a tube, and a tube under a raised line is lit
   // only down its middle, a stripe with shadow on both sides. On video a limb keeps the house line and its side
@@ -693,7 +750,7 @@ void main() {
   float inner = limbVideo ? smoothstep(${LIMB_INNER.from.toFixed(2)}, ${LIMB_INNER.to.toFixed(2)}, -sign(side) * dot(nw.xz, uMidSide.xz)) : 0.0;
   bool farLeg = limbVideo && leg && uFarSide != 0.0 && side * uFarSide > 0.0;
   float limbLine = ${TERMINATOR.toFixed(2)} + (farLeg ? ${LIMB_INNER.far.toFixed(2)} : 0.0);
-  bool dark = inside || (limbVideo ? d - ${LIMB_INNER.depth.toFixed(2)} * inner < limbLine : d < (inset ? uTerminator - ${INSET.slack.toFixed(2)} : uTerminator));
+  bool dark = inside || lameFoot || (limbVideo ? d - ${LIMB_INNER.depth.toFixed(2)} * inner < limbLine : d < (inset ? uTerminator - ${INSET.slack.toFixed(2)} : uTerminator));
   if (limbVideo && !farLeg && !inside && inner < 0.25 && length(n.xy) > 0.2 && dot(normalize(n.xy), uLight.xy) > 0.0) {
     dark = false;
   }
@@ -701,13 +758,18 @@ void main() {
   // (everything on the limb's mesh but its plates' lames, shaded as lames, and the shoes, which are not tubes)
   int bone = -1;
   bool limbRimHere = false;
+  float limbInk = 0.0;
   if (drawnLimb && lameNo == 0 && pid != ${ID.shoeL} && pid != ${ID.shoeR}) {
     float t;
     bone = boneAt(limbMesh, t);
     if (bone >= 0) {
       vec4 f = uSegF[bone];
       bool lower = bone - (bone / 2) * 2 == 1;
-      float share = f.x > 0.5 ? 1.0 : limbShare(bone < 4, lower, t);
+      bool arm = bone < 4;
+      // a leaf down each bone (LIMB_BAND), widened where the mesh is painted to take more shadow
+      // (bare skin a little wider, LIMB_BAND skin)
+      float skinWide = mat == ${MAT.skin} ? ${LIMB_BAND.skin.toFixed(2)} / (arm ? ${LIMB_BAND.arm.toFixed(2)} : ${LIMB_BAND.leg.toFixed(2)}) : 1.0;
+      float share = f.x > 0.5 ? 1.0 : limbShare(arm, lower, t) * skinWide - ${LIMB_BAND.bias.toFixed(2)} * vBias;
       // how far across the limb as the lens sees it, -1 to 1 from one side of its outline to the other: the point's
       // offset from the bone's line (carried on past the joint, so a shoulder's or a knee's ball reads as more of the
       // tube), across the picture, over its length; the band always runs in from the outline on its side
@@ -717,14 +779,36 @@ void main() {
       float across = dot(off.xy, uSegP[bone].xy) / ol;
       bool band = across > 1.0 - 2.0 * share;
       limbRimHere = abs(across) > ${RIM_ACROSS.toFixed(2)};
-      float fromJoint = (lower ? t : 1.0 - t) * distance(uSegA[bone], uSegB[bone]);
+      float len = distance(uSegA[bone], uSegB[bone]);
+      float fromJoint = (lower ? t : 1.0 - t) * len;
       // the notch is the sleeve's or the leg's own fold: not on a cuff or a gauntlet that the bend comes close to
       bool cuff = (pid >= ${ID.cuffL} && pid <= ${ID.cuffR}) || pid == ${ID.shirtCuffL} || pid == ${ID.shirtCuffR} ||
         pid == ${ID.gauntletL} || pid == ${ID.gauntletR} || pid == ${ID.bracerL} || pid == ${ID.bracerR};
-      float deep = cuff ? 0.0 : f.y * max(0.0, 1.0 - fromJoint / f.z);
-      bool notch = deep > 0.0 && dot(off.xy, uSegC[bone].xy) / ol > 1.0 - 2.0 * deep;
-      // a plate on the limb (a gauntlet, a greave) keeps its own facets' light: only on the shadow side all of it
-      dark = mat == ${MAT.metal} ? dark || f.x > 0.5 : inside || band || notch;
+      float fade = max(0.0, 1.0 - fromJoint / f.z);
+      float deep = cuff ? 0.0 : f.y * fade;
+      // across the limb toward the inside of the bend; on the band's own side the wedge runs on past the band's edge
+      // (the band's share at the joint), so a straight limb's elbow or knee still breaks its shadow
+      float acrossC = dot(off.xy, uSegC[bone].xy) / ol;
+      bool inBand = dot(uSegC[bone].xy, uSegP[bone].xy) > 0.5 && f.x < 0.5;
+      float shareJ = inBand ? limbShare(arm, lower, lower ? 0.0 : 1.0) : 0.0;
+      bool notch = deep > 0.0 && acrossC > 1.0 - 2.0 * (shareJ + deep);
+      // the fold line from the wedge's tip at the joint, across the limb (LIMB_BAND crease), tapering out and bowing
+      // toward the hand or the foot
+      if (!cuff && f.x < 0.5 && fromJoint < f.z && mat != ${MAT.metal}) {
+        float tip = 1.0 - 2.0 * (shareJ + f.y);
+        float q = (tip - acrossC) / ${(2 * LIMB_BAND.crease).toFixed(3)};
+        if (q > 0.0 && q < 1.0) {
+          float along = lower ? fromJoint : -fromJoint;
+          float bow = ${LIMB_BAND.bow.toFixed(3)} * f.z * q * q;
+          float px = max(length(fwidth(vW.xy)), 1e-4);
+          // a brush stroke: half its weight where it leaves the wedge, full a fifth of the way, tapering out to its end
+          float qc = clamp(q, 0.0, 1.0);
+          float hw = 1.2 * uFoldHalf * (qc < 0.2 ? mix(0.5, 1.0, qc / 0.2) : pow(1.0 - (qc - 0.2) / 0.8, 0.8));
+          limbInk = clamp((hw - abs(along - bow)) / px + 0.5, 0.0, 1.0);
+        }
+      }
+      // a plate on the limb (a gauntlet, a greave) takes the limb's band and notch, as the sleeve would
+      dark = inside || band || notch;
     }
   }
   // hanging cloth on video (DRAPE): a band in from the outline on the side away from the key, fold wedges from the
@@ -777,17 +861,18 @@ void main() {
   vec3 lit = vFill;
   vec3 shade = vShade;
   if (roll) {
-    // the shadow on an ermine roll is one shape: over its lower part (below the shade line as a normal's upward share), its
-    // top edge a scallop per clump of tufts, lowest at a clump's middle where it turns most to the light; and the
-    // side turned from the key, along the key's own edge (a tuft-by-tuft edge left lit islands in the shade)
-    float lc = fract(vW.x / ${ERMINE.clump.toFixed(3)} + 0.37);
-    float sc = pow(sin(3.14159265 * lc), 0.7);
-    // where the key's own edge crosses the roll it runs round the tufts stacked up the roll, a lobe per so much of
-    // the normal's upward share (ERMINE lobes), not straight down
+    // the shadow on an ermine roll is drawn, not lit: its underside, its top edge a scallop following the lobes below
+    // (lowest at a lobe's middle, where the fur bulges out toward the light), and the head's shadow under the chin, a
+    // U bitten down into the roll's top a little away from the key (ROLL_CHIN); nowhere the key's own edge
+    float sc = sqrt(max(0.0, 1.0 - lobeU * lobeU));
     float ny = normalize(vN).y;
-    float lobe = pow(abs(sin(3.14159265 * (ny + 1.0) / ${ERMINE.lobes.toFixed(2)})), 0.7);
-    dark = inside || ny < ${ERMINE.shade.toFixed(2)} - ${ERMINE.scallop.toFixed(2)} * sc ||
-      d < uTerminator + ${ERMINE.edge.toFixed(2)} * (0.5 - lobe);
+    dark = inside || ny < ${ERMINE.shade.toFixed(2)} - ${ERMINE.scallop.toFixed(2)} * sc;
+    if (uHead.w > 0.0) {
+      float keyX = length(uLight.xy) > 1e-3 ? normalize(uLight.xy).x : 0.0;
+      float half1 = ${ROLL_CHIN.wide.toFixed(2)} * uHead.w;
+      float dx = (vW.x - (uHead.x - keyX * ${ROLL_CHIN.shift.toFixed(2)} * uHead.w)) / half1;
+      dark = dark || (abs(dx) < 1.0 && ny > ${ROLL_CHIN.low.toFixed(2)} + ${(1 - ROLL_CHIN.low).toFixed(2)} * pow(abs(dx), ${ROLL_CHIN.round.toFixed(2)}));
+    }
     if (rollTail) {
       lit = vec3(${ERMINE.color.map((c) => (c / 255).toFixed(3)).join(", ")});
       shade = lit;
@@ -838,9 +923,9 @@ void main() {
       float lens = plate ? clamp((half1 - abs(toShade)) / upp + 0.5, 0.0, 1.0) : 0.0;
       // the dark band down its shadow side, on the breastplate
       bool chest = pid == ${ID.breastplate} || pid == ${ID.breastplate2};
-      float bandEnd = half1 + ${STREAK.band.toFixed(3)} * sqrt(taper);
+      float bandEnd = half1 + clamp(${STREAK.band.toFixed(3)}, ${STREAK.bandPx[0].toFixed(1)} * upp, ${STREAK.bandPx[1].toFixed(1)} * upp) * sqrt(taper);
       float band = plate && chest && taper > 0.0 ? clamp((toShade - half1) / upp + 0.5, 0.0, 1.0) * clamp((bandEnd - toShade) / upp + 0.5, 0.0, 1.0) : 0.0;
-      lit = mix(lit, mix(vFill, vInk, ${STREAK.bandInk.toFixed(2)}), band);
+      lit = mix(lit, metalShade(lit), band);
       lit = mix(lit, mix(vFill, vec3(1.0), ${STREAK.lens.toFixed(2)}), lens);
       // the hairline beside it, too fine for the mask: drawn in the plate's own colour (past the band, on the chest)
       float th = (vPlateV - ${STREAK.hairAt[0].toFixed(2)}) / ${(STREAK.hairAt[1] - STREAK.hairAt[0]).toFixed(2)};
@@ -878,6 +963,9 @@ void main() {
     if (drape) {
       ink = max(ink, drapeInk);
     }
+  }
+  if (!inside) {
+    ink = max(ink, limbInk);
   }
   if (mat == ${MAT.leather} && !inside) {
     float rim = abs(n.z - 0.42);
@@ -1371,6 +1459,27 @@ void main() {
         }
       }
     }
+    // a leg under a skirt or a coat's hem: that cloth's shadow straight down it (LEG_CAST), deeper on its side away
+    // from the key
+    if (dark < 1.0 && limb >= 2) {
+      float away = length(n0.xy) > 1e-3 ? dot(normalize(n0.xy), -uKeyFig) : 0.0;
+      float reach = ${LEG_CAST.reach.toFixed(3)} * mix(${LEG_CAST.lit.toFixed(2)}, ${LEG_CAST.shade.toFixed(2)}, smoothstep(-0.6, 0.8, away)) * uLimbPx;
+      for (int k = 1; k <= 24; k++) {
+        float t = reach * float(k) / 24.0;
+        ivec2 q = p + ivec2(round(uUpPx * t));
+        if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
+          break;
+        }
+        float aq = texelFetch(tCol, q, 0).a;
+        if (aq < 0.5) {
+          break;
+        }
+        if (drapeOf(aq)) {
+          dark = depthAt(q) > z0 - ${DRAPE_CAST.gap.toFixed(3)} ? 1.0 : 0.0;
+          break;
+        }
+      }
+    }
     oMask = vec4(dark, float(g + 1) / 255.0, gloss, 1.0);
     return;
   }
@@ -1774,31 +1883,56 @@ void main() {
 
 /**
  * On the screen a line inside the figure shorter than `run` (figure units: about 0.15 of a head's radius) is
- * dropped: a crease or fold that comes and goes along its length leaves dashes and dots, not a stroke. The line is
- * walked both ways from each of its pixels, a step at a time to the neighbour most nearly straight on (turning no
- * more than a right angle, `cone`, so a lame's edge goes round its corner into the next), and its length is how far
- * the walk gets from where it set off, up to `most` pixels. A line that runs into an outline is kept however short, as a
- * fold running in from the silhouette is drawn. A line inside the figure is lighter than `inner` on the screen and an
- * outline never is (EDGE_FRAG's screen pen: 0.69 of the outline at most).
+ * dropped: a crease or fold that comes and goes along its length leaves dashes and dots, not a stroke. The lines are
+ * first boiled down to blocks of `block` pixels a side (each block the strongest kind of line in it: none, a line
+ * inside the figure, an outline), and each block of a line inside the figure is walked both ways, a block at a time to
+ * the neighbour most nearly straight on (turning no more than a right angle, `cone`, so a lame's edge goes round its
+ * corner into the next), its length how far the walk gets from where it set off, up to `most` blocks. A line that
+ * runs into an outline is kept however short, as a fold running in from the silhouette is drawn. A line inside the
+ * figure is lighter than `inner` on the screen and an outline never is (EDGE_FRAG's screen pen: 0.69 of the outline
+ * at most). The line's own pixels are kept or dropped with their block (ROW_FRAG). A kept line narrows to a point over
+ * the last `taper` of its length at each end that does not run into an outline (its length as far as the walk goes).
  */
-const INNER_RUN = { run: 0.19, inner: 0.695, most: 48, cone: 0.0 } as const;
-const PRUNE_FRAG = `
+const INNER_RUN = { run: 0.19, inner: 0.695, most: 24, cone: 0.0, block: 2, taper: 0.15 } as const;
+/** Each block of the edges as the kind of line in it (PRUNE_FRAG): r 0 none, 0.5 inside the figure, 1 an outline. */
+const BLOCK_FRAG = `
 precision highp float;
 precision highp int;
 uniform sampler2D tEdge;
 uniform vec2 uSize;
+out vec4 oKind;
+void main() {
+  ivec2 b = ivec2(gl_FragCoord.xy);
+  ivec2 size = ivec2(uSize);
+  float k = 0.0;
+  for (int y = 0; y < ${INNER_RUN.block}; y++) {
+    for (int x = 0; x < ${INNER_RUN.block}; x++) {
+      ivec2 q = b * ${INNER_RUN.block} + ivec2(x, y);
+      if (q.x < size.x && q.y < size.y) {
+        float a = texelFetch(tEdge, q, 0).a;
+        k = max(k, a <= 0.0 ? 0.0 : (a >= ${INNER_RUN.inner} ? 1.0 : 0.5));
+      }
+    }
+  }
+  oKind = vec4(k, 0.0, 0.0, 1.0);
+}
+`;
+/** Whether each block's line inside the figure is kept (r 1) or dropped (r 0), walked on the blocks (BLOCK_FRAG). */
+const PRUNE_FRAG = `
+precision highp float;
+precision highp int;
+uniform sampler2D tKind;
+uniform vec2 uBlocks;
 uniform float uRun;
-out vec4 oEdge;
+out vec4 oKeep;
 // 0: nothing, 1: a line inside the figure, 2: an outline
 int kindAt(ivec2 q, ivec2 size) {
   if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
     return 0;
   }
-  float a = texelFetch(tEdge, q, 0).a;
-  return a <= 0.0 ? 0 : (a >= ${INNER_RUN.inner} ? 2 : 1);
+  return int(round(texelFetch(tKind, q, 0).r * 2.0));
 }
-// how far the line runs from p setting off along dir; past uRun if it meets an outline. The edge of a line can
-// skip a pixel where the stroke drawn over it does not (ROW_FRAG widens it), so a step may cross one empty pixel.
+// how far the line runs from p setting off along dir, in blocks; past uRun if it meets an outline
 float runFrom(ivec2 p, vec2 dir, ivec2 size) {
   ivec2 at = p;
   float len = 0.0;
@@ -1808,67 +1942,70 @@ float runFrom(ivec2 p, vec2 dir, ivec2 size) {
     }
     ivec2 best = ivec2(0);
     float most = -2.0;
-    for (int r = 1; r <= 2; r++) {
-      if (most > -1.0) {
-        break;
-      }
-      for (int dy = -r; dy <= r; dy++) {
-        for (int dx = -r; dx <= r; dx++) {
-          if (max(abs(dx), abs(dy)) != r) {
-            continue;
-          }
-          vec2 o = vec2(float(dx), float(dy));
-          float on = dot(o, dir) / length(o);
-          if (on < ${INNER_RUN.cone.toFixed(2)}) {
-            continue;
-          }
-          int got = kindAt(at + ivec2(dx, dy), size);
-          if (got == 2) {
-            return uRun + 1.0;
-          }
-          if (got == 1 && on > most) {
-            most = on;
-            best = ivec2(dx, dy);
-          }
+    for (int dy = -1; dy <= 1; dy++) {
+      for (int dx = -1; dx <= 1; dx++) {
+        if (dx == 0 && dy == 0) {
+          continue;
+        }
+        vec2 o = vec2(float(dx), float(dy));
+        float on = dot(o, dir) / length(o);
+        if (on < ${INNER_RUN.cone.toFixed(2)}) {
+          continue;
+        }
+        int got = kindAt(at + ivec2(dx, dy), size);
+        if (got == 2) {
+          return uRun + 1.0;
+        }
+        if (got == 1 && on > most) {
+          most = on;
+          best = ivec2(dx, dy);
         }
       }
     }
     if (most < -1.0) {
       break;
     }
-    vec2 step = vec2(best);
     at += best;
     len = max(len, length(vec2(at - p)));
-    dir = normalize(dir + normalize(step));
+    dir = normalize(dir + normalize(vec2(best)));
   }
   return len;
 }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  vec4 e = texelFetch(tEdge, p, 0);
-  oEdge = e;
-  if (uRun <= 0.0 || e.a <= 0.0 || e.a >= ${INNER_RUN.inner}) {
+  oKeep = vec4(1.0);
+  ivec2 size = ivec2(uBlocks);
+  if (uRun <= 0.0 || kindAt(p, size) != 1) {
     return;
   }
-  ivec2 size = ivec2(uSize);
-  // the longest of the four ways through this pixel
+  // the first of the four ways through this block that runs long enough, and how near this is to its nearer end: a
+  // stroke tapers to a point over its last INNER_RUN taper of its length (an end running into an outline is not an
+  // end: its walk comes back past uRun)
   for (int k = 0; k < 4; k++) {
     float a = 0.7853982 * float(k);
     vec2 dir = vec2(cos(a), sin(a));
     float ahead = runFrom(p, dir, size);
-    if (ahead + 1.0 >= uRun || ahead + 1.0 + runFrom(p, -dir, size) >= uRun) {
+    float behind = runFrom(p, -dir, size);
+    float len = ahead + behind + 1.0;
+    if (len >= uRun) {
+      oKeep = vec4(1.0, clamp((min(ahead, behind) + 0.5) / max(${INNER_RUN.taper.toFixed(2)} * len, 1.0), 0.0, 1.0), 0.0, 1.0);
       return;
     }
   }
-  oEdge = vec4(0.0);
+  oKeep = vec4(0.0, 0.0, 0.0, 1.0);
 }
 `;
 
-/** Along each row, the edge whose line reaches furthest toward this pixel: its offset and weight. */
+/**
+ * Along each row, the edge whose line reaches furthest toward this pixel: its offset and weight. A line inside the
+ * figure whose block was dropped (PRUNE_FRAG) is not there.
+ */
 const ROW_FRAG = `
 precision highp float;
 precision highp int;
 uniform sampler2D tEdge;
+uniform sampler2D tKeep;
+uniform float uPrune;
 uniform vec2 uSize;
 uniform int uReach;
 uniform float uHalf;
@@ -1884,6 +2021,11 @@ void main() {
       continue;
     }
     float f = texelFetch(tEdge, ivec2(x, p.y), 0).a;
+    if (uPrune > 0.5 && f > 0.0 && f < ${INNER_RUN.inner}) {
+      // dropped, or tapering toward its end
+      vec4 keep = texelFetch(tKeep, ivec2(x, p.y) / ${INNER_RUN.block}, 0);
+      f = keep.r < 0.5 ? 0.0 : f * keep.g;
+    }
     float reach = f * uHalf - abs(float(d));
     if (f > 0.0 && reach > best) {
       best = reach;
@@ -1918,6 +2060,7 @@ uniform vec4 uRim;
 uniform vec2 uRimDir;
 uniform float uRimReach;
 uniform float uMetalWhite;
+uniform float uTaper;
 uniform sampler2D tInk;
 uniform sampler2D tCut;
 out vec4 oColor;
@@ -1947,7 +2090,9 @@ void main() {
     vec4 n = texelFetch(tNear, ivec2(p.x, y), 0);
     if (n.a > 0.0) {
       float dx = round(n.r * 255.0) - 64.0;
-      float c = clamp(n.g * uHalf + 0.5 - sqrt(dx * dx + float(d * d)), 0.0, 1.0);
+      // (on video a line narrower than a pixel, as at a stroke's tapered end, fades as it narrows, not to a half-tone dot)
+      float thin = uTaper > 0.5 ? clamp(n.g * uHalf * 2.0, 0.0, 1.0) : 1.0;
+      float c = clamp(n.g * uHalf + 0.5 - sqrt(dx * dx + float(d * d)), 0.0, 1.0) * thin;
       if (c > cover) {
         cover = c;
         from = ivec2(p.x + int(dx), y);
@@ -2008,8 +2153,9 @@ type Gl = {
   /** the cape's pixels not drawn on the screen, scraps included (ISLAND_FRAG) */
   islands: WebGLRenderTarget;
   edges: WebGLRenderTarget;
-  /** the edges less the short lines inside the figure (INNER_RUN) */
-  pruned: WebGLRenderTarget;
+  /** the edges in blocks, and which blocks' lines inside the figure are kept (INNER_RUN) */
+  blocks: WebGLRenderTarget;
+  keep: WebGLRenderTarget;
   rows: WebGLRenderTarget;
   out: WebGLRenderTarget;
   scene: Scene;
@@ -2029,6 +2175,7 @@ type Gl = {
   cut: RawShaderMaterial;
   isle: RawShaderMaterial;
   edge: RawShaderMaterial;
+  block: RawShaderMaterial;
   prune: RawShaderMaterial;
   row: RawShaderMaterial;
   line: RawShaderMaterial;
@@ -2098,7 +2245,8 @@ const setup = (): Gl => {
   const slivers = flat(1);
   const islands = flat(1);
   const edges = flat(1);
-  const pruned = flat(1);
+  const blocks = flat(1);
+  const keep = flat(1);
   const rows = flat(1);
   const out = flat(1);
   const depthScale = { value: 0.5 / DEPTH_SPAN };
@@ -2118,6 +2266,7 @@ const setup = (): Gl => {
       uVideo: { value: 1 },
       uMidAt: { value: new Vector3() },
       uMidSide: { value: new Vector3() },
+      uHead: { value: new Vector4() },
       uFarSide: { value: 0 },
       uLimbOn: { value: 0 },
       uDrapeSide: { value: 0 },
@@ -2234,13 +2383,14 @@ const setup = (): Gl => {
     tShade: { value: target.textures[3] },
     tCut: { value: islands.texture },
   });
-  const prune = pass(PRUNE_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size }, uRun: { value: 0 } });
-  const row = pass(ROW_FRAG, { tEdge: { value: pruned.texture }, uSize: { value: size }, uReach: reach, uHalf: half });
+  const block = pass(BLOCK_FRAG, { tEdge: { value: edges.texture }, uSize: { value: size } });
+  const prune = pass(PRUNE_FRAG, { tKind: { value: blocks.texture }, uBlocks: { value: new Vector2() }, uRun: { value: 0 } });
+  const row = pass(ROW_FRAG, { tEdge: { value: edges.texture }, tKeep: { value: keep.texture }, uPrune: { value: 0 }, uSize: { value: size }, uReach: reach, uHalf: half });
   const line = pass(LINE_FRAG, {
     tInk: { value: target.textures[2] },
     tCut: { value: islands.texture },
     tNear: { value: rows.texture },
-    tEdge: { value: pruned.texture },
+    tEdge: { value: edges.texture },
     tCol: { value: target.textures[0] },
     tShade: { value: target.textures[3] },
     tMask: { value: maskA.texture },
@@ -2255,6 +2405,7 @@ const setup = (): Gl => {
     uRimDir: { value: new Vector2() },
     uRimReach: { value: 0 },
     uMetalWhite: { value: 0.85 },
+    uTaper: { value: 0 },
   });
   const tri = new BufferGeometry();
   tri.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -2277,7 +2428,8 @@ const setup = (): Gl => {
     slivers,
     islands,
     edges,
-    pruned,
+    blocks,
+    keep,
     rows,
     out,
     scene: new Scene(),
@@ -2295,6 +2447,7 @@ const setup = (): Gl => {
     cut,
     isle,
     edge,
+    block,
     prune,
     row,
     line,
@@ -2638,23 +2791,22 @@ const lamesOf = (m: Built, normals: Float32Array): Float32Array => {
     if (!LAMES.has(id)) {
       continue;
     }
-    // a band's normals all stand square to its axis; what turns along the axis (down its height) is taken out
-    const axis = leastAxis(spreadOf(nrm, verts).c);
-    let along = 0;
+    // a lame is lit or in shadow as one (LAME_SHADE): the mean of its normals, each counted by how square it faces
+    // the figure's front and a little besides, so a ring round the neck still has a way it faces
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
     for (const k of verts) {
       const n = nrm(k);
-      along += n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2];
+      const w = Math.max(0, n[2]) + LAME_SHADE.besides;
+      sx += n[0] * w;
+      sy += n[1] * w;
+      sz += n[2] * w;
     }
-    along /= verts.length;
+    const l = Math.hypot(sx, sy, sz) || 1;
     lame = (lame % LAME_NO.lames) + 1;
     for (const k of verts) {
-      const n = nrm(k);
-      const t = n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2] - along;
-      const x = n[0] - t * axis[0];
-      const y = n[1] - t * axis[1];
-      const z = n[2] - t * axis[2];
-      const l = Math.hypot(x, y, z) || 1;
-      out.set([x / l, y / l, z / l, lame], k * 4);
+      out.set([sx / l, sy / l, sz / l, lame], k * 4);
     }
   }
   return out;
@@ -3107,11 +3259,17 @@ const times: { ms: number; w: number; h: number; t: number }[] = [];
 let lastTerminator = TERMINATOR;
 export const printTimes = () => times.splice(0, times.length);
 
+
 /**
  * Print parts into the 2D context. `which` picks the pass: everything but the
  * late parts, or only the late parts (hidden where the rest is in front).
  */
 export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", o: PrintOpts = {}) => {
+  // every finish but the cel prints as it was approved (house.ts); this stream's shadow shapes, pen and key are the cel's
+  if (styleNow() !== "cel") {
+    printHouse(ctx, parts, which, o.persp ?? 0, o.folds);
+    return;
+  }
   const t0 = performance.now();
   const size = print(ctx, parts, which, o);
   if (size) {
@@ -3296,7 +3454,7 @@ const loadLimbs = (g: Gl, limbs: PrintLimb[] | null | undefined, key: Vector3, m
         C[j]?.set(px, py, 0);
       }
       const notch = LIMB_BAND.notch[0] + (LIMB_BAND.notch[1] - LIMB_BAND.notch[0]) * amount;
-      F[j]?.set(full ? 1 : 0, notch, LIMB_BAND.notchLen * Math.max(0.6, limb.r / 0.6), limb.kind === "arm" ? 0 : 1);
+      F[j]?.set(full ? 1 : 0, notch, Math.max(LIMB_BAND.notchMin, LIMB_BAND.notchLen * Math.max(0.6, limb.r / 0.6)), limb.kind === "arm" ? 0 : 1);
     }
   }
 };
@@ -3342,6 +3500,9 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   }
   if (g.line.uniforms.uMetalWhite) {
     g.line.uniforms.uMetalWhite.value = video ? STREAK.white : 0.85;
+  }
+  if (g.line.uniforms.uTaper) {
+    g.line.uniforms.uTaper.value = video ? 1 : 0;
   }
   // a fold is a fine line, but never finer than the page's floor under the line
   loadFolds(g, o.folds, video ? (PEN.fold * px) / scale : Math.max((HOUSE_LINE * WEIGHT.fold * 1.45) / 2, (lineFloor() * 0.6) / scale));
@@ -3389,6 +3550,8 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const mid = o.mid;
   (g.cel.uniforms.uMidAt?.value as Vector3).set(...(mid?.at ?? ([0, 0, 0] as const)));
   (g.cel.uniforms.uMidSide?.value as Vector3).set(...(mid?.side ?? ([0, 0, 0] as const)));
+  // the head, for its shadow under the chin on an ermine roll (ROLL_CHIN): x, y and z, its radius (0 for none)
+  (g.cel.uniforms.uHead?.value as Vector4).set(o.head?.at[0] ?? 0, o.head?.at[1] ?? 0, o.head?.at[2] ?? 0, o.head?.r ?? 0);
   if (g.cel.uniforms.uFarSide) {
     // the leg in shadow is the one on the side away from the key, as a drawing lights a pair of legs: one lit, the
     // other and the gap between them in shadow; with the key nearly in the figure's face, the one deeper from the lens
@@ -3591,10 +3754,19 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     renderer.clear(true, false, false);
   }
   run(g.edge, g.edges);
-  if (g.prune.uniforms.uRun) {
-    g.prune.uniforms.uRun.value = video ? Math.min(INNER_RUN.most, INNER_RUN.run * perUnit) : 0;
+  // the short lines inside the figure, found on blocks of the edges and dropped as the rows are read
+  const run0 = video ? Math.min(INNER_RUN.most, (INNER_RUN.run * perUnit) / INNER_RUN.block) : 0;
+  if (g.row.uniforms.uPrune) {
+    g.row.uniforms.uPrune.value = run0 > 0 ? 1 : 0;
   }
-  run(g.prune, g.pruned);
+  if (run0 > 0 && g.prune.uniforms.uRun) {
+    const bw = Math.ceil(w / INNER_RUN.block);
+    const bh = Math.ceil(h / INNER_RUN.block);
+    (g.prune.uniforms.uBlocks?.value as Vector2).set(bw, bh);
+    g.prune.uniforms.uRun.value = run0;
+    run(g.block, g.blocks, bw, bh);
+    run(g.prune, g.keep, bw, bh);
+  }
   run(g.row, g.rows);
   run(g.line, g.out);
   // back onto paper, and down into the drawing, filtered: the antialiasing

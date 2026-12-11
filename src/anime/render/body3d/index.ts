@@ -87,6 +87,17 @@ const labelNormal = (g: Garments, p: V3): V3 => (g.labels ?? []).find((l) => l.a
 
 /** How far round its hand point a drawn hand may reach, in head radii (figure.ts draws hands 1.35 times the rig's size). */
 const HAND_REACH = 1.9;
+/** The house finish's hands (every finish but the cel) are the size they were, within this of their hand point. */
+const HOUSE_HAND_REACH = 1.4;
+
+/**
+ * This stream's drawing is the cel finish's: every other finish (print, ink, wash, the manga page) draws a figure as
+ * it was approved (gl.ts hands their prints to house.ts), so its cape hangs still, its hands are not cut at the cuff
+ * and its light is each figure's own.
+ */
+const celLook = () => styleNow() === "cel";
+/** The cel finish on the screen (not a page with a floor under its lines). */
+const celVideo = () => celLook() && lineFloor() === 0;
 
 /**
  * A drawn hand cut where it goes into its sleeve: what lies back along the forearm, inside the sleeve's width, is
@@ -1084,8 +1095,8 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   poseSkirt(k, o.swayParts?.skirt ?? o.sway, skinner(body, sk.build, true), pose.legs, body.sat > 0);
   const [left, right] = pose.arms;
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
-  const video = lineFloor() === 0;
-  const torsoMesh = skinned(capeSwung(k, o.swayParts?.cape ?? 0, video), skin);
+  const video = celVideo();
+  const torsoMesh = skinned(capeSwung(k, celLook() ? (o.swayParts?.cape ?? 0) : 0, video), skin);
   if (video && k.cape) {
     const cam = new Vector3(0, 0, 1).transformDirection(toLens.clone().invert());
     clearShoulders(torsoMesh.pos, k.cape, shouldersOf(g, pose.arms, (p) => p, [cam.x, cam.y, cam.z]));
@@ -1168,16 +1179,18 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     // the drawn hand is painted at the rig's hand point, which the lens has already drawn bigger or smaller
     const kk = perspAt(at[2], view);
     const w = 1 / kk;
-    const clip = cuffClip(g, arm, (p) => {
-      const q = toView(p, [0, 0, 0], view);
-      return [q[0] * kk, -q[1] * kk, q[2]];
-    });
+    const clip = celLook()
+      ? cuffClip(g, arm, (p) => {
+          const q = toView(p, [0, 0, 0], view);
+          return [q[0] * kk, -q[1] * kk, q[2]];
+        })
+      : null;
     const card: Card = {
       paint: clipped(hand.paint, clip),
       x: at[0] * kk,
       y: -at[1] * kk,
       z: at[2] + 0.02,
-      reach: HAND_REACH,
+      reach: celLook() ? HAND_REACH : HOUSE_HAND_REACH,
       at: [at[0] * kk * w, at[1] * kk * w],
       scale: w,
     };
@@ -1227,7 +1240,7 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   );
   // the lens's way, in the torso's own frame
   const cam = yawed([0, 0, o.back ? -1 : 1], -pose.yaw);
-  swingCape(k, o.swayParts?.cape ?? 0, lineFloor() === 0 ? shouldersOf(g, pose.arms, (p) => yawed(p, -pose.yaw), cam) : []);
+  swingCape(k, celLook() ? (o.swayParts?.cape ?? 0) : 0, celVideo() ? shouldersOf(g, pose.arms, (p) => yawed(p, -pose.yaw), cam) : []);
   const [left, right] = pose.arms;
   // a sleeve with no drawn hand at its mouth (hands joined, or none) is closed, so it never shows its inside
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
@@ -1263,8 +1276,8 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   for (const hand of o.hands) {
     const arm = hand.side < 0 ? left : right;
     const flip = o.back ? -1 : 1;
-    const clip = cuffClip(g, arm, (p) => [p[0], -p[1], p[2] * flip]);
-    const card = { paint: clipped(hand.paint, clip), x: arm.hand[0], y: -arm.hand[1], z: arm.hand[2] + 0.02, reach: HAND_REACH };
+    const clip = celLook() ? cuffClip(g, arm, (p) => [p[0], -p[1], p[2] * flip]) : null;
+    const card = { paint: clipped(hand.paint, clip), x: arm.hand[0], y: -arm.hand[1], z: arm.hand[2] + 0.02, reach: celLook() ? HAND_REACH : HOUSE_HAND_REACH };
     const geo = cardGeometry(card);
     fresh.push(geo);
     parts.push({ geo, matrix: root, late: arms || arm.late, card });

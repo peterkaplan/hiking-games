@@ -1,4 +1,4 @@
-import { setKnockout, setSolidInk, toRgb } from "./cel";
+import { setCelFinish, setKnockout, setSolidInk, toRgb } from "./cel";
 import type { Look } from "./looks";
 
 /**
@@ -28,6 +28,8 @@ export const setStyle = (name: string | undefined) => {
   current = STYLES.find((s) => s === name) ?? "cel";
   setKnockout(current === "ink" || current === "print" || current === "manga");
   setSolidInk(current === "manga");
+  // the cel finish's own pen, inks and hands (cel.ts); every other finish keeps the house's
+  setCelFinish(current === "cel");
 };
 
 export const styleNow = () => current;
