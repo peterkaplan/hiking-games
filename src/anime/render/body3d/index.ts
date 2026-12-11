@@ -1173,7 +1173,7 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
       return [q[0] * kk, -q[1] * kk, q[2]];
     });
     const card: Card = {
-      paint: clipped(hand.paint, clip),
+      paint: clipped(hand.paint, (globalThis as { __noClip?: boolean }).__noClip ? null : clip),
       x: at[0] * kk,
       y: -at[1] * kk,
       z: at[2] + 0.02,
@@ -1264,7 +1264,7 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     const arm = hand.side < 0 ? left : right;
     const flip = o.back ? -1 : 1;
     const clip = cuffClip(g, arm, (p) => [p[0], -p[1], p[2] * flip]);
-    const card = { paint: clipped(hand.paint, clip), x: arm.hand[0], y: -arm.hand[1], z: arm.hand[2] + 0.02, reach: HAND_REACH };
+    const card = { paint: clipped(hand.paint, (globalThis as { __noClip?: boolean }).__noClip ? null : clip), x: arm.hand[0], y: -arm.hand[1], z: arm.hand[2] + 0.02, reach: HAND_REACH };
     const geo = cardGeometry(card);
     fresh.push(geo);
     parts.push({ geo, matrix: root, late: arms || arm.late, card });

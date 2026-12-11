@@ -828,16 +828,26 @@ void main() {
 }
 `;
 
+/**
+ * The piece number a part drawn only to hide (the body under a late arm) leaves behind, with its ink and depth, in a
+ * pixel that stays empty: a drawn hand cut by it gets that part's line along the cut (see EDGE_FRAG).
+ */
+const HIDER = 249;
 const DEPTH_FRAG = `
 precision highp float;
+in vec3 vInk;
+in float vZ;
+uniform float uDepthScale;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 layout(location = 2) out vec4 oInk;
 layout(location = 3) out vec4 oShade;
+${DEPTH_OUT}
 void main() {
+  vec2 z = depthBytes(vZ);
   oCol = vec4(0.0);
-  oInfo = vec4(0.0);
-  oInk = vec4(0.0);
+  oInfo = vec4(${HIDER}.0 / 255.0, 0.5, 0.5, z.x);
+  oInk = vec4(vInk, z.y);
   oShade = vec4(0.0);
 }
 `;
@@ -1380,6 +1390,28 @@ void main() {
   }
   vec4 i0 = texelFetch(tInfo, p, 0);
   int id0 = pieceOf(i0);
+  if (uScreen > 0.5 && id0 == ${CARD}) {
+    // a drawn hand cut where a piece stands in front of it (a hand hanging behind the thigh), or a part drawn only to
+    // hide (the body under a late arm): that piece's outline along the cut, in its ink, on the hand's side of it too,
+    // so the line runs down the cut and not only a hair's width of it on the piece's side
+    float zc = i0.a + texelFetch(tInk, p, 0).a / 255.0;
+    for (int k = 0; k < 4; k++) {
+      ivec2 q = p + NEXT[k];
+      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
+        continue;
+      }
+      vec4 iq = texelFetch(tInfo, q, 0);
+      vec4 kq = texelFetch(tInk, q, 0);
+      int idq = pieceOf(iq);
+      bool solid = texelFetch(tCol, q, 0).a >= 0.5;
+      bool cuts = solid ? groupOf(idq) != 255 : idq == ${HIDER};
+      if (cuts && iq.a + kq.a / 255.0 > zc + uJoin * 0.1) {
+        oEdge = vec4(kq.rgb, 1.0);
+        return;
+      }
+    }
+    return;
+  }
   int g0 = groupOf(id0);
   float hide0 = capeSliver(p, size);
   if (g0 == 255 || hide0 >= 1.0) {
@@ -1777,7 +1809,7 @@ const setup = (): Gl => {
     vertexShader: CEL_VERT,
     fragmentShader: DEPTH_FRAG,
     side: DoubleSide,
-    colorWrite: false,
+    uniforms: { uDepthScale: depthScale },
   });
   const keyDepth = new RawShaderMaterial({
     glslVersion: GLSL3,
