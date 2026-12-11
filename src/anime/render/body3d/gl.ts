@@ -1004,7 +1004,7 @@ void main() {
  * sticker. Worked out once a pixel, the strip in SLIVER_FRAG and the scraps in ISLAND_FRAG, and read by the edge and
  * line passes.
  */
-const CAPE_SLIVER = { wide: 0.12, gap: 0.0, steps: 12, ways: 16, island: 0.14 } as const;
+const CAPE_SLIVER = { wide: 0.12, gap: 0.0, steps: 12, ways: 16, coarse: 4, island: 0.14 } as const;
 const CAPE_OF = `
 bool capeOf(int id) {
   return id == ${ID.cape} || id == ${ID.capeLining} || id == ${ID.capeCollar};
@@ -1017,6 +1017,26 @@ float packedDepth(ivec2 q) {
 /** 1 where a cape's pixel is in a strip past a nearer piece (CAPE_SLIVER), else 0. */
 float capeSliver(ivec2 p, ivec2 size) {
   if (uSliver <= 0.0 || !capeOf(int(round(texelFetch(tInfo, p, 0).r * 255.0)))) {
+    return 0.0;
+  }
+  // first a look round at every so much of the strip's width (CAPE_SLIVER coarse): cape all round is no strip, and
+  // most of a cape is that, so the full walk is only made near its borders
+  bool near = false;
+  for (int k = 0; k < ${CAPE_SLIVER.ways}; k++) {
+    float a = float(k) * ${((2 * Math.PI) / CAPE_SLIVER.ways).toFixed(7)};
+    vec2 dir = vec2(cos(a), sin(a));
+    for (int j = 1; j <= ${CAPE_SLIVER.coarse}; j++) {
+      ivec2 q = p + ivec2(round(dir * uSliver * float(j) / ${CAPE_SLIVER.coarse}.0));
+      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y || !capeOf(int(round(texelFetch(tInfo, q, 0).r * 255.0)))) {
+        near = true;
+        break;
+      }
+    }
+    if (near) {
+      break;
+    }
+  }
+  if (!near) {
     return 0.0;
   }
   float z = packedDepth(p);
@@ -2750,6 +2770,13 @@ export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array; n
   geo.setAttribute("aLimb", new BufferAttribute(limb, 1));
   geo.setAttribute("aDrape", new BufferAttribute(drape, 3));
   geo.setIndex(new BufferAttribute(new Uint32Array(m.idx), 1));
+  // whether it holds any of a cape, so a print with none skips the cape's passes (CAPE_SLIVER)
+  const capes: number[] = [ID.cape, ID.capeLining, ID.capeCollar];
+  let cape = false;
+  for (let v = 0; v < count && !cape; v++) {
+    cape = capes.includes(Math.round(m.paint[v * PAINT + 9] ?? 0));
+  }
+  geo.userData.cape = cape;
   return geo;
 };
 
@@ -3425,9 +3452,10 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   }
   const cu = g.cut.uniforms;
   const iu = g.isle.uniforms;
+  const caped = video && parts.some((part) => part.geo.userData.cape === true);
   if (cu.uSliver && iu.uIsland) {
-    cu.uSliver.value = video ? CAPE_SLIVER.wide * perUnit : 0;
-    iu.uIsland.value = video ? CAPE_SLIVER.island * perUnit : 0;
+    cu.uSliver.value = caped ? CAPE_SLIVER.wide * perUnit : 0;
+    iu.uIsland.value = caped ? CAPE_SLIVER.island * perUnit : 0;
   }
   if (mu.uQ && mu.uRing && mu.uPersp) {
     mu.uQ.value = mw / w;
@@ -3518,8 +3546,15 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   if (!rimOn) {
     (u.uRim?.value as Vector4).set(0, 0, 0, 0);
   }
-  run(g.cut, g.slivers);
-  run(g.isle, g.islands);
+  if (caped) {
+    run(g.cut, g.slivers);
+    run(g.isle, g.islands);
+  } else {
+    // no cape in the print: nothing of one to cut, without the passes that find it
+    aim(g.islands, w, h);
+    renderer.setRenderTarget(g.islands);
+    renderer.clear(true, false, false);
+  }
   run(g.edge, g.edges);
   if (g.prune.uniforms.uRun) {
     g.prune.uniforms.uRun.value = video ? Math.min(INNER_RUN.most, INNER_RUN.run * perUnit) : 0;
