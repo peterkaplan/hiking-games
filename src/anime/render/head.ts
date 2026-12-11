@@ -1266,8 +1266,41 @@ const slid = (c: ClumpGeo, dx: number, dy: number, from = 0): P[] => {
 /** The hair in front of the face as shapes: the mass (its lower edge cut by the gaps between the locks), the locks over it, and the tufts on its outline. */
 type FrontHair = { cap: P[]; locks: ClumpGeo[]; tufts: ClumpGeo[] };
 
-const frontHair = (sheet: Sheet, sway: number, crop: boolean): FrontHair => {
-  const locks = [...(sheet.temple ?? []), ...sheet.fringe].map((c) => clumpGeo(c, sway, crop));
+/**
+ * A thin strand cut where it would cross under `ceiling` (a height for each
+ * x), its tip rounded off there: a strand laid over the eye stops above the
+ * lash instead of running on into the eye.
+ */
+const trimThin = (c: ClumpGeo, ceiling: (x: number) => number): ClumpGeo => {
+  const over = (p: P) => p[1] > ceiling(p[0]);
+  const cut = (a: P, b: P): P => {
+    let lo = 0;
+    let hi = 1;
+    for (let k = 0; k < 12; k += 1) {
+      const m = (lo + hi) / 2;
+      if (over(mix(a, b, m))) {
+        hi = m;
+      } else {
+        lo = m;
+      }
+    }
+    return mix(a, b, lo);
+  };
+  const i = c.L.findIndex(over);
+  const j = c.R.findLastIndex(over);
+  if (i <= 0 || j < 0 || j >= c.R.length - 1) {
+    return c;
+  }
+  const L = [...c.L.slice(0, i), cut(c.L[i - 1] ?? [0, 0], c.L[i] ?? [0, 0])];
+  const R = [cut(c.R[j + 1] ?? [0, 0], c.R[j] ?? [0, 0]), ...c.R.slice(j + 1)];
+  return { ...c, L, R, poly: [...L, ...bluntTip(L, R), ...R] };
+};
+
+const frontHair = (sheet: Sheet, sway: number, crop: boolean, ceiling?: (x: number) => number): FrontHair => {
+  const locks = [...(sheet.temple ?? []), ...sheet.fringe].map((c) => {
+    const g = clumpGeo(c, sway, crop);
+    return g.thin && ceiling ? trimThin(g, ceiling) : g;
+  });
   const tufts = (sheet.crown ?? []).map((c) => clumpGeo(c, sway * 0.4, false));
   const dome = spline(sheet.dome, false, 12);
   const brow = sheet.bare ? spline(sheet.hairline, false, 10) : capEdge(sheet, locks);
@@ -1342,7 +1375,7 @@ const HATS = new Set(["helmet", "servcap"]);
  * outline is broken by clumps at the crown and over the ears.
  */
 const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key: P) => {
-  const { cap, locks, tufts } = frontHair(sheet, sway, look.male && !sheet.uncut);
+  const { cap, locks, tufts } = frontHair(sheet, sway, look.male && !sheet.uncut, strandCeiling(look, sheet));
   const paint = paintOf(look);
   const all = [...tufts, ...locks];
   const shapes = [cap, ...all.map((c) => c.poly)];
@@ -1355,7 +1388,7 @@ const drawSheetFront = (ctx: Ctx2D, look: Look, sheet: Sheet, sway: number, key:
   ctx.save();
   ctx.strokeStyle = line;
   ctx.lineJoin = "round";
-  ctx.lineWidth = 0.032;
+  ctx.lineWidth = STRAND_INK;
   for (const s of shapes) {
     pathOf(ctx, s);
     ctx.stroke();
@@ -1622,6 +1655,61 @@ const drawIrisBands = (ctx: Ctx2D, look: Look, spec: ExprSpec, s: IrisSpot, extr
 };
 
 /** Two highlights, the big one up toward the light and a dot below across from it; drawn over the lash. */
+/** The width of the ink line round every shape of hair. */
+const STRAND_INK = 0.032;
+
+/**
+ * The ground a closed line covers when inked `half` either side of it, as
+ * one path (a quad along each segment and a disc at each corner, all wound
+ * the same way so they add up under the nonzero rule).
+ */
+const inkRegion = (ctx: Ctx2D, poly: P[], half: number) => {
+  const wound = (pts: P[]) => (area2(pts) < 0 ? pts.slice().reverse() : pts);
+  const n = poly.length;
+  for (let i = 0; i < n; i += 1) {
+    const a = poly[i] ?? [0, 0];
+    const b = poly[(i + 1) % n] ?? a;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len > 1e-6) {
+      const nx = (-(b[1] - a[1]) / len) * half;
+      const ny = ((b[0] - a[0]) / len) * half;
+      trace(ctx, wound([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]));
+      ctx.closePath();
+    }
+    trace(ctx, wound(Array.from({ length: 8 }, (_, k): P => [a[0] + Math.cos((k * TAU) / 8) * half, a[1] + Math.sin((k * TAU) / 8) * half])));
+    ctx.closePath();
+  }
+};
+
+/** The highlights of the eyes drawn so far in this head, where they were drawn. */
+let eyeLights: { m: DOMMatrix; white: P[]; spot: IrisSpot }[] = [];
+
+/**
+ * The highlights again, over the thin strands of hair (in the hair's units,
+ * under transform `m`) where those cross an eye: light sits on top of
+ * everything in a cel, so a strand over the eye never cuts a highlight.
+ */
+const lightsOverStrands = (ctx: Ctx2D, m: DOMMatrix, strands: P[][]) => {
+  if (strands.length === 0) {
+    return;
+  }
+  for (const light of eyeLights) {
+    ctx.save();
+    ctx.setTransform(m);
+    ctx.beginPath();
+    for (const poly of strands) {
+      // the strand as drawn: its shape and the ink line round it, and a hair over for its soft edge
+      inkRegion(ctx, poly, STRAND_INK / 2 + 0.006);
+    }
+    ctx.clip();
+    ctx.setTransform(light.m);
+    pathOf(ctx, light.white);
+    ctx.clip();
+    drawHighlights(ctx, light.spot);
+    ctx.restore();
+  }
+};
+
 const drawHighlights = (ctx: Ctx2D, s: IrisSpot) => {
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
@@ -1756,6 +1844,8 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
     ctx.clip();
     drawHighlights(ctx, spot);
     ctx.restore();
+    // kept, so they can be put back on top of a strand of hair laid over the eye
+    eyeLights.push({ m: ctx.getTransform(), white, spot });
   }
   if (!(kind.male || kind.extra)) {
     // three small strokes of colour on the cheek below
@@ -1879,7 +1969,47 @@ const drawEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: number
 /** Brows are drawn in the hair's shadow tone taken darker: they belong to the face, not to the outline. */
 const browInk = (look: Look) => mixColor(look.hairShade, look.hairLine, 0.55);
 
-const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: number, alpha: number) => {
+/** Where a brow is lifted for a strand of hair crossing it: this much clear skin either side of the strand. */
+const BROW_GAP = 0.03;
+
+/** The stretches of a brow (as fractions of its length) lifted where the strands cross it. */
+const gapsFor = (brow: P[], strands: P[][]): [number, number][] => {
+  const acc = [0];
+  for (let i = 1; i < brow.length; i += 1) {
+    const a = brow[i - 1] ?? [0, 0];
+    const b = brow[i] ?? a;
+    acc.push((acc[i - 1] ?? 0) + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const total = acc.at(-1) || 1;
+  const gaps: [number, number][] = [];
+  for (const strand of strands) {
+    for (let i = 1; i < brow.length; i += 1) {
+      const p = brow[i - 1] ?? [0, 0];
+      const q = brow[i] ?? p;
+      for (let j = 1; j < strand.length; j += 1) {
+        const a = strand[j - 1] ?? [0, 0];
+        const b = strand[j] ?? a;
+        // where segment p-q meets segment a-b
+        const d = (q[0] - p[0]) * (b[1] - a[1]) - (q[1] - p[1]) * (b[0] - a[0]);
+        if (Math.abs(d) < 1e-9) {
+          continue;
+        }
+        const t = ((a[0] - p[0]) * (b[1] - a[1]) - (a[1] - p[1]) * (b[0] - a[0])) / d;
+        const u = ((a[0] - p[0]) * (q[1] - p[1]) - (a[1] - p[1]) * (q[0] - p[0])) / d;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+          const seg = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          // each edge of the strand, its ink line, then clear skin
+          const half = 0.016 + BROW_GAP;
+          const at = (acc[i - 1] ?? 0) + t * seg;
+          gaps.push([(at - half) / total, (at + half) / total]);
+        }
+      }
+    }
+  }
+  return gaps;
+};
+
+const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: number, alpha: number, strands: P[][] = []) => {
   const f = faceOf(look);
   const y = f.browY - spec.browUp * 0.16;
   const tilt = spec.brow * 0.13;
@@ -1892,13 +2022,32 @@ const drawBrow = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: EyeDef, side: numbe
     // no pale halo round it: over the fringe, its shadow or the gloom band a
     // halo reads as a cream scratch, and the brow reads on its own
     const w = w0.map((v) => v * heavy);
-    brush(ctx, pts, { w, color: browInk(look), alpha });
+    brush(ctx, pts, { w, color: browInk(look), alpha, gaps: gapsFor(pts, strands) });
   };
+  const lifted = (pts: P[]) => pts.map(([x, py]): P => [x, py - 0.08 - spec.browUp * 0.16 - (tilt * 0.7 * (x - e.x) * side) / e.a]);
+  if (traced && side > 0) {
+    // the far brow, foreshortened: a short soft arc 0.9 of the far eye's
+    // width over it, bowed up 0.02, along the line it was traced on, from
+    // nothing at the inner end to its full weight and easing off outward
+    const [a, b] = [traced.at(0) ?? [0, 0], traced.at(-1) ?? [0, 0]];
+    const sheet = sheetOf(look);
+    const lid = sheet ? lidLinesOf(look, sheet).far : [];
+    const xs = lid.map((p) => p[0]);
+    const width = xs.length > 1 ? Math.max(...xs) - Math.min(...xs) : e.a * 2;
+    const centre = (xs.length > 1 ? (Math.max(...xs) + Math.min(...xs)) / 2 : e.x) + 0.03;
+    const along = (x: number): P => [x, a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0] || 1)];
+    const p0 = along(centre - width * 0.45);
+    const p1 = along(centre + width * 0.45);
+    const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+    // the bow's control point, 0.04 up off the middle of the chord (a quadratic reaches half way to it)
+    const ctrl: P = [(p0[0] + p1[0]) / 2 + ((p1[1] - p0[1]) / len) * 0.04, (p0[1] + p1[1]) / 2 - ((p1[0] - p0[0]) / len) * 0.04];
+    browStroke(lifted([p0, ...quad(p0, ctrl, p1, 10)]), [0, 0.034, 0.0136]);
+    return;
+  }
   if (traced) {
     // the traced brow, lifted and tilted about the eye by the expression
     // sits clear of the lash, so a frown does not cross the eye in an X
-    const pts = traced.map(([x, py]): P => [x, py - 0.08 - spec.browUp * 0.16 - (tilt * 0.7 * (x - e.x) * side) / e.a]);
-    browStroke(smooth(pts), [0.014, 0.034, 0.026, 0]);
+    browStroke(smooth(lifted(traced)), [0.014, 0.034, 0.026, 0]);
     return;
   }
   if (look.male) {
@@ -1997,6 +2146,59 @@ const farCheek = (f: FaceDef): P[] => {
   return [...outer, ...inner.reverse()];
 };
 
+/** The upper lids as the face draws them (in the seated face's units), each from its inner end out, at rest. */
+const lidLinesOf = (look: Look, sheet: Sheet): { near: P[]; far: P[] } => {
+  const eyes = eyesOf(look, sheet);
+  const ew = look.face?.eyeW ?? 1;
+  const sy = (look.male ? EYE_UP * 1.24 : EYE_UP) * (look.face?.eyeH ?? 1);
+  const lidLine = (e: SheetEye, wide: number): P[] =>
+    spline(e.upper, false, 6).map(([x, y]) => [e.cx + (x - e.cx) * (look.male ? EYE_UP * wide : EYE_UP) * ew, 0.02 + y * sy]);
+  return { near: lidLine(eyes.near, 1.08), far: lidLine(eyes.far, 0.9) };
+};
+
+/** A point of the seated face in the hair's units (a man's face is seated inside his hair), and back. */
+const seatedToHair = (look: Look, [x, y]: P): P => (look.male ? [SEAT_X + x * SEAT, y * SEAT] : [x, y]);
+const hairToSeated = (look: Look, [x, y]: P): P => (look.male ? [(x - SEAT_X) / SEAT, y / SEAT] : [x, y]);
+
+/** The thin strands laid over a head's fringe, as drawn (in the hair's units). */
+const thinStrands = (look: Look, sway: number): ClumpGeo[] => {
+  const sheet = sheetOf(look);
+  if (!sheet?.fringe.some((c) => c.thin)) {
+    return [];
+  }
+  return frontHair(sheet, sway, look.male && !sheet.uncut, strandCeiling(look, sheet)).locks.filter((c) => c.thin);
+};
+
+/** How far over the lids a strand of hair is let down: 0.02 short of the upper lash. */
+const STRAND_CLEAR = 0.02;
+
+/**
+ * The lowest a thin strand may hang at each x, in the hair's units: just
+ * above the upper lids, straight across between them and level past them.
+ */
+const strandCeiling = (look: Look, sheet: Sheet): ((x: number) => number) => {
+  const { near, far } = lidLinesOf(look, sheet);
+  const pts = [...near, ...far].map((p) => seatedToHair(look, p)).sort((a, b) => a[0] - b[0]);
+  return (x: number) => {
+    const first = pts.at(0) ?? [0, 0];
+    const last = pts.at(-1) ?? first;
+    if (x <= first[0]) {
+      return first[1] - STRAND_CLEAR;
+    }
+    if (x >= last[0]) {
+      return last[1] - STRAND_CLEAR;
+    }
+    let i = 1;
+    while (i < pts.length - 1 && (pts[i] ?? last)[0] < x) {
+      i += 1;
+    }
+    const a = pts[i - 1] ?? first;
+    const b = pts[i] ?? last;
+    const k = (x - a[0]) / (b[0] - a[0] || 1);
+    return a[1] + (b[1] - a[1]) * k - STRAND_CLEAR;
+  };
+};
+
 /** Where the hair's shadow falls on the face: away from the light, then straight under the locks. */
 const FRINGE_DROPS: P[] = [
   [-0.1, 0.16],
@@ -2019,14 +2221,7 @@ const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: 
   // the shadow of a lock that falls there follows its tip
   ctx.beginPath();
   if (sheet) {
-    const eyes = eyesOf(look, sheet);
-    const ew = look.face?.eyeW ?? 1;
-    const sy = (look.male ? EYE_UP * 1.24 : EYE_UP) * (look.face?.eyeH ?? 1);
-    // the upper lid placed as drawEyes places it, from its inner end out
-    const lidLine = (e: SheetEye, wide: number): P[] =>
-      spline(e.upper, false, 6).map(([x, y]) => [e.cx + (x - e.cx) * (look.male ? EYE_UP * wide : EYE_UP) * ew, 0.02 + y * sy]);
-    const near = lidLine(eyes.near, 1.08);
-    const far = lidLine(eyes.far, 0.9);
+    const { near, far } = lidLinesOf(look, sheet);
     const a = near.at(0) ?? [0, 0];
     const b = far.at(0) ?? [0, 0];
     const bridge: P[] = [];
@@ -2049,7 +2244,7 @@ const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: 
   }
   // a touch deeper than the cheek's shade so the band reads at phone size
   const tone = mixColor(look.skinShade, look.skinLine, 0.12);
-  const hair = sheet ? frontHair(sheet, sway, look.male && !sheet.uncut) : undefined;
+  const hair = sheet ? frontHair(sheet, sway, look.male && !sheet.uncut, strandCeiling(look, sheet)) : undefined;
   // dropped well down and away from the light; then a narrower band straight
   // under the locks, so the lit side of each tip has its shadow too and the
   // two make one continuous band with a scalloped edge
@@ -2630,8 +2825,9 @@ const drawFace = (ctx: Ctx2D, look: Look, spec: ExprSpec, lid: number, kind: Eye
     drawEye(ctx, look, spec, f.far, 1, lid, kind);
     drawEye(ctx, look, spec, f.near, -1, lid, kind);
   }
-  drawBrow(ctx, look, spec, f.far, 1, 1);
-  drawBrow(ctx, look, spec, f.near, -1, 1);
+  const crossing = thinStrands(look, sway).map((c) => c.poly.map((q) => hairToSeated(look, q)));
+  drawBrow(ctx, look, spec, f.far, 1, 1, crossing);
+  drawBrow(ctx, look, spec, f.near, -1, 1, crossing);
   drawNose(ctx, look, f.nose[0], f.nose[1]);
   if (look.extras.includes("aged")) {
     // age is three short lines: under each eye, and the fold from the nose past the mouth
@@ -3323,6 +3519,7 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: FaceState, sway: nu
   const aged = look.male && look.extras.includes("aged");
   const kind: EyeKind = { male: look.male, extra: plainEyes(look), iris: (look.face?.iris ?? 1) * (aged ? 0.8 : 1), gaze: state.gaze ?? GAZE };
   gloomDrawn = false;
+  eyeLights = [];
   ctx.save();
   toFace(ctx);
   if (state.back && styleNow() !== "manga") {
@@ -3372,12 +3569,16 @@ export const drawHeadFront = (ctx: Ctx2D, look: Look, state: FaceState, sway: nu
   ctx.restore();
   ctx.restore();
   drawFrontHair(ctx, look, sway, state.key ?? KEY);
+  const strands = thinStrands(look, sway);
+  lightsOverStrands(ctx, ctx.getTransform(), strands.map((c) => c.poly));
+  eyeLights = [];
   // brows read through the fringe, as they do in a cel
   ctx.save();
   seat();
   const browAlpha = spec.brow > 0.5 ? 1 : 0.55;
-  drawBrow(ctx, look, spec, f.far, 1, browAlpha);
-  drawBrow(ctx, look, spec, f.near, -1, browAlpha);
+  const crossing = strands.map((c) => c.poly.map((q) => hairToSeated(look, q)));
+  drawBrow(ctx, look, spec, f.far, 1, browAlpha, crossing);
+  drawBrow(ctx, look, spec, f.near, -1, browAlpha, crossing);
   ctx.restore();
   if (look.sides === "drills") {
     drawDrill(ctx, look, -1.3, 0.75, -1, sway);
