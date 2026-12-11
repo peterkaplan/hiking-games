@@ -112,6 +112,8 @@ const ROSSO = "#9a4c4a";
 const DADO = "#a75e55";
 const GOLD = "#d4ad5a";
 const CRIMSON = "#ad4a52";
+// the runner: a warmer red than the velvet, so the sun on it goes scarlet-orange, never pink
+const CARPET = "#b0403e";
 const ROYAL = "#4a64a0";
 const OAK = "#7a5236";
 // the curtains: a deep royal blue velvet, a shade deeper than the banners
@@ -331,14 +333,11 @@ const windowPicture = (seed: number, view = true) =>
           c.restore();
         }
       }
-      // the border: coloured panes all round, 0.13 m wide
+      // the border: coloured panes all round, 0.13 m wide (in the light they cast, a soft tint of each: the sun
+      // through the head lands on the runner, and a deep blue there would turn its pool pink)
       const b = 0.13 * k;
-      const colours: Rgb[] = [
-        [64, 104, 196],
-        [196, 58, 74],
-        [226, 180, 82],
-        [74, 150, 108],
-      ];
+      const jewel = (c0: Rgb): Rgb => (view ? c0 : mixRgb(c0, glass, 0.7));
+      const colours: Rgb[] = [jewel([64, 104, 196]), jewel([196, 58, 74]), jewel([226, 180, 82]), jewel([74, 150, 108])];
       const pane = 0.3 * k;
       let i = seed;
       for (let y = H; y > -pane; y -= pane) {
@@ -382,11 +381,11 @@ const windowPicture = (seed: number, view = true) =>
       }
       // the roundel in the head: the crown on blue
       const ry = spring;
-      c.fillStyle = ink([58, 92, 178]);
+      c.fillStyle = ink(jewel([58, 92, 178]));
       c.beginPath();
       c.arc(W / 2, ry, 0.36 * k, 0, Math.PI * 2);
       c.fill();
-      c.fillStyle = ink([238, 196, 96]);
+      c.fillStyle = ink(jewel([238, 196, 96]));
       c.beginPath();
       const s = 0.2 * k;
       c.moveTo(W / 2 - s, ry + s * 0.6);
@@ -1623,7 +1622,7 @@ export const throneRoom = (): Scene => {
     rp.setY(i, 0.018 + ripple + edge);
   }
   run.computeVertexNormals();
-  const carpet: Paint = { kind: "carpet", albedo: CRIMSON, albedo2: GOLD, scale: [1, runLen / 4.6] };
+  const carpet: Paint = { kind: "carpet", albedo: CARPET, albedo2: GOLD, scale: [1, runLen / 4.6] };
   put(scene, at(run, 0, 0, 0.8 + runLen / 2), carpet, LAYER.mirror);
 
   // WALLS, end walls, the vault and its ribs

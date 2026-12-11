@@ -420,7 +420,12 @@ void main() {
   if (uKind == ${SHADER.sky} || uKind == ${SHADER.flame}) {
     vec3 c = albedo * max(uGlow, 1.0);
     if (uKind == ${SHADER.flame}) {
-      c = mix(c, vec3(1.0, 0.98, 0.9), smoothstep(0.55, 1.0, dot(n, toEye)));
+      // a flame as it is painted: a deep orange skin, a yellow body, a white heart where it faces the lens
+      float core = smoothstep(0.35, 0.95, dot(n, toEye));
+      vec3 skin = vec3(1.0, 0.5, 0.12);
+      vec3 body = albedo;
+      c = mix(skin, body, smoothstep(0.0, 0.6, core));
+      c = mix(c, vec3(1.0, 0.97, 0.86), smoothstep(0.7, 1.0, core)) * max(uGlow, 1.0) * 0.85;
     }
     oCol = vec4(c, uPass == 2 ? vW.y + 1.0 : 1.0);
     oInfo = vec4(viewN.xy * 0.5 + 0.5, uId, -vV.z);
@@ -453,7 +458,10 @@ void main() {
   // the floor's light up the walls: strongest at the foot, gone by uWallBounce.w
   float foot = 1.0 - smoothstep(0.0, uWallBounce.w, vW.y);
   vec3 wall = uWallBounce.rgb * upright * foot * foot;
-  vec3 col = albedo * (amb + (fill + wall) * rise + key);
+  // where the sun falls, a warm pigment goes toward yellow as a painter mixes it (a red runner's pool is
+  // scarlet-orange, not a paler pink); cool and neutral pigments keep their hue, and velvet's deep pile less
+  vec3 sunAlb = albedo + vec3(0.0, 0.35, -0.15) * max(albedo.r - albedo.g, 0.0) * (1.0 - min(uResp.z, 0.8));
+  vec3 col = albedo * (amb + (fill + wall) * rise) + sunAlb * key;
   float ndv = max(dot(n, toEye), 0.0);
   // velvet and cloth: light gathers along the rim
   if (uResp.z > 0.0) {
