@@ -119,6 +119,8 @@ type CapeCut = {
   wrapLow: number;
   fill: string;
   lining: string;
+  /** the lining's own shade, where the house shade of its colour would go dull (a gold lining goes tan) */
+  liningShade?: string;
   /** a collar standing up behind the head */
   collar: number;
 };
@@ -174,7 +176,8 @@ const cape = (m: Mesh, st: Section[], b: Build, c: CapeCut) => {
     lining.push(inner);
   }
   sheet(m, rows, clothPaint(c.fill, ID.cape), false);
-  sheet(m, lining, clothPaint(c.lining, ID.capeLining), false, true);
+  const liningPaint = c.liningShade ? { ...clothPaint(c.lining, ID.capeLining), shade: c.liningShade } : clothPaint(c.lining, ID.capeLining);
+  sheet(m, lining, liningPaint, false, true);
   if (c.collar > 0) {
     // a collar standing up from the cape behind the head, flaring as it rises
     const collar = spread(0, 1, 6).map((h) => {
@@ -188,7 +191,7 @@ const cape = (m: Mesh, st: Section[], b: Build, c: CapeCut) => {
     sheet(
       m,
       collar.map((row) => row.map((p) => [p[0] * 0.97, p[1], p[2] + 0.03] as V3)),
-      clothPaint(c.lining, ID.capeLining),
+      liningPaint,
       false,
       true
     );
@@ -421,7 +424,7 @@ const hero = (look: Look, b: Build, st: Section[]) =>
     tassets: 2,
     greave: 1.0,
     gorget: false,
-    cape: { hem: b.floorY - 0.9, ease: 0.36, flare: 0.2 * b.shoulderW, folds: 7, depth: 0.34, wrapTop: 0.75, wrapLow: 1.8, fill: printing() ? look.trim : HERO_VIDEO.cape, lining: "#e0b850", collar: 0.35 },
+    cape: { hem: b.floorY - 0.9, ease: 0.36, flare: 0.2 * b.shoulderW, folds: 7, depth: 0.34, wrapTop: 0.75, wrapLow: 1.8, fill: printing() ? look.trim : HERO_VIDEO.cape, lining: "#e0b850", liningShade: "#c48a24", collar: 0.35 },
   });
 
 const knight = (look: Look, b: Build, st: Section[]) =>

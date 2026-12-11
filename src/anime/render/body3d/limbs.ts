@@ -172,7 +172,7 @@ const pauldronOn = (m: Mesh, p: Pauldron, a: Arm3, i: number, r: number) => {
   const R = r * p.size;
   // the cap sits on the point of the shoulder and out past it, so its top is at the shoulder's line and its edge
   // stands clear of the arm, not over the chest
-  const c = madd(madd(a.shoulder, top, R * 0.05), [side, 0, 0], R * 0.3);
+  const c = madd(madd(a.shoulder, top, R * 0.05), [side, 0, 0], R * 0.45);
   const at = (rad: number, th: number, psi: number): V3 =>
     add(add(madd(c, e1, rad * Math.sin(th) * Math.cos(psi)), mul(e2, rad * Math.sin(th) * Math.sin(psi) * side)), mul(top, rad * Math.cos(th)));
   // round the outside of the shoulder, front and back, not over to the neck
