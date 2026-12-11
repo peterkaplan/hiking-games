@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   CanvasTexture,
   LinearFilter,
+  Matrix4,
   Mesh,
   PerspectiveCamera,
   Scene,
@@ -87,6 +88,8 @@ export type SetRig = {
   floorAo?: number;
   /** extra geometry only the 3D set has (a roof the 2D lens never saw) */
   extra?: () => void;
+  /** the floor (y = 0) is a still mirror: everything above it is seen again below it, faded into its tint */
+  mirror?: { strength: number; tint: string };
 };
 
 type Face = {
@@ -515,6 +518,19 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
     mesh.updateMatrixWorld();
     scene.add(mesh);
     meshes += 1;
+    if (rig.mirror) {
+      // its reflection in the floor: the same piece turned over the floor's plane, seen through the floor's tint
+      const flipped = geo.clone();
+      flipped.applyMatrix4(new Matrix4().makeScale(1, -1, 1));
+      const seen = new Mesh(flipped, portMaterial(g.spec, tex, rig.mirror));
+      seen.layers.set(LAYER.glass);
+      seen.matrixAutoUpdate = false;
+      seen.updateMatrix();
+      seen.updateMatrixWorld();
+      scene.add(seen);
+      meshes += 1;
+      triangles += (flipped.getAttribute("position")?.count ?? 0) / 3;
+    }
   }
   const sd = rig.sky.sunDir;
   const sky = new Mesh(new SphereGeometry(900, 48, 24), skyMaterial({ ...rig.sky, sunDir: [-sd[0], sd[1], sd[2]] }));

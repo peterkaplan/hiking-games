@@ -28,11 +28,35 @@ const white: Room = () => {
   setMat("floor");
   poly(flatDisc(0, 0, 10, 420, 64), "light");
   light3([0, 2.6, 6], "pool", 1);
-  // the colonnade, a half ring behind, far enough that the air softens it
-  for (let i = 0; i < 13; i += 1) {
-    const a = -1.45 + (i / 12) * 2.9;
-    column(Math.sin(a) * 56, 8 + Math.cos(a) * 56, 1.1, 18, "column");
+  // the colonnade, a half ring behind, far enough that the air softens it, a lintel from capital to capital
+  const at = (i: number): V3 => {
+    const a = -1.45 + (i / 24) * 2.9;
+    return [Math.sin(a) * 120, 16, 20 + Math.cos(a) * 120];
+  };
+  for (let i = 0; i < 25; i += 1) {
+    const [x, , z] = at(i);
+    column(x, z, 1.25, 16, "column");
   }
+  setMat("column.lintel");
+  for (let i = 0; i < 24; i += 1) {
+    beam(at(i), at(i + 1), 1.9, 1.5);
+  }
+};
+
+/** A squared beam lying from a to b (their tops), `w` wide and `h` deep. */
+const beam = (a: V3, b: V3, w: number, h: number) => {
+  const dx = b[0] - a[0];
+  const dz = b[2] - a[2];
+  const l = Math.hypot(dx, dz) || 1;
+  const sx = (-dz / l) * (w / 2);
+  const sz = (dx / l) * (w / 2);
+  const c = (p: V3, s: number, y: number): V3 => [p[0] + sx * s, y, p[2] + sz * s];
+  const top = a[1] + h;
+  const bot = a[1];
+  poly([c(a, -1, top), c(b, -1, top), c(b, 1, top), c(a, 1, top)], "light");
+  poly([c(a, -1, bot), c(b, -1, bot), c(b, 1, bot), c(a, 1, bot)], "light");
+  poly([c(a, -1, bot), c(b, -1, bot), c(b, -1, top), c(a, -1, top)], "light");
+  poly([c(a, 1, bot), c(b, 1, bot), c(b, 1, top), c(a, 1, top)], "light");
 };
 
 // ---------------------------------------------------------------- the castle doors

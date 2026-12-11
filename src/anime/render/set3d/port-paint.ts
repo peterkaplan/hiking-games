@@ -183,6 +183,7 @@ uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
 uniform mat4 uShadowVP;
+uniform float uReflect;
 out vec3 vW;
 out vec3 vN;
 out vec2 vUv;
@@ -197,7 +198,8 @@ void main() {
   vSeed = aSeed;
   vec4 v = viewMatrix * w;
   vV = v.xyz;
-  vS = uShadowVP * w;
+  // a reflection in a mirror floor is lit where the thing it mirrors stands
+  vS = uShadowVP * (uReflect > 0.0 ? vec4(w.x, -w.y, w.z, 1.0) : w);
   gl_Position = projectionMatrix * v;
 }
 `;
@@ -240,6 +242,8 @@ uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
 uniform float uKeyOn;
 uniform float uFloorAo;
+uniform float uReflect;
+uniform vec3 uReflectTint;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
@@ -321,6 +325,10 @@ void main() {
   // whatever way the triangles were wound, the face we see faces us
   if (dot(n0, toEye) < 0.0) {
     n0 = -n0;
+  }
+  if (uReflect > 0.0) {
+    // a reflection is lit as the thing it mirrors
+    n0.y = -n0.y;
   }
   vec3 n = n0;
   vec2 p = (uTurn == 1 ? vUv.yx : vUv) / uScale;
@@ -609,6 +617,11 @@ void main() {
   // the air between the lens and the surface
   col = mix(col, uHazeCol, haze);
   // nothing in a set is black: black is the figures' line
+  if (uReflect > 0.0) {
+    // seen in the floor: the floor's own tint over it, more the further below the floor it lies
+    float under = max(0.0, -vW.y);
+    col = mix(uReflectTint, col, uReflect * exp(-under * 0.06));
+  }
   col = max(col, vec3(0.03, 0.03, 0.045));
   oCol = vec4(col, 1.0);
   oInfo = info;
@@ -618,7 +631,7 @@ void main() {
 let nextId = 1;
 
 /** A ported surface's material. Each gets its own number, so the line finds where one piece meets another. */
-export const portMaterial = (spec: MatSpec, picture?: Texture): RawShaderMaterial => {
+export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: { strength: number; tint: string }): RawShaderMaterial => {
   const id = nextId;
   nextId = (nextId % 60) + 1;
   return new RawShaderMaterial({
@@ -641,6 +654,8 @@ export const portMaterial = (spec: MatSpec, picture?: Texture): RawShaderMateria
       uHasPicture: { value: picture ? 1 : 0 },
       tPicture: { value: picture ?? null },
       cameraPos: { value: new Vector3() },
+      uReflect: { value: reflect?.strength ?? 0 },
+      uReflectTint: { value: hex(reflect?.tint ?? "#000000") },
     },
   });
 };
@@ -686,14 +701,25 @@ uniform vec3 uHillShade;
 uniform vec3 uHillFar;
 uniform float uHillHeight;
 uniform float uMirror;
+uniform vec3 uMirrorTint;
+uniform float uBloom;
+uniform float uBloomWidth;
+uniform float uSkyCurve;
+uniform float uCloudGain;
+uniform float uCloudLow;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
 void main() {
   vec3 d = normalize(vDir);
+  // over a mirror floor, below the horizon is the sky above it, seen in the floor
+  bool mirrored = uMirror > 0.0 && d.y < 0.0;
+  if (mirrored) {
+    d.y = -d.y;
+  }
   float el = d.y;
   // the dome: deep overhead, pale toward the horizon, the land's glow below it
-  float t = pow(clamp(el, 0.0, 1.0), 0.55);
+  float t = pow(clamp(el, 0.0, 1.0), uSkyCurve);
   vec3 c = mix(uHorizon, uZenith, t);
   if (el < 0.0) {
     c = mix(uHorizon, uGround, smoothstep(0.0, 0.08, -el));
@@ -708,9 +734,9 @@ void main() {
     float f = fbm(q * 0.0028 + vec2(3.0, 1.0));
     float shape = smoothstep(0.6 - uClouds * 0.25, 0.74 - uClouds * 0.25, f + 0.06 * fbm(q * 0.012));
     float top = fbm(q * 0.0028 + vec2(3.0, 1.0) + vec2(0.0, 0.05));
-    vec3 cc = mix(uCloudShade, uCloudLit, smoothstep(-0.04, 0.08, f - top + 0.02));
+    vec3 cc = mix(uCloudShade, uCloudLit * uCloudGain, smoothstep(-0.04, 0.08, f - top + 0.02));
     // far clouds melt into the horizon
-    shape *= smoothstep(0.015, 0.12, el);
+    shape *= smoothstep(0.015, 0.12 + uCloudLow, el);
     c = mix(c, cc, shape);
   }
   if (uHills > 0.0) {
@@ -761,6 +787,12 @@ void main() {
     float star = step(0.997, h) * smoothstep(0.3, 0.0, length(fract(q) - 0.5));
     c += vec3(star) * uStars * smoothstep(0.05, 0.4, el);
   }
+  // a glow along the horizon, brighter than paper, as if the light of the place came from there
+  c *= 1.0 + uBloom * exp(-abs(el) * uBloomWidth);
+  if (mirrored) {
+    // the floor's tint over what it mirrors, a little more at the horizon, where it meets the sky in a line
+    c = mix(uMirrorTint, c, uMirror * (0.82 + 0.18 * smoothstep(0.0, 0.06, el)));
+  }
   oCol = vec4(c * uGain, 1.0);
   // far away, facing the lens, a piece of its own
   oInfo = vec4(0.5, 0.5, 63.0 / 64.0, -vV.z);
@@ -786,6 +818,18 @@ export type SkySpec = {
   stars?: number;
   /** hills round the horizon: the near range's lit and shaded green, the far range's colour, and how high they stand (radians) */
   hills?: { lit: string; shade: string; far: string; height: number };
+  /** a mirror floor: how much of the sky it gives back, and its own tint */
+  mirror?: { strength: number; tint: string };
+  /** a glow along the horizon: how much brighter than the gradient it is there */
+  bloom?: number;
+  /** how quickly the glow fades going up from the horizon (per sine of elevation) */
+  bloomWidth?: number;
+  /** how quickly the zenith's colour comes in going up: below 1 it fills the sky early (default 0.55) */
+  curve?: number;
+  /** how much brighter than paper the clouds' lit tops are */
+  cloudGain?: number;
+  /** how high (in sine of elevation) the clouds keep off the horizon */
+  cloudLow?: number;
 };
 
 export const skyMaterial = (s: SkySpec) =>
@@ -813,7 +857,13 @@ export const skyMaterial = (s: SkySpec) =>
       uHillShade: { value: hex(s.hills?.shade ?? "#000000") },
       uHillFar: { value: hex(s.hills?.far ?? "#000000") },
       uHillHeight: { value: s.hills?.height ?? 0 },
-      uMirror: { value: 0 },
+      uMirror: { value: s.mirror?.strength ?? 0 },
+      uMirrorTint: { value: hex(s.mirror?.tint ?? "#000000") },
+      uBloom: { value: s.bloom ?? 0 },
+      uBloomWidth: { value: s.bloomWidth ?? 12 },
+      uSkyCurve: { value: s.curve ?? 0.55 },
+      uCloudGain: { value: s.cloudGain ?? 1 },
+      uCloudLow: { value: s.cloudLow ?? 0 },
     },
   });
 

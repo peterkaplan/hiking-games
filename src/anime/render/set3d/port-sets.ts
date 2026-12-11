@@ -264,40 +264,54 @@ const TOWN_STREET: SetRig = {
   floorAo: 0.25,
 };
 
-/** The god's white space: a pale floor to a white horizon, a far colonnade, a ring of gold underfoot. */
+/**
+ * The god's white space: a still mirror of a floor running out to a soft
+ * horizon, a pale periwinkle sky with low white clouds in it and in the floor,
+ * a far colonnade of white marble and its reflection, everything lit soft.
+ */
 const WHITE: SetRig = {
   materials: {
-    floor: { pattern: "marble", albedo: "#f6f3fc", gloss: 0.12 },
-    column: { pattern: "marble", albedo: "#f8f6ff", albedo2: "#d9d2ea" },
-    "column.base": { pattern: "marble", albedo: "#eeeaf6", albedo2: "#d9d2ea" },
+    // the floor is the mirror: what stands on it is seen again in it (rig.mirror), the sky below the horizon
+    floor: { pattern: "plain", albedo: "#000000", skip: true },
+    column: { pattern: "marble", albedo: "#fbf9ff", albedo2: "#e8e2f6" },
+    "column.base": { pattern: "marble", albedo: "#f2eefa", albedo2: "#e4def2" },
+    "column.lintel": { pattern: "marble", albedo: "#f6f3fd", albedo2: "#e8e2f6" },
   },
-  // brighter than paper: the finish rolls the highlights off, and this place is all highlight
+  // the lit side brighter than paper (the finish rolls anything near white off toward grey), a clear lilac in the shade
   light: {
-    sun: [0.3, 0.9, 0.3],
-    sunColor: [1.42, 1.4, 1.37],
-    shade: [1.12, 1.1, 1.2],
-    sky: [0.97, 0.97, 1.0],
-    bounce: [0.93, 0.91, 0.98],
+    // from behind the lens's shoulder, so the colonnade's fluted faces turn from cream to lilac
+    sun: [-0.5, 0.55, -0.65],
+    sunColor: [2.1, 2.05, 1.95],
+    shade: [0.8, 0.78, 0.98],
+    sky: [0.92, 0.92, 1.04],
+    bounce: [0.98, 0.95, 1.02],
     haze: [0.97, 0.96, 1.0],
     shafts: 0,
   },
-  haze: { color: "#f7f5ff", distance: 110, gain: 1.45 },
+  haze: { color: "#f2f0ff", distance: 200, gain: 1.2 },
   sky: {
-    zenith: "#dfe6f8",
-    horizon: "#ffffff",
+    zenith: "#3f66c4",
+    horizon: "#f4f6ff",
     ground: "#f4f2fa",
-    sunDir: [0.3, 0.9, 0.3],
-    sunGlow: "#ffffff",
+    curve: 0.45,
+    // the light of the place: all along the horizon, brighter than paper, and a soft warmth behind the colonnade
+    sunDir: [0, 0.06, 1],
+    sunGlow: "#5c5850",
     sunSize: 0,
-    gain: 1.45,
-    clouds: 0.22,
+    gain: 1.04,
+    bloom: 1.5,
+    bloomWidth: 8,
+    clouds: 0.1,
     cloudLit: "#ffffff",
-    cloudShade: "#e6e2f4",
+    cloudShade: "#c9c4e8",
+    cloudGain: 1.8,
+    cloudLow: 0.12,
+    mirror: { strength: 0.85, tint: "#e8e8f6" },
   },
-  // a soft pool of gold-white where the figures stand
-  lights: { pool: { color: "#fff3dc", intensity: 0.5, radius: 11, halo: 0 } },
+  mirror: { strength: 0.72, tint: "#e8e8f6" },
+  lights: {},
   shadowHalf: 40,
-  floorAo: 0.12,
+  floorAo: 0.1,
 };
 
 /** The castle's great doors at night: dark ashlar, a pale moulded arch lined with gold, oak leaves, the hall's light pouring out. */
