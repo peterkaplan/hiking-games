@@ -2017,10 +2017,10 @@ const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: 
     const ew = look.face?.eyeW ?? 1;
     const sy = (look.male ? EYE_UP * 1.24 : EYE_UP) * (look.face?.eyeH ?? 1);
     // the upper lid placed as drawEyes places it, from its inner end out
-    const lidOf = (e: SheetEye, wide: number): P[] =>
+    const lidLine = (e: SheetEye, wide: number): P[] =>
       spline(e.upper, false, 6).map(([x, y]) => [e.cx + (x - e.cx) * (look.male ? EYE_UP * wide : EYE_UP) * ew, 0.02 + y * sy]);
-    const near = lidOf(eyes.near, 1.08);
-    const far = lidOf(eyes.far, 0.9);
+    const near = lidLine(eyes.near, 1.08);
+    const far = lidLine(eyes.far, 0.9);
     const a = near.at(0) ?? [0, 0];
     const b = far.at(0) ?? [0, 0];
     const bridge: P[] = [];

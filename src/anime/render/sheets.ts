@@ -331,15 +331,42 @@ const S: P = [0.05, -1.64];
  */
 const openEye = (eye: SheetEye, lid: number): SheetEye => {
   const lift = (pts: P[], f: number): P[] => pts.map(([x, y]) => [x * 1.14, y * f * 1.12 - (f - 1) * 0.03]);
+  const [upper, lower] = innerCorner(lift(eye.upper, lid), lift(eye.lower, 1.2));
   return {
     ...eye,
-    upper: lift(eye.upper, lid),
+    upper,
     crease: lift(eye.crease, lid),
-    lower: lift(eye.lower, 1.2),
+    lower,
     lowerLine: lift(eye.lowerLine, 1.2),
     rx: eye.rx * 1.14,
     ry: eye.ry * 1.72,
   };
+};
+
+/**
+ * Close an opened eye's inner corner. Lifting the upper lid and dropping the
+ * lower one pulls their inner ends apart, and the white was closed there by a
+ * straight upright edge: a box, worst on the far eye, which was traced with
+ * its inner end open. Both lids now end at one point, midway between where
+ * they were lifted to and on the eye's centre line, which `open` and `lid`
+ * never move, so the corner holds at every opening. Toward it the lids close
+ * in, over as much of the eye as the corner had to close (the near eye was
+ * traced nearly closed and keeps its lids), so the eye tapers into it.
+ */
+const innerCorner = (upper: P[], lower: P[]): [P[], P[]] => {
+  const u = upper.at(0) ?? [0, 0];
+  const l = lower.at(-1) ?? [0, 0];
+  const corner: P = [(u[0] + l[0]) / 2, (u[1] + l[1]) / 2];
+  const width = Math.abs((upper.at(-1)?.[0] ?? corner[0]) - corner[0]);
+  const reach = width * 0.42 * Math.min(1, Math.abs(u[1] - l[1]) / 0.08);
+  // control points that crowd the old end would put the box back
+  const away = (p: P) => Math.abs(p[0] - corner[0]) > 0.03;
+  const close = (pts: P[]): P[] =>
+    spline(pts, false, 4).map(([x, y]): P => {
+      const t = Math.min(1, Math.abs(x - corner[0]) / (reach || 1));
+      return [x, corner[1] + (y - corner[1]) * (reach > 0 ? t * (1.6 - 0.6 * t) : 1)];
+    });
+  return [close([corner, ...upper.slice(1).filter(away)]), close([...lower.slice(0, -1).filter(away), corner])];
 };
 
 /** The men's eyes as traced, before they were opened: each new face opens them its own amount. */
