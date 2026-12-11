@@ -152,6 +152,7 @@ in vec3 ink;
 in float pid;
 in float aBias;
 in vec3 aPlate;
+in float aRidge;
 in vec3 aRound;
 in vec4 aLame;
 in float aLimb;
@@ -171,6 +172,7 @@ out float vZ;
 out float vBias;
 out float vPlate;
 out float vPlateV;
+out float vRidge;
 out vec3 vRound;
 out vec4 vLame;
 void main() {
@@ -184,6 +186,7 @@ void main() {
     vec3 across = mat3(modelMatrix) * vec3(cos(aPlate.y), 0.0, -sin(aPlate.y));
     vPlate = across.x * uLight.x > 0.0 ? 1.0 - aPlate.x : aPlate.x;
   }
+  vRidge = aRidge < 0.0 ? -1.0 : aPlate.x >= 0.0 && vPlate != aPlate.x ? 1.0 - aRidge : aRidge;
   vW = w.xyz;
   vP = position;
   vN = mat3(modelMatrix) * normal;
@@ -293,10 +296,16 @@ const ERMINE = {
 } as const;
 
 /**
- * A plate's streak on video: its half width (as a share of the plate's width), where down the plate it starts and
- * ends (a lens a third of the plate long, tapering to points at both ends), and how far its colour goes to white.
+ * A plate's streak on video, where the key glints back at the lens: down the plate where its normal turns, round
+ * the plate, to the half way between the key and the lens, on the key's half of it; `half` wide either side
+ * (figure units) at its widest, from `top` to `bottom` of the plate's length and tapering to points at both, its
+ * colour `white` of the way to white. Beside it on the shadow side, `gap` off, a `hair` wide hairline a third as
+ * long (`hairAt`). The ridge down a breastplate's middle reads as an edge standing up: a `ridge` wide lit line on
+ * its key side and its ink on the side away.
  */
-const STREAK = { half: 0.03, top: 0.2, bottom: 0.55, white: 0.6 } as const;
+/** How far a plate's normal turns from one edge to the other, taken as the same for every plate (radians). */
+const PLATE_RANGE = 2.2;
+const STREAK = { half: 0.09, top: 0.14, bottom: 0.8, white: 0.75, gap: 0.12, hair: 0.022, hairAt: [0.42, 0.64], ridge: 0.038 } as const;
 /** The mask's blur group of lame k (1..63): past every piece number, so each lame is a group of its own. */
 const LAME_GROUP = 160;
 /**
@@ -345,6 +354,7 @@ in float vZ;
 in float vBias;
 in float vPlate;
 in float vPlateV;
+in float vRidge;
 in vec4 vLame;
 in vec3 vRound;
 uniform vec3 uLight;
@@ -609,11 +619,40 @@ void main() {
     // on the narrow lames (pauldrons, faulds, tassets, a gorget), whose few facets would step it
     int id = pid;
     bool lame = (id >= ${ID.fauld} && id <= ${ID.pauldron2R}) || id == ${ID.gorget};
-    float across = abs(vPlate - 0.25);
-    float halfWidth = uVideo > 0.5
-      ? ${STREAK.half.toFixed(3)} * sin(3.14159265 * clamp((vPlateV - ${STREAK.top.toFixed(2)}) / ${(STREAK.bottom - STREAK.top).toFixed(2)}, 0.0, 1.0))
-      : 0.045 * smoothstep(-0.1, 0.12, n.y) * (1.0 - smoothstep(0.3, 0.55, n.y));
-    gloss = !lame && !inside && !dark && vPlate >= 0.0 && across < halfWidth;
+    if (uVideo > 0.5) {
+      // how far across the plate (figure units, toward its shadow side) from where its normal turns to the half way
+      // between the key and the lens: the angle between, over how fast the angle turns across the picture
+      // (the plate taken as turning evenly across, through PLATE_RANGE: the glint's share of the way across, counted
+      // from its edge on the key's side, kept on that half)
+      vec3 h = normalize(uLight + vec3(0.0, 0.0, 1.0));
+      float glint = clamp(0.5 - abs(atan(h.x, h.z)) / ${PLATE_RANGE.toFixed(2)}, 0.12, 0.45);
+      float upp = max(length(fwidth(vW.xy)), 1e-5);
+      float ppp = max(length(vec2(dFdx(vPlate), dFdy(vPlate))), 1e-5);
+      float toShade = (vPlate - glint) / ppp * upp;
+      float t = (vPlateV - ${STREAK.top.toFixed(2)}) / ${(STREAK.bottom - STREAK.top).toFixed(2)};
+      float taper = t > 0.0 && t < 1.0 ? sin(3.14159265 * t) : 0.0;
+      bool streak = abs(toShade) < ${STREAK.half.toFixed(3)} * taper && vPlate < 0.55;
+      gloss = !lame && !inside && !dark && vPlate >= 0.0 && streak;
+      // the hairline beside it, too fine for the mask: drawn in the plate's own colour
+      float th = (vPlateV - ${STREAK.hairAt[0].toFixed(2)}) / ${(STREAK.hairAt[1] - STREAK.hairAt[0]).toFixed(2)};
+      float hairTaper = th > 0.0 && th < 1.0 ? sin(3.14159265 * th) : 0.0;
+      if (!lame && !inside && !dark && vPlate >= 0.0 && abs(toShade - ${STREAK.gap.toFixed(3)}) < ${(STREAK.hair / 2).toFixed(3)} * hairTaper) {
+        lit = mix(lit, vec3(1.0), ${STREAK.white.toFixed(2)});
+      }
+      // the ridge down a breastplate (geometryOf ridgesOf): a lit line along its key side, its shadow along the other
+      if (vRidge >= 0.0 && vPlate >= 0.0 && !inside && vPlateV > 0.06) {
+        float fromRidge = (vRidge - vPlate) / ppp * upp;
+        if (fromRidge > 0.004 && fromRidge < ${STREAK.ridge.toFixed(3)}) {
+          lit = mix(lit, vec3(1.0), 0.55);
+        } else if (fromRidge < 0.0 && fromRidge > -${(STREAK.ridge * 0.6).toFixed(3)}) {
+          lit = mix(lit, shade, 0.85);
+        }
+      }
+    } else {
+      float across = abs(vPlate - 0.25);
+      float halfWidth = 0.045 * smoothstep(-0.1, 0.12, n.y) * (1.0 - smoothstep(0.3, 0.55, n.y));
+      gloss = !lame && !inside && !dark && vPlate >= 0.0 && across < halfWidth;
+    }
   } else if (mat == ${MAT.leather}) {
     // darker than cloth, with a sheen and a stitch line set in from the edge
     lit = mix(vFill, vShade, 0.45);
@@ -1723,6 +1762,39 @@ const platesOf = (m: Built, normals: Float32Array): Float32Array => {
   return out;
 };
 
+/**
+ * Where across a breastplate its two halves meet (the ridge down its middle), on every vertex of both halves, as
+ * platesOf counts across: -1 off them.
+ */
+const ridgesOf = (m: Built, plates: Float32Array): Float32Array => {
+  const count = m.pos.length / 3;
+  const out = new Float32Array(count).fill(-1);
+  const half: number[] = [ID.breastplate, ID.breastplate2];
+  const span = half.map(() => ({ lo: Number.POSITIVE_INFINITY, hi: Number.NEGATIVE_INFINITY, sum: 0, n: 0 }));
+  for (let v = 0; v < count; v += 1) {
+    const k = half.indexOf(Math.round(m.paint[v * PAINT + 9] ?? 0));
+    const at = plates[v * 3] ?? -1;
+    const sp = span[k];
+    if (sp && at >= 0) {
+      sp.lo = Math.min(sp.lo, at);
+      sp.hi = Math.max(sp.hi, at);
+      sp.sum += at;
+      sp.n += 1;
+    }
+  }
+  const [a, b] = span;
+  if (!(a && b && a.n > 0 && b.n > 0)) {
+    return out;
+  }
+  const ridge = a.sum / a.n < b.sum / b.n ? (a.hi + b.lo) / 2 : (b.hi + a.lo) / 2;
+  for (let v = 0; v < count; v += 1) {
+    if (half.includes(Math.round(m.paint[v * PAINT + 9] ?? 0)) && (plates[v * 3] ?? -1) >= 0) {
+      out[v] = ridge;
+    }
+  }
+  return out;
+};
+
 /** Bands of plate, each standing over the next: on video each is shaded from a normal that turns only along its length. */
 const LAMES = new Set<number>([ID.fauld, ID.fauld2, ID.tasset, ID.tasset2, ID.pauldronL, ID.pauldronR, ID.pauldron2L, ID.pauldron2R, ID.gorget]);
 /** A plate thinner than this (head radii), or any trim, takes one tone on video: its few facets would step its shadow. */
@@ -1939,7 +2011,9 @@ export const geometryOf = (m: Built & { bias?: number[]; round?: Float32Array; n
   const normals = m.normals && m.normals.length === m.pos.length ? m.normals : normalsOf(m);
   geo.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
   geo.setAttribute("normal", new BufferAttribute(normals, 3));
-  geo.setAttribute("aPlate", new BufferAttribute(platesOf(m, normals), 3));
+  const plates = platesOf(m, normals);
+  geo.setAttribute("aPlate", new BufferAttribute(plates, 3));
+  geo.setAttribute("aRidge", new BufferAttribute(ridgesOf(m, plates), 1));
   geo.setAttribute("aLame", new BufferAttribute(lamesOf(m, normals), 4));
   const paint = new InterleavedBuffer(new Float32Array(m.paint), PAINT);
   geo.setAttribute("fill", new InterleavedBufferAttribute(paint, 3, 0));
