@@ -461,21 +461,6 @@ const PRINCE = SHEETS.prince as Sheet;
 const DUKE = SHEETS.duke as Sheet;
 const HEROINE = SHEETS.heroine as Sheet;
 
-/** The far third of a head turned away from the light, in one shade tone, its edge broken where the locks end. */
-const FAR_SIDE: P[] = [
-  [0.6, -1.8],
-  [0.34, -1.38],
-  [0.52, -1.3],
-  [0.3, -0.9],
-  [0.48, -0.78],
-  [0.3, -0.34],
-  [0.46, -0.2],
-  [0.38, 0.3],
-  [0.5, 3.6],
-  [1.6, 3.6],
-  [1.6, -1.8],
-];
-
 /** The same eye drawn bigger about its own middle. */
 const bigger = (e: SheetEye, k: number): SheetEye => {
   const at = ([x, y]: P): P => [e.cx + (x - e.cx) * k, y * k];
@@ -543,6 +528,23 @@ const broad = (spine: P[], wide: number, hook: number, wl = 0.018, wr = 0.016): 
   return { l: pick(l), r: pick(r).reverse(), wl, wr };
 };
 
+/** A lock's outline as one closed shape, for a shade cut in the shape of a lock. */
+const lockShape = (c: Clump): P[] => [...spline(c.l, false, 8), ...spline(c.r, false, 8)];
+
+/**
+ * The far side of a head turned from the light, cut along the hair's flow:
+ * a band in from the far edge whose inner side runs down the head with the
+ * locks (`rim`, a spine laid outside the hair, `wide` across so its inner half
+ * falls on it), and shaded locks reaching in from it along the flow
+ * (`tongues`, each a spine and its width), each ending in a tip hooked away
+ * from the parting. No step or notch across the flow: the shade reads as
+ * locks turned from the light, not as a tear.
+ */
+const farShade = (rim: P[], wide: number, tongues: [P[], number][], hook = 0.05): P[][] => [
+  lockShape(broad(rim, wide, 0)),
+  ...tongues.map(([spine, w]) => lockShape(broad(spine, w, hook))),
+];
+
 /**
  * Kaito: the prince's neat fringe on a tired man. A heavier lid (opened less
  * than the prince's), the outline broken by messy tufts, and the only cowlick
@@ -581,7 +583,14 @@ SHEETS.kaito = {
     tuft(KAITO_DOME, 0.97, 0.14, 0.18),
   ],
   temple: MEN_TEMPLE,
-  shade: [FAR_SIDE],
+  shade: farShade(
+    [[0.35, -1.98], [0.9, -1.62], [1.2, -1.0], [1.26, -0.3], [1.2, 0.5]],
+    0.8,
+    [
+      [[[0.36, -1.7], [0.55, -1.4], [0.66, -0.98], [0.64, -0.62]], 0.22],
+      [[[0.62, -1.2], [0.74, -0.78], [0.76, -0.36]], 0.18],
+    ]
+  ),
   // the flow from the whorl over the crown, out to both sides
   strands: [
     [KW, [-0.2, -1.56], [-0.7, -1.34], [-1.04, -0.92]],
@@ -616,7 +625,15 @@ SHEETS.hero = {
     spike([[0.72, -1.42], [1.06, -1.68], [1.36, -1.78]], [[1.36, -1.78], [1.12, -1.3], [0.98, -0.9]]),
   ],
   temple: MEN_TEMPLE,
-  shade: [FAR_SIDE],
+  shade: farShade(
+    [[0.3, -1.9], [0.85, -1.55], [1.12, -0.95], [1.16, -0.3], [1.1, 0.5]],
+    0.76,
+    [
+      [[[0.3, -1.66], [0.5, -1.3], [0.6, -0.9], [0.58, -0.56]], 0.2],
+      // up the far edge of the tall spike, darkest at its tip
+      [[[0.74, -1.5], [0.64, -2.0], [0.5, -2.4]], 0.14],
+    ]
+  ),
   loose: [],
 };
 
@@ -646,7 +663,16 @@ SHEETS.king = {
     { l: [[0.9, -1.0], [1.16, -0.66], [1.3, -0.2], [1.26, 0.1], [1.36, 0.3]], r: [[1.36, 0.3], [1.16, 0.1], [1.12, -0.22], [1.04, -0.64], [0.86, -0.96]], wl: 0.014, wr: 0.012 },
     { l: [[0.66, -1.08], [0.94, -0.76], [1.08, -0.3], [1.06, 0.06], [1.14, 0.32]], r: [[1.14, 0.32], [0.98, 0.12], [0.96, -0.28], [0.86, -0.7], [0.62, -1.04]], wl: 0.014, wr: 0.012 },
   ],
-  shade: [FAR_SIDE],
+  // combed back: the shade's locks run from the far temple back over the crown
+  shade: farShade(
+    [[0.3, -1.85], [0.95, -1.5], [1.36, -0.9], [1.5, -0.2], [1.45, 0.5]],
+    1.0,
+    [
+      [[[0.98, -0.62], [0.76, -1.1], [0.36, -1.42]], 0.22],
+      [[[0.92, -0.2], [0.84, -0.66], [0.6, -1.0]], 0.16],
+    ],
+    -0.05
+  ),
   strands: [],
   loose: [],
 };
@@ -671,7 +697,9 @@ SHEETS.noble = {
   crown: [tuft(DOME, 0.2, 0.06, 0.22), tuft(DOME, 0.33, 0.05, 0.2)],
   temple: [],
   // the far side, and the hair swept back behind the near temple, in the lee of the comb
-  shade: [FAR_SIDE, [[-1.4, -1.0], [-1.04, -1.1], [-1.1, -0.86], [-0.9, -0.72], [-1.06, -0.5], [-0.94, -0.3], [-1.14, 0.4], [-1.4, 0.4]]],
+  shade: [
+    ...farShade([[0.1, -1.75], [0.75, -1.5], [1.1, -0.9], [1.14, -0.3], [1.05, 0.3]], 0.6, [[[[0.86, -0.62], [0.66, -1.12], [0.3, -1.42]], 0.18]], -0.04),
+    [[-1.4, -1.0], [-1.04, -1.1], [-1.1, -0.86], [-0.9, -0.72], [-1.06, -0.5], [-0.94, -0.3], [-1.14, 0.4], [-1.4, 0.4]]],
   strands: [],
   loose: [],
 };
@@ -698,7 +726,11 @@ SHEETS.goddess = {
   hairline: [[1.0, -0.3], [0.9, -0.78], [0.52, -1.08], [0.05, -1.2], [-0.45, -1.1], [-0.86, -0.84], [-1.08, -0.3], [-1.14, 0.1]],
   bare: true,
   crown: SOFT_TUFTS,
-  shade: [FAR_SIDE],
+  shade: farShade(
+    [[0.2, -1.95], [0.85, -1.6], [1.15, -0.9], [1.25, 0.0], [1.3, 1.0], [1.35, 3.0]],
+    0.8,
+    [[[[0.25, -1.62], [0.6, -1.3], [0.82, -0.8], [0.88, -0.3]], 0.18]]
+  ),
   loose: [],
   halo: true,
   back: {
@@ -714,6 +746,13 @@ SHEETS.goddess = {
     flicks: [],
   },
 };
+
+// the villainess's far side cut along her swept fringe, not down a straight edge
+const VILLAINESS = SHEETS.villainess as Sheet;
+VILLAINESS.shade = [
+  ...farShade([[0.4, -1.95], [0.95, -1.55], [1.25, -0.8], [1.3, 0.2], [1.25, 1.0]], 0.72, [[[[0.4, -1.6], [0.7, -1.25], [0.86, -0.7], [0.9, -0.2]], 0.18]]),
+  ...VILLAINESS.shade.slice(1),
+];
 
 /** An old man's eyes: the duke's, opened less, under a heavier lid. */
 export const ELDER_EYES = { near: openEye(TRACED.duke.near, 1.3), far: openEye(TRACED.duke.far, 1.3) };
