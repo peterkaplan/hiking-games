@@ -1,7 +1,7 @@
 import { BufferAttribute, type BufferGeometry, Matrix4, Vector3 } from "three";
 import { type Body, PITCH_PIVOT, pitched, perspAt, restOf, type Seat, toView, type View } from "../../engine/body";
 import type { Build, Skeleton } from "../../engine/rig";
-import { setScreenKey } from "../cel";
+import { lineFloor, setScreenKey } from "../cel";
 import type { Look } from "../looks";
 import { styleNow } from "../style";
 import { type Bend, type Card, cardGeometry, type Folds, geometryOf, type HeadProxy, type Part, type PrintLimb, type PrintMid, type PrintOpts, printParts } from "./gl";
@@ -225,7 +225,7 @@ const midOf = (legs: readonly Leg3[], place: (p: V3) => V3): PrintMid | null => 
 };
 
 /** A cape's points in the torso mesh, each with how far down the cape it is (0 at the shoulder, 1 at the hem). */
-type Cape = { at: Uint32Array; s: Float32Array; rest: Float32Array; swung: boolean };
+type Cape = { at: Uint32Array; s: Float32Array; rest: Float32Array; swung: boolean; lining: Uint8Array };
 
 type Kept = {
   garments: Garments;
@@ -249,45 +249,141 @@ const capeOf = (m: Mesh, shoulderY: number): Cape | null => {
   if (at.length === 0) {
     return null;
   }
-  // the rig's y runs down: the hem is the cape's greatest y
-  const hem = Math.max(...at.map((v) => m.pos[v * 3 + 1] ?? 0));
-  const s = at.map((v) => Math.min(1, Math.max(0, ((m.pos[v * 3 + 1] ?? 0) - shoulderY) / Math.max(0.1, hem - shoulderY))));
-  return { at: Uint32Array.from(at), s: Float32Array.from(s), rest: Float32Array.from(m.pos), swung: false };
+  // the rig's y runs down and the mesh's up (shape.ts onSection): the hem is the cape's lowest point, the greatest
+  // rig y. (Read as the rig's, every point was past the hem and the whole cape swung as one, shoulders and all.)
+  const rigY = (v: number) => -(m.pos[v * 3 + 1] ?? 0);
+  const hem = Math.max(...at.map(rigY));
+  const s = at.map((v) => Math.min(1, Math.max(0, (rigY(v) - shoulderY) / Math.max(0.1, hem - shoulderY))));
+  const lining = Uint8Array.from(at.map((v) => (m.paint[v * PAINT + 9] === ID.capeLining ? 1 : 0)));
+  return { at: Uint32Array.from(at), s: Float32Array.from(s), rest: Float32Array.from(m.pos), swung: false, lining };
+};
+
+/**
+ * On video a cape clears the shoulders it hangs from. Its points inside what a shoulder fills (a pauldron's cap and
+ * lames as limbs.ts pauldronOn builds them, or the head of the sleeve) are pushed out to that shape's radius plus
+ * `gap` (figure units: 0.04 head radii; its lining, under it, to `lining`, so the two never meet in one surface and
+ * fight over which is in front), so a pauldron never shows through a hole in it and no sliver of it spikes
+ * over a sleeve. The push eases in over `soft` outside that, so the cloth bends over the shoulder instead of
+ * creasing where the pushed points meet the rest. Its sway takes hold only from `from` to `to` of the way down, so
+ * the line over the shoulders stays put while the hem swings.
+ */
+const CAPE_CLEAR = { gap: 0.04 * HEAD_R, lining: 0.02 * HEAD_R, soft: 0.04 * HEAD_R, from: 0.15, to: 0.6, sleeve: 1.3, top: [0.2, 0.7] } as const;
+
+/**
+ * What a shoulder fills, in the torso's own frame: the run from `a` to `b` (one point for a pauldron) and how far
+ * out from it a point must stand, by the direction it stands in (0 where nothing is there to clear).
+ */
+type Shoulder = { a: V3; b: V3; reach: (d: V3) => number };
+
+const shouldersOf = (g: Garments, arms: Arm3[], toTorso: (p: V3) => V3): Shoulder[] =>
+  arms.map((arm) => {
+    const side = arm.side < 0 ? -1 : 1;
+    const r = (g.build.armW / 2) * g.arm.ease;
+    const p = g.arm.pauldron;
+    if (p) {
+      // limbs.ts pauldronOn: a ball's cap with its rolled rim, and the lames below it each a little wider, round the
+      // outside of the shoulder only (not over toward the neck)
+      const u = norm(sub(arm.elbow, arm.shoulder));
+      const top = norm(add(mul(u, -0.55), norm([side * 0.42, 1, 0])));
+      const out0: V3 = [side, 0, 0];
+      const e1 = norm(sub(out0, mul(top, dot(out0, top))));
+      const e2 = norm(cross(top, e1));
+      const R = r * p.size;
+      const c = madd(madd(arm.shoulder, top, -R * 0.42), [-side, 0, 0], R * 0.12);
+      const [t, x, y] = [toTorso(add(c, top)), toTorso(add(c, e1)), toTorso(add(c, e2))];
+      const at = toTorso(c);
+      const [T, X, Y] = [sub(t, at), sub(x, at), sub(y, at)];
+      const lower = 1.05 + (p.lames - 1) * 0.3 + 0.42;
+      return {
+        a: at,
+        b: at,
+        reach: (d: V3) => {
+          const th = Math.acos(Math.max(-1, Math.min(1, dot(d, T))));
+          const psi = Math.atan2(dot(d, Y) * side, dot(d, X));
+          if (Math.abs(psi) > 2.4 || th > lower) {
+            return 0;
+          }
+          if (th <= 1.05) {
+            return R * 1.1;
+          }
+          const k = Math.min(p.lames, Math.floor((th - 1.05) / 0.3) + 1);
+          return R * (1 + k * p.flare) * 1.05;
+        },
+      };
+    }
+    // limbs.ts armMesh: the sleeve set in below the shoulder's line, its head the widest of it
+    const inward = arm.inward ?? norm([-arm.shoulder[0], 0, -arm.shoulder[2]]);
+    const s = toTorso(madd(add(arm.shoulder, [0, -0.1, 0]), inward, 0.06));
+    // round its outside and below, not over its top, where a collar (the King's ermine) lies on the cape
+    return { a: s, b: s, reach: (d: V3) => r * CAPE_CLEAR.sleeve * (1 - smoothstep(CAPE_CLEAR.top[0], CAPE_CLEAR.top[1], d[1])) };
+  });
+
+/** Push the cape's points out of what the shoulders fill (CAPE_CLEAR), in place. */
+const clearShoulders = (out: Float32Array | number[], cape: Cape, shoulders: Shoulder[]) => {
+  for (const [i, v] of cape.at.entries()) {
+    const gap = cape.lining[i] ? CAPE_CLEAR.lining : CAPE_CLEAR.gap;
+    let p: V3 = [out[v * 3] ?? 0, out[v * 3 + 1] ?? 0, out[v * 3 + 2] ?? 0];
+    for (const { a, b, reach } of shoulders) {
+      const ab = sub(b, a);
+      const l2 = dot(ab, ab);
+      const q = l2 > 1e-9 ? madd(a, ab, Math.max(0, Math.min(1, dot(sub(p, a), ab) / l2))) : a;
+      const off = sub(p, q);
+      const l = len(off);
+      if (l < 1e-6) {
+        continue;
+      }
+      const d = mul(off, 1 / l);
+      const need = reach(d);
+      // a soft max of where it is and where it must be, over `soft` either side
+      const x = (l - need - gap) / CAPE_CLEAR.soft;
+      if (need > 0 && x < 1) {
+        p = madd(q, d, need + gap + CAPE_CLEAR.soft * (x < -1 ? 0 : (x + 1) ** 2 / 4));
+      }
+    }
+    out[v * 3] = p[0];
+    out[v * 3 + 1] = p[1];
+    out[v * 3 + 2] = p[2];
+  }
 };
 
 /**
  * A cape swings as the skirt does (swingSkirt): its points carried across by `sway` more the further down they hang,
- * and lifted back off the body as it swings. Written into `out`, the torso's points.
+ * and lifted back off the body as it swings. Written into `out`, the torso's points. On video the swing takes hold
+ * below the shoulders only (CAPE_CLEAR).
  */
-const capeSwing = (cape: Cape, sway: number, out: Float32Array | number[]) => {
+const capeSwing = (cape: Cape, sway: number, out: Float32Array | number[], video: boolean) => {
   for (const [i, v] of cape.at.entries()) {
     const s = cape.s[i] ?? 0;
-    out[v * 3] = (cape.rest[v * 3] ?? 0) + sway * s ** 1.4;
-    out[v * 3 + 2] = (cape.rest[v * 3 + 2] ?? 0) - 0.3 * Math.abs(sway) * s;
+    const w = video ? smoothstep(CAPE_CLEAR.from, CAPE_CLEAR.to, s) : s;
+    out[v * 3] = (cape.rest[v * 3] ?? 0) + sway * (video ? w : s ** 1.4);
+    out[v * 3 + 1] = cape.rest[v * 3 + 1] ?? 0;
+    out[v * 3 + 2] = (cape.rest[v * 3 + 2] ?? 0) - 0.3 * Math.abs(sway) * w;
   }
 };
 
-/** Swing the kept torso's cape (character.ts gives the sway: swayParts.cape). */
-const swingCape = (k: Kept, sway: number) => {
+/** Swing the kept torso's cape (character.ts gives the sway: swayParts.cape), and on video clear the shoulders. */
+const swingCape = (k: Kept, sway: number, shoulders: Shoulder[]) => {
   const cape = k.cape;
-  if (!cape || (sway === 0 && !cape.swung)) {
+  if (!cape || (sway === 0 && shoulders.length === 0 && !cape.swung)) {
     return;
   }
   const attr = k.torso.getAttribute("position") as BufferAttribute;
-  capeSwing(cape, sway, attr.array as Float32Array);
+  const video = shoulders.length > 0;
+  capeSwing(cape, sway, attr.array as Float32Array, video);
+  clearShoulders(attr.array as Float32Array, cape, shoulders);
   attr.needsUpdate = true;
   k.torso.computeBoundingBox();
-  cape.swung = sway !== 0;
+  cape.swung = sway !== 0 || video;
 };
 
 /** The torso mesh with its cape swung, for a posed body that is carried point by point (drawPosed). */
-const capeSwung = (k: Kept, sway: number): Mesh => {
+const capeSwung = (k: Kept, sway: number, video: boolean): Mesh => {
   const m = k.garments.torso;
   if (!k.cape || sway === 0) {
     return m;
   }
   const pos = m.pos.slice();
-  capeSwing(k.cape, sway, pos);
+  capeSwing(k.cape, sway, pos, video);
   return { ...m, pos };
 };
 
@@ -962,7 +1058,12 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   poseSkirt(k, o.swayParts?.skirt ?? o.sway, skinner(body, sk.build, true), pose.legs, body.sat > 0);
   const [left, right] = pose.arms;
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
-  const torso = geometryOf({ ...skinned(capeSwung(k, o.swayParts?.cape ?? 0), skin), round: skinnedRound(k, skin), fur: true });
+  const video = lineFloor() === 0;
+  const torsoMesh = skinned(capeSwung(k, o.swayParts?.cape ?? 0, video), skin);
+  if (video && k.cape) {
+    clearShoulders(torsoMesh.pos, k.cape, shouldersOf(g, pose.arms, (p) => p));
+  }
+  const torso = geometryOf({ ...torsoMesh, round: skinnedRound(k, skin), fur: true });
   // standing, with the cloth below the hips going with the pelvis (see skinner), the coat is the rest coat tipped
   // with the pelvis, and the trousers are kept inside it; a seated, kneeling or bowed body's thighs are not under
   // its hem the way a standing body's are
@@ -1097,7 +1198,7 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
     pose.yaw,
     pose.legs.map((leg) => [leg.hip, leg.knee, 0.56] as [V3, V3, number])
   );
-  swingCape(k, o.swayParts?.cape ?? 0);
+  swingCape(k, o.swayParts?.cape ?? 0, lineFloor() === 0 ? shouldersOf(g, pose.arms, (p) => yawed(p, -pose.yaw)) : []);
   const [left, right] = pose.arms;
   // a sleeve with no drawn hand at its mouth (hands joined, or none) is closed, so it never shows its inside
   const holds = (side: number) => o.hands.some((hand) => Math.sign(hand.side) === side);
