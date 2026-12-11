@@ -23,6 +23,7 @@ import { figureLightOf, modelled, setFigureLight, setSeatStone } from "./body3d/
 import { setRelight, type Paint } from "./body3d/mesh";
 import { lum, mixColor, shadeOf, toRgb } from "./cel";
 import { drawCharacter } from "./character";
+import { drawsBackOfHead } from "./head";
 import { projectDefault, type Rgb01, type SceneLight, sceneLightOf, sceneLook, type V3 } from "./light";
 import { drawWeather, drawWeatherLit, setWeatherLive } from "./weather";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
@@ -1477,9 +1478,9 @@ export const drawCast = (
       setRelight(null);
     }
     // seen from behind: where the face would be there is hair, with the light caught across the crown
-    // (in the cel finish in the scene's light, two tones and a ring as the drawn head paints hair; it goes once the
-    // head draws its own back, or the face shows through the back of a foreground head)
-    if ((past || place.away) && !place.subject.flags.includes("look-back") && !turningHeads()) {
+    // (in the cel finish in the scene's light, two tones and a ring as the drawn head paints hair; skipped where the
+    // head draws its own back)
+    if ((past || place.away) && !place.subject.flags.includes("look-back") && !turningHeads() && !drawsBackOfHead(lookFor(episode, place.subject.id))) {
       const look = past && light ? pastLookOf(styledLookOf(episode, place.subject.id), light) : lookFor(episode, place.subject.id);
       const toCentre = place.x < W / 2 ? 1 : -1;
       // ...wherever the head has gone: a kneeling or bowing figure's is not where a standing one's is

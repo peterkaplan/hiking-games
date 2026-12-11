@@ -1,8 +1,8 @@
 import { printing } from "./style";
 import type { ExprSpec } from "../engine/vocab";
-import { clamp, hash, TAU } from "../engine/util";
+import { clamp, TAU } from "../engine/util";
 import { mixColor } from "./cel";
-import { drawMouth, EYE_LINE, FACE_SCALE } from "./head";
+import { drawMouth, EYE_LINE, FACE_SCALE, lidOf } from "./head";
 import type { CharState, Look } from "./looks";
 import { brush, flat, type P, pen, smooth, spline, trace } from "./pen";
 
@@ -532,8 +532,9 @@ const moodOf = (spec: ExprSpec): Mood => {
   };
 };
 
-const lidsFor = (eye: EyeDesign, spec: ExprSpec, blink: boolean): Lids => {
-  if (blink) {
+/** The lids for an expression, with the upper lid `lid` of the way down (0 open, 1 shut). */
+const lidsFor = (eye: EyeDesign, spec: ExprSpec, lid: number): Lids => {
+  if (lid > 0.95) {
     return SHUT;
   }
   if (spec.happyEyes) {
@@ -551,21 +552,23 @@ const lidsFor = (eye: EyeDesign, spec: ExprSpec, blink: boolean): Lids => {
       }
       return [x + dx, y + dy];
     });
-  return { upper: move(eye.upper, "upper"), lower: move(eye.lower, "lower") };
+  const upper = move(eye.upper, "upper");
+  const down = lid > 0 ? upper.map(([x, y], i): P => [x, y + lid * ((SHUT.upper[i] ?? [x, y])[1] - y)]) : upper;
+  return { upper: down, lower: move(eye.lower, "lower") };
 };
 
-const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, blink: boolean, side: -1 | 1) => {
+const drawEye = (ctx: Ctx2D, look: Look, d: Design, spec: ExprSpec, lid: number, side: -1 | 1) => {
   const eye = d.eye;
   const [cx, cy] = side < 0 ? d.near : d.far;
   const a = eye.a * (side < 0 ? 1 : d.farScale);
   const b = eye.b;
   // eye units to face units: u runs toward the outer corner, whichever side that is
   const at = ([u, v]: P): P => [cx + side * u * a, cy + (v + eye.tilt * u) * b];
-  const lids = lidsFor(eye, spec, blink);
+  const lids = lidsFor(eye, spec, lid);
   const upper = smooth(lids.upper.map(at), 10);
   const lower = smooth(lids.lower.map(at), 10);
   const lashColor = printing() ? "#000000" : mixColor(look.hairShade, "#2a1622", look.male ? 0.75 : 0.62);
-  const closed = blink || Boolean(spec.happyEyes);
+  const closed = lid > 0.95 || Boolean(spec.happyEyes);
   if (!closed) {
     const opening = [...upper, ...lower];
     // the white is never pure: a warm paper white, with the lid's shadow cut hard across the top
@@ -814,8 +817,8 @@ const drawFrontHair = (ctx: Ctx2D, look: Look, d: Design, sway: number) => {
 /** Face, features, and the hair in front of them. */
 export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: CharState, sway: number) => {
   const { spec } = state;
-  // nobody blinks through a scream or a fright
-  const blink = (state.time + hash(state.seed) * 3) % 3.4 > 3.26 && !(spec.brow > 0.6 || spec.open > 1.1);
+  // the lid, on the cast's blink (none through a scream or a fright)
+  const lid = lidOf(state);
   ctx.save();
   toFace(ctx);
   if (d.ear) {
@@ -903,8 +906,8 @@ export const drawPortraitFront = (ctx: Ctx2D, look: Look, d: Design, state: Char
   for (const crease of d.creases ?? []) {
     pen(ctx, smooth(crease, 8), { w: 0.013, color: look.skinLine, in: 0.3, out: 0.35, alpha: 0.6 });
   }
-  drawEye(ctx, look, d, spec, blink, 1);
-  drawEye(ctx, look, d, spec, blink, -1);
+  drawEye(ctx, look, d, spec, lid, 1);
+  drawEye(ctx, look, d, spec, lid, -1);
   drawBrow(ctx, look, d, spec, 1, 1);
   drawBrow(ctx, look, d, spec, -1, 1);
   drawNose(ctx, look, d);
