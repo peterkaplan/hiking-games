@@ -359,7 +359,8 @@ const ARM_SHADE = { reach: 0.14, gap: 0.02, side: -0.35 } as const;
  * downward share; the top edge the same, shallower, above `top`), its point hooked `hook` of a spacing outward from
  * the body, its sides swelling and its tip curving out; the shadow is one shape over the roll's lower part, below
  * `shade` (a normal's upward share), its top edge one scallop per `clump` (figure units) along the roll, `scallop`
- * lower at a clump's middle, and the side turned from the key; and roughly every
+ * lower at a clump's middle, and the side turned from the key, its edge there in lobes `lobes` apart (as a normal's
+ * upward share) and `edge` deep (as N.L), one per tuft stacked up the roll; and roughly every
  * `every`th tuft carries a black tail, a teardrop `tail` wide and tall (figure units) with its point up, in place of
  * the modelled spots (`color`, flagged by geometryOf `fur`).
  */
@@ -367,6 +368,8 @@ const ERMINE = {
   clump: 0.5,
   shade: -0.3,
   scallop: 0.15,
+  lobes: 0.45,
+  edge: 0.3,
   spacing: 0.2,
   jitter: 0.3,
   len: [0.55, 1.0],
@@ -779,7 +782,12 @@ void main() {
     // side turned from the key, along the key's own edge (a tuft-by-tuft edge left lit islands in the shade)
     float lc = fract(vW.x / ${ERMINE.clump.toFixed(3)} + 0.37);
     float sc = pow(sin(3.14159265 * lc), 0.7);
-    dark = inside || normalize(vN).y < ${ERMINE.shade.toFixed(2)} - ${ERMINE.scallop.toFixed(2)} * sc || d < uTerminator;
+    // where the key's own edge crosses the roll it runs round the tufts stacked up the roll, a lobe per so much of
+    // the normal's upward share (ERMINE lobes), not straight down
+    float ny = normalize(vN).y;
+    float lobe = pow(abs(sin(3.14159265 * (ny + 1.0) / ${ERMINE.lobes.toFixed(2)})), 0.7);
+    dark = inside || ny < ${ERMINE.shade.toFixed(2)} - ${ERMINE.scallop.toFixed(2)} * sc ||
+      d < uTerminator + ${ERMINE.edge.toFixed(2)} * (0.5 - lobe);
     if (rollTail) {
       lit = vec3(${ERMINE.color.map((c) => (c / 255).toFixed(3)).join(", ")});
       shade = lit;
