@@ -429,15 +429,19 @@ export const drawHandShape = (ctx: Ctx2D, kind: Exclude<Grip, "none">, fill: str
   const spec = HAND_SPECS[kind];
   const fingers = fingersFor(spec);
   const palm = palmFor(fingers);
-  // the thumb leaves the side of the palm a third of the way to the knuckles, not the wrist
-  const thumbAt: P = [0.11, palm.top - 0.03];
+  // the thumb leaves the side of the palm a third of the way to the knuckles, not the wrist; held out from an open
+  // hand, where the cuff hides the wrist, the web between it and the index is further on still, so palm shows below it
+  const held = spec.thumb.out > 0.5;
+  const thumbAt: P = [held ? 0.16 : 0.11, palm.top - 0.03];
   // a thumb with nothing to do hangs along the index finger, only a little off it, its tip turned in; held out, it
   // stands about forty degrees off the hand
   const out = Math.min(spec.thumb.out, 0.3) * 0.9 + Math.max(0, spec.thumb.out - 0.3) * 0.4;
   const thumbDir = 0.18 + out - spec.thumb.curl * 0.2;
   const thumbBends = [0.05 + spec.thumb.curl * 0.62, 0.08 + spec.thumb.curl * 0.82];
-  // about two thirds of the index finger's length beyond the palm
-  const thumbPts = chain(thumbAt, thumbDir, [0.14, 0.13, 0.1].map((l) => l * (1 - spec.thumb.curl * 0.2)), [0, ...thumbBends]);
+  // about two thirds of the index finger's length beyond the palm; held out from an open hand, where all of it shows
+  // against the sky, a little shorter, so it stays two thirds of the index and not as long as the fingers
+  const reach = held ? 0.86 : 1;
+  const thumbPts = chain(thumbAt, thumbDir, [0.14, 0.13, 0.1].map((l) => l * reach * (1 - spec.thumb.curl * 0.2)), [0, ...thumbBends]);
   const thumb = digitOf(thumbPts, 0.075, 0.075 * 0.7);
   // the thumb is behind the palm when it closes across it seen square on, in front otherwise
   const thumbBehind = spec.view > 0.7 && spec.thumb.curl > 0.5;
