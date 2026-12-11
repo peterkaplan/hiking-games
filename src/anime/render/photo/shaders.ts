@@ -94,8 +94,8 @@ vec3 gradient(vec3 col, vec2 px, float fig) {
     g = clamp(1.0 - d / gradR, 0.0, 1.0);
     g = g * g * (3.0 - 2.0 * g);
   }
-  vec3 lit = screen(col, gradCol * (g * gradK)) * mix(vec3(1.0), shadeMul, (1.0 - g) * farK);
-  return mix(col, lit, mix(1.0, gradFig, fig));
+  // the light only part way onto a figure; the far side's fall into the shade onto everything
+  return screen(col, gradCol * (g * gradK * mix(1.0, gradFig, fig))) * mix(vec3(1.0), shadeMul, (1.0 - g) * farK);
 }
 `;
 

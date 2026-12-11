@@ -25,9 +25,12 @@ export type GradeSpec = {
   keyMul: Rgb01;
   /** where black lands (0.11) */
   black: number;
+  /** how much of the saturation over 0.5 is kept (0.45; less on the figures, whose cloth is dyed, not lit, colour) */
+  knee?: number;
 };
 
 const BLACK = 0.11;
+const KNEE = 0.45;
 const TOE = 0.2;
 const SHOULDER = 0.85;
 const WHITE = 0.97;
@@ -152,7 +155,7 @@ export const gradeRgb = (r: number, g: number, b: number, spec: GradeSpec, out: 
   if (max > 1e-4) {
     const s = (max - min) / max;
     if (s > 0.5) {
-      const s2 = 0.5 + (s - 0.5) * 0.45;
+      const s2 = 0.5 + (s - 0.5) * (spec.knee ?? KNEE);
       const k = s2 / s;
       cr = max - (max - cr) * k;
       cg = max - (max - cg) * k;
@@ -168,7 +171,7 @@ const tables = new Map<string, Uint8Array>();
 
 /** The table for a grade, RGBA8, red fastest then green then blue (a 3D texture's order). Kept for reuse. */
 export const lutFor = (spec: GradeSpec): { key: string; data: Uint8Array } => {
-  const key = `${spec.gamma.toFixed(3)}|${spec.black}|${spec.shadeMul.join(",")}|${spec.keyMul.join(",")}`;
+  const key = `${spec.gamma.toFixed(3)}|${spec.black}|${spec.shadeMul.join(",")}|${spec.keyMul.join(",")}|${spec.knee ?? KNEE}`;
   const done = tables.get(key);
   if (done) {
     return { key, data: done };

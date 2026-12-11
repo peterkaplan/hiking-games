@@ -96,6 +96,14 @@ const LAMP_HALF = 340;
 const LAMP_REACH = 1500;
 const LAMP_K = 0.4;
 
+/**
+ * How far the grade's mid curve may bend for the figures, either way: they are lit in the scene's colours already,
+ * so a set pushed far up or pulled far down does not take their cloth and faces with it.
+ */
+const FIGURE_GAMMA = [1.0, 1.15] as const;
+/** How much of the figures' saturation over 0.5 the grade keeps: a robe dyed deep red reads deep, never clipped. */
+const FIGURE_KNEE = 0.3;
+
 let override: Partial<PhotoLook> = {};
 /** Change any of the photography's settings for every frame from now on (for tuning a look; `{}` puts the house look back). */
 export const setPhotoLook = (values: Partial<PhotoLook>) => {
@@ -131,7 +139,9 @@ export const lookOf = (
     // shafts of sun, a lamp, a blade may light the frame a little, never haze it
     glowCap: 0.03,
     gammaRange: GAMMA_RANGE,
-    figureGammaMax: 1.45,
+    figureGammaMin: FIGURE_GAMMA[0],
+    figureGammaMax: FIGURE_GAMMA[1],
+    figureKnee: FIGURE_KNEE,
     farK: graded ? 0.15 : 0,
     gradFall: 0,
     gradFig: GRAD_FIG,

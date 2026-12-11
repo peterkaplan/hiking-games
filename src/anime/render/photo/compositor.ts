@@ -80,8 +80,14 @@ export type PhotoLook = {
   glowCap: number;
   /** how far the grade's mid curve may bend to reach `median`: the exponent's range */
   gammaRange: readonly [number, number];
-  /** the figures' grade bends no further than this toward dark (their own curve where the set's goes past it) */
+  /**
+   * the figures' grade bends no further than these either way (their own curve where the set's goes past it): a
+   * pale set pulled far down does not take their faces with it, a dark set pushed far up does not haze dark cloth
+   */
+  figureGammaMin: number;
   figureGammaMax: number;
+  /** the figures' saturation knee (how much over 0.5 is kept); unset, the set's */
+  figureKnee?: number;
   /** the light gradient: screened from `gradAt` (frame px) out to `gradR`, and the far side into the shade */
   gradAt: readonly [number, number];
   gradR: number;
@@ -556,8 +562,8 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
     surf = 0;
   }
   const gamma = look.median === null ? 1 : gammaFor(median, look.median, look.black, look.gammaRange);
-  const load = (tex: WebGLTexture, gammaOf: number, was: string) => {
-    const table = lutFor({ gamma: gammaOf, shadeMul: look.shadeMul, keyMul: look.keyMul, black: look.black });
+  const load = (tex: WebGLTexture, gammaOf: number, was: string, knee?: number) => {
+    const table = lutFor({ gamma: gammaOf, shadeMul: look.shadeMul, keyMul: look.keyMul, black: look.black, ...(knee === undefined ? {} : { knee }) });
     if (table.key !== was) {
       gl.bindTexture(gl.TEXTURE_3D, tex);
       // (a 3D upload takes no unpacking options: the layers' premultiply is off for it)
@@ -569,10 +575,11 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
   };
   s.lutKey = load(s.lut, gamma, s.lutKey);
   // the figures are lit in the scene's colours already: a pale set pulled far down does not take their faces with it
-  const figGamma = Math.min(gamma, Math.max(look.figureGammaMax, look.gammaRange[0]));
-  const figLut = figGamma !== gamma && (has.mid || has.near);
+  const figGamma = Math.min(Math.max(gamma, look.figureGammaMin), Math.max(look.figureGammaMax, look.gammaRange[0]));
+  // (and their own saturation knee: a dyed robe is not to clip where a lit wall would not)
+  const figLut = (figGamma !== gamma || look.figureKnee !== undefined) && (has.mid || has.near);
   if (figLut) {
-    s.lutFigKey = load(s.lutFig, figGamma, s.lutFigKey);
+    s.lutFigKey = load(s.lutFig, figGamma, s.lutFigKey, look.figureKnee);
   }
   lap("meter");
   if (has.glow && look.glowCap > 0) {
