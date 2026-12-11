@@ -32,13 +32,16 @@ import { THRONE_LIGHT, throneRoom } from "./throne";
  *       it, clearing it first: a frame never depends on what was drawn
  *       before. `t` is seconds into the shot (the rain falls by it; a set
  *       without moving parts ignores it). The same camera, t-state, size and
- *       options as the handle's last frame are drawn again from a cache.
+ *       options as the handle's last frame are drawn again from a cache (a
+ *       frame painted `moving` is not kept).
  *       opts.depth asks for each pixel's distance from the lens back.
  *       opts.rain = { from, to } keeps only the rain between those distances
  *       (metres along the lens): { from: 4 } for the rain behind figures
  *       standing 4 m off, the near rain left for the caller to lay over them.
  *       opts.scale paints at a fraction of out's size (0.5: a quarter of the
- *       pixels, for a frame in motion), drawn up to fill it.
+ *       pixels), drawn up to fill it. opts.moving says the lens moves through
+ *       this frame: it is painted at 0.75 of the size unless opts.scale says
+ *       otherwise (the first frame held still again is painted at full size).
  *   lightOf(handle): SceneLightLike
  *       the set's light for figures to be lit to match: the key's direction
  *       and colour, the fill (sky) and bounce, the shade's colour, the rim's,
@@ -77,8 +80,14 @@ export type RenderOpts = {
   depth?: boolean;
   /** keep only the rain between these distances from the lens, metres along its axis */
   rain?: { from?: number; to?: number };
-  /** paint at this fraction of out's size, drawn up to fill it (default 1) */
+  /** paint at this fraction of out's size, drawn up to fill it (default 1; 0.75 for a frame that is `moving`) */
   scale?: number;
+  /**
+   * the lens moves through this frame (a pan, a push, a handheld shot): painted at 0.75 of out's size unless `scale`
+   * says otherwise, all of it (the lines, the finish) at that size and drawn up to fill out. The first frame the lens
+   * holds still again is painted at full size (and kept for the frames after it).
+   */
+  moving?: boolean;
   /** defocus: metres to what is sharp, and the blur (frame pixels at 1080 wide) of what is very far behind it (default 0) */
   focus?: number;
   blur?: number;
@@ -161,6 +170,8 @@ type Built = {
   view: WorldCam;
   marks: SetMarks;
   last: { key: string; canvas: HTMLCanvasElement; depth?: Float32Array } | null;
+  /** the canvas the held frame is kept in */
+  keep: HTMLCanvasElement | null;
   floor: Map<string, number>;
   solids: Object3D[];
 };
@@ -292,7 +303,7 @@ export const loadSet = (location: string, variant?: string): SetHandle => {
     throw new Error(`no 3D set for "${loc}"`);
   }
   const handle: SetHandle = { id, location: loc, variant: v, animated: Boolean(ported?.rain) };
-  const b: Built = { handle, scene, ported, view, marks: null as unknown as SetMarks, last: null, floor: new Map(), solids: solidsOf(scene, skip) };
+  const b: Built = { handle, scene, ported, view, marks: null as unknown as SetMarks, last: null, keep: null, floor: new Map(), solids: solidsOf(scene, skip) };
   b.marks = marksFor(b, view, 0);
   b.marks.floorY = floorOf(b, ...b.marks.focus, 0);
   built.set(id, b);
@@ -323,6 +334,9 @@ const cameraOf = (b: Built, cam: WorldCam, aspect: number) => {
 
 const zero = () => ({ shadow: 0, paint: 0, air: 0, finish: 0, read: 0, reflect: 0 });
 
+/** A frame in motion is painted at this fraction of the frame's size (RenderOpts.moving). */
+const MOVING_SCALE = 0.75;
+
 /**
  * Paint the set through `cam` at `t` seconds into `out` (all of it, cleared first). Drawn from the handle's cache
  * when the camera, t-state, size and options are the last frame's.
@@ -331,7 +345,7 @@ export const renderSet = (handle: SetHandle, cam: WorldCam, t: number, out: Canv
   const t0 = performance.now();
   const b = builtOf(handle);
   const { width, height } = out.canvas;
-  const scale = opts.scale ?? 1;
+  const scale = opts.scale ?? (opts.moving ? MOVING_SCALE : 1);
   const key = JSON.stringify([cam, handle.animated ? Math.round(t * 1000) : 0, width, height, opts]);
   out.save();
   out.setTransform(1, 0, 0, 1, 0, 0);
@@ -370,16 +384,22 @@ export const renderSet = (handle: SetHandle, cam: WorldCam, t: number, out: Canv
   }
   const e0 = performance.now();
   const depth = opts.depth ? readDepth().data : undefined;
-  // keep the frame for a held camera
-  const keep = b.last?.canvas.width === width && b.last.canvas.height === height ? b.last.canvas : document.createElement("canvas");
-  keep.width = width;
-  keep.height = height;
-  const kc = keep.getContext("2d");
-  if (kc) {
-    kc.globalCompositeOperation = "copy";
-    kc.drawImage(out.canvas, 0, 0);
+  // keep the frame for a held camera (a frame in motion is not kept: the next one has moved on, and the first one held
+  // still is painted at full size)
+  if (opts.moving) {
+    b.last = null;
+  } else {
+    const keep = b.keep?.width === width && b.keep.height === height ? b.keep : document.createElement("canvas");
+    keep.width = width;
+    keep.height = height;
+    const kc = keep.getContext("2d");
+    if (kc) {
+      kc.globalCompositeOperation = "copy";
+      kc.drawImage(out.canvas, 0, 0);
+    }
+    b.keep = keep;
+    b.last = { key, canvas: keep, depth };
   }
-  b.last = { key, canvas: keep, depth };
   const done = performance.now();
   const halo = (t1 as { halo?: number }).halo ?? 0;
   return {

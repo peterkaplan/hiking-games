@@ -14,6 +14,7 @@ import {
   Vector3,
   Vector4,
 } from "three";
+import { emptyBake } from "./port-bake";
 import { custom, pieceOf, SHARED_LIGHT } from "./toon";
 
 /**
@@ -241,9 +242,11 @@ const glyphAtlas = (): Texture => {
 export const PORT_SHARED = {
   uPoints: { value: Array.from({ length: MAX_POINTS }, () => new Vector4(0, -100, 0, 0.001)) },
   uPointCol: { value: Array.from({ length: MAX_POINTS }, () => new Vector3()) },
-  /** a lamp's direction and the cosine of its cone's half angle; a w under -1.5 shines every way */
+  /** a lamp's direction and the cosine of its cone's half angle; a w under -1.5 shines every way, under -2.5 is baked */
   uPointDir: { value: Array.from({ length: MAX_POINTS }, () => new Vector4(0, -1, 0, -2)) },
   uNumPoints: { value: 0 },
+  /** the lamps (a bit each) whose pool is not baked: all the mirror's pass asks */
+  uLive: { value: 0 },
   /**
    * The lamps that reach each tile of the frame, worked out each frame (lampTiles): a texel a tile, a bit a lamp
    * across its red, green and blue. uTiles is the tile's size in pixels and whether to use them (the mirror's pass
@@ -251,6 +254,14 @@ export const PORT_SHARED = {
    */
   tTiles: { value: emptyTiles() as Texture },
   uTiles: { value: new Vector4(TILE, 0, 0, 0) },
+  /**
+   * The steady lamps' light, baked when the set was built (port-bake.ts): six grids stacked up the texture, their
+   * corner and size in metres (xyz), whether there is one (uBakeMin.w) and how many cells high each grid is
+   * (uBakeSize.w).
+   */
+  tBake: { value: emptyBake() as Texture },
+  uBakeMin: { value: new Vector4(0, 0, 0, 0) },
+  uBakeSize: { value: new Vector4(1, 1, 1, 1) },
   uHazeCol: { value: new Vector3(1, 1, 1) },
   uHazeDen: { value: 0 },
   uSkyZenith: { value: new Vector3(0.4, 0.6, 0.9) },
@@ -424,8 +435,12 @@ uniform vec4 uPoints[${MAX_POINTS}];
 uniform vec3 uPointCol[${MAX_POINTS}];
 uniform vec4 uPointDir[${MAX_POINTS}];
 uniform int uNumPoints;
+uniform int uLive;
 uniform sampler2D tTiles;
 uniform vec4 uTiles;
+uniform highp sampler3D tBake;
+uniform vec4 uBakeMin;
+uniform vec4 uBakeSize;
 uniform vec3 uHazeCol;
 uniform float uHazeDen;
 uniform vec3 uSkyZenith;
@@ -569,13 +584,39 @@ vec3 cells(vec2 p) {
   vec2 rel;
   return cellsRel(p, rel);
 }
+// the steady lamps' light on a surface at p facing nrm, from the bake: the grids of the ways the normal leans toward,
+// each by the square of its part that way (a way it hardly leans is let go, and the rest share its part), none
+// outside the bake, where no baked lamp reaches
+vec3 bakedLamps(vec3 p, vec3 nrm) {
+  vec3 q = (p - uBakeMin.xyz) / uBakeSize.xyz;
+  if (uBakeMin.w < 0.5 || any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) {
+    return vec3(0.0);
+  }
+  float hy = 0.5 / uBakeSize.w;
+  float qy = clamp(q.y, hy, 1.0 - hy);
+  vec3 n2 = nrm * nrm;
+  n2 *= step(0.04, n2);
+  n2 /= max(n2.x + n2.y + n2.z, 1e-4);
+  vec3 e = vec3(0.0);
+  if (n2.x > 0.0) {
+    e += n2.x * texture(tBake, vec3(q.x, (qy + (nrm.x >= 0.0 ? 0.0 : 1.0)) / 6.0, q.z)).rgb;
+  }
+  if (n2.y > 0.0) {
+    e += n2.y * texture(tBake, vec3(q.x, (qy + (nrm.y >= 0.0 ? 2.0 : 3.0)) / 6.0, q.z)).rgb;
+  }
+  if (n2.z > 0.0) {
+    e += n2.z * texture(tBake, vec3(q.x, (qy + (nrm.z >= 0.0 ? 4.0 : 5.0)) / 6.0, q.z)).rgb;
+  }
+  return e;
+}
 void main() {
   viewZ = toonDepth();
   vec3 n0 = normalize(vN);
   vec3 toEye = normalize(cameraPos - vW);
   // a pixel's width as an angle (worked out here, where every pixel still runs together): the wet road's streaks are
-  // laid in the frame's pixels, whatever the distance
-  float pxA = max(length(dFdx(toEye)), 1e-5);
+  // laid in the frame's pixels, whatever the distance; a pixel of the frame 1080 wide, whatever size it is painted at
+  // (a frame in motion is painted smaller, and its streaks must be as wide as a held frame's)
+  float pxA = max(length(dFdx(toEye)), 1e-5) * max(uFrame.x, 1.0) / 1080.0;
   // whatever way the triangles were wound, the face we see faces us
   if (dot(n0, toEye) < 0.0) {
     n0 = -n0;
@@ -978,6 +1019,8 @@ void main() {
   // headlight) lights only inside its cone.
   vec3 spec = vec3(0.0);
   vec3 lampAlb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), 0.55);
+  // the steady lamps' pools, baked (a reflection is lit where the thing it mirrors stands)
+  col += lampAlb * bakedLamps(uReflect > 0.0 ? vec3(vW.x, -vW.y, vW.z) : vW, nb) * mix(0.7, 1.0, ao);
   // (right under the lens a lamp's reflection is out of the frame; what is left there are stray glints: fewer)
   float streakOn = ground && uPass == 0 ? wet * (0.16 + 1.4 * water) * mix(0.35, 1.0, smoothstep(1.5, 4.5, length(cameraPos - vW))) : 0.0;
   float sv = mix(0.22, 0.5, water);
@@ -991,39 +1034,58 @@ void main() {
   float sh = mix(0.045, 0.022, water);
   // rows as the frame lays the road out (by the inverse of the distance: about as tall near as far), each a ripple
   float rc = 70.0 / max(length(vW - cameraPos), 0.5);
-  // only the lamps that reach this pixel's tile of the frame (a bit each, worked out each frame), or in the
-  // mirror's pass, every one
-  int reach24 = 16777215;
+  // a streak lies within a strip about its line as the lens sees it (azimuth): a road's soft strip about 64 px either
+  // side (four of its falloffs), stones' glints as far as the shiver throws them
+  float azMax = strips ? 64.0 * pxA : max(2.4 * sh, 64.0 * pxA);
+  // only the lamps that reach this pixel's tile of the frame (a bit each, worked out each frame: two texels a tile,
+  // the first the lamps whose pool or streak can reach it, the second those whose glint can, for a polished thing),
+  // or in the mirror's pass, those whose pool is not baked (the mirror takes no streak and no glint)
+  int reach24 = uPass == 0 ? 16777215 : uLive;
   if (uTiles.y > 0.5 && uPass == 0) {
-    ivec4 m = ivec4(texelFetch(tTiles, ivec2(gl_FragCoord.xy / uTiles.x), 0) * 255.0 + 0.5);
+    ivec2 tc = ivec2(gl_FragCoord.xy / uTiles.x);
+    ivec4 m = ivec4(texelFetch(tTiles, ivec2(tc.x * 2, tc.y), 0) * 255.0 + 0.5);
     reach24 = m.r | (m.g << 8) | (m.b << 16);
+    if (shine > 0.0) {
+      ivec4 g = ivec4(texelFetch(tTiles, ivec2(tc.x * 2 + 1, tc.y), 0) * 255.0 + 0.5);
+      reach24 |= g.r | (g.g << 8) | (g.b << 16);
+    }
   }
-  for (int i = 0; i < ${MAX_POINTS}; i++) {
-    if (i >= uNumPoints) {
+  // the lamps whose bit is set, the lowest first, and no more
+  int bits = reach24 & ((1 << uNumPoints) - 1);
+  for (int k = 0; k < ${MAX_POINTS}; k++) {
+    if (bits == 0) {
       break;
     }
-    if (((reach24 >> i) & 1) == 0) {
-      continue;
-    }
+    int low = bits & -bits;
+    int i = int(log2(float(low)) + 0.5);
+    bits ^= low;
     vec3 lv = uPoints[i].xyz - vW;
     float r = uPoints[i].w;
-    // out of its reach a lamp only shows in wet ground or a polish: elsewhere, nothing to do
-    // (a polish takes a lamp's glint out to three times as far as its light reaches)
-    float d2 = dot(lv, lv);
-    bool near = d2 < r * r;
-    bool glint = shine > 0.0 && d2 < r * r * 9.0;
-    if (!(near || glint || streakOn > 0.0)) {
-      continue;
-    }
-    float d = sqrt(d2);
-    vec3 l = lv / max(d, 1e-3);
     vec4 sd = uPointDir[i];
+    // out of its reach a lamp only shows in wet ground or a polish: elsewhere, nothing to do
+    // (a polish takes a lamp's glint out to three times as far as its light reaches); a lamp whose pool is baked
+    // (a w under -2.5) lays none here
+    float d2 = dot(lv, lv);
+    bool near = sd.w > -2.5 && d2 < r * r;
+    // (a glint shows only where the lamp lies within about 30 degrees of the mirrored line of sight: its highlight is
+    // under a hundredth beyond; tested without a root)
+    float lr = dot(lv, rr);
+    bool glint = shine > 0.0 && uPass == 0 && d2 < r * r * 9.0 && lr > 0.0 && lr * lr > 0.72 * d2;
     // a beam aimed at the lens (a headlight) lays one long unbroken streak, warm, from under the lamp down to the
     // foot of the frame: read off the smooth surface, not the shivered one, and hardly fading toward the lens
     bool beam = sd.w > -1.5;
     vec3 rb = beam ? rSmooth : rs;
-    // (a lamp far off the line of the reflection lays nothing on it: skip the rest)
-    bool streaky = streakOn > 0.0 && dot(l, rb) > (beam ? -0.2 : 0.6);
+    // (a lamp off its strip lays nothing here: the sine of the azimuth between the lamp and the reflection, squared,
+    // without a root; a headlight's strip is a road's)
+    float am = beam ? 64.0 * pxA : azMax;
+    float cr = lv.x * rb.z - lv.z * rb.x;
+    bool streaky = streakOn > 0.0 && dot(lv.xz, rb.xz) > 0.0 && cr * cr < am * am * dot(lv.xz, lv.xz) * dot(rb.xz, rb.xz);
+    if (!(near || glint || streaky)) {
+      continue;
+    }
+    float d = sqrt(d2);
+    vec3 l = lv / max(d, 1e-3);
+    streaky = streaky && dot(l, rb) > (beam ? -0.2 : 0.6);
     if (!(near || glint || streaky)) {
       continue;
     }

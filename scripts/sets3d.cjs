@@ -14,10 +14,12 @@
  *   OUT=dir node scripts/sets3d.cjs              where to write (default out/sets3d)
  *   node scripts/sets3d.cjs --demo=all           set3d/index.ts (the API the episode render uses) driven
  *                                                with a moving camera through each set id (or --demo=a,b):
- *                                                demo-<id>.png (a strip of its frames) and demo-timing.json,
- *                                                --frames=N frames each (default 6), then the last one held;
- *                                                with --scale=0.75 painted at that fraction of the frame
- *                                                (demo-timing-0.75.json)
+ *                                                demo-<id>.png (a strip of its frames, the last the held one)
+ *                                                and demo-timing.json, --frames=N frames each (default 6), each
+ *                                                "moving" (the API paints it at 0.75), then the last one held
+ *                                                (settle: painted again at full size; held: from the cache);
+ *                                                with --scale=0.5 the moving frames at that fraction instead
+ *                                                (demo-timing-0.5.json)
  *   node scripts/sets3d.cjs --marks=white        where people stand on each set id (or all) and floorAt under them
  *
  * Writes <set>-2d.png, <set>-<view>.png, a sheet per set (<set>-sheet.png),
@@ -81,12 +83,13 @@ const main = async () => {
   if (demo) {
     const ids = demo === "all" ? await page.evaluate(() => window.sets3d.ids()) : demo.split(",");
     const n = Number(arg("frames", "6"));
-    const scale = Number(arg("scale", "1"));
+    const scaleArg = arg("scale", "");
+    const scale = scaleArg ? Number(scaleArg) : undefined;
     const rows = {};
     for (const id of ids) {
       // biome-ignore lint/performance/noAwaitInLoops: one page, one GL context: in turn
       const r = await page.evaluate(([i, k, s]) => window.sets3d.demo(i, k, s), [id, n, scale]);
-      const strip = await page.evaluate(([p, l, t]) => window.sets3d.sheet(p, l, 0.3, t), [r.pngs, r.pngs.map((_, i) => `frame ${i * Math.max(1, Math.round(n / 3))}`), `${id}: the API, a moving camera`]);
+      const strip = await page.evaluate(([p, l, t]) => window.sets3d.sheet(p, l, 0.3, t), [r.pngs, r.pngs.map((_, i) => (i === r.pngs.length - 1 ? "held" : `frame ${i * Math.max(1, Math.round(n / 3))}`)), `${id}: the API, a moving camera`]);
       fs.writeFileSync(path.join(OUT, `demo-${id.replace(":", "@")}.png`), png(strip));
       const moving = r.moving.slice(1).map((t) => t.total).sort((a, b) => a - b);
       rows[id] = {
@@ -96,12 +99,15 @@ const main = async () => {
         movingMax: Math.round(moving.at(-1) ?? 0),
         paintMedian: Math.round(r.moving.slice(1).map((t) => t.paint).sort((a, b) => a - b)[Math.floor(moving.length / 2)] ?? 0),
         phases: Object.fromEntries(["shadow", "paint", "reflect", "air", "finish", "read", "extra"].map((k) => [k, Math.round(r.moving.slice(1).map((t) => t[k]).sort((a, b) => a - b)[Math.floor(moving.length / 2)] ?? 0)])),
+        settle: Math.round(r.settle.total),
         held: Math.round(r.held.total * 10) / 10,
         heldCached: r.held.cached,
       };
-      process.stdout.write(`${id}: build ${rows[id].build} ms, first ${rows[id].first} ms, moving median ${rows[id].movingMedian} ms (max ${rows[id].movingMax}), held ${rows[id].held} ms${r.held.cached ? " (cached)" : ""}\n`);
+      process.stdout.write(
+        `${id}: build ${rows[id].build} ms, first ${rows[id].first} ms, moving median ${rows[id].movingMedian} ms (max ${rows[id].movingMax}), settle ${rows[id].settle} ms, held ${rows[id].held} ms${r.held.cached ? " (cached)" : ""}\n`
+      );
     }
-    fs.writeFileSync(path.join(OUT, scale === 1 ? "demo-timing.json" : `demo-timing-${scale}.json`), JSON.stringify(rows, null, 2));
+    fs.writeFileSync(path.join(OUT, scale === undefined ? "demo-timing.json" : `demo-timing-${scale}.json`), JSON.stringify(rows, null, 2));
     await browser.close();
     return;
   }

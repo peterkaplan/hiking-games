@@ -1,4 +1,5 @@
 import {
+  Box3,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -20,6 +21,7 @@ import { H, W } from "../../engine/layout";
 import { drawFantasySet, isFantasySet } from "../fantasy";
 import { type CapturedItem, type CapturedLens, type CaptureSink, captureSet, drawInkedSet, drawTownSet, isTownSet, type ToneName, type V3 } from "../town";
 import { type MatSpec, MAX_POINTS, type MirrorSpec, PORT_SHARED, portMaterial, type SkySpec, skyMaterial, TILE, toVec3 } from "./port-paint";
+import { bakeLamps, type LampBake } from "./port-bake";
 import { aimRain, buildRain, type Rain, type RainSpec } from "./port-rain";
 import { isRoom, buildRoom } from "./rooms";
 import { LAYER, type Lighting, renderSet, renderShadow, type Timing } from "./toon";
@@ -149,6 +151,8 @@ export type PortLight = {
   haloPx: number;
   /** how bright the frame must be where the light is for its halo to be drawn (its bulb in sight), 0..1 */
   seen?: number;
+  /** its pool is in the set's bake (port-bake.ts), not worked out by the paint */
+  baked?: boolean;
 };
 
 export type PortedSet = {
@@ -159,8 +163,10 @@ export type PortedSet = {
   rig: SetRig;
   lights: PortLight[];
   rain: Rain | null;
-  /** counts, for the report */
-  stats: { items: number; faces: number; rods: number; decals: number; meshes: number; triangles: number; lights: number; build: number };
+  /** the steady lamps' pools, baked when the set was built (null where none is) */
+  bake: LampBake | null;
+  /** counts, for the report (baked: the lamps in the bake, bake: how long it took, ms) */
+  stats: { items: number; faces: number; rods: number; decals: number; meshes: number; triangles: number; lights: number; baked: number; bake: number; build: number };
 };
 
 // ---------------------------------------------------------------- capture
@@ -634,6 +640,18 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       triangles += (flipped.getAttribute("position")?.count ?? 0) / 3;
     }
   }
+  // the steady lamps' pools, over the set's box
+  const box = new Box3();
+  scene.traverse((o) => {
+    const g = (o as Mesh).geometry;
+    if ((o as Mesh).isMesh && g?.boundingBox) {
+      box.union(g.boundingBox);
+    }
+  });
+  const bake = bakeLamps(lights, box);
+  for (const l of lights) {
+    l.baked = bake?.baked.has(l) ?? false;
+  }
   const sd = rig.sky.sunDir;
   const sky = new Mesh(new SphereGeometry(900, 48, 24), skyMaterial({ ...rig.sky, mirror: rig.sky.mirror ?? rig.mirror, sunDir: [-sd[0], sd[1], sd[2]] }));
   sky.layers.set(LAYER.nocast);
@@ -656,7 +674,19 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
     rig,
     lights,
     rain,
-    stats: { items: items.length, faces: faces.length, rods: rods.length, decals, meshes, triangles, lights: lights.length, build: performance.now() - t0 },
+    bake,
+    stats: {
+      items: items.length,
+      faces: faces.length,
+      rods: rods.length,
+      decals,
+      meshes,
+      triangles,
+      lights: lights.length,
+      baked: bake?.baked.size ?? 0,
+      bake: bake?.ms ?? 0,
+      build: performance.now() - t0,
+    },
   };
 };
 
@@ -949,7 +979,8 @@ const chooseLights = (set: PortedSet, cam: PerspectiveCamera) => {
       u.uPoints.value[i]?.set(e.l.at.x, e.l.at.y, e.l.at.z, e.l.radius);
       u.uPointCol.value[i]?.copy(e.l.color);
       const d = e.l.dir;
-      u.uPointDir.value[i]?.set(d?.x ?? 0, d?.y ?? -1, d?.z ?? 0, e.l.cos);
+      // (a baked lamp tells the paint by its cone: under -2.5)
+      u.uPointDir.value[i]?.set(d?.x ?? 0, d?.y ?? -1, d?.z ?? 0, e.l.baked ? -3 : e.l.cos);
     } else {
       u.uPoints.value[i]?.set(0, -100, 0, 0.001);
       u.uPointCol.value[i]?.set(0, 0, 0);
@@ -957,6 +988,7 @@ const chooseLights = (set: PortedSet, cam: PerspectiveCamera) => {
     }
   }
   u.uNumPoints.value = scored.length;
+  u.uLive.value = scored.reduce((m, e, i) => (e.l.baked ? m : m + 2 ** i), 0);
   return scored.map((e) => e.l);
 };
 
@@ -967,12 +999,12 @@ export const lightingFor = (set: PortedSet, cam: PerspectiveCamera): Lighting =>
   const half = set.rig.shadowHalf ?? 26;
   const f = new Vector3();
   cam.getWorldDirection(f);
-  f.y = 0;
-  f.normalize();
-  const c = cam.position.clone().addScaledVector(f, half * 0.7);
-  // (snapped to a 2 m grid, so a lens that moves a little keeps the key's depth it has: drawn again only on a step)
-  c.x = Math.round(c.x / 2) * 2;
-  c.z = Math.round(c.z / 2) * 2;
+  // (the lens's place snapped to an 8 m grid and the way it looks to a quarter turn, the box half its size ahead of
+  // that, so a lens that pans or travels keeps the key's depth it has, drawn again only on a step: its shadows do
+  // not swim either)
+  const turn = Math.round(Math.atan2(f.x, f.z) / (Math.PI / 2)) * (Math.PI / 2);
+  f.set(Math.sin(turn), 0, Math.cos(turn));
+  const c = new Vector3(Math.round(cam.position.x / 8) * 8, 0, Math.round(cam.position.z / 8) * 8).addScaledVector(f, half * 0.5);
   const l = set.rig.light;
   return {
     // the port's own shoulder (a rig may set its own): the night's lamps keep their colour well past paper
@@ -985,6 +1017,8 @@ export const lightingFor = (set: PortedSet, cam: PerspectiveCamera): Lighting =>
     ...l,
     sun: v3(l.sun),
     hazeDensity: 0,
+    // (the port's materials read no grid of soft lights: their lamps are baked, port-bake.ts)
+    noFill: true,
     centre: [c.x, Math.max(2, half * 0.25), c.z],
     half,
     // the air in the headlights' cones, the nearest first
@@ -1020,9 +1054,10 @@ let tileTex: DataTexture | null = null;
 const lampTiles = (set: PortedSet, chosen: PortLight[], cam: PerspectiveCamera, w: number, h: number) => {
   const tx = Math.ceil(w / TILE);
   const ty = Math.ceil(h / TILE);
-  if (!tileTex || tileTex.image.width !== tx || tileTex.image.height !== ty) {
+  // two texels a tile: the lamps whose pool (not baked) or streak can reach it, then those whose glint can
+  if (!tileTex || tileTex.image.width !== tx * 2 || tileTex.image.height !== ty) {
     tileTex?.dispose();
-    tileTex = new DataTexture(new Uint8Array(tx * ty * 4), tx, ty, RGBAFormat, UnsignedByteType);
+    tileTex = new DataTexture(new Uint8Array(tx * 2 * ty * 4), tx * 2, ty, RGBAFormat, UnsignedByteType);
     tileTex.minFilter = NearestFilter;
     tileTex.magFilter = NearestFilter;
   }
@@ -1073,53 +1108,95 @@ const lampTiles = (set: PortedSet, chosen: PortLight[], cam: PerspectiveCamera, 
   // (a material, or one of its tones, wet)
   const wetIn = (m: object): boolean => Object.entries(m).some(([k, v]) => (k === "wet" ? Number(v) > 0 : typeof v === "object" && v !== null && !Array.isArray(v) && wetIn(v)));
   const wet = Boolean(set.rain) || wetIn(set.rig.materials);
-  // the streak's wedge on the road: from under the lens out to under the lamp, a fifth of a radian either side
-  const streakBox = (at: Vector3): PixBox | null => {
-    const foot = new Vector3(at.x, 0, at.z);
+  // the streak's strip: the road from a little beyond the lamp's foot to under the lens lies in the upright plane
+  // through the lens and the lamp, which the lens sees as a line; the strip is that line's pixels and a margin, the
+  // shader's own (64 px of a frame 1080 wide either side; stones' glints as far as their shiver throws them, a tenth
+  // of a radian), and a tile's half diagonal
+  const pxAngle = (2 * Math.tan((cam.fov * Math.PI) / 360)) / h;
+  const glints = set.rig.wetStreaks !== "strips";
+  const streakStrip = (l: PortLight, mark: Uint8Array) => {
+    const foot = new Vector3(l.at.x, 0, l.at.z);
     const base = new Vector3(cam.position.x, 0, cam.position.z);
-    const run = foot.distanceTo(base);
-    if (run < 0.3) {
-      return null;
+    if (foot.distanceTo(base) < 0.3) {
+      return;
     }
-    const u = foot.clone().sub(base).divideScalar(run);
-    const side = new Vector3(-u.z, 0, u.x);
-    const pts: Vector3[] = [foot];
-    for (let t = run; t > 0.3; t *= 0.5) {
-      for (const sgn of [-1, 1]) {
-        pts.push(base.clone().addScaledVector(u, t).addScaledVector(side, sgn * 0.2 * t));
-      }
-    }
-    let box: PixBox | null = null;
-    for (const v of pts) {
-      const p = pix(v);
+    // (the lamp itself lies on the line too: a raised wet top between it and the lens is seen between the two)
+    const top = pix(l.at);
+    const seen: [number, number][] = top ? [top] : [];
+    for (let t = 1.15; t > 0.004; t *= 0.8) {
+      const p = pix(base.clone().lerp(foot, t));
       if (p) {
-        box = box ? [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])] : [p[0], p[1], p[0], p[1]];
+        seen.push(p);
       }
     }
-    // (the wedge runs on under the lens: out of the frame's foot, or, seen from above, down to it)
-    return box ? [box[0], 0, box[2], box[3]] : null;
-  };
-  for (const [i, l] of chosen.entries()) {
-    const boxes = [ballBox(l.at, l.radius * 3), wet ? streakBox(l.at) : null];
-    const mark = new Uint8Array(tx * ty);
-    for (const b of boxes) {
-      if (!b || b[2] < 0 || b[3] < 0 || b[0] > w || b[1] > h) {
-        continue;
-      }
-      const x0 = Math.max(0, Math.floor(b[0] / TILE));
-      const x1 = Math.min(tx - 1, Math.floor(b[2] / TILE));
-      const y0 = Math.max(0, Math.floor(b[1] / TILE));
-      const y1 = Math.min(ty - 1, Math.floor(b[3] / TILE));
-      for (let y = y0; y <= y1; y += 1) {
-        for (let x = x0; x <= x1; x += 1) {
+    const a = seen[0];
+    const b = seen.at(-1);
+    if (!(a && b)) {
+      return;
+    }
+    const beam = l.cos > -1.5;
+    const margin = (beam || !glints ? (64 * w) / 1080 : Math.max((64 * w) / 1080, (0.108 / pxAngle) * 1.3)) + TILE * 0.71;
+    // from the far end through the near one on out of the frame (what lies past the last point seen is behind the lens)
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const dl = Math.hypot(dx, dy);
+    const ux = dl > 1e-3 ? dx / dl : 0;
+    const uy = dl > 1e-3 ? dy / dl : -1;
+    const run = dl + 2 * (w + h);
+    for (let y = 0; y < ty; y += 1) {
+      for (let x = 0; x < tx; x += 1) {
+        const px = (x + 0.5) * TILE - a[0];
+        const py = (y + 0.5) * TILE - a[1];
+        const along = Math.max(0, Math.min(run, px * ux + py * uy));
+        if (Math.hypot(px - ux * along, py - uy * along) < margin) {
           mark[y * tx + x] = 1;
         }
       }
     }
+  };
+  const markBox = (b: PixBox | null, mark: Uint8Array) => {
+    if (!b || b[2] < 0 || b[3] < 0 || b[0] > w || b[1] > h) {
+      return;
+    }
+    const x0 = Math.max(0, Math.floor(b[0] / TILE));
+    const x1 = Math.min(tx - 1, Math.floor(b[2] / TILE));
+    const y0 = Math.max(0, Math.floor(b[1] / TILE));
+    const y1 = Math.min(ty - 1, Math.floor(b[3] / TILE));
+    for (let y = y0; y <= y1; y += 1) {
+      for (let x = x0; x <= x1; x += 1) {
+        mark[y * tx + x] = 1;
+      }
+    }
+  };
+  const reach = new Uint8Array(tx * ty);
+  const shine = new Uint8Array(tx * ty);
+  for (const [i, l] of chosen.entries()) {
+    reach.fill(0);
+    shine.fill(0);
+    if (!l.baked) {
+      markBox(ballBox(l.at, l.radius), reach);
+    }
+    if (wet) {
+      streakStrip(l, reach);
+    }
+    // (a glint only of the eight strongest: a ninth lamp's in a window is lost among theirs)
+    if (i < 24) {
+      markBox(ballBox(l.at, l.radius * 3), shine);
+    }
     for (let k = 0; k < tx * ty; k += 1) {
-      if (mark[k]) {
+      // (texel 2x of the row for the reach, 2x + 1 for the glint)
+      const row = Math.floor(k / tx) * tx * 2 + (k % tx) * 2;
+      // biome-ignore lint/suspicious/noBitwiseOperators: a bit a lamp
+      const bit = 1 << (i & 7);
+      // biome-ignore lint/suspicious/noBitwiseOperators: a byte for eight lamps
+      const byte = i >> 3;
+      if (reach[k]) {
         // biome-ignore lint/suspicious/noBitwiseOperators: a bit a lamp
-        data[k * 4 + (i >> 3)] = (data[k * 4 + (i >> 3)] ?? 0) | (1 << (i & 7));
+        data[row * 4 + byte] = (data[row * 4 + byte] ?? 0) | bit;
+      }
+      if (shine[k]) {
+        // biome-ignore lint/suspicious/noBitwiseOperators: a bit a lamp
+        data[(row + 1) * 4 + byte] = (data[(row + 1) * 4 + byte] ?? 0) | bit;
       }
     }
   }
@@ -1154,6 +1231,15 @@ export const printPorted = (set: PortedSet, cam: PerspectiveCamera, out: CanvasR
   u.uRainTime.value = time;
   u.uRainRings.value = set.rain && !set.rain.spec.below ? 1 : 0;
   u.uStrips.value = rig.wetStreaks === "strips" ? 1 : 0;
+  // the set's own bake (or none)
+  const bake = set.bake;
+  if (bake) {
+    u.tBake.value = bake.tex;
+    u.uBakeMin.value.set(bake.min.x, bake.min.y, bake.min.z, 1);
+    u.uBakeSize.value.set(bake.size.x, bake.size.y, bake.size.z, bake.dims[1]);
+  } else {
+    u.uBakeMin.value.w = 0;
+  }
   if (set.rain) {
     aimRain(set.rain, cam, (out.canvas.height * scaleBy) / 2 / Math.tan((cam.fov * Math.PI) / 360), time);
   }

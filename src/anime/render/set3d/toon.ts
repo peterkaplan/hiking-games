@@ -173,6 +173,11 @@ export type Lighting = {
   ambient?: number;
   /** soft lights: windows, lamps, candles (at most 64; summed ahead into a grid, so their number costs nothing per frame) */
   points?: PointLight[];
+  /**
+   * the set's own materials read no grid of soft lights and broad drift (tFill): it is not worked out (a grid follows
+   * the shadow's box, and a lens that moves would ask for a new one every step)
+   */
+  noFill?: boolean;
   /** the air lit in spots' cones (at most 4), worked out at a quarter of the frame's size with the glows */
   beams?: Beam[];
   /** darker up into the roof: from y0 to y1 the shade falls by `amount` */
@@ -1775,10 +1780,12 @@ const setLight = (light: Lighting) => {
   SHARED.uWallBounce.value.set(wb?.color[0] ?? 0, wb?.color[1] ?? 0, wb?.color[2] ?? 0, Math.max(0.01, wb?.height ?? 1));
   const rise = light.rise ?? { from: 0, to: 1, amount: 0 };
   SHARED.uRise.value.set(rise.from, rise.to, rise.amount, 0);
-  const fill = fillOf(light.points ?? [], light.centre, light.half);
-  SHARED.tFill.value = fill.irr;
-  SHARED.uFillMin.value.copy(fill.min);
-  SHARED.uFillSize.value.copy(fill.size);
+  if (!light.noFill) {
+    const fill = fillOf(light.points ?? [], light.centre, light.half);
+    SHARED.tFill.value = fill.irr;
+    SHARED.uFillMin.value.copy(fill.min);
+    SHARED.uFillSize.value.copy(fill.size);
+  }
 };
 
 /** Upload every texture and compile every shader ahead, so the first frame's cost is reported apart. */
@@ -2098,7 +2105,8 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   out.save();
   out.setTransform(1, 0, 0, 1, 0, 0);
   out.imageSmoothingEnabled = true;
-  out.imageSmoothingQuality = "high";
+  // (a frame painted smaller, in motion, is drawn up plainly: the finer filter costs more than it shows there)
+  out.imageSmoothingQuality = W === out.canvas.width ? "high" : "low";
   out.drawImage(g.canvas, 0, 0, out.canvas.width, out.canvas.height);
   out.restore();
   t.read = now() - t0;
