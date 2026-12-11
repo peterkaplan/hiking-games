@@ -599,7 +599,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
   }
   let triangles = 0;
   let meshes = 0;
-  for (const g of groups.values()) {
+  for (const [name, g] of groups) {
     const geo = mergeGeometry(g.faces, g.rods, Boolean(g.spec.unit), g.spec.smooth ?? false);
     if (!geo) {
       continue;
@@ -612,7 +612,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       tex.magFilter = LinearFilter;
       tex.generateMipmaps = false;
     }
-    const mesh = new Mesh(geo, portMaterial(g.spec, tex));
+    const mesh = new Mesh(geo, portMaterial(g.spec, tex, undefined, name));
     if (!geo.boundingBox) {
       geo.computeBoundingBox();
     }
@@ -629,7 +629,7 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       // its reflection in the floor: the same piece turned over the floor's plane, seen through the floor's tint
       const flipped = geo.clone();
       flipped.applyMatrix4(new Matrix4().makeScale(1, -1, 1));
-      const seen = new Mesh(flipped, portMaterial(g.spec, tex, rig.mirror));
+      const seen = new Mesh(flipped, portMaterial(g.spec, tex, rig.mirror, name));
       seen.layers.set(LAYER.nocast);
       seen.userData.noMirror = true;
       seen.matrixAutoUpdate = false;
@@ -1179,24 +1179,21 @@ const lampTiles = (set: PortedSet, chosen: PortLight[], cam: PerspectiveCamera, 
     if (wet) {
       streakStrip(l, reach);
     }
-    // (a glint only of the eight strongest: a ninth lamp's in a window is lost among theirs)
+    // (every chosen lamp can glint: there are at most 24, the bits a tile holds)
     if (i < 24) {
       markBox(ballBox(l.at, l.radius * 3), shine);
     }
+    // lamp i is bit i % 8 of byte i / 8; only this lamp sets it, once a texel, so adding it is setting it
+    const bit = 2 ** (i % 8);
+    const byte = Math.floor(i / 8);
     for (let k = 0; k < tx * ty; k += 1) {
       // (texel 2x of the row for the reach, 2x + 1 for the glint)
       const row = Math.floor(k / tx) * tx * 2 + (k % tx) * 2;
-      // biome-ignore lint/suspicious/noBitwiseOperators: a bit a lamp
-      const bit = 1 << (i & 7);
-      // biome-ignore lint/suspicious/noBitwiseOperators: a byte for eight lamps
-      const byte = i >> 3;
       if (reach[k]) {
-        // biome-ignore lint/suspicious/noBitwiseOperators: a bit a lamp
-        data[row * 4 + byte] = (data[row * 4 + byte] ?? 0) | bit;
+        data[row * 4 + byte] = (data[row * 4 + byte] ?? 0) + bit;
       }
       if (shine[k]) {
-        // biome-ignore lint/suspicious/noBitwiseOperators: a bit a lamp
-        data[(row + 1) * 4 + byte] = (data[(row + 1) * 4 + byte] ?? 0) | bit;
+        data[(row + 1) * 4 + byte] = (data[(row + 1) * 4 + byte] ?? 0) + bit;
       }
     }
   }

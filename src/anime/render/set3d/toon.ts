@@ -53,6 +53,8 @@ import { PAINTED, texture, timed } from "./textures";
  *                                    painted this way.
  *   SURFACE_HEAD, pieceOf(line, reflect?, ao?)
  *                                    what custom() puts before a fragment stage; a piece number
+ *   grainOf(name): number            a surface's own number for scattering its brushwork (custom's
+ *                                    grain, uGrain in the head), the same whatever was built first
  *   LAYER                            solid (painted, casts), glass (painted, lets light through,
  *                                    tinting it), caster (casts only: figures' stand-ins),
  *                                    mirror (painted, casts nothing, not seen in reflections:
@@ -311,6 +313,7 @@ in vec4 vS;
 uniform mat4 viewMatrix;
 uniform vec3 cameraPos;
 uniform float uId;
+uniform float uGrain;
 uniform int uPass;
 uniform highp sampler2DShadow tShadow;
 uniform sampler2D tTrans;
@@ -468,7 +471,7 @@ void main() {
     float row = floor(q.y / uBlock.y);
     float off = mod(row + 1.0, 2.0) * uBlock.z * uBlock.x;
     float col = floor((q.x - off) / uBlock.x);
-    float h = hash12(vec2(col, row) + uId * 0.37);
+    float h = hash12(vec2(col, row) + uGrain * 0.37);
     float h2 = hash12(vec2(row * 1.7, col * 3.1) + 3.1);
     albedo *= 0.968 + 0.064 * h;
     // and its own warmth, a little toward ochre or toward grey-blue (±0.04)
@@ -1477,6 +1480,7 @@ export const paint = (p: Paint): RawShaderMaterial => {
       uFlute: { value: p.flute ?? (legacyFlute ? 16 : 0) },
       uGlow: { value: p.glow ?? def.glow },
       uId: { value: id },
+      uGrain: { value: grainOf(key ?? `${p.kind}|${p.albedo}|${a2}|${seed}`) },
       cameraPos: { value: new Vector3() },
     },
   });
@@ -1485,6 +1489,19 @@ export const paint = (p: Paint): RawShaderMaterial => {
     MATS.set(key, m);
   }
   return m;
+};
+
+/**
+ * A surface's own number for scattering its brushwork (which block is a little warmer, which stroke stands out), from
+ * what it is: the same surface gets the same number whatever was built before it. Not the piece number, which counts
+ * up across every set loaded, so a set painted after another would come out a little different.
+ */
+export const grainOf = (name: string): number => {
+  let h = 7;
+  for (const ch of name) {
+    h = (h * 31 + (ch.codePointAt(0) ?? 0)) % 9973;
+  }
+  return h % 997;
 };
 
 /**
@@ -1526,6 +1543,8 @@ export type Custom = {
   ao?: number;
   /** its line along its own creases too (1, the default), or only its outline (0) */
   crease?: number;
+  /** its own number for scattering brushwork, uGrain in the head (grainOf; default 0) */
+  grain?: number;
   /** it reads the floor's mirror (mirrorAt): the set's mirror is painted first, at a quarter of the size */
   mirror?: boolean;
   /** which faces are drawn (default both) */
@@ -1552,6 +1571,7 @@ export const custom = (c: Custom): RawShaderMaterial => {
       ...SHARED,
       ...c.uniforms,
       uId: { value: pieceOf(c.line ?? 1, 0, c.ao ?? 1, c.crease ?? 1) },
+      uGrain: { value: c.grain ?? 0 },
       cameraPos: { value: new Vector3() },
     },
   });

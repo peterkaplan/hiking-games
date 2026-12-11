@@ -15,7 +15,7 @@ import {
   Vector4,
 } from "three";
 import { emptyBake } from "./port-bake";
-import { custom, pieceOf, SHARED_LIGHT } from "./toon";
+import { custom, grainOf, pieceOf, SHARED_LIGHT } from "./toon";
 
 /**
  * The painted surface of a ported set (set3d/port.ts): what each captured
@@ -514,7 +514,7 @@ float dabs(vec2 q) {
     g.x += hash12(vec2(row, fk + 2.0)) * 3.0;
     vec2 c = vec2(floor(g.x), row);
     vec2 f = g - c - 0.5;
-    float h = hash12(c + fk * 17.0 + uId * 0.131);
+    float h = hash12(c + fk * 17.0 + uGrain * 0.131);
     float h2 = hash12(c.yx * 1.31 + 5.3 + fk);
     vec2 o = (f - vec2(h - 0.5, h2 - 0.5) * vec2(0.3, 0.2)) * vec2(1.0, 1.25);
     float d = length(o);
@@ -1222,10 +1222,12 @@ const edgeOf = (spec: MatSpec) => {
  * A ported surface's material: its pattern painted by FRAG, lit by the set's key (toon's), its lamps and its sky,
  * through toon's passes (custom): a piece of its own for the line, occlusion unless it gives light.
  */
-export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorSpec): RawShaderMaterial =>
+export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorSpec, name = ""): RawShaderMaterial =>
   custom({
     vertex: VERT,
     fragment: FRAG,
+    // its strokes scattered by what it is (its name in the rig and its paint), never by what was built before it
+    grain: grainOf(`${name}|${JSON.stringify(spec)}`),
     // a thing seen in a mirror floor draws no line and gathers no occlusion: as it fades into the polish its
     // outline would be left standing on the floor
     line: reflect ? 0 : edgeOf(spec),
