@@ -1,4 +1,4 @@
-import { brush, LINE, type P, pxPerUnit, SCREEN_LINE, screenPx, setScreenPen, smooth, spline, trace } from "./pen";
+import { brush, LINE, type P, pxPerUnit, SCREEN_LINE, screenPx, setPenFinish, setScreenPen, smooth, spline, trace } from "./pen";
 
 /**
  * Cel drawing: every piece of a figure is one closed shape that is filled
@@ -27,7 +27,7 @@ export const screenKeyNow = () => screenKey;
  * figure drawn mirrored is still lit from the same side of the picture as everyone else.
  */
 export const keyIn = (ctx: Ctx2D): P => {
-  if (!screenKey) {
+  if (!(screenKey && celLook)) {
     return KEY;
   }
   const m = ctx.getTransform();
@@ -82,6 +82,20 @@ export const lum = (color: string) => {
 };
 
 let knockout = false;
+
+/**
+ * Is the finish the cel (style.ts setStyle)? The screen's pen, the inks in each fill's own hue, the shot's one key,
+ * and the hands drawn as one shape are the cel finish's; every other finish (print, ink, wash, the manga page)
+ * draws as it was approved.
+ */
+let celLook = true;
+
+export const setCelFinish = (on: boolean) => {
+  celLook = on;
+  setPenFinish(on);
+};
+
+export const celFinish = () => celLook;
 
 /** In a printed style black cloth cannot carry a black line: its seams and folds are knocked out in a pale one. */
 export const setKnockout = (on: boolean) => {
@@ -158,6 +172,12 @@ export const inkOf = (fill: string) => {
   if (knockout && lum(fill) < 0.17) {
     return "#9c9c9c";
   }
+  if (!celLook) {
+    // the house finish's ink: the fill pulled most of the way to a warm dark brown
+    const c = toRgb(fill);
+    const k = lum(fill) > 0.5 ? 0.6 : 0.72;
+    return css([c[0] * (1 - k) + 58 * k * 0.9, c[1] * (1 - k) + 30 * k * 0.9, c[2] * (1 - k) + 44 * k * 0.9]);
+  }
   const [l, a, b] = toOklab(toRgb(fill));
   const lightness = Math.max(INK_FLOOR, 0.5 * l);
   // richer by 15%, then back toward grey only as far as the screen needs to show it at that hue
@@ -185,6 +205,10 @@ export const shadeOf = (fill: string) => {
     return css([c[0] * 0.7, c[1] * 0.66, c[2] * 0.8]);
   }
   const old = css([c[0] * 0.8, c[1] * 0.74, c[2] * 0.9]);
+  if (!celLook) {
+    // the house finish: pale cloth shades toward lilac
+    return old;
+  }
   const [L, a, b] = toOklab(c);
   const chroma = Math.hypot(a, b);
   // a colour of its own (a pastel) keeps the old cool shade; the near-greys go to the cool grey, and in between mixes
@@ -439,6 +463,28 @@ const fistNotches = (from = 0): P[][] => {
   return out;
 };
 
+/** The house finish's fist round a grip, as it was: four fingers wrapped across it, the thumb over the top one. */
+const houseFist = (ctx: Ctx2D, skin: string, shade: string, line: string) => {
+  const piece = (x: number, y: number, w: number, h: number) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, h * 0.45);
+    ctx.fillStyle = skin;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = shade;
+    ctx.fillRect(x, y + h * 0.62, w, h);
+    ctx.restore();
+    ctx.lineWidth = 0.026;
+    ctx.strokeStyle = line;
+    ctx.stroke();
+  };
+  for (let i = 0; i < 4; i += 1) {
+    piece(-0.17, -0.1 + i * 0.13, 0.33, 0.14);
+  }
+  piece(-0.21, -0.19, 0.27, 0.11);
+};
+
 /**
  * The closed part of a hand that holds its index finger out (a pointing hand), drawn as the fist round a grip is,
  * in the grip's units with the index finger's knuckle at `knuckle`: the middle, ring and little fingers' ends
@@ -465,6 +511,10 @@ export const pointingFist = () => {
  * units; the left without one). On a page the line keeps the page's weight.
  */
 export const fistOnGrip = (ctx: Ctx2D, skin: string, shade: string, line: string, wrist?: readonly [number, number]) => {
+  if (!celLook) {
+    houseFist(ctx, skin, shade, line);
+    return;
+  }
   ctx.save();
   if (wrist && wrist[0] > 0) {
     ctx.scale(-1, 1);

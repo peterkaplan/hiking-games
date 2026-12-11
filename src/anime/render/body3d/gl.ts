@@ -26,6 +26,8 @@ import {
 } from "three";
 import { lineFloor, screenKeyNow, setScreenKey, toRgb } from "../cel";
 import { LINE as HOUSE_LINE, setFramePx } from "../pen";
+import { styleNow } from "../style";
+import { printHouse, setHouseKeyLight } from "./house";
 import { type Mesh as Built, CARD, MARK, normalsOf, PAINT } from "./mesh";
 import { type Material, MATERIALS, materialOf } from "./material";
 import { GROUPS, ID } from "./outfit";
@@ -78,6 +80,7 @@ const HOUSE_LIGHT = LIGHT.clone();
  * in the light of a set built in 3D (set3d/); `null` puts back the house light.
  */
 export const setKeyLight = (dir: readonly [number, number, number] | null) => {
+  setHouseKeyLight(dir);
   if (dir === null) {
     LIGHT.copy(HOUSE_LIGHT);
     return;
@@ -3112,6 +3115,11 @@ export const printTimes = () => times.splice(0, times.length);
  * late parts, or only the late parts (hidden where the rest is in front).
  */
 export const printParts = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "late", o: PrintOpts = {}) => {
+  // every finish but the cel prints as it was approved (house.ts); this stream's shadow shapes, pen and key are the cel's
+  if (styleNow() !== "cel") {
+    printHouse(ctx, parts, which, o.persp ?? 0, o.folds);
+    return;
+  }
   const t0 = performance.now();
   const size = print(ctx, parts, which, o);
   if (size) {
