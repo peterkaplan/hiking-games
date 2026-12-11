@@ -221,14 +221,20 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     const alone = cast.length === 1 && lead.turn !== 0 ? -Math.sign(lead.turn) * 0.45 : 0;
     anchor = add(stage.centre, mul(stage.right, across + alone));
   }
-  anchor = [anchor[0], floorAt(stage.handle, anchor[0], anchor[2]), anchor[2]];
-  const head = add(anchor, [0, tall, 0]);
   // the side the lens looks from: square to the line, swung toward the way a lone figure faces (behind the
   // shoulder of one in the foreground)
   const facing = lead.turn === 0 || flags.includes("front") || alonePast ? 0 : Math.sign(lead.turn);
   const swing = past ? OTS_SWING : cast.length === 1 ? (SWING[shot.framing] ?? 0.4) : 0;
   const a = swing * facing;
   const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
+  // a figure alone in the foreground of a set with a doorway looks at the doors: it stands back far enough for the
+  // doorway to stand whole in the frame past its head
+  if (alonePast && stage.arch && cast.length === 0) {
+    const stand = (focal * stage.arch.height) / (DOORWAY_FILL * H) - (HEAD_R * focal) / lead.u;
+    anchor = add(sub(anchor, mul(toCam, dot(sub(anchor, stage.arch.face), toCam))), mul(toCam, stand));
+  }
+  anchor = [anchor[0], floorAt(stage.handle, anchor[0], anchor[2]), anchor[2]];
+  const head = add(anchor, [0, tall, 0]);
   // (a shape seen through a doorway is as far off as the doorway needs to stand whole in the frame, not as big as the
   // layout drew it)
   const arch = inDoorway ? stage.arch : null;
@@ -249,13 +255,30 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
     }
     return head[1] - (UNDER_HEAD[shot.framing] ?? 0.15);
   };
-  const at = (h: number): Setup => {
-    const pos: V3 = [head[0] + toCam[0] * depth, h, head[2] + toCam[2] * depth];
+  const at = (h: number, aside = 0): Setup => {
+    const pos: V3 = [head[0] + toCam[0] * depth + stage.right[0] * aside, h, head[2] + toCam[2] * depth + stage.right[2] * aside];
     const rest = aimAt(pos, head, lead.x, lead.y, fovY);
     const { right, back } = axesOf(rest);
     return { stage, rest, focal, focus, focusHead: head, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]), base, past: null };
   };
   let s = at(heightFor());
+  if (alonePast && stage.arch && cast.length === 0) {
+    // ...and the lens stands off to the side of the head, so that past it the doorway stands in the middle of the frame
+    const archMid = add(stage.arch.face, [0, stage.arch.height / 2, 0]);
+    const xOf = (aside: number) => project(at(heightFor(), aside).rest, archMid)?.x ?? W / 2;
+    let lo = -3;
+    let hi = 3;
+    const rising = xOf(hi) > xOf(lo);
+    for (let i = 0; i < 24; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (xOf(mid) < W / 2 === rising) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    s = at(heightFor(), (lo + hi) / 2);
+  }
   if (past && !alonePast && !flags.includes("low") && !flags.includes("high")) {
     // over the shoulder: the lens rises until the shoulder in front sits where the layout puts it, low in a corner,
     // but no more than a little over that head; the rest of the way the shoulder comes nearer the lens
@@ -523,9 +546,15 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
       continue;
     }
     figures.push(f);
-    if (index === s.focus) {
+    if (index === s.focus && !st.subject.flags.includes("fg")) {
       focusDepth = f.depth;
     }
+  }
+  // past a figure alone in the foreground the focus is on what it looks at: the doors, where the set has them
+  const arch = s.stage.arch;
+  const lead = s.base[s.focus];
+  if (focusDepth === null && arch && lead && isFg(lead)) {
+    focusDepth = Math.max(0.5, -dot(sub(arch.face, cam.pos), axesOf(cam).back));
   }
   return { stage: s.stage, setId: setIdOf(episode, shot, localT), cam, rest: s.rest, focal, moving, focusDepth, figures };
 };

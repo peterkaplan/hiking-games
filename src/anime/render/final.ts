@@ -51,7 +51,7 @@ import { type PhotoLayers, photograph } from "./photo/compositor";
 import { photograph2d } from "./photo/flat";
 import { lookOf, setMeanOf } from "./photo/light";
 import { photoOn } from "./photo/mode";
-import { affineOf, baseShadow, castShadow, castShadowOnFloor, contactShadow, groundOf, reflection } from "./photo/shadow";
+import { affineOf, baseShadow, castShadow, castShadowOnFloor, contactShadow, type Ground, groundOf, reflection } from "./photo/shadow";
 import { redSky } from "../page/magic";
 import type { Pen } from "../page/dressing";
 import { betaFlash, gloomLines } from "../page/effects";
@@ -1324,7 +1324,6 @@ const lightByBlade = (dest: Ctx2D, h: BladeHalo, unit: number) => {
   dest.restore();
 };
 
-/** A kerbstone's own grey, before the scene lights it. */
 // ---------------------------------------------------------------- figures in a 3D set
 
 /** How long a shadow on a 3D set's floor may be, from the feet (m): a low sun or a near lamp would throw it across the set. */
@@ -1439,7 +1438,63 @@ const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<Wor
   lctx.putImageData(img, x0, y0);
 };
 
+/** A kerbstone's own grey, before the scene lights it. */
 const STONE = "#99969b";
+/** In a 3D set, a kerb's grey: the set's own stones are darker than the drawn street's, so its kerb is too. */
+const STONE_3D = "#6c686e";
+
+let stoneGrain: HTMLCanvasElement | null = null;
+
+/** A stone's grain, the same every time: soft darker blotches and a few pale flecks, tileable enough for a kerb. */
+const stoneGrainOf = () => {
+  if (stoneGrain) {
+    return stoneGrain;
+  }
+  stoneGrain = document.createElement("canvas");
+  stoneGrain.width = 256;
+  stoneGrain.height = 256;
+  const g = stoneGrain.getContext("2d");
+  if (!g) {
+    return stoneGrain;
+  }
+  const r = rng(hash("kerb-grain"));
+  for (let i = 0; i < 90; i += 1) {
+    const x = r() * 256;
+    const y = r() * 256;
+    const rad = 6 + r() * 22;
+    const dark = r() < 0.75;
+    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, dark ? `rgba(0,0,0,${(0.1 + r() * 0.14).toFixed(3)})` : `rgba(255,255,255,${(0.05 + r() * 0.06).toFixed(3)})`);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  return stoneGrain;
+};
+
+/** A kerb printed flat in a 3D set made stone: grained, darker toward its foot where the street's damp is, an edge along its top. */
+const weatherSeat = (seat: HTMLCanvasElement, ground: Ground, u: number) => {
+  const sctx = seat.getContext("2d");
+  if (!sctx) {
+    return;
+  }
+  sctx.save();
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.globalCompositeOperation = "source-atop";
+  const grain = sctx.createPattern(stoneGrainOf(), "repeat");
+  if (grain) {
+    grain.setTransform(new DOMMatrix().scaleSelf(Math.max(0.5, u / 6)));
+    sctx.fillStyle = grain;
+    sctx.fillRect(0, 0, seat.width, seat.height);
+  }
+  const top = ground.feetY - Math.max(u * 9, ground.height);
+  const damp = sctx.createLinearGradient(0, top, 0, ground.feetY);
+  damp.addColorStop(0, "rgba(10,12,24,0)");
+  damp.addColorStop(1, "rgba(10,12,24,0.45)");
+  sctx.fillStyle = damp;
+  sctx.fillRect(0, top, seat.width, ground.feetY - top + 2);
+  sctx.restore();
+};
 
 let seatCanvas: HTMLCanvasElement | null = null;
 
@@ -1608,7 +1663,8 @@ export const drawCast = (
       if (seatSink && light) {
         // (its faces turned from the key in the shade, a little greyer than the shade's own colour: stone, not cloth)
         const shade = light.shadeMul.map((c) => c * 0.7 + 0.3 * (light.shadeMul[0] * 0.2126 + light.shadeMul[1] * 0.7152 + light.shadeMul[2] * 0.0722)) as unknown as Rgb01;
-        setSeatStone({ sink: seatSink, top: litBy(STONE, light.keyMul), side: litBy(STONE, shade) });
+        const stone = world3d ? STONE_3D : STONE;
+        setSeatStone({ sink: seatSink, top: litBy(stone, light.keyMul), side: litBy(stone, shade) });
       }
       // (a figure seen past, nearest the lens, in its own colours: pastLookOf)
       if (light) {
@@ -1738,6 +1794,9 @@ export const drawCast = (
     const seat = planes && light && seatCanvas && !armsOnly ? groundOf(seatCanvas) : null;
     if (planes && seat && seatCanvas) {
       const scale = planes.shade.canvas.width / layer.width;
+      if (world3d) {
+        weatherSeat(seatCanvas, seat, place.u * pixel);
+      }
       planes.under.save();
       planes.under.setTransform(1, 0, 0, 1, 0, 0);
       planes.under.drawImage(seatCanvas, 0, 0);
