@@ -101,6 +101,8 @@ export type Behind = {
   ears: boolean;
   /** clumps standing up off the crown, drawn as from the front (a cowlick, spikes) */
   crown?: Clump[];
+  /** where the locks part, or for hair drawn up, where they gather (under a bun); the crown's whorl if not given */
+  whorl?: P;
 };
 
 /** A short cut from behind: the skull pulled in over the ears. */
