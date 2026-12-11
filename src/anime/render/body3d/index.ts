@@ -10,7 +10,7 @@ import { add, cross, dot, len, madd, mix, mul, norm, rotateAbout, smoothstep, su
 import { garmentsFor } from "./costume";
 import { clothPaint, type Garments, ID, MODELLED } from "./outfit";
 import { type Mesh, PAINT, type Paint, newMesh, polygon, tubeAlong } from "./mesh";
-import { type Pose3, poseOf } from "./pose";
+import { type Arm3, type Pose3, poseOf } from "./pose";
 import { type Section, sectionAt } from "./shape";
 
 /**
@@ -87,6 +87,75 @@ const labelNormal = (g: Garments, p: V3): V3 => (g.labels ?? []).find((l) => l.a
 
 /** How far round its hand point a drawn hand may reach, in head radii (figure.ts draws hands 1.35 times the rig's size). */
 const HAND_REACH = 1.9;
+
+/**
+ * A drawn hand cut where it goes into its sleeve: what lies back along the forearm, inside the sleeve's width, is
+ * inside the sleeve. The cut follows the mouth's ellipse as the lens sees it: a forearm toward the lens shows the
+ * wrist inside the mouth, one turned away hides the hand just past the mouth behind its rim. `toPaint` takes a point
+ * of the arm's space to the card's paint units (x right, y down) and its depth (toward the lens is more).
+ */
+const cuffClip = (g: Garments, arm: Arm3, toPaint: (p: V3) => V3) => {
+  const i = arm.side < 0 ? 0 : 1;
+  const r = (g.build.armW / 2) * g.arm.ease;
+  const fore = norm(sub(arm.hand, arm.elbow));
+  // the outermost tube at the mouth: a shirt cuff showing past the sleeve, a band, or the sleeve's own end
+  const shirt = g.arm.shirtCuff?.[i];
+  const radius = shirt ? r * 0.72 : g.arm.cuff?.[i] ? r * 0.9 : r * 0.84;
+  const mouth = toPaint(madd(arm.hand, fore, shirt ? 0.1 : 0.05));
+  const h = toPaint(arm.hand);
+  const ahead = toPaint(madd(arm.hand, fore, 1));
+  const side = toPaint(add(arm.hand, [1, 0, 0]));
+  const scale = Math.hypot(side[0] - h[0], side[1] - h[1]);
+  const f: V3 = norm(sub(ahead, h));
+  const flat = Math.hypot(f[0], f[1]);
+  if (flat < 0.05) {
+    // straight at the lens or away from it: the hand is all in front of its sleeve, or all behind it
+    return null;
+  }
+  const u: [number, number] = [f[0] / flat, f[1] / flat];
+  const v: [number, number] = [-u[1], u[0]];
+  const a = radius * scale;
+  const b = a * Math.abs(f[2]);
+  const toward = f[2] > 0;
+  const [mx, my] = mouth;
+  const at = (s: number, t: number): [number, number] => [mx + u[0] * s + v[0] * t, my + u[1] * s + v[1] * t];
+  return (ctx: CanvasRenderingContext2D) => {
+    ctx.beginPath();
+    // everything, less the sleeve's width back along the forearm from the mouth
+    ctx.rect(mx - 50, my - 50, 100, 100);
+    const strip = [at(0, a * 1.06), at(-4, a * 1.06), at(-4, -a * 1.06), at(0, -a * 1.06)];
+    ctx.moveTo(...(strip[0] as [number, number]));
+    for (const q of strip.slice(1)) {
+      ctx.lineTo(...q);
+    }
+    ctx.closePath();
+    // the half of the mouth's ellipse on the forearm's side (shown again: the wrist seen inside the mouth), or on
+    // the hand's side (hidden: behind the rim)
+    const steps = 16;
+    for (let k = 0; k <= steps; k += 1) {
+      const t = Math.PI / 2 + (Math.PI * k) / steps;
+      const q = at(Math.cos(t) * b * (toward ? 1 : -1), Math.sin(t) * a);
+      if (k === 0) {
+        ctx.moveTo(...q);
+      } else {
+        ctx.lineTo(...q);
+      }
+    }
+    ctx.closePath();
+    ctx.clip("evenodd");
+  };
+};
+
+/** A hand's paint inside its cut at the cuff. */
+const clipped = (paint: (ctx: CanvasRenderingContext2D) => void, clip: ((ctx: CanvasRenderingContext2D) => void) | null) =>
+  clip
+    ? (ctx: CanvasRenderingContext2D) => {
+        ctx.save();
+        clip(ctx);
+        paint(ctx);
+        ctx.restore();
+      }
+    : paint;
 
 /** The drawn head's radius in the rig's units (character.ts's HEAD): its stand-in in the key's view is this big. */
 const HEAD_R = 1.27;
@@ -688,7 +757,19 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     // the drawn hand is painted at the rig's hand point, which the lens has already drawn bigger or smaller
     const kk = perspAt(at[2], view);
     const w = 1 / kk;
-    const card: Card = { paint: hand.paint, x: at[0] * kk, y: -at[1] * kk, z: at[2] + 0.02, reach: HAND_REACH, at: [at[0] * kk * w, at[1] * kk * w], scale: w };
+    const clip = cuffClip(g, arm, (p) => {
+      const q = toView(p, [0, 0, 0], view);
+      return [q[0] * kk, -q[1] * kk, q[2]];
+    });
+    const card: Card = {
+      paint: clipped(hand.paint, clip),
+      x: at[0] * kk,
+      y: -at[1] * kk,
+      z: at[2] + 0.02,
+      reach: HAND_REACH,
+      at: [at[0] * kk * w, at[1] * kk * w],
+      scale: w,
+    };
     const geo = cardGeometry(card);
     fresh.push(geo);
     parts.push({ geo, matrix: new Matrix4(), late: arms || arm.late, card });
@@ -768,7 +849,9 @@ export const drawBody3d = (ctx: CanvasRenderingContext2D, look: Look, sk: Skelet
   // each drawn hand on a card at its hand point, just in front of the sleeve's mouth
   for (const hand of o.hands) {
     const arm = hand.side < 0 ? left : right;
-    const card = { paint: hand.paint, x: arm.hand[0], y: -arm.hand[1], z: arm.hand[2] + 0.02, reach: HAND_REACH };
+    const flip = o.back ? -1 : 1;
+    const clip = cuffClip(g, arm, (p) => [p[0], -p[1], p[2] * flip]);
+    const card = { paint: clipped(hand.paint, clip), x: arm.hand[0], y: -arm.hand[1], z: arm.hand[2] + 0.02, reach: HAND_REACH };
     const geo = cardGeometry(card);
     fresh.push(geo);
     parts.push({ geo, matrix: root, late: arms || arm.late, card });
