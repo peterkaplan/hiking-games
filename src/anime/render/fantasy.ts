@@ -706,28 +706,6 @@ const houseRoof = (x: number, eave: number, h: number, top: number, a: number, b
   });
 };
 
-/** The 3D town's hills beyond the palisade: low green swells all round, far off, softened by the air. */
-const townHills = () => {
-  const height = (a: number) => 20 + 9 * Math.sin(3 * a + 1) + 6 * Math.sin(7 * a + 2) + 3 * Math.sin(13 * a);
-  const dist = 220;
-  for (let i = 0; i < 48; i += 1) {
-    const a0 = (i / 48) * TAU;
-    const a1 = ((i + 1) / 48) * TAU;
-    captureItem({
-      k: "poly",
-      pts: [
-        [Math.sin(a0) * dist, 0, Math.cos(a0) * dist],
-        [Math.sin(a1) * dist, 0, Math.cos(a1) * dist],
-        [Math.sin(a1) * dist, height(a1), Math.cos(a1) * dist],
-        [Math.sin(a0) * dist, height(a0), Math.cos(a0) * dist],
-      ],
-      tone: "light",
-      fill: I.light,
-      mat: "hills",
-    });
-  }
-};
-
 /** A timber-framed house facing the street side on, at x (its front), from z0 to z1, a roof sloping away over it. */
 const house = (ctx: Ctx2D, x: number, z0: number, z1: number, h: number, seed: string, sign: "mug" | "sword" | "none") => {
   const r = rng(seed);
@@ -858,9 +836,6 @@ const townStreet = (ctx: Ctx2D, span: Span) => {
   const { half, deep } = STREET;
   const solid = capturing();
   fillAll(ctx, span, I.paper);
-  if (solid) {
-    townHills();
-  }
   // a high clear sky with a few clouds, the hills beyond the palisade
   const cr = rng("town-sky");
   for (let i = 0; i < Math.round((span.x1 - span.x0) / 380); i += 1) {

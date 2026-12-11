@@ -243,19 +243,31 @@ uniform float uFloorAo;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
+/**
+ * The sun's shadow: a 3x3 filter over the sun's depth, each tap weighed by
+ * where the point falls between texels (so the edge is a soft ramp, never a
+ * staircase), its line wavering a little as a brush edge does.
+ */
 float sunAt(vec4 s, vec3 n) {
   vec3 p = s.xyz / s.w * 0.5 + 0.5;
   if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) {
     return 1.0;
   }
   float bias = 0.0015 + 0.002 * (1.0 - abs(dot(n, uSun)));
-  vec2 j = (vec2(vnoise(vW.xz * 3.0 + vW.y), vnoise(vW.zy * 3.0 + 7.0)) - 0.5) * uTexel * 3.0;
+  vec2 j = (vec2(vnoise(vW.xz * 1.7 + vW.y), vnoise(vW.zy * 1.7 + 7.0)) - 0.5) * uTexel * 2.5;
+  vec2 t = (p.xy + j) / uTexel - 0.5;
+  vec2 b = floor(t);
+  vec2 f = t - b;
   float lit = 0.0;
-  lit += p.z - bias > texture(tShadow, p.xy + j + vec2(-0.5, -0.5) * uTexel).r ? 0.0 : 0.25;
-  lit += p.z - bias > texture(tShadow, p.xy + j + vec2(0.5, -0.5) * uTexel).r ? 0.0 : 0.25;
-  lit += p.z - bias > texture(tShadow, p.xy + j + vec2(-0.5, 0.5) * uTexel).r ? 0.0 : 0.25;
-  lit += p.z - bias > texture(tShadow, p.xy + j + vec2(0.5, 0.5) * uTexel).r ? 0.0 : 0.25;
-  return lit;
+  for (int y = 0; y < 4; y++) {
+    float wy = y == 0 ? 1.0 - f.y : (y == 3 ? f.y : 1.0);
+    for (int x = 0; x < 4; x++) {
+      float wx = x == 0 ? 1.0 - f.x : (x == 3 ? f.x : 1.0);
+      vec2 q = (b + vec2(float(x), float(y)) - 0.5) * uTexel;
+      lit += (p.z - bias > texture(tShadow, q).r ? 0.0 : 1.0) * wx * wy;
+    }
+  }
+  return lit / 9.0;
 }
 vec2 faceCoords(vec3 n) {
   vec3 a = abs(n);
@@ -273,29 +285,35 @@ vec3 blocks(vec2 p, vec2 size) {
   float j = min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
   return vec3(hash12(vec2(col, row) + 0.37), j, row);
 }
-/** Stones: (to the nearest centre, to the second, the stone's own number). */
-vec3 cells(vec2 p) {
+/** Stones: (to the nearest centre, to the second, the stone's own number); rel, the way to the nearest centre. */
+vec3 cellsRel(vec2 p, out vec2 rel) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   float d1 = 8.0;
   float d2 = 8.0;
   float id = 0.0;
+  rel = vec2(0.0);
   for (int y = -1; y <= 1; y++) {
     for (int x = -1; x <= 1; x++) {
       vec2 g = vec2(float(x), float(y));
-      vec2 o = vec2(hash12(i + g), hash12(i + g + 17.3)) * 0.9 + 0.05;
+      vec2 o = vec2(hash12(i + g), hash12(i + g + 17.3)) * 0.8 + 0.1;
       vec2 r = g + o - f;
       float d = dot(r, r);
       if (d < d1) {
         d2 = d1;
         d1 = d;
         id = hash12(i + g + 3.7);
+        rel = r;
       } else if (d < d2) {
         d2 = d;
       }
     }
   }
   return vec3(sqrt(d1), sqrt(d2), id);
+}
+vec3 cells(vec2 p) {
+  vec2 rel;
+  return cellsRel(p, rel);
 }
 void main() {
   vec3 n0 = normalize(vN);
@@ -312,15 +330,19 @@ void main() {
   float joint = 0.0;
   float shine = uGloss;
   float glow = uGlow;
+  // a tilt of the surface the pattern makes (a cobble's rounded top), in world axes
+  vec3 bump = vec3(0.0);
   bool upright = abs(n0.y) < 0.5;
   if (uPattern == ${PATTERN.plaster}) {
     // render: each building its own wash, soft clouds of tone, rain streaks running down
     alb = mix(alb, uAlbedo2, vSeed * 0.6);
-    alb *= 0.92 + 0.12 * fbm(p * 0.7 + vSeed * 9.0);
-    float streak = smoothstep(0.55, 0.85, vnoise(vec2(p.x * 4.0, p.y * 0.22 + vSeed * 5.0)));
-    alb *= 1.0 - 0.07 * streak;
-    float chip = smoothstep(0.78, 0.86, fbm(p * 2.3 + 4.0));
-    alb = mix(alb, uAlbedo2, chip * 0.5);
+    alb *= 0.93 + 0.1 * fbm(p * 0.45 + vSeed * 9.0);
+    // weather: soft streaks running down from every ledge, darker toward the foot of the wall
+    float streak = vnoise(vec2(p.x * 3.1 + vSeed * 17.0, p.y * 0.12)) * vnoise(vec2(p.x * 9.0, p.y * 0.3 + 3.0));
+    alb *= 1.0 - 0.1 * smoothstep(0.25, 0.6, streak);
+    // broad damp patches, soft-edged washes of the second colour, never a line
+    float damp = smoothstep(0.5, 0.75, fbm(p * 0.35 + vec2(4.0, vSeed * 3.0)));
+    alb = mix(alb, uAlbedo2, damp * 0.35);
   } else if (uPattern == ${PATTERN.ashlar}) {
     vec3 b = blocks(p, vec2(0.62, 0.31));
     alb *= 0.88 + 0.22 * b.x;
@@ -336,13 +358,18 @@ void main() {
     alb = mix(alb, uAlbedo2, joint);
   } else if (uPattern == ${PATTERN.cobble}) {
     // setts in rough rows: each stone a little wider than deep, its own tone, its top rounded
-    vec3 c = cells(vec2(p.x / 0.17, p.y / 0.13));
+    vec2 rel;
+    vec3 c = cellsRel(vec2(p.x / 0.15, p.y / 0.115), rel);
     float edge = c.y - c.x;
-    float stone = smoothstep(0.05, 0.2, edge);
-    alb = alb * (0.8 + 0.34 * c.z) * (0.94 + 0.12 * vnoise(p * 23.0));
-    alb *= 0.9 + 0.16 * (1.0 - smoothstep(0.0, 0.6, c.x));
+    float stone = smoothstep(0.025, 0.11, edge);
+    alb = alb * (0.78 + 0.36 * c.z) * (0.95 + 0.1 * vnoise(p * 23.0));
+    alb *= 0.86 + 0.2 * (1.0 - smoothstep(0.1, 0.62, c.x));
     alb = mix(uAlbedo2, alb, stone);
-    joint = 1.0 - stone;
+    joint = (1.0 - stone) * 0.7;
+    // each stone's top is rounded: its face tilts outward from its middle, more toward its edge,
+    // so the key, the sky and the lamps each catch a stone on its own side
+    vec2 o = -rel / max(length(rel), 1e-3) * smoothstep(0.12, 0.55, c.x);
+    bump = vec3(o.x, 0.0, o.y) * 0.28 * stone;
     // puddles where the stones sink: soft-edged, the stones showing through their shallows
     float pud = smoothstep(0.56, 0.66, fbm(vW.xz * 0.38 + 3.0));
     water = max(water, pud);
@@ -496,14 +523,16 @@ void main() {
   water *= wet;
   // rain on the ground: the surface shivers, except where water stands still; the shiver breaks the lamps'
   // streaks up (nr), and only tilts the sky it mirrors a little (n)
-  vec3 nr = n0;
+  // the pattern's tilt shades and glints (the key, the lamps, their streaks); the sky it mirrors stays smooth
+  vec3 nb = normalize(n0 + bump);
+  vec3 nr = nb;
   if (wet > 0.0 && n0.y > 0.7) {
     vec2 r = vec2(vnoise(vW.xz * 5.0), vnoise(vW.xz * 5.0 + 7.0)) - 0.5;
-    nr = normalize(n0 + vec3(r.x, 0.0, r.y) * 0.1 * (1.0 - water * 0.8));
+    nr = normalize(n0 + bump * 0.25 + vec3(r.x, 0.0, r.y) * 0.1 * (1.0 - water * 0.8));
     n = normalize(n0 + vec3(r.x, 0.0, r.y) * 0.04);
   }
   // the key: two tones, the cut wavering as a brush edge does
-  float ndl = dot(n0, uSun);
+  float ndl = dot(nb, uSun);
   float edge = 0.05 + (broad - 0.5) * 0.16;
   float lit = smoothstep(edge - 0.035, edge + 0.035, ndl) * sunAt(vS, n0) * uKeyOn;
   vec3 amb = mix(uBounce, uSky, n0.y * 0.5 + 0.5);
@@ -530,7 +559,9 @@ void main() {
   // as a wet street at night does, and polished things take a highlight. A lamp with a direction (a
   // headlight) lights only inside its cone.
   vec3 spec = vec3(0.0);
-  float streakOn = ground ? wet * (0.16 + 1.4 * water) : 0.0;
+  vec3 lampAlb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), 0.55);
+  // (right under the lens a lamp's reflection is out of the frame; what is left there are stray glints: fewer)
+  float streakOn = ground ? wet * (0.16 + 1.4 * water) * mix(0.35, 1.0, smoothstep(1.5, 4.5, length(cameraPos - vW))) : 0.0;
   float sh = mix(0.045, 0.022, water);
   float sv = mix(0.22, 0.5, water);
   for (int i = 0; i < ${MAX_POINTS}; i++) {
@@ -543,11 +574,14 @@ void main() {
     float r = uPoints[i].w;
     vec4 sd = uPointDir[i];
     float cone = sd.w < -1.5 ? 1.0 : smoothstep(sd.w, sd.w + 0.12, dot(-l, sd.xyz));
-    float a = clamp(1.0 - d / r, 0.0, 1.0);
-    a *= a * cone;
+    // a pool: strong close under the lamp, a long soft tail out to its reach
+    float x = clamp(d / r, 0.0, 1.0);
+    float a = 1.0 - x * x;
+    a = a * a / (1.0 + 9.0 * x * x) * cone;
     if (a > 0.0) {
-      float wrap = max(0.0, (dot(n0, l) + 0.3) / 1.3);
-      col += alb * uPointCol[i] * a * wrap * mix(0.7, 1.0, ao);
+      float wrap = max(0.0, (dot(nb, l) + 0.3) / 1.3);
+      // a painter lays lamplight in the lamp's own hue: the local colour gives up most of its own under it
+      col += lampAlb * uPointCol[i] * a * wrap * mix(0.7, 1.0, ao);
     }
     float reach = cone / (1.0 + d * d / (r * r * 1.5));
     if (streakOn > 0.0) {
@@ -555,6 +589,8 @@ void main() {
       az = mod(az + 3.14159, 6.28318) - 3.14159;
       float el = asin(clamp(l.y, -1.0, 1.0)) - asin(clamp(rs.y, -1.0, 1.0));
       float s = exp(-(az * az) / (sh * sh) - (el * el) / (sv * sv));
+      // painted, not photographed: each glint a dab with an edge, a little soft light round them
+      s = smoothstep(0.12, 0.5, s) * 0.85 + s * 0.15;
       spec += uPointCol[i] * s * reach * streakOn;
     }
     if (shine > 0.0) {
@@ -644,6 +680,12 @@ uniform vec3 uCloudShade;
 uniform float uStars;
 uniform float uCloudHeight;
 uniform float uGain;
+uniform float uHills;
+uniform vec3 uHillLit;
+uniform vec3 uHillShade;
+uniform vec3 uHillFar;
+uniform float uHillHeight;
+uniform float uMirror;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oInfo;
 ${NOISE}
@@ -670,6 +712,48 @@ void main() {
     // far clouds melt into the horizon
     shape *= smoothstep(0.015, 0.12, el);
     c = mix(c, cc, shape);
+  }
+  if (uHills > 0.0) {
+    // two ranges of hills round the horizon: a far blue one, and a near one wooded in clumps,
+    // each clump lit on its upper side, the valley between them lost in the air
+    float az = atan(d.x, d.z);
+    float far = uHillHeight * (1.15 + 0.45 * sin(3.0 * az + 1.0) + 0.25 * sin(7.0 * az + 2.0) + 0.1 * sin(17.0 * az));
+    float near = uHillHeight * (0.55 + 0.3 * sin(5.0 * az + 2.0) + 0.15 * sin(11.0 * az + 0.5));
+    // the trees along the near ridge: a row of rounded tops
+    float tq = az * 260.0;
+    float tf = fract(tq) - 0.5;
+    float tree = sqrt(max(0.0, 0.25 - tf * tf)) * 0.9 * (0.6 + 0.8 * hash12(vec2(floor(tq), 3.0)));
+    near += uHillHeight * 0.09 * tree;
+    if (el < far) {
+      float k = smoothstep(far - uHillHeight * 0.9, far, el);
+      c = mix(uHillFar * 0.92, uHillFar, k);
+    }
+    if (el < near) {
+      vec2 q = vec2(az * 120.0, el * 260.0);
+      vec3 cl = vec3(0.0);
+      vec2 ii = floor(q);
+      vec2 ff = fract(q);
+      // clumps: the nearest of a few jittered centres, lit from above
+      float best = 8.0;
+      vec2 rel = vec2(0.0);
+      for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(float(x), float(y));
+          vec2 o = vec2(hash12(ii + g), hash12(ii + g + 9.1)) * 0.8 + 0.1;
+          vec2 r = g + o - ff;
+          float dd = dot(r, r);
+          if (dd < best) {
+            best = dd;
+            rel = r;
+          }
+        }
+      }
+      float top = clamp(-rel.y * 1.8 + 0.45, 0.0, 1.0);
+      cl = mix(uHillShade, uHillLit, smoothstep(0.3, 0.7, top));
+      // the foot of the range in the valley's haze
+      cl = mix(cl, uHillFar, 0.25 + 0.5 * smoothstep(near - uHillHeight * 0.2, near - uHillHeight * 1.2, el));
+      c = cl;
+    }
   }
   if (uStars > 0.0 && el > 0.05) {
     vec2 q = vec2(atan(d.z, d.x) * 180.0, el * 300.0);
@@ -700,6 +784,8 @@ export type SkySpec = {
   cloudLit?: string;
   cloudShade?: string;
   stars?: number;
+  /** hills round the horizon: the near range's lit and shaded green, the far range's colour, and how high they stand (radians) */
+  hills?: { lit: string; shade: string; far: string; height: number };
 };
 
 export const skyMaterial = (s: SkySpec) =>
@@ -722,6 +808,12 @@ export const skyMaterial = (s: SkySpec) =>
       uStars: { value: s.stars ?? 0 },
       uCloudHeight: { value: 900 },
       uGain: { value: s.gain ?? 1 },
+      uHills: { value: s.hills ? 1 : 0 },
+      uHillLit: { value: hex(s.hills?.lit ?? "#000000") },
+      uHillShade: { value: hex(s.hills?.shade ?? "#000000") },
+      uHillFar: { value: hex(s.hills?.far ?? "#000000") },
+      uHillHeight: { value: s.hills?.height ?? 0 },
+      uMirror: { value: 0 },
     },
   });
 

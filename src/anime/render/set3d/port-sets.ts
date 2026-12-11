@@ -1,4 +1,5 @@
 import type { SetRig } from "./port";
+import { alleyExtras } from "./port-extras";
 import { ROOM_RIGS } from "./port-sets-rooms";
 
 /**
@@ -45,6 +46,7 @@ const ALLEY: SetRig = {
       ink: { pattern: "ashlar", albedo: "#3a4262", albedo2: "#1c2236", wet: 0.3 },
       light: { pattern: "glow", albedo: "#ffcf96", glow: 1.25, noShadow: true },
     },
+    "end.view": { pattern: "plain", albedo: "#ffffff", glow: 1.3, noShadow: true },
     ground: { pattern: "cobble", albedo: "#46506c", albedo2: "#1a2032", wet: 1 },
     // the 2D set's puddles are discs of tone; the 3D cobbles hold their own water where the stones sink
     puddle: { pattern: "plain", albedo: "#000000", skip: true },
@@ -85,16 +87,17 @@ const ALLEY: SetRig = {
     haze: [0.24, 0.29, 0.4],
     shafts: 0,
   },
-  haze: { color: "#2a3450", distance: 30 },
+  haze: { color: "#2a3450", distance: 60 },
   sky: NIGHT_SKY,
   lights: {
-    lantern: { color: "#ffb65c", intensity: 2.4, radius: 5.5, halo: 0.9 },
-    window: { color: "#ffbf78", intensity: 0.75, radius: 2.6 },
-    arch: { color: "#ffd8a0", intensity: 1.6, radius: 7 },
-    spill: { color: "#ffc88a", intensity: 0.9, radius: 3.2 },
+    lantern: { color: "#ffb65c", intensity: 2.6, radius: 10, halo: 0.9 },
+    window: { color: "#ffbf78", intensity: 0.8, radius: 4.5 },
+    arch: { color: "#ffc98a", intensity: 2.6, radius: 12 },
+    spill: { color: "#ffc88a", intensity: 0.9, radius: 5.5 },
   },
   // a window over the junk heap left lit, so the broken blades catch something
   extraLights: [{ at: [1.5, 3.3, 5.4], kind: "spill" }],
+  extra: alleyExtras,
   shadowHalf: 24,
   floorAo: 0.35,
 };
@@ -243,7 +246,6 @@ const TOWN_STREET: SetRig = {
     "well.roof": { pattern: "planks", albedo: "#6a4a32", albedo2: "#3a2a1c", scale: 0.6 },
     "well.rope": { pattern: "plain", albedo: "#b8a070", line: { as: "rod", r: 0.008 } },
     "well.bucket": { pattern: "planks", albedo: "#7a5a3a", albedo2: "#3a2a1c", scale: 0.3 },
-    hills: { pattern: "foliage", albedo: "#7ea866", albedo2: "#5e8a50", scale: 6 },
   },
   light: {
     sun: [0.5, 0.8, -0.3],
@@ -255,7 +257,8 @@ const TOWN_STREET: SetRig = {
     shafts: 0,
   },
   haze: { color: "#d3eaf8", distance: 380 },
-  sky: DAY_SKY,
+  // the hills beyond the palisade: low wooded swells, a bluer range behind, far off
+  sky: { ...DAY_SKY, hills: { lit: "#9cc27a", shade: "#5f8a62", far: "#a9c8d6", height: 0.05 } },
   lights: {},
   shadowHalf: 34,
   floorAo: 0.25,
