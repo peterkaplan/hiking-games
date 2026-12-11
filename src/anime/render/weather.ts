@@ -38,6 +38,24 @@ const LAYERS = {
 } as const;
 
 let soft: HTMLCanvasElement | null = null;
+let lit: HTMLCanvasElement | null = null;
+
+/** A scratch canvas the size of `ctx`'s, cleared, drawing through `ctx`'s transform. */
+const scratchLike = (ctx: Ctx2D, made: HTMLCanvasElement | null) => {
+  const { width, height } = ctx.canvas;
+  const canvas = made ?? document.createElement("canvas");
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const sctx = canvas.getContext("2d");
+  if (sctx) {
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, width, height);
+    sctx.setTransform(ctx.getTransform());
+  }
+  return { canvas, sctx };
+};
 
 const strokes = (ctx: Ctx2D, shot: Shot, localT: number, pass: "far" | "near") => {
   const spec = LAYERS[pass];
@@ -94,4 +112,31 @@ export const drawWeather = (ctx: Ctx2D, shot: Shot, localT: number, pass: "far" 
   ctx.filter = "none";
   ctx.restore();
   return true;
+};
+
+/**
+ * The same drops again where a light falls on them, as much as reaches each (`halo.map`'s alpha, a cell `halo.step`
+ * canvas px): in a blade's light the rain's streaks are up to twice as bright. Drawn after `drawWeather` of the same pass.
+ */
+export const drawWeatherLit = (ctx: Ctx2D, shot: Shot, localT: number, pass: "far" | "near", halo: { map: HTMLCanvasElement; step: number }) => {
+  if (!rainsIn(shot)) {
+    return;
+  }
+  const { canvas, sctx } = scratchLike(ctx, lit);
+  lit = canvas;
+  if (!sctx) {
+    return;
+  }
+  const scale = Math.hypot(sctx.getTransform().a, sctx.getTransform().b);
+  strokes(sctx, shot, localT, pass);
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.globalCompositeOperation = "destination-in";
+  sctx.drawImage(halo.map, 0, 0, halo.map.width * halo.step, halo.map.height * halo.step);
+  sctx.globalCompositeOperation = "source-over";
+  const blur = LAYERS[pass].blur * scale;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.filter = blur > 0 ? `blur(${blur.toFixed(2)}px)` : "none";
+  ctx.drawImage(canvas, 0, 0);
+  ctx.restore();
 };

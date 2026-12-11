@@ -20,10 +20,11 @@ import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleL
 import { bodyMode } from "./body-mode";
 import { setKeyLight } from "./body3d/gl";
 import { modelled, setFigureLight, setSeatStone } from "./body3d/index";
-import { lum, mixColor, toRgb } from "./cel";
+import { setRelight, type Paint } from "./body3d/mesh";
+import { lum, mixColor, shadeOf, toRgb } from "./cel";
 import { drawCharacter } from "./character";
 import { projectDefault, type Rgb01, type SceneLight, sceneLightOf, sceneLook, type V3 } from "./light";
-import { drawWeather, setWeatherLive } from "./weather";
+import { drawWeather, drawWeatherLit, setWeatherLive } from "./weather";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
 import { setSwordLight } from "./sword";
@@ -848,6 +849,18 @@ const litBy = (color: string, k: Rgb01) => {
 };
 
 /**
+ * The whites a costume gives as literal colours (body3d/outfit.ts: shirt, collar, cuffs, buttons, crest, cream shoes)
+ * and the shadow the collar lays on the shirt: in the scene's light as the look's own colours are, so at night a
+ * white shirt is a night white and stays below the face.
+ */
+const LITERAL_WHITES = new Set(["#ffffff", "#f4f1ea", "#e8ecf6", "#e8e0cc", shadeOf("#ffffff")]);
+
+const relightOf =
+  (k: Rgb01) =>
+  (p: Paint): Paint =>
+    LITERAL_WHITES.has(p.fill) ? { fill: litBy(p.fill, k), shade: litBy(p.shade, k), ink: litBy(p.ink, k), id: p.id } : p;
+
+/**
  * Hair seen from behind, in the colours the drawn head paints it (head.ts): black hair gets a blue-black lit tone on
  * the key's half, a near-black shade on the other, and a sheen it can be seen by; fair hair keeps its own. The same
  * from set to set, taking the scene's light only part way: a head seen past is the same head in every shot.
@@ -1087,6 +1100,180 @@ const drawBladeLight = (glow: Ctx2D, layer: HTMLCanvasElement, pixel: number) =>
   glow.restore();
 };
 
+/** A legendary blade's light on the cast and the rain: how far it reaches (frame px), where it has fallen to half, its strength at the blade. */
+const BLADE_REACH = 300;
+const BLADE_HALF = 150;
+const BLADE_PEAK = 0.35;
+/** Its colour, a cool white. */
+const BLADE_COOL = [225, 235, 255] as const;
+/** The grid the light is worked out on, in canvas px. */
+const BLADE_STEP = 8;
+
+/**
+ * A blade's light as worked out on the grid: how much reaches each cell (0-1), the way to the blade from it, the
+ * box it reaches over (canvas px), and the same light as a small map whose alpha is how much reaches (for the rain).
+ */
+type BladeHalo = {
+  step: number;
+  gw: number;
+  light: Float32Array;
+  tx: Float32Array;
+  ty: Float32Array;
+  box: readonly [number, number, number, number];
+  map: HTMLCanvasElement;
+};
+
+/** The blade light of the frame being drawn, for the rain that falls through it (drawFrame). */
+let bladeHalo: BladeHalo | null = null;
+let bladeMap: HTMLCanvasElement | null = null;
+
+/** Where the blade is in what the hands hold: its bright, solid pixels (not its gold or its grip), cell by cell. */
+const bladeCellsOf = (layer: HTMLCanvasElement, s: number) => {
+  const c = layer.getContext("2d");
+  const xs: number[] = [];
+  const ys: number[] = [];
+  if (!c) {
+    return { xs, ys };
+  }
+  const { width, height } = layer;
+  const data = c.getImageData(0, 0, width, height).data;
+  for (let gy = 0; gy < Math.ceil(height / s); gy += 1) {
+    const y = Math.min(height - 1, gy * s + s / 2);
+    for (let gx = 0; gx < Math.ceil(width / s); gx += 1) {
+      const i = (y * width + Math.min(width - 1, gx * s + s / 2)) * 4;
+      if ((data[i + 3] ?? 0) > 160 && Math.min(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0) > 200) {
+        xs.push(gx);
+        ys.push(gy);
+      }
+    }
+  }
+  return { xs, ys };
+};
+
+/** The light a blade drawn on `layer` gives off: 1/(1 + (d/half)²) from its nearest point, to nothing at the reach. */
+const bladeHaloOf = (layer: HTMLCanvasElement, framePx: number): BladeHalo | null => {
+  const s = BLADE_STEP;
+  const { xs, ys } = bladeCellsOf(layer, s);
+  if (xs.length === 0) {
+    return null;
+  }
+  const gw = Math.ceil(layer.width / s);
+  const gh = Math.ceil(layer.height / s);
+  const reach = (BLADE_REACH * framePx) / s;
+  const half = (BLADE_HALF * framePx) / s;
+  const tail = 1 / (1 + (reach / half) ** 2);
+  const x0 = Math.max(0, Math.floor(Math.min(...xs) - reach));
+  const x1 = Math.min(gw - 1, Math.ceil(Math.max(...xs) + reach));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys) - reach));
+  const y1 = Math.min(gh - 1, Math.ceil(Math.max(...ys) + reach));
+  const light = new Float32Array(gw * gh);
+  const tx = new Float32Array(gw * gh);
+  const ty = new Float32Array(gw * gh);
+  for (let gy = y0; gy <= y1; gy += 1) {
+    for (let gx = x0; gx <= x1; gx += 1) {
+      let best = Number.POSITIVE_INFINITY;
+      let bx = 0;
+      let by = 0;
+      for (const [k, x] of xs.entries()) {
+        const dx = x - gx;
+        const dy = (ys[k] ?? 0) - gy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < best) {
+          best = d2;
+          bx = dx;
+          by = dy;
+        }
+      }
+      const d = Math.sqrt(best);
+      if (d >= reach) {
+        continue;
+      }
+      const o = gy * gw + gx;
+      light[o] = (1 / (1 + (d / half) ** 2) - tail) / (1 - tail);
+      if (d > 0) {
+        tx[o] = bx / d;
+        ty[o] = by / d;
+      }
+    }
+  }
+  bladeMap = bladeMap ?? document.createElement("canvas");
+  bladeMap.width = gw;
+  bladeMap.height = gh;
+  const mctx = bladeMap.getContext("2d");
+  if (!mctx) {
+    return null;
+  }
+  const img = mctx.createImageData(gw, gh);
+  for (const [o, v] of light.entries()) {
+    img.data[o * 4] = 255;
+    img.data[o * 4 + 1] = 255;
+    img.data[o * 4 + 2] = 255;
+    img.data[o * 4 + 3] = Math.round(v * 255);
+  }
+  mctx.putImageData(img, 0, 0);
+  const box = [x0 * s, y0 * s, Math.min(layer.width, (x1 + 1) * s), Math.min(layer.height, (y1 + 1) * s)] as const;
+  return { step: s, gw, light, tx, ty, box, map: bladeMap };
+};
+
+/** How much of the blade's light reaches canvas point (x, y): the grid's, read between its cells. */
+const bladeLightAt = (h: BladeHalo, x: number, y: number) => {
+  const gx = Math.max(0, x / h.step - 0.5);
+  const gy = Math.max(0, y / h.step - 0.5);
+  const ix = Math.floor(gx);
+  const iy = Math.floor(gy);
+  const fx = gx - ix;
+  const fy = gy - iy;
+  const at = (cx: number, cy: number) => h.light[cy * h.gw + Math.min(h.gw - 1, cx)] ?? 0;
+  const top = at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx;
+  const bottom = at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx;
+  return top * (1 - fy) + bottom * fy;
+};
+
+/**
+ * The blade lights what stands near it: a cool white screened over the figures' pixels as its light falls off, and a
+ * rim just inside the line on each edge that faces it. `unit` is the holder's head unit in canvas px.
+ */
+const lightByBlade = (dest: Ctx2D, h: BladeHalo, unit: number) => {
+  const [bx0, by0, bx1, by1] = h.box;
+  const w = bx1 - bx0;
+  const ht = by1 - by0;
+  if (w <= 0 || ht <= 0) {
+    return;
+  }
+  const img = dest.getImageData(bx0, by0, w, ht);
+  const d = img.data;
+  const alphaAt = (x: number, y: number) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    return ix < 0 || iy < 0 || ix >= w || iy >= ht ? 0 : (d[(iy * w + ix) * 4 + 3] ?? 0);
+  };
+  const inset = unit * 0.045;
+  const band = Math.max(1.5, unit * 0.025);
+  for (let y = 0; y < ht; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const i = (y * w + x) * 4;
+      if ((d[i + 3] ?? 0) === 0) {
+        continue;
+      }
+      const f = bladeLightAt(h, bx0 + x, by0 + y);
+      if (f <= 0) {
+        continue;
+      }
+      const k = f * BLADE_PEAK;
+      const o = Math.floor((by0 + y) / h.step) * h.gw + Math.floor((bx0 + x) / h.step);
+      const ux = h.tx[o] ?? 0;
+      const uy = h.ty[o] ?? 0;
+      // on the edge facing the blade, inside the line: inside `inset` toward it, outside `inset + band`
+      const rim = (ux !== 0 || uy !== 0) && alphaAt(x + ux * inset, y + uy * inset) > 128 && alphaAt(x + ux * (inset + band), y + uy * (inset + band)) < 128 ? Math.min(1, f * 1.6) : 0;
+      for (const [c, cool] of BLADE_COOL.entries()) {
+        const v = 255 - (255 - (d[i + c] ?? 0)) * (1 - (k * cool) / 255);
+        d[i + c] = v + (cool - v) * rim;
+      }
+    }
+  }
+  dest.putImageData(img, bx0, by0);
+};
+
 /** A kerbstone's own grey, before the scene lights it. */
 const STONE = "#99969b";
 
@@ -1245,6 +1432,9 @@ export const drawCast = (
         setSeatStone({ sink: seatSink, top: litBy(STONE, light.keyMul), side: litBy(STONE, shade) });
       }
       // (a figure seen past, nearest the lens, in its own colours: pastLookOf)
+      if (light) {
+        setRelight(relightOf(past ? partWayOf(light.keyMul, 0.3) : light.keyMul));
+      }
       const drawn = past && light ? pastLookOf(styledLookOf(episode, place.subject.id, place.subject.flags), light) : lookFor(episode, place.subject.id, place.subject.flags);
       drawCharacter(lctx, place, drawn, {
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
@@ -1259,6 +1449,7 @@ export const drawCast = (
         armsOnly,
       });
       setSeatStone(null);
+      setRelight(null);
     }
     // seen from behind: where the face would be there is hair, with the light caught across the crown
     // (in the cel finish in the scene's light, two tones and a ring as the drawn head paints hair; it goes once the
@@ -1507,6 +1698,12 @@ export const drawCast = (
     if (planes && blade) {
       drawBladeLight(planes.glow, layer, pixel);
       planes.used.glow = true;
+      // ...and lights whoever is near it, and the rain round it (drawFrame)
+      const halo = bladeHaloOf(layer, framePx);
+      if (halo) {
+        lightByBlade(dest, halo, Math.max(...list.map((p) => p.holder.u)) * pixel);
+        bladeHalo = halo;
+      }
     }
   }
 };
@@ -2012,6 +2209,7 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
   const being = summoned(shot, localT);
   // a legendary blade's light is the photography's: bloomed, not inked
   setSwordLight(true);
+  bladeHalo = null;
   if (being >= 1) {
     drawCast(mid, episode, shot, staged, localT, time, drawnT, { mid, near, under, shade, glow, used: castUsed });
   } else if (being > 0) {
@@ -2047,6 +2245,12 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
   drawOverlays(fx, shot, places, localT, time);
   drawSlash(fx, shot, localT);
   drawWeather(fx, shot, localT, "near");
+  if (bladeHalo) {
+    // the drops falling through a blade's light catch it
+    drawWeatherLit(under, shot, localT, "far", bladeHalo);
+    drawWeatherLit(fx, shot, localT, "near", bladeHalo);
+    bladeHalo = null;
+  }
 
   const figures = places.length > 0 && being > 0;
   const underUsed = rain || Boolean(lamp) || castUsed.under || crowded || shot.location === "ballroom" || FX_UNDER.some(has);

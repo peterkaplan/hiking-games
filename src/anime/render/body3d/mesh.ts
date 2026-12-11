@@ -30,7 +30,14 @@ export const newMesh = (): Mesh => ({ pos: [], paint: [], idx: [] });
 
 const packed = new Map<string, number[]>();
 
-const pack = (p: Paint): number[] => {
+/** Video only (final.ts): puts a costume's literal colour (a white shirt) in the scene's light, as the look's own colours are. */
+let relight: ((p: Paint) => Paint) | null = null;
+export const setRelight = (f: ((p: Paint) => Paint) | null) => {
+  relight = f;
+};
+
+const pack = (given: Paint): number[] => {
+  const p = relight ? relight(given) : given;
   const key = `${p.fill}|${p.shade}|${p.ink}|${p.id}`;
   let out = packed.get(key);
   if (!out) {
