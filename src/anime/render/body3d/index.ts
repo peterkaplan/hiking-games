@@ -37,6 +37,14 @@ export const setFigureLight = (light: FigureLight | null) => {
 /** The shot's light, if one is set. */
 export const figureLightNow = () => figureLight;
 
+/** A kerb a figure sits on, as the photography wants it: printed into `sink`, its top and its faces in these fills. */
+export type SeatStone = { sink: CanvasRenderingContext2D; top: string; side: string };
+let seatStone: SeatStone | null = null;
+/** Print a sat figure's kerb apart, in the scene's light (the photography lays it with the set, under the shadows); null prints it with the figure. */
+export const setSeatStone = (stone: SeatStone | null) => {
+  seatStone = stone;
+};
+
 /** How far each loose part of a figure swings this frame (character.ts): the hair, a skirt's hem, a cape's. */
 export type SwayParts = { hair: number; skirt: number; cape: number };
 
@@ -342,8 +350,8 @@ const poseSkirt = (k: Kept, sway: number, skin: (p: V3) => V3, legs: Pose3["legs
   geo.computeVertexNormals();
 };
 
-/** A box from eight corners (bit 0 x, bit 1 y, bit 2 z), each face wound to face out. */
-const block = (m: Mesh, c: V3[], paint: Paint) => {
+/** A box from eight corners (bit 0 x, bit 1 y, bit 2 z), each face wound to face out; `top` paints the face at y1. */
+const block = (m: Mesh, c: V3[], paint: Paint, top = paint) => {
   const centre = mul(c.reduce((acc, p) => add(acc, p), [0, 0, 0] as V3), 1 / c.length);
   const faces = [
     [0, 1, 3, 2],
@@ -358,7 +366,7 @@ const block = (m: Mesh, c: V3[], paint: Paint) => {
     const [a, b2, d] = pts as [V3, V3, V3];
     const n = cross(sub(b2, a), sub(d, a));
     const mean = mul(pts.reduce((acc, p) => add(acc, p), [0, 0, 0] as V3), 0.25);
-    polygon(m, pts, paint, dot(n, sub(mean, centre)) < 0);
+    polygon(m, pts, f[0] === 2 && f[3] === 6 ? top : paint, dot(n, sub(mean, centre)) < 0);
   }
 };
 
@@ -373,8 +381,9 @@ const seatMesh = (seat: Seat, b: Build): Mesh => {
   const m = newMesh();
   const floor = -b.floorY;
   if (seat.kind === "kerb") {
-    const stone = clothPaint("#c8c8c8", ID.seat);
-    block(m, boxCorners(-4.2, 4.2, floor, seat.y, seat.back, seat.front), stone);
+    const stone = clothPaint(seatStone?.side ?? "#c8c8c8", ID.seat);
+    const top = seatStone ? { ...clothPaint(seatStone.top, ID.seat), ink: stone.ink } : stone;
+    block(m, boxCorners(-4.2, 4.2, floor, seat.y, seat.back, seat.front), stone, top);
     return m;
   }
   const cloth = clothPaint("#5a5a66", ID.seat);
@@ -514,7 +523,12 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
   if (body.seat && (body.seat.kind === "kerb" || (body.seat.kind === "car" && withCab))) {
     const seat = geometryOf(seatMesh(body.seat, sk.build));
     fresh.push(seat);
-    parts.push({ geo: seat, matrix: toLens, late: false });
+    if (seatStone && body.seat.kind === "kerb") {
+      seatStone.sink.setTransform(ctx.getTransform());
+      printParts(seatStone.sink, [{ geo: seat, matrix: toLens, late: false }], "body", view.persp);
+    } else {
+      parts.push({ geo: seat, matrix: toLens, late: false });
+    }
   }
   if (body.wheel && withCab) {
     const wheel = geometryOf(wheelMesh(body.wheel));

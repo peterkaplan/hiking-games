@@ -17,6 +17,7 @@ const PROBE = 4;
 let probe: HTMLCanvasElement | null = null;
 let temp: HTMLCanvasElement | null = null;
 let mirror: HTMLCanvasElement | null = null;
+let band: HTMLCanvasElement | null = null;
 
 const canvasOf = (c: HTMLCanvasElement | null, w: number, h: number) => {
   const out = c ?? document.createElement("canvas");
@@ -164,6 +165,47 @@ export const contactShadow = (into: Ctx2D, g: Ground, u: number, scale: number, 
     into.fill();
     into.restore();
   }
+  into.restore();
+};
+
+/**
+ * The soft dark along the whole foot of something resting on the floor (a kerbstone, a crate): a band under its
+ * base line, darkest at the line and gone `reach` x `u` below it, with soft ends a little past its sides.
+ */
+export const baseShadow = (into: Ctx2D, g: Ground, u: number, scale: number, strength: number, reach = 0.35) => {
+  const below = Math.max(4, reach * u);
+  const x = g.x0 - below;
+  const y = g.feetY - below * 0.2;
+  const w = g.x1 - g.x0 + below * 2;
+  const h = below * 1.2;
+  band = canvasOf(band, Math.max(1, Math.ceil(w * scale)), Math.max(1, Math.ceil(h * scale)));
+  const b = band.getContext("2d");
+  if (!b) {
+    return;
+  }
+  b.setTransform(band.width / w, 0, 0, band.height / h, 0, 0);
+  b.globalCompositeOperation = "copy";
+  // across: soft ends
+  const across = b.createLinearGradient(0, 0, w, 0);
+  const soft = Math.min(0.49, (below / w) * 1.5);
+  across.addColorStop(0, "rgba(0,0,0,0)");
+  across.addColorStop(soft, `rgba(0,0,0,${strength})`);
+  across.addColorStop(1 - soft, `rgba(0,0,0,${strength})`);
+  across.addColorStop(1, "rgba(0,0,0,0)");
+  b.fillStyle = across;
+  b.fillRect(0, 0, w, h);
+  // down: from the line to nothing
+  b.globalCompositeOperation = "destination-in";
+  const down = b.createLinearGradient(0, 0, 0, h);
+  down.addColorStop(0, "rgba(0,0,0,1)");
+  down.addColorStop(0.25, "rgba(0,0,0,0.9)");
+  down.addColorStop(1, "rgba(0,0,0,0)");
+  b.fillStyle = down;
+  b.fillRect(0, 0, w, h);
+  b.globalCompositeOperation = "source-over";
+  into.save();
+  into.setTransform(1, 0, 0, 1, 0, 0);
+  into.drawImage(band, x * scale, y * scale);
   into.restore();
 };
 

@@ -19,7 +19,7 @@ import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { bodyMode } from "./body-mode";
 import { setKeyLight } from "./body3d/gl";
-import { modelled, setFigureLight } from "./body3d/index";
+import { modelled, setFigureLight, setSeatStone } from "./body3d/index";
 import { lum, mixColor, toRgb } from "./cel";
 import { drawCharacter } from "./character";
 import { projectDefault, type Rgb01, type SceneLight, sceneLightOf, sceneLook, type V3 } from "./light";
@@ -46,7 +46,7 @@ import { type PhotoLayers, photograph } from "./photo/compositor";
 import { photograph2d } from "./photo/flat";
 import { lookOf, setMeanOf } from "./photo/light";
 import { photoOn } from "./photo/mode";
-import { castShadow, contactShadow, groundOf, reflection } from "./photo/shadow";
+import { baseShadow, castShadow, contactShadow, groundOf, reflection } from "./photo/shadow";
 import { redSky } from "../page/magic";
 import type { Pen } from "../page/dressing";
 import { betaFlash, gloomLines } from "../page/effects";
@@ -1052,6 +1052,27 @@ const drawBladeLight = (glow: Ctx2D, layer: HTMLCanvasElement, pixel: number) =>
   glow.restore();
 };
 
+/** A kerbstone's own grey, before the scene lights it. */
+const STONE = "#99969b";
+
+let seatCanvas: HTMLCanvasElement | null = null;
+
+/** The scratch canvas a sat figure's kerb is printed onto (cleared), the layer's size. */
+const seatLayerFor = (layer: HTMLCanvasElement) => {
+  seatCanvas = seatCanvas ?? document.createElement("canvas");
+  if (seatCanvas.width !== layer.width || seatCanvas.height !== layer.height) {
+    seatCanvas.width = layer.width;
+    seatCanvas.height = layer.height;
+  }
+  const sctx = seatCanvas.getContext("2d");
+  if (!sctx) {
+    return null;
+  }
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.clearRect(0, 0, seatCanvas.width, seatCanvas.height);
+  return sctx;
+};
+
 export const drawCast = (
   ctx: Ctx2D,
   episode: Episode,
@@ -1181,6 +1202,13 @@ export const drawCast = (
       const spread = Math.max(pushing, clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75));
       drawStandingMan(lctx, place.x + peekOf(shot, place), place.y + place.u * 15.3, place.u * 17.4, spread);
     } else {
+      // under the photography a kerb sat on is printed apart, in the scene's light, and laid with the set (below)
+      const seatSink = planes && light && !armsOnly ? seatLayerFor(layer) : null;
+      if (seatSink && light) {
+        // (its faces turned from the key in the shade, a little greyer than the shade's own colour: stone, not cloth)
+        const shade = light.shadeMul.map((c) => c * 0.7 + 0.3 * (light.shadeMul[0] * 0.2126 + light.shadeMul[1] * 0.7152 + light.shadeMul[2] * 0.0722)) as unknown as Rgb01;
+        setSeatStone({ sink: seatSink, top: litBy(STONE, light.keyMul), side: litBy(STONE, shade) });
+      }
       drawCharacter(lctx, place, lookFor(episode, place.subject.id, place.subject.flags), {
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
         kick: place.kick,
@@ -1193,6 +1221,7 @@ export const drawCast = (
         seed: place.subject.id,
         armsOnly,
       });
+      setSeatStone(null);
     }
     // seen from behind: where the face would be there is hair, with the light caught across the crown
     // (in the cel finish in the scene's light, two tones and a ring as the drawn head paints hair; it goes once the
@@ -1295,6 +1324,19 @@ export const drawCast = (
       }
       lctx.shadowBlur = 0;
       lctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    // a kerb sat on is part of the street: laid on the set under the cast, the figure's shadow falling across it, dark along its foot
+    const seat = planes && light && seatCanvas && !armsOnly ? groundOf(seatCanvas) : null;
+    if (planes && seat && seatCanvas) {
+      const scale = planes.shade.canvas.width / layer.width;
+      planes.under.save();
+      planes.under.setTransform(1, 0, 0, 1, 0, 0);
+      planes.under.drawImage(seatCanvas, 0, 0);
+      planes.under.restore();
+      planes.used.under = true;
+      baseShadow(planes.shade, seat, place.u * pixel, scale, 0.9);
+      planes.used.shade = true;
+      seatCanvas.getContext("2d")?.clearRect(0, 0, seatCanvas.width, seatCanvas.height);
     }
     // the cel finish's floor: the figure's own shape thrown on it away from the key, dark under each foot, a reflection in a glossy floor
     if (planes && light && grounded) {
