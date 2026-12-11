@@ -5,7 +5,7 @@ import { bodyMode } from "./body-mode";
 import { drawBody3d, modelled, type SwayParts } from "./body3d/index";
 import type { NeckRig } from "./body3d/limbs";
 import { handSizeOf, MUFFLE_SCALE, muffleCentre, muffleHand } from "./body3d/pose";
-import { capsule, cel, celFinish, circle, ellipse, inkOf, inkRing, lineWidthOf, lum, mixColor, oneShape, pathOf, pointingFist, shadeOf, type Tube, tube } from "./cel";
+import { capsule, cel, celFinish, circle, ellipse, inkOf, inkRing, keyIn, lineWidthOf, lum, mixColor, oneShape, pathOf, pointingFist, shadeOf, type Tube, tube } from "./cel";
 import type { Look } from "./looks";
 import { brush, type P, smooth, trace } from "./pen";
 
@@ -594,19 +594,23 @@ const anticlockwise = (pts: P[]): P[] => {
 };
 
 /** A hand's pieces as one shape (cel.ts oneShape): one outline round the whole, one shadow cut from it. */
-const handShape = (ctx: Ctx2D, pieces: P[][], fill: string, line: string, shade: string, digits: Digit[] = []) => {
+const handShape = (ctx: Ctx2D, pieces: P[][], fill: string, line: string, shade: string, digits: Digit[] = [], compact = false) => {
   const path = (pts: P[]) => (c: Ctx2D) => {
     trace(c, pts);
     c.closePath();
   };
   const width = lineWidthOf(ctx, 1.15, 0.6);
   const erode = width * HAND_ERODE;
+  // a closed hand (a fist, a grip) is one round lump: on video its shadow is HAND_SHADE deep after the erosion, not
+  // eaten by it, so the fist reads as a form and not a flat paddle
+  const shift = compact && celFinish() ? HAND_SHADE + erode : HAND_SHADE;
   // a finger keeps its lit half; where the half left in shadow would be thinner than the erosion again, all of it
-  const keep = digits.map((d) => {
+  // (not in a closed hand on video: its fingers are the lump's, and its shadow runs across them)
+  const keep = (compact && celFinish() ? [] : digits).map((d) => {
     const half = d.half[Math.floor(d.half.length / 2)] ?? 0;
     return { piece: path(anticlockwise(digitShape(d))), shift: half - erode < erode ? 0 : half };
   });
-  oneShape(ctx, pieces.map(anticlockwise).map(path), { fill, shade, line, width, shift: HAND_SHADE, erode, keep });
+  oneShape(ctx, pieces.map(anticlockwise).map(path), { fill, shade, line, width, shift, erode, keep });
 };
 
 /** A pointing hand's fist (cel.ts pointingFist, in the grip's units) against the hand's: its four fingers as wide as the palm. */
@@ -632,7 +636,7 @@ const fistHand = (ctx: Ctx2D, spec: HandSpec, fingers: Finger[], fill: string, l
   const finger = digitOf(pts, half, half * (spec.point ?? TAPER));
   const outline = fist.outline.map(at);
   const thumb = fist.thumb.map(at);
-  handShape(ctx, [palm.pts, outline, digitShape(finger), thumb], fill, line, shade, [finger]);
+  handShape(ctx, [palm.pts, outline, digitShape(finger), thumb], fill, line, shade, [finger], true);
   for (const notch of fist.notches) {
     parting(ctx, notch.map(at), line);
   }
@@ -691,7 +695,8 @@ export const drawHandShape = (ctx: Ctx2D, kind: Exclude<Grip, "none">, fill: str
     fill,
     line,
     shade,
-    [...fingers.map((f) => f.d), ...over, ...(thumbBehind ? [] : [thumb])]
+    [...fingers.map((f) => f.d), ...over, ...(thumbBehind ? [] : [thumb])],
+    kind === "fist" || kind === "grip"
   );
   // a hanging hand's fingers lie together however far their tips are stepped
   fingerPartings(ctx, fingers, line, spec.parting, spec.bend !== undefined);
@@ -1131,6 +1136,44 @@ const armArt = (arm: Arm, side: number, w: number, s: Sleeve): ArmArt => {
   return { upper, fore, sleeve, bend };
 };
 
+/**
+ * A drawn limb's shadow on video, for bare skin: a leaf in from the outline on the side away from the key, its share
+ * of the width `share` times a profile along the bone (`root` of it at the shoulder, `swell` of it a little past the
+ * middle, `joint` at the elbow from either side, `cuff` at the wrist), as the modelled limbs' band (gl.ts LIMB_BAND).
+ */
+const LIMB_LEAF = { share: 0.35, root: 0.6, swell: 1.35, joint: 0.9, cuff: 0.85, steps: 18 } as const;
+
+const ease01 = (t: number) => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
+/** The leaf (LIMB_LEAF) down one bone's tube, from its root (`upper`: the shoulder; else the elbow) to its end. */
+const limbLeaf = (ctx: Ctx2D, t: Tube, color: string, upper: boolean) => {
+  const [kx, ky] = keyIn(ctx);
+  const a = t.at(0.5, 1);
+  const b = t.at(0.5, -1);
+  // the side of the tube turned from the key
+  const side = (a[0] - b[0]) * kx + (a[1] - b[1]) * ky > 0 ? -1 : 1;
+  const from = upper ? LIMB_LEAF.root : LIMB_LEAF.joint;
+  const to = upper ? LIMB_LEAF.joint : LIMB_LEAF.cuff;
+  const profile = (u: number) => (u < 0.5 ? from + (LIMB_LEAF.swell - from) * ease01(u / 0.5) : LIMB_LEAF.swell + (to - LIMB_LEAF.swell) * ease01((u - 0.5) / 0.5));
+  const outer: P[] = [];
+  const inner: P[] = [];
+  for (let i = 0; i <= LIMB_LEAF.steps; i += 1) {
+    const u = i / LIMB_LEAF.steps;
+    outer.push(t.at(u, side * 1.05));
+    inner.push(t.at(u, side * (1 - 2 * LIMB_LEAF.share * profile(u))));
+  }
+  ctx.save();
+  pathOf(ctx, t.pts);
+  ctx.clip();
+  pathOf(ctx, [...outer, ...inner.reverse()]);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+};
+
 /** All of an arm's ink first, then its fills, so the pieces read as one limb. */
 const paintArm = (
   ctx: Ctx2D,
@@ -1178,10 +1221,20 @@ const paintArm = (
     repaint();
     ctx.restore();
   }
+  // bare skin on video: its own shadow tone, in a leaf down the side away from the key (limbLeaf), not a pale grey
+  // sliver
+  const leafUpper = skinned && celFinish();
+  const leafFore = leafUpper && foreFill === look.skin;
   if (!foreOnly) {
-    cel(ctx, art.upper.pts, { fill: upperFill, line: null, shade: w * 0.62 });
+    cel(ctx, art.upper.pts, { fill: upperFill, line: null, shade: leafUpper ? 0 : w * 0.62 });
+    if (leafUpper) {
+      limbLeaf(ctx, art.upper, look.skinShade, true);
+    }
   }
-  cel(ctx, art.fore.pts, { fill: foreFill, line: null, shade: w * 0.62 });
+  cel(ctx, art.fore.pts, { fill: foreFill, line: null, shade: leafFore ? 0 : w * 0.62 });
+  if (leafFore) {
+    limbLeaf(ctx, art.fore, look.skinShade, false);
+  }
   const dark = lum(s.fill) < 0.36;
   const creaseColor = dark ? mixColor(s.fill, "#000010", 0.45) : upperLine;
   if (art.bend > 0.5) {

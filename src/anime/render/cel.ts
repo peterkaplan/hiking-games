@@ -524,6 +524,9 @@ export const pointingFist = () => {
   };
 };
 
+/** How deep a fist's one shadow is cut on the side away from the key (sword.ts units). */
+const FIST_SHADE = 0.06;
+
 /**
  * A fist round a sword's grip (sword.ts units, the grip running down the middle): one rounded shape whose fingers'
  * ends bulge down the far side of the grip, each shorter than the one above, with the thumb wrapped over the index
@@ -547,7 +550,10 @@ export const fistOnGrip = (ctx: Ctx2D, skin: string, shade: string, line: string
     trace(c, signedArea(pts) < 0 ? [...pts].reverse() : pts);
     c.closePath();
   };
-  oneShape(ctx, [piece(outline), piece(thumb.shape)], { fill: skin, shade, line, width, shift: 0.05, erode: width * 1.5 });
+  // its one shadow FIST_SHADE deep after the erosion that keeps it from being a sliver, not eaten by it: a fist is a
+  // round lump, and with no shadow it reads as a flat paddle
+  const erode = width * 1.5;
+  oneShape(ctx, [piece(outline), piece(thumb.shape)], { fill: skin, shade, line, width, shift: FIST_SHADE + erode, erode });
   // where each finger lies on the one below: from the notch between their ends, two fifths of the way in
   for (const notch of fistNotches()) {
     brush(ctx, notch, { w: [0, 0.02, 0.012, 0], color: line });

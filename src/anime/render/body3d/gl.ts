@@ -294,7 +294,8 @@ const KEY_SIDE = 0.15;
  * bend; on the band's own side it runs on past the band's edge, so even a straight limb breaks at its elbow or knee.
  * From the wedge's tip a fold line (the pen's fold weight) crosses `crease` of the limb's width, tapering out and
  * bowing `bow` of the wedge's length toward the hand or the foot. A painted shadow bias (the mesh's `bias`) widens the
- * band by `bias` of it (a bias of -0.3 under an elbow takes 0.18 more of the width). A limb on the side of the body
+ * band by `bias` of it (a bias of -0.3 under an elbow takes 0.18 more of the width). Bare skin's band is `skin` of
+ * the width times the same profile. A limb on the side of the body
  * away from the key is in shadow all over, so the far arm, the far side of the torso and the far leg read as one
  * shadow and the near limbs as lit forms with one shaped band each.
  */
@@ -312,6 +313,7 @@ const LIMB_BAND = {
   crease: 0.4,
   bow: 0.35,
   bias: 0.6,
+  skin: 0.35,
 } as const;
 /**
  * Cloth that hangs on video (a skirt or a robe below the waist, a cape), drawn as a key animator draws it rather
@@ -330,6 +332,11 @@ const DRAPE_CODE = 8;
  * (figure units) below it, unless that stands more than `gap` further from the lens.
  */
 const DRAPE_CAST = { reach: 0.14, gap: 0.05 } as const;
+/**
+ * A leg under hanging cloth (a skirt, a coat's hem): the cloth's shadow straight down it for `reach` (figure units:
+ * 0.18 of a head's radius), `lit` of that on the leg's side toward the key and `shade` of it on the side away.
+ */
+const LEG_CAST = { reach: 0.18 * 1.27, lit: 0.75, shade: 1.25 } as const;
 /**
  * The cel pass marks a limb's pixels by its alpha: 1 - (code + 1) / LIMB_CODE, the code being the limb (0..3 as the
  * slots go) plus 4 within RIM_ACROSS of the limb's own outline as the lens sees it; 1 off the limbs.
@@ -760,7 +767,9 @@ void main() {
       bool lower = bone - (bone / 2) * 2 == 1;
       bool arm = bone < 4;
       // a leaf down each bone (LIMB_BAND), widened where the mesh is painted to take more shadow
-      float share = f.x > 0.5 ? 1.0 : limbShare(arm, lower, t) - ${LIMB_BAND.bias.toFixed(2)} * vBias;
+      // (bare skin a little wider, LIMB_BAND skin)
+      float skinWide = mat == ${MAT.skin} ? ${LIMB_BAND.skin.toFixed(2)} / (arm ? ${LIMB_BAND.arm.toFixed(2)} : ${LIMB_BAND.leg.toFixed(2)}) : 1.0;
+      float share = f.x > 0.5 ? 1.0 : limbShare(arm, lower, t) * skinWide - ${LIMB_BAND.bias.toFixed(2)} * vBias;
       // how far across the limb as the lens sees it, -1 to 1 from one side of its outline to the other: the point's
       // offset from the bone's line (carried on past the joint, so a shoulder's or a knee's ball reads as more of the
       // tube), across the picture, over its length; the band always runs in from the outline on its side
@@ -1446,6 +1455,27 @@ void main() {
         }
         if (depthAt(q) > z0 + uLimbGap) {
           dark = 1.0;
+          break;
+        }
+      }
+    }
+    // a leg under a skirt or a coat's hem: that cloth's shadow straight down it (LEG_CAST), deeper on its side away
+    // from the key
+    if (dark < 1.0 && limb >= 2) {
+      float away = length(n0.xy) > 1e-3 ? dot(normalize(n0.xy), -uKeyFig) : 0.0;
+      float reach = ${LEG_CAST.reach.toFixed(3)} * mix(${LEG_CAST.lit.toFixed(2)}, ${LEG_CAST.shade.toFixed(2)}, smoothstep(-0.6, 0.8, away)) * uLimbPx;
+      for (int k = 1; k <= 24; k++) {
+        float t = reach * float(k) / 24.0;
+        ivec2 q = p + ivec2(round(uUpPx * t));
+        if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
+          break;
+        }
+        float aq = texelFetch(tCol, q, 0).a;
+        if (aq < 0.5) {
+          break;
+        }
+        if (drapeOf(aq)) {
+          dark = depthAt(q) > z0 - ${DRAPE_CAST.gap.toFixed(3)} ? 1.0 : 0.0;
           break;
         }
       }
