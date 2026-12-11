@@ -1997,6 +1997,12 @@ const farCheek = (f: FaceDef): P[] => {
   return [...outer, ...inner.reverse()];
 };
 
+/** Where the hair's shadow falls on the face: away from the light, then straight under the locks. */
+const FRINGE_DROPS: P[] = [
+  [-0.1, 0.16],
+  [0.03, 0.11],
+];
+
 /**
  * The shadow the hair throws on the face, and the far cheek turned from the
  * light, in one flat tone. Drawn inside the skin. The hair's shadow is the
@@ -2041,22 +2047,28 @@ const drawFaceShadow = (ctx: Ctx2D, look: Look, sheet: Sheet | undefined, sway: 
     ctx.scale(1 / SEAT, 1 / SEAT);
     ctx.translate(-SEAT_X, 0);
   }
-  // dropped well down and away from the light, a touch deeper than the cheek's
-  // shade so the band reads at phone size
-  ctx.translate(-0.1, 0.16);
+  // a touch deeper than the cheek's shade so the band reads at phone size
   const tone = mixColor(look.skinShade, look.skinLine, 0.12);
-  if (sheet) {
-    const hair = frontHair(sheet, sway, look.male && !sheet.uncut);
-    flat(ctx, hair.cap, tone);
-    for (const c of hair.locks) {
-      flat(ctx, c.poly, tone);
+  const hair = sheet ? frontHair(sheet, sway, look.male && !sheet.uncut) : undefined;
+  // dropped well down and away from the light; then a narrower band straight
+  // under the locks, so the lit side of each tip has its shadow too and the
+  // two make one continuous band with a scalloped edge
+  for (const [dx, dy] of FRINGE_DROPS) {
+    ctx.save();
+    ctx.translate(dx, dy);
+    if (hair) {
+      flat(ctx, hair.cap, tone);
+      for (const c of hair.locks) {
+        flat(ctx, c.poly, tone);
+      }
+    } else {
+      for (const lock of STYLE[look.bangs].fringe) {
+        const g = lockGeo(rooted(lock), sway * 0.5);
+        flat(ctx, [...g.left, ...g.right.slice().reverse()], tone);
+      }
+      flat(ctx, [...spline(HAIRLINE.map(press), false, 8), [-1.2, -2], [1.2, -2]], tone);
     }
-  } else {
-    for (const lock of STYLE[look.bangs].fringe) {
-      const g = lockGeo(rooted(lock), sway * 0.5);
-      flat(ctx, [...g.left, ...g.right.slice().reverse()], tone);
-    }
-    flat(ctx, [...spline(HAIRLINE.map(press), false, 8), [-1.2, -2], [1.2, -2]], tone);
+    ctx.restore();
   }
   ctx.restore();
   const cheek = farCheek(f);
