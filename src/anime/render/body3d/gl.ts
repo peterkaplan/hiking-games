@@ -243,23 +243,36 @@ const KEY_SIDE = 0.15;
 /**
  * A limb's shadow on video, drawn as a key animator draws one rather than lit from the limb's normals. The side
  * away from the key is chosen once for each bone (toward the body's middle when the key lies along the bone), and
- * the shadow is a band down that side whose share of the limb's width follows a profile along the bone: from the
- * armpit or the crotch it starts wide (`upperArm`, `upperLeg`) and runs out to a point just short of the elbow or
- * knee; past the joint it starts from a point, swells (`lower`) a third of the way down and narrows to the wrist or
- * ankle. At the elbow and knee a wedge of shadow notches in from the inside of the bend, `notch` of the width deep
+ * the shadow is a band running in from the limb's outline on that side, whose share of the limb's width follows a
+ * profile down the whole limb: from `end` at the shoulder or the hip it widens to `upperArm` or `upperLeg` a third of
+ * the way to the elbow or knee, carries on through the joint at `lower` and narrows to `end` again at the wrist or
+ * ankle, one shape from end to end and never a stripe floating mid-limb. At the elbow and knee a wedge of shadow
+ * notches in from the inside of the bend, `notch` of the width deep
  * (straight to fully bent), `notchLen` long either side of the joint (figure units). A limb on the side of the body
  * away from the key is in shadow all over, so the far arm, the far side of the torso and the far leg read as one
  * shadow and the near limbs as lit forms with one shaped band each.
  */
-const LIMB_BAND = { upperArm: 0.4, upperLeg: 0.44, lower: 0.36, notch: [0.12, 0.34], notchLen: 0.24 } as const;
+const LIMB_BAND = { upperArm: 0.4, upperLeg: 0.44, lower: 0.34, end: 0.12, notch: [0.12, 0.34], notchLen: 0.24 } as const;
 /** Segment slots: upper and lower bone of the left arm, the right arm, the left leg, the right leg. */
 const LIMB_SEGS = 8;
-/** The cel pass marks a limb's pixels by its alpha: 1 - (limb + 1) / LIMB_CODE, limb 0..3 as the slots go; 1 off the limbs. */
-const LIMB_CODE = 16;
-/** Which limb a cel pass pixel is on (-1 for none), from its colour's alpha. */
+/**
+ * The cel pass marks a limb's pixels by its alpha: 1 - (code + 1) / LIMB_CODE, the code being the limb (0..3 as the
+ * slots go) plus 4 within RIM_ACROSS of the limb's own outline as the lens sees it; 1 off the limbs.
+ */
+const LIMB_CODE = 32;
+/** How far across a limb (0 down its middle, 1 at its outline) a pixel counts as on the limb's own outline. */
+const RIM_ACROSS = 0.72;
+/** Which limb a cel pass pixel is on (-1 for none), and whether it lies along the limb's own outline, from its colour's alpha. */
 const LIMB_OF = `
-int limbOf(float a) {
+int limbCode(float a) {
   return a > 0.99 ? -1 : int(round((1.0 - a) * ${LIMB_CODE}.0)) - 1;
+}
+int limbOf(float a) {
+  int c = limbCode(a);
+  return c < 0 ? -1 : c - (c / 4) * 4;
+}
+bool limbRim(float a) {
+  return limbCode(a) >= 4;
 }
 `;
 /**
@@ -275,6 +288,13 @@ const LIMB_SIDE = { broad: 0.3, key: 0.2 } as const;
  * joins its band in one shape; a piece only casts when it stands `gap` nearer the lens than the limb.
  */
 const LIMB_CAST = { lit: 0.3, shade: 0.55, gap: 0.03, up: 0.8 } as const;
+/**
+ * The cloth an arm lies over, on video: in shadow for `reach` (figure units) out from the arm's contour wherever the
+ * arm stands at least `gap` nearer the lens and lies toward the key from it or beside it (the way to the arm at most
+ * `side` against the key's way across the picture), so the arm's own shadow side and the coat beside it read as one
+ * shape either side of the arm's line, as the crevice between a sleeve and the body is drawn.
+ */
+const ARM_SHADE = { reach: 0.14, gap: 0.02, side: -0.35 } as const;
 /**
  * An ermine collar on video, drawn instead of shaded: its lower edge is cut into pointed tufts `spacing` apart along
  * the roll (figure units, wandering by `jitter` of that), each `len` of the strip below `cut` long (cut as a normal's
@@ -420,9 +440,10 @@ ${METAL_SHADE}
 /** The share of a limb's width its band of shadow covers, a share t of the way along its upper or lower bone (LIMB_BAND). */
 float limbShare(bool arm, bool lower, float t) {
   if (!lower) {
-    return (arm ? ${LIMB_BAND.upperArm.toFixed(2)} : ${LIMB_BAND.upperLeg.toFixed(2)}) * (1.0 - smoothstep(0.45, 0.85, t));
+    float top = arm ? ${LIMB_BAND.upperArm.toFixed(2)} : ${LIMB_BAND.upperLeg.toFixed(2)};
+    return mix(${LIMB_BAND.end.toFixed(2)}, top, smoothstep(0.0, 0.3, t)) * (1.0 - 0.12 * smoothstep(0.5, 1.0, t));
   }
-  return ${LIMB_BAND.lower.toFixed(2)} * smoothstep(0.12, 0.42, t) * (1.0 - 0.45 * smoothstep(0.55, 1.0, t));
+  return mix(${LIMB_BAND.lower.toFixed(2)}, ${LIMB_BAND.end.toFixed(2)}, smoothstep(0.5, 1.0, t));
 }
 /**
  * Which bone of the limb mesh (vLimb: 1 left arm, 2 right arm, 3 the legs) this point is on: its slot (-1 for
@@ -570,6 +591,7 @@ void main() {
   // the drawn limb: a band down the side chosen for the bone, a notch at the elbow or knee, or all of it in shadow
   // (everything on the limb's mesh but its plates' lames, shaded as lames, and the shoes, which are not tubes)
   int bone = -1;
+  bool limbRimHere = false;
   if (drawnLimb && lameNo == 0 && pid != ${ID.shoeL} && pid != ${ID.shoeR}) {
     float t;
     bone = boneAt(limbMesh, t);
@@ -577,17 +599,21 @@ void main() {
       vec4 f = uSegF[bone];
       bool lower = bone - (bone / 2) * 2 == 1;
       float share = f.x > 0.5 ? 1.0 : limbShare(bone < 4, lower, t);
-      // how far across the limb, -1 to 1, from the normal turned round the bone only (its tilt along the bone
-      // dropped), so a joint's ball reads as more of the tube and the band's edge runs straight down it to a point
-      float a = dot(n.xy, uSegP[bone].xy);
-      bool band = a / max(length(vec2(a, n.z)), 1e-3) > 1.0 - 2.0 * share;
+      // how far across the limb as the lens sees it, -1 to 1 from one side of its outline to the other: the point's
+      // offset from the bone's line (carried on past the joint, so a shoulder's or a knee's ball reads as more of the
+      // tube), across the picture, over its length; the band always runs in from the outline on its side
+      vec3 ab = uSegB[bone] - uSegA[bone];
+      vec3 off = vW - (uSegA[bone] + ab * dot(vW - uSegA[bone], ab) / max(dot(ab, ab), 1e-6));
+      float ol = max(length(off), 1e-4);
+      float across = dot(off.xy, uSegP[bone].xy) / ol;
+      bool band = across > 1.0 - 2.0 * share;
+      limbRimHere = abs(across) > ${RIM_ACROSS.toFixed(2)};
       float fromJoint = (lower ? t : 1.0 - t) * distance(uSegA[bone], uSegB[bone]);
       // the notch is the sleeve's or the leg's own fold: not on a cuff or a gauntlet that the bend comes close to
       bool cuff = (pid >= ${ID.cuffL} && pid <= ${ID.cuffR}) || pid == ${ID.shirtCuffL} || pid == ${ID.shirtCuffR} ||
         pid == ${ID.gauntletL} || pid == ${ID.gauntletR} || pid == ${ID.bracerL} || pid == ${ID.bracerR};
       float deep = cuff ? 0.0 : f.y * max(0.0, 1.0 - fromJoint / f.z);
-      float c = dot(n.xy, uSegC[bone].xy);
-      bool notch = deep > 0.0 && c / max(length(vec2(c, n.z)), 1e-3) > 1.0 - 2.0 * deep;
+      bool notch = deep > 0.0 && dot(off.xy, uSegC[bone].xy) / ol > 1.0 - 2.0 * deep;
       // a plate on the limb (a gauntlet, a greave) keeps its own facets' light: only on the shadow side all of it
       dark = mat == ${MAT.metal} ? dark || f.x > 0.5 : inside || band || notch;
     }
@@ -684,7 +710,7 @@ void main() {
   shade = mix(shade, vInk, ink);
   vec2 z = depthBytes(vZ);
   // which limb this is, for the passes after (LIMB_CODE): the cast of what stands in front of it, no creases
-  oCol = vec4(lit, bone >= 0 ? 1.0 - float(bone / 2 + 1) / ${LIMB_CODE}.0 : 1.0);
+  oCol = vec4(lit, bone >= 0 ? 1.0 - float(bone / 2 + (limbRimHere ? 4 : 0) + 1) / ${LIMB_CODE}.0 : 1.0);
   oInfo = vec4(vId / 255.0, n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, z.x);
   oInk = vec4(vInk, z.y);
   oShade = vec4(shade, ((dark ? ${DARK_BIT}.0 : 0.0) + (gloss ? ${GLOSS_BIT}.0 : 0.0) + float(lameNo)) / 255.0);
@@ -942,6 +968,32 @@ void main() {
     oMask = vec4(dark, float(g + 1) / 255.0, gloss, 1.0);
     return;
   }
+  if (dark < 1.0 && uLimbPx > 0.0 && !narrow && lameNo == 0) {
+    // beside an arm lying over this cloth (ARM_SHADE): on the side of it away from the key
+    float reach = ${ARM_SHADE.reach.toFixed(3)} * uLimbPx;
+    for (int k = 0; k < 12 && dark < 1.0; k++) {
+      float a = float(k) * 0.5235988;
+      vec2 dir = vec2(cos(a), sin(a));
+      if (dot(dir, uKeyPx) < ${ARM_SHADE.side.toFixed(2)}) {
+        continue;
+      }
+      for (int j = 1; j <= 3; j++) {
+        ivec2 q = p + ivec2(round(dir * reach * float(j) / 3.0));
+        if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) {
+          break;
+        }
+        float aq = texelFetch(tCol, q, 0).a;
+        if (aq < 0.5) {
+          break;
+        }
+        int lq = limbOf(aq);
+        if ((lq == 0 || lq == 1) && depthAt(q) > z0 + ${ARM_SHADE.gap.toFixed(3)}) {
+          dark = 1.0;
+          break;
+        }
+      }
+    }
+  }
   if (dark < 1.0 && uShadowOn > 0.5 && !narrow) {
     // what the key cannot see: the point in figure space, carried into the key's depth map
     vec2 w = ((vec2(p) + 0.5) / uSize * 2.0 - 1.0 - uT) * (1.0 - uPersp * z0);
@@ -1179,6 +1231,17 @@ void main() {
       // happens to stand clear
       float join = uScreen > 0.5 ? uJoin * 0.3 : uJoin;
       float sewn = uWeight.y * max(smoothstep(join, uJoin * 3.0, gap), smoothstep(0.4, 0.15, abs(n0.z)));
+      // on the screen a sleeve's contour where it lies on its coat, and one trouser leg's against the other, is the
+      // limb's own outline: always drawn, in the ink, however close the two stand
+      // (along the sleeve's own outline, not across the shoulder where it is set in and the two meshes cross)
+      bool sleeve0 = id0 == ${ID.sleeveL} || id0 == ${ID.sleeveR};
+      bool sleeve1 = id1 == ${ID.sleeveL} || id1 == ${ID.sleeveR};
+      bool rim = sleeve0 ? limbRim(col0.a) : limbRim(texelFetch(tCol, q, 0).a);
+      bool legs = (id0 == ${ID.trouserL} && id1 == ${ID.trouserR}) || (id0 == ${ID.trouserR} && id1 == ${ID.trouserL});
+      if (uScreen > 0.5 && ((sleeve0 != sleeve1 && rim) || legs)) {
+        w = max(w, uWeight.y);
+        continue;
+      }
       if (same) {
         seam = max(seam, sewn);
       } else {
@@ -1301,6 +1364,7 @@ uniform vec4 uRim;
 uniform vec2 uRimDir;
 uniform float uRimReach;
 uniform float uMetalWhite;
+uniform float uDebug;
 out vec4 oColor;
 ${MATERIAL_OF}
 int groupOf(int id) {
@@ -1360,6 +1424,11 @@ void main() {
         }
       }
     }
+  }
+  if (uDebug > 0.5 && here) {
+    int did = int(round(texelFetch(tInfo, p, 0).r * 255.0));
+    vec3 hc = fract(vec3(0.37, 0.61, 0.83) * float(did) * 7.13 + 0.2);
+    base = mix(hc, hc * 0.35, shadow);
   }
   if (cover <= 0.0) {
     oColor = here ? vec4(base, 1.0) : vec4(0.0);
@@ -1598,6 +1667,7 @@ const setup = (): Gl => {
     uRimDir: { value: new Vector2() },
     uRimReach: { value: 0 },
     uMetalWhite: { value: 0.85 },
+    uDebug: { value: 0 },
   });
   const tri = new BufferGeometry();
   tri.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -2573,6 +2643,9 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   const inner = video ? clamp(HALF * scale * 0.69, PEN.inner[0], PEN.inner[1]) * px : outline;
   if (g.cel.uniforms.uVideo) {
     g.cel.uniforms.uVideo.value = video ? 1 : 0;
+  }
+  if (g.line.uniforms.uDebug) {
+    g.line.uniforms.uDebug.value = (globalThis as { __celDebug?: number }).__celDebug ?? 0;
   }
   if (g.line.uniforms.uMetalWhite) {
     g.line.uniforms.uMetalWhite.value = video ? STREAK.white : 0.85;
