@@ -179,13 +179,41 @@ export type MirrorSpec = {
   ripple?: { x: number; z: number; r: number; reach: number; glow?: string };
   /** a thin line of light along the horizon, where the floor meets the sky */
   line?: number;
+  /**
+   * a polish, not a still pool: what stands on the floor is seen in it fading out by this depth below it
+   * (metres; default none: a perfect mirror), so the floor's own colour holds the lower frame
+   */
+  fade?: number;
+  /** how much of the sky the floor gives back (default 1) */
+  sky?: number;
+  /** the floor laid in square slabs this many metres across: their joints, faint, run off to the horizon */
+  slab?: number;
 };
 
 /** The soft ripples of a mirror floor round a ring: the shading band, and the tilt of the surface. */
 const RIPPLE = `
 uniform vec4 uRipple;
 uniform vec3 uRingGlow;
+uniform vec3 uFloorLay;
 float uPool = 0.0;
+/** The floor's own colour seen el below the horizon (sin of the angle): paler toward the horizon's light; a joint well darker, as the floor is lit past white and the finish rolls a small step there away. */
+vec3 floorTint(float el, float band, float joint) {
+  float glow = 1.0 + 0.12 * exp(-abs(el) * 14.0);
+  return uReflectTint * glow * (1.0 + 0.05 * band + 0.14 * uPool - 0.3 * joint);
+}
+/** The slab joints at a point on the floor: 1 on a joint, fading out where they would be finer than a pixel. */
+float slabJoint(vec2 p) {
+  if (uFloorLay.z <= 0.0) {
+    return 0.0;
+  }
+  vec2 q = p / uFloorLay.z;
+  vec2 w = fwidth(q);
+  vec2 f = abs(fract(q + 0.5) - 0.5);
+  vec2 line = 1.0 - smoothstep(vec2(0.007) + w * 0.5, vec2(0.007) + w * 1.5, f);
+  // a joint finer than a pixel only greys the floor: let it go
+  vec2 keep = 1.0 - smoothstep(0.05, 0.2, w);
+  return max(line.x * keep.x, line.y * keep.y);
+}
 float rippleAt(vec2 p, out vec2 tilt, out float glowK) {
   tilt = vec2(0.0);
   glowK = 0.0;
@@ -799,8 +827,11 @@ void main() {
     vec2 tilt;
     float gk;
     float band = rippleAt(fp.xz, tilt, gk);
-    float fr = fresnelOf(-dv.y, uReflectF0, uReflect);
-    col = mix(uReflectTint * (1.0 + 0.05 * band + 0.14 * uPool), col * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
+    // a polish: the deeper below the floor a thing is seen, the fainter (a still pool keeps it all)
+    float fade = uFloorLay.x > 0.0 ? exp(-max(-vW.y, 0.0) / uFloorLay.x) : 1.0;
+    float joint = slabJoint(fp.xz);
+    float fr = fresnelOf(-dv.y, uReflectF0, uReflect) * fade * (1.0 - 0.4 * joint);
+    col = mix(floorTint(dv.y, band, joint), col * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
   }
   col = max(col, vec3(0.03, 0.03, 0.045));
   toonOut(col, lit, n0);
@@ -817,6 +848,7 @@ const mirrorUniforms = (m?: MirrorSpec) => {
     // three.js's x is town.ts's mirrored
     uRipple: { value: new Vector4(-(rp?.x ?? 0), rp?.z ?? 0, rp?.r ?? 0, rp?.reach ?? 0) },
     uRingGlow: { value: rp?.glow ? hex(rp.glow) : new Vector3() },
+    uFloorLay: { value: new Vector3(m?.fade ?? 0, m?.sky ?? 1, m?.slab ?? 0) },
   };
 };
 
@@ -853,8 +885,10 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
   custom({
     vertex: VERT,
     fragment: FRAG,
-    line: edgeOf(spec),
-    ao: (spec.glow ?? 0) > 0 ? 0 : 1,
+    // a thing seen in a mirror floor draws no line and gathers no occlusion: as it fades into the polish its
+    // outline would be left standing on the floor
+    line: reflect ? 0 : edgeOf(spec),
+    ao: reflect || (spec.glow ?? 0) > 0 ? 0 : 1,
     // wet ground mirrors the set
     mirror: (spec.wet ?? 0) > 0 && (spec.glow ?? 0) <= 0,
     // a picture is cut out where it is clear, so what it lies on shows through
@@ -1022,11 +1056,13 @@ void main() {
   float fr = 1.0;
   float band = 0.0;
   float gk = 0.0;
+  float joint = 0.0;
   if (mirrored) {
     vec3 fp = cameraPos + d * (cameraPos.y / max(-d.y, 1e-4));
     vec2 tilt;
     band = rippleAt(fp.xz, tilt, gk);
-    fr = fresnelOf(-d.y, uReflectF0, uReflect);
+    joint = slabJoint(fp.xz);
+    fr = fresnelOf(-d.y, uReflectF0, uReflect) * uFloorLay.y * (1.0 - 0.4 * joint);
     d = reflect(d, normalize(vec3(tilt.x, 1.0, tilt.y)));
     d.y = max(abs(d.y), 1e-4);
   }
@@ -1099,7 +1135,7 @@ void main() {
   c *= uGain;
   if (mirrored) {
     // the floor's own colour where it gives back little (looking down at it), the sky where it grazes
-    c = mix(uReflectTint * (1.0 + 0.05 * band + 0.14 * uPool), c * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
+    c = mix(floorTint(el0, band, joint), c * (1.0 + 0.1 * band), fr) + uRingGlow * gk;
   }
   // a thin line of light where the floor meets the sky
   c += vec3(uHorizonLine) * exp(-abs(el0) / 0.0016);

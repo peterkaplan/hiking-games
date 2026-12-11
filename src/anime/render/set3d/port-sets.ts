@@ -321,6 +321,12 @@ const WHITE_MIRROR: MirrorSpec = {
   gain: 1.3,
   ripple: { x: WHITE_RING.x, z: WHITE_RING.z, r: WHITE_RING.r, reach: 4, glow: "#ffc24a" },
   line: 0.55,
+  // a polished floor, not a pool: the columns' feet are seen in it, fading by ten metres down, not the sky (what
+  // a column hides in the floor would show as its pale ghost), and great slabs' joints run off to the horizon,
+  // so the lower frame is floor
+  fade: 10,
+  sky: 0,
+  slab: 1.5,
 };
 
 const WHITE: SetRig = {
