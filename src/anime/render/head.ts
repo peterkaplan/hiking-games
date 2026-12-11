@@ -2140,9 +2140,26 @@ const measure = (pts: P[]) => {
 };
 
 /** A tuft of hair breaking out of an edge: from s to e along it, the tip `depth` out and pulled `hook` of the span along the flow. */
-type Tuft = { s: number; e: number; depth: number; hook: number };
+/**
+ * `bow`, when given, swells both sides of the tuft out by that much, so it
+ * reads as a full lock and not a saw tooth; `notch` cuts the edge in by that
+ * much where the tuft meets the next one, so the locks part.
+ */
+type Tuft = { s: number; e: number; depth: number; hook: number; bow?: number; notch?: number };
 
 const off = (a: Along, d: number): P => [a.p[0] + a.n[0] * d, a.p[1] + a.n[1] * d];
+
+/** The control point that bows the chord a-b out by `by` at its middle, on the side away from `inside`. */
+const bowOut = (a: P, b: P, inside: P, by: number): P => {
+  const mid: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  let n: P = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+  if (n[0] * (inside[0] - mid[0]) + n[1] * (inside[1] - mid[1]) > 0) {
+    n = [-n[0], -n[1]];
+  }
+  // a quadratic reaches half way to its control point
+  return [mid[0] + n[0] * by * 2, mid[1] + n[1] * by * 2];
+};
 
 /**
  * An edge broken into tufts: between each tuft's ends the line swings out
@@ -2159,6 +2176,7 @@ const tufted = (guide: P[], tufts: Tuft[], from = 0, to = 1, inset: (s: number) 
   const pts: P[] = [];
   const tips: P[] = [];
   let s0 = from;
+  let cut = 0;
   for (const tf of tufts) {
     if (tf.e <= from || tf.s >= to) {
       continue;
@@ -2168,9 +2186,16 @@ const tufted = (guide: P[], tufts: Tuft[], from = 0, to = 1, inset: (s: number) 
     }
     const m = tf.s + (tf.e - tf.s) * (0.5 + tf.hook);
     const depth = tf.depth * scale;
-    const a = at(tf.s).p;
+    const a = off(at(tf.s), tf.s > from && s0 === tf.s ? -cut * scale : 0);
     const tip = off(at(m), depth);
-    pts.push(a, ...quad(a, off(at((tf.s + m) / 2), depth * 0.78), tip), ...quad(tip, off(at((m + tf.e) / 2), depth * 0.18), at(tf.e).p));
+    cut = tf.e < to ? (tf.notch ?? 0) : 0;
+    const b = off(at(tf.e), -cut * scale);
+    if (tf.bow === undefined) {
+      pts.push(a, ...quad(a, off(at((tf.s + m) / 2), depth * 0.78), tip), ...quad(tip, off(at((m + tf.e) / 2), depth * 0.18), b));
+    } else {
+      const inside = at(m).p;
+      pts.push(a, ...quad(a, bowOut(a, tip, inside, tf.bow * scale), tip), ...quad(tip, bowOut(tip, b, inside, tf.bow * scale), b));
+    }
     tips.push(tip);
     s0 = tf.e;
   }
@@ -2188,19 +2213,30 @@ const BEARD_OUT: P[] = spline(
   10
 );
 
-/** Its tufts: smaller at the jaw corners, the longest at the chin, all flowing to the point of the chin. */
+/**
+ * Its tufts: five locks of unequal size (spans 0.14, 0.24, 0.20, 0.26 and
+ * 0.16 of the edge, depths that do not grade evenly), each swelling out on
+ * both sides and its tip hooked toward the point of the chin (0.52 along the
+ * edge); the chin lock's tip is the point of the chin.
+ */
 const BEARD_TUFTS: Tuft[] = [
-  { s: 0.03, e: 0.09, depth: 0.035, hook: 0.25 },
-  { s: 0.09, e: 0.15, depth: 0.04, hook: 0.25 },
-  { s: 0.15, e: 0.25, depth: 0.05, hook: 0.25 },
-  { s: 0.25, e: 0.35, depth: 0.07, hook: 0.22 },
-  { s: 0.35, e: 0.45, depth: 0.085, hook: 0.22 },
-  { s: 0.45, e: 0.54, depth: 0.09, hook: 0.16 },
-  { s: 0.54, e: 0.62, depth: 0.09, hook: -0.12 },
-  { s: 0.62, e: 0.71, depth: 0.085, hook: -0.22 },
-  { s: 0.71, e: 0.8, depth: 0.07, hook: -0.24 },
-  { s: 0.8, e: 0.88, depth: 0.06, hook: -0.25 },
-  { s: 0.88, e: 0.96, depth: 0.05, hook: -0.25 },
+  { s: 0, e: 0.14, depth: 0.05, hook: 0.3, bow: 0.03, notch: 0.05 },
+  { s: 0.14, e: 0.38, depth: 0.09, hook: 0.3, bow: 0.03, notch: 0.07 },
+  { s: 0.38, e: 0.58, depth: 0.07, hook: 0.2, bow: 0.03, notch: 0.07 },
+  { s: 0.58, e: 0.84, depth: 0.09, hook: -0.3, bow: 0.03, notch: 0.05 },
+  { s: 0.84, e: 1, depth: 0.04, hook: -0.3, bow: 0.03 },
+];
+
+/** The beard's shade sweep runs along the edge between these fractions, at most this deep. */
+const SWEEP_FROM = 0.2;
+const SWEEP_TO = 0.86;
+const SWEEP_DEPTH = 0.2;
+/** The tufts that carry a lock line, and where each line heads: the jaw lock's up the jaw, the chin locks' toward the mouth. */
+const BEARD_LINES: [number, P | null][] = [
+  [0, [-0.82, 0.3]],
+  [1, null],
+  [2, null],
+  [3, null],
 ];
 
 /** The cheek edges, sideburn to the corner of the moustache, bowed a little out over the cheek, with a tuft pointing up into it. */
@@ -2298,36 +2334,41 @@ const drawBeard = (ctx: Ctx2D, look: Look, f: FaceDef) => {
   ctx.closePath();
   lip(ctx);
   ctx.clip("evenodd");
-  // the shade: only in the lowest third, a band inside the tufts thickest at
-  // the point of the chin, its top edge tufted like the edge; and under the
-  // moustache
-  const inset = (s: number) => {
-    const t = (s - 0.3) / 0.48;
-    return t <= 0 || t >= 1 ? 0 : 0.2 * Math.sin(Math.PI * t) ** 0.6;
-  };
-  const band = tufted(BEARD_OUT, BEARD_TUFTS, 0.3, 0.78, inset, 0.85).pts;
-  const beyond = measure(BEARD_OUT);
+  // the shade: one curved sweep across the lowest third, its top edge a
+  // smooth curve along the jaw (no facets), deepest a little past the chin
+  // where the beard turns from the light; and under the moustache
+  const g = measure(BEARD_OUT);
+  const sweep: P[] = [];
   const rim: P[] = [];
-  for (let s = 0.78; s >= 0.3; s -= 0.04) {
-    rim.push(off(beyond.at(s), 0.4));
+  for (let s = SWEEP_FROM; s <= SWEEP_TO + 1e-6; s += 0.02) {
+    const t = (s - SWEEP_FROM) / (SWEEP_TO - SWEEP_FROM);
+    // a skewed hump: 0 at both ends, its peak at t 0.58
+    const k = t < 0.58 ? Math.sin((Math.PI / 2) * (t / 0.58)) : Math.cos((Math.PI / 2) * ((t - 0.58) / 0.42));
+    sweep.push(off(g.at(s), -SWEEP_DEPTH * k ** 0.8));
+    rim.unshift(off(g.at(s), 0.4));
   }
-  flat(ctx, [...band, ...rim], look.hairShade);
+  flat(ctx, [...sweep, ...rim], look.hairShade);
   for (const m of moustacheGeo) {
     flat(ctx, m.outline.map(([x, y]): P => [x - 0.01, y + 0.06]), look.hairShade);
   }
-  // lock lines, each from inside the beard out into a tuft
-  const g = measure(BEARD_OUT);
-  for (const [i, tf] of BEARD_TUFTS.entries()) {
-    const m = tf.s + (tf.e - tf.s) * (0.5 + tf.hook);
+  // four lock lines, each from just inside a tip half way up toward the mouth,
+  // curving the way its lock hooks
+  for (const [i, toward] of BEARD_LINES) {
     const tip = beard.tips[i];
-    if (!tip) {
+    const tf = BEARD_TUFTS[i];
+    if (!(tip && tf)) {
       continue;
     }
-    const base = g.at(m - tf.hook * 0.12);
-    const from = off(base, -0.3 - (i % 2) * 0.06);
-    const mid = off(g.at(m), -0.08);
-    const to: P = [tip[0] + (mid[0] - tip[0]) * 0.35, tip[1] + (mid[1] - tip[1]) * 0.35];
-    brush(ctx, spline([from, mid, to], false, 8), { w: [0, 0.012, 0.014, 0.006], color: line });
+    const [ax, ay] = toward ?? [mx, my + 0.08];
+    const top: P = [tip[0] + (ax - tip[0]) * 0.5, tip[1] + (ay - tip[1]) * 0.5];
+    const near: P = [tip[0] + (top[0] - tip[0]) * 0.08, tip[1] + (top[1] - tip[1]) * 0.08];
+    // bow the line against its hook, so it follows the lock's curve
+    const dx = top[0] - near[0];
+    const dy = top[1] - near[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const bend = 0.04 * Math.sign(tf.hook);
+    const ctrl: P = [(top[0] + near[0]) / 2 - (dy / len) * bend, (top[1] + near[1]) / 2 + (dx / len) * bend];
+    brush(ctx, [top, ...quad(top, ctrl, near, 8)], { w: [0, 0.014, 0.006], color: look.hairLine });
   }
   // and one up into each cheek tuft
   for (const tip of beard.cheekTips) {
