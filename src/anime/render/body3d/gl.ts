@@ -1546,6 +1546,15 @@ void main() {
       }
       continue;
     }
+    // on the screen a trim's edge where it lies on the plate or cloth it edges is the trim's own line, in its ink,
+    // whichever of the two stands a hair nearer: drawn on whichever side was nearer it came and went as the tube
+    // rolled under the plate's edge and out again, a row of dashes in two inks
+    if (uScreen > 0.5 && (id0 == ${ID.trim}) != (id1 == ${ID.trim})) {
+      if (id0 == ${ID.trim} ? gap > -uJoin * 3.0 : gap > uJoin * 3.0) {
+        w = max(w, uWeight.y);
+      }
+      continue;
+    }
     if (gap < -0.00002) {
       continue;
     }
