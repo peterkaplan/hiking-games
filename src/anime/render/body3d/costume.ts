@@ -489,13 +489,19 @@ const mantle = (m: Mesh, st: Section[], b: Build) => {
     const s = eased(sectionAt(st, y), 0.42 + 0.2 * smoothstep(y0, y1, y));
     return { ...s, rx: s.rx + 0.32 * smoothstep(sy - 0.45, sy + 0.25, y) };
   };
-  const ys = spread(y0, y1, Math.round((y1 - y0) / 0.1));
+  // cut short over the chest and long over the arms and the back, as a mozzetta is, so a hand raised in front of the
+  // chest is seen in front of the robe and not lost under the fur
+  const hemAt = (phi: number) => y1 - 0.8 * Math.max(0, Math.cos(phi));
+  const n = Math.round((y1 - y0) / 0.1);
   // open down the front by a hand's breadth (an angle on a squared section is not a width: take it from the width)
-  const rows = ys.map((y, k) =>
-    spread(phiAt(at(y), 0.16), Math.PI * 2 - phiAt(at(y), 0.16), 72).map((phi) => {
+  const gap = phiAt(at(sy + 0.3), 0.16);
+  const phis = spread(gap, Math.PI * 2 - gap, 72);
+  const rows = spread(0, 1, n).map((t, k) =>
+    phis.map((phi) => {
+      const y = lerp(y0, hemAt(phi), t);
       const p = onSection(at(y), phi);
       // the hem falls in tufts
-      return k === ys.length - 1 ? ([p[0], p[1] - 0.08 * Math.abs(Math.sin(9 * phi)), p[2]] as V3) : p;
+      return k === n ? ([p[0], p[1] - 0.08 * Math.abs(Math.sin(9 * phi)), p[2]] as V3) : p;
     })
   );
   sheet(m, rows, clothPaint(ERMINE, ID.mantle), false);
@@ -504,6 +510,9 @@ const mantle = (m: Mesh, st: Section[], b: Build) => {
   for (let r = 0; r < 4; r += 1) {
     const y = sy - 0.15 + r * 0.4;
     for (let phi = 0.4 + (r % 2) * 0.175; phi < Math.PI * 2 - 0.3; phi += 0.35) {
+      if (y > hemAt(phi) - 0.12) {
+        continue;
+      }
       const p = onSection(eased(at(y), 0.025), phi);
       ellipsoid(m, p, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.045, 0.09, 0.045], clothPaint(ERMINE_TAIL, ID.button), 6);
     }
