@@ -1004,7 +1004,7 @@ void main() {
  * sticker. Worked out once a pixel, the strip in SLIVER_FRAG and the scraps in ISLAND_FRAG, and read by the edge and
  * line passes.
  */
-const CAPE_SLIVER = { wide: 0.12, gap: 0.0, steps: 12, ways: 16, coarse: 4, island: 0.14 } as const;
+const CAPE_SLIVER = { wide: 0.12, gap: 0.0, steps: 12, ways: 16, coarse: 4, island: 0.14, down: 2 } as const;
 const CAPE_OF = `
 bool capeOf(int id) {
   return id == ${ID.cape} || id == ${ID.capeLining} || id == ${ID.capeCollar};
@@ -1097,23 +1097,56 @@ out vec4 oSliver;
 ${CAPE_OF}
 ${SLIVER_OF}
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy);
+  // one pixel of this pass to each block of the print's (CAPE_SLIVER down): a block all of cape is worked out at one
+  // pixel; one on the cape's edge (where a strip is) at each of its cape pixels, and is in the strip if any is
+  ivec2 size = ivec2(uSize);
+  ivec2 b = ivec2(gl_FragCoord.xy) * ${CAPE_SLIVER.down};
   oSliver = vec4(0.0);
-  if (uSliver <= 0.0 || texelFetch(tCol, p, 0).a < 0.5 || !capeOf(int(round(texelFetch(tInfo, p, 0).r * 255.0)))) {
+  if (uSliver <= 0.0) {
     return;
   }
-  oSliver = vec4(capeSliver(p, ivec2(uSize)), 1.0, 0.0, 1.0);
+  bool cape[${CAPE_SLIVER.down * CAPE_SLIVER.down}];
+  bool all = true;
+  bool any = false;
+  for (int k = 0; k < ${CAPE_SLIVER.down * CAPE_SLIVER.down}; k++) {
+    ivec2 p = b + ivec2(k - (k / ${CAPE_SLIVER.down}) * ${CAPE_SLIVER.down}, k / ${CAPE_SLIVER.down});
+    cape[k] = p.x < size.x && p.y < size.y && texelFetch(tCol, p, 0).a >= 0.5 && capeOf(int(round(texelFetch(tInfo, p, 0).r * 255.0)));
+    all = all && cape[k];
+    any = any || cape[k];
+  }
+  if (!any) {
+    return;
+  }
+  oSliver = vec4(0.0, 1.0, 0.0, 1.0);
+  for (int k = 0; k < ${CAPE_SLIVER.down * CAPE_SLIVER.down}; k++) {
+    if (!cape[k]) {
+      continue;
+    }
+    ivec2 p = b + ivec2(k - (k / ${CAPE_SLIVER.down}) * ${CAPE_SLIVER.down}, k / ${CAPE_SLIVER.down});
+    if (capeSliver(p, size) > 0.5) {
+      oSliver.r = 1.0;
+      return;
+    }
+    if (all) {
+      return;
+    }
+  }
 }
 `;
 /** 1 where a cape's pixel is not drawn on the screen: in a strip past a nearer piece, or a scrap left in one (CAPE_SLIVER). */
 const ISLAND_OF = `
 const ivec2 EIGHT[8] = ivec2[8](ivec2(1, 0), ivec2(1, 1), ivec2(0, 1), ivec2(-1, 1), ivec2(-1, 0), ivec2(-1, -1), ivec2(0, -1), ivec2(1, -1));
+bool capeAt(ivec2 q) {
+  return texelFetch(tCol, q, 0).a >= 0.5 && capeOf(int(round(texelFetch(tInfo, q, 0).r * 255.0)));
+}
+bool stripAt(ivec2 q) {
+  return texelFetch(tSliver, q / ${CAPE_SLIVER.down}, 0).r > 0.5;
+}
 float capeCut(ivec2 p, ivec2 size) {
-  vec4 s = texelFetch(tSliver, p, 0);
-  if (s.g < 0.5) {
+  if (!capeAt(p)) {
     return 0.0;
   }
-  if (s.r > 0.5) {
+  if (stripAt(p)) {
     return 1.0;
   }
   if (uIsland <= 0.0) {
@@ -1132,12 +1165,11 @@ float capeCut(ivec2 p, ivec2 size) {
         open += 1;
         break;
       }
-      vec4 sq = texelFetch(tSliver, q, 0);
-      if (sq.g < 0.5) {
+      if (!capeAt(q)) {
         shut = true;
         break;
       }
-      if (sq.r > 0.5) {
+      if (stripAt(q)) {
         shut = true;
         strip += 1;
         break;
@@ -1156,10 +1188,12 @@ const ISLAND_FRAG = `
 precision highp float;
 precision highp int;
 uniform sampler2D tCol;
+uniform sampler2D tInfo;
 uniform sampler2D tSliver;
 uniform vec2 uSize;
 uniform float uIsland;
 out vec4 oCut;
+${CAPE_OF}
 ${ISLAND_OF}
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -2181,6 +2215,7 @@ const setup = (): Gl => {
   });
   const isle = pass(ISLAND_FRAG, {
     tCol: { value: target.textures[0] },
+    tInfo: { value: target.textures[1] },
     tSliver: { value: slivers.texture },
     uSize: { value: size },
     uIsland: island,
@@ -3547,7 +3582,7 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     (u.uRim?.value as Vector4).set(0, 0, 0, 0);
   }
   if (caped) {
-    run(g.cut, g.slivers);
+    run(g.cut, g.slivers, Math.ceil(w / CAPE_SLIVER.down), Math.ceil(h / CAPE_SLIVER.down));
     run(g.isle, g.islands);
   } else {
     // no cape in the print: nothing of one to cut, without the passes that find it
