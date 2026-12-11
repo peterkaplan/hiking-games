@@ -868,6 +868,9 @@ export const lightingFor = (set: PortedSet, cam: PerspectiveCamera): Lighting =>
     // white before they burn toward white, and lit plaster rolls off late
     knee: 0.85,
     burn: [1.3, 2.6],
+    // the port's sets stand things a metre off walls (desks, cornices, barrels): a hall's reach would print each
+    // one's double on the wall behind it
+    aoRadius: 0.4,
     ...l,
     sun: v3(l.sun),
     hazeDensity: 0,

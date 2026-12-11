@@ -180,6 +180,11 @@ export type Lighting = {
    * gone by `height` metres; a lit floor makes the foot of a wall light and warm, the wall cooling as it rises
    */
   wallBounce?: { color: [number, number, number]; height: number };
+  /**
+   * how far occlusion reaches from a surface, metres (default 0.85, a hall's); in a small room with things standing
+   * a metre off its walls a shorter reach keeps a chair's or a cornice's occlusion from printing its double on the wall
+   */
+  aoRadius?: number;
 };
 
 export type SetOpts = {
@@ -1822,6 +1827,9 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   (a.uShadowVP?.value as Matrix4).copy(SHARED.uShadowVP.value);
   (a.uSun?.value as Vector3).copy(SHARED.uSun.value);
   (a.uFull?.value as Vector2).set(W, H);
+  if (a.uAoRadius) {
+    a.uAoRadius.value = light.aoRadius ?? 0.85;
+  }
   if (a.uSeed && a.uTop) {
     a.uSeed.value = seed;
     a.uTop.value = light.shaftTop ?? 13;

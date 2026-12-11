@@ -109,6 +109,8 @@ export type MatSpec = {
   gloss?: number;
   /** how strong the set's own line is on its edges (default by pattern: 0.9, the ground 0.5, lights 0.25, road paint 0) */
   edge?: number;
+  /** render only: how deep the weather's streaks run down from the ledges (default 0.1, an old town's; a clean school's 0.03) */
+  weather?: number;
 };
 
 const hex = (h: string): Vector3 => {
@@ -281,6 +283,7 @@ uniform float uScale;
 uniform float uGlow;
 uniform float uWet;
 uniform float uGloss;
+uniform float uWeather;
 uniform int uHasPicture;
 uniform sampler2D tPicture;
 uniform vec4 uPoints[${MAX_POINTS}];
@@ -422,7 +425,7 @@ void main() {
     alb *= 0.93 + 0.1 * fbm(p * 0.45 + vSeed * 9.0);
     // weather: soft streaks running down from every ledge, darker toward the foot of the wall
     float streak = vnoise(vec2(p.x * 3.1 + vSeed * 17.0, p.y * 0.12)) * vnoise(vec2(p.x * 9.0, p.y * 0.3 + 3.0));
-    alb *= 1.0 - 0.1 * smoothstep(0.25, 0.6, streak);
+    alb *= 1.0 - uWeather * smoothstep(0.25, 0.6, streak);
     // broad damp patches, soft-edged washes of the second colour, never a line
     float damp = smoothstep(0.5, 0.75, fbm(p * 0.35 + vec2(4.0, vSeed * 3.0)));
     alb = mix(alb, uAlbedo2, damp * 0.35);
@@ -540,6 +543,14 @@ void main() {
     alb = mix(uAlbedo2, uAlbedo, smoothstep(0.36, 0.6, m));
     vec3 fc = cells(p / 0.07);
     alb = mix(alb, min(uAlbedo * 1.25, vec3(1.0)), step(0.82, fc.z) * smoothstep(0.32, 0.12, fc.x) * 0.7);
+    // the mass's rim breaks into scalloped lobes of leaf and petal, a few flecks loose past it: where the surface
+    // turns away from the lens it is cut by round cells, so the outline is a run of bites, not a polygon's facets
+    float facing = abs(dot(normalize(vN), normalize(cameraPos - vW)));
+    vec3 lobe = cells(vec2(dot(vW.xz, vec2(0.8, 0.6)), vW.y) / 0.4);
+    float bite = smoothstep(0.2, 0.8, lobe.x) * 0.58;
+    if (facing < bite) {
+      discard;
+    }
   } else if (uPattern == ${PATTERN.bark}) {
     alb *= 0.8 + 0.3 * vnoise(vec2(p.x * 14.0, p.y * 0.9));
   } else if (uPattern == ${PATTERN.earth}) {
@@ -892,7 +903,7 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
     // wet ground mirrors the set
     mirror: (spec.wet ?? 0) > 0 && (spec.glow ?? 0) <= 0,
     // a picture is cut out where it is clear, so what it lies on shows through
-    cutout: Boolean(picture),
+    cutout: Boolean(picture) || spec.pattern === "foliage",
     uniforms: {
       ...PORT_SHARED,
       uAlbedo: { value: hex(spec.albedo) },
@@ -903,6 +914,7 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
       uGlow: { value: spec.glow ?? 0 },
       uWet: { value: spec.wet ?? 0 },
       uGloss: { value: spec.gloss ?? 0 },
+      uWeather: { value: spec.weather ?? 0.1 },
       uHasPicture: { value: picture ? 1 : 0 },
       tPicture: { value: picture ?? null },
       ...mirrorUniforms(reflect),
