@@ -702,6 +702,7 @@ uniform float uSeed;
 uniform vec2 uFull;
 uniform float uTop;
 uniform float uAoRadius;
+uniform float uMarch;
 out vec4 oAir;
 ${NOISE}
 vec3 viewAt(vec2 uv, float depth) {
@@ -730,7 +731,11 @@ void main() {
   // the key's camera is orthographic, so a point's place in its map moves in a straight line along the ray
   vec3 q0 = (uShadowVP * vec4(o, 1.0)).xyz * 0.5 + 0.5;
   vec3 qd = (uShadowVP * vec4(d, 0.0)).xyz * 0.5;
+  // (a set with no shafts marches nothing)
   for (int i = 0; i < N; i++) {
+    if (uMarch < 0.5) {
+      break;
+    }
     float t = (float(i) + jitter) / float(N) * len;
     vec3 q = q0 + qd * t;
     float py = o.y + d.y * t;
@@ -1213,6 +1218,7 @@ const setup = (): Gl => {
     uFull: { value: new Vector2() },
     uTop: { value: 13 },
     uAoRadius: { value: 0.85 },
+    uMarch: { value: 1 },
   });
   const airSoftMat = quadPass(AIR_SOFT_FRAG, {
     tAir: { value: air.texture },
@@ -1983,6 +1989,9 @@ export const renderSet = (scene: Scene, camera: PerspectiveCamera, light: Lighti
   (a.uShadowVP?.value as Matrix4).copy(SHARED.uShadowVP.value);
   (a.uSun?.value as Vector3).copy(SHARED.uSun.value);
   (a.uFull?.value as Vector2).set(W, H);
+  if (a.uMarch) {
+    a.uMarch.value = light.shafts > 0 ? 1 : 0;
+  }
   if (a.uAoRadius) {
     a.uAoRadius.value = light.aoRadius ?? 0.85;
   }

@@ -2,20 +2,24 @@ import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
+  DataTexture,
   LinearFilter,
   Matrix4,
   Mesh,
+  NearestFilter,
   PerspectiveCamera,
+  RGBAFormat,
   Scene,
   ShapeUtils,
   SphereGeometry,
+  UnsignedByteType,
   Vector2,
   Vector3,
 } from "three";
 import { H, W } from "../../engine/layout";
 import { drawFantasySet, isFantasySet } from "../fantasy";
 import { type CapturedItem, type CapturedLens, type CaptureSink, captureSet, drawInkedSet, drawTownSet, isTownSet, type ToneName, type V3 } from "../town";
-import { type MatSpec, MAX_POINTS, type MirrorSpec, PORT_SHARED, portMaterial, type SkySpec, skyMaterial, toVec3 } from "./port-paint";
+import { type MatSpec, MAX_POINTS, type MirrorSpec, PORT_SHARED, portMaterial, type SkySpec, skyMaterial, TILE, toVec3 } from "./port-paint";
 import { aimRain, buildRain, type Rain, type RainSpec } from "./port-rain";
 import { isRoom, buildRoom } from "./rooms";
 import { LAYER, type Lighting, renderSet, renderShadow, type Timing } from "./toon";
@@ -907,6 +911,9 @@ export const lightingFor = (set: PortedSet, cam: PerspectiveCamera): Lighting =>
   f.y = 0;
   f.normalize();
   const c = cam.position.clone().addScaledVector(f, half * 0.7);
+  // (snapped to a 2 m grid, so a lens that moves a little keeps the key's depth it has: drawn again only on a step)
+  c.x = Math.round(c.x / 2) * 2;
+  c.z = Math.round(c.z / 2) * 2;
   const l = set.rig.light;
   return {
     // the port's own shoulder (a rig may set its own): the night's lamps keep their colour well past paper
@@ -940,6 +947,128 @@ export const lightingFor = (set: PortedSet, cam: PerspectiveCamera): Lighting =>
   };
 };
 
+/** A box in the frame's pixels, from the bottom left as GL counts them. */
+type PixBox = [number, number, number, number];
+
+let tileTex: DataTexture | null = null;
+
+/**
+ * Which lamps can touch each 32 px tile of the frame, so the paint asks only those: a lamp lights what lies within
+ * its reach (and a polish three times as far), and in wet ground lays its streak along the line on the road from
+ * under the lens to under the lamp, never more than a fifth of a radian either side of it as the lens sees it.
+ * Every lamp that can reach a tile is kept (a cap drops the small near lamps a big far one outranks).
+ */
+const lampTiles = (set: PortedSet, chosen: PortLight[], cam: PerspectiveCamera, w: number, h: number) => {
+  const tx = Math.ceil(w / TILE);
+  const ty = Math.ceil(h / TILE);
+  if (!tileTex || tileTex.image.width !== tx || tileTex.image.height !== ty) {
+    tileTex?.dispose();
+    tileTex = new DataTexture(new Uint8Array(tx * ty * 4), tx, ty, RGBAFormat, UnsignedByteType);
+    tileTex.minFilter = NearestFilter;
+    tileTex.magFilter = NearestFilter;
+  }
+  const data = tileTex.image.data as Uint8Array;
+  data.fill(0);
+  const view = cam.matrixWorldInverse;
+  const p00 = cam.projectionMatrix.elements[0] ?? 1;
+  const p11 = cam.projectionMatrix.elements[5] ?? 1;
+  const all: PixBox = [0, 0, w, h];
+  // a point seen through the lens, in pixels, or null behind it
+  const pix = (v: Vector3): [number, number] | null => {
+    const q = v.clone().applyMatrix4(view);
+    if (q.z > -0.05) {
+      return null;
+    }
+    return [((p00 * q.x) / -q.z + 1) * 0.5 * w, ((p11 * q.y) / -q.z + 1) * 0.5 * h];
+  };
+  const boxOf = (pts: Vector3[]): PixBox | null => {
+    let box: PixBox | null = null;
+    for (const v of pts) {
+      const p = pix(v);
+      if (!p) {
+        return all;
+      }
+      box = box ? [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])] : [p[0], p[1], p[0], p[1]];
+    }
+    return box;
+  };
+  // a ball round the lamp: the box of the cube round it
+  const ballBox = (at: Vector3, r: number): PixBox | null => {
+    const c = at.clone().applyMatrix4(view);
+    if (c.z > r) {
+      return null;
+    }
+    if (-c.z < r * 1.05 + 0.1) {
+      return all;
+    }
+    const pts: Vector3[] = [];
+    for (const dx of [-r, r]) {
+      for (const dy of [-r, r]) {
+        for (const dz of [-r, r]) {
+          pts.push(new Vector3(at.x + dx, at.y + dy, at.z + dz));
+        }
+      }
+    }
+    return boxOf(pts);
+  };
+  // (a material, or one of its tones, wet)
+  const wetIn = (m: object): boolean => Object.entries(m).some(([k, v]) => (k === "wet" ? Number(v) > 0 : typeof v === "object" && v !== null && !Array.isArray(v) && wetIn(v)));
+  const wet = Boolean(set.rain) || wetIn(set.rig.materials);
+  // the streak's wedge on the road: from under the lens out to under the lamp, a fifth of a radian either side
+  const streakBox = (at: Vector3): PixBox | null => {
+    const foot = new Vector3(at.x, 0, at.z);
+    const base = new Vector3(cam.position.x, 0, cam.position.z);
+    const run = foot.distanceTo(base);
+    if (run < 0.3) {
+      return null;
+    }
+    const u = foot.clone().sub(base).divideScalar(run);
+    const side = new Vector3(-u.z, 0, u.x);
+    const pts: Vector3[] = [foot];
+    for (let t = run; t > 0.3; t *= 0.5) {
+      for (const sgn of [-1, 1]) {
+        pts.push(base.clone().addScaledVector(u, t).addScaledVector(side, sgn * 0.2 * t));
+      }
+    }
+    let box: PixBox | null = null;
+    for (const v of pts) {
+      const p = pix(v);
+      if (p) {
+        box = box ? [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])] : [p[0], p[1], p[0], p[1]];
+      }
+    }
+    // (the wedge runs on under the lens: out of the frame's foot, or, seen from above, down to it)
+    return box ? [box[0], 0, box[2], box[3]] : null;
+  };
+  for (const [i, l] of chosen.entries()) {
+    const boxes = [ballBox(l.at, l.radius * 3), wet ? streakBox(l.at) : null];
+    const mark = new Uint8Array(tx * ty);
+    for (const b of boxes) {
+      if (!b || b[2] < 0 || b[3] < 0 || b[0] > w || b[1] > h) {
+        continue;
+      }
+      const x0 = Math.max(0, Math.floor(b[0] / TILE));
+      const x1 = Math.min(tx - 1, Math.floor(b[2] / TILE));
+      const y0 = Math.max(0, Math.floor(b[1] / TILE));
+      const y1 = Math.min(ty - 1, Math.floor(b[3] / TILE));
+      for (let y = y0; y <= y1; y += 1) {
+        for (let x = x0; x <= x1; x += 1) {
+          mark[y * tx + x] = 1;
+        }
+      }
+    }
+    for (let k = 0; k < tx * ty; k += 1) {
+      if (mark[k]) {
+        // biome-ignore lint/suspicious/noBitwiseOperators: a bit a lamp
+        data[k * 4 + (i >> 3)] = (data[k * 4 + (i >> 3)] ?? 0) | (1 << (i & 7));
+      }
+    }
+  }
+  tileTex.needsUpdate = true;
+  PORT_SHARED.tTiles.value = tileTex;
+  PORT_SHARED.uTiles.value.set(TILE, 1, 0, 0);
+};
+
 export type PrintTiming = Timing & { halo: number; total: number };
 
 /**
@@ -953,7 +1082,9 @@ export const printPorted = (set: PortedSet, cam: PerspectiveCamera, out: CanvasR
   set.sky.position.copy(cam.position);
   set.sky.updateMatrix();
   set.sky.updateMatrixWorld();
-  chooseLights(set, cam);
+  const chosen = chooseLights(set, cam);
+  cam.updateMatrixWorld();
+  lampTiles(set, chosen, cam, Math.round(out.canvas.width * scaleBy), Math.round(out.canvas.height * scaleBy));
   const u = PORT_SHARED;
   u.uHazeCol.value.copy(toVec3(rig.haze.color)).multiplyScalar(rig.haze.gain ?? 1);
   u.uHazeDen.value = rig.haze.distance > 0 ? 1 / rig.haze.distance : 0;
@@ -974,6 +1105,8 @@ export const printPorted = (set: PortedSet, cam: PerspectiveCamera, out: CanvasR
     shadowKey = key;
   }
   const t = renderSet(set.scene, cam, light, out, scaleBy, seed);
+  // (the tiles were for this lens only: anything else painting with these materials asks every lamp)
+  PORT_SHARED.uTiles.value.y = 0;
   const th = performance.now();
   halos(set, cam, out);
   const halo = performance.now() - th;

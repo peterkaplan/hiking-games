@@ -1,4 +1,4 @@
-import { DoubleSide, GLSL3, Matrix4, RawShaderMaterial, type Texture, Vector3, Vector4 } from "three";
+import { DataTexture, DoubleSide, GLSL3, Matrix4, NearestFilter, RawShaderMaterial, RGBAFormat, type Texture, UnsignedByteType, Vector3, Vector4 } from "three";
 import { custom, pieceOf, SHARED_LIGHT } from "./toon";
 
 /**
@@ -122,6 +122,17 @@ const hex = (h: string): Vector3 => {
 };
 
 export const MAX_POINTS = 24;
+/** The frame is cut into tiles this many pixels square, each lit only by the lamps that can reach it. */
+export const TILE = 32;
+
+/** A tile list of one tile, of no lamps. */
+const emptyTiles = () => {
+  const t = new DataTexture(new Uint8Array(4).fill(255), 1, 1, RGBAFormat, UnsignedByteType);
+  t.minFilter = NearestFilter;
+  t.magFilter = NearestFilter;
+  t.needsUpdate = true;
+  return t;
+};
 
 /** The light the port adds to toon.ts's: the lamps, the air, the sky the wet ground mirrors. */
 export const PORT_SHARED = {
@@ -130,6 +141,13 @@ export const PORT_SHARED = {
   /** a lamp's direction and the cosine of its cone's half angle; a w under -1.5 shines every way */
   uPointDir: { value: Array.from({ length: MAX_POINTS }, () => new Vector4(0, -1, 0, -2)) },
   uNumPoints: { value: 0 },
+  /**
+   * The lamps that reach each tile of the frame, worked out each frame (lampTiles): a texel a tile, a bit a lamp
+   * across its red, green and blue. uTiles is the tile's size in pixels and whether to use them (the mirror's pass
+   * does not).
+   */
+  tTiles: { value: emptyTiles() as Texture },
+  uTiles: { value: new Vector4(TILE, 0, 0, 0) },
   uHazeCol: { value: new Vector3(1, 1, 1) },
   uHazeDen: { value: 0 },
   uSkyZenith: { value: new Vector3(0.4, 0.6, 0.9) },
@@ -294,6 +312,8 @@ uniform vec4 uPoints[${MAX_POINTS}];
 uniform vec3 uPointCol[${MAX_POINTS}];
 uniform vec4 uPointDir[${MAX_POINTS}];
 uniform int uNumPoints;
+uniform sampler2D tTiles;
+uniform vec4 uTiles;
 uniform vec3 uHazeCol;
 uniform float uHazeDen;
 uniform vec3 uSkyZenith;
@@ -813,36 +833,55 @@ void main() {
   float rsAz = atan(rs.x, rs.z);
   float rsEl = asin(clamp(rs.y, -1.0, 1.0));
   float sv = mix(0.22, 0.5, water);
+  vec3 rSmooth = reflect(-toEye, n0);
+  // only the lamps that reach this pixel's tile of the frame (a bit each, worked out each frame), or in the
+  // mirror's pass, every one
+  int reach24 = 16777215;
+  if (uTiles.y > 0.5 && uPass == 0) {
+    ivec4 m = ivec4(texelFetch(tTiles, ivec2(gl_FragCoord.xy / uTiles.x), 0) * 255.0 + 0.5);
+    reach24 = m.r | (m.g << 8) | (m.b << 16);
+  }
   for (int i = 0; i < ${MAX_POINTS}; i++) {
     if (i >= uNumPoints) {
       break;
     }
+    if (((reach24 >> i) & 1) == 0) {
+      continue;
+    }
     vec3 lv = uPoints[i].xyz - vW;
     float r = uPoints[i].w;
     // out of its reach a lamp only shows in wet ground or a polish: elsewhere, nothing to do
-    if (!(dot(lv, lv) < r * r || streakOn > 0.0 || shine > 0.0)) {
+    // (a polish takes a lamp's glint out to three times as far as its light reaches)
+    float d2 = dot(lv, lv);
+    bool near = d2 < r * r;
+    bool glint = shine > 0.0 && d2 < r * r * 9.0;
+    if (!(near || glint || streakOn > 0.0)) {
       continue;
     }
-    float d = length(lv);
+    float d = sqrt(d2);
     vec3 l = lv / max(d, 1e-3);
     vec4 sd = uPointDir[i];
+    // a beam aimed at the lens (a headlight) lays one long unbroken streak, warm, from under the lamp down to the
+    // foot of the frame: read off the smooth surface, not the shivered one, and hardly fading toward the lens
+    bool beam = sd.w > -1.5;
+    vec3 rb = beam ? normalize(mix(rSmooth, rs, 0.15)) : rs;
+    // (a lamp far off the line of the reflection lays nothing on it: skip the rest)
+    bool streaky = streakOn > 0.0 && dot(l, rb) > (beam ? -0.2 : 0.6);
+    if (!(near || glint || streaky)) {
+      continue;
+    }
     float cone = sd.w < -1.5 ? 1.0 : smoothstep(sd.w, sd.w + 0.12, dot(-l, sd.xyz));
-    // a pool: strong close under the lamp, a long soft tail out to its reach
-    float x = clamp(d / r, 0.0, 1.0);
-    float a = 1.0 - x * x;
-    a = a * a / (1.0 + 9.0 * x * x) * cone;
-    if (a > 0.0) {
+    if (near) {
+      // a pool: strong close under the lamp, a long soft tail out to its reach
+      float x = d / r;
+      float a = 1.0 - x * x;
+      a = a * a / (1.0 + 9.0 * x * x) * cone;
       float wrap = max(0.0, (dot(nb, l) + 0.3) / 1.3);
       // a painter lays lamplight in the lamp's own hue: the local colour gives up most of its own under it
       col += lampAlb * uPointCol[i] * a * wrap * mix(0.7, 1.0, ao);
     }
-    float reach = cone / (1.0 + d * d / (r * r * 1.5));
-    // a beam aimed at the lens (a headlight) lays one long unbroken streak, warm, from under the lamp down to the
-    // foot of the frame: read off the smooth surface, not the shivered one, and hardly fading toward the lens
-    bool beam = sd.w > -1.5;
-    vec3 rb = beam ? normalize(mix(reflect(-toEye, n0), rs, 0.15)) : rs;
-    // (a lamp far off the line of the reflection lays nothing on it: skip the trigonometry)
-    if (streakOn > 0.0 && dot(l, rb) > (beam ? -0.2 : 0.6)) {
+    float reach = cone / (1.0 + d2 / (r * r * 1.5));
+    if (streaky) {
       float el = asin(clamp(l.y, -1.0, 1.0)) - (beam ? asin(clamp(rb.y, -1.0, 1.0)) : rsEl);
       if (beam) {
         // a headlight in the wet: one long streak from the truck's foot to the frame's, along the line on the road
@@ -880,7 +919,7 @@ void main() {
         spec += uPointCol[i] * s * reach * streakOn;
       }
     }
-    if (shine > 0.0) {
+    if (glint) {
       vec3 h = normalize(l + toEye);
       float s = pow(max(dot(n, h), 0.0), 120.0);
       spec += uPointCol[i] * s * reach * shine * 0.6;
