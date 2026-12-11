@@ -2400,7 +2400,7 @@ export const MOUTH_SET: Record<ExprSpec["mouth"], [MouthDrawing, MouthDrawing, M
   flat: [{ shape: "flat" }, { shape: "open", tall: 0.05 }, { shape: "open", tall: 0.1 }],
   frown: [{ shape: "frown" }, { shape: "cross", tall: 0.06 }, { shape: "cross", tall: 0.12 }],
   grit: [{ shape: "grit" }, { shape: "cross", tall: 0.06 }, { shape: "cross", tall: 0.12 }],
-  wavy: [{ shape: "wavy" }, { shape: "wavyOpen", tall: 0.06 }, { shape: "cross", tall: 0.12 }],
+  wavy: [{ shape: "wavy" }, { shape: "wavyOpen", tall: 0.08 }, { shape: "wavyOpen", tall: 0.12 }],
   o: [{ shape: "o", k: 0.6 }, { shape: "o", k: 1 }, { shape: "o", k: 1.6 }],
   open: [{ shape: "open", tall: 0.06 }, { shape: "open", tall: 0.1 }, { shape: "open", tall: 0.13 }],
   smirk: [{ shape: "smirk" }, { shape: "smileOpen", tall: 0.05 }, { shape: "smileOpen", tall: 0.09 }],
@@ -2430,6 +2430,44 @@ export const mouthLevelOf = (state: FaceState): 0 | 1 | 2 => {
     return open < 0.55 ? 1 : 2;
   }
   return FLAP[Math.floor(state.time * 8) % FLAP.length] ?? 0;
+};
+
+/**
+ * A closed outline with the points at `corners` rounded off: the outline
+ * within `r` of each corner is replaced by a curve that cuts across it.
+ */
+const roundCorners = (pts: P[], corners: number[], r: number): P[] => {
+  const n = pts.length;
+  const at = (i: number): P => pts[((i % n) + n) % n] ?? [0, 0];
+  const reach = (c: number, dir: number) => {
+    let k = 0;
+    let d = 0;
+    while (k < n / 4 && d < r) {
+      const a = at(c + dir * k);
+      const b = at(c + dir * (k + 1));
+      d += Math.hypot(b[0] - a[0], b[1] - a[1]);
+      k += 1;
+    }
+    return k;
+  };
+  const spans = corners.map((c) => ({ c, back: reach(c, -1), fwd: reach(c, 1) }));
+  const cut = (i: number) => spans.some(({ c, back, fwd }) => (i - c + n) % n < fwd || (c - i + n) % n < back);
+  const out: P[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const span = spans.find((sp) => sp.c === i);
+    if (span) {
+      const a = at(i - span.back);
+      const m = at(i);
+      const b = at(i + span.fwd);
+      for (const t of [0.2, 0.4, 0.6, 0.8]) {
+        const u = 1 - t;
+        out.push([u * u * a[0] + 2 * u * t * m[0] + t * t * b[0], u * u * a[1] + 2 * u * t * m[1] + t * t * b[1]]);
+      }
+    } else if (!cut(i)) {
+      out.push(at(i));
+    }
+  }
+  return out;
 };
 
 /** The video mouth: one of three held drawings, a short line or a small dark opening with a tongue in it. */
@@ -2525,6 +2563,7 @@ const drawMouthVideo = (ctx: Ctx2D, look: Look, spec: ExprSpec, x: number, y: nu
       // deepest point of the bottom toward the near cheek
       const tall = d.tall ?? 0.1;
       const laugh = d.shape === "laugh";
+      const wavy = d.shape === "wavyOpen";
       let wide = 0.1;
       let lift = 0.004;
       if (laugh) {
@@ -2534,33 +2573,66 @@ const drawMouthVideo = (ctx: Ctx2D, look: Look, spec: ExprSpec, x: number, y: nu
         lift = 0.03;
       } else if (d.shape === "cross") {
         lift = -0.036;
-      } else if (d.shape === "wavyOpen") {
-        wide = 0.09;
-        lift = 0;
+      } else if (wavy) {
+        wide = 0.09 + tall * 0.1;
+        lift = -0.004;
       }
+      // a worried mouth's top edge is the wavy line itself: three rounded humps
+      // across, the corners at the bottom of the wave, so it reads as a
+      // wobble and not as a row of fangs
+      const WAVE = 24;
+      const waveTop = (): P[] =>
+        Array.from({ length: WAVE + 1 }, (_, i): P => {
+          const t = i / WAVE;
+          const amp = 0.011 * Math.sin(Math.PI * Math.min(1, t * 6, (1 - t) * 6) * 0.5);
+          return [x - wide + t * wide * 1.8, y - lift - 0.004 + amp * Math.cos(6 * Math.PI * t)];
+        });
       const topPts: P[] = [[x - wide, y - lift], [x - wide * 0.45, y - 0.006], [x + wide * 0.3, y - 0.004], [x + wide * 0.8, y - lift * 0.9]];
-      const top = spline(topPts, false, 8);
+      const top = wavy ? waveTop() : spline(topPts, false, 8);
       const bottom = spline(
         [[x + wide * 0.8, y - lift * 0.9], [x + wide * 0.56, y + tall * 0.55], [x + wide * 0.02, y + tall], [x - wide * 0.56, y + tall * 0.8], [x - wide * 0.93, y + tall * 0.22], [x - wide, y - lift]],
         false,
         8
       );
-      const shapePts = [...top, ...bottom];
-      hollow(shapePts, y - Math.max(0, lift), y + tall, x - wide, x + wide * 0.8);
       if (laugh) {
-        // the teeth, a clean strip under the top line
+        // the laugh keeps its own drawing: a tongue mound, a strip of teeth, a heavy top line
+        const shapePts = [...top, ...bottom];
+        hollow(shapePts, y - Math.max(0, lift), y + tall, x - wide, x + wide * 0.8);
         ctx.save();
         pathOf(ctx, shapePts);
         ctx.clip();
         flat(ctx, [...top, ...spline(topPts.map(([px, py]): P => [px, py + 0.03]), false, 8).reverse()], "#fff");
         ctx.restore();
-      }
-      if (d.shape === "wavyOpen") {
-        brush(ctx, spline([[x - wide * 1.15, y + 0.006], [x - wide * 0.7, y - 0.02], [x - wide * 0.3, y + 0.012], [x + wide * 0.1, y - 0.016], [x + wide * 0.5, y + 0.012], [x + wide * 0.95, y - 0.014]], false, 8), { w: [0, 0.016, 0.016, 0.016, 0], color: ink2, alpha: 0.95 });
-      } else {
         brush(ctx, top, { w: [0.004, 0.013, 0.014, 0.004], color: ink2, alpha: 0.95 });
+        brush(ctx, bottom, { w: [0.004, 0.009, 0.01, 0.009, 0.004], color: ink2, alpha: 0.8 });
+        break;
       }
-      brush(ctx, bottom, { w: [0.004, 0.009, 0.01, 0.009, 0.004], color: ink2, alpha: 0.8 });
+      // one closed outline with its corners rounded, a dark inside, and the
+      // tongue an oval resting on the bottom edge, so the opening reads as a
+      // mouth and not as a pair of painted lips
+      const outline = roundCorners([...top, ...bottom.slice(1, -1)], [0, top.length - 1], 0.02);
+      flat(ctx, outline, inside);
+      ctx.save();
+      pathOf(ctx, outline);
+      ctx.clip();
+      // the deep of the mouth: a darker band hanging from the top edge
+      flat(ctx, [...top, ...top.map(([px, py]): P => [px, py + tall * 0.42]).reverse()], mixColor(inside, "#1a0a0e", 0.4));
+      const w = wide * 1.8;
+      // a half-open mouth still shows a sliver of tongue
+      const ry = Math.max(tall * 0.175, 0.014);
+      ctx.fillStyle = tongue;
+      ctx.beginPath();
+      ctx.ellipse(x + wide * 0.02, y + tall - ry * 0.85, w * 0.275, ry, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      // a thin dark rim, darker than the inside so the opening stays a hole
+      ctx.strokeStyle = mixColor(look.skinLine, look.male ? "#2c1216" : "#6e2630", 0.5);
+      ctx.lineWidth = 0.012;
+      ctx.lineJoin = "round";
+      pathOf(ctx, outline);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 };
