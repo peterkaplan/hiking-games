@@ -181,40 +181,42 @@ CAST chf = Chief, boss
 SND: murmur
 KAI [shouting; cocky]: A bow? Fifty silver? I can fix ANYTHING!
 
-> guild-hall | MS man(smirk>laugh@0.15, idle>toast@0.15, tankard, right, @0.12, tremble@0.3) | | 2.2
+> guild-hall | MS man(smirk>laugh@0.15, idle>toast@0.15, tankard, right, @l, tremble@0.3) | | 2.2
 SND: laughter
 SFX: HAHAHA
 MAN [booming; mocking]: HAH! Big talk from a TINKER!
 
-> guild-hall | MS elo(cold, hold>show@0.3, longbow-broken, left, @0.9) | | 1.7
+> guild-hall | MS elo(glare, hold>show@0.3, longbow-broken, left, @0.9) | | 1.7
 TAG: Elowen [Elf Archer]
 ELO [cold; flat]: Forty smiths said that.
 
-> guild-hall | MS kai(smirk>wince@2.2, raise>show@0.2>idle@2.2, paper, right, @0.42, back@2.2) + elo(cold>glare@1.4, show>hold@1.4, longbow-broken, left, @0.9, loom@1.5) | | 3.6
+> guild-hall | MS kai(determined>smirk@0.3, show, paper, right, @0.42) | | 1.4
 KAI [smug; breezy]: They weren't me.
+
+> guild-hall | MS elo(cold>glare@0.2, idle>shoo@0.6, longbow-broken, left, @0.9, loom@0.3) + kai(smirk>wince@1.0, show>idle@1.0, paper, right, @0.42, fg, back@1.0) | | 2.2
 ELO [icy; dismissive]: No rank, no job. Go get ranked.
 
 ## PRESSURE: THE CRYSTAL
-> guild-hall | WS man(laugh, idle>toast@0.3, tankard, near, @0.12) + kai(determined, hold, paper, right, @0.42) + sar(smile, cup, crystal-old, left, far, @0.62) + elo(cold, hold>clutch@0.6, longbow-broken, left, near, @0.9) | zoom-out | 1.7
+> guild-hall | WS man(laugh, idle>toast@0.3, tankard, near, @l) + kai(determined, hold, paper, right, @0.42) + sar(smile, cup, crystal-old, left, far, @0.62) + elo(cold, hold>clutch@0.6, longbow-broken, left, near, @0.9) | zoom-out | 1.7
 SYSTEM (sign): Fernwick / Adventurers' Guild
 KAI [brisk; eager]: I'd like to register.
 
-> guild-hall | MS kai(determined>focus@1.2>shock@1.5, idle>proffer@1.2>cup@2.5, takes-crystal-old@2.5, right, @0.42, near) + sar(smile>panic@1.5, cup, loses-crystal-old@2.5, left, far, @0.62) | | 2.8
+> guild-hall | MS kai(determined>focus@1.2>shock@1.5, idle>proffer@1.2>cup@2.5, takes-crystal-old@2.5, right, @0.42, near) + sar(smile>panic@1.5, cup>proffer@0.4, loses-crystal-old@2.5, left, far, @0.62) | | 2.8
 TAG: Miss Sarah [Guild Receptionist]
 SAR [polite; bright]: Hold the crystal, please.
 SAR [squeaking; alarmed]: Gently! It's ancient.
 
 ## PRESSURE: DOWN, A POT
-> guild-hall | MS kai(shock>neutral@0.3>dead@2.3, cup, crystal-old, right, @0.42, near) + sar(panic>neutral@0.3>sad@1.2, idle>cheek@1.2, left, far, @0.62) | shake@2.3 | 2.75
+> guild-hall | MS kai(shock>neutral@0.3>dead@2.3, cup, crystal-old, right, @0.42) + sar(panic>neutral@0.3>sad@1.2, idle>cheek@1.2, left, fg, @0.62) | shake@2.3 | 2.75
 SYSTEM (status): Status / Kaito Mizuno / [Repair] Rank F / Can mend: a pot
 SAR [gentle; pitying]: Rank F. And you can fix... a pot.
 
-> guild-hall | MS man(laugh, toast>pound@0.4, tankard, right, @0.12, tremble) | shake@0.4 | 2.75
+> guild-hall | MS man(laugh, toast>pound@0.4, tankard, right, @l, tremble) | shake@0.4 | 2.75
 SND: laughter
 SFX: HAHAHA
 MAN [roaring; mocking]: HE FIXES POTS! Hire him for the kitchen!
 
-> guild-hall | MS kai(dead>wince@0.2>shock@1.6, cup, crystal-old, right, @0.42, near, tremble@1.6) + sar(sad>shock@1.0, cheek>shield@1.7, left, far, @0.62) | handheld | 2.65
+> guild-hall | MS kai(dead>wince@0.2>shock@1.6, cup, crystal-old, right, @0.42, tremble@1.6) + sar(sad>shock@1.0, cheek>shield@1.7, left, fg, @0.62) | handheld | 2.65
 SYSTEM (status): Status / Can mend: a pot / a sword / a cas—
 SND: laughter +0.1
 SND: ding
@@ -227,7 +229,7 @@ SND: dread
 SFX: CRACK!!
 KAI [yelping; startled]: Wha—?!
 
-> guild-hall | WS man(shock, toast>idle@0.1, tankard, near, @0.12) + kai(terror, cup, crystal-old-cracked, right, @0.42, tremble) + sar(shock>cry@0.3, shield>cheek@0.3, left, far, @0.62) + elo(cold>shock@0.2, hold, longbow-broken, left, near, @0.9) | | 2.2
+> guild-hall | WS man(shock, toast>idle@0.1, tankard, near, @l) + kai(terror, cup, crystal-old-cracked, right, @0.42, tremble) + sar(shock>cry@0.3, shield>cheek@0.3, left, far, @0.62) + elo(cold>shock@0.2, hold, longbow-broken, left, near, @0.9) | | 2.2
 SAR [shrieking; horrified]: It's worth more than this BUILDING!
 
 > guild-hall | CU sar(cry>terror@0.8, cheek>pray@0.4, left, @0.62, tremble) | | 1.9
@@ -237,7 +239,7 @@ SAR [whispering; terrified]: The guildmaster will skin me...
 > guild-hall | CU kai(terror>sad@0.5, cup, crystal-old-cracked, right, @0.42, nod@1.0) | | 1.65
 KAI (thought) [quiet; wry]: ...I know that face.
 
-> office | MS chf(fury, idle>point@0.1, right, @l) + kai(panic>terror@0.3, idle>shield@0.3, kneeling, left, @r, cower@0.3) | flashback | 1.65
+> office | MS chf(fury, idle>point@0.1, right, @l) + kai(panic>terror@0.3, idle>shield@0.3, kneeling, left, @r, cower@0.3) | flashback, flash | 1.65
 CHF [barking; furious]: Mizuno! The copier, AGAIN?!
 
 > guild-hall | CU kai(sad>determined@0.3, cup, crystal-old-cracked, right, @0.42, nod@2.0) | | 2.4
@@ -247,22 +249,24 @@ SYSTEM (status): [Repair] / Crystal ball (cracked) / Repair?   YES   NO
 KAI [gentle; steady]: Leave it to me.
 KAI [quiet; firm]: ...Yes.
 
-> guild-hall | MS kai(determined>squint@0.1, cup, crystal-old-cracked, right, @0.42, recoil@0.2) | repair@0.02 | 1.1
+> guild-hall | MS kai(determined>squint@0.1, cup, crystal-old-cracked, right, @0.42, recoil@0.2) | repair@0.02 | 1.2
 SND: vwoom
 SND: miracle
 SFX: VWOOOM
 KAI [gasping; awed]: Wh-whoa...!
 
-> guild-hall | MS kai(squint>shock@0.1, cup>idle@0.5, loses-crystal-clear@0.5, right, @0.42) + sar(shock>cry@0.4, shield>cup@0.5, takes-crystal-clear@0.5, left, far, @0.62) + elo(cold>shock@0.2, hold>clutch@0.3, longbow-broken, left, near, @0.9) | sparkle | 1.4
+> guild-hall | MS kai(squint>shock@0.1, cup>idle@0.5, loses-crystal-clear@0.5, right, @0.42) + sar(shock>cry@0.4, shield>cup@0.5, takes-crystal-clear@0.5, left, far, @0.62) + elo(cold>shock@0.2, hold>clutch@0.3, longbow-broken, left, near, @0.9) | flash, sparkle | 1.4
 SYSTEM (status): Repair complete. / Guild Reading Crystal / Rank: RARE
 SAR [breathless; disbelieving]: Th-this is impossible!
 
 ## ACTION: THE DARE
-> guild-hall | MS elo(shock>fury@0.05, clutch>pound@0.15, longbow-broken, left, @0.9, lunge@0.05) + kai(shock, right, @0.42, recoil@0.2) | shake@0.2 | 1.4
+> guild-hall | CU elo(shock>fury@0.6, pound, longbow-broken, left, @0.9, tremble) | zoom-in | 1.4
 SND: quiet
-SND: slam +0.15
-SFX: SLAM
 ELO [low; shaking]: My mother's bow.
+
+> guild-hall | MS elo(fury, pound, longbow-broken, left, @0.9, lunge@0.02) + kai(shock, right, @0.42, recoil@0.15) | shake@0.15, impact@0.12 | 0.6
+SND: slam +0.12
+SFX: SLAM
 
 > guild-hall | CU | | object=bow-grip:worn on=bar time=day | 1.65
 ELO [bitter; cold]: Forty smiths. All failed.
@@ -272,23 +276,23 @@ ELO [cold; daring]: Go on. Fail.
 
 > guild-hall | MS kai(focus>dead@0.6, hold, longbow-broken, right, @0.42) + elo(glare>fury@0.1, idle>collar@0.25, left, @0.9, lunge@0.15) | shake@0.25 | 2.45
 SND: drums
-SND: ding
-SYSTEM (status): [Repair] / Elven longbow (broken) / Repair?   YES   NO
 ELO [low; threatening]: Make it worse and I'll shoot you.
 
-> guild-hall | CU kai(dead>tired@0.15>focus@1.0, hold>show@0.25>hold@1.0, longbow-broken, right, @0.42) | | 1.9
+> guild-hall | CU kai(dead>tired@0.15>focus@1.0, hold, longbow-broken, right, @0.42) | | 1.9
+SND: ding
 SND: tap +1.7
+SYSTEM (status): [Repair] / Elven longbow (broken) / Repair?   YES   NO
 KAI [deadpan; dry]: ...With what?
 KAI [quiet; firm]: ...Yes.
 
 ## PAYOFF: LEGENDARY
-> guild-hall | MS kai(focus>squint@0.1, hold, longbow-broken, right, @0.42) + elo(fury>shock@0.1, collar>shield@0.2, left, @0.9) | repair@0.02 | 1.1
+> guild-hall | MS kai(focus>squint@0.1, hold, longbow-broken, right, @0.42) + elo(fury>shock@0.1, collar>shield@0.2, left, @0.9) | repair@0.02 | 1.2
 SND: vwoom
 SND: miracle
 SFX: VWOOOOM
 ELO [gasping; shocked]: Wha—?!
 
-> guild-hall | MS kai(squint>shock@0.1>word@1.3, hold>proffer@0.9, longbow, right, @0.42) + elo(shock, shield>muffle@0.2, left, @0.9) | sparkle | 1.65
+> guild-hall | MS kai(squint>shock@0.1>word@1.3, show>proffer@1.0, longbow, right, @0.42) + elo(shock, shield>muffle@0.2, left, @0.9) | flash, sparkle | 1.65
 SND: ding
 SND: shine +0.4
 SYSTEM (status): Repair complete. / Larkspur / Rank: LEGENDARY
@@ -312,18 +316,18 @@ ELO [whispering; breaking]: ...Look after her. I can't.
 ELO [barely; tearful]: ...Mother.
 
 ## CLIFFHANGER
-> guild-hall | MS kai(shock>sad@0.3>focus@1.4, right, @0.42, back@0.3) + elo(cry>determined@0.4, clutch, longbow, left, @0.9, tremble) | | 1.9
+> guild-hall | MS elo(cry>determined@0.4, clutch, longbow, left, @0.9, tremble) + kai(shock>sad@0.3>focus@1.4, right, @0.42, fg) | | 1.9
 SND: heartbeat
 ELO [quiet; urgent]: What else can you mend?
 
 > guild-hall | MS kai(focus, idle>proffer@0.15>cup@0.6, takes-crystal-clear@0.6, right, @0.42, near) + sar(cry>panic@0.2, cup>shield@0.7, loses-crystal-clear@0.6, left, far, @0.62) | shake@0.7 | 1.35
 SAR [shrieking; desperate | NOT THE BALL!!!]: NOT THE BALL!!
 
-> guild-hall | MS kai(focus>shock@0.4, cup, crystal-clear, right, @0.42, near, tremble@0.4) + sar(panic>shock@0.3, shield, left, far, @0.62) | | 1.4
+> guild-hall | MS kai(focus>shock@0.4, cup, crystal-clear, right, @0.42, tremble@0.4) + sar(panic>shock@0.3, shield, left, fg, @0.62) | | 1.4
 SYSTEM (status): Status / Can mend: a pot / a sword / a castle
 SAR [stunned; squeaking]: It's... it's HOLDING?!
 
-> guild-hall | MS man(laugh>shock@0.1>dead@0.5, toast>idle@0.5, tankard, right, @0.12, tremble@0.5) | | 1.1
+> guild-hall | MS man(laugh>shock@0.1>dead@0.5, toast>idle@0.5, tankard, right, @l, tremble@0.5) | | 1.1
 MAN [gaping; hoarse]: A... CASTLE?!
 
 > guild-hall | CU kai(shock>squint@0.5, cup, crystal-clear, right, @0.42, chin-up) | sparkle, punch-in@0.5 | 1.4

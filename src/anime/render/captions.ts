@@ -900,7 +900,7 @@ export const drawLines = (
       drawPhone(ctx, line.text.split(" / "), age, infoBottom === INFO_BOTTOM ? CAPTION_BOTTOM : infoBottom + 70);
     } else if (line.kind === "system" && line.form === "status") {
       // where the heads really are: a kneeling or seated figure's is well below its mark
-      const faces = places.map((p) => ({ y: headOf(p, LOOK_TABLE[episode.cast[p.subject.id]?.look ?? ""]?.male ? MALE : FEMALE).y, u: p.u }));
+      const faces = places.filter((p) => !p.subject.flags.includes("fg")).map((p) => ({ y: headOf(p, LOOK_TABLE[episode.cast[p.subject.id]?.look ?? ""]?.male ? MALE : FEMALE).y, u: p.u }));
       drawStatus(ctx, line, age, infoBottom, faces);
     } else if (line.kind === "system" && line.form === "sign") {
       drawSign(ctx, line, age, infoBottom, places.filter((p) => !p.subject.flags.includes("fg")));
