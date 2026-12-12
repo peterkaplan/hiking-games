@@ -1863,10 +1863,13 @@ export const drawCast = (
     const f = world3d?.byPlace.get(pl);
     return f ? -Math.round(f.depth / 0.5) : pl.u;
   };
+  // (...and of two side by side, the one whose hand is on the other over them: engine/reach.ts)
+  const landed = world3d ? landingsOf(shot, localT).filter((l) => l.touches) : [];
+  const touching = (pl: Staged) => Number(landed.some((l) => l.index === world3d?.byPlace.get(pl)?.index));
   const order = places
     .filter((place) => !place.hidden)
     .reverse()
-    .sort((p1, p2) => nearness(p1) - nearness(p2))
+    .sort((p1, p2) => nearness(p1) - nearness(p2) || touching(p1) - touching(p2))
     .sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)))
     // ...and a shape against the light is behind everybody
     .sort((p1, p2) => Number(isDark(p2)) - Number(isDark(p1)));
@@ -1880,7 +1883,6 @@ export const drawCast = (
   const grabber = order.find((p, i) => (p.act.poseName === "grab" || p.act.poseName === "collar" || p.act.poseName === "cradle") && i < order.length - 1 && !isLying(p));
   // (in a 3D set every hand put on someone (engine/reach.ts) goes back on top of them if they were painted over it:
   // both guards' grips, a shove's palms)
-  const landed = world3d ? landingsOf(shot, localT).filter((l) => l.touches) : [];
   const drawnAt = (index: number) => order.findIndex((q) => world3d?.byPlace.get(q)?.index === index);
   const onSomeone = (p: (typeof order)[number], i: number) => {
     const me = world3d?.byPlace.get(p)?.index;
