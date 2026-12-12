@@ -440,7 +440,9 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       });
       let pole = poleFor(a.side, goalRig.y < me.build.shoulderY + 0.5);
       let best: { goal: HandGoal; lean: Lean; sk: Skeleton; miss: number } | null = null;
-      for (const lean of t ? (low ? BEND_LOW : BEND_STEPS) : [{ bend: 0, crouch: 0 }]) {
+      // (a finger jabbed at a face is thrown from where she stands: she does not bow after someone who pulls back)
+      const leans = t ? (low ? BEND_LOW : gesture === "point" ? BEND_STEPS.slice(0, 2) : BEND_STEPS) : [{ bend: 0, crouch: 0 }];
+      for (const lean of leans) {
         let w = wristRig;
         let sk = me.sk;
         for (let it = 0; it < 3; it += 1) {

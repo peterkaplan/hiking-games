@@ -16,6 +16,7 @@ import { FEMALE, headOf, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, fxTime, hash, rng } from "../engine/util";
+import { propOfMove } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, doorOpenAt, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
@@ -1876,8 +1877,10 @@ export const drawCast = (
   }
   // a hand that takes hold of someone goes back on top of whoever was painted over it
   const grabber = order.find((p, i) => (p.act.poseName === "grab" || p.act.poseName === "collar" || p.act.poseName === "cradle") && i < order.length - 1 && !isLying(p));
-  if (grabber) {
-    passes.push({ place: grabber, armsOnly: true });
+  // (in a 3D set every hand put on someone (engine/reach.ts) goes back on top: both guards' grips, a shove's palms)
+  const onSomeone = (p: (typeof order)[number], i: number) => i < order.length - 1 && !isLying(p) && ON_SOMEONE.has(p.act.poseName) && (p.reaching?.hands.length ?? 0) > 0;
+  for (const p of world3d ? order.filter(onSomeone) : grabber ? [grabber] : []) {
+    passes.push({ place: p, armsOnly: true });
   }
   for (const { place, armsOnly } of passes) {
     if (isLying(place) && place.above) {
@@ -2208,7 +2211,9 @@ export const drawCast = (
     (who) => {
       const f = world3d?.byPlace.get(who);
       return f ? f.floor.y - 0.7 * who.u : null;
-    }
+    },
+    // (and a thing let go to someone in the next shot goes on to them across the cut)
+    world3d ? acrossOf(episode, shot) : undefined
   );
   if (held.length === 0) {
     return;
@@ -2380,6 +2385,27 @@ const circleSpot = (places: Placement[]): CircleSpot => {
   const feet = Math.max(...standing.map((p) => p.y + p.u * 15));
   const span = Math.max(...xs) - Math.min(...xs);
   return { c: { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: feet }, R: Math.max(span / 2 + u * 5, u * 6) };
+};
+
+/** Gestures whose hands are put on someone else in a 3D set, and drawn back on top of them. */
+const ON_SOMEONE = new Set(["grab", "collar", "cradle", "push"]);
+
+/** Things let go here that someone takes in the next shot, and things taken here that were let go in the shot before. */
+const acrossOf = (episode: Episode, shot: Shot) => {
+  const verbs = (s: Shot | undefined, verb: string) =>
+    new Set(
+      (s?.subjects ?? []).flatMap((sub) =>
+        (sub.moves ?? []).flatMap((m) => {
+          const used = propOfMove(m.verb);
+          return used && used.verb === verb ? [used.thing] : [];
+        })
+      )
+    );
+  const next = episode.shots[shot.index + 1];
+  const last = shot.index > 0 ? episode.shots[shot.index - 1] : undefined;
+  const taken = verbs(next, "takes");
+  const gave = new Set([...verbs(last, "drops"), ...verbs(last, "loses")]);
+  return { gone: new Set([...verbs(shot, "drops")].filter((k) => taken.has(k))), come: new Set([...verbs(shot, "takes")].filter((k) => gave.has(k))) };
 };
 
 /** What the [Repair] is centred on: the thing in a hand, else the lead's chest, else the middle of the frame. */
