@@ -40,6 +40,10 @@ window.report = (only) => {
 /** A body cheated to the lens more than this, or eyes missing the head they look at by more than this, fails (degrees). */
 const CHEAT_FAIL = 20.5;
 const EYE_FAIL = 10;
+// a figure further than this on the floor across a cut, with no move to take it there, is a continuity error (m)
+const JUMP_FAIL = 0.5;
+// an arm whose hand has landed on someone straighter than this at the elbow is a stick held out (degrees)
+const ELBOW_FAIL = 150;
 
 const f1 = (v) => (v === null || v === undefined ? "  -" : v.toFixed(1));
 const f2 = (v) => v.toFixed(2);
@@ -104,8 +108,9 @@ const main = async () => {
       }
     }
     for (const j of l.jumps) {
-      jumpsAll.push(j);
-      say(`  cut ${pad(j.id, 5)} jumps ${padL(j.screen.toFixed(0), 5)} px in the frame, ${f2(j.world)} m on the floor (blocked place)`);
+      jumpsAll.push({ ...j, id: `${j.id}@${l.n}` });
+      const broken = j.world > JUMP_FAIL && !j.moved;
+      say(`  cut ${pad(j.id, 5)} jumps ${padL(j.screen.toFixed(0), 5)} px in the frame, ${f2(j.world)} m on the floor (blocked place)${broken ? "  ERROR: no move takes them there" : j.moved && j.world > JUMP_FAIL ? "  (a move in the shot)" : ""}`);
     }
     for (const h of l.hands) {
       if (h.side === undefined) {
@@ -117,7 +122,8 @@ const main = async () => {
       const which = h.side > 0 ? "lead" : "other";
       const now = h.px === null || Number.isNaN(h.px) ? "  not in the gesture at this instant" : `${padL(h.px.toFixed(0), 5)} px ${f2(h.m)} m  into it ${h.weight.toFixed(2)}`;
       const what = h.touches ? (h.held ? `  held ${h.held.samples} frames: worst ${h.held.worstPx.toFixed(0)} px (${f2(h.held.worstM)} m), median ${h.held.medianPx.toFixed(0)} px` : "") : `  (stops short on purpose; finger ${(h.aimOff ?? 0).toFixed(0)} deg off the face)`;
-      say(`  hand ${pad(h.id, 5)} ${pad(h.gesture, 7)} ${pad(which, 5)} -> ${pad(h.other, 5)} ${pad(h.target, 8)} ${now}${what}`);
+      const elbow = h.elbow === undefined || h.elbow === null ? "" : `  elbow ${h.elbow.toFixed(0)} deg as it lands${h.elbow > ELBOW_FAIL ? "  FAIL" : ""}`;
+      say(`  hand ${pad(h.id, 5)} ${pad(h.gesture, 7)} ${pad(which, 5)} -> ${pad(h.other, 5)} ${pad(h.target, 8)} ${now}${what}${elbow}`);
     }
     if (l.hands.length === 0 && l.pairs.length > 0) {
       say("  hand  (no gesture onto another body in this shot)");
@@ -141,12 +147,18 @@ const main = async () => {
   if (jumpsAll.length > 0) {
     const w = jumpsAll.map((j) => j.world).sort((a, b) => a - b);
     say(`  cuts within a scene: ${jumpsAll.length} person-cuts; floor jump median ${w[Math.floor(w.length / 2)].toFixed(2)} m, max ${w[w.length - 1].toFixed(2)} m; over 0.10 m: ${w.filter((v) => v > 0.1).length}`);
+    const errors = jumpsAll.filter((j) => j.world > JUMP_FAIL && !j.moved);
+    say(`  continuity: floor jumps over ${JUMP_FAIL} m at a cut with no move to explain them: ${errors.length}${errors.length > 0 ? `  ERROR (${errors.map((j) => j.id).join(", ")})` : ""}`);
   }
   if (hands.length > 0) {
     const touching = hands.filter((h) => h.touches && h.held);
     const worst = touching.map((h) => h.held.worstPx).sort((a, b) => a - b);
     const within = (px) => touching.filter((h) => h.held.worstPx <= px).length;
     say(`  hands onto bodies (engine/reach.ts): ${hands.length}; touching and held: ${touching.length}, worst miss while held: median ${worst.length ? worst[Math.floor(worst.length / 2)].toFixed(0) : "-"} px, max ${worst.length ? worst[worst.length - 1].toFixed(0) : "-"} px; within 12 px: ${within(12)}, within 30 px: ${within(30)}`);
+    const bent = hands.filter((h) => typeof h.elbow === "number").map((h) => h.elbow).sort((a, b) => a - b);
+    if (bent.length > 0) {
+      say(`  elbows as a hand lands: ${bent.length}; median ${bent[Math.floor(bent.length / 2)].toFixed(0)} deg, straightest ${bent[bent.length - 1].toFixed(0)} deg; over ${ELBOW_FAIL} deg: ${bent.filter((v) => v > ELBOW_FAIL).length}${bent.some((v) => v > ELBOW_FAIL) ? "  FAIL" : ""}`);
+    }
     const pts = hands.filter((h) => !h.touches && !Number.isNaN(h.px));
     if (pts.length > 0) {
       say(`  fingers pointed (stopping short): ${pts.length}; aimed off the face by at most ${Math.max(...pts.map((h) => h.aimOff)).toFixed(0)} deg`);

@@ -2,6 +2,7 @@ import { bodyMode } from "../render/body-mode";
 import { modelled } from "../render/body3d/index";
 import { handSizeOf } from "../render/body3d/pose";
 import { buildOf as lookBuildOf, LOOK_TABLE, type Look } from "../render/looks";
+import { styleNow } from "../render/style";
 import { footprintOf } from "./blocking";
 import { type Body, type Grip, type HandGoal, PITCH_PIVOT, perspAt, pitched, type Reaching, restOf, toView, type V3, type View, yawed } from "./body";
 import { W } from "./layout";
@@ -370,6 +371,28 @@ export type Landing = {
   wrist: Pt;
   /** px per metre at the reaching figure, to read a miss in metres */
   scale: number;
+  /** the reaching arm's angle at the elbow, in the body (degrees; 180 straight), when the body places it in depth */
+  elbow?: number;
+};
+
+/** A hand laid on someone lands on an arm bent no straighter than this at the elbow, where the trunk can lean in for it (degrees). */
+const ELBOW_WANT = 140;
+
+/** The angle at the elbow of the arm placed in depth whose hand is nearest `hand` (body space; degrees, 180 is straight). */
+const elbowOf = (sk: Skeleton, hand: V3): number | undefined => {
+  let arm: { root: V3; mid: V3; end: V3 } | null = null;
+  for (const one of sk.body?.arms ?? []) {
+    if (one && (!arm || len(sub(one.end, hand)) < len(sub(arm.end, hand)))) {
+      arm = one;
+    }
+  }
+  if (!arm) {
+    return undefined;
+  }
+  const a = sub(arm.root, arm.mid);
+  const b = sub(arm.end, arm.mid);
+  const c = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / Math.max(1e-9, len(a) * len(b));
+  return (Math.acos(clamp(c, -1, 1)) * 180) / Math.PI;
 };
 
 const landings = new WeakMap<Shot, Map<number, Landing[]>>();
@@ -537,6 +560,22 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
           best = tried.reduce((b, r) => (r.miss < b.miss - 0.05 ? r : b));
         }
       }
+      // ...but in the cel finish a hand does not land on the end of a straight arm, a stick held out: while the elbow
+      // is straighter than a hand laid on someone bends it, the trunk goes on in a step further, if the hand still gets there
+      if (styleNow() === "cel" && best.miss < ARRIVED && leans.length > 1) {
+        let at = leans.indexOf(best.lean);
+        let bent = elbowOf(best.sk, best.goal.hand) ?? 0;
+        while (at >= 0 && at + 1 < leans.length && bent > ELBOW_WANT) {
+          const r = attempt(at + 1);
+          const e = elbowOf(r.sk, r.goal.hand) ?? bent;
+          if (r.miss >= ARRIVED || e >= bent) {
+            break;
+          }
+          best = r;
+          bent = e;
+          at += 1;
+        }
+      }
       return { ...best, tip };
     };
     let chosen = solveFor(touches, goal);
@@ -589,6 +628,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       goal,
       wrist: rigToFrame(me, held.hand),
       scale: 1 / scale,
+      ...(elbowOf(chosen.sk, chosen.goal.hand) === undefined ? {} : { elbow: elbowOf(chosen.sk, chosen.goal.hand) }),
     });
   }
   return {

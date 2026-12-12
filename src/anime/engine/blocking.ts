@@ -1,11 +1,12 @@
 import { garmentsFor } from "../render/body3d/costume";
 import { buildOf as lookBuildOf, LOOK_TABLE, type Look } from "../render/looks";
+import { styleNow } from "../render/style";
 import { yawFor } from "./body";
 import { type Placement, placeSubjects, W } from "./layout";
 import { type Stage, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { moveSharesAt } from "./stage";
 import type { Episode, Shot } from "./types";
-import { clamp, easeOutCubic } from "./util";
+import { clamp } from "./util";
 import { POSES } from "./vocab";
 
 /**
@@ -148,6 +149,11 @@ const AIR_TALK = 0.26;
 const AIR_SIDE = 0.12;
 /** The least air kept between two bodies on the move (a loom stops this close, a slide stops here). */
 const AIR_CLOSE = 0.05;
+
+/** How much nearer someone standing comes to lay hands on someone sitting on the floor (metres): over their legs. */
+const LOW_CLOSER = 0.18;
+/** (the closer contact onto someone low is the world staging's, in the cel finish) */
+const stagingCel = () => styleNow() === "cel";
 
 /** Gestures that are a hand on the other body, and how far apart the two stand for it (centre to centre, metres). */
 const CONTACT: Record<string, number> = { collar: 0.44, grab: 0.46, push: 0.5, cradle: 0.4, hug: 0.3, cling: 0.32, bar: 0.5 };
@@ -401,9 +407,11 @@ const FOLLOW_REACH = 0.9;
 const DOOR_SHOVE_AIR = 0.15;
 /** A shove's hands land this long after its lunge begins (stage.ts: the wind-up and the drive), and throw whoever
  * they land on this far back (metres) over this long (seconds). */
-const SHOVE_LANDS = 0.26;
+const SHOVE_LANDS = 0.28;
 const SHOVE_THROW = 0.6;
 const SHOVE_TAKES = 0.3;
+/** ...and the one who throws it steps after it this far (metres) as the arms go out straight. */
+const SHOVE_STEP = 0.15;
 /** Jitters (a struggle, a tremble) over the floor for each of its head radii. */
 const SHAKE_K: Record<string, number> = { struggle: 1.6, tremble: 1 };
 
@@ -547,7 +555,9 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
       bl.touch[i] = bl.touch[i] ?? [];
       (bl.touch[i] as boolean[])[j] = true;
       (bl.touch[j] as boolean[])[i] = true;
-      bl.stop[i] = c;
+      // (onto someone sitting on the floor, in over their legs: the hands go down to them on a bent arm)
+      const low = sitting(places[j] as Placement) && !sitting(p) && stagingCel();
+      bl.stop[i] = low ? c - LOW_CLOSER : c;
     } else if (j >= 0) {
       bl.stop[i] = r ?? 0;
     }
@@ -774,7 +784,11 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
       continue;
     }
     const dir = unit(flat(sub(bl.feet[j] as V3, bl.feet[k] as V3)));
-    out[j] = add(at, mul(dir, SHOVE_THROW * easeOutCubic(clamp(since / SHOVE_TAKES))));
+    // (slow off the hands, then away: for its first tenth of a second the hands go with it, the arms straightening)
+    const k3 = clamp(since / SHOVE_TAKES);
+    const thrown = k3 * k3 * (3 - 2 * k3);
+    out[j] = add(at, mul(dir, SHOVE_THROW * thrown));
+    out[k] = add(out[k] as V3, mul(dir, SHOVE_STEP * thrown));
   }
   // bodies stop at each other: whoever is moving in on the other gives way
   for (let pass = 0; pass < 3; pass += 1) {

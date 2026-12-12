@@ -94,7 +94,9 @@ const SHORT_OF = new Set(["point"]);
  */
 export type PersonLine = { id: string; feet: V3; head: { x: number; y: number; u: number }; depth: number; hidden: boolean; cheat: number; why: string };
 export type PairLine = { a: string; b: string; gap: number | null; worst: number | null; contact: boolean; staged: string };
-export type JumpLine = { id: string; screen: number; world: number };
+export type JumpLine = { id: string; screen: number; world: number; moved: boolean };
+/** The moves that carry a figure across the floor: a cut into a shot that has one may find it somewhere new. */
+const TRAVELS = new Set(["enter-l", "enter-r", "exit-l", "exit-r", "run", "flee", "approach", "away", "advance", "back"]);
 /**
  * A hand onto someone. Old staging: the hand nearest the core's target point, and how far from it. World staging
  * (engine/reach.ts): the drawn hand's touching part (knuckles, palm, fingertip) against the mark on the other's posed
@@ -112,6 +114,8 @@ export type HandLine = {
   side?: number;
   weight?: number;
   aimOff?: number;
+  /** the reaching arm's angle at the elbow as the hand lands (degrees, 180 straight) */
+  elbow?: number;
   hand?: { x: number; y: number };
   goal?: { x: number; y: number };
   held?: { samples: number; worstPx: number; medianPx: number; worstM: number };
@@ -201,6 +205,8 @@ const reachLines = (episode: Episode, shot: Shot, figures: FigureIn3d[], t: numb
   const keyOf = (l: { index: number; side: number; gesture: string }) => `${l.index}:${l.side}:${l.gesture}`;
   // over the shot, every 1/12 s: the misses while fully into the gesture
   const held = new Map<string, { px: number; m: number }[]>();
+  // ...and the arm's angle at the elbow the instant the hand lands (the first frame fully into the gesture)
+  const elbows = new Map<string, number>();
   for (let s = 0; s < shot.duration; s += 1 / 12) {
     worldAt(episode, shot, s);
     for (const l of landingsOf(shot, s)) {
@@ -208,6 +214,9 @@ const reachLines = (episode: Episode, shot: Shot, figures: FigureIn3d[], t: numb
         const k = keyOf(l);
         const m = missOf(l);
         held.set(k, [...(held.get(k) ?? []), { px: m.px, m: m.m }]);
+        if (!elbows.has(k) && l.elbow !== undefined) {
+          elbows.set(k, l.elbow);
+        }
       }
     }
   }
@@ -235,6 +244,7 @@ const reachLines = (episode: Episode, shot: Shot, figures: FigureIn3d[], t: numb
       aimOff: m?.off ?? 0,
       ...(l ? { hand: { x: l.hand.x, y: l.hand.y }, goal: { x: l.goal.x, y: l.goal.y } } : {}),
       ...(h.length > 0 ? { held: { samples: h.length, worstPx: pxs.at(-1) ?? 0, medianPx: pxs[Math.floor(pxs.length / 2)] ?? 0, worstM: ms.at(-1) ?? 0 } } : {}),
+      ...(elbows.has(k) ? { elbow: elbows.get(k) } : {}),
     });
   }
   return out;
@@ -330,7 +340,9 @@ export const stagingReport = (episode: Episode, only: number[] | null = null): S
         }
         const now = blockedFeet(f);
         const d = Math.hypot(was.feet[0] - now[0], was.feet[2] - now[2]);
-        jumps.push({ id: f.place.subject.id, screen: Math.hypot(was.x - f.place.x, was.y - f.place.y), world: d });
+        // (a figure the script moves across the floor in this shot may start it somewhere else: a jump it explains)
+        const moved = (f.place.subject.moves ?? []).some((m) => TRAVELS.has(m.verb));
+        jumps.push({ id: f.place.subject.id, screen: Math.hypot(was.x - f.place.x, was.y - f.place.y), world: d, moved });
       }
     }
     // hands that go onto someone: where the hand is against where it should be, at the shot's lookdev instant
