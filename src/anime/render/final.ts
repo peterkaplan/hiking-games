@@ -770,7 +770,8 @@ const leafGap3d = (shot: Shot, f: FigureIn3d, w: World3d, localT: number) => {
   if (!(a && b)) {
     return null;
   }
-  return { centre: (a.x + b.x) / 2, gap: Math.abs(b.x - a.x) / 2, feet: f.floor.y };
+  // (his feet from his head and size: the floor point under him is held to the frame's edge when it is below it)
+  return { centre: (a.x + b.x) / 2, gap: Math.abs(b.x - a.x) / 2, feet: f.place.y + f.place.u * 15.3 };
 };
 
 /** Ink streaks behind a body that is moving fast: where it has just been. */
@@ -1938,6 +1939,8 @@ export const drawCast = (
     // (in a 3D set the leaves are there to hide it: what of it the set hides goes, below)
     const gap = silhouette && shot.location === "doors" && !world3d ? doorGap(shot, localT) : null;
     const fig3 = world3d?.byPlace.get(place) ?? null;
+    // (where the drawn shape of a man shutting the doors has its eyes, when it is not where the rig's head is)
+    let manEyes: { x: number; y: number } | null = null;
     // (in a 3D set, a man shutting the doors on himself is the drawn shape too, his hands riding the leaves' edges)
     const shutting = silhouette && fig3 && world3d && shot.fx.includes("shut") && lookFor(episode, place.subject.id).male ? leafGap3d(shot, fig3, world3d, localT) : null;
     if (silhouette && !cel) {
@@ -2016,6 +2019,10 @@ export const drawCast = (
       const spread = Math.max(pushing, clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75));
       const feet = shutting ? shutting.feet : place.y + place.u * 15.3;
       drawStandingMan(lctx, (shutting ? shutting.centre : place.x) + peekOf(shot, place), feet, place.u * 17.4, spread);
+      if (shutting && stagingOn()) {
+        // (square to the lens in the gap, his eyes either side of the drawn head's middle)
+        manEyes = { x: shutting.centre + peekOf(shot, place), y: feet - place.u * 17.4 * (1 - 0.066) + place.u * 0.15 };
+      }
     } else {
       // under the photography a kerb sat on is printed apart, in the scene's light, and laid with the set (below)
       const seatSink = planes && light && !armsOnly ? seatLayerFor(layer) : null;
@@ -2139,14 +2146,20 @@ export const drawCast = (
       lctx.shadowColor = look.eye;
       lctx.shadowBlur = 30 * pixel;
       const facing = place.turn < 0 ? -1 : 1;
-      for (const [ex, ew] of [
-        [-0.07, 0.2],
-        [0.53, 0.13],
-      ] as const) {
+      const eyes = manEyes
+        ? ([
+            [-0.32, 0.15],
+            [0.32, 0.15],
+          ] as const)
+        : ([
+            [-0.07, 0.2],
+            [0.53, 0.13],
+          ] as const);
+      for (const [ex, ew] of eyes) {
         lctx.beginPath();
         lctx.ellipse(
-          place.x + ex * facing * place.u,
-          place.y + 0.2 * place.u,
+          (manEyes?.x ?? place.x) + ex * facing * place.u,
+          manEyes ? manEyes.y : place.y + 0.2 * place.u,
           ew * place.u,
           0.05 * place.u,
           0,

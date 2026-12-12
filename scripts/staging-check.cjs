@@ -115,8 +115,8 @@ const main = async () => {
       }
       hands.push(h);
       const which = h.side > 0 ? "lead" : "other";
-      const now = Number.isNaN(h.px) ? "  not in the gesture at this instant" : `${padL(h.px.toFixed(0), 5)} px ${f2(h.m)} m  into it ${h.weight.toFixed(2)}`;
-      const what = h.touches ? (h.held ? `  held ${h.held.samples} frames: worst ${h.held.worstPx.toFixed(0)} px (${f2(h.held.worstM)} m), median ${h.held.medianPx.toFixed(0)} px` : "") : `  (stops short on purpose; finger ${h.aimOff.toFixed(0)} deg off the face)`;
+      const now = h.px === null || Number.isNaN(h.px) ? "  not in the gesture at this instant" : `${padL(h.px.toFixed(0), 5)} px ${f2(h.m)} m  into it ${h.weight.toFixed(2)}`;
+      const what = h.touches ? (h.held ? `  held ${h.held.samples} frames: worst ${h.held.worstPx.toFixed(0)} px (${f2(h.held.worstM)} m), median ${h.held.medianPx.toFixed(0)} px` : "") : `  (stops short on purpose; finger ${(h.aimOff ?? 0).toFixed(0)} deg off the face)`;
       say(`  hand ${pad(h.id, 5)} ${pad(h.gesture, 7)} ${pad(which, 5)} -> ${pad(h.other, 5)} ${pad(h.target, 8)} ${now}${what}`);
     }
     if (l.hands.length === 0 && l.pairs.length > 0) {

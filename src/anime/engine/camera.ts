@@ -943,6 +943,8 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
 
 /** Where an over-the-shoulder puts the shoulder's head (the layout's: px from the side, down the frame, its size) and the face it looks at. */
 const OTS_PAST = { inset: 40, y: 1240, u: 250 };
+/** The lens (focal, px) just behind someone kept where they stand, close to whoever they look at: a wide one. */
+const KEPT_PAST_FOCAL = 1500;
 const OTS_FACE = 70;
 const OTS_GROUP = 120;
 /**
@@ -966,11 +968,12 @@ const OTS_PAST_WIDE_U = 205;
  * than it stands in the shots either side. Nothing of its front is seen, so nothing gives the cheat away; the
  * blocking keeps it where it was for the next shot. Null when no such lens is found.
  */
-const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage, cast: number[], past: number, focus: number): Setup | null => {
+const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage, cast: number[], past: number, focus: number, keep = false): Setup | null => {
   const { bl } = world;
   const base = bl.places;
   const framing = shot.framing;
-  const focal = FOCAL[framing] ?? 3000;
+  // (just behind someone kept where they stand, the lens is a wide one: whoever it looks at stands whole past them)
+  const focal = keep ? KEPT_PAST_FOCAL : (FOCAL[framing] ?? 3000);
   const fovY = fovOf(focal);
   const fgFeet = bl.feet[past] as V3;
   const fgTall = world.tall[past] ?? 1.5;
@@ -1096,7 +1099,9 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
     });
   };
   // a group behind the shoulder must fit across: the size comes down until it does
-  let target = most;
+  // (one kept where it stands, as before doors shut in its face: the lens just behind it, whatever size that makes
+  // whoever it looks at)
+  let target = keep ? (HEAD_R * focal) / (Math.hypot(toF[0], toF[2]) + dF) : most;
   // (a wide group tries itself further off the shoulder's side before it comes down in size)
   const offsets = wideGroup ? [OTS_GROUP_WIDE, 80, 120, 160] : [aimX];
   for (let k = 0; k < 14 * offsets.length && target > 12; k += 1) {
@@ -1245,8 +1250,9 @@ const setupWorld = (episode: Episode, shot: Shot): Setup => {
   }
   // a shape seen through the doors is framed with its doorway, as the layout's lens did
   const doorway = cast.some((i) => (base[i] as Placement).subject.flags.includes("silhouette")) && Boolean(stage.spots.doorway);
-  if (past >= 0 && !doorway) {
-    const ots = otsSetup(episode, shot, stage, world, cast, past, focus);
+  if (past >= 0) {
+    // (past someone at the doors, the lens stands behind where they are: the doors are shut in their face)
+    const ots = otsSetup(episode, shot, stage, world, cast, past, focus, doorway);
     if (ots) {
       return ots;
     }

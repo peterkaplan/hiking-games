@@ -24,7 +24,7 @@ const mixArm = (a: ArmPose, b: ArmPose, k: number): ArmPose => ({
   short: lerp(a.short, b.short, k),
 });
 
-const mixPose = (a: PoseSpec, b: PoseSpec, k: number): PoseSpec => ({
+export const mixPose = (a: PoseSpec, b: PoseSpec, k: number): PoseSpec => ({
   lead: mixArm(a.lead, b.lead, k),
   rear: mixArm(a.rear, b.rear, k),
   lean: lerp(a.lean ?? 0, b.lean ?? 0, k),

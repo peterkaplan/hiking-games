@@ -1,4 +1,4 @@
-import { type Act, actAt, sinceChange, turnTime } from "./acting";
+import { type Act, actAt, mixPose, sinceChange, turnTime } from "./acting";
 import { type Camera, cameraAt, EYE_OVER_HORIZON, focusOf, type Placement, placeSubjects, W } from "./layout";
 import { mouthAt } from "./parse";
 import { REACH } from "./body";
@@ -6,7 +6,7 @@ import { styleNow } from "../render/style";
 import { type Build, type Skeleton, skeleton } from "./rig";
 import type { Shot, Subject } from "./types";
 import { clamp, easeOutBack, easeOutCubic, easeOutExpo, fxTime, lerp, noise, smooth, TAU } from "./util";
-import { type ArmPose, MOVES_ON_TURN, type PoseSpec, PROPS, propOfMove } from "./vocab";
+import { type ArmPose, MOVES_ON_TURN, POSES, type PoseSpec, PROPS, propOfMove } from "./vocab";
 
 /**
  * Staging in time. `placeSubjects` says where everyone stands; this says where
@@ -414,9 +414,30 @@ const breathOf = (id: string, t: number) => {
   return Math.sin(t * Math.PI * 2 * 0.32 + phase);
 };
 
+/** A shove's hands stay on this long after its lunge begins, then come off over this long (seconds): engine/reach.ts. */
+const SHOVE_HELD = 0.42;
+const SHOVE_OFF = 0.3;
+
+/**
+ * In the cel finish a shove is a blow, not a pose held: once it has landed and been followed through, the arms come
+ * back down to the sides (the hands leave the body as reach.ts lets go of it), and the one who threw it stands.
+ */
+const afterShove = (shot: Shot, place: Placement, act: Act, t: number): Act => {
+  const lunge = (place.subject.moves ?? []).find((move) => move.verb === "lunge");
+  if (!(lunge && act.poseName === "push" && styleNow() === "cel")) {
+    return act;
+  }
+  const k = smooth(clamp((t - startOf(shot, "lunge", lunge.at) - SHOVE_HELD) / SHOVE_OFF));
+  const rest = POSES.idle;
+  if (k <= 0 || !rest) {
+    return act;
+  }
+  return { ...act, pose: mixPose(act.pose, rest, k), poseName: "idle", from: "push", blend: k };
+};
+
 const stageOne = (shot: Shot, place: Placement, t: number): Staged => {
   const m = motionAt(shot, place, t);
-  const act = liveArms(shot, place, actAt(shot, place.subject, t), m, t);
+  const act = liveArms(shot, place, afterShove(shot, place, actAt(shot, place.subject, t), t), m, t);
   const size = m.grow * m.depth;
   const u = place.u * size;
   // further off, a figure stands higher in the frame and nearer the centre line: one floor, one lens

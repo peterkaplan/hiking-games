@@ -689,8 +689,27 @@ const doorSwing = (shot: Shot, localT: number) => {
   return waiting ? clamp(localT / 1.4) ** 1.6 * 0.625 : 1;
 };
 
+declare const __STAGING_ENV__: string | undefined;
+/** (as engine/camera.ts's stagingOn: the world staging is the cel finish's unless the build turns it off) */
+const worldStaging = () => styleNow() === "cel" && (typeof __STAGING_ENV__ === "string" ? __STAGING_ENV__ : "") !== "old";
+/** How far open the leaves stand when the cut finds a man in the gap already shutting them: his hands on their edges. */
+const DRIVEN_FROM = 0.45;
+
+/**
+ * Doors slammed by someone in the gap (`shut@t` with a `silhouette`), in the world staging: the cut finds his hands
+ * already on the leaves' edges, and he drives them, slow to start and fast at the end, to meet at the second given.
+ * Null for any other doors.
+ */
+const drivenShut = (shot: Shot, localT: number) => {
+  if (!(worldStaging() && shot.fx.includes("shut") && shot.subjects.some((s) => s.flags.includes("silhouette")))) {
+    return null;
+  }
+  const at = Math.max(0.1, fxTime(shot, "shut"));
+  return DRIVEN_FROM * (1 - clamp(localT / at) ** 2);
+};
+
 /** How far open the great doors stand at a moment of a shot, 0 shut to 1 wide (the 3D doors swing to it). */
-export const doorOpenAt = (shot: Shot, localT: number) => doorOpen(doorSwing(shot, localT));
+export const doorOpenAt = (shot: Shot, localT: number) => drivenShut(shot, localT) ?? doorOpen(doorSwing(shot, localT));
 
 /** Half the width of the gap between the leaves, in set pixels: what of a figure in the doorway can be seen. */
 export const doorGap = (shot: Shot, localT: number) =>
