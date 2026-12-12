@@ -112,7 +112,8 @@ export type Light = {
 };
 
 /** What an object insert can lie on (object.ts). */
-export type Surface = "road" | "zebra" | "counter" | "table" | "floor" | "bed" | "junk" | "ground";
+/** `bar` is the guild's wooden counter; `hands` is no surface, the thing held (a grip lies across a palm). */
+export type Surface = "road" | "zebra" | "counter" | "table" | "floor" | "bed" | "junk" | "ground" | "bar" | "hands";
 
 /**
  * An object insert (`object=phone:ring on=zebra view=low time=night`): one

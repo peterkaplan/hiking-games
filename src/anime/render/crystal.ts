@@ -217,32 +217,51 @@ const oldCrack = (ctx: Ctx2D, line: number) => {
   ctx.restore();
 };
 
-/** The new crack, forking out from under the band: the main run and its branches, as polylines from CRACK_AT. */
+/**
+ * The new crack, forking out from under the band: as polylines from CRACK_AT, across the glass between the band
+ * and the cradle's lip both ways, and one branch that runs on under the band and out above it.
+ */
 const NEW_CRACK: [number, number][][] = [
   [
     [CRACK_AT.x, CRACK_AT.y],
-    [0.24, 0.5],
-    [0.2, 0.58],
-    [0.32, 0.68],
-    [0.3, 0.76],
-    [0.42, 0.84],
+    [0.28, 0.5],
+    [0.24, 0.58],
+    [0.4, 0.64],
+    [0.38, 0.7],
   ],
   [
-    [0.2, 0.58],
-    [0.08, 0.66],
-    [0.1, 0.74],
-    [-0.04, 0.86],
+    [CRACK_AT.x, CRACK_AT.y],
+    [0.02, 0.5],
+    [-0.12, 0.48],
+    [-0.22, 0.58],
+    [-0.42, 0.6],
+    [-0.52, 0.68],
   ],
   [
-    [0.24, 0.5],
-    [0.38, 0.5],
-    [0.46, 0.58],
-    [0.6, 0.56],
-    [0.68, 0.64],
+    [0.28, 0.5],
+    [0.46, 0.47],
+    [0.56, 0.54],
+    [0.72, 0.5],
+    [0.84, 0.42],
   ],
   [
-    [0.3, 0.76],
-    [0.22, 0.86],
+    [0.62, 0.2],
+    [0.66, 0.0],
+    [0.58, -0.18],
+    [0.67, -0.36],
+    [0.56, -0.56],
+  ],
+  [
+    [0.66, 0.0],
+    [0.8, -0.1],
+  ],
+  [
+    [0.4, 0.64],
+    [0.52, 0.7],
+  ],
+  [
+    [-0.22, 0.58],
+    [-0.26, 0.7],
   ],
 ];
 
@@ -283,11 +302,11 @@ const newCrack = (ctx: Ctx2D, line: number, lit: boolean) => {
   // the seam: ink, then white inside it
   for (const run of NEW_CRACK) {
     crackPath(ctx, run);
-    stroke(ctx, line * (lit ? 1.6 : 1.25));
+    stroke(ctx, line * (lit ? 1.9 : 1.6));
   }
   for (const run of NEW_CRACK) {
     crackPath(ctx, run);
-    stroke(ctx, line * (lit ? 0.85 : 0.55), PAPER);
+    stroke(ctx, line * (lit ? 1.0 : 0.8), PAPER);
   }
   // specks of light thrown off where it starts
   for (let i = 0; i < 7; i += 1) {
@@ -468,8 +487,8 @@ const cradleBack = (ctx: Ctx2D, line: number) => {
 };
 
 const stand = (ctx: Ctx2D, state: CrystalState, line: number) => {
-  const brass = "#9a9080";
-  const brassShade = "#6a6254";
+  const brass = "#8a7c62";
+  const brassShade = "#5a4e3c";
   const wood = "#7a6450";
   const woodShade = "#4e3e30";
   // the plinth
@@ -516,14 +535,17 @@ const stand = (ctx: Ctx2D, state: CrystalState, line: number) => {
   base();
   stroke(ctx, line);
   // the cradle: a brass cup holding the ball's foot, its front lip over the glass
-  ctx.beginPath();
-  ctx.moveTo(-0.74, BALL.cradle);
-  ctx.ellipse(0, BALL.cradle, 0.74, 0.15, 0, Math.PI, 0, true);
-  ctx.lineTo(0.74, BALL.cradle);
-  ctx.bezierCurveTo(0.72, BALL.cradle + 0.24, 0.58, BALL.neck - 0.06, 0.5, BALL.neck);
-  ctx.lineTo(-0.5, BALL.neck);
-  ctx.bezierCurveTo(-0.58, BALL.neck - 0.06, -0.72, BALL.cradle + 0.24, -0.74, BALL.cradle);
-  ctx.closePath();
+  const cradle = () => {
+    ctx.beginPath();
+    ctx.moveTo(-0.74, BALL.cradle);
+    ctx.ellipse(0, BALL.cradle, 0.74, 0.15, 0, Math.PI, 0, true);
+    ctx.lineTo(0.74, BALL.cradle);
+    ctx.bezierCurveTo(0.72, BALL.cradle + 0.24, 0.58, BALL.neck - 0.06, 0.5, BALL.neck);
+    ctx.lineTo(-0.5, BALL.neck);
+    ctx.bezierCurveTo(-0.58, BALL.neck - 0.06, -0.72, BALL.cradle + 0.24, -0.74, BALL.cradle);
+    ctx.closePath();
+  };
+  cradle();
   ctx.fillStyle = brass;
   ctx.fill();
   ctx.save();
@@ -535,7 +557,12 @@ const stand = (ctx: Ctx2D, state: CrystalState, line: number) => {
   ctx.fillStyle = "#e0d8c8";
   ctx.fill();
   ctx.restore();
+  cradle();
   stroke(ctx, line);
+  // its lip, a lit edge along the front of the rim
+  ctx.beginPath();
+  ctx.ellipse(0, BALL.cradle, 0.74, 0.15, 0, Math.PI * 0.95, Math.PI * 0.15, true);
+  stroke(ctx, line * 0.5, "#e8e0cc");
   // the plaque on the base's front, and the crest on it
   ctx.save();
   ctx.translate(0, BALL.plaqueY);
@@ -557,11 +584,13 @@ const stand = (ctx: Ctx2D, state: CrystalState, line: number) => {
     // worn to a blur: rubbed shallow, its edges soft, the charges a smudge
     ctx.save();
     const px = Math.hypot(ctx.getTransform().a, ctx.getTransform().b);
-    ctx.filter = `blur(${Math.max(0.6, px * 0.022).toFixed(2)}px)`;
+    ctx.filter = `blur(${Math.max(0.6, px * 0.02).toFixed(2)}px)`;
     crestPath(ctx);
-    stroke(ctx, line * 0.9, "#7c766c");
+    ctx.fillStyle = "#a49c8e";
+    ctx.fill();
+    stroke(ctx, line * 1.4, "#4e483e");
     ctx.scale(1.08, 1.08);
-    crestCharges(ctx, line * 1.2, "#868076");
+    crestCharges(ctx, line * 1.4, "#5a544a");
     ctx.restore();
     // scuffs across it
     const r2 = rng(83);

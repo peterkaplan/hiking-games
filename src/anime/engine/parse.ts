@@ -37,7 +37,7 @@ const SUBJECT_SPLIT_RE = /[+,](?![^(]*\))/;
 const LIST_SPLIT_RE = /[,\s]+/;
 /** An object insert's words, as the manga page reads them: `object=sword-broken`, `on=junk`, `view=low`, `time=night` */
 const OBJECT_RE = /^object=([a-z]+(?:-[a-z]+)*)((?::[a-z]+)*)$/;
-const SURFACE_RE = /^on=(road|zebra|counter|table|floor|bed|junk|ground)$/;
+const SURFACE_RE = /^on=(road|zebra|counter|table|floor|bed|junk|ground|bar|hands)$/;
 const VIEW_RE = /^view=(top|low)$/;
 const TIME_RE = /^time=(night|day|dawn)$/;
 /** A vehicle among a shot's subjects, as the manga page writes it: `truck(lights, mid, @0.62)` */
