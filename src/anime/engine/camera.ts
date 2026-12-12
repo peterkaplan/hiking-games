@@ -869,6 +869,14 @@ const LEVEL_TUCK = 0.75;
 /** How far forward or back a figure is staged: near the lens, far from it, or level. */
 const bandOf = (p: Placement) => (p.subject.flags.includes("near") ? 1 : p.subject.flags.includes("far") ? -1 : 0);
 
+/** Whether two figures are staged level, in one row (neither near nor far of the other, neither seen past): beside each other. */
+const besideIn = (world: WorldStage, i: number, j: number): boolean => {
+  const pi = world.bl.places[i];
+  const pj = world.bl.places[j];
+  const past = (p: Placement) => p.subject.flags.some((f) => f === "fg" || f === "silhouette" || f === "lying");
+  return Boolean(pi && pj) && bandOf(pi as Placement) === bandOf(pj as Placement) && !past(pi as Placement) && !past(pj as Placement);
+};
+
 /** The narrowest clear gap in the frame between two figures staged level, not touching (head radii of the smaller; +inf with none). */
 const levelGap = (bl: Blocking, cam: WorldCam, cast: number[]): number => {
   let least = Number.POSITIVE_INFINITY;
@@ -1611,6 +1619,12 @@ const TURN_MOST = 1.32;
  * to it, drawn from the front no further round than TURN_MOST, it is cheated to the lens at most 0.35 rad.)
  */
 const TURN_AWAY = TURN_MOST + 0.35;
+/**
+ * ...but up to this far round (radians) whoever it plays to stands beside it, a little upstage, not behind it (the
+ * end of a group stood in an arc open to the lens, playing to the middle): it is cheated out to TURN_MOST and seen
+ * from the front, as an actor at the end of an arc is, not turned to show the lens its back.
+ */
+const TURN_BESIDE = Math.PI / 2 + 0.35;
 /** Moves that turn a figure round or take it out of the frame: its facing is the 2D staging's, not its partner's. */
 const TURNS_ROUND = new Set(["turn", "enter-l", "enter-r", "exit-l", "exit-r", "flee", "approach", "away", "walk", "run"]);
 
@@ -1668,6 +1682,9 @@ const facingOf = (s: Setup, world: WorldStage, cam: WorldCam, index: number, st:
     const holder = world.bl.places[j];
     if (holder && holdsOn(holder)) {
       return null;
+    }
+    if (a <= TURN_BESIDE && besideIn(world, index, j)) {
+      return { yaw: TURN_MOST, sign, away: false, want: a };
     }
     // whoever it plays to is behind it as the lens sees it: its back, turned as far from square as they are
     return { yaw: clamp(Math.PI - a + CHEAT_MOST * 0.5, yawFor(0), TURN_MOST), sign, away: true, want: a };
