@@ -2,7 +2,7 @@ import { type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
 import { LOOK_TABLE } from "../render/looks";
 import { styleNow } from "../render/style";
 import { type Blocking, blockingOf, FAR_B, feetAt, grabsArm, halfSeen, holdsOn, type LensOf, minGap, NEAR_B } from "./blocking";
-import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
+import { focusOf, H, OVERLAYS, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE, skeleton } from "./rig";
 import { PICK_GESTURE, type FloorPick, reachHands } from "./reach";
@@ -1031,6 +1031,8 @@ const levelGap = (bl: Blocking, cam: WorldCam, cast: number[]): number => {
 /** A head's centre stays this far (of the frame's width) in from either side, and this much of its radius more, while its cast travels. */
 const TRAVEL_IN = 0.15;
 const TRAVEL_LEAN = 0.6;
+/** Someone staged `far` keeps the whole of its body this far in from either side of the frame (px): the feeds' side crop and a little air. */
+const FAR_IN = OVERLAYS[0] ? OVERLAYS[0].crop + 26 : 80;
 
 const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage, cast: number[], focus: number, a: number): WorldCam => {
   const { bl } = world;
@@ -1085,6 +1087,10 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
           lo = Math.min(lo, f.left);
           hi = Math.max(hi, f.right);
           ok = ok && f.u <= most && f.x - f.u >= faceIn(0) && f.x + f.u <= W - faceIn(0) && f.x >= faceIn(f.u) && f.x <= W - faceIn(f.u);
+          // (in the cel finish someone staged `far`, small between the others, stands whole inside what the feeds crop)
+          if (stagingCel() && bandOf(base[i] as Placement) < 0) {
+            ok = ok && f.left >= FAR_IN && f.right <= W - FAR_IN;
+          }
         }
       }
       if (k < 3) {

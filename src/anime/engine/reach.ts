@@ -307,8 +307,13 @@ const BEATS_CEL: Record<string, Beat> = {
 };
 const beatFor = (gesture: string): Beat | undefined => (styleNow() === "cel" ? (BEATS_CEL[gesture] ?? BEATS[gesture]) : BEATS[gesture]);
 
-/** A finger stopping short of someone stays this far from the middle of their face (of their head's radius in the frame). */
+/**
+ * A finger stopping short of someone stays this far from the middle of their face (of their head's radius in the
+ * frame), and (someone far behind, small in the frame) this far of the pointer's own head radius: a finger stopped a
+ * head short of a small far figure still reads, at the pointer's size, as a touch.
+ */
 const POINT_CLEAR = 2.2;
+const POINT_CLEAR_OWN = 2;
 
 /** A point thrown with a lunge puts the fingertip on the brow; a reach stops short. */
 const touchesWith = (p: Staged, gesture: string) =>
@@ -579,7 +584,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
             const ang = Math.atan2(goalRig.y - rr.y, goalRig.x - rr.x);
             const tipAt = rigToFrame(me, { x: rr.x + Math.cos(ang) * reachTip, y: rr.y + Math.sin(ang) * reachTip });
             const off = Math.hypot(tipAt.x - at.x, tipAt.y - at.y);
-            const want = them.place.u * POINT_CLEAR;
+            const want = Math.max(them.place.u * POINT_CLEAR, me.place.u * POINT_CLEAR_OWN);
             if (off >= want || out <= span * 0.3) {
               break;
             }
