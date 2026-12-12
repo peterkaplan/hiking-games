@@ -152,6 +152,11 @@ const AIR_CLOSE = 0.05;
 
 /** How far behind the one they take hold of (from the scene's side) someone comes to stand to do it (metres). */
 const HOLD_BEHIND = 0.45;
+/**
+ * ...and a guard who takes a man by the arm (a `grab`, the cel finish): beside him and a little behind, so he turns
+ * in to the arm, well round from the lens, and the one held stands in front of the two who hold him.
+ */
+const HOLD_BEHIND_GRAB = 0.2;
 /** How much nearer the scene's side the ends of a row of three or more stand than its middle (metres): an arc. */
 const ROW_ARC = 0.4;
 /** (the closer contact onto someone low is the world staging's, in the cel finish) */
@@ -174,6 +179,8 @@ export const contactOf = (p: Placement): number | null => {
 /** Whether this figure's beat takes hold of the other (a grab, a collar, a hug), not a blow that lands and goes (a push). */
 const HOLDS = new Set(["collar", "grab", "cradle", "hug", "cling"]);
 export const holdsOn = (p: Placement): boolean => gesturesOf(p).some((g) => HOLDS.has(g));
+/** Whether this figure's beat takes someone by the arm (a guard's hold). */
+export const grabsArm = (p: Placement): boolean => gesturesOf(p).includes("grab");
 const reachingOf = (p: Placement): number | null => {
   const near = gesturesOf(p)
     .map((g) => REACHING[g])
@@ -559,7 +566,7 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
         const gap = pairGap(places, fp, yaw, side > 0 ? near : i, side > 0 ? i : near);
         // (one who comes to lay hold of someone already here takes them from a little behind, in the cel finish: a
         // man held between two guards is not three in a row)
-        const behind = contactOf(p) !== null && !fixed[near] && styleNow() === "cel" ? -HOLD_BEHIND : 0;
+        const behind = contactOf(p) !== null && !fixed[near] && styleNow() === "cel" ? -(grabsArm(p) ? HOLD_BEHIND_GRAB : HOLD_BEHIND) : 0;
         feet[i] = floorAt(add(add(anchor, mul(along, side * gap)), mul(stage.side, toward(p) + behind)));
       }
     }

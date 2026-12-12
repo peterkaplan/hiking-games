@@ -180,7 +180,7 @@ const chestOf = (body: Body, p: V3): V3 => {
 const frontOf = (d: Drawn) => footprintOf(d.look).frontU / HEAD_R;
 
 /** The places on a body a hand goes to. Each is on the side `s` (-1, 1: the body's own sides) toward the one reaching. */
-type Mark = "collar" | "shoulder" | "arm" | "chest" | "face" | "brow" | "cheek" | "lips";
+type Mark = "collar" | "shoulder" | "arm" | "forearm" | "chest" | "face" | "brow" | "cheek" | "lips";
 
 const markOn = (d: Drawn, mark: Mark, s: number): { at: V3; body: boolean } | null => {
   const body = d.sk.body;
@@ -207,6 +207,16 @@ const markOn = (d: Drawn, mark: Mark, s: number): { at: V3; body: boolean } | nu
       const mid = a ? a.mid : add(root, [s * 0.3, -b.upperArm, 0]);
       const on = mix(root, mid, 0.36);
       return { at: add(on, [s * b.armW * 0.55, 0, b.armW * 0.3]), body: true };
+    }
+    case "forearm": {
+      // the forearm a little below the elbow, on its outer side
+      const i = s < 0 ? 0 : 1;
+      const a = body.arms[i];
+      const root = body.shoulders[i] as V3;
+      const mid = a ? a.mid : add(root, [s * 0.3, -b.upperArm, 0]);
+      const end = a ? a.end : add(mid, [s * 0.1, -b.foreArm, 0.15]);
+      const on = mix(mid, end, 0.4);
+      return { at: add(on, [s * b.armW * 0.5, 0, b.armW * 0.3]), body: true };
     }
     case "chest":
       return { at: chestOf(body, [s * 0.45, -(b.shoulderY + 1.35), front]), body: true };
@@ -260,7 +270,7 @@ const spotOn = (them: Drawn, mark: Mark, from: Spot, scale: number, taken = 0): 
  * A gesture aimed at someone: which hands (1 the lead, -1 the other), where on them, what the hand does, how far past
  * the wrist the part that touches is (in the hand's length), and whether it touches or stops short.
  */
-type Aim = { side: number; mark: Mark; grip: Grip; tip: number; aim?: "along" | "up"; short?: number };
+type Aim = { side: number; mark: Mark; grip: Grip; tip: number; aim?: "along" | "up"; short?: number; same?: boolean };
 type Beat = { aims: Aim[]; pull?: number };
 
 const BEATS: Record<string, Beat> = {
@@ -281,6 +291,21 @@ const BEATS: Record<string, Beat> = {
   // an open hand held out to them, up at their face from the floor, the arm near straight: it never lands
   reach: { aims: [{ side: 1, mark: "face", grip: "open", tip: 0.5, aim: "along", short: 2 }] },
 };
+
+/**
+ * In the cel finish a guard takes a man by the arm with both hands, one round the upper arm and the other round the
+ * forearm of the same arm below the elbow: the arm is pinned, not touched.
+ */
+const BEATS_CEL: Record<string, Beat> = {
+  grab: {
+    aims: [
+      { side: 1, mark: "arm", grip: "grip", tip: 0.4 },
+      { side: -1, mark: "forearm", grip: "grip", tip: 0.4, same: true },
+    ],
+    pull: 0.35,
+  },
+};
+const beatFor = (gesture: string): Beat | undefined => (styleNow() === "cel" ? (BEATS_CEL[gesture] ?? BEATS[gesture]) : BEATS[gesture]);
 
 /** A finger stopping short of someone stays this far from the middle of their face (of their head's radius in the frame). */
 const POINT_CLEAR = 2.2;
@@ -370,6 +395,15 @@ const PULL_NOD = 0.1;
 /** A held figure that struggles twists its chest this far either way (radians), this many times a second. */
 const STRUGGLE_TWIST = 0.25;
 const STRUGGLE_RATE = 3.5;
+/**
+ * Someone held by the arms (a guard's `grab`, the cel finish) has them pinned at the sides and a little behind (head
+ * radii out, behind), the elbows back; fighting it, the shoulders drive the arms forward and back against the grips
+ * this far (head radii) and the trunk heaves forward at the hips this far (radians), twice to each twist.
+ */
+const PIN_OUT = 0.45;
+const PIN_BACK = 0.55;
+const PIN_DRIVE = 0.4;
+const PIN_HEAVE = 0.14;
 
 /** A hand going for someone while the feet still carry the body in is already this far into its gesture: out on a bent arm. */
 const ON_THE_WAY = 0.15;
@@ -493,6 +527,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
     ...(pulled?.nod ? { nod: pulled.nod } : {}),
   });
   let taken = 0;
+  let lastSide = 0;
   for (const a of beat.aims) {
     let touches = touchesWith(me.place, gesture);
     const shoulderRig = (a.side > 0 ? me.sk.right : me.sk.left).shoulder;
@@ -512,7 +547,8 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
     }
     const markOf = (t: boolean): Mark => (a.mark === "face" && t ? "brow" : a.mark === "chest" && low ? "shoulder" : a.mark);
     let mark = markOf(touches);
-    let goal = spotOn(them, mark, from, scale, taken);
+    // (a second hand on the same arm as the first: that arm, not the other one)
+    let goal = spotOn(them, mark, from, scale, a.same ? -lastSide : taken);
     if (!goal) {
       continue;
     }
@@ -683,6 +719,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       continue;
     }
     taken = beat.aims.length > 1 ? goal.s : 0;
+    lastSide = goal.s;
     hands.push(chosen.goal);
     trunk = { bend: Math.max(trunk.bend, chosen.lean.bend), crouch: Math.max(trunk.crouch, chosen.lean.crouch) };
     const touch = tipOf(chosen.sk, me, a.side, touches ? chosen.tip : a.tip);
@@ -790,6 +827,32 @@ const CLUTCH_UP = 2;
 /** ...and the two wrenched this far across the forearm either way as they struggle (of the same). */
 const CLUTCH_WRENCH = 0.5;
 
+/** Both arms of someone held by them pinned at the sides, `k` of the way from hanging, and the heave of their fight. */
+const pinnedArms = (episode: Episode, shot: Shot, f: SeenFigure, localT: number, gesture: string, k: number) => {
+  const drawn = drawnOf(episode, f);
+  const body = drawn?.sk.body;
+  if (!(drawn && body)) {
+    return null;
+  }
+  const span = drawn.build.upperArm + drawn.build.foreArm;
+  const fights = moveSharesAt(shot, f.place, localT).find((m) => m.verb === "struggle" && m.s >= 0);
+  const phase = fights ? fights.s * STRUGGLE_RATE * Math.PI * 2 : 0;
+  const hands: HandGoal[] = [];
+  for (const side of [-1, 1]) {
+    const sh = body.shoulders[side < 0 ? 0 : 1];
+    if (!sh) {
+      continue;
+    }
+    // (as the chest twists one way the arm on that side is driven forward against its grip, the other back)
+    const drive = fights ? Math.sin(phase) * side * PIN_DRIVE : 0;
+    const hang: V3 = add(sh, [side * 0.3, -span * 0.95, 0.2]);
+    const pin: V3 = add(sh, [side * PIN_OUT, -span * 0.86, -PIN_BACK + drive]);
+    hands.push({ gesture, side, hand: add(hang, mul(sub(pin, hang), k)), pole: [side * 0.55, -0.25, -1], grip: "fist" });
+  }
+  const heave = fights ? PIN_HEAVE * k * (0.5 + 0.5 * Math.sin(phase * 2)) : 0;
+  return { hands, heave };
+};
+
 /** Both hands sent from where they hang to two points on the frame (the lead to the first), `k` of the way. */
 const clutch = (them: Drawn, gesture: string, spots: [Spot, Spot], k: number): HandGoal[] => {
   const hands: HandGoal[] = [];
@@ -842,7 +905,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
       continue;
     }
     const gesture = beatOf(p);
-    const beat = gesture ? BEATS[gesture] : undefined;
+    const beat = gesture ? beatFor(gesture) : undefined;
     if (!(gesture && beat)) {
       continue;
     }
@@ -899,6 +962,22 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
       const r = pulls.get(j.them.index);
       if (fights && r) {
         pulls.set(j.them.index, { ...r, twist: STRUGGLE_TWIST * Math.sin(fights.s * STRUGGLE_RATE * Math.PI * 2) * Math.min(1, j.weight * 2) });
+      }
+    }
+    // (in the cel finish) someone held by the arms has them pinned, and fights the grips through the shoulders
+    for (const j of jobs) {
+      if (!(j.gesture === "grab" && styleNow() === "cel")) {
+        continue;
+      }
+      const r = pulls.get(j.them.index) ?? { hands: [] };
+      const own = j.them.place.gesture ?? j.them.place.subject.pose;
+      if (r.hands.length > 0 || !(own === "idle" || own === "") || j.them.place.gestureFrom !== undefined) {
+        continue;
+      }
+      const weight = Math.max(...jobs.filter((x) => x.gesture === "grab" && x.them === j.them).map((x) => x.weight));
+      const pinned = pinnedArms(episode, shot, j.them, localT, own, smooth(clamp(weight)));
+      if (pinned) {
+        pulls.set(j.them.index, { ...r, hands: pinned.hands, bend: (r.bend ?? 0) + pinned.heave });
       }
     }
     for (const [i, r] of pulls) {

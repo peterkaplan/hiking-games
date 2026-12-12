@@ -1,7 +1,7 @@
 import { type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
 import { LOOK_TABLE } from "../render/looks";
 import { styleNow } from "../render/style";
-import { type Blocking, blockingOf, FAR_B, feetAt, halfSeen, holdsOn, type LensOf, minGap, NEAR_B } from "./blocking";
+import { type Blocking, blockingOf, FAR_B, feetAt, grabsArm, halfSeen, holdsOn, type LensOf, minGap, NEAR_B } from "./blocking";
 import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE, skeleton } from "./rig";
@@ -1799,7 +1799,10 @@ const facingOf = (s: Setup, world: WorldStage, cam: WorldCam, index: number, st:
     // whoever it plays to is behind it as the lens sees it: its back, turned as far from square as they are
     return { yaw: clamp(Math.PI - a + CHEAT_MOST * 0.5, yawFor(0), TURN_MOST), sign, away: true, want: a };
   }
-  const cheat = CHEAT_MOST * Math.min(1, a / (Math.PI / 2));
+  // (in the cel finish a guard with a man by the arm is square to the arm he holds: he is not cheated to the lens)
+  const mine = world.bl.places[index];
+  const square = styleNow() === "cel" && mine !== undefined && grabsArm(mine);
+  const cheat = square ? 0 : CHEAT_MOST * Math.min(1, a / (Math.PI / 2));
   return { yaw: clamp(a - cheat, yawFor(0), TURN_MOST), sign, away: false, want: a };
 };
 
