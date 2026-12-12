@@ -11,7 +11,9 @@
  * overlap), the worst it gets over the shot, and whether the beat means them to touch (a grab, a push) or stages
  * them in depth (fg, near, far, a silhouette); how far each one jumps across the cut from the scene's last shot of
  * people, in the frame (px) and on the floor (m); and, for each gesture that puts a hand on someone (a collar grab,
- * a grab, a push, a point), how far the hand is from the point it should reach (px, m). Ends with a summary.
+ * a grab, a push, a point), how far the hand is from the point it should reach (px, m): in the world staging the
+ * drawn hand's knuckles, palm or fingertip against the mark on the other's posed body (engine/reach.ts), with the
+ * worst and middle miss over the frames it is held there. Ends with a summary. `--json=file` also writes the raw lines.
  */
 const path = require("node:path");
 const esbuild = require("esbuild");
@@ -69,6 +71,7 @@ const main = async () => {
   let pairsN = 0;
   const gapsTwo = [];
   const jumpsAll = [];
+  const hands = [];
   for (const l of lines) {
     say("");
     say(`shot ${l.n}  ${l.location} ${l.framing}  at ${l.t.toFixed(2)} s${l.from ? `  (cut from shot ${l.from})` : ""}`);
@@ -97,7 +100,16 @@ const main = async () => {
       say(`  cut ${pad(j.id, 5)} jumps ${padL(j.screen.toFixed(0), 5)} px in the frame, ${f2(j.world)} m on the floor (blocked place)`);
     }
     for (const h of l.hands) {
-      say(`  hand ${pad(h.id, 5)} ${pad(h.gesture, 7)} -> ${pad(h.other, 5)} ${pad(h.target, 9)} ${padL(h.px.toFixed(0), 5)} px  ${f2(h.m)} m  ${h.touches ? "(the hand landing on the body is not built yet: the reach stream)" : "(points at it, stops short on purpose)"}`);
+      if (h.side === undefined) {
+        // the old staging: the nearest hand against the core's target point
+        say(`  hand ${pad(h.id, 5)} ${pad(h.gesture, 7)} -> ${pad(h.other, 5)} ${pad(h.target, 9)} ${padL(h.px.toFixed(0), 5)} px  ${f2(h.m)} m  ${h.touches ? "(not put on the body in the old staging)" : "(points at it, stops short on purpose)"}`);
+        continue;
+      }
+      hands.push(h);
+      const which = h.side > 0 ? "lead" : "other";
+      const now = Number.isNaN(h.px) ? "  not in the gesture at this instant" : `${padL(h.px.toFixed(0), 5)} px ${f2(h.m)} m  into it ${h.weight.toFixed(2)}`;
+      const what = h.touches ? (h.held ? `  held ${h.held.samples} frames: worst ${h.held.worstPx.toFixed(0)} px (${f2(h.held.worstM)} m), median ${h.held.medianPx.toFixed(0)} px` : "") : `  (stops short on purpose; finger ${h.aimOff.toFixed(0)} deg off the face)`;
+      say(`  hand ${pad(h.id, 5)} ${pad(h.gesture, 7)} ${pad(which, 5)} -> ${pad(h.other, 5)} ${pad(h.target, 8)} ${now}${what}`);
     }
     if (l.hands.length === 0 && l.pairs.length > 0) {
       say("  hand  (no gesture onto another body in this shot)");
@@ -116,7 +128,21 @@ const main = async () => {
     const w = jumpsAll.map((j) => j.world).sort((a, b) => a - b);
     say(`  cuts within a scene: ${jumpsAll.length} person-cuts; floor jump median ${w[Math.floor(w.length / 2)].toFixed(2)} m, max ${w[w.length - 1].toFixed(2)} m; over 0.10 m: ${w.filter((v) => v > 0.1).length}`);
   }
+  if (hands.length > 0) {
+    const touching = hands.filter((h) => h.touches && h.held);
+    const worst = touching.map((h) => h.held.worstPx).sort((a, b) => a - b);
+    const within = (px) => touching.filter((h) => h.held.worstPx <= px).length;
+    say(`  hands onto bodies (engine/reach.ts): ${hands.length}; touching and held: ${touching.length}, worst miss while held: median ${worst.length ? worst[Math.floor(worst.length / 2)].toFixed(0) : "-"} px, max ${worst.length ? worst[worst.length - 1].toFixed(0) : "-"} px; within 12 px: ${within(12)}, within 30 px: ${within(30)}`);
+    const pts = hands.filter((h) => !h.touches && !Number.isNaN(h.px));
+    if (pts.length > 0) {
+      say(`  fingers pointed (stopping short): ${pts.length}; aimed off the face by at most ${Math.max(...pts.map((h) => h.aimOff)).toFixed(0)} deg`);
+    }
+  }
   process.stdout.write(`${out.join("\n")}\n`);
+  const json = process.argv.find((a) => a.startsWith("--json="));
+  if (json) {
+    require("node:fs").writeFileSync(json.slice(7), JSON.stringify(lines));
+  }
 };
 
 main().catch((error) => {

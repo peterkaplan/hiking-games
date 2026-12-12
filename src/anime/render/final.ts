@@ -10,12 +10,14 @@ import {
   setViewOf,
   W,
 } from "../engine/layout";
-import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, placesIn3d, project, type ShotWorld, shotWorldOf } from "../engine/camera";
+import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, placesIn3d, project, type ShotWorld, shotWorldOf, stagingOn } from "../engine/camera";
 import { shotIn3d } from "../engine/marks";
 import { FEMALE, headOf, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, fxTime, hash, rng } from "../engine/util";
+import { landingsOf } from "../engine/reach";
+import { propOfMove } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, doorOpenAt, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
@@ -1861,10 +1863,13 @@ export const drawCast = (
     const f = world3d?.byPlace.get(pl);
     return f ? -Math.round(f.depth / 0.5) : pl.u;
   };
+  // (...and of two side by side, the one whose hand is on the other over them: engine/reach.ts)
+  const landed = world3d ? landingsOf(shot, localT).filter((l) => l.touches) : [];
+  const touching = (pl: Staged) => Number(landed.some((l) => l.index === world3d?.byPlace.get(pl)?.index));
   const order = places
     .filter((place) => !place.hidden)
     .reverse()
-    .sort((p1, p2) => nearness(p1) - nearness(p2))
+    .sort((p1, p2) => nearness(p1) - nearness(p2) || touching(p1) - touching(p2))
     .sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)))
     // ...and a shape against the light is behind everybody
     .sort((p1, p2) => Number(isDark(p2)) - Number(isDark(p1)));
@@ -1876,8 +1881,16 @@ export const drawCast = (
   }
   // a hand that takes hold of someone goes back on top of whoever was painted over it
   const grabber = order.find((p, i) => (p.act.poseName === "grab" || p.act.poseName === "collar" || p.act.poseName === "cradle") && i < order.length - 1 && !isLying(p));
-  if (grabber) {
-    passes.push({ place: grabber, armsOnly: true });
+  // (in a 3D set every hand put on someone (engine/reach.ts) goes back on top of them if they were painted over it:
+  // both guards' grips, a shove's palms)
+  const drawnAt = (index: number) => order.findIndex((q) => world3d?.byPlace.get(q)?.index === index);
+  const onSomeone = (p: (typeof order)[number], i: number) => {
+    const me = world3d?.byPlace.get(p)?.index;
+    return !isLying(p) && ON_SOMEONE.has(p.act.poseName) && landed.some((l) => l.index === me && drawnAt(l.other) > i);
+  };
+  const onto = world3d && landed.length > 0 ? order.filter(onSomeone) : null;
+  for (const p of onto ?? (grabber ? [grabber] : [])) {
+    passes.push({ place: p, armsOnly: true });
   }
   for (const { place, armsOnly } of passes) {
     if (isLying(place) && place.above) {
@@ -2208,7 +2221,9 @@ export const drawCast = (
     (who) => {
       const f = world3d?.byPlace.get(who);
       return f ? f.floor.y - 0.7 * who.u : null;
-    }
+    },
+    // (and a thing let go to someone in the next shot goes on to them across the cut)
+    world3d && stagingOn() ? acrossOf(episode, shot) : undefined
   );
   if (held.length === 0) {
     return;
@@ -2380,6 +2395,27 @@ const circleSpot = (places: Placement[]): CircleSpot => {
   const feet = Math.max(...standing.map((p) => p.y + p.u * 15));
   const span = Math.max(...xs) - Math.min(...xs);
   return { c: { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: feet }, R: Math.max(span / 2 + u * 5, u * 6) };
+};
+
+/** Gestures whose hands are put on someone else in a 3D set, and drawn back on top of them. */
+const ON_SOMEONE = new Set(["grab", "collar", "cradle", "push"]);
+
+/** Things let go here that someone takes in the next shot, and things taken here that were let go in the shot before. */
+const acrossOf = (episode: Episode, shot: Shot) => {
+  const verbs = (s: Shot | undefined, verb: string) =>
+    new Set(
+      (s?.subjects ?? []).flatMap((sub) =>
+        (sub.moves ?? []).flatMap((m) => {
+          const used = propOfMove(m.verb);
+          return used && used.verb === verb ? [used.thing] : [];
+        })
+      )
+    );
+  const next = episode.shots[shot.index + 1];
+  const last = shot.index > 0 ? episode.shots[shot.index - 1] : undefined;
+  const taken = verbs(next, "takes");
+  const gave = new Set([...verbs(last, "drops"), ...verbs(last, "loses")]);
+  return { gone: new Set([...verbs(shot, "drops")].filter((k) => taken.has(k))), come: new Set([...verbs(shot, "takes")].filter((k) => gave.has(k))) };
 };
 
 /** What the [Repair] is centred on: the thing in a hand, else the lead's chest, else the middle of the frame. */

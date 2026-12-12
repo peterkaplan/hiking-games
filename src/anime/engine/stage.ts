@@ -683,6 +683,8 @@ const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Po
 
 const HAND_OVER = 0.14;
 const GRAVITY = 89;
+/** A thing that falls into a hand from out of the shot drops this far (the holder's head radii). */
+const FALL_IN = 10;
 
 type Use = { who: Staged; how: string; at: number };
 
@@ -719,7 +721,10 @@ export const propsAt = (
   buildOf: (id: string) => Build,
   modelledOf: (id: string) => boolean = () => false,
   // (where a figure's floor is in the frame, when a lens other than the layout's stands it: a 3D set's)
-  floorOf: (who: Staged) => number | null = () => null
+  floorOf: (who: Staged) => number | null = () => null,
+  // (across the cut: things let go here that someone takes in the next shot fall on out of the frame instead of
+  // landing; things taken here from no one in the shot, let go in the shot before, fall into the hand from above)
+  across: { gone: ReadonlySet<string>; come: ReadonlySet<string> } = { gone: new Set(), come: new Set() }
 ): PropAt[] => {
   const out: PropAt[] = [];
   const buzz = buzzAt(shot, localT);
@@ -744,6 +749,13 @@ export const propsAt = (
       if (use.how === "holds" || (use.how === "loses" && localT < (taker ? taker.at : use.at))) {
         const h = hand(use);
         out.push({ ...base, x: h.x, y: h.y, grip: h.grip, ...(h.grips ? { grips: h.grips } : {}), ...(h.face === undefined ? {} : { face: h.face }), angle: tilt(use) });
+      } else if (use.how === "takes" && localT >= use.at && !loser && across.come.has(kind)) {
+        // it falls into the open hand from above the frame, from whoever let it go in the shot before
+        const to = hand(use);
+        const s = localT - use.at;
+        const y = Math.min(to.y, to.y - FALL_IN * use.who.u + 0.5 * GRAVITY * use.who.u * s * s);
+        const landed = y >= to.y;
+        out.push({ ...base, x: to.x, y, grip: landed ? to.grip : undefined, angle: landed ? tilt(use) : tilt(use) + s * 9 });
       } else if (use.how === "takes" && localT >= use.at) {
         // it crosses from the hand that had it to the hand that has it
         const k = easeOutCubic((localT - use.at) / HAND_OVER);
@@ -760,7 +772,7 @@ export const propsAt = (
       } else if (use.how === "drops") {
         const from = hand(use);
         const s = Math.max(0, localT - use.at);
-        const floor = floorOf(use.who) ?? use.who.y + use.who.u * 14.6;
+        const floor = across.gone.has(kind) ? Number.POSITIVE_INFINITY : (floorOf(use.who) ?? use.who.y + use.who.u * 14.6);
         const y = Math.min(floor, from.y + 0.5 * GRAVITY * use.who.u * s * s);
         const landed = y >= floor;
         out.push({ ...base, grip: undefined, x: from.x + (use.who.turn < 0 ? -1 : 1) * use.who.u * Math.min(s, 0.45) * 1.6, y, angle: landed ? Math.PI / 2 : tilt(use) + s * 9 });

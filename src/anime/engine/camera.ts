@@ -5,6 +5,7 @@ import { type Blocking, blockingOf, feetAt, halfSeen, type LensOf } from "./bloc
 import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE, skeleton } from "./rig";
+import { reachHands } from "./reach";
 import { captionTimeOf, type Staged, stageAt } from "./stage";
 import type { Episode, Shot } from "./types";
 import { clamp, easeOutExpo, fxTime, lerp, noise, smooth } from "./util";
@@ -1412,6 +1413,8 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
   }
   if (s.world) {
     aimHands(s.world, figures);
+    // hands aimed at someone land on them (engine/reach.ts)
+    reachHands(episode, shot, figures, s.world.bl.partner, localT);
   }
   // past a figure alone in the foreground the focus is on what it looks at: the doors, where the set has them
   const arch = s.stage.arch;
