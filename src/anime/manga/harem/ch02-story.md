@@ -1,6 +1,6 @@
 # "My Skill Is Only [Repair]?!", Chapter 2: "The Crystal Ball Broke!"
 
-The story, for the producer to sign off on (12 December 2026, round 2). There is no panel script, page layout or episode script yet; those come after sign-off. 16 pages. Plan: `plan.md`. Chapter 1: the drawn book `ch01.ts`, whose window wording is canon. Rules ledger: `LORE.md`. House rules: `../CRAFT.md`, `../../STORY.md`.
+The story, for the producer to sign off on (12 December 2026, round 3; the editor's verdict: PASS). There is no panel script, page layout or episode script yet; those come after sign-off. 16 pages. Plan: `plan.md`. Chapter 1: the drawn book `ch01.ts`, whose window wording is canon. Rules ledger: `LORE.md`. House rules: `../CRAFT.md`, `../../STORY.md`.
 
 ## 1. Logline
 
@@ -36,7 +36,7 @@ Kaito Mizuno was thrown out of a castle with a Rank F skill and three copper coi
 - **How it works**, as in the drawn chapter 1: his hand on the break; a window, `[Repair] / <thing> (<damage>) / Repair? YES / NO`; his fingertip presses YES (the window shows `YES`, with a TAP); a flash; then `Repair complete. / <true name> / Rank: <rank>`. In the book he doesn't say "yes"; in the episode he does. In this chapter it costs him nothing, it cannot fail, and nobody tries it on a person.
 - **Original state** means the thing whole, as it was made, with nothing added since. What wore off comes back: the ball's crest, and the carving. What was added later goes: the brass band clamped on the ball, and the cord round the bow. It never makes a thing more than it was made; Gram was always Gram. The words "the day it was made" stay off every page.
 - **The guild's crystal ball.**
-  - A palm on it opens a status window: `Status / <Name>, <age> / [<skill>] Rank <letter>`, then `Can mend:` rows, smallest first. The guild uses it to hand out jobs.
+  - A palm on it opens a status window: `Status / <Name>, <age> / [<skill>] Rank <letter>`, then `Can mend:` rows that climb from the plainest work (a pot, a sword, a castle); what lies past a castle is not said. The guild uses it to hand out jobs.
   - The list reads the same every time: a pot, a sword, a castle, and so on.
   - A worn ball cracks under a long list, and this one was old: cloudy, chipped, its crest worn to a blur, a brass band clamped over an earlier crack.
   - A ball as good as new holds further. Mended, it holds past "a castle", and the next row is white light it cannot letter. That row is the ball's limit for good: the ball takes no harm from it, and every reading stops there, so it can never answer a later chapter in advance.
@@ -61,7 +61,7 @@ Kaito Mizuno was thrown out of a castle with a Rank F skill and three copper coi
 
 - **Miss Sarah** [Guild Receptionist] (look `sarah`). Silhouette key: chestnut bob, glasses, white blouse, lanyard, always behind the counter with the ball in reach. She is the other office worker in the room, and Kaito sees himself in her. Trope: the receptionist who shrieks "impossible!".
 - **Elowen** [Elf Archer] (look `elowen`). Silhouette key: long straight pale hair, pointed ears, short green cape, quiver. Her mark is the bow: snapped at the grip, bound with cord and slung on her back at first; long and whole, with a silver string, at the end. Her habit: her thumb on the grip. Tropes: the tsundere, and the elf who is three hundred. Introduce her at MS or closer, because the ears are small at phone size.
-- **The big man** (an extra, and all that is left of the plan's veteran): huge and bearded, with a tankard, at the nearest table. He has one line and no fight.
+- **The big man** (an extra, and all that is left of the plan's veteran): huge and bearded, with a tankard, at the nearest table. He has two lines ("A POT!" and "A... CASTLE?!") and no fight.
 - **Kaito**, as chapter 1 left him (look `kaito`): grey office suit and jacket, loosened tie, three days of road dust, and Gram's hilt in sacking over his shoulder.
 
 **The guild hall** (the existing `guild-hall` set: counter on the right, quest board on the left):
@@ -197,7 +197,7 @@ One location and three named people. There is a voice in every second: no beat b
 7. **25-32 s.** SLAM. Elowen, paper still in hand, is tagged as she slams the bow down: "My mother's bow. Forty smiths. All with [Repair]. All failed. Go on. Fail." Her thumb is on the worn grip.
 8. **32-36 s.** She hauls him by the tie: "Make it worse and I'll shoot you." Kaito: "...With what?" Then: "Yes."
 9. **36-40 s.** VWOOOOM, and the cord falls away. Kaito, inside the flash: "Here you—" The window: Larkspur, LEGENDARY. Sarah: "...Legendary?" Elowen says nothing; her face carries her mother's bow.
-10. **40-49 s.** Cut letters come back as the light runs over the grip, and Kaito reads it all aloud: "To whoever mends this bow... She'll never say thank you. So... thank you." Elowen: "Give me that!"
+10. **40-49 s.** Cut letters come back as the light runs over the grip, and Kaito reads it aloud as the first letters form: "To whoever mends this bow... She'll never say thank you. So... thank you." Elowen: "Give me that!"
 11. **49-52.5 s.** The twist. Young Elowen's flashback for 1.5 s, close, under her voice: "...Look after her." Then: "...Mother." "I can't. — Her mother" is only lettered on the grip, never spoken, so nobody can take it as Elowen saying she can't.
 12. **52.5-57 s.** Elowen: "It's n-not like I'm grateful!" Kaito: "...Your mother called it." Elowen: "SHUT UP!!"
 13. **57-61 s.** Elowen: "And I'm coming with you." Kaito: "Because your mother said to look after—" Elowen: "Only to keep an eye on YOU!"
@@ -206,8 +206,9 @@ One location and three named people. There is a voice in every second: no beat b
     - 63-64 s: Sarah: "NOT THE BALL!!"
     - 64-65.5 s: Sarah: "It's... HOLDING?!"
     - 65.5-67 s: the castle row writes, and the big man, on his feet: "A... CASTLE?!"
-    - 67-68.5 s: one row of white light writes inside the window over the whole ball, and straight into the close-up of Elowen, her thumb beside the legible "— Her mother": "...Could you mend—"
-    - 68.5-70 s: she presses her lips shut. Hold that last frame for no more than 1.5 s, so that it loops.
+    - 67-68 s: one row of white light writes inside the window over the whole ball, held about a second.
+    - 68-69 s: the close-up of Elowen, her thumb beside the legible "— Her mother": "...Could you mend—"
+    - 69-70 s: she presses her lips shut. Hold that last frame for no more than 1.5 s, so that it loops.
 
 **Cut for the screen:** the caption; the copier flashback (it means nothing to a stranger); the coins, the fee and "...Bread."; Elowen's sneer on page 3 (on screen she arrives with the slam); the "three hundred" gag.
 
@@ -237,7 +238,7 @@ One location and three named people. There is a voice in every second: no beat b
 
 1. **The last page.**
    - **(a) My pick.** One row of white light inside the window, which the window can't letter (the lore keeper's limit). Elowen looks at her mother's line instead, grips his wrist, starts "...Could you mend—" and stops (the editor's staging). It settles nothing about chapter 3, the ball can never answer a later chapter, and it is not chapter 1's shape. **Signing (a) commits the series to four things:**
-     - **A rule for the whole series: no window opens on the dead.** It is the genre's default and keeps every loss real, and the plan never needs it broken: Mimi, Baal and Lilith are all alive when he mends them.
+     - **A rule for the whole series: no window opens on the dead.** It is the genre's default and keeps every loss real, and the plan never needs it broken: Mimi, Baal and Lilith are all alive when he mends them. It is the first exception to chapter 1's "restores ANYTHING" and to the episode's second line, "My skill fixes anything."
      - **A chapter 3 beat before Mimi.** Elowen herself sees a window fail to open on something dead. For example, his hand lands on a fallen goblin: no window, no DING. Her face shows her own question answered, and then Mimi's window opens. That makes it a clock, not a funeral, and it lands on the person who asked.
      - **Chapter 3 shows what the white row was: the living** ("[Repair] works on the living"). Without that, readers may take the row as a yes on the dead.
      - **A small payoff in arc 1.** "Look after her. I can't." He can't mend the dead, but he can do what the dead asked. It is one small beat in chapter 8's peace, never the goddess undoing a death.

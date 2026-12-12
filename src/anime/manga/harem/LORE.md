@@ -21,7 +21,7 @@ A rule marked only [ch2 notes], [plan] or [proposed] does not exist for the read
 
 **Things are ranked in words** [ch2 notes; matches ch1].
 - RARE: the Guild Reading Crystal [ch2 p.6].
-- LEGENDARY: Dragonslayer Gram [ch1 20.2] and Motherward [ch2 p.10].
+- LEGENDARY: Dragonslayer Gram [ch1 20.2] and Larkspur [ch2 p.10].
 - Proposed ladder [proposed], using the order fans already know: COMMON < UNCOMMON < RARE < EPIC < LEGENDARY. Keep one word above LEGENDARY unused until the crown in chapter 7, so that window can say "bigger" in a new word. A change in the formula is news.
 
 **Name tags** such as [Goddess], [Guild Receptionist] and [Elf Archer] are roles printed beside a face, not skills. A skill is only what a window shows.
@@ -29,7 +29,7 @@ A rule marked only [ch2 notes], [plan] or [proposed] does not exist for the read
 ## 2. [Repair]
 
 **Who has it**
-- Every smith and tinker has the common [Repair]. It mends "a pot or a hinge" [ch2 notes]. Forty smiths' [Repair] could not mend Motherward [ch2 p.7].
+- Every smith and tinker has the common [Repair]. It mends "a pot or a hinge" [ch2 notes]. Forty smiths' [Repair] could not mend Larkspur [ch2 p.7].
 - The draft says a smith's [Repair] can't mend "a legendary thing" [ch2 notes]. Proposed instead [proposed]: it mends common things only, nothing RARE or above. Otherwise any smith could have mended the RARE ball. The brass band on page 1 then shows the rule: someone clamped the old crack because no smith could mend it.
 - Kaito's [Repair] has the same name and rank, but the goddess gave it to him as a cheat skill [ch1 4.4, 5.1].
 
@@ -76,11 +76,11 @@ A `/` starts a new row. Every window is lettered as `SYSTEM (status):`, which dr
 **Windows so far**
 - ch1: `Broken sword (junk)` came back as `Dragonslayer Gram / Rank: LEGENDARY`.
 - ch2: `Crystal ball (cracked)` came back as `Guild Reading Crystal / Rank: RARE`.
-- ch2: `Elven longbow (broken)` came back as `Motherward / Rank: LEGENDARY`.
+- ch2: `Elven longbow (broken)` came back as `Larkspur / Rank: LEGENDARY`.
 
 **Spoken with them**
 - Episode 1: "Rank S! I'm your HERO!", "...Rank F?", "...Still Rank F.", "Legendary...? It was JUNK."
-- Episode 2 plan: "...Legendary?" for Motherward.
+- Episode 2 plan: "...Legendary?" for Larkspur.
 
 **Not windows**
 - The bakery board: `Bakery / BREAD — 5 copper` [ch1 15.1].
@@ -92,7 +92,7 @@ No window has ever shown a failure. Fix its wording before the first time someth
 ## 4. The guild's crystal ball [ch2]
 
 - A palm on the ball opens the holder's Status window, then `Can mend:` rows [p.1]. The guild uses them to hand out jobs [notes].
-- The rows come smallest first: a pot, a sword, a castle [p.1, p.15]. The notes say "plainest first"; "smallest" is what a reader sees. The list reads the same every time [p.15].
+- The rows climb: a pot, a sword, a castle [p.1, p.15], then a row of white light the window cannot letter [p.16]. No page states the order, and nothing says what lies past a castle (if choice 1(a) is signed, chapter 3 shows it was the living). The list reads the same every time [p.15].
 - It is worth more than the guild's building [p.2]. Its true name is the Guild Reading Crystal, Rank: RARE [p.6].
 - The old ball was cloudy and chipped, its crest worn to a blur, with a brass band clamped over an earlier crack [p.1]. As the rows raced, a new crack forked out from under the band at "a cas—" [p.1].
 - Mended, it is clear, the band is gone and the crest is sharp [p.5-6]. It holds past "a castle" [p.15]. The next row is white light it cannot letter, and the ball hums and holds [p.16].
@@ -108,7 +108,7 @@ No window has ever shown a failure. Fix its wording before the first time someth
 | Copper | small change | ch1 (trope) |
 | Bread | 5 copper | ch1 15.1 |
 | Kaito's purse | 3 copper from the king, still 3 when he reaches Fernwick | ch1 12.3; ch2 p.3 |
-| Mending Motherward | 50 silver, Elowen's own posted fee, paid to Kaito: "...A thousand loaves." | ch2 p.3, p.14 |
+| Mending Larkspur | 50 silver, Elowen's own posted fee, paid to Kaito: "...Bread." | ch2 p.3, p.14 |
 | The guild's ball | more than the guild's building | ch2 p.2 |
 | A haunted mansion | one copper | plan ch4 |
 
@@ -125,7 +125,7 @@ No window has ever shown a failure. Fix its wording before the first time someth
   - the town wall (ch6). The horde reaches it, so Fernwick borders the demons' lands.
   - the Demon Lord's castle (ch7). How far it is is [open].
 
-## 7. Motherward [ch2]
+## 7. Larkspur [ch2]
 
 - Elowen's mother made it for her when Elowen was a child, on the day she left, knowing she would not come back. She cut the carving into the grip that same day, so it is part of the bow as made [notes; the p.11 flashback shows freshly cut letters].
 - The mother died. How is not decided and is not on the page.
@@ -157,7 +157,7 @@ No window has ever shown a failure. Fix its wording before the first time someth
 ## 9. What later chapters need from these rules
 
 - **Ch3, a person.**
-  - Show the dead rule lightly and early. For example, in the goblin fight Kaito's hand lands on a fallen goblin: no DING, nothing. Someone tells him it's dead, and Mimi isn't, yet. That is the clock.
+  - Show the dead rule lightly and early. For example, in the goblin fight Kaito's hand lands on a fallen goblin: no DING, nothing. Elowen sees it: her face, no line. Mimi isn't dead, yet. That is the clock.
   - Elowen gets one face, no speech: her own question answered.
   - Then Mimi's window opens: `[Repair] / Mimi (wounded) / Repair? YES / NO`. The plan's "[Repair] works on the living" tells the reader what the white row was.
   - Open on the guild card [ch2 notes]. A "Lv." row, with what makes it rise said once, can first appear here.
