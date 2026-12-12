@@ -314,6 +314,14 @@ const beatFor = (gesture: string): Beat | undefined => (styleNow() === "cel" ? (
  */
 const POINT_CLEAR = 2.2;
 const POINT_CLEAR_OWN = 2;
+/**
+ * A finger held that far back is on a bent arm (shorter than this of the arm's span), and in the cel finish its elbow
+ * goes out to the side, a little down and back (body space): the upper arm and its sleeve stand out past the shoulder
+ * and its plate, and the forearm comes forward from the elbow, where an elbow dropped under a raised hand put the
+ * forearm behind the shoulder and the hand seemed to come out of the pauldron.
+ */
+const POINT_BENT = 0.72;
+const POINT_BENT_POLE = [1, -0.45, -0.35] as const;
 
 /** A point thrown with a lunge puts the fingertip on the brow; a reach stops short. */
 const touchesWith = (p: Staged, gesture: string) =>
@@ -571,6 +579,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       let aimAngle: number | undefined;
       let wristRig: Pt = goalRig;
       let tip = a.tip;
+      let bent = false;
       if (!t) {
         // a finger pointed at someone stops short of them: the hand out along the line from the shoulder, the finger
         // aimed. (Someone near the lens is pointed at across the frame, as a drawn point reads, not straight down it.)
@@ -603,6 +612,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
           z = r.z;
           aimAngle = Math.atan2(goalRig.y - r.y, goalRig.x - r.x);
           tip = 0;
+          bent = styleNow() === "cel" && out < span * POINT_BENT;
         }
       } else if (a.aim === "up") {
         // a palm laid flat on someone: fingers up and a little forward on a chest, forward and down on a shoulder below
@@ -620,7 +630,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
         grip: a.grip,
         ...(aimAngle === undefined ? {} : { aim: aimAngle }),
       });
-      let pole = poleFor(a.side, goalRig.y < me.build.shoulderY + 0.5);
+      let pole: V3 = bent ? [a.side * POINT_BENT_POLE[0], POINT_BENT_POLE[1], POINT_BENT_POLE[2]] : poleFor(a.side, goalRig.y < me.build.shoulderY + 0.5);
       // the wrist short of the mark by the hand's reach past it, along the way the drawn hand points
       const k = tip > 0 && aimAngle !== undefined ? handLen * tip : 0;
       const w: Pt = { x: wristRig.x - Math.cos(aimAngle ?? 0) * k, y: wristRig.y - Math.sin(aimAngle ?? 0) * k };
