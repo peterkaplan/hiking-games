@@ -150,6 +150,8 @@ const AIR_SIDE = 0.12;
 /** The least air kept between two bodies on the move (a loom stops this close, a slide stops here). */
 const AIR_CLOSE = 0.05;
 
+/** How far behind the one they take hold of (from the scene's side) someone comes to stand to do it (metres). */
+const HOLD_BEHIND = 0.25;
 /** How much nearer the scene's side the ends of a row of three or more stand than its middle (metres): an arc. */
 const ROW_ARC = 0.4;
 /** How much nearer someone standing comes to lay hands on someone sitting on the floor (metres): over their legs. */
@@ -533,7 +535,10 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
         // (a figure placed by the set, the King at his throne, is played to from in front of it, along the line)
         const along = fixed[near] ? line : row;
         const gap = pairGap(places, fp, yaw, side > 0 ? near : i, side > 0 ? i : near);
-        feet[i] = floorAt(add(add(anchor, mul(along, side * gap)), mul(stage.side, toward(p))));
+        // (one who comes to lay hold of someone already here takes them from a little behind, in the cel finish: a
+        // man held between two guards is not three in a row)
+        const behind = contactOf(p) !== null && !fixed[near] && styleNow() === "cel" ? -HOLD_BEHIND : 0;
+        feet[i] = floorAt(add(add(anchor, mul(along, side * gap)), mul(stage.side, toward(p) + behind)));
       }
     }
   }
