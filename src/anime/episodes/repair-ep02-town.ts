@@ -1,23 +1,23 @@
 /**
- * "My Skill Is Only [Repair]?!", the Skill Orb story retold in the shape of the "In this town, everybody
- * ... except me" meme (a deadpan first-person voice, one rule, a few beats that build, a punchline), for a
- * viewer who told the producer the narrated short didn't make sense. It is told in order, start to end:
- * no "let me back up", no jump in time. Three "everyone ... except me" beats carry it.
+ * "My Skill Is Only [Repair]?!", the Skill Orb story told in the shape of the "In this town, everyone ...
+ * except me" meme: the rule on the first frame, two examples, a hard cut to "Except me." on his face, then the
+ * story in order, one short deadpan sentence a shot, each shot showing what its sentence says. Kaito narrates
+ * every line but two: his "REPAIR!!" and Sarah's shriek. The office is one flashback shot, named by its line.
  *
- * Logline: Kaito Mizuno, the office worker who stayed late every night fixing the copier, dies at his desk
- * and wakes up in a world of swords and magic, where everyone gets an awesome skill except him: his is
- * [Repair], Rank F. When the guild's priceless Skill Orb cracks reading him, everyone panics except him.
+ * Logline: In a world where everyone gets an awesome skill, Kaito Mizuno, who got there by dying at his desk,
+ * begs the guild's Skill Orb for one and gets [Repair], Rank F, good for a pot; but the list it reads keeps
+ * growing until the Orb cracks, and while everyone panics he mends it, only to find that a skill that can fix
+ * a castle is still Rank F.
  *
  * Beats:
- *   everyone at the office went home, except Kaito (and his boss), who fixed the copier every night,
- *   THEREFORE he died at his desk and woke up in a world of swords and magic, where everyone gets an awesome
- *   skill; he begs the Skill Orb to be awesome, BUT his is [Repair], Rank F, a pot, BUT the list keeps going
- *   until his reading cracks the Orb; everyone panics, except Kaito, THEREFORE "REPAIR!!", good as new,
- *   and the list reads a castle and something it can't name.
- *
- * Stranger read 1 (fixed once): the crack had no cause, the setup no want, the repair lasted a second and
- * the orb was never seen big broken or mended (now two orb inserts); "everyone went home" with the boss in
- * the room; "everyone panicked" over one face.
+ *   HOOK: in this world everyone gets an awesome skill (he can lift a horse, she never misses), except Kaito,
+ *   who got here by dying at his desk;
+ *   THEREFORE (pressure) he holds the Skill Orb to get his and begs it to be awesome,
+ *   BUT it reads Repair, Rank F, the lowest: he can fix a pot, and everyone laughs;
+ *   BUT (turn) the list keeps going, a sword, a cas—, until the Orb can't keep up and cracks;
+ *   THEREFORE (action) Sarah shrieks and everyone panics, except Kaito, who fixes things: "REPAIR!!";
+ *   THEREFORE (payoff) the Orb is good as new and now says he can fix a castle,
+ *   BUT (cliffhanger) he is still Rank F.
  */
 export const REPAIR_EP02_TOWN = `TITLE: My Skill Is Only [Repair]?!
 EPISODE: 2
@@ -34,82 +34,83 @@ CAST man = Big man, bigman
 CAST elo = Elowen, elowen
 
 ## HOOK: EXCEPT ME
-> office | MS kai(tired>sad@1.8, idle, left, @c, tremble) | handheld | 3.0
-KAI (v.o.) [dry; deadpan]: Everyone at my office went home. Except me. @2.95~59679799866775686306206853787533000000005920697048997530000
-
-> office | CU chf(fury, idle>point@1.0, right, @l, tremble@1.0) | punch-in@1.0 | 2.5
-KAI (v.o.) [dry; deadpan]: And my boss. @0.86~06999784987540000
-CHF [barking; furious]: MIZUNO! Fix the copier! @2.48~03998779788876664000000009953226963896399766650000
-
-> office | MS kai(tired>sad@1.6>dead@2.6, idle, left, @c, cower@2.6) | punch-in@2.6 | 3.4
-SND: flatline +2.4
-KAI (v.o.) [dry; deadpan]: I fixed that copier every night. Until I died at my desk. @3.29~049509500974049870786595687986430000000993999863977867366628853000
-
-## SETUP: SWORDS AND MAGIC
-> guild-hall | WS kai(shock>smile@1.6, idle, right, @0.42, enter-l) + sar(smile, cup, crystal-old, left, far, @0.62) | whip, flash | 2.8
-SND: whoosh
+> guild-hall | WS man(smile>laugh@0.8, idle, tankard, near, @l, tremble@0.8) + sar(smile, cup, crystal-old, left, far, @0.62) + elo(cold, hold, longbow, left, near, @0.9) | zoom-out | 2.4
 SND: murmur
-KAI (v.o.) [dry; amazed]: And woke up in a world of swords and magic. @2.25~049899649558868998470008987652476787650240000
+KAI (v.o.) [dry; deadpan]: In this world, everyone gets an awesome skill. @2.40~599930699874005957968764850575486046500048632000
 
-> guild-hall | WS man(laugh, idle>toast@0.3, tankard, near, @l) + kai(smile, idle, right, @0.42) + sar(smile, cup, crystal-old, left, far, @0.62) + elo(cold, hold, longbow, left, near, @0.9) | zoom-out | 2.6
-SND: laughter
-KAI (v.o.) [dry; deadpan]: Here, everyone gets an awesome skill. @2.04~08999606957979764960486684076400078532000
+> guild-hall | MS man(laugh, idle>toast@0.2, tankard, right, @l, tremble@0.4) | | 1.5
+KAI (v.o.) [dry; deadpan]: He can lift a horse. @1.20~059379889920873898540000
 
-> guild-hall | MS kai(determined>focus@1.9, idle>proffer@1.8>cup@2.3, takes-crystal-old@2.3, right, @0.42, near) + sar(smile, cup>proffer@0.3, loses-crystal-old@2.3, left, far, @0.62) | | 4.0
-SAR [polite; bright]: Please hold the Skill Orb. @1.36~049995298666007865665333000
-SAR [polite; helpful]: It will measure your skill. @1.23~0778996546440002530000000
+> guild-hall | MS elo(cold>proud@0.4, hold, longbow, left, @0.9) | | 1.2
+KAI (v.o.) [dry; deadpan]: She never misses. @1.04~049899789898037540000
 
-> guild-hall | MS kai(focus>squint@0.4, cup, crystal-old, right, @0.42, tremble@0.4) | punch-in | 1.6
-KAI (v.o.) [whispering; hopeful]: Please be awesome... @1.15~07987437876986007542000
+> guild-hall | CU kai(neutral>tired@0.3, idle, front, @0.42) | | 1.0
+KAI (v.o.) [dry; deadpan]: Except me. @0.94~0860098306987642000
 
-## PRESSURE: RANK F
-> guild-hall | CU kai(shock>panic@1.0, cup, crystal-old, right, @0.42, tremble@1.0) | speedlines, handheld | 2.4
+## SETUP: THE SKILL ORB
+> office | MS kai(tired>dead@1.2, idle, left, @c, cower@1.2) | flashback, flash, punch-in@1.2 | 2.2
+SND: flatline +1.0
+KAI (v.o.) [dry; deadpan]: I got here by dying at my desk. @1.75~48498639994877359777774467439630000
+
+> guild-hall | MS kai(determined>focus@1.7, idle>proffer@1.2>cup@1.7, takes-crystal-old@1.7, right, @0.42, near) + sar(smile, cup>proffer@0.2, loses-crystal-old@1.7, left, far, @0.62) | whip | 2.6
+SND: whoosh
+KAI (v.o.) [dry; deadpan]: To get your skill, you hold the Skill Orb. @1.99~0779458300797642695897470009877986530000
+
+> guild-hall | MS kai(focus>squint@0.3, cup, crystal-old, right, @0.42, tremble@0.3) | punch-in | 1.4
+KAI (v.o.) [dry; deadpan]: Please be awesome... @1.15~07987437876986007542000
+
+## DOWN: RANK F
+> guild-hall | CU kai(squint>shock@0.15>dead@2.0, cup, crystal-old, right, @0.42) | speedlines, handheld | 2.8
 SYSTEM (status): Status / Kaito Mizuno / Skill: [Repair] / Rank: F
-KAI [shouting; horrified]: My skill is... REPAIR?! Rank F?! @2.25~069850079878664000000009807988778763458640000
+KAI (v.o.) [dry; deadpan]: Mine is Repair. Rank F. The lowest. @3.06~0598777684377038864430000000009978478875000000005979988763000
 
-> guild-hall | MS kai(panic>wince@1.3, cup, crystal-old, right, @0.42) | shake@1.6 | 2.1
+> guild-hall | MS kai(dead>wince@1.1, cup, crystal-old, right, @0.42) | shake@1.1 | 1.9
 SYSTEM (status): Status / Can mend: a pot
-KAI [deflating; disbelieving]: I can mend... a POT?! @1.67~068509678876400000000963897765000
+KAI (v.o.) [dry; deadpan]: I can fix... a pot. @1.59~07860986079720000000972887653000
 
-> guild-hall | CU kai(wince>shock@1.5, cup, crystal-old, right, @0.42, tremble@1.5) | handheld | 2.2
+> guild-hall | WS man(laugh, idle, tankard, near, @l, tremble) + kai(wince>sad@0.4, cup, crystal-old, right, @0.42, cower@0.4) + sar(smile>laugh@0.2, idle, left, far, @0.62) + elo(cold>smirk@0.3, hold, longbow, left, near, @0.9) + crowd(laugh) | | 1.2
+SND: laughter
+KAI (v.o.) [dry; deadpan]: Everyone laughs. @1.04~069669788767876430000
+
+## TURN: CRACK
+> guild-hall | CU kai(sad>shock@0.6>panic@2.0, cup, crystal-old, right, @0.42, tremble@2.0) | handheld | 2.7
 SYSTEM (status): Status / Can mend: a pot / a sword / a cas—
-KAI [puzzled; rising]: It keeps going— a sword? A CAS— @2.01~0670694006998777600999873200570088543000
+KAI (v.o.) [dry; deadpan]: But the list keeps going. A sword. A cas— @2.90~0676889700068500099875420007405997653000000006932987653000
 
-## DOWN: CRACK
-> guild-hall | CU | impact, shake | object=crystal:old:cracked on=hands time=day | 1.9
+> guild-hall | CU | impact, shake | object=crystal:old:cracked on=hands time=day | 2.4
 SND: crash
 SND: dread
 SFX: CRACK!!
-KAI (v.o.) [panicking; horrified]: My skill was too much for it. It CRACKED! @2.09~078820699794079898020688600004822897540000
+KAI (v.o.) [dry; deadpan]: The Skill Orb can't keep up. It cracks. @2.32~0660089866997405864047258530000000982499765200
 
 > guild-hall | CU sar(shock>cry@0.3>terror@1.2, idle>cheek@0.3>pray@1.2, left, @0.62, tremble) | punch-in@1.2 | 1.9
 SAR [shrieking; horrified]: It's worth more than this BUILDING! @1.57~0960369850898578640066523200000
 
-## TURN: EXCEPT ME
-> guild-hall | WS man(shock, idle, tankard, near, @l, stagger@0.1) + kai(terror, cup, crystal-old-cracked, right, @0.42) + sar(terror, pray, left, far, @0.62, tremble) + elo(shock, hold, longbow, left, near, @0.9, back@0.1) + crowd(panic, reach) | shake | 1.4
+> guild-hall | WS man(shock, idle, tankard, near, @l, stagger@0.1) + kai(shock>tired@0.4, cup, crystal-old-cracked, right, @0.42) + sar(terror, pray, left, far, @0.62, tremble) + elo(shock, hold, longbow, left, near, @0.9, back@0.1) + crowd(panic, reach) | shake | 1.2
 SND: murmur
-KAI (v.o.) [dry; deadpan]: Everyone panicked. @1.10~0796898997732676653000
+KAI (v.o.) [dry; deadpan]: Everyone panics. @1.10~0696898997734776540000
 
-> guild-hall | CU kai(sad>determined@0.6, cup, crystal-old-cracked, right, @0.42, nod@1.2) | | 2.0
+## ACTION: EXCEPT ME
+> guild-hall | CU kai(tired>determined@0.6, cup, crystal-old-cracked, right, @0.42, nod@1.2) | | 2.3
 KAI (v.o.) [dry; deadpan]: Except me. I fix things. @2.12~086009830698764200000069702970008976663000
 
-## REVEAL: GOOD AS NEW
 > guild-hall | MS kai(determined>squint@0.1, cup, crystal-old-cracked, right, @0.42, recoil@0.2) | repair@0.02 | 1.6
 SND: vwoom
 SND: miracle
 KAI [shouting; heroic | REPAIR!!!]: REPAIR!! @0.81~0692597766420000
 SFX: VWOOOM
 
-> guild-hall | CU | sparkle | object=crystal:clear on=hands time=day | 1.4
+## REVEAL: GOOD AS NEW
+> guild-hall | CU | sparkle | object=crystal:clear on=hands time=day | 1.1
 SND: shine
-KAI (v.o.) [dry; pleased]: Good as new. @0.89~089798449987543000
+KAI (v.o.) [dry; deadpan]: Good as new. @0.89~089798449987543000
 
-> guild-hall | CU sar(terror>shock@0.1>cry@1.0, pray>cheek@0.4, left, @0.62, tremble@1.0) | sparkle | 1.8
-SAR [breathless; disbelieving]: It's still reading you! @1.20~097000699879878654330000
+> guild-hall | MS kai(squint>shock@0.2, cup, crystal-clear, right, @0.42, chin-up, tremble@0.2) | sparkle | 2.1
+SYSTEM (status): Status / Can mend: a castle
+KAI (v.o.) [dry; deadpan]: Now it says I can fix a castle. @1.85~0598992099778827750870450686403530000
 
-## CLIFFHANGER
-> guild-hall | CU kai(shock>word@0.2, cup, crystal-clear, right, @0.42, chin-up, tremble@0.2) | sparkle, punch-in@0.3 | 2.6
-SND: shine +0.2
-SYSTEM (status): Status / Can mend: a castle / a ?????
-KAI [baffled; slow]: Rank F?! It can't even NAME what I can fix! @2.64~07988759996300000008209976869889987779887047500983000
+## CLIFFHANGER: STILL RANK F
+> guild-hall | MS kai(shock>tired@0.3, cup, crystal-clear, front, @0.42) | | 1.5
+SYSTEM (status): Status / Kaito Mizuno / Rank: F
+KAI (v.o.) [dry; deadpan]: Still Rank F, though. @1.25~0998697750786005855530000
 `;
