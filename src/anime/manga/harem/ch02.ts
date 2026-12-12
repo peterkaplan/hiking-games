@@ -17,7 +17,7 @@
  * The CAST line reads a look as one word (`CAST_RE` in engine/parse.ts), so until
  * it takes a hyphen the `elowen-child` and `elowen-mother` lines are a parse
  * error and the child and her mother are drawn as plain mannequins.
- * Every insert in the hall is `on=table` (`on=counter` is the shop's, with a till)
+ * Every insert in the hall is `on=bar`, the guild counter (`on=counter` is the shop's, with a till)
  * or, where someone holds the bow, `on=hands`.
  *
  * The big man speaks as MAN: `BIG` is a reserved speaker (it letters a giant word).
@@ -114,7 +114,7 @@ SAR (shout): It's worth more than this BUILDING!
 SFX: GRRRUMBLE
 KAI (free): ...Not even bread money.
 --- 34%
-> guild-hall | CU | | 35% object=paper on=table time=day
+> guild-hall | CU | | 35% object=paper on=bar time=day
 SYSTEM: MEND MY BOW. / 50 SILVER.
 > guild-hall | MS elo(cold, hold, paper, left) | | 65%
 TAG: Elowen [Elf Archer]
@@ -150,12 +150,12 @@ SFX: TAP
 --- 42%
 > guild-hall | MS kai(squint, reach, right) + sar(squint, clutch, crystal-old-cracked, left, far) | repair | bleed-b
 SFX (huge): VWOOOM
-> guild-hall | CU | | inset-br 32% object=band on=table time=day
+> guild-hall | CU | | inset-br 32% object=band on=bar time=day
 SFX (small): clink
 
 === PAGE 6
 --- 40%
-> guild-hall | CU | | bleed-t object=crystal:clear on=table time=day
+> guild-hall | CU | | bleed-t object=crystal:clear on=bar time=day
 --- 32%
 > guild-hall | MS sar(cry, show, crystal-clear, left, far) | | 58%
 SYSTEM (status): Repair complete. / Guild Reading Crystal / Rank: RARE
@@ -172,9 +172,9 @@ SFX: GLUG GLUG
 > guild-hall | MS kai(shock, recoil, right) + elo(fury, pound, longbow-broken, left) | | 58%
 SFX: SLAM
 ELO: My mother's bow.
-> guild-hall | CU | | 42% object=longbow-broken on=table time=day
+> guild-hall | CU | | 42% object=longbow-broken on=bar time=day
 --- 22%
-> guild-hall | CU | | object=bow-grip:worn on=table time=day
+> guild-hall | CU | | object=bow-grip:worn on=bar time=day
 --- 48%
 > guild-hall | MS elo(glare, chin-up, loom, left) + kai(fg, @l) | | bleed-b
 ELO: Forty smiths. All with [Repair]. All failed.
