@@ -37,7 +37,8 @@ Kaito Mizuno was thrown out of a castle with a Rank F skill and three copper coi
 ## Screen direction
 
 - **The guild hall** (counter on the right, quest board on the left, a doorway behind the counter):
-  - Kaito stands at the left of the counter, facing right. Sarah is behind the counter on the right, facing left. The ball sits on the counter between them.
+  - Kaito stands at the left of the counter, facing right. Sarah is behind the counter on the right, facing left. The ball stands on the counter between them, under Kaito's hand when he lays it there (1.1-2.1, 13.5-16.1); from 2.2 to 6.3 Sarah holds it.
+  - In the wide shots Sarah stands behind the counter between Kaito and Elowen, never behind Kaito's head (2.1).
   - Elowen stands at the near end of the counter, on the right, facing left. When she slams the bow down (7.1) she comes along the counter to Kaito's right, still facing left, and she stays there to the end.
   - The tables and the crowd are behind Kaito on the left, with the big man at the nearest table in the left foreground.
   - Over-the-shoulder shots: past Kaito (dark, bottom left) to Sarah or Elowen (4.1, 7.4).
@@ -47,6 +48,7 @@ Kaito Mizuno was thrown out of a castle with a Rank F skill and three copper coi
 
 ## Counting
 
+- **Inserts in the hall** lie on plain boards (`on=table`), or, where someone holds the bow, the grip lies across a palm with the fingers round it (`on=hands`).
 - **Words:** every word in NARR, speech, thought and SYSTEM windows, and on an insert the words written on the thing, counted as `scripts/lint-pages.cjs` counts them. This script also counts the two name boxes (2.2, 3.4), which the lint skips. SFX are not words. The white row on the last page (16.1) is drawn, not lettered; the lint counts it as one word, and so does this script.
 - **WORDLESS:** a panel with no NARR, name box, speech, thought or SYSTEM window. A panel marked "(SFX)" has sound effects only; one marked "(silent)" has no lettering at all.
 
@@ -54,23 +56,24 @@ Kaito Mizuno was thrown out of a castle with a Rank F skill and three copper coi
 
 ## Page 1 · right-hand · turn after
 Layout:
-- Row 1 (26%): 1.1, full width.
-- Row 2 (26%): 1.2 (40%) | 1.3 (60%).
-- Row 3 (48%): 1.4 (34%) | 1.5 (66%, bleeding off the foot).
+- Row 1 (32%): 1.1, full width.
+- Row 2 (23%): 1.2 (40%) | 1.3 (60%).
+- Row 3 (45%): 1.4 (34%) | 1.5 (66%, bleeding off the foot).
 
 **1.1**
 - **Set:** the guild hall, at the counter. **Framing:** MS.
-- **Who:** Kaito on the left, dusty and sweating, his palm on a big crystal ball. The ball is cloudy and chipped, with an old brass band clamped round an earlier crack. Sarah behind the counter on the right. The status window hangs over the ball, and the hall behind him laughs.
-- **About:** who he is, and that the room laughs at Rank F.
+- **Who:** Kaito on the left, dusty and sweating, his palm on a big crystal ball that stands on the counter. The ball is cloudy and chipped, with an old brass band clamped round an earlier crack. Sarah behind the counter on the right. The status window hangs over the ball, and the hall behind him laughs.
+- **About:** where and when, who he is, and that the room laughs at Rank F.
 - **Lettering:**
+  - NARR (top left): Three days later. Fernwick, a frontier town.
   - SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
-  - NARR (top left): Thrown out of a castle for Rank F.
-  - SFX (bottom left, from the hall): HAHAHA
-- **Words:** 15
+  - SFX (small, at the left, from the hall behind him): HAHAHA
+  - NARR (bottom left): Thrown out of a castle for Rank F.
+- **Words:** 22
 
 **1.2**
 - **Set:** the counter. **Framing:** CU.
-- **Who:** Kaito, jaw set, eyes on the window, his palm still on the ball.
+- **Who:** Kaito, jaw set, eyes on the window, his palm still on the ball on the counter.
 - **About:** what he believes his skill is.
 - **Lettering:**
   - NARR: My skill fixes anything.
@@ -95,7 +98,7 @@ Layout:
 
 **1.5** · the page's biggest panel
 - **Set:** the counter. **Framing:** MS, Kaito on the left and Sarah on the right.
-- **Who:** the rows blaze, and a new crack forks out from under the band, light spitting out of it. Kaito and Sarah are white-eyed, his palm still on the ball.
+- **Who:** the rows blaze, and a new crack forks out from under the band, light spitting out of it. Kaito and Sarah are white-eyed, his palm still on the ball on the counter.
 - **About:** his list is too long for the old ball. This panel turns the page.
 - **Lettering:**
   - SYSTEM (status, rows racing): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a cas—
@@ -103,7 +106,7 @@ Layout:
   - SFX (huge): CRACK!!
 - **Words:** 19
 
-**Page total: 55 words.**
+**Page total: 62 words.**
 
 ## Page 2 · left-hand
 Layout:
@@ -111,17 +114,15 @@ Layout:
 - Row 2 (30%): 2.2 (55%) | 2.3 (45%).
 - Row 3 (24%): 2.4, full width.
 
-**2.1** · the page's biggest panel
+**2.1** · WORDLESS (silent) · the page's biggest panel
 - **Set:** the guild hall: one long room, the quest board on the left, tables and tankards, the counter on the right under its sign. **Framing:** wide.
-- **Who:** every head has turned to the counter. The big man in the left foreground, his tankard stopped at his lips. Kaito at the counter, his hand up off the ball as if it bit him. Sarah behind the counter. At the near end of the counter, on the right, an elf with a broken bow has turned round.
-- **About:** where we are, and that the whole room saw it.
-- **Lettering:**
-  - NARR: Three days later. Fernwick, a frontier town.
-- **Words:** 7
+- **Who:** every head has turned to the counter. The big man in the left foreground, his tankard stopped at his lips. Kaito at the counter, his hand up off the cracked ball as if it bit him; the ball still stands on the counter. Sarah behind the counter, between Kaito and the elf. At the near end of the counter, on the right, an elf with a broken bow has turned round.
+- **About:** the whole room saw it.
+- **Words:** 0
 
 **2.2**
 - **Set:** behind the counter. **Framing:** MS.
-- **Who:** Sarah lifts the cracked ball in both hands, white-eyed.
+- **Who:** Sarah lifts the cracked ball off the counter in both hands, white-eyed.
 - **About:** what broke, and whose it is.
 - **Lettering:**
   - NAME BOX (beside her face): Miss Sarah [Guild Receptionist]
@@ -142,7 +143,7 @@ Layout:
 - **About:** he can't pay that.
 - **Words:** 0
 
-**Page total: 21 words.**
+**Page total: 14 words.**
 
 ## Page 3 · right-hand · turn after
 Layout:
@@ -167,7 +168,7 @@ Layout:
 
 **3.3**
 - **Set:** the end of the counter. **Framing:** insert.
-- **Who:** a paper lying on the counter.
+- **Who:** a paper lying on the counter's bare boards.
 - **About:** what the elf came in for: a mending job that pays.
 - **Lettering:**
   - SYSTEM (written on the paper): MEND MY BOW. / 50 SILVER.
@@ -275,7 +276,7 @@ Layout:
 
 **5.5** · WORDLESS (SFX)
 - **Framing:** insert, set into the corner of 5.4.
-- **Who:** the old brass band, fallen on the counter.
+- **Who:** the old brass band, fallen on the counter's boards.
 - **About:** what was added comes off. This panel turns the page.
 - **Lettering:**
   - SFX (small): clink
@@ -291,7 +292,7 @@ Layout:
 
 **6.1** · WORDLESS (silent) · the page's biggest panel
 - **Set:** the counter. **Framing:** insert.
-- **Who:** the ball, whole and clear as water, with no band, the guild's crest on its stand sharp again.
+- **Who:** the ball on the counter's boards, whole and clear as water, with no band, the guild's crest on its stand sharp again.
 - **About:** it is mended.
 - **Words:** 0
 
@@ -343,12 +344,12 @@ Layout:
 
 **7.2** · WORDLESS (silent)
 - **Set:** the counter. **Framing:** insert.
-- **Who:** the bow: snapped at the grip, the halves bound with cord.
+- **Who:** the bow on the counter's boards: snapped at the grip, the halves bound with cord.
 - **Words:** 0
 
 **7.3** · WORDLESS (silent)
 - **Set:** the counter. **Framing:** insert, close on the grip.
-- **Who:** her thumb on a pale, worn-smooth patch of the grip, where faint marks of something cut show through.
+- **Who:** the bow still lying on the boards, her thumb on a pale, worn-smooth patch of the grip, where faint marks of something cut show through.
 - **About:** something was written here once. The reader need not read it yet.
 - **Words:** 0
 
@@ -409,7 +410,7 @@ Layout:
 ## Page 9 · right-hand · turn after
 Layout:
 - Row 1 (56%): 9.1, full width, bleeding off the top.
-- Row 2 (44%): 9.2 (55%, insert) | 9.3 (45%).
+- Row 2 (44%): 9.2, full width.
 
 **9.1** · WORDLESS (SFX) · the page's biggest panel
 - **Set:** the counter. **Framing:** MS, low.
@@ -420,12 +421,6 @@ Layout:
 - **Words:** 0
 
 **9.2** · WORDLESS (silent)
-- **Framing:** insert.
-- **Who:** his hands on the bow in the light; the cord has gone.
-- **About:** what was added goes.
-- **Words:** 0
-
-**9.3** · WORDLESS (silent)
 - **Set:** the counter, in the light. **Framing:** CU.
 - **Who:** Elowen in the beam, both hands at her mouth.
 - **About:** this panel turns the page.
@@ -435,13 +430,14 @@ Layout:
 
 ## Page 10 · left-hand
 Layout:
-- Row 1 (36%): 10.1, full width.
-- Row 2 (28%): 10.2 (55%) | 10.3 (45%, insert).
+- Row 1 (42%): 10.1 (55%) | 10.2 (45%).
+- Row 2 (22%): 10.3, full width, insert, at 7.3's size and framing.
 - Row 3 (36%): 10.4, full width.
 
-**10.1** · the page's biggest panel
+**10.1**
 - **Set:** the counter. **Framing:** MS.
-- **Who:** the bow lies whole across Kaito's hands, long and pale with a silver string, its window beside it. Kaito, white-eyed.
+- **Who:** the bow lies whole across Kaito's hands, long and pale with a silver string, and the cord is gone. Its window beside it. Kaito, white-eyed.
+- **About:** what was added has gone, and the bow is what it was made.
 - **Lettering:**
   - SYSTEM (status): Repair complete. / Larkspur / Rank: LEGENDARY
 - **Words:** 5
@@ -453,9 +449,9 @@ Layout:
   - KAITO: Here you—
 - **Words:** 2
 
-**10.3**
-- **Framing:** insert, close on the grip.
-- **Who:** where her thumb wore the wood smooth, plain cut letters stand sharp.
+**10.3** · the page's main beat
+- **Framing:** insert, close on the grip, framed as 7.3 is so the two grips compare.
+- **Who:** the grip across Kaito's palm, his fingers round it. Where her thumb wore the wood smooth, plain cut letters stand sharp.
 - **About:** the carving has come back.
 - **Lettering:**
   - SYSTEM (cut in the grip): To whoever mends this bow:
@@ -479,7 +475,7 @@ Layout:
 
 **11.1**
 - **Framing:** insert, close on the grip.
-- **Who:** the next lines, cut in the wood.
+- **Who:** the next lines, cut in the wood, the grip still across Kaito's palm.
 - **Lettering:**
   - SYSTEM (cut in the grip): She'll never say thank you. / So: thank you.
 - **Words:** 8
@@ -505,7 +501,7 @@ Layout:
 
 **11.5** · WORDLESS (silent)
 - **Framing:** insert, set into the corner of 11.4, in the flashback.
-- **Who:** a small child's thumb pressed over freshly cut letters on the new grip.
+- **Who:** the new grip across a small palm, the child's thumb pressed over freshly cut letters.
 - **About:** she has covered the words since the day she got the bow. This panel turns the page.
 - **Words:** 0
 
@@ -519,7 +515,7 @@ Layout:
 
 **12.1**
 - **Framing:** insert, close on the grip.
-- **Who:** the last lines, her thumb lifted off them for the first time.
+- **Who:** the grip across Elowen's palm, her thumb lifted off the last lines for the first time.
 - **Lettering:**
   - SYSTEM (cut in the grip): Look after her. I can't. / — Her mother
 - **Words:** 7
@@ -573,7 +569,7 @@ Layout:
 
 **13.4**
 - **Framing:** insert, set into the corner of 13.3.
-- **Who:** the line he points at.
+- **Who:** the line he points at, the grip across her palm.
 - **About:** what her mother called.
 - **Lettering:**
   - SYSTEM (cut in the grip): She'll never say thank you.
@@ -581,7 +577,7 @@ Layout:
 
 **13.5** · the page's biggest panel
 - **Set:** the guild hall. **Framing:** wide.
-- **Who:** the whole hall flinches. The big man in the left foreground, Kaito recoiling at the counter, Elowen at the right, furious.
+- **Who:** the whole hall flinches. The big man in the left foreground, Kaito recoiling at the counter, Elowen at the right, furious. The clear ball stands back on the counter by Kaito.
 - **About:** this panel turns the page.
 - **Lettering:**
   - ELOWEN (shout, big): SHUT UP!!
@@ -591,9 +587,9 @@ Layout:
 
 ## Page 14 · left-hand
 Layout:
-- Row 1 (26%): 14.1, full width.
-- Row 2 (24%): 14.2 (45%) | 14.3 (55%).
-- Row 3 (50%): 14.4 (50%) | 14.5 (50%).
+- Row 1 (28%): 14.1 (60%) | 14.2 (40%).
+- Row 2 (26%): 14.3, full width.
+- Row 3 (46%): 14.4 (50%) | 14.5 (50%).
 
 **14.1**
 - **Set:** the counter. **Framing:** MS, Kaito on the left and Elowen on the right.
@@ -612,9 +608,10 @@ Layout:
   - SFX: GRRRUMBLE
 - **Words:** 1
 
-**14.3**
+**14.3** · the page's biggest panel
 - **Set:** the counter. **Framing:** MS.
 - **Who:** Elowen, chin up, plants herself at his side, the mended bow in her hand. Kaito holds the pouch.
+- **About:** the chapter's outcome: she is with him now.
 - **Lettering:**
   - ELOWEN: And I'm coming with you.
 - **Words:** 5
@@ -645,7 +642,7 @@ Layout:
 
 **15.1**
 - **Set:** the counter. **Framing:** MS, Kaito on the left and Elowen on the right.
-- **Who:** Elowen, smirking, grabs Kaito's wrist and slaps his palm down on the mended ball. Kaito, white-eyed.
+- **Who:** Elowen, smirking, grabs Kaito's wrist and slaps his palm down on the mended ball where it stands on the counter. Kaito, white-eyed.
 - **Lettering:**
   - ELOWEN: So. Let's see what I'm keeping an eye on.
 - **Words:** 9
@@ -659,7 +656,7 @@ Layout:
 
 **15.3** · the page's biggest panel
 - **Set:** the counter. **Framing:** MS.
-- **Who:** his palm on the clear ball, her hand on his wrist. The window opens, and the same rows run past where the old ball broke.
+- **Who:** his palm on the clear ball on the counter, her hand on his wrist. The window opens, and the same rows run past where the old ball broke.
 - **Lettering:**
   - SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a castle
 - **Words:** 15
@@ -688,7 +685,7 @@ Layout:
 
 **16.1** · the page's biggest panel
 - **Set:** the counter. **Framing:** MS, Kaito and Elowen at the counter, Sarah behind it.
-- **Who:** inside the window, under "a castle", one more row writes itself in white light too bright to letter. It is a row, not a flood: the ball under it is plainly whole and still, humming. Kaito and Sarah squint up at it. Elowen, her hand on his wrist, does not look up.
+- **Who:** inside the window, under "a castle", one more row writes itself in white light too bright to letter. It is a row, not a flood: the ball under his palm, on the counter, is plainly whole and still, humming. Kaito and Sarah squint up at it. Elowen, her hand on his wrist, does not look up.
 - **About:** the list goes on past a castle, and nobody can read it.
 - **Lettering:**
   - SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a castle / (one row of white light, no letters)
@@ -704,7 +701,7 @@ Layout:
 
 **16.3**
 - **Framing:** insert, set into the corner of 16.2.
-- **Who:** the grip, her thumb beside the last line, the words legible.
+- **Who:** the grip across her palm, her thumb beside "— Her mother", the words legible.
 - **About:** what she is looking at instead of the window.
 - **Lettering:**
   - SYSTEM (cut in the grip): Look after her. I can't. / — Her mother
@@ -716,9 +713,10 @@ Layout:
 
 ## Totals
 
-16 pages, 72 panels, 20 wordless (16 of them with no lettering at all, 4 with sound effects only): 28% of the panels. About 325 words (318 as the lint counts them, and 7 more in the two name boxes). At most 2 balloons in a panel, and at most 11 words in a balloon (14.1).
+16 pages, 71 panels, 20 wordless (16 of them with no lettering at all, 4 with sound effects only): 28% of the panels. About 325 words (318 as the lint counts them, and 7 more in the two name boxes). At most 2 balloons in a panel, and at most 11 words in a balloon (14.1).
 
 **Where the boarding moved a line from the story** (no words were cut or changed):
+- "Three days later. Fernwick, a frontier town." opens 1.1, above "Thrown out of a castle for Rank F.", so it reads as three days after the castle, not after the crack.
 - "Forty smiths. All with [Repair]. All failed." sits in 7.4 with "Go on. Fail.", over Kaito's shoulder.
 - 13.4 shows again the carved line Kaito points at, so "Your mother called it." has its object on the page.
 - 14.4 ends on his cut-off line, and both her shouts are in 14.5.
@@ -746,9 +744,9 @@ Layout:
 ## 2. Facts each turning point needs
 
 - **The crack (p. 1, before the first turn):**
-  - he is Kaito Mizuno, 28, with [Repair] at Rank F (1.1), thrown out of a castle for it (1.1), and he believes his skill fixes anything (1.2);
+  - he is Kaito Mizuno, 28, with [Repair] at Rank F (1.1), thrown out of a castle for it three days ago, and now in a frontier town, Fernwick (1.1); he believes his skill fixes anything (1.2);
   - the ball lists what he can mend, first a pot, then a sword, then "a cas—" (1.3, 1.5), and the hall laughs at it (1.1, 1.4);
-  - the old ball, already banded, cracks under his hand as the list runs (1.1, 1.5).
+  - the old ball, already banded, stands on the counter under his hand and cracks as the list runs (1.1, 1.5); it is still standing there, cracked, as the whole hall stares (2.1).
 - **The mended ball (p. 6, after the turn):**
   - the ball is worth more than the building (2.3), he has three coppers (3.1, 3.2), and Sarah will take the blame (3.5);
   - he knows her face from his own nights at a jammed copier (4.1-4.3);
@@ -759,8 +757,8 @@ Layout:
   - it is her mother's bow (7.1), snapped and bound with cord (7.2), and its grip is worn smooth under her thumb, over faint marks of something cut (7.3);
   - forty smiths with the same skill have failed (7.4).
 - **The twist (p. 12, after the turn):**
-  - he mends the bow (8.2, 8.5, 9.1), the cord is gone (9.2), and it is Larkspur, Rank LEGENDARY (10.1);
-  - letters stand where the grip was worn smooth (10.3, against 7.3);
+  - he mends the bow (8.2, 8.5, 9.1), and it lies whole without its cord (10.1, against 7.2): Larkspur, Rank LEGENDARY (10.1);
+  - letters stand where the grip was worn smooth (10.3, framed as 7.3 is);
   - they are addressed to whoever mends the bow (10.3, 10.4), and they thank him because "she'll never say thank you" (11.1);
   - long ago a small girl was given this bow by a woman's hand and covered the fresh letters with her thumb (11.4, 11.5);
   - they end "Look after her. I can't. — Her mother" (12.1), and Elowen whispers "...Mother." (12.4).
@@ -769,7 +767,7 @@ Layout:
   - she pays him the fee from her own paper (3.3, 14.1), which means bread (3.2, 14.2);
   - "Look after her" (12.1, 12.2) set against "Only to keep an eye on YOU!", and she is three hundred (14.5).
 - **The last page (p. 16, after the turn):**
-  - this ball cracked at "a cas—" (1.5) and is now as good as new (6.1, 6.3);
+  - this ball cracked at "a cas—" (1.5) and is now as good as new (6.1, 6.3), back on the counter (13.5);
   - with his palm on it the list reaches "a castle" and the ball holds (15.3, 15.4, 15.5);
   - the next row is white light, not words (16.1);
   - Elowen looks at her mother's last line, not at the window (16.2, 16.3), and starts "...Could you mend—" (16.2).

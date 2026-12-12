@@ -6,20 +6,25 @@
  *   node scripts/manga-pages.cjs repair-ch02 --mode=name
  *
  * Written in before the art lands (each warns, or is drawn as a stand-in, until it does):
- * looks `bigman`, `elowen-child`, `elowen-mother`; held `crystal-old`,
- * `crystal-old-cracked`, `crystal-clear`, `longbow-broken`, `tankard`; inserts
- * `object=crystal:old` / `:old:cracked` / `:clear`, `band`, `longbow-broken`,
- * `bow-grip:worn` / `:carved` / `:fresh`; the `(light)` row of a status window.
+ * looks `bigman` (always holding `tankard`), `elowen-child`, `elowen-mother`;
+ * held `crystal-old-cracked`, `crystal-clear` (Sarah's), `longbow-broken`,
+ * `tankard`; the ball standing on the counter under Kaito's reaching hand,
+ * `crystal=old|old-cracked|clear@kai` (1.1, 1.2, 1.5, 2.1, 13.5, 15.1, 15.3, 16.1);
+ * inserts `object=crystal:clear`, `band`, `longbow-broken`, `bow-grip:worn`
+ * (thumb on) / `:carved` / `:carved:thumb` / `:fresh` (a small thumb on); the grip
+ * held across a palm, `on=hands`; the `(light)` row of a status window; Sarah
+ * on a mark of her own in 2.1, `@0.62`, between Kaito and Elowen.
  * The CAST line reads a look as one word (`CAST_RE` in engine/parse.ts), so until
  * it takes a hyphen the `elowen-child` and `elowen-mother` lines are a parse
  * error and the child and her mother are drawn as plain mannequins.
+ * Every insert in the hall is `on=table` (`on=counter` is the shop's, with a till)
+ * or, where someone holds the bow, `on=hands`.
  *
  * The big man speaks as MAN: `BIG` is a reserved speaker (it letters a giant word).
  *
  * Stand-ins for what the story needs and the engine can't do:
- * - his palm on the ball: a held thing is drawn in a hand, so the ball sits in
- *   his reaching palm (1.1, 1.2, 1.5, 15.1, 15.3, 16.1); on p. 5 it is in
- *   Sarah's arms and his reaching hand is laid by it. The inserts lie on the counter.
+ * - his palm on the crack (5.1): from 2.2 to 6.3 Sarah holds the ball, so on
+ *   p. 5 it is in her arms and his reaching hand is laid by it.
  * - Elowen's broken bow slung on her back, and Gram's hilt in sacking over
  *   Kaito's shoulder: nothing is worn on the back. She carries the bow in her
  *   hand; Gram is not drawn (it does nothing this chapter). His road dust is not drawn.
@@ -39,9 +44,9 @@
  *   the mouth (LIMITS.md, the beard); the tankard tipped at his lips, and GLUG GLUG.
  * - her eyes wet at the rims as she glares (7.4): one face at a time; `glare`.
  * - his tie in her fist (8.3): `collar` closes on his lapel, both side on.
- * - the cord unwinding and dropping away (9.2): nothing draws a loose cord, only
- *   the binding of `longbow-broken`. 9.2 is his hands on the bow in the light, so
- *   the cord reads by being there on pp. 7-8 and gone on p. 10.
+ * - the cord unwinding and dropping away (p. 9): nothing draws a loose cord, only
+ *   the binding of `longbow-broken`, so the cord reads by being there on pp. 7-8
+ *   and gone from the whole bow on p. 10.
  * - the letters coming back stroke by stroke (10.3): `bow-grip:carved` is drawn
  *   cut and finished; the light is in the panels before it.
  * - the flashback in one frame (11.4): an object insert holds no hand and no
@@ -56,8 +61,6 @@
  * - scrubbing her eyes with her wrist (13.1): `weep`, both hands to the face.
  * - Sarah diving flat behind the counter and peeking over it (15.2, 15.4):
  *   `cower` behind the counter; nobody drops below it.
- * - her thumb beside "— Her mother" (16.3): `bow-grip:carved` has no thumb; the
- *   inset shows the words, and her hand is not in it.
  * - the guild by day: `time=day` on every insert in the hall.
  */
 export const REPAIR_CH02 = `TITLE: My Skill Is Only [Repair]?!
@@ -72,29 +75,29 @@ CAST mom = Mother, elowen-mother
 CAST chf = Chief, boss
 
 === PAGE 1
---- 26%
-> guild-hall | MS kai(panic, reach, crystal-old, right, @l) + sar(neutral, left, far, @r) | |
+--- 32%
+> guild-hall | MS kai(panic, reach, right, @l) + sar(neutral, left, far, @r) | | crystal=old@kai
+NARR (@tl): Three days later. Fernwick, a frontier town.
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
-NARR (@tl): Thrown out of a castle for Rank F.
-SFX (@bl): HAHAHA
---- 26%
-> guild-hall | CU kai(focus, reach, crystal-old, right) | | 40%
+SFX (small, @l): HAHAHA
+NARR (@bl): Thrown out of a castle for Rank F.
+--- 23%
+> guild-hall | CU kai(focus, reach, right) | | 40% crystal=old@kai
 NARR: My skill fixes anything.
 > guild-hall | MS sar(word, left, far) | | 60%
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot
 SAR: Can mend... a pot.
---- 48%
+--- 45%
 > guild-hall | MS man(laugh, toast, tankard, seat, right) | | 34%
 MAN (shout): A POT!
-> guild-hall | MS kai(shock, reach, crystal-old-cracked, right) + sar(shock, left, far) | | 66% bleed-b
+> guild-hall | MS kai(shock, reach, right) + sar(shock, left, far) | | 66% bleed-b crystal=old-cracked@kai
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a cas—
 SAR: A sword? A CAS—
 SFX (huge): CRACK!!
 
 === PAGE 2
 --- 46%
-> guild-hall | WS man(shock, toast, tankard, seat, near, @l) + kai(shock, ask, right, @c) + sar(shock, left, far, @c) + elo(cold, longbow-broken, left, near, @r) + crowd(shock) | | bleed-t zoom=0.8
-NARR: Three days later. Fernwick, a frontier town.
+> guild-hall | WS man(shock, toast, tankard, seat, near, @l) + kai(shock, ask, right, @c) + sar(shock, left, far, @0.62) + elo(cold, longbow-broken, left, near, @r) + crowd(shock) | | bleed-t zoom=0.8 crystal=old-cracked@kai
 --- 30%
 > guild-hall | MS sar(shock, hold, crystal-old-cracked, left, far) | | 55%
 TAG: Miss Sarah [Guild Receptionist]
@@ -111,7 +114,7 @@ SAR (shout): It's worth more than this BUILDING!
 SFX: GRRRUMBLE
 KAI (free): ...Not even bread money.
 --- 34%
-> guild-hall | CU | | 35% object=paper on=counter time=day
+> guild-hall | CU | | 35% object=paper on=table time=day
 SYSTEM: MEND MY BOW. / 50 SILVER.
 > guild-hall | MS elo(cold, hold, paper, left) | | 65%
 TAG: Elowen [Elf Archer]
@@ -147,12 +150,12 @@ SFX: TAP
 --- 42%
 > guild-hall | MS kai(squint, reach, right) + sar(squint, clutch, crystal-old-cracked, left, far) | repair | bleed-b
 SFX (huge): VWOOOM
-> guild-hall | CU | | inset-br 32% object=band on=counter time=day
+> guild-hall | CU | | inset-br 32% object=band on=table time=day
 SFX (small): clink
 
 === PAGE 6
 --- 40%
-> guild-hall | CU | | bleed-t object=crystal:clear on=counter time=day
+> guild-hall | CU | | bleed-t object=crystal:clear on=table time=day
 --- 32%
 > guild-hall | MS sar(cry, show, crystal-clear, left, far) | | 58%
 SYSTEM (status): Repair complete. / Guild Reading Crystal / Rank: RARE
@@ -169,9 +172,9 @@ SFX: GLUG GLUG
 > guild-hall | MS kai(shock, recoil, right) + elo(fury, pound, longbow-broken, left) | | 58%
 SFX: SLAM
 ELO: My mother's bow.
-> guild-hall | CU | | 42% object=longbow-broken on=counter time=day
+> guild-hall | CU | | 42% object=longbow-broken on=table time=day
 --- 22%
-> guild-hall | CU | | object=bow-grip:worn on=counter time=day
+> guild-hall | CU | | object=bow-grip:worn on=table time=day
 --- 48%
 > guild-hall | MS elo(glare, chin-up, loom, left) + kai(fg, @l) | | bleed-b
 ELO: Forty smiths. All with [Repair]. All failed.
@@ -198,17 +201,16 @@ SFX: TAP
 SFX (huge): VWOOOOM
 SFX (small): twang
 --- 44%
-> guild-hall | MS kai(squint, hold, longbow, right) | repair | 55% insert
-> guild-hall | CU elo(shock, muffle, left) | | 45% light=l beam
+> guild-hall | CU elo(shock, muffle, left) | | light=l beam
 
 === PAGE 10
---- 36%
-> guild-hall | MS kai(shock, hold, longbow, right) | |
+--- 42%
+> guild-hall | MS kai(shock, hold, longbow, right) | | 55%
 SYSTEM (status): Repair complete. / Larkspur / Rank: LEGENDARY
---- 28%
-> guild-hall | MS kai(neutral, proffer, longbow, right) + elo(shock, muffle, left) | | 55%
+> guild-hall | MS kai(neutral, proffer, longbow, right) + elo(shock, muffle, left) | | 45%
 KAI: Here you—
-> guild-hall | CU | | 45% object=bow-grip:carved on=counter time=day
+--- 22%
+> guild-hall | CU | | object=bow-grip:carved on=hands time=day
 SYSTEM: To whoever mends this bow:
 --- 36%
 > guild-hall | CU kai(word, hold, longbow, chin-down, right) | |
@@ -216,7 +218,7 @@ KAI: To whoever mends this bow... Hm?
 
 === PAGE 11
 --- 26%
-> guild-hall | CU | | 45% object=bow-grip:carved on=counter time=day
+> guild-hall | CU | | 45% object=bow-grip:carved on=hands time=day
 SYSTEM: She'll never say thank you. / So: thank you.
 > guild-hall | CU elo(shock, left) | | 55%
 --- 26%
@@ -224,11 +226,11 @@ SYSTEM: She'll never say thank you. / So: thank you.
 ELO: Give me that!
 --- 48%
 > forest-road | MS kid(squint, clutch, longbow, left) + mom(offer, fg, @l) | nowagon | flashback
-> forest-road | CU | | inset-br 38% flashback object=bow-grip:fresh on=ground time=day
+> forest-road | CU | | inset-br 38% flashback object=bow-grip:fresh on=hands time=day
 
 === PAGE 12
 --- 18%
-> guild-hall | CU | | object=bow-grip:carved on=counter time=day
+> guild-hall | CU | | object=bow-grip:carved on=hands time=day
 SYSTEM: Look after her. I can't. / — Her mother
 --- 62%
 > guild-hall | MS kai(sad, chin-down, left, @l) + elo(cry, clutch, longbow, front, near, @r) | | bleed-lr
@@ -246,23 +248,23 @@ ELO (shout): It's n-not like I'm grateful!
 --- 28%
 > guild-hall | MS kai(tired, point, right) + elo(blush, clutch, longbow, left) | |
 KAI: ...Your mother called it.
-> guild-hall | CU | | inset-br 34% object=bow-grip:carved on=counter time=day
+> guild-hall | CU | | inset-br 34% object=bow-grip:carved on=hands time=day
 SYSTEM: She'll never say thank you.
 --- 40%
-> guild-hall | WS man(shock, tankard, seat, near, @l) + kai(shock, recoil, right, @c) + elo(fury, clutch, longbow, left, @r) + crowd(shock) | | bleed-b zoom=0.7
+> guild-hall | WS man(shock, tankard, seat, near, @l) + kai(shock, recoil, right, @c) + elo(fury, clutch, longbow, left, @r) + crowd(shock) | | bleed-b zoom=0.7 crystal=clear@kai
 ELO (shout, big): SHUT UP!!
 
 === PAGE 14
---- 26%
-> guild-hall | MS kai(shock, recoil, right) + elo(cold, push, pouch, left) | |
+--- 28%
+> guild-hall | MS kai(shock, recoil, right) + elo(cold, push, pouch, left) | | 60%
 ELO: Your fee. Fifty silver. Don't let it go to your head.
---- 24%
-> guild-hall | MS kai(shock, hold, pouch, chin-down, right) | | 45%
+> guild-hall | MS kai(shock, hold, pouch, chin-down, right) | | 40%
 KAI: ...Bread.
 SFX: GRRRUMBLE
-> guild-hall | MS kai(neutral, hold, pouch, right) + elo(proud, clutch, longbow, chin-up, left) | | 55%
+--- 26%
+> guild-hall | MS kai(neutral, hold, pouch, right) + elo(proud, clutch, longbow, chin-up, left) | |
 ELO: And I'm coming with you.
---- 50%
+--- 46%
 > guild-hall | MS kai(neutral, right) + elo(blush, clutch, longbow, left) | | 50%
 KAI: Because your mother said to look after—
 > guild-hall | CU elo(blush, point, left) | | 50%
@@ -271,12 +273,12 @@ ELO (shout): Only to keep an eye on YOU!
 
 === PAGE 15
 --- 30%
-> guild-hall | MS kai(shock, reach, crystal-clear, right) + elo(smirk, grab, left) | | 60%
+> guild-hall | MS kai(shock, reach, right) + elo(smirk, grab, left) | | 60% crystal=clear@kai
 ELO: So. Let's see what I'm keeping an eye on.
 > guild-hall | MS sar(squint, shield, cower, left, far) | | 40%
 SAR (shout): NOT THE BALL!!
 --- 38%
-> guild-hall | MS kai(shock, reach, crystal-clear, right) + elo(cold, grab, left) | |
+> guild-hall | MS kai(shock, reach, right) + elo(cold, grab, left) | | crystal=clear@kai
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a castle
 --- 32%
 > guild-hall | MS sar(shock, cower, left, far) | | 45%
@@ -286,12 +288,12 @@ MAN (shout): A... CASTLE?!
 
 === PAGE 16
 --- 56%
-> guild-hall | MS kai(squint, reach, crystal-clear, chin-up, right) + elo(grief, grab, left) + sar(squint, left, far) | | bleed-t
+> guild-hall | MS kai(squint, reach, chin-up, right) + elo(grief, grab, left) + sar(squint, left, far) | | bleed-t crystal=clear@kai
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a castle / (light)
 SFX: HMMMMMM
 --- 44%
 > guild-hall | CU elo(grief, clutch, longbow, left) | | bleed-b
 ELO (whisper, small): ...Could you mend—
-> guild-hall | CU | | inset-bl 36% object=bow-grip:carved on=counter time=day
+> guild-hall | CU | | inset-bl 36% object=bow-grip:carved:thumb on=hands time=day
 SYSTEM: Look after her. I can't. / — Her mother
 `;
