@@ -16,6 +16,7 @@ import { FEMALE, headOf, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, fxTime, hash, rng } from "../engine/util";
+import { landingsOf } from "../engine/reach";
 import { propOfMove } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, doorOpenAt, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
@@ -1877,10 +1878,16 @@ export const drawCast = (
   }
   // a hand that takes hold of someone goes back on top of whoever was painted over it
   const grabber = order.find((p, i) => (p.act.poseName === "grab" || p.act.poseName === "collar" || p.act.poseName === "cradle") && i < order.length - 1 && !isLying(p));
-  // (in a 3D set every hand put on someone (engine/reach.ts) goes back on top: both guards' grips, a shove's palms)
-  const onSomeone = (p: (typeof order)[number], i: number) => i < order.length - 1 && !isLying(p) && ON_SOMEONE.has(p.act.poseName) && (p.reaching?.hands.length ?? 0) > 0;
-  const onto = world3d ? order.filter(onSomeone) : [];
-  for (const p of onto.length > 0 ? onto : grabber ? [grabber] : []) {
+  // (in a 3D set every hand put on someone (engine/reach.ts) goes back on top of them if they were painted over it:
+  // both guards' grips, a shove's palms)
+  const landed = world3d ? landingsOf(shot, localT).filter((l) => l.touches) : [];
+  const drawnAt = (index: number) => order.findIndex((q) => world3d?.byPlace.get(q)?.index === index);
+  const onSomeone = (p: (typeof order)[number], i: number) => {
+    const me = world3d?.byPlace.get(p)?.index;
+    return !isLying(p) && ON_SOMEONE.has(p.act.poseName) && landed.some((l) => l.index === me && drawnAt(l.other) > i);
+  };
+  const onto = world3d && landed.length > 0 ? order.filter(onSomeone) : null;
+  for (const p of onto ?? (grabber ? [grabber] : [])) {
     passes.push({ place: p, armsOnly: true });
   }
   for (const { place, armsOnly } of passes) {
