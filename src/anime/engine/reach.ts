@@ -314,6 +314,14 @@ const beatFor = (gesture: string): Beat | undefined => (styleNow() === "cel" ? (
  */
 const POINT_CLEAR = 2.2;
 const POINT_CLEAR_OWN = 2;
+/**
+ * A finger held that far back is on a bent arm (shorter than this of the arm's span), and in the cel finish its elbow
+ * goes out to the side, a little down and back (body space): the upper arm and its sleeve stand out past the shoulder
+ * and its plate, and the forearm comes forward from the elbow, where an elbow dropped under a raised hand put the
+ * forearm behind the shoulder and the hand seemed to come out of the pauldron.
+ */
+const POINT_BENT = 0.72;
+const POINT_BENT_POLE = [1, -0.45, -0.35] as const;
 
 /** A point thrown with a lunge puts the fingertip on the brow; a reach stops short. */
 const touchesWith = (p: Staged, gesture: string) =>
@@ -330,10 +338,17 @@ const weightOf = (p: Staged, gesture: string) => {
   return 0;
 };
 
-/** The gesture of the two (the one made now, or the one the hands are leaving) that reaches for someone. */
+/** The gestures the script writes for a figure (its chain), not the ones the staging adds (a hand that talks). */
+const writtenOf = (p: Staged) => [p.subject.pose, p.subject.pose2 ?? "", ...(p.subject.poses ?? []).map((b) => b.name)];
+
+/**
+ * The gesture of the two (the one made now, or the one the hands are leaving) that reaches for someone. (In the cel
+ * finish a hand that only talks, the free hand lifted on the words (stage.ts liveArms), is not aimed at anyone: a hand
+ * goes to the other's face only when the script writes it.)
+ */
 const beatOf = (p: Staged): string | null => {
   for (const g of [p.gesture, p.gestureFrom]) {
-    if (g && BEATS[g]) {
+    if (g && BEATS[g] && !(styleNow() === "cel" && g === "reach" && !writtenOf(p).includes(g))) {
       return g;
     }
   }
@@ -564,6 +579,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       let aimAngle: number | undefined;
       let wristRig: Pt = goalRig;
       let tip = a.tip;
+      let bent = false;
       if (!t) {
         // a finger pointed at someone stops short of them: the hand out along the line from the shoulder, the finger
         // aimed. (Someone near the lens is pointed at across the frame, as a drawn point reads, not straight down it.)
@@ -596,6 +612,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
           z = r.z;
           aimAngle = Math.atan2(goalRig.y - r.y, goalRig.x - r.x);
           tip = 0;
+          bent = styleNow() === "cel" && out < span * POINT_BENT;
         }
       } else if (a.aim === "up") {
         // a palm laid flat on someone: fingers up and a little forward on a chest, forward and down on a shoulder below
@@ -613,7 +630,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
         grip: a.grip,
         ...(aimAngle === undefined ? {} : { aim: aimAngle }),
       });
-      let pole = poleFor(a.side, goalRig.y < me.build.shoulderY + 0.5);
+      let pole: V3 = bent ? [a.side * POINT_BENT_POLE[0], POINT_BENT_POLE[1], POINT_BENT_POLE[2]] : poleFor(a.side, goalRig.y < me.build.shoulderY + 0.5);
       // the wrist short of the mark by the hand's reach past it, along the way the drawn hand points
       const k = tip > 0 && aimAngle !== undefined ? handLen * tip : 0;
       const w: Pt = { x: wristRig.x - Math.cos(aimAngle ?? 0) * k, y: wristRig.y - Math.sin(aimAngle ?? 0) * k };
@@ -758,8 +775,14 @@ export type FloorPick = { index: number; at: Spot; weight: number };
 
 /** The trunk bows this far at the hips (radians) for a thing on the floor: tried in turn until the hand gets there. */
 const PICK_LEANS = [0, 0.2, 0.4, 0.55, 0.7, 0.85, 1.05];
-/** ...and on to these, in the cel finish (on the knees the body goes forward onto the hand). */
+/**
+ * ...and on to these, in the cel finish: on the knees the trunk stops at about 55 degrees and the hips sit back
+ * toward the heels (body.ts KNEEL_TRUNK_MOST); on the feet the trunk stops at PICK_STAND_TRUNK and the rest of the
+ * bow bends the knees, PICK_STAND_KNEES head radii lower per radian.
+ */
 const PICK_LEANS_DEEP = [1.2, 1.32, 1.45];
+const PICK_STAND_TRUNK = 0.9;
+const PICK_STAND_KNEES = 7;
 /** ...and the chest turned on the hips toward it, tried in this order (radians, the cel finish). */
 const PICK_TWISTS = [0, 0.35, -0.35, 0.7, -0.7];
 
@@ -781,9 +804,13 @@ const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
   // (in the cel finish a thing lying off to one side, toward the lens or away, is bowed to with the chest turned toward
   // it, so the hand goes down onto it, not into the air beside it)
   const twists = styleNow() === "cel" ? PICK_TWISTS : [0];
+  const cel = styleNow() === "cel";
+  const standing = cel && !me.place.subject.flags.some((f) => f === "kneeling" || f === "seiza" || f === "floor" || f === "seat" || f === "kerb");
+  const bodyOf = (bend: number) =>
+    standing && bend > PICK_STAND_TRUNK ? { bend: PICK_STAND_TRUNK, crouch: (bend - PICK_STAND_TRUNK) * PICK_STAND_KNEES } : { bend };
   for (const twist of twists) {
-    for (const bend of styleNow() === "cel" ? [...PICK_LEANS, ...PICK_LEANS_DEEP] : PICK_LEANS) {
-      const sk = resolve(me, arrived(me.place, gesture, { hands: [goal], bend, ...(twist === 0 ? {} : { twist }) }));
+    for (const bend of cel ? [...PICK_LEANS, ...PICK_LEANS_DEEP] : PICK_LEANS) {
+      const sk = resolve(me, arrived(me.place, gesture, { hands: [goal], ...bodyOf(bend), ...(twist === 0 ? {} : { twist }) }));
       const miss = Math.hypot(sk.right.hand.x - w.x, sk.right.hand.y - w.y);
       if (miss < best.miss - 0.05) {
         best = { bend, twist, miss, sk };
@@ -803,7 +830,13 @@ const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
     const thigh = mix(leg.root, leg.mid, 0.6);
     hands.push({ gesture, side: -side, hand: add(thigh, [-side * 0.3, 0.5, 0.25]), pole: [-side * 0.9, 0, -0.6], grip: "flat", aim: 1.2 });
   }
-  return { hands, ...(best.bend > 0 ? { bend: best.bend * weight } : {}), ...(best.twist === 0 ? {} : { twist: best.twist * weight }) };
+  const posed = bodyOf(best.bend);
+  return {
+    hands,
+    ...(posed.bend > 0 ? { bend: posed.bend * weight } : {}),
+    ...(posed.crouch ? { crouch: posed.crouch * weight } : {}),
+    ...(best.twist === 0 ? {} : { twist: best.twist * weight }),
+  };
 };
 
 /** What decides a figure's pose and where the lens has it, as a key (all of its place but the script's own subject). */
@@ -901,8 +934,12 @@ export type LeafPush = { index: number; edges: [Spot, Spot] };
  * Both hands of someone in the gap of doors being shut sent onto the leaves' meeting edges, the palm flat on each,
  * each hand to the edge on its own side of the frame.
  */
-/** How far the fingers of a hand flat on a leaf lean out from straight up (of the rise). */
+/**
+ * How far the fingers of a hand flat on a leaf lean out from straight up (of the rise); in the cel finish they point
+ * out along the leaf, a little up, the heel of the hand pressing, so the hand reads as shoving the door, not a wave.
+ */
 const PUSH_FINGERS_OUT = 0.3;
+const PUSH_FINGERS_OUT_CEL = 2.2;
 
 const pushHands = (me: Drawn, gesture: string, edges: [Spot, Spot]): HandGoal[] => {
   const shoulders = [1, -1].map((side) => ({ side, x: rigToFrame(me, (side > 0 ? me.sk.right : me.sk.left).shoulder).x }));
@@ -920,7 +957,7 @@ const pushHands = (me: Drawn, gesture: string, edges: [Spot, Spot]): HandGoal[] 
     // (the heel of the hand on the edge, the wrist short of it along the arm; the palm flat on the leaf, fingers up)
     const short = handSizeOf(Boolean(me.look?.male)) * HAND_SCALE * 0.4;
     const w: Pt = { x: goalRig.x - Math.cos(along) * short, y: goalRig.y - Math.sin(along) * short };
-    const aim = Math.atan2(-1, PUSH_FINGERS_OUT * Math.sign(goalRig.x - shoulderRig.x));
+    const aim = Math.atan2(-1, (styleNow() === "cel" ? PUSH_FINGERS_OUT_CEL : PUSH_FINGERS_OUT) * Math.sign(goalRig.x - shoulderRig.x));
     hands.push({ gesture, side, hand: rigToBody(me.view, w, (me.f.depth - at.depth) / HEAD_R), pole: [side * 0.6, -1, -0.5], grip: "flat", aim });
   }
   return hands;

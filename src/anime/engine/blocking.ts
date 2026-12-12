@@ -157,6 +157,11 @@ const HOLD_BEHIND = 0.45;
  * in to the arm, well round from the lens, and the one held stands in front of the two who hold him.
  */
 const HOLD_BEHIND_GRAB = 0.2;
+/**
+ * ...and each further one who comes to hold the same man, this much further behind than the last (metres, the cel
+ * finish): two guards are seen at two depths, not abreast like a pair of bookends.
+ */
+const HOLD_STAGGER = 0.25;
 /** How much nearer the scene's side the ends of a row of three or more stand than its middle (metres): an arc. */
 const ROW_ARC = 0.4;
 /** (the closer contact onto someone low is the world staging's, in the cel finish) */
@@ -413,6 +418,12 @@ const FULL: Record<string, number> = { lunge: 1.7, loom: 0.45 };
 const OPEN: Record<string, number> = { lunge: 0.45, loom: 0.22 };
 /** A loom goes no nearer than this, and no further than this (metres). */
 const LOOM_MOST = 0.32;
+/**
+ * (the cel finish) A loom's trunk goes over the other and the chin comes down (stage.ts): its feet stop this much
+ * further off than bodies at rest touch (m), the head and shoulders' lean and clear air past it, so neither a cape nor
+ * an arm goes over the other body.
+ */
+const LOOM_AIR_CEL = 0.24;
 /** An advance over the floor for each of the 2D staging's head radii. */
 const ADVANCE_K = 3;
 /** How much of the ground someone backs off a lunge or a loom covers again, after them (the trunk leans in for the rest). */
@@ -496,7 +507,7 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
       continue;
     }
     let at = was.at;
-    if (was.sat && !sitting(p)) {
+    if (was.sat && !sitting(p) && !p.subject.flags.includes("kneeling")) {
       at = add(at, mul(line, (p.turn < 0 ? -1 : 1) * OFF_SEAT * 0.4));
     }
     feet[i] = floorAt(at);
@@ -540,6 +551,7 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
       }
     } else {
       // beside whoever is here: each new one on its side of the nearest placed one, in the script's order
+      let holders = 0;
       for (const i of fresh) {
         const p = places[i] as Placement;
         const mine = rankOf(p);
@@ -566,7 +578,9 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
         const gap = pairGap(places, fp, yaw, side > 0 ? near : i, side > 0 ? i : near);
         // (one who comes to lay hold of someone already here takes them from a little behind, in the cel finish: a
         // man held between two guards is not three in a row)
-        const behind = contactOf(p) !== null && !fixed[near] && styleNow() === "cel" ? -(grabsArm(p) ? HOLD_BEHIND_GRAB : HOLD_BEHIND) : 0;
+        const holds = contactOf(p) !== null && !fixed[near] && styleNow() === "cel";
+        const behind = holds ? -((grabsArm(p) ? HOLD_BEHIND_GRAB : HOLD_BEHIND) + holders * HOLD_STAGGER) : 0;
+        holders += holds ? 1 : 0;
         feet[i] = floorAt(add(add(anchor, mul(along, side * gap)), mul(stage.side, toward(p) + behind)));
       }
     }
@@ -772,7 +786,7 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
         const frac = along / (FULL[verb] ?? 1);
         let reach = OPEN[verb] ?? 0.3;
         if (other) {
-          const stop = bl.stop[i] || minGap(bl, i, j) + (verb === "loom" ? 0.03 : 0);
+          const stop = bl.stop[i] || minGap(bl, i, j) + (verb === "loom" ? (stagingCel() ? LOOM_AIR_CEL : 0.03) : 0);
           reach = Math.max(0, gap - stop);
           if (verb === "loom") {
             reach = Math.min(reach, LOOM_MOST);

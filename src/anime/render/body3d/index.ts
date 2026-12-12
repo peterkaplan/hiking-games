@@ -1094,6 +1094,9 @@ const foldsOf = (pose: Pose3, build: Build, place: (p: V3) => V3, skirt: BufferG
   return hangs ? { bends, drape: [box.max.y - 0.25, box.min.y] } : { bends };
 };
 
+/** (the cel finish) A body on its knees bowed this far (radians, from and to) has a neck this far below its chin. */
+const NECK_BOWED = [0.25, 0.6, 0.3] as const;
+
 /**
  * Draw a body posed in depth (engine/body.ts): seated, kneeling, bowed,
  * striding, a hand at the cheek. The torso is carried to the pose point by
@@ -1144,7 +1147,11 @@ const drawPosed = (ctx: CanvasRenderingContext2D, look: Look, sk: Skeleton, o: B
     // the neck goes where the drawn head went: to the top of the posed neck, turned with it
     const n = toView(body.neck, [0, 0, 0], view);
     const head = sk.head;
-    const neck = geometryOf(neckMesh(g, o.neck));
+    // (in the cel finish a body bowed forward on its knees, for a thing on the floor, has its trunk out from under the
+    // drawn head: the neck stops just under the chin instead of hanging on down over the chest to the collar's height)
+    const bowed = video && body.posture === "kneel" ? smoothstep(NECK_BOWED[0], NECK_BOWED[1], body.chest) : 0;
+    const rig = bowed > 0 ? { ...o.neck, bottom: g.build.shoulderY + 0.3 + (o.neck.chinY + NECK_BOWED[2] - g.build.shoulderY - 0.3) * bowed } : o.neck;
+    const neck = geometryOf(neckMesh(g, rig));
     fresh.push(neck);
     const matrix = new Matrix4()
       .makeTranslation(head.x - bx, -(head.y - by), n[2])

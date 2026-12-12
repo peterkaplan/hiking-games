@@ -676,8 +676,12 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   if (swing === 0 && n === 2) {
     swing = pairSwingOf(stage, bl, cast) ?? 0;
   }
-  // (in the cel finish) a two-shot of two who talk is slanted off square to their line, one of them nearer the lens
-  const slant = slantOf(episode, shot, bl, cast);
+  // (in the cel finish) a two-shot of two who talk is slanted off square to their line, the one who is not speaking
+  // nearer the lens; flat if the slant would not show the speaker three-quarter to it
+  let slant = slantOf(shot, bl, cast);
+  if (slant !== 0 && !slantShows(shot, bl, groupLens(episode, shot, stage, world, cast, focus, swing + slant), cast)) {
+    slant = 0;
+  }
   swing += slant;
   // a wide shot of the court with the King marked among them: they stand beside him at his throne for it
   const court = crowned && framing === "WS" ? besideTheThrone(episode, bl, stage, cast, swing) : [];
@@ -721,17 +725,26 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
 
 /**
  * A two-shot of two who play to each other with no hands meeting (the cel finish) is slanted this far off square to
- * the line through them (radians: 20 to 35 degrees), as far as puts this much depth between them (m): one of them
- * nearer the lens, three-quarter from behind, the other further, three-quarter to it. Two who touch (a hold, a shove,
- * a fingertip driven onto a brow with a lunge) stay square to it, flat, where the hands read.
+ * the line through them (radians: 20 to about 29 degrees), as far as puts this much depth between them (m): one of
+ * them nearer the lens, three-quarter from behind (turned no more than about 110 degrees from the lens, so a cheek
+ * line still shows), the other further, three-quarter to it. Two who touch (a hold, a shove, a fingertip driven onto a
+ * brow with a lunge), or one who reaches or points at the other or holds a thing out to them, stay square to it,
+ * flat, where the hands read.
  */
 const SLANT_LEAST = 0.35;
-const SLANT_MOST = 0.61;
+const SLANT_MOST = 0.5;
 const SLANT_DEPTH = 0.55;
 /** Gestures that put a hand on the other: their two-shot stays flat. */
 const HANDS_MEET = new Set(["collar", "grab", "push", "cradle", "hug", "cling", "bar"]);
+/** ...and gestures aimed at the other (a hand or a finger at the face, a thing held out to them): flat too. */
+const AIMED_AT = new Set(["point", "reach", "offer", "proffer", "thrust"]);
 /** Flags that already stage a figure in depth, or turn it on its own: no slant. */
 const STAGED_ALREADY = new Set(["near", "far", "fg", "silhouette", "front", "profile"]);
+/**
+ * Whoever the slant must show the lens (the one who speaks) is turned from it, square to the other, at most this far
+ * short of side on (radians) over the whole shot: three-quarter to the lens, not past profile. Failing that, flat.
+ */
+const SLANT_SEEN = 0.17;
 
 /** Whether a shot is a two-shot the lens slants (from the script alone), with the two subjects' ids. */
 const slantedPair = (shot: Shot): [string, string] | null => {
@@ -745,7 +758,7 @@ const slantedPair = (shot: Shot): [string, string] | null => {
   }
   for (const x of two) {
     const gestures = [x.pose, x.pose2 ?? "", ...(x.poses ?? []).map((p) => p.name)];
-    if (gestures.some((g) => HANDS_MEET.has(g)) || (x.moves ?? []).some((m) => m.verb === "lunge")) {
+    if (gestures.some((g) => HANDS_MEET.has(g) || AIMED_AT.has(g)) || (x.moves ?? []).some((m) => m.verb === "lunge")) {
       return null;
     }
     if (x.flags.some((f) => STAGED_ALREADY.has(f))) {
@@ -756,38 +769,24 @@ const slantedPair = (shot: Shot): [string, string] | null => {
 };
 
 /**
- * Which of a slanted pair comes nearer the lens: on the reverse (their last shot together in the scene stood one of
- * them nearer, by a slant, `near`/`far` or a shoulder seen past) the other one; else whoever is not heard last.
+ * Which of a slanted pair the lens must see three-quarter to it: whoever speaks (or thinks aloud) in the shot, else
+ * the one the shot is about (the layout's figure in focus). The other one comes nearer the lens, turned from it.
+ * Null when both speak: a slant would put one speaker's line on their back, so the two-shot stays square.
  */
-const nearerOf = (episode: Episode, shot: Shot, ids: [string, string]): string => {
-  const at = episode.shots.indexOf(shot);
-  for (let k = at - 1; k >= 0; k -= 1) {
-    const prev = episode.shots[k];
-    if (!prev || prev.location !== shot.location) {
-      break;
-    }
-    const both = ids.every((id) => prev.subjects.some((x) => x.id === id));
-    if (!both) {
-      continue;
-    }
-    // (a shoulder seen past, `fg`, was the nearer)
-    const flagged = prev.subjects.find((x) => ids.includes(x.id) && (x.flags.includes("near") || x.flags.includes("fg")));
-    const far = prev.subjects.find((x) => ids.includes(x.id) && x.flags.includes("far"));
-    let was: string | null = flagged?.id ?? (far ? (ids.find((id) => id !== far.id) ?? null) : null);
-    if (!was) {
-      const pair = slantedPair(prev);
-      was = pair ? nearerOf(episode, prev, pair) : null;
-    }
-    if (was) {
-      return ids.find((id) => id !== was) ?? ids[0];
-    }
+const seenOf = (shot: Shot, ids: [string, string]): string | null => {
+  const speaks = ids.filter((id) => shot.lines.some((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === id));
+  if (speaks.length === 2) {
+    return null;
   }
-  const heard = [...shot.lines].reverse().find((l) => l.speakerId !== null && ids.includes(l.speakerId));
-  return heard ? (ids.find((id) => id !== heard.speakerId) ?? ids[0]) : ids[0];
+  if (speaks[0]) {
+    return speaks[0];
+  }
+  const lead = focusOf(placesOf(shot));
+  return lead && ids.includes(lead.subject.id) ? lead.subject.id : ids[0];
 };
 
 /** The slant a two-shot takes (radians, added to the swing: positive brings the one on the frame's right nearer), or 0. */
-const slantOf = (episode: Episode, shot: Shot, bl: Blocking, cast: number[]): number => {
+const slantOf = (shot: Shot, bl: Blocking, cast: number[]): number => {
   const ids = slantedPair(shot);
   const [i, j] = cast;
   if (!ids || cast.length !== 2 || i === undefined || j === undefined || bl.partner[i] !== j || bl.partner[j] !== i) {
@@ -800,11 +799,40 @@ const slantOf = (episode: Episode, shot: Shot, bl: Blocking, cast: number[]): nu
   if (!(pi && pj && fi && fj) || pi.turn === 0 || pj.turn === 0 || Math.sign(pi.turn) === Math.sign(pj.turn) || bl.touch[i]?.[j]) {
     return 0;
   }
+  const seenId = seenOf(shot, ids);
+  if (seenId === null) {
+    return 0;
+  }
   const d = Math.hypot(fi[0] - fj[0], fi[2] - fj[2]);
   const slant = clamp(Math.asin(clamp(SLANT_DEPTH / Math.max(0.01, d))), SLANT_LEAST, SLANT_MOST);
-  // (the one facing left stands on the frame's right)
+  // (the one facing left stands on the frame's right; the one not seen comes nearer)
   const onRight = pi.turn < 0 ? pi : pj;
-  return nearerOf(episode, shot, ids) === onRight.subject.id ? slant : -slant;
+  return seenId === onRight.subject.id ? -slant : slant;
+};
+
+/**
+ * Whether the one a slanted two-shot must show (seenOf) is turned to the lens, square to the other, no further than
+ * SLANT_SEEN short of side on, wherever the shot's moves take the two (the lens at rest).
+ */
+const slantShows = (shot: Shot, bl: Blocking, cam: WorldCam, cast: number[]): boolean => {
+  const ids = slantedPair(shot);
+  const seenId = ids ? seenOf(shot, ids) : null;
+  const i = cast.find((k) => bl.places[k]?.subject.id === seenId);
+  const j = i === undefined ? -1 : (bl.partner[i] ?? -1);
+  if (i === undefined || j < 0) {
+    return false;
+  }
+  for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+    const feet = feetAt(bl, shot, k * Math.max(0, shot.duration - 0.02));
+    const me = feet[i] as V3;
+    const them = feet[j] as V3;
+    const dir = unit([them[0] - me[0], 0, them[2] - me[2]]);
+    const toLens = unit([cam.pos[0] - me[0], 0, cam.pos[2] - me[2]]);
+    if (Math.acos(clamp(dot(dir, toLens), -1, 1)) > Math.PI / 2 - SLANT_SEEN) {
+      return false;
+    }
+  }
+  return true;
 };
 
 /** A pair's line further off the scene's than this (radians) takes the lens round to its own side. */
@@ -1119,8 +1147,14 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
 const SAT_TALL: Record<string, number> = { floor: 0.44, seiza: 0.5, kneeling: 0.68, seat: 0.66, kerb: 0.55 };
 const stagingCel = () => styleNow() === "cel";
 
-/** Where an over-the-shoulder puts the shoulder's head (the layout's: px from the side, down the frame, its size) and the face it looks at. */
+/**
+ * Where an over-the-shoulder puts the shoulder's head (px from the side, down the frame, its size) and the face it
+ * looks at. (In the cel finish the shoulder is a dark head and shoulder in its corner no more than about a quarter of
+ * the frame wide: smaller than the layout's, its head's middle just off the frame's side and lower down it.)
+ */
 const OTS_PAST = { inset: 40, y: 1240, u: 250 };
+const OTS_PAST_CEL = { inset: -24, y: 1360, u: 168 };
+const otsPast = () => (stagingCel() ? OTS_PAST_CEL : OTS_PAST);
 /** The lens (focal, px) just behind someone kept where they stand, close to whoever they look at: a wide one. */
 const KEPT_PAST_FOCAL = 1500;
 const OTS_FACE = 70;
@@ -1136,9 +1170,9 @@ const OTS_ROW_TIGHT = 0.78;
 /** ...and no face behind may be in the shoulder's column, under the top of its (softened) head, this many of its head radii up. */
 const OTS_CLEAR_UP = 1.9;
 /** ...and the shoulder's own size there (head radius, px). */
-const OTS_PAST_WIDE_U = 205;
+const OTS_PAST_WIDE_U = 160;
 /** ...and its head's middle this far in from the frame's side (px; the cel finish). */
-const OTS_PAST_WIDE_INSET = 120;
+const OTS_PAST_WIDE_INSET = -10;
 
 /**
  * Over the shoulder, with both people standing in the room: the lens frames the face (or the group) it looks at at
@@ -1190,9 +1224,9 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   let aimX = W / 2 - corner * (n === 1 ? OTS_FACE : wideGroup ? OTS_GROUP_WIDE : OTS_GROUP);
   // (past a court in a wide shot, in the cel finish, the shoulder's head stands further in from the frame's side: at
   // its size and softness a head cut in half reads as a blot, not the back of a head)
-  const tx = W / 2 + corner * (W / 2 - (wideGroup && stagingCel() ? OTS_PAST_WIDE_INSET : OTS_PAST.inset));
+  const tx = W / 2 + corner * (W / 2 - (wideGroup && stagingCel() ? OTS_PAST_WIDE_INSET : otsPast().inset));
   // (past a court in a wide shot the shoulder is a size smaller, so the court can be bigger beside it)
-  const pastU = wideGroup ? OTS_PAST_WIDE_U : OTS_PAST.u;
+  const pastU = wideGroup ? OTS_PAST_WIDE_U : otsPast().u;
   const dF = (HEAD_R * focal) / pastU;
   // the lens on a sphere about the faces, at the distance that frames them: swung off the shoulder's line by `az`
   // (toward the lens's right), raised by `el`
@@ -1240,7 +1274,7 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   };
   /** a lens no higher over the shoulder's head than a camera over a shoulder stands; past that, the shoulder stands up the frame */
   const settle = (dP: number): { v: [number, number]; y: number } | null => {
-    let y = OTS_PAST.y;
+    let y = otsPast().y;
     for (let k = 0; k < 10; k += 1) {
       const v = solve(dP, y);
       if (!v) {
@@ -1316,9 +1350,9 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
 };
 
 /** The size a pair staged `near` is seen at from behind, each low in a corner (head radius, px): an over-the-shoulder's. */
-const NEAR_PAST_U = 230;
+const NEAR_PAST_U = 168;
 /** ...and how far in from the frame's side its head's middle stands (px). */
-const NEAR_PAST_INSET = 60;
+const NEAR_PAST_INSET = -24;
 /** The size whoever they face, staged `far`, is seen at between them (head radius, px), by framing. */
 const FAR_U: Record<string, number> = { WS: 72, MS: 104, CU: 150 };
 /** The longest lens a shot past a near pair takes (focal, px): past it the pair is cheated toward the one they face. */
@@ -1381,7 +1415,7 @@ const pastPairSetup = (shot: Shot, stage: Stage, world: WorldStage, cast: number
   for (let it = 0; it < 40; it += 1) {
     const h = (lo + hi) / 2;
     // (a higher lens sees the pair's heads at their low place higher over the floor)
-    if (mean(lensAt(h), OTS_PAST.y) > 0) {
+    if (mean(lensAt(h), otsPast().y) > 0) {
       hi = h;
     } else {
       lo = h;
@@ -1392,8 +1426,8 @@ const pastPairSetup = (shot: Shot, stage: Stage, world: WorldStage, cast: number
   for (const [k2, i] of order.entries()) {
     const c = cornerOf(i, k2);
     // each one's own head height: down the frame until its feet are on the floor
-    let y0 = OTS_PAST.y - 300;
-    let y1 = OTS_PAST.y + 300;
+    let y0 = otsPast().y - 300;
+    let y1 = otsPast().y + 300;
     for (let it = 0; it < 30; it += 1) {
       const y = (y0 + y1) / 2;
       if (standsAt(cam, i, c, y) > 0) {
@@ -1880,9 +1914,18 @@ const facingOf = (s: Setup, world: WorldStage, cam: WorldCam, index: number, st:
   if (!(me && them)) {
     return null;
   }
-  const dir: V3 = [them[0] - me[0], 0, them[2] - me[2]];
+  let dir: V3 = [them[0] - me[0], 0, them[2] - me[2]];
   if (Math.hypot(dir[0], dir[2]) < 0.05) {
     return null;
+  }
+  // (going down for a thing on the floor, turned to it)
+  const pick = pickTurnOf(s, index, t);
+  const toThing: V3 = pick ? [pick.where[0] - me[0], 0, pick.where[2] - me[2]] : [0, 0, 0];
+  if (pick && Math.hypot(toThing[0], toThing[2]) > 0.05) {
+    dir = add(mul(unit(dir), 1 - pick.k), mul(unit(toThing), pick.k));
+    if (Math.hypot(dir[0], dir[2]) < 0.05) {
+      dir = toThing;
+    }
   }
   const chest = add(me, [0, (world.tall[index] ?? 1.5) - 3 * HEAD_R, 0]);
   const toLens = unit([cam.pos[0] - chest[0], 0, cam.pos[2] - chest[2]]);
@@ -2040,16 +2083,28 @@ const headIn3d = (cam: WorldCam, focal: number, f: FigureIn3d): V3 => {
  * The look from one seen figure to another's head: how far it turns from the lens, and which way in the frame, and the
  * gaze that aims the drawn eyes there (clamped to what a drawn eye can do: the rest is the miss).
  */
-export const eyeLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, o: FigureIn3d): EyeLine => {
+export const eyeLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, o: FigureIn3d): EyeLine =>
+  lookLineOf(cam, focal, f, headIn3d(cam, focal, o), o.place);
+
+/** Where a thing taken up off the floor is held, for the eyes: before the chest, toward where it lay (world, m). */
+const HELD_OUT = 0.35;
+const HELD_DOWN = 0.45;
+const heldAt = (f: FigureIn3d, lay: V3): V3 => {
+  const feet = f.stood.feet;
+  const out = unit([lay[0] - feet[0], 0, lay[2] - feet[2]]);
+  return add(add(feet, mul(out, HELD_OUT)), [0, f.stood.tall - HELD_DOWN, 0]);
+};
+
+/** The look from a seen figure to a point in the world (`at`, where the frame has it). */
+const lookLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, them: V3, at: { x: number; y: number }): EyeLine => {
   const facing = f.place.turn < 0 ? -1 : 1;
   const eye = headIn3d(cam, focal, f);
-  const them = headIn3d(cam, focal, o);
   const toThem = unit(sub(them, eye));
   const toLens = unit(sub(cam.pos, eye));
   const want = Math.acos(clamp(dot(toThem, toLens), -1, 1));
   // the way across the frame, mirrored with the figure (x the way it faces)
-  const dx = (o.place.x - f.place.x) * facing;
-  const dy = o.place.y - f.place.y;
+  const dx = (at.x - f.place.x) * facing;
+  const dy = at.y - f.place.y;
   const n = Math.hypot(dx, dy) || 1;
   const k = Math.sqrt(clamp(want / (Math.PI / 2)));
   const gx = LENS_GAZE[0] + (dx / n) * GAZE_SIDE[0] * k;
@@ -2068,10 +2123,19 @@ export const eyeLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, o: Figure
 };
 
 /** Each figure that plays to someone looks at them: at their head, where the lens sees it, a shoulder seen past included. */
-const aimEyes = (world: WorldStage, cam: WorldCam, focal: number, figures: FigureIn3d[]) => {
+const aimEyes = (s: Setup, world: WorldStage, cam: WorldCam, focal: number, figures: FigureIn3d[], t: number) => {
   for (const f of figures) {
     const p = f.place;
     if (p.hidden || p.away || p.subject.flags.some((x) => x === "fg" || x === "silhouette" || x === "lying")) {
+      continue;
+    }
+    // (going down for a thing on the floor, the eyes are on it, not on whoever the figure plays to; once it is up in
+    // the hand, on it there, before the chest)
+    const pick = pickTurnOf(s, f.index, t);
+    const held = pick ? add(mul(pick.where, 1 - pick.up), mul(heldAt(f, pick.where), pick.up)) : null;
+    const q = pick && held && pick.k > PICK_TURN / 2 ? project(cam, held) : null;
+    if (held && q && q.depth > 0) {
+      f.place = { ...p, gaze: lookLineOf(cam, focal, f, held, q).gaze };
       continue;
     }
     const o = figures.find((g) => g.index === (world.bl.partner[f.index] ?? -1));
@@ -2121,7 +2185,7 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
     // hands aimed at someone land on them (engine/reach.ts), and whoever shuts doors on himself has his on their edges
     reachHands(episode, shot, figures, s.world.bl.partner, localT, picks, inTheGap(episode, shot, s.stage, cam, figures, localT));
     // ...and eyes look at them
-    aimEyes(s.world, cam, focal, figures);
+    aimEyes(s, s.world, cam, focal, figures, localT);
   }
   // past a figure alone in the foreground the focus is on what it looks at: the doors, where the set has them
   const arch = s.stage.arch;
@@ -2337,10 +2401,43 @@ const PICK_UP = 0.3;
  * knees, until it lies this far off, over this long (s) ending as the hand closes on it, and stays there.
  */
 const PICK_NEAR = 0.56;
+/** (on the knees the trunk bows no more than about 55 degrees, so the knees go nearer: body.ts KNEEL_TRUNK_MOST) */
+const PICK_NEAR_KNEELING = 0.36;
 const PICK_GO = 0.36;
 const PICK_GO_LEAST = 0.12;
 
 const shuffles = new WeakMap<Shot, ((t: number, feet: V3[]) => V3[]) | null>();
+
+/**
+ * (the cel finish) Whoever goes down for a thing on the floor turns to it as they go, so the bow goes over it, not
+ * on past it the way they faced; they face it from as they set off until the hand has closed on it, and turn back as
+ * the hand comes up. Registered by shuffleOf, read by facingOf and aimEyes.
+ */
+const pickTurns = new WeakMap<Setup, { i: number; where: V3; at: number; near: number; speaks: boolean }[]>();
+
+/**
+ * How far round to the thing on the floor a figure that takes it up is turned at `t` (0 to 1): at most PICK_TURN of
+ * the way from whoever it plays to, so a bow toward the lens is still seen three-quarter, not end on. It turns back
+ * to them as the hand comes up only if it speaks after; otherwise it stays turned to what it now holds.
+ */
+const PICK_TURN = 0.6;
+const pickTurnAt = (at: number, t: number, back: boolean): number => {
+  const start = Math.max(0, at - PICK_GO);
+  if (t < at + PICK_HOLD || !back) {
+    return PICK_TURN * smooth(clamp((t - start) / Math.max(PICK_GO_LEAST, (at - start) * 0.6)));
+  }
+  return PICK_TURN * (1 - smooth(clamp((t - at - PICK_HOLD) / PICK_UP)));
+};
+
+/**
+ * A figure that takes a thing up off the floor at `t`: where it lay, how far round to it the figure is turned, and
+ * whether the hand has it up off the floor yet (`up`, 0 to 1).
+ */
+const pickTurnOf = (s: Setup, index: number, t: number): { where: V3; k: number; up: number } | null => {
+  const g = pickTurns.get(s)?.find((x) => x.i === index);
+  const k = g ? pickTurnAt(g.at, t, g.speaks) : 0;
+  return g && k > 0 ? { where: g.where, k, up: smooth(clamp((t - g.at - PICK_HOLD) / PICK_UP)) } : null;
+};
 
 /**
  * How everyone in the shot who takes up a thing lying on the floor has gone to it by `t`: their feet moved toward it
@@ -2357,11 +2454,15 @@ const shuffleOf = (episode: Episode, shot: Shot): ((t: number, feet: V3[]) => V3
   const goes = uses.flatMap((u) => {
     const where = lying.get(u.kind);
     const i = bl ? bl.places.findIndex((p) => p.subject.id === u.id) : -1;
-    return where && i >= 0 ? [{ i, where, at: u.at }] : [];
+    const near = bl?.places[i]?.subject.flags.includes("kneeling") ? PICK_NEAR_KNEELING : PICK_NEAR;
+    const speaks = shot.lines.some((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === u.id && l.end > u.at);
+    return where && i >= 0 ? [{ i, where, at: u.at, near, speaks }] : [];
   });
   if (goes.length === 0) {
     return null;
   }
+  const setup = setupOf(episode, shot);
+  pickTurns.set(setup, goes);
   const fn = (t: number, feet: V3[]): V3[] => {
     const out = feet.slice();
     for (const g of goes) {
@@ -2373,8 +2474,8 @@ const shuffleOf = (episode: Episode, shot: Shot): ((t: number, feet: V3[]) => V3
       const d = Math.hypot(off[0], off[2]);
       const start = Math.max(0, g.at - PICK_GO);
       const k = smooth(clamp((t - start) / Math.max(PICK_GO_LEAST, g.at - start)));
-      if (d > PICK_NEAR && k > 0) {
-        const go = ((d - PICK_NEAR) / d) * k;
+      if (d > g.near && k > 0) {
+        const go = ((d - g.near) / d) * k;
         out[g.i] = [from[0] + off[0] * go, from[1], from[2] + off[2] * go];
       }
     }
@@ -2389,16 +2490,16 @@ const shuffleOf = (episode: Episode, shot: Shot): ((t: number, feet: V3[]) => V3
  * moment comes, closed on it at that moment, and brought back up to the gesture the script gives them after.
  */
 /** The height up from his feet (m) at which a man shutting doors on himself holds their edges (as final.ts leafGap3d). */
-const LEAF_HOLD = 1.25;
-/** ...each hand that far inside its leaf's edge (head radii in the frame). */
-const LEAF_HAND_IN = 0.45;
+const LEAF_HOLD = 1.12;
+/** ...each palm flat on its leaf this far in from the leaf's edge, toward its hinge (m). */
+const LEAF_PALM_ON = 0.06;
 
 /**
- * (the cel finish) A man in the gap of doors slammed from behind (`shut@t`, `silhouette`), seen against the light: drawn
- * in the middle of the gap between the leaves' meeting edges, where the lens sees them as the set draws them that
- * instant (seen at a slant the gap runs across the frame as they swing to), and those edges at the height of his hands,
- * held in his own plane, so his arms go out to them across the frame. Moves each such figure's frame points into the
- * gap and returns where his hands go; nothing once the leaves have met.
+ * (the cel finish) A man in the gap of doors slammed from behind (`shut@t`, `silhouette`), seen against the light: he
+ * stands where the blocking stands him, in the doorway, and does not move with the gap; his palms go flat on the two
+ * leaves just in from their meeting edges, where the lens sees them as the set draws them that instant, at the height
+ * of his hands and held in his own plane, so his arms go out to them across the frame. The leaves, swinging to in
+ * front of him, hide him (render/final.ts occlude). Returns where his hands go; nothing once the leaves have met.
  */
 const inTheGap = (episode: Episode, shot: Shot, stage: Stage, cam: WorldCam, figures: FigureIn3d[], localT: number): LeafPush[] => {
   const leaves = stage.leaves;
@@ -2411,7 +2512,7 @@ const inTheGap = (episode: Episode, shot: Shot, stage: Stage, cam: WorldCam, fig
     return [];
   }
   const angle = Math.acos(1 - 0.8 * open);
-  const along = leaves.half - 0.01;
+  const along = leaves.half - 0.01 - LEAF_PALM_ON;
   const out: LeafPush[] = [];
   for (const f of figures) {
     const id = f.place.subject.id;
@@ -2419,25 +2520,21 @@ const inTheGap = (episode: Episode, shot: Shot, stage: Stage, cam: WorldCam, fig
       continue;
     }
     const y = f.stood.feet[1] + LEAF_HOLD;
-    const edge = (side: number) => project(cam, [side * (leaves.half - along * Math.cos(angle)), y, leaves.z + along * Math.sin(angle)]);
-    const a = edge(-1);
-    const b = edge(1);
+    const palm = (side: number) => project(cam, [side * (leaves.half - along * Math.cos(angle)), y, leaves.z + along * Math.sin(angle)]);
+    const a = palm(-1);
+    const b = palm(1);
     if (!(a && b)) {
       continue;
     }
-    const dx = (a.x + b.x) / 2 - f.floor.x;
-    f.place = { ...f.place, x: f.place.x + dx };
-    f.pivot = { ...f.pivot, x: f.pivot.x + dx };
-    f.floor = { ...f.floor, x: f.floor.x + dx };
-    f.top = { ...f.top, x: f.top.x + dx };
-    f.aside = { ...f.aside, x: f.aside.x + dx };
-    // (each hand on the back of its leaf, just inside the edge, so the hand is seen in the gap, not on the leaf's face)
-    const inset = Math.sign(b.x - a.x) * Math.min(Math.abs(b.x - a.x) / 2, f.place.u * LEAF_HAND_IN);
-    out.push({ index: f.index, edges: [{ x: a.x + inset, y: a.y, depth: f.depth }, { x: b.x - inset, y: b.y, depth: f.depth }] });
+    out.push({ index: f.index, edges: [{ x: a.x, y: a.y, depth: f.depth }, { x: b.x, y: b.y, depth: f.depth }] });
   }
   return out;
 };
 
+/**
+ * Everyone in the shot taking up a thing that lies on the floor: their hand sent down to it (engine/reach.ts) as the
+ * moment comes, closed on it at that moment, and brought back up to the gesture the script gives them after.
+ */
 const picksOf = (episode: Episode, shot: Shot, cam: WorldCam, figures: FigureIn3d[], localT: number): FloorPick[] => {
   const lying = lyingOf(episode, shot);
   const out: FloorPick[] = [];

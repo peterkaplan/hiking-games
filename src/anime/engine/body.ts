@@ -74,8 +74,17 @@ const LOW_HIGH = { pitch: 0.42, persp: 1 / 11 };
  * bow of 1 the hips go this much further down and forward over the knees per radian (head radii).
  */
 const KNEEL_BOW_MOST = 1.45;
-const KNEEL_DEEP_DOWN = 0.9;
-const KNEEL_DEEP_IN = 2.2;
+/**
+ * Of that bow, the trunk hinges at the hips at most this far forward of upright (radians, about 55 degrees), the
+ * thighs going a little forward on the knees with it; the rest of the bow sits the hips back and down toward the
+ * heels, the thighs pivoting back on the knees as far as KNEEL_SIT_BACK (radians from upright) at the deepest, so the
+ * shoulders come down and a hand reaches the floor in front of the knees. The head comes back up off the trunk's line
+ * by KNEEL_HEAD_UP of it, so it stays nearly upright with the eyes on the thing.
+ */
+const KNEEL_TRUNK_MOST = 0.95;
+const KNEEL_THIGH_TRUNK = 0.12;
+const KNEEL_SIT_BACK = 1.05;
+const KNEEL_HEAD_UP = 0.45;
 
 /**
  * How far round a posture is best seen, at the least: a bow, a run or a
@@ -832,13 +841,21 @@ export const solveBody = (o: BodyInput): Body => {
         return legOf(side, hip, knee, ankle, norm([0, -0.25, -1]), floor);
       }) as [Leg, Leg];
       // (a hand sent down for a thing on the floor in front (engine/reach.ts, the world staging only) bows the trunk
-      // over the knees: the hips come forward over them and the chest goes on down)
-      // (deep, the weight goes forward over the knees and down, as someone on their knees reaches the floor in front)
+      // over the knees: it hinges at the hips no further than KNEEL_TRUNK_MOST, and the rest of the bow sits the hips
+      // back toward the heels, the knees bending, as someone on their knees reaches the floor in front of them.
+      // The head is held up off the trunk's line, the eyes on the thing)
       const bow = clamp(o.reaching?.bend ?? 0, 0, KNEEL_BOW_MOST);
-      const deep = Math.max(0, bow - 1);
-      chest += bow;
-      pelvis += bow * 0.45;
-      hips = add(hips, [0, -bow * 0.25 - deep * KNEEL_DEEP_DOWN, bow * 0.35 + deep * KNEEL_DEEP_IN]);
+      if (bow > 0) {
+        const trunk = Math.min(bow, KNEEL_TRUNK_MOST);
+        const sit = (bow - trunk) / (KNEEL_BOW_MOST - KNEEL_TRUNK_MOST);
+        const up = -tilt + trunk * KNEEL_THIGH_TRUNK;
+        const lean = up + (-KNEEL_SIT_BACK - up) * sit;
+        chest += trunk;
+        pelvis += trunk * 0.45 + sit * 0.2;
+        nod -= trunk * KNEEL_HEAD_UP;
+        hips = [0, kneeY + l.thigh * Math.cos(lean), 0.55 + l.thigh * Math.sin(lean) - 0.02];
+        legs = legs.map((leg) => legOf(leg.side, hipAt(leg.side), leg.mid, leg.end, leg.foot, floor)) as [Leg, Leg];
+      }
       break;
     }
     case "seiza": {

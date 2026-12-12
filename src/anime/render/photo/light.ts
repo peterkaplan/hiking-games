@@ -47,10 +47,13 @@ export const setMeanOf = (set: HTMLCanvasElement, key: string): Rgb => {
 const FRAMING_BLUR: Record<string, number> = { ECU: 12, CU: 9, MCU: 6, MS: 4, MLS: 2, WS: 0.8 };
 
 /**
- * The foreground's blur, a Gaussian's sigma in px of a 1080 x 1920 frame: an edge 10-90% about 23 px wide, as
- * the over-the-shoulder reference's (about 26 px at 1920 high). Softer, a back of the head stops reading as one.
+ * The foreground's blur, a Gaussian's sigma in px of a 1080 x 1920 frame: an edge 10-90% about 10 px wide, so the
+ * shoulder in its corner reads as a dark head and shoulder, not a grey blot. Softer, a back of the head stops
+ * reading as one. It goes a long way into the scene's shade (NEAR_SHADE) and takes little of the set's colour.
  */
-const NEAR_BLUR = 9;
+const NEAR_BLUR = 4;
+const NEAR_SHADE = 0.55;
+const NEAR_MIX = 0.05;
 
 /**
  * How much of the light gradient (a window's cream, a lamp's warmth, the sky's) lands on a figure: the figures are
@@ -125,8 +128,8 @@ export const lookOf = (
     bgBlur: opts.figures ? (FRAMING_BLUR[shot.framing] ?? 4) : 0,
     coc: null,
     nearBlur: NEAR_BLUR,
-    nearMix: 0.12,
-    nearShade: 0.12,
+    nearMix: NEAR_MIX,
+    nearShade: NEAR_SHADE,
     setMean,
     keyMul: light.keyMul,
     shadeMul: light.shadeMul,
