@@ -1,5 +1,5 @@
 /**
- * "My Skill Is Only [Repair]?!", the narrated short of episode 2's Skill Orb half. Pipeline step 2 draft.
+ * "My Skill Is Only [Repair]?!", the narrated short of episode 2's Skill Orb half. Pipeline step 5 fixes applied.
  *
  * Logline: Kaito Mizuno, reborn from an office job into a world of swords and magic with only [Repair],
  * needs an adventurer's card to work, cracks the Adventurers' Guild's priceless Skill Orb while it lists
@@ -14,8 +14,8 @@
  *             will skin her.
  *   BUT       he wore that face for his old boss at the office ("MIZUNO! You broke the copier AGAIN?!"),
  *             and he always fixed it.
- *   THEREFORE "Leave it to me": [Repair], the flash, "Good as NEW?!", and the mended orb finishes its
- *             list: a castle... a ?????  "A castle... and a WHAT?"
+ *   THEREFORE "Repair the Skill Orb? ...Yes": [Repair], the flash, "Good as NEW?!", and the mended orb finishes its
+ *             list: a castle... a ?????  "A castle?! And something it can't NAME?!"
  *
  * Kaito narrates (`KAI (v.o.)`, the narration plate, mouth shut); every action is asked for or named aloud
  * before or as it happens, every window is read aloud by whoever it concerns, and the orb is "the Skill
@@ -25,7 +25,7 @@
 export const REPAIR_EP02_SHORT = `TITLE: My Skill Is Only [Repair]?!
 EPISODE: 2
 HANDLE: @gachascope
-HOOKLINE: They ranked my skill F. Then I CRACKED their Skill Orb.
+HOOKLINE: They ranked my skill F. Then the list KEPT GOING.
 STYLE: cel
 OPEN: hot
 PACE: tight
@@ -38,7 +38,7 @@ CAST chf = Chief, boss
 > guild-hall | CU kai(shock>panic@1.0, cup, crystal-old, right, @0.42, tremble@1.0) | speedlines, handheld | 2.2
 SND: murmur
 KAI [shouting; horrified]: My skill is... REPAIR?! Rank F?! @2.25~069850079878664000000009807988778763458640000
-SYSTEM (status): Status / Kaito Mizuno / Skill: [Repair] / Rank: F
+SYSTEM (status): Status / Skill: [Repair] / Rank: F
 
 > guild-hall | MS kai(panic>dead@1.3, cup, crystal-old, right, @0.42) | shake@1.6 | 2.1
 SYSTEM (status): Status / Can mend: a pot
@@ -54,34 +54,36 @@ SND: whoosh
 SND: murmur
 KAI (v.o.) [dry; matter-of-fact]: Died at my office desk. Reborn here. @2.40~297788668777850730496400000002984998876466542000
 
-> guild-hall | MS kai(dead>determined@3.1, idle>ask@3.2, right, @0.42) | | 5.1
+> guild-hall | MS kai(determined, idle>ask@0.6, right, @0.42) | | 3.0
 SYSTEM (sign): Adventurers' Guild
-KAI (v.o.) [dry; flat]: No Adventurers' Guild card? No work. @2.64~49999964397624777500686402775430000000069888699753000
-KAI [eager; brisk]: Sign me up as an adventurer! @1.54~6977889850765884489752465430000
+KAI [eager; brisk]: The Adventurers' Guild! Sign me up— I need work! @2.69~599744976248886003986440000000697788970267785569953000
 
 ## SETUP: THE SKILL ORB
 > guild-hall | MS kai(determined>focus@1.6, idle>proffer@1.6>cup@2.9, takes-crystal-old@2.9, right, @0.42, near) + sar(smile, cup>proffer@0.3, loses-crystal-old@2.9, left, far, @0.62) | | 3.6
 SAR [polite; bright]: Hands on the Skill Orb, please. @1.57~0599977897004864454300045320000
 SAR [polite; helpful]: It measures your skill. @1.23~0969997497064003642020000
 
-> guild-hall | CU sar(smile>panic@1.9, idle>cheek@1.9, left, @0.62, tremble@1.9) | snap-zoom@1.9 | 2.8
+> guild-hall | CU sar(panic, idle>cheek@0.2, left, @0.62, tremble@0.2) | snap-zoom@0.1 | 3.2
 TAG: Miss Sarah [Guild Receptionist]
-KAI (v.o.) [dry; wry]: Miss Sarah, the receptionist. The Skill Orb? Priceless. @3.53~06960098898497960982048654000000007900398789997643000000029998449972000
+SAR [alarmed; sharp]: Careful! It's PRICELESS! @1.80~008994074550000000990206999304430000
+KAI (v.o.) [dry; wry]: Miss Sarah, the guild receptionist. @1.80~059500988887374398747608800465430000
 
 ## PRESSURE: IT KEEPS GOING
-> guild-hall | CU kai(dead>wince@0.2>shock@1.5, cup, crystal-old, right, @0.42, tremble@1.5) | handheld | 2.2
+> guild-hall | CU kai(dead>wince@1.6>shock@2.9, cup, crystal-old, right, @0.42, tremble@2.9) | whip, handheld | 3.6
 SYSTEM (status): Status / Can mend: a pot / a sword / a cas—
+KAI (v.o.) [dry; deadpan]: Back to the pot. @0.99~04976008780798653000
 KAI [puzzled; rising]: It keeps going— a sword? A CAS— @2.01~0670694006998777600999873200570088543000
 
 ## DOWN: CRACK
-> guild-hall | MS kai(shock>terror@0.1, cup, crystal-old-cracked, right, @0.42, recoil@0.1) | flash, impact, shake | 1.7
+> guild-hall | MS kai(shock>terror@0.1, cup, crystal-old-cracked, right, @0.42, recoil@0.1) | impact, shake | 1.7
 SND: crash
 SND: dread
 SFX: CRACK!!
-KAI [yelping; horrified]: The Skill Orb... CRACKED?! @1.85~0580039764788764300000000399765000000
+KAI [yelping; horrified]: The list won't fit— the Skill Orb CRACKED?! @2.19~07999405986400885000046007986799420686530000
 
-> guild-hall | CU sar(shock>cry@0.3>terror@1.9, idle>cheek@0.3>pray@1.9, left, @0.62, tremble) | punch-in@1.9 | 3.7
+> guild-hall | CU sar(shock>cry@0.3>terror@1.8, idle>cheek@0.3>pray@1.8, left, @0.62, tremble) | punch-in@1.8 | 3.7
 SAR [shrieking; horrified]: It's worth more than this BUILDING! @1.57~0960369850898578640066523200000
+SAR [wailing; terrified]: The guildmaster will skin me! @1.49~086998599702755500069964300000
 
 ## TURN: THAT FACE
 > guild-hall | CU kai(terror>sad@0.3, cup, crystal-old-cracked, right, @0.42, nod@1.0) | | 2.8
@@ -91,10 +93,9 @@ KAI (v.o.) [quiet; wry]: That face... I wore it for my old boss. @2.35~059830498
 CHF [barking; furious]: MIZUNO! You broke the copier AGAIN?! @3.13~049987798888766642000000499899863067048736988740288898755530000
 KAI (v.o.) [quiet; dry]: And I always fixed it. @1.31~06998889979840095002640000
 
-> guild-hall | CU kai(sad>determined@0.3, cup, crystal-old-cracked, right, @0.42, nod@2.9) | | 3.4
-SND: tap +2.9
+> guild-hall | MS kai(sad>determined@0.3, cup, crystal-old-cracked, right, @0.42, nod@1.9) | whip | 2.4
+SND: tap +1.9
 SYSTEM (status): [Repair] / Skill Orb (cracked) / Repair?   YES   NO
-KAI [gentle; steady]: Leave it to me. @0.99~05988593077886542000
 KAI [quiet; firm]: Repair the Skill Orb? ...Yes. @2.01~0870998673009877897542000000005999860000
 
 ## REVEAL: GOOD AS NEW
@@ -104,13 +105,13 @@ SND: miracle
 SFX: VWOOOM
 KAI [shouting; heroic | REPAIR!!!]: REPAIR!! @0.81~0692597766420000
 
-> guild-hall | CU sar(terror>shock@0.1>cry@1.3, pray>cheek@0.4, left, @0.62, tremble@1.3) | flash, sparkle | 2.5
-SYSTEM (status): Repair complete. / Skill Orb / Good as new
-SAR [breathless; disbelieving]: Repair complete?! Skill Orb... good as NEW?! @2.85~099278732960275300000000597757653420000000797836986323000
+> guild-hall | MS kai(squint>shock@0.1, cup>idle@0.4, loses-crystal-clear@0.4, right, @0.42, near) + sar(terror>shock@0.4>cry@1.2, pray>cup@0.4, takes-crystal-clear@0.4, left, far, @0.62) | sparkle | 3.0
+SYSTEM (status): Skill Orb / Good as new
+SAR [breathless; disbelieving]: Good as NEW?! It's still reading you! @2.14~0597845997433000000087000598868868654320000
 
 ## CLIFFHANGER
-> guild-hall | CU kai(shock>word@0.2, cup, crystal-clear, right, @0.42, chin-up, tremble@0.2) | sparkle, punch-in@0.3 | 2.0
+> guild-hall | CU kai(shock>word@0.2, idle, right, @0.42, chin-up, tremble@0.2) | sparkle, punch-in@0.3 | 2.6
 SND: shine +0.2
 SYSTEM (status): Status / Can mend: a castle / a ?????
-KAI [baffled; slow]: A castle... and a WHAT? @1.75~08707976407763000000007998699752000
+KAI [baffled; slow]: A castle?! And something it can't NAME?! @2.66~08808977408875200000004970098459893029872379865430000
 `;
