@@ -331,9 +331,6 @@ export type Landing = {
   scale: number;
 };
 
-/** DEBUG (scratch, removed before the end) */
-export const reachDebug: unknown[] = [];
-
 const landings = new WeakMap<Shot, Map<number, Landing[]>>();
 
 /** The landings of the last solve of a shot's instant (cleared each solve), by time. */
@@ -466,7 +463,6 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
         sk = resolve(me, arrived(me.place, gesture, withLean(lean, [...hands, g])));
         const arm = a.side > 0 ? sk.right : sk.left;
         const miss = Math.hypot(arm.hand.x - w.x, arm.hand.y - w.y);
-        reachDebug.push({ gesture, side: a.side, lean, miss, w, hand: arm.hand, shoulder: arm.shoulder, goalRig, z, low, mark: t });
         // (a lean that gets no nearer is not taken: a hand reaching up is not helped by bowing)
         if (!best || miss < best.miss - 0.05) {
           best = { goal: g, lean, sk, miss };
