@@ -581,16 +581,17 @@ const stand = (ctx: Ctx2D, state: CrystalState, line: number) => {
     stroke(ctx, line * 0.8);
     crestCharges(ctx, line, INK);
   } else {
-    // worn to a blur: rubbed shallow, its edges soft, the charges a smudge
+    // worn to a blur: rubbed shallow, the shield's shape still there as a darker patch (broad enough that the print
+    // pass keeps it as a tone of its own, where a thin worn line would be lost), the charges on it a smudge
+    crestPath(ctx);
+    ctx.fillStyle = "#6e685c";
+    ctx.fill();
+    stroke(ctx, line * 0.5, "#6a6458");
     ctx.save();
     const px = Math.hypot(ctx.getTransform().a, ctx.getTransform().b);
-    ctx.filter = `blur(${Math.max(0.6, px * 0.02).toFixed(2)}px)`;
-    crestPath(ctx);
-    ctx.fillStyle = "#a49c8e";
-    ctx.fill();
-    stroke(ctx, line * 1.4, "#4e483e");
+    ctx.filter = `blur(${Math.max(0.6, px * 0.012).toFixed(2)}px)`;
     ctx.scale(1.08, 1.08);
-    crestCharges(ctx, line * 1.4, "#5a544a");
+    crestCharges(ctx, line * 2, "#2e2a24");
     ctx.restore();
     // scuffs across it
     const r2 = rng(83);

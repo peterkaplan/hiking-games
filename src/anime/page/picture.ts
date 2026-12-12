@@ -279,8 +279,8 @@ const besideFigure = (kind: string, f: Figure) => {
     case "crystal":
       return ballUnderHand(f);
     case "longbow-broken":
-      // lying along the counter in front of them, clear of the body
-      return { x: x + face * (BOW.tip + 1.4) * u, y: f.hips.y, u };
+      // lying along the counter behind them on the side they face, its bound middle clear of the body
+      return { x: x + face * (BOW.tip * 0.6 + 0.5) * u, y: f.hips.y, u };
     default:
       return { x: x - face * 4.6 * u, y: f.face.y - 1.2 * u, u };
   }

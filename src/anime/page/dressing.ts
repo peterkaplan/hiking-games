@@ -40,8 +40,12 @@ const WIDE_HZ = 930;
 /** Things hung on a wall are placed by their middle; everything else stands on its foot. */
 const ON_WALL = new Set(["calendar", "clock", "dashclock", "dash", "digital", "signal", "phone"]);
 
-/** Things that sit in front of whoever is behind them unless told otherwise. */
-const IN_FRONT = new Set(["can", "dashclock", "dash", "onigiri", "bottle", "longbow-broken"]);
+/**
+ * Things that sit in front of whoever is behind them unless told otherwise. (The guild's ball and the bow lie on
+ * its counter, which stands behind whoever is at it: they are behind by default, so a palm laid on the ball is over
+ * it; `:front` brings either forward.)
+ */
+const IN_FRONT = new Set(["can", "dashclock", "dash", "onigiri", "bottle"]);
 
 export const frontByDefault = (kind: string) => IN_FRONT.has(kind);
 export const onWall = (kind: string) => ON_WALL.has(kind);

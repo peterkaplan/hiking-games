@@ -1451,24 +1451,12 @@ const gripInsert = (ctx: Ctx2D, look: Look, g: number): Drawn => {
   const leatherW = Math.min(0.9, reach * 0.24);
   const face = Math.max(reach * 0.62, reach - leatherW - 0.25);
   const frame: GripFrame = { state, face, half: reach + 0.4, leather: leatherW, line: inkLine(g, g, 0.012) };
-  // the words: left-aligned on the bare wood, leaving room at the right for a thumb beside them
+  // the words: left-aligned on the bare wood, as wide as it is
   const beside = state === "carved" && thumb;
   const pad = 0.12;
   const rows = look.rows.length > 0 ? look.rows : GRIP_WORDS;
-  // a thumb beside the words needs room past the end of the last two lines: break them narrower only if it lacks it
-  const room = wide + 0.45;
-  const full = (2 * face - 2 * pad) * g;
-  const endOf = (t: ReturnType<typeof fit>) => {
-    ctx.font = `800 ${t.size}px ${SANS}`;
-    const ends = t.lines.slice(Math.max(0, t.lines.length - 2)).map((line) => ctx.measureText(line).width);
-    return (-face + pad) * g + Math.max(0, ...ends);
-  };
-  let width = full;
-  let text = fit(ctx, rows, width, g * 0.86, g * 0.17, 800);
-  if (beside && endOf(text) / g + room > reach) {
-    width = full - room * g;
-    text = fit(ctx, rows, width, g * 0.86, g * 0.17, 800);
-  }
+  const width = (2 * face - 2 * pad) * g;
+  const text = fit(ctx, rows, width, g * 0.86, g * 0.17, 800);
   const lead = text.size * 1.3;
   const left = (-face + pad) * g;
   const top = (-text.lines.length * lead) / 2;
@@ -1497,7 +1485,17 @@ const gripInsert = (ctx: Ctx2D, look: Look, g: number): Drawn => {
     tip = { x: -0.12, y: -0.06, a: 0.72 };
   }
   if (beside) {
-    tip = { x: endOf(text) / g + 0.14 + wide / 2, y: yOf(text.lines.length - 1) / g + 0.06, a: 0.7 };
+    // beside the last line, just after its end and a little low, so its tip clears the line above too
+    ctx.font = `800 ${text.size}px ${SANS}`;
+    const n = text.lines.length;
+    const endOf = (i: number) => (left + ctx.measureText(text.lines[i] ?? "").width) / g;
+    const r = wide / 2;
+    tip = { x: endOf(n - 1) + 0.12 + r, y: yOf(n - 1) / g + r * 0.6, a: 0.7 };
+    // ...and never under the line above: if that runs on over the tip, the thumb rests lower
+    const above = n > 1 ? (yOf(n - 2) + text.size * 0.6) / g : Number.NEGATIVE_INFINITY;
+    if (n > 1 && endOf(n - 2) > tip.x - r && tip.y - r < above) {
+      tip.y = above + r + 0.02;
+    }
   }
   const handAt = tip.x + 0.75;
   ctx.save();
