@@ -1433,6 +1433,11 @@ const shadowIn3d = (planes: CastPlanes, layer: HTMLCanvasElement, place: Staged,
     // red carpet as on pale stone
     const floorLit = floorLitAt(set3dCanvas, f, place.u);
     contactShadow(planes.under, ground, place.u * pixel * CONTACT_SPREAD, planes.under.canvas.width / layer.width, CONTACT_DARK + CONTACT_DARKER * (1 - floorLit));
+    // (in the cel finish each sole also stands on a hard dark of its own, the set's shade under the shoe: the figure
+    // stands on the floor and does not hover over a soft blob)
+    if (styleNow() === "cel" && stagingOn() && !place.subject.flags.some((x) => SAT_FLAGS.has(x))) {
+      contactShadow(planes.under, ground, place.u * pixel, planes.under.canvas.width / layer.width, SOLE_DARK + SOLE_DARKER * (1 - floorLit), true);
+    }
     planes.used.under = true;
     if (light.reflect) {
       reflection(planes.under, layer, ground, light.reflect, pixel);
@@ -1475,6 +1480,12 @@ const shadowIn3d = (planes: CastPlanes, layer: HTMLCanvasElement, place: Staged,
   castShadowOnFloor(planes.shade, layer, [at(f.floor), at(f.aside), at(f.top)], [at(f.floor), at(f.aside), at(tip)], scale, w.strength);
   planes.used.shade = true;
 };
+
+/** Under each standing sole, in the cel finish: this dark on white (alpha), and this much darker on black. */
+const SOLE_DARK = 0.55;
+const SOLE_DARKER = 0.3;
+/** Sitting, kneeling or lying, nothing stands on a sole. */
+const SAT_FLAGS = new Set(["floor", "seat", "kerb", "kneeling", "seiza", "lying"]);
 
 /** The dark where a 3D figure's feet meet the floor: this much wider than the shade's, and this dark on white (alpha) ... */
 const CONTACT_SPREAD = 2.6;
