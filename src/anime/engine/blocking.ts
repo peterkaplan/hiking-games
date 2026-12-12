@@ -160,7 +160,7 @@ const LOW_CLOSER = 0.18;
 const stagingCel = () => styleNow() === "cel";
 
 /** Gestures that are a hand on the other body, and how far apart the two stand for it (centre to centre, metres). */
-const CONTACT: Record<string, number> = { collar: 0.44, grab: 0.46, push: 0.5, cradle: 0.4, hug: 0.3, cling: 0.32, bar: 0.5 };
+const CONTACT: Record<string, number> = { collar: 0.54, grab: 0.46, push: 0.5, cradle: 0.4, hug: 0.3, cling: 0.32, bar: 0.5 };
 /** Gestures that reach a hand out to the other (a fingertip on a forehead, a hand held out): a lunge with one stops at arm's length. */
 const REACHING: Record<string, number> = { point: 0.5, reach: 0.58, offer: 0.62, proffer: 0.62, show: 0.66, hush: 0.6, thrust: 0.62 };
 
@@ -173,6 +173,9 @@ export const contactOf = (p: Placement): number | null => {
     .filter((v): v is number => v !== undefined);
   return near.length > 0 ? Math.min(...near) : null;
 };
+/** Whether this figure's beat takes hold of the other (a grab, a collar, a hug), not a blow that lands and goes (a push). */
+const HOLDS = new Set(["collar", "grab", "cradle", "hug", "cling"]);
+export const holdsOn = (p: Placement): boolean => gesturesOf(p).some((g) => HOLDS.has(g));
 const reachingOf = (p: Placement): number | null => {
   const near = gesturesOf(p)
     .map((g) => REACHING[g])

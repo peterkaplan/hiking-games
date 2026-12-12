@@ -1,7 +1,7 @@
 import { type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
 import { LOOK_TABLE } from "../render/looks";
 import { styleNow } from "../render/style";
-import { type Blocking, blockingOf, contactOf, FAR_B, feetAt, halfSeen, type LensOf, minGap, NEAR_B } from "./blocking";
+import { type Blocking, blockingOf, FAR_B, feetAt, halfSeen, holdsOn, type LensOf, minGap, NEAR_B } from "./blocking";
 import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE, skeleton } from "./rig";
@@ -1664,9 +1664,9 @@ const facingOf = (s: Setup, world: WorldStage, cam: WorldCam, index: number, st:
   const sign = a < 0.12 ? (st.turn < 0 ? -1 : 1) : Math.sign(theta);
   if (a > TURN_AWAY) {
     // (someone held, by a hand that takes hold from behind, does not turn round to the one holding them: they pull
-    // away from the grip, facing the way they faced)
+    // away from the grip, facing the way they faced. A shove is not a hold: whoever is shoved faces the one who shoves)
     const holder = world.bl.places[j];
-    if (holder && contactOf(holder) !== null) {
+    if (holder && holdsOn(holder)) {
       return null;
     }
     // whoever it plays to is behind it as the lens sees it: its back, turned as far from square as they are

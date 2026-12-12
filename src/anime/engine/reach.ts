@@ -323,10 +323,15 @@ const BEND_SHOVE: Lean[] = [
   { bend: 0.65, crouch: 0.45 },
   { bend: 0.72, crouch: 0.7 },
   { bend: 0.78, crouch: 1 },
+  // (and down onto them, the knees well bent, rather than land the blow at the very end of a straight arm)
+  { bend: 0.8, crouch: 1.4 },
+  { bend: 0.82, crouch: 1.8 },
 ];
 /** How far out an arm going for someone is let reach, of its length, as its gesture comes in: at the start, and landed. */
 const OUT_FAR = 0.5;
 const OUT_NEAR = 1;
+/** ...and, thrown with a lunge, while the body still winds back for it: cocked at the shoulder, not held out ahead of the body. */
+const OUT_COCKED = 0.28;
 /** A wrist this near its goal (head radii) has arrived. */
 const ARRIVED = 0.12;
 /** A second hand this far short of someone low (head radii) braces on its own knee instead. */
@@ -410,7 +415,8 @@ export const landingsOf = (shot: Shot, localT: number): Landing[] => landings.ge
 /** How the trunk goes after a reach: the bow at the hips (radians) and the knees bent (head radii the hips go down). */
 type Lean = { bend: number; crouch: number };
 
-type Job = { me: Drawn; them: Drawn; gesture: string; beat: Beat; weight: number };
+/** `lunges`: the hand is thrown with a lunge (it is cocked while the body winds back, and goes out with the drive). */
+type Job = { me: Drawn; them: Drawn; gesture: string; beat: Beat; weight: number; lunges?: boolean };
 
 /** The arrived pose of a figure (its hands where the gesture puts them, not on the way), with these hands and lean. */
 const arrived = (place: Staged, gesture: string, reaching: Reaching): Staged => ({ ...place, gesture, gestureFrom: undefined, blend: undefined, reaching });
@@ -604,7 +610,8 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       const sh = resolve(me, arrived(me.place, gesture, withLean(lean, [...hands, chosen.goal]))).body?.shoulders[a.side < 0 ? 0 : 1];
       const line = sh ? sub(chosen.goal.hand, sh) : null;
       const dist = line ? len(line) : 0;
-      const most = span * (OUT_FAR + (OUT_NEAR - OUT_FAR) * job.weight ** 2);
+      const out = job.lunges === true && styleNow() === "cel" ? OUT_COCKED : OUT_FAR;
+      const most = span * (out + (OUT_NEAR - out) * job.weight ** 2);
       if (sh && line && dist > most) {
         const goal2 = { ...chosen.goal, hand: add(sh, mul(line, most / dist)) };
         chosen = { ...chosen, goal: goal2 };
@@ -724,7 +731,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     }
     f.place = { ...f.place, reaching: solved.reaching };
   }
-  const jobs: { me: SeenFigure; them: SeenFigure; gesture: string; beat: Beat; weight: number }[] = [];
+  const jobs: { me: SeenFigure; them: SeenFigure; gesture: string; beat: Beat; weight: number; lunges: boolean }[] = [];
   for (const f of figures) {
     const p = f.place;
     if (p.hidden || p.subject.flags.includes("fg") || p.subject.flags.includes("silhouette")) {
@@ -749,7 +756,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     if (weight <= 0) {
       continue;
     }
-    jobs.push({ me: f, them, gesture, beat, weight });
+    jobs.push({ me: f, them, gesture, beat, weight, lunges: (p.subject.moves ?? []).some((m) => m.verb === "lunge") });
   }
   const out: Landing[] = [];
   if (jobs.length > 0) {
@@ -784,7 +791,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     }
     for (const j of jobs) {
       // (a shot's figures are staged 12 times a second and drawn 30: the same pair at the same places is solved once)
-      const key = `${j.gesture}:${j.weight.toFixed(4)}:${keyOf(j.me)}:${keyOf(j.them)}`;
+      const key = `${j.gesture}:${j.weight.toFixed(4)}:${j.lunges ? "l" : ""}:${keyOf(j.me)}:${keyOf(j.them)}`;
       const memo = solvedOf(shot);
       let solved = memo.get(key);
       if (!solved) {
@@ -793,7 +800,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
         if (!(me && them)) {
           continue;
         }
-        solved = solveJob({ me, them, gesture: j.gesture, beat: j.beat, weight: j.weight }, j.me.place.reaching);
+        solved = solveJob({ me, them, gesture: j.gesture, beat: j.beat, weight: j.weight, lunges: j.lunges }, j.me.place.reaching);
         if (memo.size > MEMO_MOST) {
           memo.clear();
         }
