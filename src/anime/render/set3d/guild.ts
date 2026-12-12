@@ -1691,6 +1691,18 @@ const furniture = () => {
   band(0.54, 0.62, F + 0.48, 3.12);
   band(-0.54, 0.54, F + 0.48, F + 0.56);
   band(-0.54, 0.54, 3.04, 3.12);
+  // an oval rug before the hearth, banded crimson and gold
+  const oval = (inset: number, y: number): V3[] =>
+    flatDisc(0, 0, 0, 1, 40).map((p): V3 => [R - 2.05 + p[0] * (0.78 - inset), y, p[2] * (1.12 - inset)]);
+  for (const [inset, y, mat, tone] of [
+    [0, 0.006, "rug.border", "dark"],
+    [0.07, 0.007, "rug", "mid"],
+    [0.2, 0.008, "rug.border", "dark"],
+    [0.25, 0.009, "rug", "mid"],
+  ] as const) {
+    setMat(mat);
+    poly(oval(inset, y), tone);
+  }
 };
 
 // ---------------------------------------------------------------- the lanterns
