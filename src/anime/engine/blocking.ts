@@ -167,7 +167,7 @@ const REACHING: Record<string, number> = { point: 0.5, reach: 0.58, offer: 0.62,
 const gesturesOf = (p: Placement) => [p.subject.pose, p.subject.pose2 ?? "", ...(p.subject.poses ?? []).map((b) => b.name)];
 
 /** The contact distance this figure's beat asks for, if any: a grab's, or a reach's when it lunges. */
-const contactOf = (p: Placement): number | null => {
+export const contactOf = (p: Placement): number | null => {
   const near = gesturesOf(p)
     .map((g) => CONTACT[g])
     .filter((v): v is number => v !== undefined);
