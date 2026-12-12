@@ -2484,16 +2484,16 @@ const shuffleOf = (episode: Episode, shot: Shot): ((t: number, feet: V3[]) => V3
  * moment comes, closed on it at that moment, and brought back up to the gesture the script gives them after.
  */
 /** The height up from his feet (m) at which a man shutting doors on himself holds their edges (as final.ts leafGap3d). */
-const LEAF_HOLD = 1.25;
-/** ...each hand that far inside its leaf's edge (head radii in the frame). */
-const LEAF_HAND_IN = 0.45;
+const LEAF_HOLD = 1.12;
+/** ...each palm flat on its leaf this far in from the leaf's edge, toward its hinge (m). */
+const LEAF_PALM_ON = 0.06;
 
 /**
- * (the cel finish) A man in the gap of doors slammed from behind (`shut@t`, `silhouette`), seen against the light: drawn
- * in the middle of the gap between the leaves' meeting edges, where the lens sees them as the set draws them that
- * instant (seen at a slant the gap runs across the frame as they swing to), and those edges at the height of his hands,
- * held in his own plane, so his arms go out to them across the frame. Moves each such figure's frame points into the
- * gap and returns where his hands go; nothing once the leaves have met.
+ * (the cel finish) A man in the gap of doors slammed from behind (`shut@t`, `silhouette`), seen against the light: he
+ * stands where the blocking stands him, in the doorway, and does not move with the gap; his palms go flat on the two
+ * leaves just in from their meeting edges, where the lens sees them as the set draws them that instant, at the height
+ * of his hands and held in his own plane, so his arms go out to them across the frame. The leaves, swinging to in
+ * front of him, hide him (render/final.ts occlude). Returns where his hands go; nothing once the leaves have met.
  */
 const inTheGap = (episode: Episode, shot: Shot, stage: Stage, cam: WorldCam, figures: FigureIn3d[], localT: number): LeafPush[] => {
   const leaves = stage.leaves;
@@ -2506,7 +2506,7 @@ const inTheGap = (episode: Episode, shot: Shot, stage: Stage, cam: WorldCam, fig
     return [];
   }
   const angle = Math.acos(1 - 0.8 * open);
-  const along = leaves.half - 0.01;
+  const along = leaves.half - 0.01 - LEAF_PALM_ON;
   const out: LeafPush[] = [];
   for (const f of figures) {
     const id = f.place.subject.id;
@@ -2514,25 +2514,21 @@ const inTheGap = (episode: Episode, shot: Shot, stage: Stage, cam: WorldCam, fig
       continue;
     }
     const y = f.stood.feet[1] + LEAF_HOLD;
-    const edge = (side: number) => project(cam, [side * (leaves.half - along * Math.cos(angle)), y, leaves.z + along * Math.sin(angle)]);
-    const a = edge(-1);
-    const b = edge(1);
+    const palm = (side: number) => project(cam, [side * (leaves.half - along * Math.cos(angle)), y, leaves.z + along * Math.sin(angle)]);
+    const a = palm(-1);
+    const b = palm(1);
     if (!(a && b)) {
       continue;
     }
-    const dx = (a.x + b.x) / 2 - f.floor.x;
-    f.place = { ...f.place, x: f.place.x + dx };
-    f.pivot = { ...f.pivot, x: f.pivot.x + dx };
-    f.floor = { ...f.floor, x: f.floor.x + dx };
-    f.top = { ...f.top, x: f.top.x + dx };
-    f.aside = { ...f.aside, x: f.aside.x + dx };
-    // (each hand on the back of its leaf, just inside the edge, so the hand is seen in the gap, not on the leaf's face)
-    const inset = Math.sign(b.x - a.x) * Math.min(Math.abs(b.x - a.x) / 2, f.place.u * LEAF_HAND_IN);
-    out.push({ index: f.index, edges: [{ x: a.x + inset, y: a.y, depth: f.depth }, { x: b.x - inset, y: b.y, depth: f.depth }] });
+    out.push({ index: f.index, edges: [{ x: a.x, y: a.y, depth: f.depth }, { x: b.x, y: b.y, depth: f.depth }] });
   }
   return out;
 };
 
+/**
+ * Everyone in the shot taking up a thing that lies on the floor: their hand sent down to it (engine/reach.ts) as the
+ * moment comes, closed on it at that moment, and brought back up to the gesture the script gives them after.
+ */
 const picksOf = (episode: Episode, shot: Shot, cam: WorldCam, figures: FigureIn3d[], localT: number): FloorPick[] => {
   const lying = lyingOf(episode, shot);
   const out: FloorPick[] = [];

@@ -924,8 +924,12 @@ export type LeafPush = { index: number; edges: [Spot, Spot] };
  * Both hands of someone in the gap of doors being shut sent onto the leaves' meeting edges, the palm flat on each,
  * each hand to the edge on its own side of the frame.
  */
-/** How far the fingers of a hand flat on a leaf lean out from straight up (of the rise). */
+/**
+ * How far the fingers of a hand flat on a leaf lean out from straight up (of the rise); in the cel finish they point
+ * out along the leaf, a little up, the heel of the hand pressing, so the hand reads as shoving the door, not a wave.
+ */
 const PUSH_FINGERS_OUT = 0.3;
+const PUSH_FINGERS_OUT_CEL = 2.2;
 
 const pushHands = (me: Drawn, gesture: string, edges: [Spot, Spot]): HandGoal[] => {
   const shoulders = [1, -1].map((side) => ({ side, x: rigToFrame(me, (side > 0 ? me.sk.right : me.sk.left).shoulder).x }));
@@ -943,7 +947,7 @@ const pushHands = (me: Drawn, gesture: string, edges: [Spot, Spot]): HandGoal[] 
     // (the heel of the hand on the edge, the wrist short of it along the arm; the palm flat on the leaf, fingers up)
     const short = handSizeOf(Boolean(me.look?.male)) * HAND_SCALE * 0.4;
     const w: Pt = { x: goalRig.x - Math.cos(along) * short, y: goalRig.y - Math.sin(along) * short };
-    const aim = Math.atan2(-1, PUSH_FINGERS_OUT * Math.sign(goalRig.x - shoulderRig.x));
+    const aim = Math.atan2(-1, (styleNow() === "cel" ? PUSH_FINGERS_OUT_CEL : PUSH_FINGERS_OUT) * Math.sign(goalRig.x - shoulderRig.x));
     hands.push({ gesture, side, hand: rigToBody(me.view, w, (me.f.depth - at.depth) / HEAD_R), pole: [side * 0.6, -1, -0.5], grip: "flat", aim });
   }
   return hands;

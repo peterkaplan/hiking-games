@@ -127,8 +127,34 @@ export const setBare = (on: boolean) => {
   bare = on;
 };
 
-/** A backlit figure's glow in the cel finish (a silhouette in a doorway): the light behind it, round its edge. */
-const SILHOUETTE_GLOW = "rgba(200,232,255,1)";
+/**
+ * A backlit figure in the cel finish (a silhouette in a doorway): the light behind it catches one edge, a hard warm
+ * rim this wide (px of the 1080 frame) on the side the key comes from. Never a soft halo round the whole figure.
+ */
+const SILHOUETTE_RIM = "#ffd28a";
+const SILHOUETTE_RIM_PX = 2.5;
+
+let rimScratch: HTMLCanvasElement | null = null;
+
+/** The figure's own shape in one flat colour, on a canvas of its size (reused). */
+const shapeIn = (layer: HTMLCanvasElement, color: string): HTMLCanvasElement => {
+  if (!rimScratch) {
+    rimScratch = document.createElement("canvas");
+  }
+  if (rimScratch.width !== layer.width || rimScratch.height !== layer.height) {
+    rimScratch.width = layer.width;
+    rimScratch.height = layer.height;
+  }
+  const c = rimScratch.getContext("2d") as CanvasRenderingContext2D;
+  c.globalCompositeOperation = "source-over";
+  c.clearRect(0, 0, rimScratch.width, rimScratch.height);
+  c.drawImage(layer, 0, 0);
+  c.globalCompositeOperation = "source-in";
+  c.fillStyle = color;
+  c.fillRect(0, 0, rimScratch.width, rimScratch.height);
+  c.globalCompositeOperation = "source-over";
+  return rimScratch;
+};
 
 let scratch: HTMLCanvasElement | null = null;
 
@@ -2252,9 +2278,9 @@ export const drawCast = (
     if (!(cel || silhouette)) {
       stamp(dest, layer);
     } else if (silhouette && cel) {
-      // a shape against the light: the light behind it wraps its edge
-      dest.shadowColor = SILHOUETTE_GLOW;
-      dest.shadowBlur = 60 * pixel;
+      // a shape against the light: the light behind it catches one edge, hard, on the side the key comes from
+      const side = light && light.screenKey[0] < 0 ? -1 : 1;
+      dest.drawImage(shapeIn(layer, SILHOUETTE_RIM), side * SILHOUETTE_RIM_PX * pixel, 0);
       dest.drawImage(layer, 0, 0);
     } else if (silhouette) {
       // a printed silhouette is a cut-out against the light: no halo
