@@ -1,5 +1,5 @@
 import { type Blocking, blockingOf, halfSeen } from "./blocking";
-import { type FigureIn3d, focalOf, project, cheatsOf, shotWorldOf, stagingOn, targetsOf, type TargetName } from "./camera";
+import { cheatsOf, type FigureIn3d, focalOf, project, shotWorldOf, stagingOn, targetsOf, type TargetName } from "./camera";
 import { H, W } from "./layout";
 import { shotIn3d } from "./marks";
 import { stageAt } from "./stage";
@@ -125,10 +125,11 @@ export const stagingReport = (episode: Episode, only: number[] | null = null): S
     if (last && last.shot.location !== shot.location) {
       last = null;
     }
-    const bl = stagingOn() ? blockingOf(episode, shot) : null;
+    // (the blocking's footprints and beats measure the old staging too: STAGING=old draws it stood for the 2D layout)
+    const bl: Blocking | null = blockingOf(episode, shot);
     const t = Math.min(shot.duration - 0.05, shot.duration * 0.7);
     const world = worldAt(episode, shot, t);
-    const cheats = bl ? cheatsOf(episode, shot) : [];
+    const cheats = stagingOn() ? cheatsOf(episode, shot) : [];
     /** where the blocking has a figure, the lens's cheat taken off */
     const blockedFeet = (f: FigureIn3d): V3 => {
       const c = cheats.find((x) => x.index === f.index);
