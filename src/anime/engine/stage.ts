@@ -729,6 +729,28 @@ const HAND_OVER = 0.14;
 const GRAVITY = 89;
 /** A thing that falls into a hand from out of the shot drops this far (the holder's head radii). */
 const FALL_IN = 10;
+/**
+ * A thing tossed to someone across a cut (the world staging): it leaves the hand thrown up and out the way the thrower
+ * faces, and comes into the next shot on a falling arc from the side the catcher faces (head radii a second).
+ */
+const TOSS_OUT = { along: 12, up: 30 };
+const TOSS_IN = { along: 18, down: 26 };
+/** A thing taken up off the floor comes off it into the hand that closed on it over this long (seconds). */
+const PICKED_UP = 0.1;
+
+/**
+ * Across the cut, for the world staging. `gone`: things let go here that someone takes in the next shot; `come`:
+ * things taken here that were let go in the shot before; `tossed`: those two are thrown across the cut instead of
+ * falling out of the bottom of the frame and into the hand from above. `lying`: things let fall earlier in the scene
+ * that someone here takes up, where they lie in this frame; `rests`: where a thing let fall here comes to rest.
+ */
+export type Across = {
+  gone: ReadonlySet<string>;
+  come: ReadonlySet<string>;
+  tossed?: boolean;
+  lying?: ReadonlyMap<string, Point>;
+  rests?: ReadonlyMap<string, Point>;
+};
 
 type Use = { who: Staged; how: string; at: number };
 
@@ -768,7 +790,7 @@ export const propsAt = (
   floorOf: (who: Staged) => number | null = () => null,
   // (across the cut: things let go here that someone takes in the next shot fall on out of the frame instead of
   // landing; things taken here from no one in the shot, let go in the shot before, fall into the hand from above)
-  across: { gone: ReadonlySet<string>; come: ReadonlySet<string> } = { gone: new Set(), come: new Set() }
+  across: Across = { gone: new Set(), come: new Set() }
 ): PropAt[] => {
   const out: PropAt[] = [];
   const buzz = buzzAt(shot, localT);
@@ -793,6 +815,25 @@ export const propsAt = (
       if (use.how === "holds" || (use.how === "loses" && localT < (taker ? taker.at : use.at))) {
         const h = hand(use);
         out.push({ ...base, x: h.x, y: h.y, grip: h.grip, ...(h.grips ? { grips: h.grips } : {}), ...(h.face === undefined ? {} : { face: h.face }), angle: tilt(use) });
+      } else if (use.how === "takes" && !loser && across.lying?.has(kind)) {
+        // it lies where it fell until the hand closes on it, then comes up off the floor in the hand
+        const lies = across.lying.get(kind) as Point;
+        const to = hand(use);
+        const k = localT < use.at ? 0 : easeOutCubic((localT - use.at) / PICKED_UP);
+        out.push({ ...base, x: lerp(lies.x, to.x, k), y: lerp(lies.y, to.y, k), grip: k >= 1 ? to.grip : undefined, angle: k >= 1 ? tilt(use) : lerp(Math.PI / 2, tilt(use), k) });
+      } else if (use.how === "takes" && !loser && across.come.has(kind) && across.tossed && localT >= use.at - 0.6) {
+        // it comes in on a falling arc from the side the catcher faces, and lands in the hand at the moment it is taken
+        const to = hand(use);
+        const s = Math.max(0, use.at - localT);
+        const landed = s <= 0;
+        const u = use.who.u;
+        out.push({
+          ...base,
+          x: to.x + facingOf(use) * TOSS_IN.along * u * s,
+          y: to.y - u * (TOSS_IN.down * s - 0.5 * GRAVITY * s * s),
+          grip: landed ? to.grip : undefined,
+          angle: landed ? tilt(use) : tilt(use) - s * 9,
+        });
       } else if (use.how === "takes" && localT >= use.at && !loser && across.come.has(kind)) {
         // it falls into the open hand from above the frame, from whoever let it go in the shot before
         const to = hand(use);
@@ -813,6 +854,27 @@ export const propsAt = (
           angle: tilt(use),
           shown: loser ? 1 : easeOutBack(clamp((localT - use.at) / 0.14)),
         });
+      } else if (use.how === "drops" && across.tossed && across.gone.has(kind)) {
+        // thrown up and out to whoever is off the frame the thrower faces, who takes it in the next shot
+        const from = hand(use);
+        const s = Math.max(0, localT - use.at);
+        const u = use.who.u;
+        out.push({
+          ...base,
+          grip: s > 0 ? undefined : from.grip,
+          x: from.x + facingOf(use) * TOSS_OUT.along * u * s,
+          y: from.y - u * (TOSS_OUT.up * s - 0.5 * GRAVITY * s * s),
+          angle: tilt(use) + s * 9,
+        });
+      } else if (use.how === "drops" && across.rests?.has(kind) && !across.gone.has(kind)) {
+        // it falls from the hand to where it comes to rest on the set's floor, under the hand
+        const from = hand(use);
+        const rest = across.rests.get(kind) as Point;
+        const s = Math.max(0, localT - use.at);
+        const y = Math.min(rest.y, from.y + 0.5 * GRAVITY * use.who.u * s * s);
+        const landed = y >= rest.y;
+        const k = Math.abs(rest.y - from.y) < 1 ? 1 : clamp((y - from.y) / (rest.y - from.y));
+        out.push({ ...base, grip: undefined, x: lerp(from.x, rest.x, k), y, angle: landed ? Math.PI / 2 : tilt(use) + s * 9 });
       } else if (use.how === "drops") {
         const from = hand(use);
         const s = Math.max(0, localT - use.at);

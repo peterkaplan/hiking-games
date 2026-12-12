@@ -5,8 +5,11 @@ import { type Blocking, blockingOf, FAR_B, feetAt, halfSeen, type LensOf, minGap
 import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE, skeleton } from "./rig";
-import { reachHands } from "./reach";
-import { captionTimeOf, type Staged, stageAt } from "./stage";
+import { PICK_GESTURE, type FloorPick, reachHands } from "./reach";
+import { captionTimeOf, propsAt, type Staged, stageAt } from "./stage";
+import { propOfMove } from "./vocab";
+import { bodyMode } from "../render/body-mode";
+import { modelled } from "../render/body3d/index";
 import type { Episode, Shot } from "./types";
 import { clamp, easeOutExpo, fxTime, lerp, noise, smooth } from "./util";
 import { turnTime } from "./acting";
@@ -1868,8 +1871,10 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
   }
   if (s.world) {
     aimHands(s.world, figures);
+    // a hand goes down for a thing let fall earlier in the scene, and comes up with it
+    const picks = picksOf(episode, shot, cam, figures, localT);
     // hands aimed at someone land on them (engine/reach.ts)
-    reachHands(episode, shot, figures, s.world.bl.partner, localT);
+    reachHands(episode, shot, figures, s.world.bl.partner, localT, picks);
     // ...and eyes look at them
     aimEyes(s.world, cam, focal, figures);
   }
@@ -1885,6 +1890,141 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
     focusDepth = Math.max(0.5, -dot(sub(looked, cam.pos), axesOf(cam).back));
   }
   return { stage: s.stage, setId: setIdOf(episode, shot, localT), cam, rest: s.rest, focal, moving, focusDepth, figures };
+};
+
+// ---------------------------------------------------------------- things let fall, and taken up again
+
+const modelledOf = (episode: Episode, id: string) => {
+  const look = LOOK_TABLE[episode.cast[id]?.look ?? ""];
+  return bodyMode() === "3d" && look !== undefined && modelled(look);
+};
+
+/** The things a shot's figures do `verb` to (`drops`, `takes`), with who and when. */
+const propUses = (shot: Shot, verb: string) =>
+  shot.subjects.flatMap((who) =>
+    (who.moves ?? []).flatMap((m) => {
+      const used = propOfMove(m.verb);
+      return used && used.verb === verb ? [{ id: who.id, kind: used.thing, at: m.at ?? turnTime(shot) }] : [];
+    })
+  );
+
+const rests = new WeakMap<Shot, Map<string, V3 | null>>();
+
+/**
+ * Where a thing let fall in the shot comes to rest (world, m): on the floor straight under the hand that let it go,
+ * where that hand was when it opened. The world staging only.
+ */
+export const restOfDrop = (episode: Episode, shot: Shot, kind: string): V3 | null => {
+  let memo = rests.get(shot);
+  if (!memo) {
+    memo = new Map();
+    rests.set(shot, memo);
+  }
+  if (memo.has(kind)) {
+    return memo.get(kind) ?? null;
+  }
+  memo.set(kind, null);
+  const use = propUses(shot, "drops").find((d) => d.kind === kind);
+  if (!(use && stagingOn())) {
+    return null;
+  }
+  const s = setupOf(episode, shot);
+  const staged = stageAt(shot, use.at);
+  const w = shotWorldOf(episode, shot, use.at, staged);
+  const places = staged.map((st, i) => w.figures.find((g) => g.index === i)?.place ?? st);
+  const thing = propsAt(shot, use.at, places, (id) => buildOf(episode, id), (id) => modelledOf(episode, id)).find(
+    (p) => p.kind === kind && p.holder.subject.id === use.id
+  );
+  const f = w.figures.find((g) => g.place.subject.id === use.id);
+  if (!(thing && f)) {
+    return null;
+  }
+  const q = unproject(w.cam, thing.x, thing.y, f.depth);
+  let at: V3 = [q[0], s.stage.floor(q[0], q[2]), q[2]];
+  // ...but let go from a hand held out to someone, it is thrown down at their feet
+  const to = w.figures.find((g) => g.index === s.world?.bl.partner[f.index]);
+  if (to && !to.place.hidden && THROWN_FROM.has(f.place.gesture ?? "")) {
+    const away = sub(f.stood.feet, to.stood.feet);
+    const d = Math.hypot(away[0], away[2]);
+    if (d > THROWN_SHORT && d < THROWN_MOST) {
+      const x = to.stood.feet[0] + (away[0] / d) * THROWN_SHORT;
+      const z = to.stood.feet[2] + (away[2] / d) * THROWN_SHORT;
+      at = [x, s.stage.floor(x, z), z];
+    }
+  }
+  memo.set(kind, at);
+  return at;
+};
+
+/** Gestures that hold a hand out to someone: a thing let go from one is thrown down at their feet... */
+const THROWN_FROM = new Set(["reach", "offer", "proffer", "thrust", "shoo", "point"]);
+/** ...this far short of them (m), if they stand nearer than this. */
+const THROWN_SHORT = 0.48;
+const THROWN_MOST = 3;
+
+/**
+ * Things someone in the shot takes up that were let fall earlier in the scene and not taken up since, and where each
+ * lies (world, m). A thing let go in the shot just before is thrown across the cut instead (render/final.ts acrossOf).
+ */
+export const lyingOf = (episode: Episode, shot: Shot): Map<string, V3> => {
+  const out = new Map<string, V3>();
+  if (!stagingOn()) {
+    return out;
+  }
+  const first = sceneOf(episode, shot)[0]?.index ?? shot.index;
+  for (const { kind } of propUses(shot, "takes")) {
+    for (let i = shot.index - 1; i >= first; i -= 1) {
+      const earlier = episode.shots[i];
+      if (!earlier || propUses(earlier, "takes").some((u) => u.kind === kind)) {
+        break;
+      }
+      if (propUses(earlier, "drops").some((u) => u.kind === kind)) {
+        const at = i < shot.index - 1 ? restOfDrop(episode, earlier, kind) : null;
+        if (at) {
+          out.set(kind, at);
+        }
+        break;
+      }
+    }
+  }
+  return out;
+};
+
+/** A hand goes down for a thing on the floor over this long before it closes on it, holds, and comes up over this long (s). */
+const PICK_DOWN = 0.28;
+const PICK_HOLD = 0.08;
+const PICK_UP = 0.3;
+
+/**
+ * Everyone in the shot taking up a thing that lies on the floor: their hand sent down to it (engine/reach.ts) as the
+ * moment comes, closed on it at that moment, and brought back up to the gesture the script gives them after.
+ */
+const picksOf = (episode: Episode, shot: Shot, cam: WorldCam, figures: FigureIn3d[], localT: number): FloorPick[] => {
+  const lying = lyingOf(episode, shot);
+  const out: FloorPick[] = [];
+  for (const { id, kind, at } of propUses(shot, "takes")) {
+    const where = lying.get(kind);
+    const f = figures.find((g) => g.place.subject.id === id);
+    const q = where ? project(cam, add(where, [0, 0.03, 0])) : null;
+    const k = localT - at;
+    if (!(f && q) || k < -PICK_DOWN || k > PICK_HOLD + PICK_UP || f.place.hidden) {
+      continue;
+    }
+    const after = f.place.gesture;
+    let weight = 1;
+    if (k < 0) {
+      weight = smooth(clamp((k + PICK_DOWN) / PICK_DOWN));
+      f.place = { ...f.place, gestureFrom: after, gesture: PICK_GESTURE, blend: weight };
+    } else if (k < PICK_HOLD) {
+      f.place = { ...f.place, gesture: PICK_GESTURE, gestureFrom: undefined, blend: undefined };
+    } else {
+      const back = smooth(clamp((k - PICK_HOLD) / PICK_UP));
+      weight = 1 - back;
+      f.place = { ...f.place, gestureFrom: PICK_GESTURE, gesture: after === PICK_GESTURE ? "idle" : after, blend: back };
+    }
+    out.push({ index: f.index, at: { x: q.x, y: q.y, depth: q.depth }, weight });
+  }
+  return out;
 };
 
 /**

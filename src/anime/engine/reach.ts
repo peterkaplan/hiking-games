@@ -644,6 +644,50 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
   };
 };
 
+/** The gesture a hand going for a thing on the floor is made with (its other arm hangs as the reach's does). */
+export const PICK_GESTURE = "reach";
+
+/** A hand sent down for a thing on the floor (camera.ts picksOf): whose, where the thing is, and how far into the reach. */
+export type FloorPick = { index: number; at: Spot; weight: number };
+
+/** The trunk bows this far at the hips (radians) for a thing on the floor: tried in turn until the hand gets there. */
+const PICK_LEANS = [0, 0.2, 0.4, 0.55, 0.7, 0.85];
+
+/**
+ * The lead hand sent to a point on the floor and closed on what lies there: the wrist short of it along the arm, the
+ * elbow down and out, the trunk bowed at the hips no further than it takes.
+ */
+const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
+  const side = 1;
+  const gesture = PICK_GESTURE;
+  const shoulderRig = me.sk.right.shoulder;
+  const goalRig = frameToRig(me, at);
+  const z = (me.f.depth - at.depth) / HEAD_R;
+  const aim = Math.atan2(goalRig.y - shoulderRig.y, goalRig.x - shoulderRig.x);
+  const k = handSizeOf(Boolean(me.look?.male)) * HAND_SCALE * 0.4;
+  const w: Pt = { x: goalRig.x - Math.cos(aim) * k, y: goalRig.y - Math.sin(aim) * k };
+  const goal: HandGoal = { gesture, side, hand: rigToBody(me.view, w, z), pole: poleFor(side, false), grip: "grip", aim };
+  let best = { bend: 0, miss: Number.POSITIVE_INFINITY, sk: me.sk };
+  for (const bend of PICK_LEANS) {
+    const sk = resolve(me, arrived(me.place, gesture, { hands: [goal], bend }));
+    const miss = Math.hypot(sk.right.hand.x - w.x, sk.right.hand.y - w.y);
+    if (miss < best.miss - 0.05) {
+      best = { bend, miss, sk };
+    }
+    if (miss < ARRIVED) {
+      break;
+    }
+  }
+  // the other hand, bowed over, steadies the trunk on its own thigh rather than hanging back off the shoulder
+  const leg = best.bend > 0.3 ? best.sk.body?.legs[0] : undefined;
+  const hands: HandGoal[] = [goal];
+  if (leg) {
+    const thigh = mix(leg.root, leg.mid, 0.6);
+    hands.push({ gesture, side: -side, hand: add(thigh, [-side * 0.3, 0.5, 0.25]), pole: [-side * 0.9, 0, -0.6], grip: "flat", aim: 1.2 });
+  }
+  return { hands, ...(best.bend > 0 ? { bend: best.bend * weight } : {}) };
+};
+
 /** What decides a figure's pose and where the lens has it, as a key (all of its place but the script's own subject). */
 const keyOf = (f: SeenFigure) =>
   `${f.index}:${f.depth.toFixed(4)}:${f.angle.toFixed(5)}:${f.pivot.x.toFixed(2)},${f.pivot.y.toFixed(2)}:${JSON.stringify(f.place, (k, v) => (k === "subject" ? undefined : typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v))}`;
@@ -663,8 +707,23 @@ const solvedOf = (shot: Shot) => {
  * Put the hands of everyone in the shot who reaches for someone on them, at this instant (`figures` as camera.ts
  * shotWorldOf has stood them; `partner` the blocking's, by index). Sets each place's `reaching`.
  */
-export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], partner: number[], localT: number) => {
+export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], partner: number[], localT: number, picks: FloorPick[] = []) => {
   const byIndex = new Map(figures.map((f) => [f.index, f]));
+  for (const pick of picks) {
+    const f = byIndex.get(pick.index);
+    const me = f ? drawnOf(episode, f) : null;
+    if (!(f && me)) {
+      continue;
+    }
+    const key = `pick:${pick.weight.toFixed(4)}:${pick.at.x.toFixed(1)},${pick.at.y.toFixed(1)},${pick.at.depth.toFixed(3)}:${keyOf(f)}`;
+    const memo = solvedOf(shot);
+    let solved = memo.get(key);
+    if (!solved) {
+      solved = { reaching: solvePick(me, pick.at, pick.weight), landed: [] };
+      memo.set(key, solved);
+    }
+    f.place = { ...f.place, reaching: solved.reaching };
+  }
   const jobs: { me: SeenFigure; them: SeenFigure; gesture: string; beat: Beat; weight: number }[] = [];
   for (const f of figures) {
     const p = f.place;

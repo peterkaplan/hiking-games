@@ -824,6 +824,12 @@ export const solveBody = (o: BodyInput): Body => {
         const ankle: V3 = [side * b.hipW * 0.6, floor + 0.34, 0.55 - l.shin * 0.99];
         return legOf(side, hip, knee, ankle, norm([0, -0.25, -1]), floor);
       }) as [Leg, Leg];
+      // (a hand sent down for a thing on the floor in front (engine/reach.ts, the world staging only) bows the trunk
+      // over the knees: the hips come forward over them and the chest goes on down)
+      const bow = clamp(o.reaching?.bend ?? 0, 0, 1.2);
+      chest += bow;
+      pelvis += bow * 0.45;
+      hips = add(hips, [0, -bow * 0.25, bow * 0.35]);
       break;
     }
     case "seiza": {

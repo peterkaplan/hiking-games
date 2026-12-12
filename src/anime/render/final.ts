@@ -10,10 +10,10 @@ import {
   setViewOf,
   W,
 } from "../engine/layout";
-import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, placesIn3d, project, type ShotWorld, shotWorldOf, stagingOn } from "../engine/camera";
+import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, lyingOf, placesIn3d, project, restOfDrop, type ShotWorld, shotWorldOf, stagingOn } from "../engine/camera";
 import { shotIn3d } from "../engine/marks";
 import { FEMALE, headOf, MALE } from "../engine/rig";
-import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
+import { type Across, cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, fxTime, hash, rng } from "../engine/util";
 import { landingsOf } from "../engine/reach";
@@ -2293,7 +2293,7 @@ export const drawCast = (
       return f ? f.floor.y - 0.7 * who.u : null;
     },
     // (and a thing let go to someone in the next shot goes on to them across the cut)
-    world3d && stagingOn() ? acrossOf(episode, shot) : undefined
+    world3d && stagingOn() ? acrossOf(episode, shot, world3d.world.cam) : undefined
   );
   if (held.length === 0) {
     return;
@@ -2470,8 +2470,12 @@ const circleSpot = (places: Placement[]): CircleSpot => {
 /** Gestures whose hands are put on someone else in a 3D set, and drawn back on top of them. */
 const ON_SOMEONE = new Set(["grab", "collar", "cradle", "push"]);
 
-/** Things let go here that someone takes in the next shot, and things taken here that were let go in the shot before. */
-const acrossOf = (episode: Episode, shot: Shot) => {
+/**
+ * Things let go here that someone takes in the next shot, and things taken here that were let go in the shot before:
+ * thrown across the cut. Things let fall earlier in the scene that someone here takes up, where they lie through this
+ * lens; and where a thing let fall here comes to rest on the floor (camera.ts lyingOf, restOfDrop).
+ */
+const acrossOf = (episode: Episode, shot: Shot, cam: WorldCam): Across => {
   const verbs = (s: Shot | undefined, verb: string) =>
     new Set(
       (s?.subjects ?? []).flatMap((sub) =>
@@ -2485,7 +2489,31 @@ const acrossOf = (episode: Episode, shot: Shot) => {
   const last = shot.index > 0 ? episode.shots[shot.index - 1] : undefined;
   const taken = verbs(next, "takes");
   const gave = new Set([...verbs(last, "drops"), ...verbs(last, "loses")]);
-  return { gone: new Set([...verbs(shot, "drops")].filter((k) => taken.has(k))), come: new Set([...verbs(shot, "takes")].filter((k) => gave.has(k))) };
+  const seen = (at: V3 | null) => {
+    const q = at ? project(cam, [at[0], at[1] + 0.03, at[2]]) : null;
+    return q ? { x: q.x, y: q.y } : null;
+  };
+  const lying = new Map<string, { x: number; y: number }>();
+  for (const [kind, at] of lyingOf(episode, shot)) {
+    const q = seen(at);
+    if (q) {
+      lying.set(kind, q);
+    }
+  }
+  const rests = new Map<string, { x: number; y: number }>();
+  for (const kind of verbs(shot, "drops")) {
+    const q = seen(restOfDrop(episode, shot, kind));
+    if (q) {
+      rests.set(kind, q);
+    }
+  }
+  return {
+    gone: new Set([...verbs(shot, "drops")].filter((k) => taken.has(k))),
+    come: new Set([...verbs(shot, "takes")].filter((k) => gave.has(k))),
+    tossed: true,
+    lying,
+    rests,
+  };
 };
 
 /** What the [Repair] is centred on: the thing in a hand, else the lead's chest, else the middle of the frame. */
