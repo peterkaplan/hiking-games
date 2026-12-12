@@ -191,3 +191,12 @@ The producer signed off the story of chapter 2, "The Crystal Ball Broke!" (`mang
 - The bow is Larkspur, Rank: LEGENDARY. Things are ranked in words (COMMON < UNCOMMON < RARE < EPIC < LEGENDARY, one word above kept for chapter 7's crown); skills keep their letters.
 - The brawl with the veteran is cut; the big man at the nearest table has two lines.
 
+## Producer note, 12 December 2026: set it up before it fires (chapter 2, first draw)
+
+Read as the first reader of the drawn chapter 2, the producer found that it leaned on the reader already knowing the tropes. The chapter opened on the ball already cracking, so nobody knew where he was, what the ball was or why his hand was on it, and the elf and her paper arrived with nothing before them. For every chapter and episode:
+- Say where we are early, by name and in a picture (here a wide shot with the guild's sign and a caption naming it).
+- Before a trope fires, set up the thing it fires on, and why the hero is there: what the ball is and what it does, said by someone in the room, and the hero's reason to touch it.
+- Introduce a character and her want before she acts on it (the elf and her job paper before her sneer).
+- The opening is still a face in the action with a line that hooks, but the line must make sense to someone who knows nothing yet. Chapter 2 now opens on "FIFTY SILVER to fix ONE bow?!", then "I can fix ANYTHING. This job is MINE!"
+- Chapter 2 grew from 16 to 18 pages: two new opening pages (the job paper, the guild, the elf, the receptionist explaining the crystal), and the old pages 1-3 reworked. The later pages moved by two, so the page turns still land on even pages.
+

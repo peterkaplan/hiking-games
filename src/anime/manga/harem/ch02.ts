@@ -1,7 +1,11 @@
 /**
  * "My Skill Is Only [Repair]?!", chapter 2: "The Crystal Ball Broke!"
- * First boarding of ch02-script.md (same page and panel numbers), for the name.
+ * First boarding of ch02-script.md, for the name.
  * The story, signed off 12 December 2026, is ch02-story.md; window wording follows ch01.ts.
+ * After the producer read the first draw (STORY.md, "set it up before it fires"), pp. 1-2 are new
+ * (the job paper, the guild, Elowen, Sarah explaining the crystal) and pp. 3-5 are the script's
+ * pp. 1-3 reworked; from p. 6 on, page N here is the script's page N-2 (the notes below use the
+ * script's numbers).
  *
  *   node scripts/manga-pages.cjs repair-ch02 --mode=name
  *
@@ -77,15 +81,47 @@ CAST mom = Mother, elowen-mother
 CAST chf = Chief, boss
 
 === PAGE 1
+--- 34%
+> guild-hall | MS kai(shock, read, paper, right, @l) | | 62%
+KAI (shout): FIFTY SILVER to fix ONE bow?!
+> guild-hall | CU | | 38% object=paper on=hands time=day
+SYSTEM: MEND MY BOW. / 50 SILVER.
+--- 40%
+> guild-hall | WS man(laugh, toast, tankard, seat, near, @0.12) + kai(determined, hold, paper, right, @0.3) + sar(neutral, left, far, @0.62) + elo(cold, hold, longbow-broken, left, near, @0.9) | | zoom=0.6
+NARR (@tl): Fernwick, a frontier town. The Adventurers' Guild.
+--- 26%
+> guild-hall | CU kai(determined, hold, paper, right) | |
+NARR: Thrown out of a castle. Three coppers left. Bread costs five.
+KAI: I can fix ANYTHING. This job is MINE!
+
+=== PAGE 2
+--- 30%
+> guild-hall | MS kai(neutral, hold, paper, right) + elo(cold, hold, longbow-broken, left) | |
+TAG: Elowen [Elf Archer]
+ELO: That's MY bow. And that job is for guild members.
+--- 24%
+> guild-hall | MS kai(determined, hold, paper, right) | | 55%
+KAI: Then I'll join! My skill is [Repair]!
+> guild-hall | CU elo(cold, left) | | 45%
+ELO: Every tinker in town has [Repair].
+--- 26%
+> guild-hall | MS kai(determined, right) + sar(smile, left, far) | | crystal=old@kai:front
+TAG: Miss Sarah [Guild Receptionist]
+SAR: To join, put a hand on the crystal! It reads your skill.
+--- 20%
+> guild-hall | CU | | 45% object=crystal:old on=bar time=day
+> guild-hall | CU sar(smile, left, far) | | 55%
+SAR: Gently... it's older than my grandma.
+
+=== PAGE 3
 --- 32%
 > guild-hall | MS kai(panic, reach, right, @0.4) + sar(neutral, left, far, @0.78) | | zoom=0.75 crystal=old@kai:front
-NARR (@tl): Three days later. Fernwick, a frontier town.
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
 SFX (small, @l): HAHAHA
-NARR (@bl): Thrown out of a castle for Rank F.
+NARR (@bl): Rank F. Same as the castle said.
 --- 23%
 > guild-hall | CU kai(focus, reach, right) | | 40% crystal=old@kai:front
-NARR: My skill fixes anything.
+NARR: Laugh all you like.
 > guild-hall | MS sar(word, left, far) | | 60%
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot
 SAR: Can mend... a pot.
@@ -97,35 +133,31 @@ SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot /
 SAR: A sword? A CAS—
 SFX (huge): CRACK!!
 
-=== PAGE 2
+=== PAGE 4
 --- 46%
-> guild-hall | WS man(shock, toast, tankard, seat, near, @0.12) + kai(shock, ask, right, @0.36) + sar(shock, left, far, @0.6) + elo(cold, longbow-broken, left, near, @0.9) | | bleed-t
+> guild-hall | WS man(shock, toast, tankard, seat, near, @0.12) + kai(shock, ask, right, @0.36) + sar(shock, left, far, @0.6) + elo(cold, hold, longbow-broken, left, near, @0.9) | | bleed-t
 --- 30%
 > guild-hall | MS sar(shock, hold, crystal-old-cracked, left, far) | | 55%
-TAG: Miss Sarah [Guild Receptionist]
 SAR: The guild's crystal ball...
 > guild-hall | CU sar(cry, hold, crystal-old-cracked, left, far) | | 45%
 SAR (shout): It's worth more than this BUILDING!
 --- 24%
 > guild-hall | ECU kai(shock, right) | |
 
-=== PAGE 3
+=== PAGE 5
 --- 28%
 > guild-hall | MS kai(sad, hold, coins, right) | | 40% insert
 > guild-hall | MS kai(wince, belly, right) | | 60%
 SFX: GRRRUMBLE
 KAI (free): ...Not even bread money.
 --- 34%
-> guild-hall | CU | | 35% object=paper on=bar time=day
-SYSTEM: MEND MY BOW. / 50 SILVER.
-> guild-hall | MS elo(cold, hold, paper, left) | | 65%
-TAG: Elowen [Elf Archer]
+> guild-hall | MS kai(shock, right) + elo(cold, hold, longbow-broken, left) | |
 ELO: Rank F, and he breaks things. Of course.
 --- 38%
 > guild-hall | MS sar(panic, clutch, crystal-old-cracked, left, far) | |
 SAR (whisper): The guildmaster will skin me...
 
-=== PAGE 4
+=== PAGE 6
 --- 30%
 > guild-hall | MS sar(panic, clutch, crystal-old-cracked, left, far) + kai(fg, @l) | | 60%
 NARR: I knew that face.
@@ -139,7 +171,7 @@ KAI: May I?
 > guild-hall | CU sar(shock, clutch, crystal-old-cracked, left, far) | | 42%
 SAR: D-don't touch it! It's already—
 
-=== PAGE 5
+=== PAGE 7
 --- 36%
 > guild-hall | MS kai(focus, reach, right) + sar(shock, clutch, crystal-old-cracked, left, far) | |
 SYSTEM (status): [Repair] / Crystal ball (cracked) / Repair? YES / NO
@@ -155,7 +187,7 @@ SFX (huge): VWOOOM
 > guild-hall | CU | | inset-br 32% object=band on=bar time=day
 SFX (small): clink
 
-=== PAGE 6
+=== PAGE 8
 --- 40%
 > guild-hall | CU | | bleed-t object=crystal:clear on=bar time=day
 --- 32%
@@ -169,7 +201,7 @@ SAR: It hasn't shone like this since Grandma's day!
 SFX: GLUG GLUG
 > guild-hall | MS elo(shock, clutch, longbow-broken, left) | | 50%
 
-=== PAGE 7
+=== PAGE 9
 --- 30% /
 > guild-hall | MS kai(shock, recoil, right) + elo(fury, pound, longbow-broken, left) | | 58%
 SFX: SLAM
@@ -182,7 +214,7 @@ ELO: My mother's bow.
 ELO: Forty smiths. All with [Repair]. All failed.
 ELO: Go on. Fail.
 
-=== PAGE 8
+=== PAGE 10
 --- 34%
 > guild-hall | MS kai(focus, hold, longbow-broken, right) | | 40% insert
 > guild-hall | MS kai(determined, hold, longbow-broken, right) | | 60%
@@ -197,7 +229,7 @@ KAI (free): ...With what?
 SYSTEM (status): YES
 SFX: TAP
 
-=== PAGE 9
+=== PAGE 11
 --- 56%
 > guild-hall | MS kai(squint, hold, longbow, low, right) | repair | bleed-t
 SFX (huge): VWOOOOM
@@ -205,7 +237,7 @@ SFX (small): twang
 --- 44%
 > guild-hall | CU elo(shock, muffle, left) | | light=l beam
 
-=== PAGE 10
+=== PAGE 12
 --- 42%
 > guild-hall | MS kai(shock, hold, longbow, right) | | 55%
 SYSTEM (status): Repair complete. / Larkspur / Rank: LEGENDARY
@@ -218,7 +250,7 @@ SYSTEM: To whoever mends this bow:
 > guild-hall | CU kai(word, hold, longbow, chin-down, right) | |
 KAI: To whoever mends this bow... Hm?
 
-=== PAGE 11
+=== PAGE 13
 --- 26%
 > guild-hall | CU | | 45% object=bow-grip:carved on=hands time=day
 SYSTEM: She'll never say thank you. / So: thank you.
@@ -230,7 +262,7 @@ ELO: Give me that!
 > forest-road | MS mom(tender, offer, right, @l) + kid(happy, clutch, longbow, left, @r) | nowagon | flashback
 > forest-road | CU | | inset-bl 38% flashback object=bow-grip:fresh on=hands time=day
 
-=== PAGE 12
+=== PAGE 14
 --- 18%
 > guild-hall | CU | | object=bow-grip:carved on=hands time=day
 SYSTEM: Look after her. I can't. / — Her mother
@@ -242,7 +274,7 @@ ELO (whisper): ...Look after her.
 > guild-hall | CU elo(grief, clutch, longbow, left) | | 55%
 ELO (whisper, small): ...Mother.
 
-=== PAGE 13
+=== PAGE 15
 --- 32%
 > guild-hall | MS elo(cry, weep, left) | | 38%
 > guild-hall | MS kai(neutral, right) + elo(blush, clutch, longbow, left) | | 62%
@@ -256,7 +288,7 @@ SYSTEM: She'll never say thank you.
 > guild-hall | WS man(shock, tankard, seat, near, @0.1) + kai(shock, recoil, right, @0.36) + elo(fury, clutch, longbow, left, @0.7) | | bleed-b zoom=0.7
 ELO (shout, big): SHUT UP!!
 
-=== PAGE 14
+=== PAGE 16
 --- 28%
 > guild-hall | MS kai(shock, recoil, right) + elo(cold, push, pouch, left) | | 60%
 ELO: Your fee. Fifty silver. Don't let it go to your head.
@@ -273,7 +305,7 @@ KAI: Because your mother said to look after—
 ELO (shout): I'm three HUNDRED years old!
 ELO (shout): Only to keep an eye on YOU!
 
-=== PAGE 15
+=== PAGE 17
 --- 30%
 > guild-hall | MS kai(shock, reach, right) + elo(smirk, grab, left) | | 60% crystal=clear@kai:front
 ELO: So. Let's see what I'm keeping an eye on.
@@ -288,7 +320,7 @@ SAR: It's... HOLDING?!
 > guild-hall | MS man(shock, tankard, right) | | 55%
 MAN (shout): A... CASTLE?!
 
-=== PAGE 16
+=== PAGE 18
 --- 56%
 > guild-hall | MS kai(focus, reach, chin-up, right) + elo(grief, grab, left) + sar(shock, left, far) | | bleed-t crystal=clear@kai:front
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a castle / (light)
