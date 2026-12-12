@@ -419,6 +419,10 @@ const SHOVE_THROW = 0.6;
 const SHOVE_TAKES = 0.3;
 /** ...and the one who throws it steps after it this far (metres) as the arms go out straight. */
 const SHOVE_STEP = 0.15;
+/** A fist thrown at a collar with a lunge takes hold as a shove lands, and yanks whoever it holds this far in to the
+ * one holding it (metres), a stumble over this long (seconds): the hold is face to face, not at arm's length. */
+const COLLAR_HAUL = 0.12;
+const COLLAR_TAKES = 0.18;
 /** Jitters (a struggle, a tremble) over the floor for each of its head radii. */
 const SHAKE_K: Record<string, number> = { struggle: 1.6, tremble: 1 };
 
@@ -805,13 +809,34 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
     out[j] = add(at, mul(dir, SHOVE_THROW * thrown));
     out[k] = add(out[k] as V3, mul(dir, SHOVE_STEP * thrown));
   }
+  // (in the cel finish) a collar taken with a lunge is a yank: whoever is held stumbles in to the fist, and the two
+  // stand nearer than the hold was taken at
+  const hauled = new Map<string, number>();
+  for (const [k, p] of bl.places.entries()) {
+    const j = bl.partner[k] ?? -1;
+    const at = j >= 0 ? out[j] : undefined;
+    const from = out[k];
+    if (!(stagingCel() && at && from && gesturesOf(p).includes("collar"))) {
+      continue;
+    }
+    const lunge = moveSharesAt(shot, p, t).find((m) => m.verb === "lunge");
+    const since = lunge ? lunge.s - SHOVE_LANDS : -1;
+    if (since <= 0) {
+      continue;
+    }
+    const k3 = clamp(since / COLLAR_TAKES);
+    const yanked = COLLAR_HAUL * k3 * k3 * (3 - 2 * k3);
+    const dir = unit(flat(sub(from, at)));
+    out[j] = add(at, mul(dir, yanked));
+    hauled.set(`${Math.min(j, k)}:${Math.max(j, k)}`, dist2(out[j] as V3, from) - 0.01);
+  }
   // bodies stop at each other: whoever is moving in on the other gives way
   for (let pass = 0; pass < 3; pass += 1) {
     for (let i = 0; i < out.length; i += 1) {
       for (let j = i + 1; j < out.length; j += 1) {
         const a = out[i] as V3;
         const b = out[j] as V3;
-        const want = minGap(bl, i, j);
+        const want = Math.min(minGap(bl, i, j), hauled.get(`${i}:${j}`) ?? Number.POSITIVE_INFINITY);
         const d = dist2(a, b);
         const was = dist2(bl.feet[i] as V3, bl.feet[j] as V3);
         if (d >= want || d >= was) {
