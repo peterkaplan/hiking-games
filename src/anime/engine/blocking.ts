@@ -413,6 +413,12 @@ const FULL: Record<string, number> = { lunge: 1.7, loom: 0.45 };
 const OPEN: Record<string, number> = { lunge: 0.45, loom: 0.22 };
 /** A loom goes no nearer than this, and no further than this (metres). */
 const LOOM_MOST = 0.32;
+/**
+ * (the cel finish) A loom's trunk goes over the other and the chin comes down (stage.ts): its feet stop this much
+ * further off than bodies at rest touch (m), the head and shoulders' lean and clear air past it, so neither a cape nor
+ * an arm goes over the other body.
+ */
+const LOOM_AIR_CEL = 0.24;
 /** An advance over the floor for each of the 2D staging's head radii. */
 const ADVANCE_K = 3;
 /** How much of the ground someone backs off a lunge or a loom covers again, after them (the trunk leans in for the rest). */
@@ -772,7 +778,7 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
         const frac = along / (FULL[verb] ?? 1);
         let reach = OPEN[verb] ?? 0.3;
         if (other) {
-          const stop = bl.stop[i] || minGap(bl, i, j) + (verb === "loom" ? 0.03 : 0);
+          const stop = bl.stop[i] || minGap(bl, i, j) + (verb === "loom" ? (stagingCel() ? LOOM_AIR_CEL : 0.03) : 0);
           reach = Math.max(0, gap - stop);
           if (verb === "loom") {
             reach = Math.min(reach, LOOM_MOST);

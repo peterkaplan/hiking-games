@@ -676,8 +676,12 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   if (swing === 0 && n === 2) {
     swing = pairSwingOf(stage, bl, cast) ?? 0;
   }
-  // (in the cel finish) a two-shot of two who talk is slanted off square to their line, one of them nearer the lens
-  const slant = slantOf(episode, shot, bl, cast);
+  // (in the cel finish) a two-shot of two who talk is slanted off square to their line, the one who is not speaking
+  // nearer the lens; flat if the slant would not show the speaker three-quarter to it
+  let slant = slantOf(shot, bl, cast);
+  if (slant !== 0 && !slantShows(shot, bl, groupLens(episode, shot, stage, world, cast, focus, swing + slant), cast)) {
+    slant = 0;
+  }
   swing += slant;
   // a wide shot of the court with the King marked among them: they stand beside him at his throne for it
   const court = crowned && framing === "WS" ? besideTheThrone(episode, bl, stage, cast, swing) : [];
@@ -721,17 +725,26 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
 
 /**
  * A two-shot of two who play to each other with no hands meeting (the cel finish) is slanted this far off square to
- * the line through them (radians: 20 to 35 degrees), as far as puts this much depth between them (m): one of them
- * nearer the lens, three-quarter from behind, the other further, three-quarter to it. Two who touch (a hold, a shove,
- * a fingertip driven onto a brow with a lunge) stay square to it, flat, where the hands read.
+ * the line through them (radians: 20 to about 29 degrees), as far as puts this much depth between them (m): one of
+ * them nearer the lens, three-quarter from behind (turned no more than about 110 degrees from the lens, so a cheek
+ * line still shows), the other further, three-quarter to it. Two who touch (a hold, a shove, a fingertip driven onto a
+ * brow with a lunge), or one who reaches or points at the other or holds a thing out to them, stay square to it,
+ * flat, where the hands read.
  */
 const SLANT_LEAST = 0.35;
-const SLANT_MOST = 0.61;
+const SLANT_MOST = 0.5;
 const SLANT_DEPTH = 0.55;
 /** Gestures that put a hand on the other: their two-shot stays flat. */
 const HANDS_MEET = new Set(["collar", "grab", "push", "cradle", "hug", "cling", "bar"]);
+/** ...and gestures aimed at the other (a hand or a finger at the face, a thing held out to them): flat too. */
+const AIMED_AT = new Set(["point", "reach", "offer", "proffer", "thrust"]);
 /** Flags that already stage a figure in depth, or turn it on its own: no slant. */
 const STAGED_ALREADY = new Set(["near", "far", "fg", "silhouette", "front", "profile"]);
+/**
+ * Whoever the slant must show the lens (the one who speaks) is turned from it, square to the other, at most this far
+ * short of side on (radians) over the whole shot: three-quarter to the lens, not past profile. Failing that, flat.
+ */
+const SLANT_SEEN = 0.17;
 
 /** Whether a shot is a two-shot the lens slants (from the script alone), with the two subjects' ids. */
 const slantedPair = (shot: Shot): [string, string] | null => {
@@ -745,7 +758,7 @@ const slantedPair = (shot: Shot): [string, string] | null => {
   }
   for (const x of two) {
     const gestures = [x.pose, x.pose2 ?? "", ...(x.poses ?? []).map((p) => p.name)];
-    if (gestures.some((g) => HANDS_MEET.has(g)) || (x.moves ?? []).some((m) => m.verb === "lunge")) {
+    if (gestures.some((g) => HANDS_MEET.has(g) || AIMED_AT.has(g)) || (x.moves ?? []).some((m) => m.verb === "lunge")) {
       return null;
     }
     if (x.flags.some((f) => STAGED_ALREADY.has(f))) {
@@ -756,38 +769,24 @@ const slantedPair = (shot: Shot): [string, string] | null => {
 };
 
 /**
- * Which of a slanted pair comes nearer the lens: on the reverse (their last shot together in the scene stood one of
- * them nearer, by a slant, `near`/`far` or a shoulder seen past) the other one; else whoever is not heard last.
+ * Which of a slanted pair the lens must see three-quarter to it: whoever speaks (or thinks aloud) in the shot, else
+ * the one the shot is about (the layout's figure in focus). The other one comes nearer the lens, turned from it.
+ * Null when both speak: a slant would put one speaker's line on their back, so the two-shot stays square.
  */
-const nearerOf = (episode: Episode, shot: Shot, ids: [string, string]): string => {
-  const at = episode.shots.indexOf(shot);
-  for (let k = at - 1; k >= 0; k -= 1) {
-    const prev = episode.shots[k];
-    if (!prev || prev.location !== shot.location) {
-      break;
-    }
-    const both = ids.every((id) => prev.subjects.some((x) => x.id === id));
-    if (!both) {
-      continue;
-    }
-    // (a shoulder seen past, `fg`, was the nearer)
-    const flagged = prev.subjects.find((x) => ids.includes(x.id) && (x.flags.includes("near") || x.flags.includes("fg")));
-    const far = prev.subjects.find((x) => ids.includes(x.id) && x.flags.includes("far"));
-    let was: string | null = flagged?.id ?? (far ? (ids.find((id) => id !== far.id) ?? null) : null);
-    if (!was) {
-      const pair = slantedPair(prev);
-      was = pair ? nearerOf(episode, prev, pair) : null;
-    }
-    if (was) {
-      return ids.find((id) => id !== was) ?? ids[0];
-    }
+const seenOf = (shot: Shot, ids: [string, string]): string | null => {
+  const speaks = ids.filter((id) => shot.lines.some((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === id));
+  if (speaks.length === 2) {
+    return null;
   }
-  const heard = [...shot.lines].reverse().find((l) => l.speakerId !== null && ids.includes(l.speakerId));
-  return heard ? (ids.find((id) => id !== heard.speakerId) ?? ids[0]) : ids[0];
+  if (speaks[0]) {
+    return speaks[0];
+  }
+  const lead = focusOf(placesOf(shot));
+  return lead && ids.includes(lead.subject.id) ? lead.subject.id : ids[0];
 };
 
 /** The slant a two-shot takes (radians, added to the swing: positive brings the one on the frame's right nearer), or 0. */
-const slantOf = (episode: Episode, shot: Shot, bl: Blocking, cast: number[]): number => {
+const slantOf = (shot: Shot, bl: Blocking, cast: number[]): number => {
   const ids = slantedPair(shot);
   const [i, j] = cast;
   if (!ids || cast.length !== 2 || i === undefined || j === undefined || bl.partner[i] !== j || bl.partner[j] !== i) {
@@ -800,11 +799,40 @@ const slantOf = (episode: Episode, shot: Shot, bl: Blocking, cast: number[]): nu
   if (!(pi && pj && fi && fj) || pi.turn === 0 || pj.turn === 0 || Math.sign(pi.turn) === Math.sign(pj.turn) || bl.touch[i]?.[j]) {
     return 0;
   }
+  const seenId = seenOf(shot, ids);
+  if (seenId === null) {
+    return 0;
+  }
   const d = Math.hypot(fi[0] - fj[0], fi[2] - fj[2]);
   const slant = clamp(Math.asin(clamp(SLANT_DEPTH / Math.max(0.01, d))), SLANT_LEAST, SLANT_MOST);
-  // (the one facing left stands on the frame's right)
+  // (the one facing left stands on the frame's right; the one not seen comes nearer)
   const onRight = pi.turn < 0 ? pi : pj;
-  return nearerOf(episode, shot, ids) === onRight.subject.id ? slant : -slant;
+  return seenId === onRight.subject.id ? -slant : slant;
+};
+
+/**
+ * Whether the one a slanted two-shot must show (seenOf) is turned to the lens, square to the other, no further than
+ * SLANT_SEEN short of side on, wherever the shot's moves take the two (the lens at rest).
+ */
+const slantShows = (shot: Shot, bl: Blocking, cam: WorldCam, cast: number[]): boolean => {
+  const ids = slantedPair(shot);
+  const seenId = ids ? seenOf(shot, ids) : null;
+  const i = cast.find((k) => bl.places[k]?.subject.id === seenId);
+  const j = i === undefined ? -1 : (bl.partner[i] ?? -1);
+  if (i === undefined || j < 0) {
+    return false;
+  }
+  for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+    const feet = feetAt(bl, shot, k * Math.max(0, shot.duration - 0.02));
+    const me = feet[i] as V3;
+    const them = feet[j] as V3;
+    const dir = unit([them[0] - me[0], 0, them[2] - me[2]]);
+    const toLens = unit([cam.pos[0] - me[0], 0, cam.pos[2] - me[2]]);
+    if (Math.acos(clamp(dot(dir, toLens), -1, 1)) > Math.PI / 2 - SLANT_SEEN) {
+      return false;
+    }
+  }
+  return true;
 };
 
 /** A pair's line further off the scene's than this (radians) takes the lens round to its own side. */

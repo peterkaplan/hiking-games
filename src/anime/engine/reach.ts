@@ -330,10 +330,17 @@ const weightOf = (p: Staged, gesture: string) => {
   return 0;
 };
 
-/** The gesture of the two (the one made now, or the one the hands are leaving) that reaches for someone. */
+/** The gestures the script writes for a figure (its chain), not the ones the staging adds (a hand that talks). */
+const writtenOf = (p: Staged) => [p.subject.pose, p.subject.pose2 ?? "", ...(p.subject.poses ?? []).map((b) => b.name)];
+
+/**
+ * The gesture of the two (the one made now, or the one the hands are leaving) that reaches for someone. (In the cel
+ * finish a hand that only talks, the free hand lifted on the words (stage.ts liveArms), is not aimed at anyone: a hand
+ * goes to the other's face only when the script writes it.)
+ */
 const beatOf = (p: Staged): string | null => {
   for (const g of [p.gesture, p.gestureFrom]) {
-    if (g && BEATS[g]) {
+    if (g && BEATS[g] && !(styleNow() === "cel" && g === "reach" && !writtenOf(p).includes(g))) {
       return g;
     }
   }
