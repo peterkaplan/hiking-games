@@ -1908,9 +1908,18 @@ const facingOf = (s: Setup, world: WorldStage, cam: WorldCam, index: number, st:
   if (!(me && them)) {
     return null;
   }
-  const dir: V3 = [them[0] - me[0], 0, them[2] - me[2]];
+  let dir: V3 = [them[0] - me[0], 0, them[2] - me[2]];
   if (Math.hypot(dir[0], dir[2]) < 0.05) {
     return null;
+  }
+  // (going down for a thing on the floor, turned to it)
+  const pick = pickTurnOf(s, index, t);
+  const toThing: V3 = pick ? [pick.where[0] - me[0], 0, pick.where[2] - me[2]] : [0, 0, 0];
+  if (pick && Math.hypot(toThing[0], toThing[2]) > 0.05) {
+    dir = add(mul(unit(dir), 1 - pick.k), mul(unit(toThing), pick.k));
+    if (Math.hypot(dir[0], dir[2]) < 0.05) {
+      dir = toThing;
+    }
   }
   const chest = add(me, [0, (world.tall[index] ?? 1.5) - 3 * HEAD_R, 0]);
   const toLens = unit([cam.pos[0] - chest[0], 0, cam.pos[2] - chest[2]]);
@@ -2068,16 +2077,28 @@ const headIn3d = (cam: WorldCam, focal: number, f: FigureIn3d): V3 => {
  * The look from one seen figure to another's head: how far it turns from the lens, and which way in the frame, and the
  * gaze that aims the drawn eyes there (clamped to what a drawn eye can do: the rest is the miss).
  */
-export const eyeLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, o: FigureIn3d): EyeLine => {
+export const eyeLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, o: FigureIn3d): EyeLine =>
+  lookLineOf(cam, focal, f, headIn3d(cam, focal, o), o.place);
+
+/** Where a thing taken up off the floor is held, for the eyes: before the chest, toward where it lay (world, m). */
+const HELD_OUT = 0.35;
+const HELD_DOWN = 0.45;
+const heldAt = (f: FigureIn3d, lay: V3): V3 => {
+  const feet = f.stood.feet;
+  const out = unit([lay[0] - feet[0], 0, lay[2] - feet[2]]);
+  return add(add(feet, mul(out, HELD_OUT)), [0, f.stood.tall - HELD_DOWN, 0]);
+};
+
+/** The look from a seen figure to a point in the world (`at`, where the frame has it). */
+const lookLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, them: V3, at: { x: number; y: number }): EyeLine => {
   const facing = f.place.turn < 0 ? -1 : 1;
   const eye = headIn3d(cam, focal, f);
-  const them = headIn3d(cam, focal, o);
   const toThem = unit(sub(them, eye));
   const toLens = unit(sub(cam.pos, eye));
   const want = Math.acos(clamp(dot(toThem, toLens), -1, 1));
   // the way across the frame, mirrored with the figure (x the way it faces)
-  const dx = (o.place.x - f.place.x) * facing;
-  const dy = o.place.y - f.place.y;
+  const dx = (at.x - f.place.x) * facing;
+  const dy = at.y - f.place.y;
   const n = Math.hypot(dx, dy) || 1;
   const k = Math.sqrt(clamp(want / (Math.PI / 2)));
   const gx = LENS_GAZE[0] + (dx / n) * GAZE_SIDE[0] * k;
@@ -2096,10 +2117,19 @@ export const eyeLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, o: Figure
 };
 
 /** Each figure that plays to someone looks at them: at their head, where the lens sees it, a shoulder seen past included. */
-const aimEyes = (world: WorldStage, cam: WorldCam, focal: number, figures: FigureIn3d[]) => {
+const aimEyes = (s: Setup, world: WorldStage, cam: WorldCam, focal: number, figures: FigureIn3d[], t: number) => {
   for (const f of figures) {
     const p = f.place;
     if (p.hidden || p.away || p.subject.flags.some((x) => x === "fg" || x === "silhouette" || x === "lying")) {
+      continue;
+    }
+    // (going down for a thing on the floor, the eyes are on it, not on whoever the figure plays to; once it is up in
+    // the hand, on it there, before the chest)
+    const pick = pickTurnOf(s, f.index, t);
+    const held = pick ? add(mul(pick.where, 1 - pick.up), mul(heldAt(f, pick.where), pick.up)) : null;
+    const q = pick && held && pick.k > PICK_TURN / 2 ? project(cam, held) : null;
+    if (held && q && q.depth > 0) {
+      f.place = { ...p, gaze: lookLineOf(cam, focal, f, held, q).gaze };
       continue;
     }
     const o = figures.find((g) => g.index === (world.bl.partner[f.index] ?? -1));
@@ -2149,7 +2179,7 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
     // hands aimed at someone land on them (engine/reach.ts), and whoever shuts doors on himself has his on their edges
     reachHands(episode, shot, figures, s.world.bl.partner, localT, picks, inTheGap(episode, shot, s.stage, cam, figures, localT));
     // ...and eyes look at them
-    aimEyes(s.world, cam, focal, figures);
+    aimEyes(s, s.world, cam, focal, figures, localT);
   }
   // past a figure alone in the foreground the focus is on what it looks at: the doors, where the set has them
   const arch = s.stage.arch;
@@ -2365,10 +2395,43 @@ const PICK_UP = 0.3;
  * knees, until it lies this far off, over this long (s) ending as the hand closes on it, and stays there.
  */
 const PICK_NEAR = 0.56;
+/** (on the knees the trunk bows no more than about 55 degrees, so the knees go nearer: body.ts KNEEL_TRUNK_MOST) */
+const PICK_NEAR_KNEELING = 0.36;
 const PICK_GO = 0.36;
 const PICK_GO_LEAST = 0.12;
 
 const shuffles = new WeakMap<Shot, ((t: number, feet: V3[]) => V3[]) | null>();
+
+/**
+ * (the cel finish) Whoever goes down for a thing on the floor turns to it as they go, so the bow goes over it, not
+ * on past it the way they faced; they face it from as they set off until the hand has closed on it, and turn back as
+ * the hand comes up. Registered by shuffleOf, read by facingOf and aimEyes.
+ */
+const pickTurns = new WeakMap<Setup, { i: number; where: V3; at: number; near: number; speaks: boolean }[]>();
+
+/**
+ * How far round to the thing on the floor a figure that takes it up is turned at `t` (0 to 1): at most PICK_TURN of
+ * the way from whoever it plays to, so a bow toward the lens is still seen three-quarter, not end on. It turns back
+ * to them as the hand comes up only if it speaks after; otherwise it stays turned to what it now holds.
+ */
+const PICK_TURN = 0.6;
+const pickTurnAt = (at: number, t: number, back: boolean): number => {
+  const start = Math.max(0, at - PICK_GO);
+  if (t < at + PICK_HOLD || !back) {
+    return PICK_TURN * smooth(clamp((t - start) / Math.max(PICK_GO_LEAST, (at - start) * 0.6)));
+  }
+  return PICK_TURN * (1 - smooth(clamp((t - at - PICK_HOLD) / PICK_UP)));
+};
+
+/**
+ * A figure that takes a thing up off the floor at `t`: where it lay, how far round to it the figure is turned, and
+ * whether the hand has it up off the floor yet (`up`, 0 to 1).
+ */
+const pickTurnOf = (s: Setup, index: number, t: number): { where: V3; k: number; up: number } | null => {
+  const g = pickTurns.get(s)?.find((x) => x.i === index);
+  const k = g ? pickTurnAt(g.at, t, g.speaks) : 0;
+  return g && k > 0 ? { where: g.where, k, up: smooth(clamp((t - g.at - PICK_HOLD) / PICK_UP)) } : null;
+};
 
 /**
  * How everyone in the shot who takes up a thing lying on the floor has gone to it by `t`: their feet moved toward it
@@ -2385,11 +2448,15 @@ const shuffleOf = (episode: Episode, shot: Shot): ((t: number, feet: V3[]) => V3
   const goes = uses.flatMap((u) => {
     const where = lying.get(u.kind);
     const i = bl ? bl.places.findIndex((p) => p.subject.id === u.id) : -1;
-    return where && i >= 0 ? [{ i, where, at: u.at }] : [];
+    const near = bl?.places[i]?.subject.flags.includes("kneeling") ? PICK_NEAR_KNEELING : PICK_NEAR;
+    const speaks = shot.lines.some((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === u.id && l.end > u.at);
+    return where && i >= 0 ? [{ i, where, at: u.at, near, speaks }] : [];
   });
   if (goes.length === 0) {
     return null;
   }
+  const setup = setupOf(episode, shot);
+  pickTurns.set(setup, goes);
   const fn = (t: number, feet: V3[]): V3[] => {
     const out = feet.slice();
     for (const g of goes) {
@@ -2401,8 +2468,8 @@ const shuffleOf = (episode: Episode, shot: Shot): ((t: number, feet: V3[]) => V3
       const d = Math.hypot(off[0], off[2]);
       const start = Math.max(0, g.at - PICK_GO);
       const k = smooth(clamp((t - start) / Math.max(PICK_GO_LEAST, g.at - start)));
-      if (d > PICK_NEAR && k > 0) {
-        const go = ((d - PICK_NEAR) / d) * k;
+      if (d > g.near && k > 0) {
+        const go = ((d - g.near) / d) * k;
         out[g.i] = [from[0] + off[0] * go, from[1], from[2] + off[2] * go];
       }
     }

@@ -765,8 +765,14 @@ export type FloorPick = { index: number; at: Spot; weight: number };
 
 /** The trunk bows this far at the hips (radians) for a thing on the floor: tried in turn until the hand gets there. */
 const PICK_LEANS = [0, 0.2, 0.4, 0.55, 0.7, 0.85, 1.05];
-/** ...and on to these, in the cel finish (on the knees the body goes forward onto the hand). */
+/**
+ * ...and on to these, in the cel finish: on the knees the trunk stops at about 55 degrees and the hips sit back
+ * toward the heels (body.ts KNEEL_TRUNK_MOST); on the feet the trunk stops at PICK_STAND_TRUNK and the rest of the
+ * bow bends the knees, PICK_STAND_KNEES head radii lower per radian.
+ */
 const PICK_LEANS_DEEP = [1.2, 1.32, 1.45];
+const PICK_STAND_TRUNK = 0.9;
+const PICK_STAND_KNEES = 7;
 /** ...and the chest turned on the hips toward it, tried in this order (radians, the cel finish). */
 const PICK_TWISTS = [0, 0.35, -0.35, 0.7, -0.7];
 
@@ -788,9 +794,13 @@ const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
   // (in the cel finish a thing lying off to one side, toward the lens or away, is bowed to with the chest turned toward
   // it, so the hand goes down onto it, not into the air beside it)
   const twists = styleNow() === "cel" ? PICK_TWISTS : [0];
+  const cel = styleNow() === "cel";
+  const standing = cel && !me.place.subject.flags.some((f) => f === "kneeling" || f === "seiza" || f === "floor" || f === "seat" || f === "kerb");
+  const bodyOf = (bend: number) =>
+    standing && bend > PICK_STAND_TRUNK ? { bend: PICK_STAND_TRUNK, crouch: (bend - PICK_STAND_TRUNK) * PICK_STAND_KNEES } : { bend };
   for (const twist of twists) {
-    for (const bend of styleNow() === "cel" ? [...PICK_LEANS, ...PICK_LEANS_DEEP] : PICK_LEANS) {
-      const sk = resolve(me, arrived(me.place, gesture, { hands: [goal], bend, ...(twist === 0 ? {} : { twist }) }));
+    for (const bend of cel ? [...PICK_LEANS, ...PICK_LEANS_DEEP] : PICK_LEANS) {
+      const sk = resolve(me, arrived(me.place, gesture, { hands: [goal], ...bodyOf(bend), ...(twist === 0 ? {} : { twist }) }));
       const miss = Math.hypot(sk.right.hand.x - w.x, sk.right.hand.y - w.y);
       if (miss < best.miss - 0.05) {
         best = { bend, twist, miss, sk };
@@ -810,7 +820,13 @@ const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
     const thigh = mix(leg.root, leg.mid, 0.6);
     hands.push({ gesture, side: -side, hand: add(thigh, [-side * 0.3, 0.5, 0.25]), pole: [-side * 0.9, 0, -0.6], grip: "flat", aim: 1.2 });
   }
-  return { hands, ...(best.bend > 0 ? { bend: best.bend * weight } : {}), ...(best.twist === 0 ? {} : { twist: best.twist * weight }) };
+  const posed = bodyOf(best.bend);
+  return {
+    hands,
+    ...(posed.bend > 0 ? { bend: posed.bend * weight } : {}),
+    ...(posed.crouch ? { crouch: posed.crouch * weight } : {}),
+    ...(best.twist === 0 ? {} : { twist: best.twist * weight }),
+  };
 };
 
 /** What decides a figure's pose and where the lens has it, as a key (all of its place but the script's own subject). */

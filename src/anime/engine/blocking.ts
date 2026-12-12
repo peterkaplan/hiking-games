@@ -502,7 +502,7 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
       continue;
     }
     let at = was.at;
-    if (was.sat && !sitting(p)) {
+    if (was.sat && !sitting(p) && !p.subject.flags.includes("kneeling")) {
       at = add(at, mul(line, (p.turn < 0 ? -1 : 1) * OFF_SEAT * 0.4));
     }
     feet[i] = floorAt(at);

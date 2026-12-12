@@ -14,7 +14,14 @@ import { heights, spread } from "./shape";
  */
 
 /** The neck under a drawn head, in the rig's units in the body's frame: its middle and half width, and the chin's point. */
-export type NeckRig = { cx: number; half: number; chinX: number; chinY: number };
+export type NeckRig = {
+  cx: number;
+  half: number;
+  chinX: number;
+  chinY: number;
+  /** (a body bowed on its knees, the cel finish) where the neck ends, below the chin, when it is not the collar's height */
+  bottom?: number;
+};
 
 /** How deep the neck is, front to back, for its width. */
 const NECK_DEPTH = 0.72;
@@ -94,7 +101,7 @@ const bunch = (t: number, at: number, w: number) => Math.exp(-(((t - at) / w) **
 export const neckMesh = (g: Garments, n: NeckRig): Mesh => {
   const m = newMesh();
   const top = n.chinY - 0.55;
-  const bottom = g.build.shoulderY + 0.3;
+  const bottom = n.bottom ?? g.build.shoulderY + 0.3;
   const halfAt = (y: number) => n.half * (0.95 + 0.1 * smoothstep(n.chinY, bottom, y));
   const at = (y: number, phi: number): V3 => {
     const h = halfAt(y);
