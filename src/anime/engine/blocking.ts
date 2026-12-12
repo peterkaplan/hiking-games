@@ -397,6 +397,9 @@ const rankOf = (p: Placement) => {
 /** Moves that close on someone, and moves that back off. */
 const TOWARD = new Set(["lunge", "loom", "advance"]);
 const AWAY: Record<string, number> = { recoil: 2.6, back: 4.5, stagger: 3, cower: 3 };
+/** (In the cel finish a recoil is a half step back, the rest of it the body giving at the waist and the knees.) */
+const RECOIL_AWAY_CEL = 1.5;
+const awayOf = (verb: string): number => (verb === "recoil" && styleNow() === "cel" ? RECOIL_AWAY_CEL : (AWAY[verb] ?? 1));
 /** The 2D staging's full reach of each move toward someone (stage.ts VERBS), in its head radii. */
 const FULL: Record<string, number> = { lunge: 1.7, loom: 0.45 };
 /** How far a move toward someone goes with nobody to stop it (metres). */
@@ -728,7 +731,7 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
     let back = 0;
     for (const share of moveSharesAt(shot, p, t)) {
       if (share.verb in AWAY && (!only || share.verb === only)) {
-        back -= (share.dx / Math.max(1, p.u)) * facing * HEAD_R * (AWAY[share.verb] ?? 1);
+        back -= (share.dx / Math.max(1, p.u)) * facing * HEAD_R * awayOf(share.verb);
       }
     }
     return Math.max(0, back);
@@ -782,7 +785,7 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
       } else if (verb === "advance") {
         d = add(d, mul(f, along * HEAD_R * ADVANCE_K));
       } else if (verb in AWAY) {
-        d = add(d, mul(f, along * HEAD_R * (AWAY[verb] ?? 1)));
+        d = add(d, mul(f, along * HEAD_R * awayOf(verb)));
       } else if (verb in SHAKE_K) {
         d = add(d, mul(f, along * HEAD_R * (SHAKE_K[verb] ?? 1)));
       } else if (lens && (verb.startsWith("enter-") || verb.startsWith("exit-"))) {

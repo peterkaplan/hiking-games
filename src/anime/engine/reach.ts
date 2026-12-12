@@ -276,10 +276,14 @@ const BEATS: Record<string, Beat> = {
     ],
   },
   // a finger at the face: stopped short of it, or (with a lunge) its tip on the brow
-  point: { aims: [{ side: 1, mark: "face", grip: "point", tip: 0.98, aim: "along", short: 3.4 }] },
+  // (the drawn pointing finger ends 0.7 of the hand's length past the wrist: measured on the drawn picture)
+  point: { aims: [{ side: 1, mark: "face", grip: "point", tip: 0.7, aim: "along", short: 3.4 }] },
   // an open hand held out to them, up at their face from the floor, the arm near straight: it never lands
   reach: { aims: [{ side: 1, mark: "face", grip: "open", tip: 0.5, aim: "along", short: 2 }] },
 };
+
+/** A finger stopping short of someone stays this far from the middle of their face (of their head's radius in the frame). */
+const POINT_CLEAR = 2.2;
 
 /** A point thrown with a lunge puts the fingertip on the brow; a reach stops short. */
 const touchesWith = (p: Staged, gesture: string) =>
@@ -530,8 +534,22 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
           const dist = len(line);
           // (out along the line, the arm near straight; someone close is jabbed at from a bent arm, short of them)
           const reachTip = handLen * tip;
-          const out = Math.min(span * 0.92, Math.max(dist - (a.short ?? 3) - reachTip, Math.min(span * 0.78, dist - reachTip - 1.2), span * 0.4));
-          const wrist = add(s0, mul(line, out / Math.max(0.01, dist)));
+          let out = Math.min(span * 0.92, Math.max(dist - (a.short ?? 3) - reachTip, Math.min(span * 0.78, dist - reachTip - 1.2), span * 0.4));
+          let wrist = add(s0, mul(line, out / Math.max(0.01, dist)));
+          // (in the cel finish, the drawn fingertip stays clear of the other's drawn head by half its width or more,
+          // however small they are in the frame: a finger beside a far face reads as a touch)
+          for (let k = 0; k < 4 && styleNow() === "cel"; k += 1) {
+            const rr = bodyToRig(me.view, wrist);
+            const ang = Math.atan2(goalRig.y - rr.y, goalRig.x - rr.x);
+            const tipAt = rigToFrame(me, { x: rr.x + Math.cos(ang) * reachTip, y: rr.y + Math.sin(ang) * reachTip });
+            const off = Math.hypot(tipAt.x - at.x, tipAt.y - at.y);
+            const want = them.place.u * POINT_CLEAR;
+            if (off >= want || out <= span * 0.3) {
+              break;
+            }
+            out = Math.max(span * 0.3, out - (want - off) / Math.max(1, u));
+            wrist = add(s0, mul(line, out / Math.max(0.01, dist)));
+          }
           const r = bodyToRig(me.view, wrist);
           wristRig = { x: r.x, y: r.y };
           z = r.z;
@@ -749,6 +767,53 @@ const solvedOf = (shot: Shot) => {
   return m;
 };
 
+/** A finger driven onto the brow snaps the head back this far (radians, chin up), over this long, easing back over this long (s). */
+const POKE_SNAP = 0.32;
+const POKE_RISE = 0.05;
+const POKE_EASE = 0.3;
+
+/** Seconds since a point thrown with a lunge landed (its drive done), or null before it has. */
+const pokedFor = (shot: Shot, p: Staged, localT: number): number | null => {
+  const lunge = moveSharesAt(shot, p, localT).find((m) => m.verb === "lunge");
+  if (!lunge) {
+    return null;
+  }
+  const { wind, drive } = lungeBeatsOf(shot, p.subject);
+  const since = lunge.s - wind - drive;
+  return since >= 0 ? since : null;
+};
+
+/** Someone taken by the collar starts for the fist this far into its hold (its weight), and has it at the end. */
+const CLUTCH_FROM = 0.55;
+/** ...the second hand this far up the forearm from the wrist (times the knuckles' distance from the wrist). */
+const CLUTCH_UP = 2.4;
+/** ...and the two wrenched this far across the forearm either way as they struggle (of the same). */
+const CLUTCH_WRENCH = 0.7;
+
+/** Both hands sent from where they hang to two points on the frame (the lead to the first), `k` of the way. */
+const clutch = (them: Drawn, gesture: string, spots: [Spot, Spot], k: number): HandGoal[] => {
+  const hands: HandGoal[] = [];
+  const span = them.build.upperArm + them.build.foreArm;
+  for (const [i, at] of spots.entries()) {
+    const side = i === 0 ? 1 : -1;
+    const sh = them.sk.body?.shoulders[side < 0 ? 0 : 1];
+    const shoulderRig = (side > 0 ? them.sk.right : them.sk.left).shoulder;
+    if (!sh) {
+      continue;
+    }
+    const goalRig = frameToRig(them, at);
+    const aim = Math.atan2(goalRig.y - shoulderRig.y, goalRig.x - shoulderRig.x);
+    // (the palm closes over the spot: the wrist stands short of it along the arm)
+    const short = handSizeOf(Boolean(them.look?.male)) * HAND_SCALE * 0.4;
+    const w: Pt = { x: goalRig.x - Math.cos(aim) * short, y: goalRig.y - Math.sin(aim) * short };
+    const target = rigToBody(them.view, w, (them.f.depth - at.depth) / HEAD_R);
+    const hang: V3 = add(sh, [side * 0.3, -span * 0.95, 0.2]);
+    const hand = add(hang, mul(sub(target, hang), k));
+    hands.push({ gesture, side, hand, pole: poleFor(side, false), grip: "grip", aim });
+  }
+  return hands;
+};
+
 /**
  * Put the hands of everyone in the shot who reaches for someone on them, at this instant (`figures` as camera.ts
  * shotWorldOf has stood them; `partner` the blocking's, by index). Sets each place's `reaching`.
@@ -812,6 +877,19 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
       const ahead = Math.abs(j.them.place.turn) > 0.3 && Math.sign(j.me.place.x - j.them.place.x) === Math.sign(j.them.place.turn);
       pulls.set(j.them.index, { hands: [], bend: (was.bend ?? 0) + (ahead ? PULL_BEND * k : 0), nod: (was.nod ?? 0) + PULL_NOD * k });
     }
+    // (in the cel finish) a finger driven onto the brow snaps the head back: chin up as it lands, then easing back
+    for (const j of jobs) {
+      if (!(j.gesture === "point" && j.lunges && styleNow() === "cel")) {
+        continue;
+      }
+      const since = pokedFor(shot, j.me.place, localT);
+      if (since === null) {
+        continue;
+      }
+      const snap = since < POKE_RISE ? since / POKE_RISE : Math.exp(-(since - POKE_RISE) / POKE_EASE);
+      const was = pulls.get(j.them.index) ?? { hands: [] };
+      pulls.set(j.them.index, { ...was, nod: (was.nod ?? 0) - POKE_SNAP * snap });
+    }
     // ...and someone held who fights it twists in the grip, the chest wrenched to and fro on the hips (3 to 4 a second)
     for (const j of jobs) {
       const fights = moveSharesAt(shot, j.them.place, localT).find((m) => m.verb === "struggle" && m.s >= 0);
@@ -858,6 +936,31 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
         },
       };
       out.push(...solved.landed);
+    }
+    // (in the cel finish) someone taken by the collar goes for the fist that holds them, both hands up to the wrist
+    // and the forearm, wrenching at it as they struggle; whoever has a gesture of their own keeps it
+    for (const l of out) {
+      const them = byIndex.get(l.other);
+      if (!(them && l.gesture === "collar" && l.touches && styleNow() === "cel" && l.weight > CLUTCH_FROM)) {
+        continue;
+      }
+      const own = them.place.gesture ?? them.place.subject.pose;
+      if (!(own === "idle" || own === "") || them.place.gestureFrom !== undefined) {
+        continue;
+      }
+      const drawn = drawnOf(episode, them);
+      if (!drawn) {
+        continue;
+      }
+      const k = smooth((l.weight - CLUTCH_FROM) / (1 - CLUTCH_FROM));
+      const reach = Math.hypot(l.wrist.x - l.hand.x, l.wrist.y - l.hand.y);
+      const along = { x: (l.wrist.x - l.hand.x) / Math.max(1e-6, reach), y: (l.wrist.y - l.hand.y) / Math.max(1e-6, reach) };
+      const fights = moveSharesAt(shot, them.place, localT).find((m) => m.verb === "struggle" && m.s >= 0);
+      const wrench = fights ? Math.sin(fights.s * STRUGGLE_RATE * Math.PI * 2) * CLUTCH_WRENCH * reach : 0;
+      const at = (up: number): Spot => ({ x: l.wrist.x + along.x * reach * up - along.y * wrench, y: l.wrist.y + along.y * reach * up + along.x * wrench, depth: l.goal.depth });
+      const hands = clutch(drawn, own, [at(0.3), at(CLUTCH_UP)], k);
+      const was = them.place.reaching;
+      them.place = { ...them.place, reaching: { ...(was ?? {}), hands: [...(was?.hands ?? []), ...hands] } };
     }
   }
   let byT = landings.get(shot);

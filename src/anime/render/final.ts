@@ -223,6 +223,13 @@ const drawLamps = (ctx: Ctx2D, cam: ReturnType<typeof cameraOf> | null, streak =
   ctx.restore();
 };
 
+/** For tools (staging-check's pixel test): each cast figure's own layer as drawn, before it is laid on the picture. */
+type FigureTap = (id: string, layer: HTMLCanvasElement, pixel: number) => void;
+let figureTap: FigureTap | null = null;
+export const setFigureTap = (tap: FigureTap | null) => {
+  figureTap = tap;
+};
+
 /** The set, painted to its own layer. Still sets are painted once per shot. */
 const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetView | null) => {
   const k = ctx.canvas.width / W;
@@ -2210,6 +2217,7 @@ export const drawCast = (
     if (fig3 && world3d?.depth) {
       occlude(layer, fig3, world3d.depth, pixel, silhouette && shot.location === "doors" ? OCCLUDE_DOORWAY : OCCLUDE_MARGIN, shutting && stagingOn() ? shutting.centre : fig3.place.x);
     }
+    figureTap?.(place.subject.id, layer, pixel);
     const dest = planes && past ? planes.near : (planes?.mid ?? ctx);
     if (planes && past) {
       planes.used.near = true;

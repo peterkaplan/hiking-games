@@ -1,6 +1,8 @@
 import { type Blocking, blockingOf, halfSeen } from "./blocking";
 import { cheatsOf, type FigureIn3d, focalOf, project, shotWorldOf, stagingOn, targetsOf, type TargetName } from "./camera";
+import { LOOK_TABLE } from "../render/looks";
 import { H, W } from "./layout";
+import { FEMALE, headOf, MALE } from "./rig";
 import { shotIn3d } from "./marks";
 import { landingsOf } from "./reach";
 import { stageAt } from "./stage";
@@ -119,6 +121,11 @@ export type HandLine = {
   hand?: { x: number; y: number };
   goal?: { x: number; y: number };
   held?: { samples: number; worstPx: number; medianPx: number; worstM: number };
+  /** the instants (s into the shot) it is held there: staging-check draws some and measures the picture */
+  heldAt?: number[];
+  /** index of the one reaching and of the one reached, for the pixel test */
+  index?: number;
+  otherIndex?: number;
 };
 /**
  * One who plays to someone (the world staging): how far round from the lens the line to them is and how far the body
@@ -145,6 +152,8 @@ export type ShotLine = {
   jumps: JumpLine[];
   hands: HandLine[];
   looks: LookLine[];
+  /** a shot in which someone lunges or is driven back: where each drawn head goes across the frame over it (0-1 of the width) */
+  across?: { id: string; least: number; most: number }[];
   from: number | null;
 };
 
@@ -184,6 +193,35 @@ const lookLines = (episode: Episode, shot: Shot, t: number, times: number[]): Lo
   return out;
 };
 
+/** Moves that carry someone at another (or away from them) fast: the frame must keep both heads in it. */
+const DRIVEN = new Set(["recoil", "back", "lunge", "stagger", "advance", "loom", "cower"]);
+
+/** Where each drawn head goes across the frame over a shot in which someone lunges or is driven back (12 a second). */
+const acrossOf = (episode: Episode, shot: Shot): { id: string; least: number; most: number }[] | undefined => {
+  const driven = shot.subjects.some((x) => (x.moves ?? []).some((m) => DRIVEN.has(m.verb)));
+  if (!driven || shot.framing === "WS") {
+    return undefined;
+  }
+  const out = new Map<string, { id: string; least: number; most: number }>();
+  for (let s = 0; s < shot.duration; s += 1 / 12) {
+    for (const f of worldAt(episode, shot, s).figures) {
+      const p = f.place;
+      if (p.hidden || p.subject.flags.some((x) => x === "fg" || x === "silhouette")) {
+        continue;
+      }
+      const look = LOOK_TABLE[episode.cast[p.subject.id]?.look ?? ""];
+      const head = headOf(p, look?.male ? MALE : FEMALE, { back: Boolean(p.away), modelled: true });
+      // (through the lens the figure's verticals lean about its hips)
+      const dx = head.x - f.pivot.x;
+      const dy = head.y - f.pivot.y;
+      const x = (f.pivot.x + dx * Math.cos(f.angle) - dy * Math.sin(f.angle)) / W;
+      const was = out.get(p.subject.id) ?? { id: p.subject.id, least: x, most: x };
+      out.set(p.subject.id, { id: p.subject.id, least: Math.min(was.least, x), most: Math.max(was.most, x) });
+    }
+  }
+  return [...out.values()];
+};
+
 const sampleTimes = (shot: Shot) => [0.02, 0.15, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 0.98].map((k) => Math.min(shot.duration - 0.01, k * shot.duration));
 
 const worldAt = (episode: Episode, shot: Shot, t: number) => shotWorldOf(episode, shot, t, stageAt(shot, Math.floor(t * 12) / 12));
@@ -204,16 +242,18 @@ const reachLines = (episode: Episode, shot: Shot, figures: FigureIn3d[], t: numb
   const idOf = (i: number) => figures.find((f) => f.index === i)?.place.subject.id ?? `${i}`;
   const keyOf = (l: { index: number; side: number; gesture: string }) => `${l.index}:${l.side}:${l.gesture}`;
   // over the shot, every 1/12 s: the misses while fully into the gesture
-  const held = new Map<string, { px: number; m: number }[]>();
+  const held = new Map<string, { px: number; m: number; s: number; other: number }[]>();
   // ...and the arm's angle at the elbow the instant the hand lands (the first frame fully into the gesture)
   const elbows = new Map<string, number>();
-  for (let s = 0; s < shot.duration; s += 1 / 12) {
+  // (each instant just past its twelfth of a second, as the film draws it: a sum of twelfths falls short of the next)
+  for (let k = 0; k / 12 < shot.duration; k += 1) {
+    const s = k / 12 + 1e-4;
     worldAt(episode, shot, s);
     for (const l of landingsOf(shot, s)) {
       if (l.touches && l.weight >= 0.98) {
         const k = keyOf(l);
         const m = missOf(l);
-        held.set(k, [...(held.get(k) ?? []), { px: m.px, m: m.m }]);
+        held.set(k, [...(held.get(k) ?? []), { px: m.px, m: m.m, s, other: l.other }]);
         if (!elbows.has(k) && l.elbow !== undefined) {
           elbows.set(k, l.elbow);
         }
@@ -245,6 +285,9 @@ const reachLines = (episode: Episode, shot: Shot, figures: FigureIn3d[], t: numb
       ...(l ? { hand: { x: l.hand.x, y: l.hand.y }, goal: { x: l.goal.x, y: l.goal.y } } : {}),
       ...(h.length > 0 ? { held: { samples: h.length, worstPx: pxs.at(-1) ?? 0, medianPx: pxs[Math.floor(pxs.length / 2)] ?? 0, worstM: ms.at(-1) ?? 0 } } : {}),
       ...(elbows.has(k) ? { elbow: elbows.get(k) } : {}),
+      ...(h.length > 0 ? { heldAt: h.map((x) => x.s) } : {}),
+      index: Number(index),
+      otherIndex: l?.other ?? h[0]?.other ?? -1,
     });
   }
   return out;
@@ -375,7 +418,8 @@ export const stagingReport = (episode: Episode, only: number[] | null = null): S
       }
     }
     const looks = stagingOn() ? lookLines(episode, shot, t, sampleTimes(shot)) : [];
-    out.push({ n: shot.index + 1, location: shot.location, framing: shot.framing, t, people, pairs, jumps, hands, looks, from: last ? last.shot.index + 1 : null });
+    const across = stagingOn() ? acrossOf(episode, shot) : undefined;
+    out.push({ n: shot.index + 1, location: shot.location, framing: shot.framing, t, people, pairs, jumps, hands, looks, ...(across ? { across } : {}), from: last ? last.shot.index + 1 : null });
     const endWorld = worldAt(episode, shot, Math.max(0, shot.duration - 0.02));
     const end = new Map<string, { feet: V3; x: number; y: number }>();
     for (const f of endWorld.figures) {

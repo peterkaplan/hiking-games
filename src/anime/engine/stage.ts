@@ -217,8 +217,8 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
     if (d.s < 0) {
       return;
     }
-    // (in the cel finish it is thrown back over six frames, fast and then slowing, not snapped there in two)
-    const k = styleNow() === "cel" ? 1 - (1 - clamp(d.s / RECOIL_TAKES)) ** 2 : easeOutExpo(d.s / 0.14);
+    // (in the cel finish it is thrown back over six frames, eased in and out, not snapped there in two)
+    const k = styleNow() === "cel" ? smooth(clamp(d.s / RECOIL_TAKES)) : easeOutExpo(d.s / 0.14);
     const held = 1 - 0.35 * smooth(clamp((d.s - 0.3) / 0.7));
     m.dx -= d.dir * d.u * 1.25 * k * held;
     m.lean -= 0.13 * k * held;

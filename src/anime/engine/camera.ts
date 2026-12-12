@@ -937,6 +937,10 @@ const levelGap = (bl: Blocking, cam: WorldCam, cast: number[]): number => {
 };
 
 /** The group's lens for one swing off the scene's side (radians toward the line of action). */
+/** A head's centre stays this far (of the frame's width) in from either side, and this much of its radius more, while its cast travels. */
+const TRAVEL_IN = 0.15;
+const TRAVEL_LEAN = 0.6;
+
 const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage, cast: number[], focus: number, a: number): WorldCam => {
   const { bl } = world;
   const base = bl.places;
@@ -961,6 +965,10 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
   const most = U_MOST[framing]?.[Math.min(row, (U_MOST[framing]?.length ?? 1) - 1)] ?? 110;
   const headY = HEAD_Y[framing]?.[Math.min(row, (HEAD_Y[framing]?.length ?? 1) - 1)] ?? 730;
   const out = SPAN_OUT[framing] ?? 40;
+  // (in the cel finish, a cast that lunges or is driven back keeps every head inside the middle 70% of the frame
+  // wherever the move takes it, with some of a head's width to spare for the lean)
+  const travels = styleNow() === "cel" && framing !== "WS" && n >= 2 && cast.some((i) => (base[i]?.subject.moves ?? []).some((m) => FOLLOWED.has(m.verb)));
+  const faceIn = (u: number) => (travels ? Math.max(FACE_IN, W * TRAVEL_IN + u * TRAVEL_LEAN) : FACE_IN);
   const lensAt = (d: number, dx: number): WorldCam => aimAt([centre[0] + toCam[0] * d, height, centre[2] + toCam[2] * d], centre, W / 2 + dx, headY, fovY);
   // where each one stands over the shot as its moves carry it (a walk in or out of the frame aside): the lens frames them all
   const times = [0, 0.25, 0.5, 0.75, 1].map((k) => k * Math.max(0, shot.duration - 0.02));
@@ -985,7 +993,7 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
           }
           lo = Math.min(lo, f.left);
           hi = Math.max(hi, f.right);
-          ok = ok && f.u <= most && f.x - f.u >= FACE_IN && f.x + f.u <= W - FACE_IN;
+          ok = ok && f.u <= most && f.x - f.u >= faceIn(0) && f.x + f.u <= W - faceIn(0) && f.x >= faceIn(f.u) && f.x <= W - faceIn(f.u);
         }
       }
       if (k < 3) {
@@ -1445,6 +1453,62 @@ const overShoulder = (
 const FOLLOWED = new Set(["recoil", "back", "lunge", "stagger", "advance", "loom", "cower"]);
 const PAN_AFTER = 0.7;
 
+/**
+ * (The cel finish's world staging) a shot in which someone lunges or is driven back carries the cast across the floor
+ * together: the lens pans after the middle of them, this much of the way, trailing them by about a quarter of a
+ * second as an operator does, so the frame follows the action and never jumps with it.
+ */
+const CAST_PAN = 0.65;
+const CAST_PAN_LAG = [0, 0.04, 0.08, 0.12, 0.16, 0.2];
+type CastPan = { mean: number; centreAt: (t: number) => number };
+const castPans = new WeakMap<Setup, CastPan | null>();
+
+/** The middle of the cast across the rest lens's frame over the shot (px), or null for a shot whose cast does not travel. */
+const castPanFor = (shot: Shot, s: Setup): CastPan | null => {
+  const world = s.world;
+  const cast = s.base.flatMap((p, i) => (p.subject.flags.some((f) => f === "fg" || f === "silhouette") ? [] : [i]));
+  const travels = cast.some((i) => (s.base[i]?.subject.moves ?? []).some((m) => FOLLOWED.has(m.verb)));
+  if (!(world && styleNow() === "cel" && shot.framing !== "WS" && !s.past && !shot.fx.includes("whip") && cast.length >= 2 && travels)) {
+    return null;
+  }
+  const lens = lensFor(s, world);
+  const at = new Map<number, number>();
+  const centreAt = (t: number): number => {
+    const key = Math.round(t * 1000);
+    const was = at.get(key);
+    if (was !== undefined) {
+      return was;
+    }
+    const feet = feetAt(world.bl, world.shot, t, lens);
+    let sum = 0;
+    for (const i of cast) {
+      sum += project(s.rest, add(feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]))?.x ?? W / 2;
+    }
+    if (at.size > 4000) {
+      at.clear();
+    }
+    at.set(key, sum / cast.length);
+    return sum / cast.length;
+  };
+  const times = [0, 0.25, 0.5, 0.75, 1].map((k) => k * Math.max(0, shot.duration - 0.02));
+  return { mean: times.reduce((sum, t) => sum + centreAt(t), 0) / times.length, centreAt };
+};
+
+/** How far (px, the rest lens's) the lens pans after the cast's middle at `localT`: 0 for a shot that does not travel. */
+const castPanOf = (shot: Shot, s: Setup, localT: number): number => {
+  let pan = castPans.get(s);
+  if (pan === undefined) {
+    pan = castPanFor(shot, s);
+    castPans.set(s, pan);
+  }
+  if (!pan) {
+    return 0;
+  }
+  const { centreAt } = pan;
+  const now = CAST_PAN_LAG.reduce((sum, lag) => sum + centreAt(Math.max(0, localT - lag)), 0) / CAST_PAN_LAG.length;
+  return CAST_PAN * (pan.mean - now);
+};
+
 /** The lens's resting focal length and position moved by the shot's camera moves at `localT`. */
 const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null): WorldCam => {
   const has = (name: string) => shot.fx.includes(name);
@@ -1523,6 +1587,7 @@ const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null)
   if (has("whip")) {
     yaw += px((1 - easeOutExpo(localT / 0.24)) * 260);
   }
+  yaw += px(castPanOf(shot, s, localT));
   // a close-up of someone recoiling, backing off or lunging: the lens pans after the head (most of the way, as the
   // move goes), so the face never goes into the side crops
   if ((shot.framing === "CU" || shot.framing === "ECU") && s.focus >= 0) {
