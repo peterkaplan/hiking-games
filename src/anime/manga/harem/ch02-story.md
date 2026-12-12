@@ -2,7 +2,7 @@
 
 The story, for the producer to sign off on (12 December 2026, round 3; the editor's verdict: PASS). There is no panel script, page layout or episode script yet; those come after sign-off. 16 pages. Plan: `plan.md`. Chapter 1: the drawn book `ch01.ts`, whose window wording is canon. Rules ledger: `LORE.md`. House rules: `../CRAFT.md`, `../../STORY.md`.
 
-**After the producer's read of the drawn chapter (12 December 2026):** the opening below was too fast for a reader who doesn't know the tropes (no guild, no idea what the ball was or why he touched it, the elf and her paper from nowhere). The drawn book (`ch02.ts`, 18 pages) now opens on Kaito at the quest board with her job paper ("FIFTY SILVER to fix ONE bow?!"), then the wide of the Adventurers' Guild with its name, then "I can fix ANYTHING. This job is MINE!"; Elowen ("That's MY bow. And that job is for guild members."), and Sarah explaining the crystal ("To join, put a hand on the crystal! It reads your skill." "Gently... it's older than my grandma."), before the reading and the crack. Section 6's episode opening is to be redone the same way. The rule is in `../../STORY.md`.
+**After the producer's read of the drawn chapter (12 December 2026):** the opening below leaned on the reader knowing the tropes, and the first fix filled the gaps with explanation. The drawn book (`ch02.ts`, 18 pages) now opens on Kaito boasting at the quest board, Elowen and the big man putting him down, and the reading at the counter with the heckler; there is no hunger thread. The opening, and why, are in `../../STORY.md` ("set it up before it fires"). Section 6's episode opening is to be redone the same way.
 
 ## 1. Logline
 

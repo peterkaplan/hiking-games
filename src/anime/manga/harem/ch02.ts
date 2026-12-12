@@ -82,55 +82,51 @@ CAST chf = Chief, boss
 
 === PAGE 1
 --- 34%
-> guild-hall | MS kai(shock, read, paper, right, @l) | | 62%
-KAI (shout): FIFTY SILVER to fix ONE bow?!
+> guild-hall | MS kai(smirk, read, paper, right, @l) | | 62%
+KAI: Fix a bow for fifty silver? Easy.
 > guild-hall | CU | | 38% object=paper on=hands time=day
 SYSTEM: MEND MY BOW. / 50 SILVER.
---- 40%
-> guild-hall | WS man(laugh, toast, tankard, seat, near, @0.12) + kai(determined, hold, paper, right, @0.3) + sar(neutral, left, far, @0.62) + elo(cold, hold, longbow-broken, left, near, @0.9) | | zoom=0.6
-NARR (@tl): Fernwick, a frontier town. The Adventurers' Guild.
---- 26%
-> guild-hall | CU kai(determined, hold, paper, right) | |
-NARR: Thrown out of a castle. Three coppers left. Bread costs five.
-KAI: I can fix ANYTHING. This job is MINE!
+--- 32%
+> guild-hall | MS elo(cold, hold, longbow-broken, left) | |
+TAG: Elowen [Elf Archer]
+ELO: Forty smiths said that.
+--- 34%
+> guild-hall | CU kai(smirk, hold, paper, right) | | 40%
+KAI: They weren't me.
+> guild-hall | MS man(laugh, toast, tankard, seat, right) | | 60%
+MAN (shout): HAH! Big talk from a TINKER!
 
 === PAGE 2
+--- 18%
+> guild-hall | CU elo(cold, left) | |
+ELO: Get ranked first. Then talk.
+--- 34%
+> guild-hall | WS man(laugh, toast, tankard, seat, near, @0.12) + kai(determined, right, @0.42) + sar(neutral, left, far, @0.62) + elo(cold, hold, longbow-broken, left, near, @0.9) | | zoom=0.7
+NARR (@tl): Fernwick Adventurers' Guild.
 --- 30%
-> guild-hall | MS kai(neutral, hold, paper, right) + elo(cold, hold, longbow-broken, left) | |
-TAG: Elowen [Elf Archer]
-ELO: That's MY bow. And that job is for guild members.
---- 24%
-> guild-hall | MS kai(determined, hold, paper, right) | | 55%
-KAI: Then I'll join! My skill is [Repair]!
-> guild-hall | CU elo(cold, left) | | 45%
-ELO: Every tinker in town has [Repair].
---- 26%
-> guild-hall | MS kai(determined, right) + sar(smile, left, far) | | crystal=old@kai:front
+> guild-hall | MS kai(determined, reach, right) + sar(panic, left, far) | | crystal=old@kai:front
 TAG: Miss Sarah [Guild Receptionist]
-SAR: To join, put a hand on the crystal! It reads your skill.
---- 20%
-> guild-hall | CU | | 45% object=crystal:old on=bar time=day
-> guild-hall | CU sar(smile, left, far) | | 55%
-SAR: Gently... it's older than my grandma.
+SFX: SLAP
+SAR (shout): Not so hard! It's ANCIENT!
+--- 18%
+> guild-hall | MS kai(neutral, reach, right) + sar(sad, left, far) | | crystal=old@kai:front
+SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
+SAR: Rank F. The lowest...
 
 === PAGE 3
---- 32%
-> guild-hall | MS kai(panic, reach, right, @0.4) + sar(neutral, left, far, @0.78) | | zoom=0.75 crystal=old@kai:front
-SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
-SFX (small, @l): HAHAHA
-NARR (@bl): Rank F. Same as the castle said.
---- 23%
-> guild-hall | CU kai(focus, reach, right) | | 40% crystal=old@kai:front
-NARR: Laugh all you like.
-> guild-hall | MS sar(word, left, far) | | 60%
+--- 24%
+> guild-hall | CU sar(word, left, far) | |
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot
-SAR: Can mend... a pot.
---- 45%
-> guild-hall | MS man(laugh, toast, tankard, seat, right) | | 34%
-MAN (shout): A POT!
-> guild-hall | MS kai(shock, reach, right) + sar(shock, left, far) | | 66% bleed-b crystal=old-cracked@kai:front
+SAR: And it says you can fix... a pot.
+--- 32%
+> guild-hall | MS man(laugh, toast, tankard, seat, right) | | 62%
+MAN (shout): HE FIXES POTS! Hire him for the kitchen!
+SFX (small): HAHAHA
+> guild-hall | CU kai(wince, right) | | 38%
+--- 44%
+> guild-hall | MS kai(shock, reach, right) + sar(shock, left, far) | | bleed-b crystal=old-cracked@kai:front
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a cas—
-SAR: A sword? A CAS—
+SAR: Wait, it's still writing... A sword? A CAS—
 SFX (huge): CRACK!!
 
 === PAGE 4
@@ -145,15 +141,13 @@ SAR (shout): It's worth more than this BUILDING!
 > guild-hall | ECU kai(shock, right) | |
 
 === PAGE 5
---- 28%
-> guild-hall | MS kai(sad, hold, coins, right) | | 40% insert
-> guild-hall | MS kai(wince, belly, right) | | 60%
-SFX: GRRRUMBLE
-KAI (free): ...Not even bread money.
+--- 30%
+> guild-hall | MS kai(panic, point, right) + sar(cry, hold, crystal-old-cracked, left, far) | |
+KAI: It was cracked already! Look, there's a band on it!
 --- 34%
 > guild-hall | MS kai(shock, right) + elo(cold, hold, longbow-broken, left) | |
 ELO: Rank F, and he breaks things. Of course.
---- 38%
+--- 36%
 > guild-hall | MS sar(panic, clutch, crystal-old-cracked, left, far) | |
 SAR (whisper): The guildmaster will skin me...
 
@@ -293,8 +287,7 @@ ELO (shout, big): SHUT UP!!
 > guild-hall | MS kai(shock, recoil, right) + elo(cold, push, pouch, left) | | 60%
 ELO: Your fee. Fifty silver. Don't let it go to your head.
 > guild-hall | MS kai(shock, hold, pouch, chin-down, right) | | 40%
-KAI: ...Bread.
-SFX: GRRRUMBLE
+KAI (free): ...So much for "easy."
 --- 26%
 > guild-hall | MS kai(neutral, hold, pouch, right) + elo(proud, clutch, longbow, chin-up, left) | |
 ELO: And I'm coming with you.
