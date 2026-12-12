@@ -1,6 +1,6 @@
 /**
  * "My Skill Is Only [Repair]?!", the Skill Orb story in the pacing of the "In this town, everyone ...
- * except me" meme videos: the rule on the first frame, an example, then one deadpan narrator in short
+ * except me" meme videos: the rule on the first frame, four examples, then one deadpan narrator in short
  * plain sentences, each with its own picture, ending on his face with a deadpan button. The banner carries
  * the isekai premise ("Died at my desk. Woke up in a world of magic.").
  *
@@ -9,7 +9,8 @@
  * everyone panics he mends it, and it finishes the list with a castle. He is still Rank F.
  *
  * Beats:
- *   everyone here gets an awesome skill (a swordsman's slash, an archer who never misses), THEREFORE he
+ *   everyone here gets an awesome skill (a swordsman's slash, an archer who never misses, a healer's
+ *   holy light, Takeru Kurogane the Hero, Rank S), THEREFORE he
  *   holds the Skill Orb (he died at his desk to get here), "Please be awesome...", BUT except him: Repair,
  *   Rank F, a pot, and they laugh, BUT the list keeps going until the Orb cracks, and they panic, except
  *   Kaito: "I fix things." Nobody's laughing now. "REPAIR!!", good as new, it finishes the list with a castle, BUT still Rank F.
@@ -26,6 +27,8 @@ CAST kai = Kaito, kaito
 CAST sar = Sarah, sarah
 CAST man = Big man, bigman
 CAST elo = Elowen, elowen
+CAST hea = Healer, priest
+CAST tak = Takeru, takeru
 
 ## HOOK: EVERYONE
 > guild-hall | MS man(determined>proud@1.3, brandish>cut@0.9, sword, right, @0.28) | slash@0.9 | 2.4
@@ -34,6 +37,13 @@ KAI (v.o.) [dry; deadpan]: In this world, everyone gets an awesome skill. @2.40~
 
 > guild-hall | MS elo(cold>proud@0.4, hold>brandish@0.4, longbow, left, @0.74) | sparkle | 1.2
 KAI (v.o.) [dry; deadpan]: She never misses. @1.04~049899789898037540000
+
+> guild-hall | MS hea(smile>proud@0.4, idle>offer@0.3, front, @0.5) | magic-circle-air, sparkle | 1.4
+KAI (v.o.) [dry; deadpan]: He heals with holy light. @1.49~058559997623830598786797530000
+
+> guild-hall | MS tak(proud>smirk@1.2, idle, sword, left, @0.66) | snap-zoom, sparkle | 2.4
+SYSTEM (status): Status / Takeru Kurogane / Skill: [Hero] / Rank: S
+KAI (v.o.) [dry; deadpan]: Takeru Kurogane got Hero. Rank S. @2.64~49606883049997377666685007875532000000079887499752000
 
 ## SETUP: THE SKILL ORB
 > guild-hall | MS kai(determined>focus@1.2, idle, right, @0.42, near) + sar(smile, cup>proffer@0.2, crystal-old, left, far, @0.62) | whip | 2.2
