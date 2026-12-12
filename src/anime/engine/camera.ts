@@ -198,9 +198,16 @@ type Setup = {
   world: WorldStage | null;
   /** the shoulder seen past was stood by the lens (the layout's over-the-shoulder), not by the blocking */
   pastByLens?: boolean;
-  /** the shoulder of a world over-the-shoulder, cheated along its line toward the lens by `by` (m) for this shot only */
-  cheat?: { index: number; by: V3 };
+  /**
+   * figures the lens has cheated for this shot only, each moved `by` (m, on the floor) from where the blocking stands
+   * it: the shoulder of an over-the-shoulder, toward the lens along its line; two who stand level in a wide shot that
+   * looks along their line, turned about their middle to stand across it. The blocking keeps them where they were.
+   */
+  cheats?: Cheat[];
 };
+
+/** A figure moved for one shot by the lens (Setup.cheats). */
+export type Cheat = { index: number; by: V3; why: "shoulder" | "wide" };
 
 /** The shot's blocking, and how tall each of its figures stands to its head's centre (m). */
 type WorldStage = { shot: Shot; bl: Blocking; tall: number[] };
@@ -389,8 +396,8 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   return s;
 };
 
-/** A world over-the-shoulder's cheat: which figure is the shoulder and how far (m, on the floor) the lens moved it from its blocked place. */
-export const shoulderCheatOf = (episode: Episode, shot: Shot): { index: number; by: V3 } | null => setupOf(episode, shot).cheat ?? null;
+/** The figures the shot's lens cheats (Setup.cheats): which, how far (m, on the floor) from their blocked place, and why. */
+export const cheatsOf = (episode: Episode, shot: Shot): Cheat[] => setupOf(episode, shot).cheats ?? [];
 
 /**
  * The lens set up for the shot's 2D layout: its figure in focus (or the crowned) at the layout's place and size. With
@@ -658,24 +665,51 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
     const who = { crowned, count: n, summoning: shot.fx.includes("magic-circle") || shot.subjects.some((x) => x.id === "crowd") };
     swing = stage.wide?.(who) ?? 0;
   }
-  // the set's own swing for a wide shot, backed off toward square-on until no two who stand level hide each other
-  // (a shoulder may tuck behind the other's, as in any wide shot of people standing together, but no more)
-  const swings = swing === 0 ? [0] : [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.2, 0].map((k) => swing * k);
   let rest = groupLens(episode, shot, stage, world, cast, focus, swing);
-  let clearest = levelGap(bl, rest, cast);
-  for (const a of swings.slice(1)) {
-    if (clearest >= -LEVEL_TUCK) {
-      break;
-    }
-    const cam = groupLens(episode, shot, stage, world, cast, focus, a);
-    const clear = levelGap(bl, cam, cast);
-    if (clear > clearest) {
-      rest = cam;
-      clearest = clear;
+  // a wide shot the set swings to look along the line (down the hall to the throne) would stand two who face each
+  // other on that line one behind the other: they are cheated, for this shot, to stand across the lens about their
+  // middle, in the order the script marks them (a shoulder may tuck behind the other's, as in any wide shot)
+  let cheats: Cheat[] = [];
+  if (swing !== 0 && levelGap(bl, rest, cast) < -LEVEL_TUCK) {
+    cheats = acrossTheLens(bl, rest, cast);
+    if (cheats.length > 0) {
+      const feet = cheated(stage, bl.feet, cheats);
+      rest = groupLens(episode, shot, stage, { ...world, bl: { ...bl, feet } }, cast, focus, swing);
     }
   }
   const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
-  return worldSetup(stage, rest, focal, focus, focusHead, base, world);
+  const s = worldSetup(stage, rest, focal, focus, focusHead, base, world);
+  return cheats.length > 0 ? { ...s, cheats } : s;
+};
+
+/**
+ * Each group of figures staged level (none, near or far alike), two or more, not set by the set, turned about its
+ * middle to stand across the lens, left to right in the 2D layout's order, as far apart as they stood.
+ */
+const acrossTheLens = (bl: Blocking, cam: WorldCam, cast: number[]): Cheat[] => {
+  const { right } = axesOf(cam);
+  const across = unit([right[0], 0, right[2]]);
+  const out: Cheat[] = [];
+  for (const band of [1, 0, -1]) {
+    const row = cast.filter((i) => !bl.fixed[i] && bandOf(bl.places[i] as Placement) === band).sort((a, b) => (bl.places[a]?.x ?? 0) - (bl.places[b]?.x ?? 0));
+    if (row.length < 2) {
+      continue;
+    }
+    const mid = meanOf(row.map((i) => bl.feet[i] as V3));
+    const at: number[] = [0];
+    for (let k = 1; k < row.length; k += 1) {
+      const a = bl.feet[row[k - 1] ?? 0] as V3;
+      const b = bl.feet[row[k] ?? 0] as V3;
+      at.push((at[k - 1] ?? 0) + Math.hypot(b[0] - a[0], b[2] - a[2]));
+    }
+    const centre = (at[at.length - 1] ?? 0) / 2;
+    for (const [k, i] of row.entries()) {
+      const to = add(mid, mul(across, (at[k] ?? 0) - centre));
+      const from = bl.feet[i] as V3;
+      out.push({ index: i, by: [to[0] - from[0], 0, to[2] - from[2]], why: "wide" });
+    }
+  }
+  return out;
 };
 
 /** How far one of two who stand level (neither near nor far of the other) may tuck behind the other in a wide shot (head radii). */
@@ -912,7 +946,7 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
       const feet: V3 = [head[0], stage.floor(head[0], head[2]), head[2]];
       const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
       const s = worldSetup(stage, cam, focal, focus, focusHead, base, world, { index: past, head });
-      return { ...s, cheat: { index: past, by: [feet[0] - fgFeet[0], 0, feet[2] - fgFeet[2]] } };
+      return { ...s, cheats: [{ index: past, by: [feet[0] - fgFeet[0], 0, feet[2] - fgFeet[2]], why: "shoulder" }] };
     }
     target *= 0.88;
   }
@@ -1222,6 +1256,18 @@ const lensFlags = (flags: readonly string[], pitch: number, persp: number) => [
   `persp:${persp.toFixed(5)}`,
 ];
 
+/** Feet with the lens's cheats added, each back on the floor. */
+const cheated = (stage: Stage, feet: V3[], cheats: Cheat[]): V3[] =>
+  feet.map((f, i) => {
+    const c = cheats.find((x) => x.index === i);
+    if (!c) {
+      return f;
+    }
+    const x = f[0] + c.by[0];
+    const z = f[2] + c.by[2];
+    return [x, stage.floor(x, z), z] as V3;
+  });
+
 /** The last instant's feet of each shot's blocking, so a frame's figures are carried once, not once each. */
 const feetCache = new WeakMap<Setup, { t: number; feet: V3[] }>();
 
@@ -1242,17 +1288,8 @@ const worldFeet = (s: Setup, world: WorldStage, t: number): V3[] => {
     return done.feet;
   }
   const moved = feetAt(world.bl, world.shot, t, lensFor(s, world));
-  const cheat = s.cheat;
-  const feet = cheat
-    ? moved.map((f, i) => {
-        if (i !== cheat.index) {
-          return f;
-        }
-        const x = f[0] + cheat.by[0];
-        const z = f[2] + cheat.by[2];
-        return [x, s.stage.floor(x, z), z] as V3;
-      })
-    : moved;
+  const cheats = s.cheats ?? [];
+  const feet = cheats.length > 0 ? cheated(s.stage, moved, cheats) : moved;
   feetCache.set(s, { t, feet });
   return feet;
 };

@@ -1,5 +1,5 @@
 import { type Blocking, blockingOf, halfSeen } from "./blocking";
-import { type FigureIn3d, focalOf, project, shotWorldOf, shoulderCheatOf, stagingOn, targetsOf, type TargetName } from "./camera";
+import { type FigureIn3d, focalOf, project, cheatsOf, shotWorldOf, stagingOn, targetsOf, type TargetName } from "./camera";
 import { H, W } from "./layout";
 import { shotIn3d } from "./marks";
 import { stageAt } from "./stage";
@@ -87,8 +87,11 @@ const HAND_ON: Record<string, TargetName> = { collar: "collar", grab: "shoulderL
 /** Of those, the ones whose hand stops short of the body on purpose. */
 const SHORT_OF = new Set(["point"]);
 
-/** `cheat`: a shoulder in a world over-the-shoulder, moved this far (m) along its line toward the lens for this shot only (`feet` is where it is drawn). */
-export type PersonLine = { id: string; feet: V3; head: { x: number; y: number; u: number }; depth: number; hidden: boolean; cheat: number };
+/**
+ * `cheat`: how far (m) the lens moved this figure from its blocked place for this shot only (`feet` is where it is
+ * drawn), and why: the shoulder of an over-the-shoulder, or two level in a wide shot turned to stand across it.
+ */
+export type PersonLine = { id: string; feet: V3; head: { x: number; y: number; u: number }; depth: number; hidden: boolean; cheat: number; why: string };
 export type PairLine = { a: string; b: string; gap: number | null; worst: number | null; contact: boolean; staged: string };
 export type JumpLine = { id: string; screen: number; world: number };
 export type HandLine = { id: string; gesture: string; other: string; target: TargetName; px: number; m: number; touches: boolean };
@@ -125,9 +128,13 @@ export const stagingReport = (episode: Episode, only: number[] | null = null): S
     const bl = stagingOn() ? blockingOf(episode, shot) : null;
     const t = Math.min(shot.duration - 0.05, shot.duration * 0.7);
     const world = worldAt(episode, shot, t);
-    const cheat = bl ? shoulderCheatOf(episode, shot) : null;
-    /** where the blocking has a figure, the shoulder's cheat taken off */
-    const blockedFeet = (f: FigureIn3d): V3 => (cheat && cheat.index === f.index ? [f.stood.feet[0] - cheat.by[0], f.stood.feet[1], f.stood.feet[2] - cheat.by[2]] : f.stood.feet);
+    const cheats = bl ? cheatsOf(episode, shot) : [];
+    /** where the blocking has a figure, the lens's cheat taken off */
+    const blockedFeet = (f: FigureIn3d): V3 => {
+      const c = cheats.find((x) => x.index === f.index);
+      return c ? [f.stood.feet[0] - c.by[0], f.stood.feet[1], f.stood.feet[2] - c.by[2]] : f.stood.feet;
+    };
+    const cheatOf = (i: number) => cheats.find((x) => x.index === i);
     const keyOf = (i: number) => bl?.keys[i] ?? world.figures.find((f) => f.index === i)?.place.subject.id ?? `${i}`;
     const people: PersonLine[] = world.figures.map((f) => ({
       id: f.place.subject.id,
@@ -135,7 +142,8 @@ export const stagingReport = (episode: Episode, only: number[] | null = null): S
       head: { x: f.place.x, y: f.place.y, u: f.place.u },
       depth: f.depth,
       hidden: f.place.hidden,
-      cheat: cheat && cheat.index === f.index ? Math.hypot(cheat.by[0], cheat.by[2]) : 0,
+      cheat: Math.hypot(cheatOf(f.index)?.by[0] ?? 0, cheatOf(f.index)?.by[2] ?? 0),
+      why: cheatOf(f.index)?.why ?? "",
     }));
     const pairs: PairLine[] = [];
     if (bl) {

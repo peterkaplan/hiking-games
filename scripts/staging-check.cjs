@@ -73,7 +73,7 @@ const main = async () => {
     say("");
     say(`shot ${l.n}  ${l.location} ${l.framing}  at ${l.t.toFixed(2)} s${l.from ? `  (cut from shot ${l.from})` : ""}`);
     for (const p of l.people) {
-      say(`  ${pad(p.id, 5)} feet x ${padL(f2(p.feet[0]), 6)} z ${padL(f2(p.feet[2]), 6)}   head ${padL(p.head.x.toFixed(0), 5)},${padL(p.head.y.toFixed(0), 5)}  u ${padL(p.head.u.toFixed(0), 4)}   depth ${f2(p.depth)} m${p.hidden ? "  (out of frame)" : ""}${p.cheat > 0.005 ? `  (shoulder: cheated ${f2(p.cheat)} m toward the lens for this shot)` : ""}`);
+      say(`  ${pad(p.id, 5)} feet x ${padL(f2(p.feet[0]), 6)} z ${padL(f2(p.feet[2]), 6)}   head ${padL(p.head.x.toFixed(0), 5)},${padL(p.head.y.toFixed(0), 5)}  u ${padL(p.head.u.toFixed(0), 4)}   depth ${f2(p.depth)} m${p.hidden ? "  (out of frame)" : ""}${p.cheat > 0.005 ? (p.why === "shoulder" ? `  (shoulder: cheated ${f2(p.cheat)} m toward the lens for this shot)` : `  (cheated ${f2(p.cheat)} m to stand across the swung wide lens for this shot)`) : ""}`);
     }
     for (const q of l.pairs) {
       pairsN += 1;
