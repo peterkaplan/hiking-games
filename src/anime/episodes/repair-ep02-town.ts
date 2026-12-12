@@ -34,14 +34,14 @@ CAST man = Big man, bigman
 CAST elo = Elowen, elowen
 
 ## HOOK: EXCEPT ME
-> office | MS kai(tired>sad@1.8, idle, left, @r, tremble) | handheld | 3.0
+> office | MS kai(tired>sad@1.8, idle, left, @c, tremble) | handheld | 3.0
 KAI (v.o.) [dry; deadpan]: Everyone at my office went home. Except me. @2.95~59679799866775686306206853787533000000005920697048997530000
 
 > office | CU chf(fury, idle>point@1.0, right, @l, tremble@1.0) | punch-in@1.0 | 2.5
 KAI (v.o.) [dry; deadpan]: And my boss. @0.86~06999784987540000
 CHF [barking; furious]: MIZUNO! Fix the copier! @2.48~03998779788876664000000009953226963896399766650000
 
-> office | CU kai(tired>sad@1.6>dead@2.6, idle, left, @r) | | 3.4
+> office | MS kai(tired>sad@1.6>dead@2.6, idle, left, @c, cower@2.6) | punch-in@2.6 | 3.4
 SND: flatline +2.4
 KAI (v.o.) [dry; deadpan]: I fixed that copier every night. Until I died at my desk. @3.29~049509500974049870786595687986430000000993999863977867366628853000
 
@@ -56,22 +56,22 @@ SND: laughter
 KAI (v.o.) [dry; deadpan]: Here, everyone gets an awesome skill. @2.04~08999606957979764960486684076400078532000
 
 > guild-hall | MS kai(determined>focus@1.9, idle>proffer@1.8>cup@2.3, takes-crystal-old@2.3, right, @0.42, near) + sar(smile, cup>proffer@0.3, loses-crystal-old@2.3, left, far, @0.62) | | 4.0
-SAR [polite; bright]: Put your hand on the Skill Orb, please. @1.80~063886999998800598656540000684320000
+SAR [polite; bright]: Please hold the Skill Orb. @1.36~049995298666007865665333000
 SAR [polite; helpful]: It will measure your skill. @1.23~0778996546440002530000000
 
-> guild-hall | CU kai(focus>squint@0.4, cup, crystal-old, right, @0.42, tremble@0.4) | punch-in | 1.6
+> guild-hall | MS kai(focus>squint@0.4, cup, crystal-old, right, @0.42, tremble@0.4) | punch-in | 1.6
 KAI (v.o.) [whispering; hopeful]: Please be awesome... @1.15~07987437876986007542000
 
 ## PRESSURE: RANK F
-> guild-hall | MS kai(shock>panic@1.0, cup, crystal-old, right, @0.42, tremble@1.0) | speedlines, handheld | 2.4
+> guild-hall | CU kai(shock>panic@1.0, cup, crystal-old, right, @0.42, tremble@1.0) | speedlines, handheld | 2.4
 SYSTEM (status): Status / Kaito Mizuno / Skill: [Repair] / Rank: F
 KAI [shouting; horrified]: My skill is... REPAIR?! Rank F?! @2.25~069850079878664000000009807988778763458640000
 
-> guild-hall | CU kai(panic>dead@1.3, cup, crystal-old, right, @0.42) | shake@1.6 | 2.1
+> guild-hall | MS kai(panic>wince@1.3, cup, crystal-old, right, @0.42) | shake@1.6 | 2.1
 SYSTEM (status): Status / Can mend: a pot
 KAI [deflating; disbelieving]: I can mend... a POT?! @1.67~068509678876400000000963897765000
 
-> guild-hall | MS kai(dead>wince@0.2>shock@1.5, cup, crystal-old, right, @0.42, tremble@1.5) | handheld | 2.2
+> guild-hall | CU kai(wince>shock@1.5, cup, crystal-old, right, @0.42, tremble@1.5) | handheld | 2.2
 SYSTEM (status): Status / Can mend: a pot / a sword / a cas—
 KAI [puzzled; rising]: It keeps going— a sword? A CAS— @2.01~0670694006998777600999873200570088543000
 
@@ -80,13 +80,13 @@ KAI [puzzled; rising]: It keeps going— a sword? A CAS— @2.01~067069400699877
 SND: crash
 SND: dread
 SFX: CRACK!!
-KAI (v.o.) [panicking; horrified]: Did my skill just CRACK it?! @1.49~079988500299764850079640540000
+KAI (v.o.) [panicking; horrified]: My skill was too much for it. It CRACKED! @2.09~078820699794079898020688600004822897540000
 
 > guild-hall | CU sar(shock>cry@0.3>terror@1.2, idle>cheek@0.3>pray@1.2, left, @0.62, tremble) | punch-in@1.2 | 1.9
 SAR [shrieking; horrified]: It's worth more than this BUILDING! @1.57~0960369850898578640066523200000
 
 ## TURN: EXCEPT ME
-> guild-hall | WS man(shock, idle, tankard, near, @l, recoil@0.1) + kai(terror, cup, crystal-old-cracked, right, @0.42) + sar(terror, pray, left, far, @0.62, tremble) + elo(shock, hold, longbow, left, near, @0.9) | shake | 1.4
+> guild-hall | WS man(shock, idle, tankard, near, @l, stagger@0.1) + kai(terror, cup, crystal-old-cracked, right, @0.42) + sar(terror, pray, left, far, @0.62, tremble) + elo(shock, hold, longbow, left, near, @0.9, back@0.1) + crowd(panic, reach) | shake | 1.4
 SND: murmur
 KAI (v.o.) [dry; deadpan]: Everyone panicked. @1.10~0796898997732676653000
 
@@ -111,5 +111,5 @@ SAR [breathless; disbelieving]: It's still reading you! @1.20~097000699879878654
 > guild-hall | CU kai(shock>word@0.2, cup, crystal-clear, right, @0.42, chin-up, tremble@0.2) | sparkle, punch-in@0.3 | 2.6
 SND: shine +0.2
 SYSTEM (status): Status / Can mend: a castle / a ?????
-KAI [baffled; slow]: A castle?! And something it can't NAME?! @2.66~08808977408875200000004970098459893029872379865430000
+KAI [baffled; slow]: Rank F?! It can't even NAME what I can fix! @2.64~07988759996300000008209976869889987779887047500983000
 `;
