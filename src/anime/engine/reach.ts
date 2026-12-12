@@ -786,9 +786,9 @@ const pokedFor = (shot: Shot, p: Staged, localT: number): number | null => {
 /** Someone taken by the collar starts for the fist this far into its hold (its weight), and has it at the end. */
 const CLUTCH_FROM = 0.55;
 /** ...the second hand this far up the forearm from the wrist (times the knuckles' distance from the wrist). */
-const CLUTCH_UP = 2.4;
+const CLUTCH_UP = 2;
 /** ...and the two wrenched this far across the forearm either way as they struggle (of the same). */
-const CLUTCH_WRENCH = 0.7;
+const CLUTCH_WRENCH = 0.5;
 
 /** Both hands sent from where they hang to two points on the frame (the lead to the first), `k` of the way. */
 const clutch = (them: Drawn, gesture: string, spots: [Spot, Spot], k: number): HandGoal[] => {
@@ -957,8 +957,9 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
       const along = { x: (l.wrist.x - l.hand.x) / Math.max(1e-6, reach), y: (l.wrist.y - l.hand.y) / Math.max(1e-6, reach) };
       const fights = moveSharesAt(shot, them.place, localT).find((m) => m.verb === "struggle" && m.s >= 0);
       const wrench = fights ? Math.sin(fights.s * STRUGGLE_RATE * Math.PI * 2) * CLUTCH_WRENCH * reach : 0;
-      const at = (up: number): Spot => ({ x: l.wrist.x + along.x * reach * up - along.y * wrench, y: l.wrist.y + along.y * reach * up + along.x * wrench, depth: l.goal.depth });
-      const hands = clutch(drawn, own, [at(0.3), at(CLUTCH_UP)], k);
+      const at = (up: number, w: number): Spot => ({ x: l.wrist.x + along.x * reach * up - along.y * w, y: l.wrist.y + along.y * reach * up + along.x * w, depth: l.goal.depth });
+      // (the lead hand on the wrist wrenches at it; the other holds on round the forearm)
+      const hands = clutch(drawn, own, [at(0.3, wrench), at(CLUTCH_UP, wrench * 0.25)], k);
       const was = them.place.reaching;
       them.place = { ...them.place, reaching: { ...(was ?? {}), hands: [...(was?.hands ?? []), ...hands] } };
     }
