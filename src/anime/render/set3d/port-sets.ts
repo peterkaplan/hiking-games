@@ -1,4 +1,5 @@
 import type { SetRig } from "./port";
+import { GUILD_RIG } from "./guild";
 import { alleyExtras, truckExtras } from "./port-extras";
 import type { MirrorSpec } from "./port-paint";
 import { WHITE_RING } from "./rooms";
@@ -510,6 +511,7 @@ const RIGS: Record<string, SetRig> = {
   "town-street": TOWN_STREET,
   white: WHITE,
   doors: DOORS,
+  "guild-hall": GUILD_RIG,
   ...ROOM_RIGS,
 };
 

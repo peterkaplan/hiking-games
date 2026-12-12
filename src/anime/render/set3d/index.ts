@@ -1,6 +1,7 @@
 import { Box3, type Mesh, type Object3D, PerspectiveCamera, Raycaster, type Scene, Vector3 } from "three";
 import { parseScript } from "../../engine/parse";
 import { EPISODES } from "../../episodes/index";
+import { GUILD_MARKS } from "./guild";
 import { canPort, forgetShadow, type PortedSet, portLocation, printPorted } from "./port";
 import { rainWindow } from "./port-rain";
 import { rigFor } from "./port-sets";
@@ -291,6 +292,29 @@ const marksFor = (b: Built, view: WorldCam, floorY: number): SetMarks => {
   };
 };
 
+/**
+ * Marks a set gives itself where the ray along its own view would stand people wrongly (town.ts metres, as its
+ * builder has them: x to the right of its own lens), on a floor that is flat everywhere a foot goes: the guild hall's
+ * counter stops that ray at its front, and its `far` mark is behind it (set3d/guild.ts GUILD_MARKS); a stool or a
+ * hearth is never stood on.
+ */
+const OWN_MARKS: Record<string, { focus: XZ; lane: number; near: XZ; far: XZ }> = {
+  "guild-hall": GUILD_MARKS,
+};
+
+/** A set's own marks in the world (the port mirrors town.ts's x). */
+const ownMarks = (b: Built, own: { focus: XZ; lane: number; near: XZ; far: XZ }): SetMarks => {
+  const at = ([x, z]: XZ, dx = 0): XZ => [-(x + dx), z];
+  return {
+    floorY: 0,
+    lanes: { l: at(own.focus, -own.lane), c: at(own.focus), r: at(own.focus, own.lane) },
+    near: at(own.near),
+    far: at(own.far),
+    focus: at(own.focus),
+    bounds: boundsOf(b.solids),
+  };
+};
+
 /** Build a set once and keep it: the same handle every time after. */
 export const loadSet = (location: string, variant?: string): SetHandle => {
   const [loc, fromId] = location.includes(":") ? (location.split(":") as [string, string]) : [location, undefined];
@@ -321,8 +345,13 @@ export const loadSet = (location: string, variant?: string): SetHandle => {
   }
   const handle: SetHandle = { id, location: loc, variant: v, animated: Boolean(ported?.rain) };
   const b: Built = { handle, scene, ported, view, marks: null as unknown as SetMarks, last: null, keep: null, floor: new Map(), solids: solidsOf(scene, skip) };
-  b.marks = marksFor(b, view, 0);
-  b.marks.floorY = floorOf(b, ...b.marks.focus, 0);
+  const own = OWN_MARKS[loc];
+  if (own) {
+    b.marks = ownMarks(b, own);
+  } else {
+    b.marks = marksFor(b, view, 0);
+    b.marks.floorY = floorOf(b, ...b.marks.focus, 0);
+  }
   built.set(id, b);
   byHandle.set(handle, b);
   return handle;
@@ -486,5 +515,8 @@ export const viewOf = (handle: SetHandle): WorldCam => builtOf(handle).view;
 /** The height of what a foot meets at (x, z). */
 export const floorAt = (handle: SetHandle, x: number, z: number): number => {
   const b = builtOf(handle);
+  if (OWN_MARKS[b.handle.location]) {
+    return b.marks.floorY;
+  }
   return floorOf(b, x, z, b.marks.floorY);
 };

@@ -1,5 +1,6 @@
 import { TAU } from "../../engine/util";
 import { lens, light3, type SetCtx, setMat, type V3 } from "../town";
+import { guildHall } from "./guild";
 import { ball, box, column, drum, flatDisc, lathe, level, poly, quad, type Room, rod, wallX, wallZ } from "./room-kit";
 import { MORE_ROOMS } from "./rooms-more";
 
@@ -1088,6 +1089,7 @@ const doors: Room = (fx) => {
 const ROOMS: Record<string, Room> = {
   white,
   doors,
+  "guild-hall": guildHall,
   ...MORE_ROOMS,
 };
 
