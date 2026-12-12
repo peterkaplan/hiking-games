@@ -367,7 +367,7 @@ const FULL: Record<string, number> = { lunge: 1.7, loom: 0.45 };
 /** How far a move toward someone goes with nobody to stop it (metres). */
 const OPEN: Record<string, number> = { lunge: 0.45, loom: 0.22 };
 /** A loom goes no nearer than this, and no further than this (metres). */
-const LOOM_MOST = 0.45;
+const LOOM_MOST = 0.32;
 /** An advance over the floor for each of the 2D staging's head radii. */
 const ADVANCE_K = 3;
 /** Jitters (a struggle, a tremble) over the floor for each of its head radii. */
