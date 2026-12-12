@@ -1309,6 +1309,9 @@ export type FigureIn3d = {
   /** how the lens sees it: above it looking down (+) or below (-), and how much nearer parts grow per head radius */
   pitch: number;
   persp: number;
+  /** turned to whoever it plays to (the world staging), and where its eyes look at them */
+  faced?: Facing;
+  eyes?: EyeLine & { other: number };
 };
 
 export type ShotWorld = {
@@ -1387,13 +1390,17 @@ const worldFeet = (s: Setup, world: WorldStage, t: number): V3[] => {
 const CHEAT_MOST = 0.3;
 /** The most a body faced round toward someone is turned from the lens and still seen from the front (radians). */
 const TURN_MOST = 1.32;
-/** Past this far round (radians) whoever it plays to is behind it as the lens sees it: it is seen from behind. */
-const TURN_AWAY = 2.05;
+/**
+ * Past this far round (radians) whoever it plays to is behind it as the lens sees it: it is seen from behind. (Up
+ * to it, drawn from the front no further round than TURN_MOST, it is cheated to the lens at most 0.35 rad.)
+ */
+const TURN_AWAY = TURN_MOST + 0.35;
 /** Moves that turn a figure round or take it out of the frame: its facing is the 2D staging's, not its partner's. */
 const TURNS_ROUND = new Set(["turn", "enter-l", "enter-r", "exit-l", "exit-r", "flee", "approach", "away", "walk", "run"]);
 
 /** Where a figure seen in the shot faces over the floor at an instant: who it plays to, and that one's head. */
-type Facing = { yaw: number; sign: number; away: boolean };
+/** How a figure is turned to whoever it plays to: the body's drawn yaw, which way, whether its back is to the lens, and the turn from the lens the line to them needs (radians). */
+export type Facing = { yaw: number; sign: number; away: boolean; want: number };
 
 /** The head (m) of the figure a figure plays to, where the lens stands it at `t` (a shoulder seen past: where the lens put it). */
 const partnerHeadOf = (s: Setup, world: WorldStage, j: number, feet: V3[]): V3 | null => {
@@ -1441,10 +1448,10 @@ const facingOf = (s: Setup, world: WorldStage, cam: WorldCam, index: number, st:
   const sign = a < 0.12 ? (st.turn < 0 ? -1 : 1) : Math.sign(theta);
   if (a > TURN_AWAY) {
     // whoever it plays to is behind it as the lens sees it: its back, turned as far from square as they are
-    return { yaw: clamp(Math.PI - a + CHEAT_MOST * 0.5, yawFor(0), TURN_MOST), sign, away: true };
+    return { yaw: clamp(Math.PI - a + CHEAT_MOST * 0.5, yawFor(0), TURN_MOST), sign, away: true, want: a };
   }
   const cheat = CHEAT_MOST * Math.min(1, a / (Math.PI / 2));
-  return { yaw: clamp(a - cheat, yawFor(0), TURN_MOST), sign, away: false };
+  return { yaw: clamp(a - cheat, yawFor(0), TURN_MOST), sign, away: false, want: a };
 };
 
 /** One placement of the 2D staging stood on the floor and seen through `cam`. */
@@ -1518,6 +1525,7 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
     aside,
     pitch,
     persp,
+    ...(faced ? { faced } : {}),
   };
 };
 
@@ -1613,7 +1621,9 @@ const aimEyes = (world: WorldStage, cam: WorldCam, focal: number, figures: Figur
     if (!o || o.place.hidden) {
       continue;
     }
-    f.place = { ...p, gaze: eyeLineOf(cam, focal, f, o).gaze };
+    const line = eyeLineOf(cam, focal, f, o);
+    f.place = { ...p, gaze: line.gaze };
+    f.eyes = { ...line, other: o.index };
   }
 };
 

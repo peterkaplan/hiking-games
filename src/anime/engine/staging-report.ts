@@ -116,6 +116,21 @@ export type HandLine = {
   goal?: { x: number; y: number };
   held?: { samples: number; worstPx: number; medianPx: number; worstM: number };
 };
+/**
+ * One who plays to someone (the world staging): how far round from the lens the line to them is and how far the body
+ * is drawn turned (its back to the lens: from behind), so how much it is cheated to the lens; and for the eyes, the
+ * look the line to their head wants and the look the drawn irises give (engine/camera.ts eyeLineOf), the miss between
+ * the two, at the lookdev instant and the worst over the shot (degrees).
+ */
+export type LookLine = {
+  id: string;
+  other: string;
+  want: number;
+  turned: number;
+  away: boolean;
+  cheat: number;
+  eyes: { want: number; got: number; miss: number; wantDir: number; gotDir: number; worst: number } | null;
+};
 export type ShotLine = {
   n: number;
   location: string;
@@ -125,7 +140,44 @@ export type ShotLine = {
   pairs: PairLine[];
   jumps: JumpLine[];
   hands: HandLine[];
+  looks: LookLine[];
   from: number | null;
+};
+
+const DEG = 180 / Math.PI;
+
+/** Who plays to whom and how they are turned and look, at `t`, the eyes' worst miss over `times`. */
+const lookLines = (episode: Episode, shot: Shot, t: number, times: number[]): LookLine[] => {
+  const worst = new Map<number, number>();
+  for (const s of times) {
+    for (const f of worldAt(episode, shot, s).figures) {
+      if (f.eyes) {
+        worst.set(f.index, Math.max(worst.get(f.index) ?? 0, f.eyes.miss * DEG));
+      }
+    }
+  }
+  const figures = worldAt(episode, shot, t).figures;
+  const bl = blockingOf(episode, shot);
+  const idOf = (i: number) => figures.find((f) => f.index === i)?.place.subject.id ?? bl?.places[i]?.subject.id ?? `${i}`;
+  const out: LookLine[] = [];
+  for (const f of figures) {
+    const faced = f.faced;
+    if (!faced || f.place.hidden) {
+      continue;
+    }
+    const turned = faced.away ? Math.PI - faced.yaw : faced.yaw;
+    const e = f.eyes;
+    out.push({
+      id: f.place.subject.id,
+      other: idOf(bl?.partner[f.index] ?? -1),
+      want: faced.want * DEG,
+      turned: turned * DEG,
+      away: faced.away,
+      cheat: (faced.want - turned) * DEG,
+      eyes: e ? { want: e.want * DEG, got: e.got * DEG, miss: e.miss * DEG, wantDir: e.wantDir, gotDir: e.gotDir, worst: worst.get(f.index) ?? e.miss * DEG } : null,
+    });
+  }
+  return out;
 };
 
 const sampleTimes = (shot: Shot) => [0.02, 0.15, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 0.98].map((k) => Math.min(shot.duration - 0.01, k * shot.duration));
@@ -310,7 +362,8 @@ export const stagingReport = (episode: Episode, only: number[] | null = null): S
         });
       }
     }
-    out.push({ n: shot.index + 1, location: shot.location, framing: shot.framing, t, people, pairs, jumps, hands, from: last ? last.shot.index + 1 : null });
+    const looks = stagingOn() ? lookLines(episode, shot, t, sampleTimes(shot)) : [];
+    out.push({ n: shot.index + 1, location: shot.location, framing: shot.framing, t, people, pairs, jumps, hands, looks, from: last ? last.shot.index + 1 : null });
     const endWorld = worldAt(episode, shot, Math.max(0, shot.duration - 0.02));
     const end = new Map<string, { feet: V3; x: number; y: number }>();
     for (const f of endWorld.figures) {

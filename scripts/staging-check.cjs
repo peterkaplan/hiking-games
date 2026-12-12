@@ -13,7 +13,10 @@
  * people, in the frame (px) and on the floor (m); and, for each gesture that puts a hand on someone (a collar grab,
  * a grab, a push, a point), how far the hand is from the point it should reach (px, m): in the world staging the
  * drawn hand's knuckles, palm or fingertip against the mark on the other's posed body (engine/reach.ts), with the
- * worst and middle miss over the frames it is held there. Ends with a summary. `--json=file` also writes the raw lines.
+ * worst and middle miss over the frames it is held there. For each one who plays to someone (the world staging):
+ * how far round from the lens the line to them is, how far the body is drawn turned and so how much it is cheated to
+ * the lens (fails past 20 degrees), and how far the drawn eyes' look misses the other's head (fails past 10 degrees,
+ * worst over the shot). Ends with a summary. `--json=file` also writes the raw lines.
  */
 const path = require("node:path");
 const esbuild = require("esbuild");
@@ -33,6 +36,10 @@ window.report = (only) => {
   return JSON.parse(JSON.stringify(stagingReport(ep, only)));
 };
 `;
+
+/** A body cheated to the lens more than this, or eyes missing the head they look at by more than this, fails (degrees). */
+const CHEAT_FAIL = 20.5;
+const EYE_FAIL = 10;
 
 const f1 = (v) => (v === null || v === undefined ? "  -" : v.toFixed(1));
 const f2 = (v) => v.toFixed(2);
@@ -72,6 +79,7 @@ const main = async () => {
   const gapsTwo = [];
   const jumpsAll = [];
   const hands = [];
+  const looks = [];
   for (const l of lines) {
     say("");
     say(`shot ${l.n}  ${l.location} ${l.framing}  at ${l.t.toFixed(2)} s${l.from ? `  (cut from shot ${l.from})` : ""}`);
@@ -114,6 +122,12 @@ const main = async () => {
     if (l.hands.length === 0 && l.pairs.length > 0) {
       say("  hand  (no gesture onto another body in this shot)");
     }
+    for (const k of l.looks ?? []) {
+      looks.push(k);
+      const body = `body ${padL(k.turned.toFixed(0), 4)} deg round (${k.away ? "back to the lens" : "seen from the front"}), wants ${padL(k.want.toFixed(0), 4)}: cheated ${padL(k.cheat.toFixed(0), 4)} deg to the lens${Math.abs(k.cheat) > CHEAT_FAIL ? "  FAIL" : ""}`;
+      const eyes = k.eyes ? `   eyes miss ${padL(k.eyes.miss.toFixed(1), 5)} deg (want ${k.eyes.want.toFixed(0)} deg off the lens toward ${k.eyes.wantDir.toFixed(0)}, drawn ${k.eyes.got.toFixed(0)} toward ${k.eyes.gotDir.toFixed(0)}), worst over shot ${k.eyes.worst.toFixed(1)}${k.eyes.worst > EYE_FAIL ? "  FAIL" : ""}` : k.away ? "   eyes not seen" : "   eyes not aimed";
+      say(`  look ${pad(k.id, 5)} -> ${pad(k.other, 5)} ${body}${eyes}`);
+    }
   }
   say("");
   say("summary");
@@ -136,6 +150,15 @@ const main = async () => {
     const pts = hands.filter((h) => !h.touches && !Number.isNaN(h.px));
     if (pts.length > 0) {
       say(`  fingers pointed (stopping short): ${pts.length}; aimed off the face by at most ${Math.max(...pts.map((h) => h.aimOff)).toFixed(0)} deg`);
+    }
+  }
+  if (looks.length > 0) {
+    const cheats = looks.map((k) => Math.abs(k.cheat)).sort((a, b) => a - b);
+    const seen = looks.filter((k) => k.eyes);
+    const miss = seen.map((k) => k.eyes.worst).sort((a, b) => a - b);
+    say(`  figures turned to whoever they play to: ${looks.length} (${looks.filter((k) => k.away).length} with their backs to the lens); cheat to the lens median ${cheats[Math.floor(cheats.length / 2)].toFixed(0)} deg, max ${cheats[cheats.length - 1].toFixed(0)} deg; over ${CHEAT_FAIL.toFixed(0)} deg: ${cheats.filter((c) => c > CHEAT_FAIL).length}`);
+    if (miss.length > 0) {
+      say(`  eye lines (eyes aimed at the other's head): ${seen.length}; worst miss over the shot median ${miss[Math.floor(miss.length / 2)].toFixed(1)} deg, max ${miss[miss.length - 1].toFixed(1)} deg; over ${EYE_FAIL} deg: ${miss.filter((m) => m > EYE_FAIL).length}`);
     }
   }
   process.stdout.write(`${out.join("\n")}\n`);
