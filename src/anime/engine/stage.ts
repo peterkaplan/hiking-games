@@ -309,7 +309,7 @@ const motionAt = (shot: Shot, place: Placement, t: number): Motion => {
 };
 
 /** One move's own share of where a figure is: how far it carries it across (px at `place.u`, signed screen-right), down, and nearer or further. */
-export type MoveShare = { verb: string; dx: number; dy: number; depth: number; s: number; fast: boolean };
+export type MoveShare = { verb: string; dx: number; dy: number; depth: number; grow: number; s: number; fast: boolean };
 
 /**
  * Each of a figure's moves on its own at this instant, as `motionAt` adds them up: what the world staging
@@ -327,7 +327,7 @@ export const moveSharesAt = (shot: Shot, place: Placement, t: number): MoveShare
     const at = startOf(shot, move.verb, move.at);
     const m: Motion = { dx: 0, dy: 0, lean: 0, tilt: 0, grow: 1, depth: 1, flip: 1, stride: null, gait: null, hidden: false, away: false, turned: false, began: 0 };
     verb(m, { shot, place, s: t - at, t, at, u: place.u, dir: place.turn < 0 ? -1 : 1, fast });
-    out.push({ verb: move.verb, dx: m.dx, dy: m.dy, depth: m.depth, s: t - at, fast });
+    out.push({ verb: move.verb, dx: m.dx, dy: m.dy, depth: m.depth, grow: m.grow, s: t - at, fast });
   }
   return out;
 };

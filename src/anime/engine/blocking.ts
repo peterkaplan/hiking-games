@@ -5,7 +5,6 @@ import { type Placement, placeSubjects, W } from "./layout";
 import { type Stage, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { moveSharesAt } from "./stage";
 import type { Episode, Shot } from "./types";
-import { clamp } from "./util";
 import { POSES } from "./vocab";
 
 /**
@@ -360,6 +359,20 @@ const rankOf = (p: Placement) => {
   return m ? (MARK_AT[m] ?? 0) / 0.9 : (p.x - W / 2) / (W / 2);
 };
 
+/** Moves that close on someone, and moves that back off. */
+const TOWARD = new Set(["lunge", "loom", "advance"]);
+const AWAY: Record<string, number> = { recoil: 2.6, back: 4.5, stagger: 3, cower: 3 };
+/** The 2D staging's full reach of each move toward someone (stage.ts VERBS), in its head radii. */
+const FULL: Record<string, number> = { lunge: 1.7, loom: 0.45 };
+/** How far a move toward someone goes with nobody to stop it (metres). */
+const OPEN: Record<string, number> = { lunge: 0.45, loom: 0.22 };
+/** A loom goes no nearer than this, and no further than this (metres). */
+const LOOM_MOST = 0.45;
+/** An advance over the floor for each of the 2D staging's head radii. */
+const ADVANCE_K = 3;
+/** Jitters (a struggle, a tremble) over the floor for each of its head radii. */
+const SHAKE_K: Record<string, number> = { struggle: 1.6, tremble: 1 };
+
 /** Block one shot of a scene, given where everyone already in the scene stands. */
 const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blocking => {
   const stage = stageOf(stageIdOf(episode, shot));
@@ -422,7 +435,7 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
       }
       const spans: number[] = [0];
       for (let k = 1; k < fresh.length; k += 1) {
-        spans.push((spans[k - 1] ?? 0) + pairGap(episode, shot, places, fp, yaw, fresh[k - 1] ?? 0, fresh[k] ?? 0));
+        spans.push((spans[k - 1] ?? 0) + pairGap(places, fp, yaw, fresh[k - 1] ?? 0, fresh[k] ?? 0));
       }
       const mid = (spans[spans.length - 1] ?? 0) / 2;
       for (const [k, i] of fresh.entries()) {
@@ -454,7 +467,7 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
         }
         // (a figure placed by the set, the King at his throne, is played to from in front of it, along the line)
         const along = fixed[near] ? line : row;
-        const gap = pairGap(episode, shot, places, fp, yaw, side > 0 ? near : i, side > 0 ? i : near);
+        const gap = pairGap(places, fp, yaw, side > 0 ? near : i, side > 0 ? i : near);
         feet[i] = floorAt(add(add(anchor, mul(along, side * gap)), mul(stage.side, toward(p))));
       }
     }
@@ -544,7 +557,7 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
 };
 
 /** The distance two new to the scene stand apart, side by side along the row (the first on the left). */
-const pairGap = (episode: Episode, _shot: Shot, places: Placement[], fp: Footprint[], yaw: number[], left: number, right: number) => {
+const pairGap = (places: Placement[], fp: Footprint[], yaw: number[], left: number, right: number) => {
   const a = places[left];
   const b = places[right];
   const fa = fp[left];
@@ -561,7 +574,7 @@ const pairGap = (episode: Episode, _shot: Shot, places: Placement[], fp: Footpri
   }
   // a guard either side of someone, holding them: at arm's length whichever way they face
   const hold = contactOf(a) ?? contactOf(b);
-  if (hold !== null && episode && !(a.subject.moves ?? []).some((m) => TOWARD.has(m.verb))) {
+  if (hold !== null && !(a.subject.moves ?? []).some((m) => TOWARD.has(m.verb))) {
     return hold;
   }
   return halfSeen(fa, yaw[left] ?? 0.6, a.turn === 0 ? "front" : aFaces) + halfSeen(fb, yaw[right] ?? 0.6, b.turn === 0 ? "front" : bFaces) + (talk ? AIR_TALK : AIR_SIDE);
@@ -600,20 +613,6 @@ export const blockingOf = (episode: Episode, shot: Shot): Blocking => {
 
 // ---------------------------------------------------------------- moves over the floor
 
-/** Moves that close on someone, and moves that back off. */
-const TOWARD = new Set(["lunge", "loom", "advance"]);
-const AWAY: Record<string, number> = { recoil: 2.6, back: 4.5, stagger: 3, cower: 3 };
-/** The 2D staging's full reach of each move toward someone (stage.ts VERBS), in its head radii. */
-const FULL: Record<string, number> = { lunge: 1.7, loom: 0.45 };
-/** How far a move toward someone goes with nobody to stop it (metres). */
-const OPEN: Record<string, number> = { lunge: 0.45, loom: 0.22 };
-/** A loom goes no nearer than this, and no further than this (metres). */
-const LOOM_MOST = 0.45;
-/** An advance over the floor for each of the 2D staging's head radii. */
-const ADVANCE_K = 3;
-/** Jitters (a struggle, a tremble) over the floor for each of its head radii. */
-const SHAKE_K: Record<string, number> = { struggle: 1.6, tremble: 1 };
-
 /** What a lens needs to say for the moves that are about the frame: walking in or out of it, running into or out of depth. */
 export type LensOf = { right: V3; fwd: V3; place: (i: number, feet: V3) => { x: number; u: number; z: number } | null };
 
@@ -637,6 +636,17 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
       // the move in its own head radii, + the way the figure faces
       const along = (share.dx / Math.max(1, p.u)) * facing;
       const verb = share.verb;
+      const framed = verb.startsWith("enter-") || verb.startsWith("exit-") || verb === "flee" || verb === "approach";
+      if (j < 0 && !framed) {
+        // nobody to go at or back from: the move as the 2D staging draws it, across the lens, its own size (and a
+        // figure that grows comes that much nearer the lens)
+        d = add(d, mul(lens ? lens.right : lineOf(bl.stage), (share.dx / Math.max(1, p.u)) * HEAD_R));
+        const seen = lens && share.grow !== 1 ? lens.place(i, base) : null;
+        if (lens && seen) {
+          d = add(d, mul(lens.fwd, (1 / share.grow - 1) * seen.z));
+        }
+        continue;
+      }
       if (verb === "lunge" || verb === "loom") {
         const frac = along / (FULL[verb] ?? 1);
         let reach = OPEN[verb] ?? 0.3;
@@ -710,4 +720,3 @@ export const floorGap = (bl: Blocking, feet: V3[], i: number, j: number) => {
   return dist2(a, b) - halfToward(bl, i, d) - halfToward(bl, j, mul(d, -1));
 };
 
-export const clampTo = clamp;

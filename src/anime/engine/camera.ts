@@ -652,13 +652,66 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   const framing = shot.framing;
   const n = cast.length;
   const focal = FOCAL[framing] ?? 3000;
-  const fovY = fovOf(focal);
   const crowned = Boolean(stage.spots.throne) && cast.some((i) => lookOf(episode, base[i] as Placement) === "king");
-  let a = 0;
+  let swing = 0;
   if (framing === "WS") {
     const who = { crowned, count: n, summoning: shot.fx.includes("magic-circle") || shot.subjects.some((x) => x.id === "crowd") };
-    a = stage.wide?.(who) ?? 0;
+    swing = stage.wide?.(who) ?? 0;
   }
+  // the set's own swing for a wide shot, backed off toward square-on until no two who stand level hide each other
+  // (a shoulder may tuck behind the other's, as in any wide shot of people standing together, but no more)
+  const swings = swing === 0 ? [0] : [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.2, 0].map((k) => swing * k);
+  let rest = groupLens(episode, shot, stage, world, cast, focus, swing);
+  let clearest = levelGap(bl, rest, cast);
+  for (const a of swings.slice(1)) {
+    if (clearest >= -LEVEL_TUCK) {
+      break;
+    }
+    const cam = groupLens(episode, shot, stage, world, cast, focus, a);
+    const clear = levelGap(bl, cam, cast);
+    if (clear > clearest) {
+      rest = cam;
+      clearest = clear;
+    }
+  }
+  const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
+  return worldSetup(stage, rest, focal, focus, focusHead, base, world);
+};
+
+/** How far one of two who stand level (neither near nor far of the other) may tuck behind the other in a wide shot (head radii). */
+const LEVEL_TUCK = 0.75;
+
+/** How far forward or back a figure is staged: near the lens, far from it, or level. */
+const bandOf = (p: Placement) => (p.subject.flags.includes("near") ? 1 : p.subject.flags.includes("far") ? -1 : 0);
+
+/** The narrowest clear gap in the frame between two figures staged level, not touching (head radii of the smaller; +inf with none). */
+const levelGap = (bl: Blocking, cam: WorldCam, cast: number[]): number => {
+  let least = Number.POSITIVE_INFINITY;
+  for (const i of cast) {
+    for (const j of cast) {
+      const pi = bl.places[i];
+      const pj = bl.places[j];
+      if (j <= i || !(pi && pj) || bandOf(pi) !== bandOf(pj) || bl.touch[i]?.[j]) {
+        continue;
+      }
+      const a = framedOf(bl, cam, i, bl.feet[i] as V3);
+      const b = framedOf(bl, cam, j, bl.feet[j] as V3);
+      if (a && b) {
+        least = Math.min(least, Math.max(b.left - a.right, a.left - b.right) / Math.max(1, Math.min(a.u, b.u)));
+      }
+    }
+  }
+  return least;
+};
+
+/** The group's lens for one swing off the scene's side (radians toward the line of action). */
+const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage, cast: number[], focus: number, a: number): WorldCam => {
+  const { bl } = world;
+  const base = bl.places;
+  const framing = shot.framing;
+  const n = cast.length;
+  const focal = FOCAL[framing] ?? 3000;
+  const fovY = fovOf(focal);
   const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
   const heads = cast.map((i) => add(bl.feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]));
   const centre = meanOf(heads);
@@ -721,9 +774,7 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
       near = mid;
     }
   }
-  const rest = fit(far).cam;
-  const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
-  return worldSetup(stage, rest, focal, focus, focusHead, base, world);
+  return fit(far).cam;
 };
 
 /** Where an over-the-shoulder puts the shoulder's head (the layout's: px from the side, down the frame, its size) and the face it looks at. */
