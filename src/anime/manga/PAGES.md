@@ -33,6 +33,10 @@ and panel, and the script exits 1.
 > road | WS mina(tired, call, phone) | rain | 60% bleed-t zoom=1.2
 ```
 
+`CAST mina = Mina Oda, officelady` names the cast: a short name, the name to
+show, and a look from `LOOK_TABLE` (a look's name may run on with hyphens:
+`CAST ech = Young Elowen, elowen-child`).
+
 A row's height and a panel's width are shares; any left out split what is
 left. Panel words go after the last `|` of the shot line:
 
@@ -116,8 +120,8 @@ surface that says where we are, its words readable on a page 540 px wide:
 
 | word | what it does |
 |---|---|
-| `object=kind[:state...]` | `phone` (`ring` call screen, `thread` text thread (the default), `off` dark screen, `cracked` over any of them), `sheet` / `paper` / `order` (`:photo` clips a photo on), `photo`, `frame`, `onigiri`, `cup`, `can`, `keys`, `umbrella`, `cap`, `helmet` (an iron kettle helmet), `helmet-split` (the same helmet cut clean in two, the halves fallen apart), `sword-broken` / `sword` / `sword-legendary` (Gram, below) |
-| `on=surface` | `zebra` (the crossing's bars), `road`, `counter` (its front edge, the till and coin tray), `table` (boards), `floor` (tiles), `bed` (a sheet in folds), `junk` (wet cobbles, a heap of split crates, spear shafts, a shield and broken blades round the edges, rain over it all), `ground` (pale worn cobbles); without it, from the set (`crossing` is the zebra, `konbini` the counter, an `alley` set the junk, a sword elsewhere the ground) |
+| `object=kind[:state...]` | `phone` (`ring` call screen, `thread` text thread (the default), `off` dark screen, `cracked` over any of them), `sheet` / `paper` / `order` (`:photo` clips a photo on), `photo`, `frame`, `onigiri`, `cup`, `can`, `keys`, `umbrella`, `cap`, `helmet` (an iron kettle helmet), `helmet-split` (the same helmet cut clean in two, the halves fallen apart), `sword-broken` / `sword` / `sword-legendary` (Gram, below), and chapter 2's `crystal`, `band`, `cord`, `longbow-broken` / `longbow`, `bow-grip` (below) |
+| `on=surface` | `zebra` (the crossing's bars), `road`, `counter` (its front edge, the till and coin tray), `table` (boards), `floor` (tiles), `bed` (a sheet in folds), `junk` (wet cobbles, a heap of split crates, spear shafts, a shield and broken blades round the edges, rain over it all), `ground` (pale worn cobbles), `bar` (the guild's counter: broad old boards, a knot, its thick front edge at the foot; in a low view the timber back wall with a shelf of tankards and bottles), `hands` (no surface: a soft dim ground; the bow's grip lies across a palm); without it, from the set (`crossing` is the zebra, `konbini` the counter, an `alley` set the junk, a sword elsewhere the ground; chapter 2's things in a `guild` set the `bar`, the grip `hands`) |
 
 **Gram, the sword** (`src/anime/render/sword.ts`), as an insert, lies along
 the panel's diagonal, point to the top right, big enough to hold a full page.
@@ -134,6 +138,52 @@ before and after:
     > alley-rain | CU | repair | 50% object=sword-broken on=junk time=night
 
 `node scripts/manga-pages.cjs sword-sheet` prints Gram's model sheet.
+
+**Chapter 2's things** (`src/anime/render/crystal.ts`, `bow.ts`, `grip.ts`) are
+inserts the same way. In a `guild` set they lie on its counter (`bar`) unless
+`on=` says otherwise, and they are lit as by day unless the shot is `dark` or
+says `time=`:
+
+- `crystal:old`, `crystal:old:cracked` (or `crystal:cracked`), `crystal:clear`:
+  the guild's reading ball standing on its stand on the counter, seen from the
+  side over a low view of the boards, whatever `view=` says. Old: cloudy,
+  chipped, a brass band clamped round it over an old crack, the crest on the
+  stand's plaque worn to a smudge. Cracked: the same, a new crack forking out
+  from under the band across the glass, light spitting from it. Clear: clear
+  as water, no band, the crest sharp, sparkles off the rim. With `repair` the
+  flash is centred on the crack, light runs across the glass from it, and the
+  band springs off, flying up and to the right.
+- `band`: the brass band lying on the counter where it fell, on its side.
+- `cord`: the cord cut off the bow, lying in loose loops, its ends frayed.
+- `longbow-broken`: Elowen's bow along the diagonal, snapped at the grip and
+  bound with wound cord, its upper half bent off true; with `repair` the flash
+  is on the break, the whole bow stands over it in light and its string is
+  drawn in. `longbow`: the bow mended, strung, the leather grip.
+- `bow-grip:worn` / `:carved` / `:fresh`: the grip close, across the panel,
+  the leather either side and the limbs running out of the frame. Worn: old
+  wood, a pale patch rubbed by a thumb, the words worn to ghosts in it, the
+  cord over the break past the wood on one side; a grown woman's thumb lies on
+  the patch (`:nothumb` takes it off). Carved: the words cut sharp; `:thumb`
+  rests her thumb just after the last line and clear of the line above, never
+  over a word. Fresh (the flashback): new darker wood, the words just cut and
+  pale, a child's thumb over them, and a woman's hand letting go above.
+  `on=hands` (the default for the grip) lays it across a palm, the fingers
+  closed round it over its top edge and the thumb as above (a carved grip in
+  the hands has the thumb beside the words); `on=bar` or `on=table` lays it
+  down with its shadow. The words are the panel's `SYSTEM:` rows, cut into the
+  wood (no window), at least 20 page px; without them, her mother's three
+  lines. A warning names a grip whose words do not fit.
+
+```
+> guild-hall | CU | | 34% object=crystal:old
+> guild-hall | CU | repair | 60% object=crystal:old:cracked
+> guild-hall | CU | | 100% object=bow-grip:carved:thumb on=hands
+SYSTEM: To whoever mends this bow: / She'll never say thank you. So: thank you. / Look after her. I can't. — Her mother
+```
+
+The repair on video animates only on the sword; a ball or bow insert on video
+is the page's drawing without the flash. `node scripts/manga-pages.cjs
+ch02-props` prints all of chapter 2's art.
 | `view=top` / `view=low` | straight down on it (the default), or low and three-quarter: the surface runs to a horizon, with the street, the sky or a wall above it |
 | `time=night` / `day` / `dawn` | night sinks the surface and a lit phone throws a pool of glow; dawn slants light and a long shadow; without it, from the set (`-dawn`) or night |
 
@@ -175,6 +225,8 @@ line and tone.
 | `phone` | `=ring` buzzing | a phone lying face up on the road where it fell, its screen lit, a shadow under it; placed by its middle |
 | `onigiri` | `=SALMON` the filling | a rice ball in its wrapper on a counter, its filling's name on a card big enough to read (`*1.5` in a two-shot); in front by default |
 | `bottle` | `=GREEN_TEA` the label (`_` is a space) | a plastic bottle of tea, its label's words big; in front by default |
+| `crystal` | `=old`, `=old-cracked` (or `=cracked`), `=clear` | the guild's ball on its stand, standing on the counter; `crystal=old@kaito` stands it under a hand held out ahead of him (`reach`), so the palm lies on top of the ball, else on the counter beside him on the side he faces. Behind the figure by default, so the palm is over it; `:front` brings it forward |
+| `longbow-broken` | `=r` points it the other way | Elowen's broken bow lying along the counter; `longbow-broken@elowen` lies on the side she faces, its bound middle clear of her; behind by default |
 
 **A vehicle** is a subject of the shot, written like a figure:
 `> crossing | WS goro(tired, right, @c) + truck(dark, far, @l)`. Words:
@@ -260,6 +312,13 @@ figure-sheet` prints every one of them for two of the cast.
 | a furled umbrella hanging from the hand | `umbrella` | in the other hand when the leading one holds something (`phone`) |
 | the cap off, held | `nocap` + `cap` | the driver's work cap by its peak |
 
+Where a figure stands: a wide shot stands it on its mark (`@l @c @r`), and
+`@0.62` stands it at that fraction across the panel, in any framing: once the
+panel is framed on everyone its face is put on that line, with what it holds
+(on video, a mark that far across the room). `sarah(happy, far, @0.5)` puts her
+between two others, behind the counter. A child's build (`elowen-child`) is
+stood on the floor the others stand on.
+
 Views: `front` (square on), `left`/`right` (turned a little, the default),
 `three-quarter` (turned well round), `profile` (side on), move `away` (from
 behind), `look-back` (the near shoulder cuts across the jaw), and a lens
@@ -330,9 +389,13 @@ three-quarter and profile, then the held things and the creatures.
 | `slime` | Pururu | no body: a blue blob with two dot eyes, a smile when `happy` |
 | `goblin` | a goblin | small, green-skinned, pointed ears, ragged brown clothes; give it `club` |
 | `demon` | one of the demon horde | near black all over, horns, a wide black cape: several in a panel make a dark rank (the face stays paper in print) |
+| `bigman` | the big adventurer drinking in the guild hall | taller than Kaito and half again as broad, heavy face, short brown hair and a full beard down the jaw; plain brown shirt, trousers, boots; give him `tankard` |
+| `elowen-child` | Elowen at eight or nine (the flashback) | Elowen's long straight pale hair and pointed ears on a child's body: short, narrow, the head big on it; a plain cream tunic to the shin, boots |
+| `elowen-mother` | Elowen's mother | a grown elf: pale hair pulled back off the face, centre-parted, in a long braid down the back (never loose, as Elowen's is), pointed ears; a long grey-blue dress and a travelling cloak |
 
 Parts any look can take, as `extras` in `LOOK_TABLE`: `elf-ears`, `cat-ears`,
-`tail`, `horns`, `crown` (`crown-cracked`), `beard`, `plate` (pauldrons, and
+`tail`, `horns`, `crown` (`crown-cracked`), `beard`, `fullbeard` (a full beard
+down the jaw and chin, a moustache), `plate` (pauldrons, and
 trousers under a `plain` outfit), `trousers`, `boots`, `cape` (long, in the
 look's trim colour), `cloak` (brown, to the calf), `capelet` (short),
 `bigcape` (black, to the floor and wide), `quiver`, `hammer` (a belt with a
@@ -343,6 +406,14 @@ same drawing as its insert: snapped and rusted, clean steel, or with its runes
 lit in a halo of rays; `repair` centres on the break), `longbow` (not `bow`, which is a bow from the waist), `daggers`,
 `crystal`, `crystal-cracked`, `pouch`, `coins` (three on the palm), `crown`,
 `crown-cracked`, `bucket`, `club`. Use `hold` to bring the hand up with it.
+Chapter 2's: `crystal-old`, `crystal-old-cracked`, `crystal-clear` (the guild's
+ball on its stand, the same drawing as its insert, its plinth on the palm; with
+`cup` held up in both hands by the plinth), `longbow-broken` (the broken bow
+held upright by the lower limb, so the cord and the bend stand clear above the
+fist), `tankard` (a big wooden tankard, iron hoops, foam; `toast` raises it).
+`slung` carries a bow on the back instead of in the hand: `elowen(idle,
+longbow-broken, slung)`, one limb up past the shoulder, the other out past the
+hip (`longbow` slung is the bow whole and strung). Not `back`, which is a move.
 
 ## Lettering
 
@@ -359,7 +430,8 @@ SYSTEM: From: Goddess / Text       a phone thread (with From:), else a window; /
 SYSTEM (ground): From: Home / ...  the phone thread lying on the ground: turned a little, a shadow under it, buzzing; pin it (@0.4,0.5)
 SYSTEM (sheet): Title / Name / Label: value / ...
 SYSTEM (status): Status / Name: Kaito Mizuno / Skill: [Repair] Rank F
-                                   a game's status window: the first row in white on a black title bar, the rest set left under it, a hard shadow and corner brackets
+                                   a game's status window: the first row in white on a black title bar, the rest set left under it, a hard shadow and corner brackets;
+                                   a row written exactly (light) is a row of white light: a bar with a glow of tone and fine rays, no letters
                                    a printed page over the whole panel (see below)
 SFX: HONK HONK!!                   a sound word in the art, may break the frame; (small) (big) (huge)
 SND: buzz                          video only: not lettered

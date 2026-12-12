@@ -1,4 +1,4 @@
-import { H, placeSubjects, setViewOf, W } from "../engine/layout";
+import { fractionOf, H, placeSubjects, setViewOf, W } from "../engine/layout";
 import { type Build, FEMALE, headOf, stillStride } from "../engine/rig";
 import { type PropAt, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Framing, Shot, Subject } from "../engine/types";
@@ -339,7 +339,7 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
   // two people whose hands meet (one holds the other's face, or grabs the other's collar) stay at arm's length
   const touching = base.length > 1 && base.some((s) => s.gesture === "cradle" || s.gesture === "collar" || s.gesture === "grab" || s.subject.pose === "collar");
   const k = touching ? 1 : spreadFor(base.map((s) => figureOf(s, castOf)), aspect, shot.framing);
-  const staged = insideShop(spread(base, k), shot);
+  const staged = grounded(insideShop(spread(base, k), shot), castOf);
   const figures = staged.map((s) => figureOf(s, castOf));
   const props = propsAt(shot, t, staged, (id) => castOf(id).build, (id) => castOf(id).modelled);
   const reach = REACH[shot.framing];
@@ -403,11 +403,82 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
   if (!isCabIn(shot.location)) {
     view = keepInWorld(view);
   }
-  const placed = pastInCorner(staged, view, spec, castOf);
+  const cornered = pastInCorner(staged, view, spec, castOf);
+  const { staged: placed, props: carried } = atFraction(cornered, props, view, castOf);
   if (placed !== staged) {
-    return { shot, t, staged: placed, figures: placed.map((s) => figureOf(s, castOf)), view, props };
+    return { shot, t, staged: placed, figures: placed.map((s) => figureOf(s, castOf)), view, props: carried };
   }
   return { shot, t, staged, figures, view, props };
+};
+
+/** A build this short (in head radii, to the floor) is a child's: shorter than any grown look by some way. */
+const CHILD_FLOOR = 12;
+/** Postures that take the feet off the standing floor: a child among them is not stood on it. */
+const OFF_FLOOR = ["kerb", "floor", "seat", "kneeling", "seiza", "lying", "fg"];
+
+/**
+ * The staging lines heads up, not feet, which a grown cast of a height can bear; a child's build (`elowen-child`)
+ * is so much shorter that it would stand in the air. A standing child is let down onto the floor the others stand
+ * on, or, alone, onto the floor a grown woman stood in that place would stand on.
+ */
+const grounded = (staged: Staged[], castOf: CastOf): Staged[] => {
+  const standing = (s: Staged) => !s.subject.flags.some((f) => OFF_FLOOR.includes(f));
+  const short = (s: Staged) => castOf(s.subject.id).build.floorY < CHILD_FLOOR;
+  if (!staged.some((s) => short(s) && standing(s))) {
+    return staged;
+  }
+  const grown = staged.filter((s) => standing(s) && !short(s)).map((s) => figureOf(s, castOf).feet);
+  return staged.map((s) => {
+    if (!(short(s) && standing(s))) {
+      return s;
+    }
+    const feet = figureOf(s, castOf).feet;
+    const floor = grown.length > 0 ? grown.reduce((a, b) => a + b, 0) / grown.length : feet + (FEMALE.floorY - castOf(s.subject.id).build.floorY) * s.u;
+    return { ...s, y: s.y + floor - feet };
+  });
+};
+
+/**
+ * A figure marked at a fraction across (`@0.62`) stands there across the panel, its face on that line, once the
+ * panel is framed on everyone; what it holds goes with it.
+ */
+const atFraction = (staged: Staged[], props: PropAt[], view: View, castOf: CastOf) => {
+  const moves = new Map<Staged, number>();
+  for (const s of staged) {
+    const across = fractionOf(s.subject);
+    if (across !== undefined && !s.subject.flags.includes("fg")) {
+      moves.set(s, view.x + view.w * across - figureOf(s, castOf).face.x);
+    }
+  }
+  if (moves.size === 0) {
+    return { staged, props };
+  }
+  // by subject: a prop's holder is the figure as it was staged
+  const moved = new Map<Subject, { to: Staged; dx: number }>();
+  const out = staged.map((s) => {
+    const dx = moves.get(s);
+    if (dx === undefined) {
+      return s;
+    }
+    const next = { ...s, x: s.x + dx };
+    moved.set(s.subject, { to: next, dx });
+    return next;
+  });
+  const carried = props.map((p) => {
+    const move = moved.get(p.holder.subject);
+    if (!move) {
+      return p;
+    }
+    const { dx } = move;
+    return {
+      ...p,
+      x: p.x + dx,
+      holder: move.to,
+      ...(p.grip ? { grip: { x: p.grip.x + dx, y: p.grip.y } } : {}),
+      ...(p.grips ? { grips: p.grips.map((g) => ({ x: g.x + dx, y: g.y })) } : {}),
+    };
+  });
+  return { staged: out, props: carried };
 };
 
 /**

@@ -1,7 +1,7 @@
 import type { Placement } from "./layout";
 import type { Beat, Shot, Subject } from "./types";
 import { clamp, easeOutBack, easeOutCubic, lerp, smooth } from "./util";
-import { type ArmPose, EXPRESSIONS, type ExprSpec, POSES, type PoseSpec, propOfMove } from "./vocab";
+import { type ArmPose, EXPRESSIONS, type ExprSpec, POSES, type PoseSpec, propOfMove, slungOn } from "./vocab";
 
 /**
  * Acting: what a character does over the length of a shot, rather than one
@@ -116,7 +116,11 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
   // strike the pose: start a third of the way there, swing through and overshoot
   const strike = still ? 1 : easeOutBack(clamp((localT - 0.06) / 0.42));
   // ...unless a thing is in the hand: it was there before the cut, and must not jump up from the hip
-  const holding = (subject.moves ?? []).some((move) => !move.verb.startsWith("takes-") && propOfMove(move.verb) !== null);
+  // (a bow slung on the back is in no hand)
+  const holding = (subject.moves ?? []).some((move) => {
+    const thing = propOfMove(move.verb)?.thing;
+    return !move.verb.startsWith("takes-") && thing !== undefined && !slungOn(subject.flags, thing);
+  });
   // ...and so must a gesture carried over from the shot before, written `raise@0`
   const carried = poses[0]?.at === 0;
   const struck = subject.pose === "idle" || holding || carried;

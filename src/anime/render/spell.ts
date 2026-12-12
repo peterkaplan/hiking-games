@@ -469,7 +469,7 @@ export const drawSlash = (ctx: Ctx2D, shot: Shot, localT: number) => {
 
 // ---------------------------------------------------------------- object inserts
 
-const SURFACES = new Set(["road", "zebra", "counter", "table", "floor", "bed", "junk", "ground"]);
+const SURFACES = new Set(["road", "zebra", "counter", "table", "floor", "bed", "junk", "ground", "bar", "hands"]);
 
 const cache = new Map<string, HTMLCanvasElement>();
 let maskCanvas: HTMLCanvasElement | null = null;

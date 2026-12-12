@@ -1,3 +1,4 @@
+import { CH02_PROPS } from "./ch02-props";
 import { FANTASY_SETS } from "./fantasy-sets";
 import { FANTASY_SHEET } from "./fantasy-sheet";
 import { FIGURE_SHEET } from "./figure-sheet";
@@ -25,4 +26,5 @@ export const BOOKS: Record<string, string> = {
   "repair-ch01": REPAIR_CH01,
   "repair-ch02": REPAIR_CH02,
   "sword-sheet": SWORD_SHEET,
+  "ch02-props": CH02_PROPS,
 };

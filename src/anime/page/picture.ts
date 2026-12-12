@@ -8,12 +8,14 @@ import { EXPRESSIONS } from "../engine/vocab";
 import { drawBackground, drawCrowd, drawSetFront, resetSetSpan, setHasFront, setSetSpan } from "../render/backgrounds";
 import { bodyMode } from "../render/body-mode";
 import { cabParts, modelled } from "../render/body3d/index";
+import { BOW } from "../render/bow";
+import { BALL } from "../render/crystal";
 import { drawCast } from "../render/final";
 import { buildOf, LOOK_TABLE } from "../render/looks";
 import { type Mood, stampHalo, toneSheet, treatFigure, treatPlate } from "../render/style";
 import { truckSetCab } from "../render/town";
 import { anchorOf, cabInFront, drawCabIn, drawWindscreen, isCabIn, rimFromBehind } from "./cabin";
-import { DRESSING_EXTENT, drawDressing, floorUnit, keepClear, onWall, type Pen } from "./dressing";
+import { BALL_ON_COUNTER, DRESSING_EXTENT, drawDressing, floorUnit, keepClear, onWall, type Pen } from "./dressing";
 import { betaFlash, focusLines, gloomLines, sparkles, speedLines } from "./effects";
 import { GRAM } from "../render/sword";
 import { magicCircle, redSky, repairBurst, repairGlints, slash } from "./magic";
@@ -242,6 +244,22 @@ const layerPen = (px: number): Pen => ({
 /** Where each thing set down in the panel goes, in world pixels, and how big it is drawn. */
 export type DressingPlace = Dressing & { x: number; y: number; u: number; flip: boolean; seed: string };
 
+/**
+ * The guild's ball set down by a figure (`crystal=old@kaito`): on the counter (at hip height) in front of them, and
+ * when a hand is out ahead of the body (`reach`), under that hand with its top at the palm, so the hand is laid on it.
+ */
+const ballUnderHand = (f: Figure) => {
+  const u = f.staged.u;
+  const face = f.facing || 1;
+  const ahead = f.hands.filter((h) => (h.x - f.staged.x) * face > 1.6 * u).sort((a, b) => (b.x - a.x) * face)[0];
+  if (!ahead) {
+    return { x: f.staged.x + face * 3.0 * u, y: f.hips.y, u };
+  }
+  // the ball's top just under the palm, the stand's foot below it on the counter
+  const top = ahead.y - ahead.r * 0.1;
+  return { x: ahead.x - face * 0.15 * u, y: top + (BALL.foot + 1) * BALL_ON_COUNTER * u, u };
+};
+
 /** Where a thing goes when it is placed by a figure (`cat@kyoko`): at the feet, on the side the figure faces, or under its seat. */
 const besideFigure = (kind: string, f: Figure) => {
   const u = f.staged.u;
@@ -258,6 +276,11 @@ const besideFigure = (kind: string, f: Figure) => {
       return { x: x - face * 4.2 * u, y: f.feet, u };
     case "can":
       return { x: x + face * 2.8 * u, y: f.hips.y, u };
+    case "crystal":
+      return ballUnderHand(f);
+    case "longbow-broken":
+      // lying along the counter behind them on the side they face, its bound middle clear of the body
+      return { x: x + face * (BOW.tip * 0.6 + 0.5) * u, y: f.hips.y, u };
     default:
       return { x: x - face * 4.6 * u, y: f.face.y - 1.2 * u, u };
   }

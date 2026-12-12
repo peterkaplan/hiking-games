@@ -1,6 +1,8 @@
 import type { PropAt } from "../engine/stage";
 import { clamp, TAU } from "../engine/util";
+import { BOW, drawBow } from "./bow";
 import { fistOnGrip } from "./cel";
+import { BALL, type CrystalState, drawCrystal } from "./crystal";
 import { drawSword } from "./sword";
 
 type Ctx2D = CanvasRenderingContext2D;
@@ -1032,7 +1034,140 @@ const club = (ctx: Ctx2D) => {
   }
 };
 
+/** The chapter-2 guild ball (crystal.ts) in its three states, by prop name. */
+const CRYSTAL_HELD: Record<string, CrystalState> = { "crystal-old": "old", "crystal-old-cracked": "cracked", "crystal-clear": "clear" };
+/** The ball's radius in head radii, held: with its stand it is a little taller than a head. */
+const BALL_HELD = 0.62;
+/**
+ * The guild's crystal ball on its stand (crystal.ts), held: its stand's foot on the palm, or held up in both hands
+ * by the plinth (`cup`), the fingers round its ends.
+ */
+const crystalHeldOf = (state: CrystalState) => (ctx: Ctx2D, _prop: PropAt, time: number) => {
+  ctx.save();
+  ctx.translate(0, 0.1 - BALL.foot * BALL_HELD);
+  ctx.scale(BALL_HELD, BALL_HELD);
+  drawCrystal(ctx, state, { line: 0.05 / BALL_HELD, time, held: true });
+  ctx.restore();
+};
+
+/**
+ * Elowen's bow snapped at the grip and bound with cord (bow.ts), held upright by the lower limb just under the
+ * binding, so the cord, the splinters and the upper half bent off true all stand clear above the fist.
+ */
+const longbowBroken = (ctx: Ctx2D) => {
+  ctx.save();
+  ctx.translate(0, -(BOW.bindBottom + 0.3));
+  drawBow(ctx, "broken", 0.05);
+  ctx.restore();
+};
+
+/**
+ * A big wooden tankard held by its handle: staves bound with two iron hoops, a head of foam over the rim. The fist
+ * round the handle is at the origin and the body stands out beyond it the way the holder faces; the handle is left
+ * open where the fingers close round it, so the fist reads in front of it.
+ */
+const tankard = (ctx: Ctx2D, prop: PropAt) => {
+  const dir = prop.holder.turn < 0 ? -1 : 1;
+  const line = 0.05 / 1.3;
+  const wood = "#a87a4c";
+  const woodShade = "#6e4a2a";
+  const iron = "#4a4a52";
+  ctx.save();
+  // a big man's big tankard: a third larger than a cup in the same hand
+  ctx.scale(dir * 1.3, 1.3);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  const x0 = 0.2;
+  const x1 = 1.02;
+  const top = -0.66;
+  const bottom = 0.5;
+  const flare = 0.05;
+  // the handle: a heavy loop from the body's side round through the fist, broken where the fingers are
+  for (const [a0, a1] of [
+    [-Math.PI / 2, -0.62],
+    [0.62, Math.PI / 2],
+  ] as const) {
+    ctx.beginPath();
+    ctx.ellipse(x0 + 0.02, -0.08, 0.3, 0.42, 0, a0 + Math.PI, a1 + Math.PI);
+    ctx.lineWidth = 0.17;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.lineWidth = 0.17 - line * 1.6;
+    ctx.strokeStyle = woodShade;
+    ctx.stroke();
+  }
+  // the body: staves, a little wider at the foot
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(x0, top);
+    ctx.lineTo(x1, top);
+    ctx.lineTo(x1 + flare, bottom);
+    ctx.lineTo(x0 - flare, bottom);
+    ctx.closePath();
+  };
+  body();
+  ctx.fillStyle = wood;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // its far side in shadow, and the joints between the staves
+  ctx.fillStyle = woodShade;
+  ctx.fillRect(x1 - 0.24, top, 0.4, bottom - top);
+  ctx.strokeStyle = woodShade;
+  ctx.lineWidth = line * 0.5;
+  for (const k of [0.22, 0.45, 0.66]) {
+    ctx.beginPath();
+    ctx.moveTo(x0 + (x1 - x0) * k, top);
+    ctx.lineTo(x0 - flare + (x1 - x0 + 2 * flare) * k, bottom);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(x0 + 0.1, top + 0.2);
+  ctx.lineTo(x0 + 0.08, bottom - 0.2);
+  ctx.lineWidth = line * 0.9;
+  ctx.strokeStyle = "#e8c89a";
+  ctx.stroke();
+  // two iron hoops round it
+  for (const y of [top + 0.2, bottom - 0.18]) {
+    ctx.fillStyle = iron;
+    ctx.fillRect(x0 - 0.2, y - 0.055, x1 - x0 + 0.4, 0.11);
+    ctx.fillStyle = "#9a9aa4";
+    ctx.fillRect(x0 - 0.2, y - 0.055, x1 - x0 + 0.4, 0.025);
+  }
+  ctx.restore();
+  body();
+  ctx.lineWidth = line;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  // the head of foam heaped over the rim, a drip of it down the side
+  ctx.beginPath();
+  ctx.moveTo(x0 - 0.04, top + 0.02);
+  for (const [cx, r] of [
+    [x0 + 0.08, 0.13],
+    [x0 + 0.3, 0.17],
+    [x0 + 0.56, 0.15],
+    [x0 + 0.78, 0.13],
+  ] as const) {
+    ctx.arc(cx, top - 0.02, r, Math.PI, 0);
+  }
+  ctx.lineTo(x1 + 0.04, top + 0.02);
+  ctx.quadraticCurveTo(x1 + 0.06, top + 0.2, x1 - 0.06, top + 0.24);
+  ctx.quadraticCurveTo(x1 - 0.12, top + 0.1, x1 - 0.2, top + 0.06);
+  ctx.closePath();
+  ctx.fillStyle = "#fffdf6";
+  ctx.fill();
+  ctx.lineWidth = line;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.restore();
+};
+
 const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
+  "crystal-old": crystalHeldOf("old"),
+  "crystal-old-cracked": crystalHeldOf("cracked"),
+  "crystal-clear": crystalHeldOf("clear"),
+  "longbow-broken": longbowBroken,
+  tankard,
   club,
   "sword-broken": swordOf("broken"),
   sword: swordOf("whole"),
@@ -1170,6 +1305,17 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
     for (const g of prop.grips) {
       const [gx] = local(g);
       thumb(ctx, clamp(gx, -0.8, 0.8), true, hand, edge);
+    }
+  }
+  if (CRYSTAL_HELD[prop.kind] && prop.grips && prop.shown >= 1) {
+    // held up in both hands by the plinth: the fingers of each round its end
+    const end = 1.12 * BALL_HELD;
+    for (const g of prop.grips) {
+      const [gx] = local(g);
+      const side = gx < 0 ? -1 : 1;
+      for (const [i, y] of [-0.04, 0.08].entries()) {
+        fingertip(ctx, side * (end + 0.14), y, side * (end - 0.12 - i * 0.03), hand);
+      }
     }
   }
   if (prop.kind === "tea" && prop.grips && prop.shown >= 1) {

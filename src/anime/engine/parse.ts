@@ -24,7 +24,8 @@ import {
 } from "./vocab";
 
 const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT|STYLE)\s*:\s*(.*)$/i;
-const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+)\s*)?$/i;
+// (a look's name may run on with hyphens: `elowen-child`)
+const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+(?:-\w+)*)\s*)?$/i;
 const BEAT_RE = /^##\s*(.+)$/;
 const LINE_RE = /^([A-Za-z][\w .'-]*?)\s*(?:\(([^)]*)\))?\s*(?:\[([^\]]*)\])?\s*:\s*(.+)$/;
 const SOUND_AT_RE = /\s([+-]\d+(?:\.\d+)?)$/;
@@ -36,7 +37,7 @@ const SUBJECT_SPLIT_RE = /[+,](?![^(]*\))/;
 const LIST_SPLIT_RE = /[,\s]+/;
 /** An object insert's words, as the manga page reads them: `object=sword-broken`, `on=junk`, `view=low`, `time=night` */
 const OBJECT_RE = /^object=([a-z]+(?:-[a-z]+)*)((?::[a-z]+)*)$/;
-const SURFACE_RE = /^on=(road|zebra|counter|table|floor|bed|junk|ground)$/;
+const SURFACE_RE = /^on=(road|zebra|counter|table|floor|bed|junk|ground|bar|hands)$/;
 const VIEW_RE = /^view=(top|low)$/;
 const TIME_RE = /^time=(night|day|dawn)$/;
 /** A vehicle among a shot's subjects, as the manga page writes it: `truck(lights, mid, @0.62)` */
@@ -95,6 +96,12 @@ const readChain = (subject: Subject, word: string): boolean => {
 
 const readWord = (subject: Subject, w: string): boolean => {
   if (SUBJECT_FLAGS.includes(w)) {
+    subject.flags.push(w);
+    return true;
+  }
+  const across = AT_X_RE.exec(w);
+  if (across && Number(across[1]) <= 1) {
+    // a mark at a fraction across (`@0.62`), as a truck takes: on the page, across the panel; on video, across the room
     subject.flags.push(w);
     return true;
   }

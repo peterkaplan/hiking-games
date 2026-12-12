@@ -1,4 +1,5 @@
 import { hash, rng, TAU } from "../engine/util";
+import { screenPitch, toneSheet } from "../render/style";
 import { FONT_CAPTION, FONT_COMIC, FONT_IMPACT } from "../render/text";
 import { type Box, exitPoint, inside, PAGE_H, PAGE_W, type Pt } from "./geometry";
 import type { LetterKind, LetterSpec, PanelSpec, Side } from "./types";
@@ -64,7 +65,8 @@ type Ellipse = { kind: "ellipse"; cx: number; cy: number; a: number; b: number }
 type Rect = { kind: "rect"; x: number; y: number; w: number; h: number };
 type Shape = Ellipse | Rect;
 
-type TextLine = { text: string; w: number; x: number; y: number };
+/** A row of set text; a status window's `(light)` row is a row of light with no letters (`light`). */
+type TextLine = { text: string; w: number; x: number; y: number; light?: boolean };
 
 export type Placed = {
   kind: LetterKind;
@@ -152,6 +154,10 @@ const fontFor = (kind: LetterKind, size: number) => {
 
 const WORDS_RE = /\s+/;
 const ROWS_RE = /\s*\/\s*/;
+/** A status window's row written exactly `(light)`: a row of white light, no letters. */
+const LIGHT_ROW = "(light)";
+/** How much taller than a row of words a row of light stands, so its glow has room. */
+const LIGHT_LEAD = 1.5;
 const FROM_RE = /^from:\s*/i;
 
 const upper = (text: string) => text.toUpperCase().replace(/\s+/g, " ").trim();
@@ -841,6 +847,11 @@ const boxPlan = (ctx: Ctx2D, spec: LetterSpec, panel: PanelLetters, shrink = 1, 
     let width = ctx.measureText(upper(title)).width + sized * 1.6;
     let y = bar + pad;
     for (const row of rows) {
+      if (row.trim().toLowerCase() === LIGHT_ROW) {
+        lines.push({ text: "", w: 0, x: pad + 6, y: y + (lh * LIGHT_LEAD) / 2, light: true });
+        y += lh * LIGHT_LEAD;
+        continue;
+      }
       for (const l of shapeBox(ctx, row, sized, font, maxW).lines) {
         lines.push({ text: l.text, w: l.w, x: pad + 6, y: y + lh / 2 });
         width = Math.max(width, l.w);
@@ -1639,9 +1650,84 @@ const drawBox = (ctx: Ctx2D, item: Placed, style: Style) => {
 };
 
 /**
+ * A status window's row of light (`(light)`): a bar of white light across the
+ * row, a soft glow round it worked in screentone (dots that thin out toward
+ * the bar), and a few fine rays off it, all kept inside the row.
+ */
+const lightRow = (ctx: Ctx2D, r: Rect, line: TextLine, size: number, ink: string) => {
+  const band = size * 1.22 * LIGHT_LEAD;
+  const x0 = r.x + 8;
+  const x1 = r.x + r.w - 8;
+  const top = line.y - band / 2;
+  const cy = line.y;
+  const thick = size * 0.5;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0, top, x1 - x0, band);
+  ctx.clip();
+  // the row in a light tone, on the page's own dot screen
+  const m = ctx.getTransform();
+  const pitch = screenPitch(ctx.canvas.width);
+  const tone = toneSheet(ctx, 0.55, pitch);
+  if (tone) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = tone;
+    ctx.fillRect(m.a * x0 + m.e, m.d * top + m.f, m.a * (x1 - x0), m.d * band);
+    ctx.restore();
+  }
+  // the glow: white over the tone, the dots paling toward the bar but never quite gone, so the bar's edge holds
+  const glow = ctx.createLinearGradient(0, top, 0, top + band);
+  glow.addColorStop(0, "rgba(255,255,255,0)");
+  glow.addColorStop(0.5 - thick / band, "rgba(255,255,255,0.55)");
+  glow.addColorStop(0.5, "rgba(255,255,255,0.7)");
+  glow.addColorStop(0.5 + thick / band, "rgba(255,255,255,0.55)");
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(x0, top, x1 - x0, band);
+  // fine rays of light off the bar, up and down: white lines cut through the tone, a few edged in ink
+  const r0 = rng(`light:${line.y.toFixed(1)}`);
+  ctx.lineCap = "round";
+  const rays = Math.max(8, Math.round((x1 - x0) / (size * 0.75)));
+  const span = x1 - x0 - size * 2;
+  for (let i = 0; i < rays; i += 1) {
+    const x = x0 + size + (i + 0.15 + r0() * 0.7) * (span / rays);
+    const side = i % 2 === 0 ? -1 : 1;
+    const len = (band / 2 - thick / 2) * (0.6 + r0() * 0.5);
+    const lean = (x - (x0 + x1) / 2) / ((x1 - x0) / 2);
+    const tx = x + lean * len * 0.6;
+    const ty = cy + side * (thick / 2 + len);
+    // a wedge of white, wide at the bar, to a point
+    const half = size * (0.08 + r0() * 0.05);
+    ctx.beginPath();
+    ctx.moveTo(x - half, cy + side * thick * 0.4);
+    ctx.lineTo(tx, ty);
+    ctx.lineTo(x + half, cy + side * thick * 0.4);
+    ctx.closePath();
+    ctx.fillStyle = PAPER;
+    ctx.fill();
+    if (i % 3 === 1) {
+      ctx.beginPath();
+      ctx.moveTo(x + side * size * 0.06, cy + side * (thick * 0.6 + size * 0.1));
+      ctx.lineTo(tx + side * size * 0.06, ty);
+      ctx.lineWidth = Math.max(0.7, size * 0.035);
+      ctx.strokeStyle = ink;
+      ctx.stroke();
+    }
+  }
+  // the bar itself: clean white, its edge sharp against the dots
+  ctx.fillStyle = PAPER;
+  ctx.beginPath();
+  ctx.roundRect(x0 + size * 0.7, cy - thick / 2, x1 - x0 - size * 1.4, thick, thick / 2);
+  ctx.fill();
+  ctx.restore();
+};
+
+/**
  * A game's status window: a hard shadow, the paper body in a double rule, a
  * black title bar with a diamond and the title in white, a hairline under
- * each row, and heavy brackets on the corners.
+ * each row, and heavy brackets on the corners. A `(light)` row is a row of
+ * white light (lightRow).
  */
 const statusWindow = (ctx: Ctx2D, r: Rect, status: { bar: number; title: string }, item: Placed, style: Style) => {
   const ink = style.ink;
@@ -1670,11 +1756,16 @@ const statusWindow = (ctx: Ctx2D, r: Rect, status: { bar: number; title: string 
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   ctx.fillText(status.title, r.x + s * 1.4, cy + s * 0.04);
+  for (const line of item.lines) {
+    if (line.light) {
+      lightRow(ctx, r, line, s, ink);
+    }
+  }
   // a hairline under each row but the last
   ctx.strokeStyle = ink;
   ctx.lineWidth = style.line * 0.35;
   ctx.setLineDash([3, 3]);
-  for (const line of item.lines.slice(0, -1)) {
+  for (const line of item.lines.slice(0, -1).filter((l) => !l.light)) {
     const y = line.y + s * 0.61;
     ctx.beginPath();
     ctx.moveTo(r.x + 10, y);

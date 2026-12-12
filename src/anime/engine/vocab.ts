@@ -367,6 +367,13 @@ export const PROPS: Record<string, string> = {
   "crown-cracked": "the crown split down the front",
   bucket: "a wooden bucket hanging from its handle",
   club: "a goblin's crude club, thick at the far end",
+  // chapter 2 of the Repair story (render/crystal.ts, render/bow.ts)
+  "crystal-old":
+    "the guild's old crystal ball on its stand: cloudy, chipped, a brass band clamped round it over an old crack, the crest on its stand worn to a blur; on the palm, or in both hands with `cup`",
+  "crystal-old-cracked": "the same old ball with a new crack forking out from under the band, light spitting out of it",
+  "crystal-clear": "the same ball mended: clear as water, no band, the crest on its stand sharp",
+  "longbow-broken": "Elowen's bow snapped at the grip, the halves bound with wound cord, held by the binding; with `slung`, carried on the back",
+  tankard: "a big wooden tankard with iron hoops and a head of foam, held by its handle (with `toast`, raised)",
 };
 
 /**
@@ -411,6 +418,12 @@ export const PROP_VERBS = ["takes", "loses", "drops"];
  * drops it. The verb is cut off at its first hyphen only, so a thing whose
  * name has a hyphen in it keeps its whole name. Null when the move names no thing.
  */
+/** Things that can be carried on the back instead of in a hand: `slung` on the subject puts them there (render/character.ts). */
+export const SLUNG = new Set(["longbow-broken", "longbow"]);
+
+/** Is this thing on the figure's back (`slung`) rather than in a hand? */
+export const slungOn = (flags: readonly string[], kind: string) => SLUNG.has(kind) && flags.includes("slung");
+
 export const propOfMove = (move: string): { verb: string; thing: string } | null => {
   if (move in PROPS) {
     return { verb: "holds", thing: move };
@@ -460,6 +473,8 @@ export const SUBJECT_FLAGS = [
   "coat",
   "nocap",
   "vest",
+  // a bow carried on the back, not in a hand (SLUNG: `longbow-broken`, `longbow`); not `back`, which is a move
+  "slung",
 ];
 
 export const LOCATIONS: Record<string, string> = {

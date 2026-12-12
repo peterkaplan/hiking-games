@@ -6,6 +6,9 @@
  * lettered last, crisp, never smaller than MIN_TEXT page pixels, which is what
  * reads at a 540 px wide page.
  */
+import { BOW, type BowState, bowShadow, drawBow, drawBowMend } from "../render/bow";
+import { BALL, BALL_HEIGHT, BALL_MID, CRACK_AT, type CrystalState, drawCrystal, drawCrystalMend, drawLooseBand, looseBandShadow } from "../render/crystal";
+import { drawFingers, drawGrip, drawLettingGo, drawPalm, drawThumb, drawWornPatch, type GripFrame, type GripState, gripShadow, PATCH, SKIN } from "../render/grip";
 import { type Mood, toneSheet, treatFigure, treatPlate } from "../render/style";
 import { drawSword, drawSwordMend, GRAM, GRAM_LENGTH, type SwordState, swordShadow } from "../render/sword";
 import { repairBurst, repairGlints } from "./magic";
@@ -25,6 +28,21 @@ const PAPER = "#ffffff";
 type Time = "night" | "day" | "dawn";
 type Look = { obj: ObjectShot; on: Surface; time: Time; rows: string[]; w: number; h: number; seed: number; mend: boolean };
 
+/**
+ * Chapter 2's things ("My Skill Is Only [Repair]?!"): the guild's crystal ball, the band that springs off it, the
+ * cord off the bow, Elowen's bow broken and whole, and its grip seen close. In the guild they lie on its counter
+ * (`bar`) unless the writer says otherwise, and they are lit as by day unless the shot is `dark` or says `time=`.
+ */
+const CH02_KINDS = new Set(["crystal", "band", "cord", "longbow-broken", "longbow", "bow-grip"]);
+/** Things that stand up off the surface, seen from the side over a low view of it. */
+const STANDING = new Set(["crystal"]);
+/** Things as long as a sword, laid along the panel's diagonal as the sword is. */
+const LONG = new Set(["longbow-broken", "longbow"]);
+/** Things the [Repair] can strike, besides the sword: the flash centres on the crack or the break. */
+const MENDS = new Set(["crystal", "longbow-broken", "longbow"]);
+/** How far each is turned on the surface, when not along the diagonal. */
+const TURN: Record<string, number> = { crystal: 0, band: 0.1, cord: 0.25, "bow-grip": -0.05 };
+
 const rand = (seed: number) => {
   let s = seed % 2_147_483_647 || 1;
   return () => {
@@ -43,6 +61,13 @@ const hash = (text: string) => {
 
 /** Where the set's name says we are, when the writer did not say what the object lies on. */
 export const surfaceOf = (location: string, kind: string): Surface => {
+  if (kind === "bow-grip") {
+    // a grip seen this close is in someone's hands
+    return "hands";
+  }
+  if (CH02_KINDS.has(kind) && location.startsWith("guild")) {
+    return "bar";
+  }
   if (location.startsWith("crossing")) {
     return "zebra";
   }
@@ -74,6 +99,8 @@ const SURFACE_TONE: Record<Surface, string> = {
   bed: "#eeeeee",
   junk: "#4a4a4a",
   ground: "#b0aa9e",
+  bar: "#a88a64",
+  hands: "#8c8c8c",
 };
 
 /** The ground plane, in page px: straight down, or low with a horizon a third of the way down. */
@@ -204,10 +231,116 @@ const plane = (ctx: Ctx2D, look: Look, low: boolean) => {
     if (on === "junk") {
       junk(ctx, look, top);
     }
+  } else if (on === "bar") {
+    bar(ctx, look, low, top);
+  } else if (on === "hands") {
+    backdrop(ctx, look);
   }
-  if (low) {
+  if (low && on !== "hands") {
     horizon(ctx, look, top);
   }
+  if (low && on === "bar") {
+    guildWall(ctx, look, top);
+  }
+};
+
+/** The guild's counter (`bar`): broad old boards running along it, dark seams, grain, a knot, its thick front edge at the foot. */
+const bar = (ctx: Ctx2D, look: Look, low: boolean, top: number) => {
+  const { w, h } = look;
+  const r = rand(look.seed + 17);
+  // the seams between the boards, closer together toward the horizon in a low view
+  ctx.strokeStyle = "rgba(50,28,10,0.7)";
+  ctx.lineWidth = 3;
+  const boards = 5;
+  for (let i = 1; i <= boards; i += 1) {
+    const t = i / (boards + 1);
+    const y = low ? top + (h - top) * t ** 1.5 : h * t;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y + (r() - 0.5) * 4);
+    ctx.stroke();
+  }
+  // the grain along the boards
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = "rgba(70,40,14,0.4)";
+  for (let i = 0; i < 46; i += 1) {
+    const y = top + r() * (h - top);
+    const x0 = r() * w - w * 0.2;
+    const len = w * (0.2 + r() * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x0, y);
+    ctx.bezierCurveTo(x0 + len * 0.3, y + (r() - 0.5) * 6, x0 + len * 0.7, y + (r() - 0.5) * 6, x0 + len, y + (r() - 0.5) * 4);
+    ctx.stroke();
+  }
+  // a knot, the grain swirling round it
+  const kx = w * (0.08 + r() * 0.2);
+  const ky = top + (h - top) * (0.55 + r() * 0.3);
+  ctx.strokeStyle = "rgba(60,30,10,0.55)";
+  for (const s of [1, 1.8, 2.6]) {
+    ctx.beginPath();
+    ctx.ellipse(kx, ky, 7 * s, 3.2 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // the counter's front edge: a thick rounded board along the foot, lit along its top
+  const edge = h * 0.07;
+  ctx.fillStyle = "#6a4a2c";
+  ctx.fillRect(0, h - edge, w, edge);
+  ctx.fillStyle = "rgba(255,240,210,0.6)";
+  ctx.fillRect(0, h - edge, w, edge * 0.2);
+};
+
+/** Behind the guild's counter in a low view: the timber of its back wall, a shelf of tankards and bottles, soft. */
+const guildWall = (ctx: Ctx2D, look: Look, top: number) => {
+  const { w } = look;
+  const r = rand(look.seed + 29);
+  ctx.fillStyle = "#8a7258";
+  ctx.fillRect(0, 0, w, top);
+  ctx.strokeStyle = "rgba(40,24,10,0.45)";
+  ctx.lineWidth = 2;
+  for (let x = r() * 40; x < w; x += 46 + r() * 20) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, top);
+    ctx.stroke();
+  }
+  const sy = top * 0.55;
+  ctx.fillStyle = "#4e3a28";
+  ctx.fillRect(0, sy, w, top * 0.06);
+  ctx.fillStyle = "#5e4a38";
+  let x = 10 + r() * 30;
+  while (x < w) {
+    if (r() < 0.5) {
+      // a bottle
+      const bw = top * 0.07;
+      const bh = top * (0.22 + r() * 0.08);
+      ctx.fillRect(x, sy - bh, bw, bh);
+      ctx.fillRect(x + bw * 0.32, sy - bh * 1.35, bw * 0.36, bh * 0.4);
+      x += bw;
+    } else {
+      // a tankard
+      const bw = top * 0.12;
+      const bh = top * 0.16;
+      ctx.fillRect(x, sy - bh, bw, bh);
+      x += bw;
+    }
+    x += 18 + r() * 60;
+  }
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, top);
+  ctx.lineTo(w, top);
+  ctx.stroke();
+};
+
+/** Nothing under a thing held in the hands (`hands`): a soft dim ground, lighter round the thing. */
+const backdrop = (ctx: Ctx2D, look: Look) => {
+  const { w, h } = look;
+  const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.6);
+  g.addColorStop(0, "#c4c4c4");
+  g.addColorStop(1, "#5e5e5e");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
 };
 
 /** The shop counter: laminate, its rounded front edge at the foot of the panel, the till at the back. */
@@ -531,7 +664,7 @@ const roundRect = (ctx: Ctx2D, x: number, y: number, w: number, h: number, r: nu
 // ---------------------------------------------------------------- objects
 
 /** Each object drawn centred on the origin, about `u` page px long, straight down; text is lettered by `words` after the tone pass. */
-type Drawn = { words?: (ctx: Ctx2D) => void; glow?: number; extent: { w: number; h: number } };
+type Drawn = { words?: (ctx: Ctx2D) => void; glow?: number; extent: { w: number; h: number }; note?: string };
 
 const shadowOf = (ctx: Ctx2D, look: Look, draw: () => void) => {
   const d = look.time === "dawn" ? 26 : 12;
@@ -1119,6 +1252,322 @@ const sword = (ctx: Ctx2D, look: Look, u: number): Drawn => {
   return { extent: { w: u * 0.45, h: u } };
 };
 
+// ---------------------------------------------------------------- chapter 2
+
+/** Its outline in a thing's own units at scale `sc`: as firm as the sword's, a little firmer on a big ball. */
+const inkLine = (u: number, sc: number, k = 0.0032) => Math.max(2.6, u * k) / sc;
+
+const crystalStateOf = (states: string[]): CrystalState => {
+  if (states.includes("clear")) {
+    return "clear";
+  }
+  return states.includes("cracked") ? "cracked" : "old";
+};
+
+/** From the insert's frame into the ball's units: `u` is the whole drawing's height, ball top to plinth foot. */
+const crystalFrame = (ctx: Ctx2D, u: number) => {
+  const sc = u / BALL_HEIGHT;
+  ctx.scale(sc, sc);
+  ctx.translate(0, -BALL_MID);
+  return sc;
+};
+
+/**
+ * The guild's crystal ball standing on the counter (crystal.ts), seen from the side: `crystal:old`,
+ * `crystal:old:cracked` (or `crystal:cracked`), `crystal:clear`. Under the repair the band springs off it.
+ */
+const crystalInsert = (ctx: Ctx2D, look: Look, u: number): Drawn => {
+  const state = crystalStateOf(look.obj.states);
+  ctx.save();
+  const sc = crystalFrame(ctx, u);
+  // its shadow on the counter under the plinth
+  ctx.beginPath();
+  ctx.ellipse(0.3, BALL.foot - 0.02, 1.55, 0.17, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fill();
+  drawCrystal(ctx, state, { line: inkLine(u, sc, 0.0055), ...(look.mend && state !== "clear" ? { band: "flying" as const } : {}) });
+  ctx.restore();
+  return { extent: { w: u * 0.8, h: u } };
+};
+
+/** The brass band lying on the counter where it fell, on its side (crystal.ts). */
+const bandInsert = (ctx: Ctx2D, look: Look, u: number): Drawn => {
+  const s = u * 0.42;
+  shadowOf(ctx, look, () => {
+    ctx.save();
+    ctx.scale(s, s);
+    looseBandShadow(ctx);
+    ctx.restore();
+  });
+  ctx.save();
+  ctx.scale(s, s);
+  drawLooseBand(ctx, inkLine(u, s, 0.004));
+  ctx.restore();
+  return { extent: { w: s * 2, h: s * 1.2 } };
+};
+
+/** The cord cut off the bow, lying in loose loops, its ends frayed: through these points, in `u`. */
+const CORD: [number, number][] = [
+  [-0.48, -0.16],
+  [-0.3, -0.3],
+  [-0.04, -0.22],
+  [0.1, 0.02],
+  [-0.06, 0.2],
+  [-0.22, 0.06],
+  [0.04, -0.08],
+  [0.28, 0.08],
+  [0.46, 0.26],
+];
+
+const cordPath = (ctx: Ctx2D, u: number) => {
+  ctx.beginPath();
+  const p = CORD.map(([x, y]) => [x * u, y * u] as const);
+  const first = p[0];
+  if (!first) {
+    return;
+  }
+  ctx.moveTo(first[0], first[1]);
+  // a smooth line through the points (Catmull-Rom as Beziers)
+  for (let i = 0; i < p.length - 1; i += 1) {
+    const p0 = p[Math.max(0, i - 1)] ?? first;
+    const p1 = p[i] ?? first;
+    const p2 = p[i + 1] ?? first;
+    const p3 = p[Math.min(p.length - 1, i + 2)] ?? p2;
+    ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+  }
+};
+
+const cordInsert = (ctx: Ctx2D, look: Look, u: number): Drawn => {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  shadowOf(ctx, look, () => {
+    cordPath(ctx, u);
+    ctx.lineWidth = u * 0.03;
+    ctx.strokeStyle = "rgba(0,0,0,0.55)";
+    ctx.stroke();
+  });
+  cordPath(ctx, u);
+  ctx.lineWidth = u * 0.034;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.lineWidth = u * 0.024;
+  ctx.strokeStyle = "#cfc2a4";
+  ctx.stroke();
+  // its twist: short dark turns all along it
+  ctx.setLineDash([u * 0.006, u * 0.012]);
+  ctx.lineWidth = u * 0.022;
+  ctx.strokeStyle = "#7a6a4a";
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // the frayed ends
+  for (const [i, dir] of [
+    [0, -1],
+    [CORD.length - 1, 1],
+  ] as const) {
+    const [x, y] = CORD[i] ?? [0, 0];
+    for (const a of [-0.5, -0.15, 0.2, 0.55]) {
+      ctx.beginPath();
+      ctx.moveTo(x * u, y * u);
+      ctx.lineTo(x * u + dir * Math.cos(a) * u * 0.05, y * u + Math.sin(a) * u * 0.05);
+      ctx.lineWidth = u * 0.006;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+  }
+  return { extent: { w: u, h: u * 0.6 } };
+};
+
+const BOW_STATES: Record<string, BowState> = { "longbow-broken": "broken", longbow: "whole" };
+
+/** From the insert's frame into the bow's units: tip to tip along `u`, the grip at the middle. */
+const bowFrame = (ctx: Ctx2D, u: number) => {
+  const sc = u / (2 * BOW.tip + 0.3);
+  ctx.scale(sc, sc);
+  return sc;
+};
+
+/** Elowen's bow lying along the diagonal, the top tip to the top right (bow.ts): `longbow-broken`, or `longbow` mended. */
+const bowInsert = (ctx: Ctx2D, look: Look, u: number): Drawn => {
+  const state = BOW_STATES[look.obj.kind] ?? "broken";
+  shadowOf(ctx, look, () => {
+    ctx.save();
+    bowFrame(ctx, u);
+    bowShadow(ctx, state);
+    ctx.restore();
+  });
+  ctx.save();
+  const sc = bowFrame(ctx, u);
+  drawBow(ctx, state, inkLine(u, sc));
+  ctx.restore();
+  return { extent: { w: u * 0.2, h: u } };
+};
+
+/** Where the repair strikes a chapter 2 thing, and the light it pours through it, in its frame. */
+const mendPoint = (ctx: Ctx2D, kind: string, u: number) => {
+  if (STANDING.has(kind)) {
+    crystalFrame(ctx, u);
+    return ctx.getTransform().transformPoint(new DOMPoint(CRACK_AT.x, CRACK_AT.y));
+  }
+  bowFrame(ctx, u);
+  return ctx.getTransform().transformPoint(new DOMPoint(0, BOW.snap));
+};
+
+const drawMendOf = (ctx: Ctx2D, look: Look, u: number) => {
+  if (STANDING.has(look.obj.kind)) {
+    const sc = crystalFrame(ctx, u);
+    drawCrystalMend(ctx, crystalStateOf(look.obj.states), inkLine(u, sc, 0.0055));
+    return;
+  }
+  const sc = bowFrame(ctx, u);
+  drawBowMend(ctx, BOW_STATES[look.obj.kind] ?? "broken", inkLine(u, sc));
+};
+
+/** The words her mother cut into the grip, when the panel's SYSTEM line does not give them. */
+const GRIP_WORDS = ["To whoever mends this bow:", "She'll never say thank you. So: thank you.", "Look after her. I can't. \u2014 Her mother"];
+
+const gripStateOf = (states: string[]): GripState => {
+  if (states.includes("carved")) {
+    return "carved";
+  }
+  return states.includes("fresh") ? "fresh" : "worn";
+};
+
+/**
+ * The grip of the bow close, across the panel (grip.ts), `g` page px high: `bow-grip:worn` (a grown woman's
+ * thumb on the worn patch, over the ghosts of the words), `bow-grip:carved` (the words cut sharp; `:thumb` rests
+ * her thumb beside the last line, never over it), `bow-grip:fresh` (the words new and pale, a child's thumb over
+ * them, her mother's hand letting go). `:nothumb` takes the thumb off. `on=hands` lays it across a palm, the
+ * fingers closed round it. The words are the panel's SYSTEM rows, else the mother's three lines.
+ */
+const gripInsert = (ctx: Ctx2D, look: Look, g: number): Drawn => {
+  const st = look.obj.states;
+  const state = gripStateOf(st);
+  const held = look.on === "hands";
+  const thumb = !st.includes("nothumb") && (state !== "carved" || st.includes("thumb") || held);
+  const child = state === "fresh";
+  const wide = child ? 0.42 : 0.6;
+  const skin = child ? SKIN.child : SKIN.woman;
+  const reach = look.w / 2 / g;
+  const leatherW = Math.min(0.9, reach * 0.24);
+  const face = Math.max(reach * 0.62, reach - leatherW - 0.25);
+  const frame: GripFrame = { state, face, half: reach + 0.4, leather: leatherW, line: inkLine(g, g, 0.012) };
+  // the words: left-aligned on the bare wood, as wide as it is
+  const beside = state === "carved" && thumb;
+  const pad = 0.12;
+  const rows = look.rows.length > 0 ? look.rows : GRIP_WORDS;
+  const width = (2 * face - 2 * pad) * g;
+  const text = fit(ctx, rows, width, g * 0.86, g * 0.17, 800);
+  const lead = text.size * 1.3;
+  const left = (-face + pad) * g;
+  const top = (-text.lines.length * lead) / 2;
+  const yOf = (i: number) => top + lead * (i + 0.5);
+  const lettering = (c: Ctx2D, draw: (line: string, x: number, y: number) => void) => {
+    c.save();
+    c.font = `800 ${text.size}px ${SANS}`;
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    for (const [i, line] of text.lines.entries()) {
+      draw(line, left, yOf(i));
+    }
+    c.restore();
+  };
+  if (!held) {
+    shadowOf(ctx, look, () => {
+      ctx.save();
+      ctx.scale(g, g);
+      gripShadow(ctx, frame);
+      ctx.restore();
+    });
+  }
+  // where the hand is along the grip: under the patch, or beside the words
+  let tip = { x: PATCH.x - 0.22, y: PATCH.y - 0.04, a: 0.62 };
+  if (child) {
+    tip = { x: -0.12, y: -0.06, a: 0.72 };
+  }
+  if (beside) {
+    // beside the last line, just after its end and a little low, so its tip clears the line above too
+    ctx.font = `800 ${text.size}px ${SANS}`;
+    const n = text.lines.length;
+    const endOf = (i: number) => (left + ctx.measureText(text.lines[i] ?? "").width) / g;
+    const r = wide / 2;
+    tip = { x: endOf(n - 1) + 0.12 + r, y: yOf(n - 1) / g + r * 0.6, a: 0.7 };
+    // ...and never under the line above: if that runs on over the tip, the thumb rests lower
+    const above = n > 1 ? (yOf(n - 2) + text.size * 0.6) / g : Number.NEGATIVE_INFINITY;
+    if (n > 1 && endOf(n - 2) > tip.x - r && tip.y - r < above) {
+      tip.y = above + r + 0.02;
+    }
+  }
+  const handAt = tip.x + 0.75;
+  ctx.save();
+  ctx.scale(g, g);
+  if (held) {
+    drawPalm(ctx, handAt, child ? 0.2 : 0.27, frame.line, skin);
+  }
+  drawGrip(ctx, frame);
+  ctx.restore();
+  if (state === "worn") {
+    // the words worn to ghosts: faint, broken, fading into the patch
+    lettering(ctx, (line, x, y) => {
+      ctx.fillStyle = "rgba(60,36,14,0.45)";
+      ctx.fillText(line, x, y);
+    });
+    const r = rand(look.seed + 5);
+    ctx.save();
+    ctx.lineCap = "round";
+    for (let i = 0; i < 130; i += 1) {
+      const x = left + r() * width;
+      const y = top + r() * text.lines.length * lead;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + text.size * (0.3 + r() * 0.6), y + (r() - 0.5) * text.size * 0.2);
+      ctx.lineWidth = text.size * (0.1 + r() * 0.12);
+      ctx.strokeStyle = "rgba(196,164,118,0.85)";
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (state === "fresh") {
+    // the words just cut: pale new wood in each stroke
+    lettering(ctx, (line, x, y) => {
+      ctx.fillStyle = "#3a2410";
+      ctx.fillText(line, x - text.size * 0.05, y - text.size * 0.05);
+      ctx.fillStyle = "#f8efdc";
+      ctx.fillText(line, x, y);
+    });
+  }
+  ctx.save();
+  ctx.scale(g, g);
+  if (state === "worn") {
+    drawWornPatch(ctx, frame.line);
+  }
+  if (held) {
+    drawFingers(ctx, handAt, child ? 0.2 : 0.27, frame.line, skin);
+  }
+  if (thumb) {
+    drawThumb(ctx, tip.x, tip.y, tip.a, wide, frame.line, skin);
+  }
+  if (state === "fresh") {
+    drawLettingGo(ctx, -face * 0.62, 0.27, frame.line);
+  }
+  ctx.restore();
+  const words =
+    state === "carved"
+      ? (c: Ctx2D) =>
+          lettering(c, (line, x, y) => {
+            // cut into the wood: the far wall of each cut catches the light, the cut itself dark
+            c.fillStyle = "#f8ecd2";
+            c.fillText(line, x + text.size * 0.06, y + text.size * 0.07);
+            c.fillStyle = "#24140a";
+            c.fillText(line, x, y);
+          })
+      : undefined;
+  return {
+    ...(words ? { words } : {}),
+    extent: { w: look.w, h: g },
+    ...(text.cut ? { note: `object=bow-grip: the words cut into the grip do not fit at ${MIN_TEXT} px; give the panel more room or fewer words.` } : {}),
+  };
+};
+
 const OBJECTS: Record<string, (ctx: Ctx2D, look: Look, u: number) => Drawn> = {
   sword,
   "sword-broken": sword,
@@ -1137,6 +1586,12 @@ const OBJECTS: Record<string, (ctx: Ctx2D, look: Look, u: number) => Drawn> = {
   cap,
   helmet,
   "helmet-split": helmetSplit,
+  crystal: crystalInsert,
+  band: bandInsert,
+  cord: cordInsert,
+  "longbow-broken": bowInsert,
+  longbow: bowInsert,
+  "bow-grip": gripInsert,
 };
 
 export const OBJECT_KINDS = new Set(Object.keys(OBJECTS));
@@ -1162,8 +1617,29 @@ const sizeFor = (kind: string, w: number, h: number, low: boolean) => {
  */
 const SMALLEST: Record<string, number> = { phone: MIN_TEXT * 15, sheet: MIN_TEXT * 22, paper: MIN_TEXT * 22, order: MIN_TEXT * 22 };
 
+/** Where chapter 2's things stand: the ball upright on the counter, the bow on the diagonal, the grip across the middle. */
+const placeCh02 = (obj: ObjectShot, w: number, h: number) => {
+  const low = obj.view === "low";
+  if (STANDING.has(obj.kind)) {
+    // ball top to plinth foot, the foot near the counter's front edge
+    const u = Math.min(h * 0.8, (w * 0.86 * BALL_HEIGHT) / 2.3);
+    return { u, cx: w * 0.5, cy: h * 0.88 - u / 2, squash: 1 };
+  }
+  if (LONG.has(obj.kind)) {
+    return { u: Math.hypot(w, h) * (low ? 0.7 : 0.8), cx: w * 0.5, cy: low ? h * 0.64 : h * 0.5, squash: low ? 0.78 : 1 };
+  }
+  if (obj.kind === "bow-grip") {
+    return { u: Math.min(h * 0.5, w * 0.45), cx: w * 0.5, cy: h * 0.5, squash: 1 };
+  }
+  return null;
+};
+
 /** Where the object lies in the panel and how big: a little lower in a low view, laid back but cheated upright enough that its words still read. */
 const placeOf = (obj: ObjectShot, w: number, h: number) => {
+  const ch02 = placeCh02(obj, w, h);
+  if (ch02) {
+    return ch02;
+  }
   const low = obj.view === "low";
   const u = Math.max(sizeFor(obj.kind, w, h, low), SMALLEST[obj.kind] ?? 0);
   const squash = low ? 0.78 : 1;
@@ -1186,12 +1662,15 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
   const w = canvas.width / k;
   const h = canvas.height / k;
   let time: Time = night ? "night" : "day";
+  if (CH02_KINDS.has(obj.kind) && !fx.includes("dark")) {
+    time = "day";
+  }
   if (location.endsWith("-dawn")) {
     time = "dawn";
   }
   time = obj.time ?? time;
   const look: Look = { obj, on: obj.on ?? surfaceOf(location, obj.kind), time, rows, w, h, seed: hash(`${obj.kind}${location}${rows.join()}`), mend: fx.includes("repair") };
-  const low = obj.view === "low";
+  const low = obj.view === "low" || STANDING.has(obj.kind);
   const draw = OBJECTS[obj.kind];
   if (!draw) {
     notes.push(`object=${obj.kind} is not an object I can draw (${[...OBJECT_KINDS].join(", ")}).`);
@@ -1199,7 +1678,7 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
   const { u, cx, cy, squash } = placeOf(obj, w, h);
   const isSword = obj.kind.startsWith("sword");
   // a sword lies along the diagonal, point to the top right; anything else turned a little
-  const turn = isSword ? Math.atan2(w, h * squash) : (look.seed % 2 === 0 ? 1 : -1) * (obj.kind === "phone" || obj.kind === "sheet" ? 0.12 : 0.35);
+  const turn = isSword || LONG.has(obj.kind) ? Math.atan2(w, h * squash) : (TURN[obj.kind] ?? (look.seed % 2 === 0 ? 1 : -1) * (obj.kind === "phone" || obj.kind === "sheet" ? 0.12 : 0.35));
   ctx.setTransform(k, 0, 0, k, 0, 0);
   plane(ctx, look, low);
   const screenOn = obj.kind === "phone" && !obj.states.includes("off");
@@ -1208,15 +1687,20 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
   treatPlate(ctx, moodOf(time));
   const swordState = SWORD_STATES[obj.kind];
   // the [Repair] flash on a sword: centred on the break, the panel dark tone, rays out of it
-  const mending = swordState && fx.includes("repair");
+  const mending = (swordState !== undefined || MENDS.has(obj.kind)) && fx.includes("repair");
   const snapAt = () => {
     ctx.save();
     ctx.setTransform(k, 0, 0, k, 0, 0);
     ctx.translate(cx, cy);
     ctx.scale(1, squash);
     ctx.rotate(turn);
-    swordFrame(ctx, u, false);
-    const p = ctx.getTransform().transformPoint(new DOMPoint(0, GRAM.snap));
+    let p: DOMPoint;
+    if (swordState) {
+      swordFrame(ctx, u, false);
+      p = ctx.getTransform().transformPoint(new DOMPoint(0, GRAM.snap));
+    } else {
+      p = mendPoint(ctx, obj.kind, u);
+    }
     ctx.restore();
     return { x: p.x, y: p.y };
   };
@@ -1240,6 +1724,9 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
   };
   place(lctx);
   const drawn = draw(lctx, look, u);
+  if (drawn.note) {
+    notes.push(drawn.note);
+  }
   if (time === "night" && !screenOn && !mending && swordState !== "legendary") {
     // the object picks up only what light there is (a sword, the hero of its panel, a little more)
     lctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1254,6 +1741,11 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
     place(lctx);
     const sc = swordFrame(lctx, u, false);
     drawSwordMend(lctx, swordState, swordLine(u, sc));
+    lctx.restore();
+  } else if (mending) {
+    lctx.save();
+    place(lctx);
+    drawMendOf(lctx, look, u);
     lctx.restore();
   }
   treatFigure(layer, 0, moodOf(time));
@@ -1318,6 +1810,14 @@ export const swordPoints = (obj: ObjectShot, w: number, h: number) => {
 /** Where an object insert's object is, as a circle in the panel's page px, for keeping balloons off it. */
 export const objectKeep = (obj: ObjectShot, w: number, h: number) => {
   const { u, cx, cy } = placeOf(obj, w, h);
-  // a sword is long and thin: keep only round its middle
-  return { x: cx, y: cy, r: u * (obj.kind.startsWith("sword") ? 0.22 : 0.5) };
+  if (STANDING.has(obj.kind)) {
+    // the ball, above its stand
+    return { x: cx, y: cy - u * 0.15, r: u * 0.42 };
+  }
+  if (obj.kind === "bow-grip") {
+    // the words run the width of the panel: keep the middle of it
+    return { x: cx, y: cy, r: Math.min(w * 0.5, u * 0.9) };
+  }
+  // a sword (or a bow) is long and thin: keep only round its middle
+  return { x: cx, y: cy, r: u * (obj.kind.startsWith("sword") || LONG.has(obj.kind) ? 0.22 : 0.5) };
 };

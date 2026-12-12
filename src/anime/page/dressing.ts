@@ -1,4 +1,6 @@
 import { rng, TAU } from "../engine/util";
+import { BOW, drawBow } from "../render/bow";
+import { BALL, type CrystalState, drawCrystal } from "../render/crystal";
 import { FONT_IMPACT } from "../render/text";
 
 /**
@@ -38,7 +40,11 @@ const WIDE_HZ = 930;
 /** Things hung on a wall are placed by their middle; everything else stands on its foot. */
 const ON_WALL = new Set(["calendar", "clock", "dashclock", "dash", "digital", "signal", "phone"]);
 
-/** Things that sit in front of whoever is behind them unless told otherwise. */
+/**
+ * Things that sit in front of whoever is behind them unless told otherwise. (The guild's ball and the bow lie on
+ * its counter, which stands behind whoever is at it: they are behind by default, so a palm laid on the ball is over
+ * it; `:front` brings either forward.)
+ */
 const IN_FRONT = new Set(["can", "dashclock", "dash", "onigiri", "bottle"]);
 
 export const frontByDefault = (kind: string) => IN_FRONT.has(kind);
@@ -798,6 +804,34 @@ const bottle: Drawer = (ctx, u, pen, value) => {
   }
 };
 
+// ---------------------------------------------------------------- the guild's ball, the bow (chapter 2)
+
+/** The ball's radius in head radii, standing on the counter: a big ball, near a head across. */
+export const BALL_ON_COUNTER = 0.9;
+
+const BALL_STATES: Record<string, CrystalState> = { old: "old", "old-cracked": "cracked", cracked: "cracked", clear: "clear" };
+
+/**
+ * The guild's crystal ball standing on its stand (render/crystal.ts), its foot at the origin: `crystal=old` (the
+ * default), `crystal=old-cracked`, `crystal=clear`. Placed by a figure (`crystal=old@kaito`) it stands on the counter
+ * in front of them, under the hand they reach out with, so a palm laid on it is on its top.
+ */
+const crystal: Drawer = (ctx, u, pen, value) => {
+  const r = BALL_ON_COUNTER * u;
+  ctx.translate(0, -BALL.foot * r);
+  ctx.scale(r, r);
+  drawCrystal(ctx, BALL_STATES[value ?? "old"] ?? "old", { line: (2.4 * pen.px) / r });
+};
+
+/** Elowen's broken bow lying on the counter (render/bow.ts): on its side along the boards, the binding in the middle. */
+const longbowBroken: Drawer = (ctx, u, pen, value) => {
+  const flip = value === "r" || value === "right";
+  ctx.translate(0, -0.18 * u);
+  ctx.scale(flip ? -u : u, u);
+  ctx.rotate(-Math.PI / 2 + 0.04);
+  drawBow(ctx, "broken", (2.2 * pen.px) / u);
+};
+
 const DRAWERS: Record<string, Drawer> = {
   signal,
   phone: phoneDown,
@@ -813,6 +847,8 @@ const DRAWERS: Record<string, Drawer> = {
   dashclock,
   dash: dashclock,
   digital: dashclock,
+  crystal,
+  "longbow-broken": longbowBroken,
 };
 
 export const DRESSING_KINDS = new Set(Object.keys(DRAWERS));
@@ -833,6 +869,8 @@ export const DRESSING_EXTENT: Record<string, { w: number; h: number }> = {
   dashclock: { w: 4.6, h: 1.8 },
   dash: { w: 4.6, h: 1.8 },
   digital: { w: 4.6, h: 1.8 },
+  crystal: { w: BALL_ON_COUNTER * 2.3, h: BALL_ON_COUNTER * (BALL.foot + 1) },
+  "longbow-broken": { w: BOW.tip * 2, h: 0.8 },
 };
 
 /** Whether words must keep off it: the small things are what the panel is about; a floor of papers is ground. */
