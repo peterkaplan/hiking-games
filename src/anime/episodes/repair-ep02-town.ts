@@ -62,7 +62,7 @@ KAI (v.o.) [dry; deadpan]: Everyone gets an awesome skill. Except me. Repair. Ra
 SYSTEM (status): Status / Can mend: a pot
 KAI (v.o.) [dry; deadpan]: I can fix... a pot. @2.06~03895799329933202220000000004005770000000
 
-> guild-hall | MS man(laugh, idle, front, @0.28, tremble) + elo(smirk>laugh@0.2, hold, longbow, front, @0.74, tremble@0.2) | | 1.2
+> guild-hall | MS man(laugh, idle, front, @0.28, tremble) + elo(smirk>laugh@0.2, hold, longbow, front, @0.74, tremble@0.2) + tak(smirk>laugh@0.3, idle, sword, front, @0.5, tremble@0.3) | | 1.2
 SND: laughter
 KAI (v.o.) [dry; deadpan]: Everyone laughs. @1.36~0999678hh766432332000000000
 
@@ -79,7 +79,7 @@ KAI (v.o.) [dry; deadpan]: The Skill Orb can't keep up. It cracks. @3.00~0003422
 > guild-hall | CU sar(shock>cry@0.3, idle>cheek@0.3, left, @0.62, tremble) | punch-in@1.2 | 1.9
 SAR [shrieking; horrified]: It's worth more than this BUILDING! @2.95~0677633443300000360033ii80030i99476685000000i97539874244000
 
-> guild-hall | MS man(panic, idle, front, @0.28, recoil@0.1) + elo(shock>panic@0.1, hold, longbow, front, @0.74, back@0.1) | shake | 1.2
+> guild-hall | MS man(panic, idle, front, @0.28, recoil@0.1) + elo(shock>panic@0.1, hold, longbow, front, @0.74, back@0.1) + tak(shock>panic@0.1, idle, sword, front, @0.5, recoil@0.1) | shake | 1.2
 SND: murmur
 KAI (v.o.) [dry; deadpan]: Everyone panics. @1.41~4995998i86050075300330020000
 
@@ -102,7 +102,7 @@ KAI (v.o.) [dry; deadpan]: Good as new. @0.99~03e788548996dc200000
 SYSTEM (status): Status / Can mend: a pot / a sword / a castle
 KAI (v.o.) [dry; deadpan]: It finishes the list. A castle. @2.53~095225999868520977832000023000000000526697400320000
 
-> guild-hall | MS man(shock, idle, front, @0.28) + elo(shock, hold, longbow, front, @0.74) | | 1.3
+> guild-hall | MS man(shock, idle, front, @0.28) + elo(shock, hold, longbow, front, @0.74) + tak(shock, idle, sword, front, @0.5) | | 1.3
 KAI (v.o.) [dry; deadpan]: Nobody's laughing now. @1.54~04fh0g9994378962588899heddc0000
 
 ## CLIFFHANGER: STILL RANK F
