@@ -1,6 +1,6 @@
 /**
  * "My Skill Is Only [Repair]?!", episode 2: chapter 2, "The Crystal Ball
- * Broke!", adapted for the screen as a packed reel of about 61 s by the
+ * Broke!", adapted for the screen as a packed reel of about 62 s by the
  * script's estimate (about 70 s once recorded). The source is the drawn
  * chapter (src/anime/manga/harem/ch02.ts, 18 pages; pp. 1-5 are the model for
  * the opening) and its story, ch02-story.md sections 1-4 (section 6 is an old
@@ -21,7 +21,7 @@
  * "Look after her. I can't."
  *
  * Beats, as the script's `##` headers:
- * HOOK            Kaito, the job paper slapped up, shouts that fifty silver
+ * HOOK            Kaito, the job paper held up, shouts that fifty silver
  *                 for a bow is nothing: he can fix ANYTHING.
  *   BUT
  *                 the big man laughs him down as a tinker, and Elowen, the
