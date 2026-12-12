@@ -50,6 +50,8 @@ export type Line = {
   start: number;
   end: number;
   src: number;
+  /** the episode's first spoken line under `OPEN: hot`: it starts at 0 and its balloon is already up on the first frame */
+  hot?: boolean;
 };
 
 /**
@@ -128,6 +130,11 @@ export type Episode = {
   next: string;
   /** the finish the episode is printed in; see render/style.ts */
   style: string;
+  /**
+   * `OPEN: hot`: the reel's first frame has words on it. The first shot's first spoken line starts at 0 (not 0.12 s
+   * in) and its balloon is drawn fully up from frame 0, with no pop-in. Voice, lint and render all read it from here.
+   */
+  open?: "hot";
   cast: Record<string, CastMember>;
   shots: Shot[];
   duration: number;

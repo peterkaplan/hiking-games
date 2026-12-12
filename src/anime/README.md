@@ -31,6 +31,7 @@ EP: 1
 HANDLE: @yourhandle
 HOOKLINE: pinned on screen the whole time
 NEXT: teaser shown on the end card
+OPEN: hot                                optional: the first line starts at 0, its balloon up on frame 0
 
 CAST sera = Seraphina, villainess        id = display name, look
 

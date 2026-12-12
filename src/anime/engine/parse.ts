@@ -23,7 +23,7 @@ import {
   SUBJECT_FLAGS,
 } from "./vocab";
 
-const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT|STYLE)\s*:\s*(.*)$/i;
+const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT|STYLE|OPEN)\s*:\s*(.*)$/i;
 // (a look's name may run on with hyphens: `elowen-child`)
 const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+(?:-\w+)*)\s*)?$/i;
 const BEAT_RE = /^##\s*(.+)$/;
@@ -362,10 +362,20 @@ const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
   return line;
 };
 
-/** Lay the lines of one shot out in time and settle the shot's length. */
-const timeShot = (shot: Shot) => {
-  let cursor = 0.12;
+/** Where a shot's first line starts: a beat in, so the cut lands before the words; at once in a hot open. */
+const LEAD_IN = 0.12;
+
+/**
+ * Lay the lines of one shot out in time and settle the shot's length. `hot` (the episode's first shot under
+ * `OPEN: hot`): the first spoken line starts at 0 and is marked `hot`, so its balloon is up on frame 0.
+ */
+const timeShot = (shot: Shot, hot = false) => {
+  let cursor = hot ? 0 : LEAD_IN;
   let needed = MIN_SHOT;
+  const first = hot ? shot.lines.find((l) => l.kind === "say" || l.kind === "think" || l.kind === "narr") : undefined;
+  if (first) {
+    first.hot = true;
+  }
   for (const line of shot.lines) {
     if (line.kind === "say" || line.kind === "think" || line.kind === "narr") {
       line.start = cursor;
@@ -380,7 +390,7 @@ const timeShot = (shot: Shot) => {
       if (nudge) {
         line.text = line.text.slice(0, nudge.index).trim();
       }
-      line.start = Math.max(0, (cursor > 0.12 ? cursor - 0.2 : 0) + Number(nudge?.[1] ?? 0));
+      line.start = Math.max(0, (cursor > LEAD_IN ? cursor - 0.2 : 0) + Number(nudge?.[1] ?? 0));
       line.end = line.start;
     } else if (line.kind === "big" || line.kind === "sfx") {
       line.start = Math.max(0, cursor - 0.1);
@@ -420,7 +430,8 @@ const timeShot = (shot: Shot) => {
   const last = spokenLines.at(-1);
   if (last) {
     const slack = shot.duration - last.end;
-    if (spokenLines.length === 1 && slack > 1) {
+    // (a hot open's line is up on the first frame: it never arrives late)
+    if (spokenLines.length === 1 && slack > 1 && !last.hot) {
       last.start += Math.min(1, slack * 0.35);
     }
     last.end = shot.duration;
@@ -528,10 +539,18 @@ export const parseScript = (source: string): Episode => {
 
   carryPostures(episode, source);
   let clock = 0;
-  for (const shot of episode.shots) {
-    timeShot(shot);
+  for (const [i, shot] of episode.shots.entries()) {
+    timeShot(shot, i === 0 && episode.open === "hot");
     shot.start = clock;
     clock += shot.duration;
+  }
+  const opener = episode.shots[0];
+  if (episode.open === "hot" && opener && !opener.lines.some((l) => l.hot)) {
+    episode.diagnostics.push({
+      level: "warn",
+      line: opener.src,
+      message: "OPEN: hot, but the first shot has no spoken line to have up on the first frame. Give it one, or drop the header.",
+    });
   }
   episode.duration = Math.round(clock * 100) / 100;
   return episode;
@@ -550,6 +569,12 @@ const applyMeta = (episode: Episode, key: string, value: string) => {
     episode.next = value;
   } else if (key === "STYLE") {
     episode.style = value.toLowerCase();
+  } else if (key === "OPEN") {
+    if (value.toLowerCase() === "hot") {
+      episode.open = "hot";
+    } else {
+      episode.diagnostics.push({ level: "warn", message: `OPEN: ${value} is not an opening I know (only OPEN: hot). It will be ignored.` });
+    }
   }
 };
 

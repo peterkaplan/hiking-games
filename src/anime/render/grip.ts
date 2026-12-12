@@ -333,8 +333,8 @@ const limbShape = (ctx: Ctx2D, pts: LimbPt[], side: number) => {
 };
 
 /** A whole limb: out of the leather a little slimmer than the grip, tapering and bending down toward the string. */
-const BEND = (t: number) => 0.12 + 2.1 * Math.min(t, 0.62);
-const TAPER = (t: number) => 0.25 + 0.19 * (1 - Math.min(1, t / 0.75)) ** 1.3;
+const BEND = (t: number) => 0.1 + 1.5 * Math.min(t, 0.6);
+const TAPER = (t: number) => 0.24 + 0.18 * (1 - Math.min(1, t / 0.5)) ** 1.2;
 /** The broken limb past the binding: stepped up at the break and gone off straight at a wrong angle, away from the string. */
 const KINKED = () => -0.72;
 const KINK_TAPER = (t: number) => 0.24 + 0.14 * (1 - Math.min(1, t / 0.8));
@@ -378,10 +378,9 @@ const bowLimb = (ctx: Ctx2D, state: GripState, pts: LimbPt[], side: number, line
 /** Raw splinters standing out of the break from under the binding, from `x` (its outer end) on `side`: pale new wood edged in ink. */
 const breakSplinters = (ctx: Ctx2D, x: number, side: number, line: number) => {
   for (const [y, len, lean, root] of [
-    [-0.34, 0.34, -0.55, 0.07],
-    [-0.12, 0.42, -0.15, 0.08],
-    [0.1, 0.3, 0.25, 0.07],
-    [0.3, 0.26, 0.6, 0.06],
+    [-0.3, 0.4, -0.7, 0.08],
+    [0.02, 0.3, 0.05, 0.07],
+    [0.3, 0.36, 0.55, 0.08],
   ] as const) {
     ctx.beginPath();
     ctx.moveTo(side * x, y - root);
@@ -394,9 +393,8 @@ const breakSplinters = (ctx: Ctx2D, x: number, side: number, line: number) => {
   }
   // and slivers sprung out over the cord, top and bottom
   for (const [dx, up, len, lean] of [
-    [0.06, -1, 0.3, 0.35],
-    [0.2, -1, 0.22, -0.2],
-    [0.12, 1, 0.24, 0.3],
+    [0.18, -1, 0.2, 0.4],
+    [0.1, 1, 0.18, 0.3],
   ] as const) {
     const bx = side * (x - BIND + dx);
     const by = up * 0.5;
@@ -411,17 +409,31 @@ const breakSplinters = (ctx: Ctx2D, x: number, side: number, line: number) => {
   }
 };
 
-/** The split the break has run along the broken limb: a dark jagged crack out from the binding. */
+/** Where the split along the broken limb wanders, across it, every few points out from the binding. */
+const SPLIT = [0.05, 0.16, 0.06, 0.22, 0.14, 0.24];
+
+/** The split the break has run along the broken limb: a dark crack out from the binding, opening a little at its root. */
 const limbSplit = (ctx: Ctx2D, pts: LimbPt[], side: number, line: number) => {
   ctx.beginPath();
-  const n = Math.min(pts.length - 1, 22);
-  for (let i = 0; i <= n; i += 1) {
-    const p = pts[i];
+  for (const [i, k] of SPLIT.entries()) {
+    const p = pts[i * 5];
     if (p) {
-      ctx.lineTo(...edgeOf(p, side, (i % 2 === 0 ? 0.22 : -0.14) * (1 - i / (n + 4))));
+      ctx.lineTo(...edgeOf(p, side, k));
     }
   }
-  stroke(ctx, line * 1.1);
+  stroke(ctx, line * 1.2);
+  // the split gaping where it leaves the binding
+  const p0 = pts[0];
+  const p1 = pts[5];
+  if (p0 && p1) {
+    ctx.beginPath();
+    ctx.moveTo(...edgeOf(p0, side, -0.12));
+    ctx.lineTo(...edgeOf(p1, side, 0.2));
+    ctx.lineTo(...edgeOf(p0, side, 0.25));
+    ctx.closePath();
+    ctx.fillStyle = INK;
+    ctx.fill();
+  }
 };
 
 /**

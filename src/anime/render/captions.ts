@@ -865,6 +865,9 @@ const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placem
   ctx.restore();
 };
 
+/** How long a hot open's first line has been up as the reel starts: longer than any balloon takes to pop in. */
+const UP_ALREADY = 2;
+
 export const drawLines = (
   ctx: Ctx2D,
   episode: Episode,
@@ -874,17 +877,19 @@ export const drawLines = (
   places: Placement[]
 ) => {
   const live = shot.lines.filter((l) => localT >= l.start && localT < l.end);
+  // (a hot open's first line, `OPEN: hot`, is fully up on frame 0: no pop-in)
+  const ageOf = (line: Line) => localT - line.start + (line.hot ? UP_ALREADY : 0);
   // speech first: info cards stack on top of whatever it takes up
   let infoBottom = INFO_BOTTOM;
   for (const line of live) {
     if (line.kind === "say" || line.kind === "think") {
-      const lineAge = localT - line.start;
+      const lineAge = ageOf(line);
       const top = line.kind === "think" ? drawThought(ctx, episode, line, lineAge) : drawSpeech(ctx, line, lineAge, places);
       infoBottom = Math.min(infoBottom, top);
     }
   }
   for (const line of live) {
-    const age = localT - line.start;
+    const age = ageOf(line);
     if (line.kind === "say" || line.kind === "think" || line.kind === "snd") {
       continue;
     }

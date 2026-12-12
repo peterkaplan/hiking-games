@@ -73,14 +73,14 @@ const PAGE_BOW: BowLook = {
 
 /** The broken bow on video: bent hard at the break, dark wood, raw splinters and a pale cord (see BowLook). */
 export const SCREEN_BOW: BowLook = {
-  kink: 0.62,
-  step: 0.07,
+  kink: 0.75,
+  step: 0.08,
   thick: 1.45,
   wood: "#9c6a3a",
   belly: "#64401f",
   back: "#d8aa72",
   grain: "#4e3016",
-  splinter: 2.4,
+  splinter: 3,
   raw: "#fff6dc",
   cord: "#efe4c4",
   cordLit: "#ffffff",
@@ -264,7 +264,7 @@ const splinters = (ctx: Ctx2D, line: number, look = PAGE_BOW) => {
     const [x, y] = centre("broken", BOW.snap + dy, look);
     const bx = x + side * 0.15 * look.bind;
     // (on video each a long raw shard, wider at its root)
-    const root = 0.025 * (look.screen ? 1.8 : 1);
+    const root = 0.025 * (look.screen ? 2.4 : 1);
     ctx.beginPath();
     ctx.moveTo(bx, y - root);
     ctx.lineTo(bx + side * len * s, y + lean * len * s);

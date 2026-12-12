@@ -111,15 +111,20 @@ const bandShape = (ctx: Ctx2D) => {
   ctx.closePath();
 };
 
+/** The band's metal: the page's dull grey-brown, or on video a warmer brass, so it reads as a fitting on glass. */
+type Metal = { body: string; lit: string; dark: string; scratch: string; rivet: string; clamp: string; bolt: string; nut: string };
+const DULL: Metal = { body: "#8a8070", lit: "#d8d0c0", dark: "#5a5248", scratch: "#3a342c", rivet: "#c8c0b0", clamp: "#7a7062", bolt: "#b0a898", nut: "#6a6256" };
+const BRASS: Metal = { body: "#a08448", lit: "#f0dc9c", dark: "#5e4a22", scratch: "#3e3016", rivet: "#e6d08e", clamp: "#8a6e36", bolt: "#d2bc7c", nut: "#6a5426" };
+
 /**
  * The brass band, clamped round the ball: a strap of dull metal across its
  * front, a lit edge along its top, rivets, and a clamp with a bolt through it
  * where its ends meet. Drawn in ball units about the ball's middle.
  */
-const band = (ctx: Ctx2D, line: number) => {
+const band = (ctx: Ctx2D, line: number, metal = DULL) => {
   ctx.save();
   bandShape(ctx);
-  ctx.fillStyle = "#8a8070";
+  ctx.fillStyle = metal.body;
   ctx.fill();
   ctx.save();
   ctx.clip();
@@ -129,13 +134,13 @@ const band = (ctx: Ctx2D, line: number) => {
     const [x, y] = bandPoint((Math.PI * i) / 40, -BAND.w * 0.2);
     ctx.lineTo(x, y);
   }
-  stroke(ctx, BAND.w * 0.32, "#d8d0c0");
+  stroke(ctx, BAND.w * 0.32, metal.lit);
   ctx.beginPath();
   for (let i = 0; i <= 40; i += 1) {
     const [x, y] = bandPoint((Math.PI * i) / 40, BAND.w * 0.42);
     ctx.lineTo(x, y);
   }
-  stroke(ctx, BAND.w * 0.3, "#5a5248");
+  stroke(ctx, BAND.w * 0.3, metal.dark);
   // dents and scratches in the old metal
   const r = rng(51);
   for (let i = 0; i < 9; i += 1) {
@@ -144,7 +149,7 @@ const band = (ctx: Ctx2D, line: number) => {
     ctx.beginPath();
     ctx.moveTo(x - 0.04, y);
     ctx.lineTo(x + 0.03, y + 0.01);
-    stroke(ctx, line * 0.3, "#3a342c");
+    stroke(ctx, line * 0.3, metal.scratch);
   }
   ctx.restore();
   bandShape(ctx);
@@ -155,7 +160,7 @@ const band = (ctx: Ctx2D, line: number) => {
     const s = 0.035 * (0.4 + 0.6 * Math.sin(t));
     ctx.beginPath();
     ctx.ellipse(x, y, s, s * 0.85, 0, 0, TAU);
-    ctx.fillStyle = "#c8c0b0";
+    ctx.fillStyle = metal.rivet;
     ctx.fill();
     stroke(ctx, line * 0.4);
   }
@@ -166,7 +171,7 @@ const band = (ctx: Ctx2D, line: number) => {
   ctx.rotate(BAND.turn + 0.18);
   ctx.beginPath();
   ctx.roundRect(-0.11, -BAND.w * 0.85, 0.22, BAND.w * 1.7, 0.025);
-  ctx.fillStyle = "#7a7062";
+  ctx.fillStyle = metal.clamp;
   ctx.fill();
   stroke(ctx, line * 0.8);
   ctx.beginPath();
@@ -176,13 +181,13 @@ const band = (ctx: Ctx2D, line: number) => {
   // the bolt: its head and the thread standing out of the nut
   ctx.beginPath();
   ctx.roundRect(-0.2, -0.035, 0.4, 0.07, 0.02);
-  ctx.fillStyle = "#b0a898";
+  ctx.fillStyle = metal.bolt;
   ctx.fill();
   stroke(ctx, line * 0.55);
   for (const x of [-0.2, 0.2]) {
     ctx.beginPath();
     ctx.roundRect(x - 0.035, -0.06, 0.07, 0.12, 0.015);
-    ctx.fillStyle = "#6a6256";
+    ctx.fillStyle = metal.nut;
     ctx.fill();
     stroke(ctx, line * 0.5);
   }
@@ -376,6 +381,76 @@ const cloud = (ctx: Ctx2D, line: number, held: boolean) => {
     ctx.arc(x, y, rad, a0, a0 + 1.6 + r() * 1.4);
     stroke(ctx, line * (0.9 + r() * 0.8), "rgba(240,240,240,0.85)");
   }
+};
+
+/**
+ * On video (`screen`): the old ball's glass as a phone can tell it from metal. Milky and cool rather than grey, paler
+ * toward the light, the cloud drifting in it, and a little of whatever is behind it showing through.
+ */
+const glassBody = (ctx: Ctx2D, line: number) => {
+  ctx.save();
+  ctx.globalAlpha = 0.88;
+  const g = ctx.createRadialGradient(-0.35, -0.42, 0.05, 0, 0, 1.02);
+  g.addColorStop(0, "#f4f7fb");
+  g.addColorStop(0.45, "#c6cedb");
+  g.addColorStop(0.85, "#8e99ad");
+  g.addColorStop(1, "#6c7790");
+  ctx.fillStyle = g;
+  ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
+  ctx.restore();
+  const r = rng(313);
+  for (let i = 0; i < 12; i += 1) {
+    const x = (r() - 0.5) * 1.6;
+    const y = (r() - 0.5) * 1.6;
+    const rad = 0.2 + r() * 0.35;
+    const light = r() < 0.6;
+    const cg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    cg.addColorStop(0, light ? "rgba(250,252,255,0.55)" : "rgba(70,78,104,0.45)");
+    cg.addColorStop(1, light ? "rgba(250,252,255,0)" : "rgba(70,78,104,0)");
+    ctx.fillStyle = cg;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // milk curling through it
+  ctx.lineCap = "round";
+  for (const [x, y, rad, a0, run] of [
+    [-0.2, 0.3, 0.38, 3.6, 2.2],
+    [0.25, -0.35, 0.3, 0.4, 2.0],
+  ] as const) {
+    ctx.beginPath();
+    ctx.arc(x, y, rad, a0, a0 + run);
+    stroke(ctx, line * 1.6, "rgba(255,255,255,0.6)");
+  }
+};
+
+/**
+ * On video: the light on and in the old ball's glass, placed as the clear ball's is (clearGlass) so they read as one
+ * ball. A curved window of light over the top left with its hard highlight; a rim of light inside its far edge, the
+ * light it gathers through itself; a fine bright line round its lit edge.
+ */
+const glassLights = (ctx: Ctx2D, line: number) => {
+  // the rim of light inside the far edge
+  ctx.beginPath();
+  ctx.arc(-0.02, -0.02, 0.84, -0.55, 1.2);
+  stroke(ctx, 0.2, "rgba(255,255,255,0.3)");
+  ctx.beginPath();
+  ctx.arc(-0.02, -0.02, 0.87, -0.4, 1.05);
+  stroke(ctx, 0.075, "rgba(255,255,255,0.92)");
+  // the window of light and its hard highlight
+  ctx.beginPath();
+  ctx.moveTo(-0.76, -0.26);
+  ctx.quadraticCurveTo(-0.7, -0.76, -0.22, -0.86);
+  ctx.quadraticCurveTo(-0.5, -0.62, -0.58, -0.2);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(-0.4, -0.5, 0.15, 0.09, -0.7, 0, TAU);
+  ctx.fillStyle = PAPER;
+  ctx.fill();
+  // the lit edge
+  ctx.beginPath();
+  ctx.arc(0, 0, 0.965, 3.5, 4.9);
+  stroke(ctx, line * 0.8, "rgba(255,255,255,0.85)");
 };
 
 /** The clear ball: water-clear glass, a tone at its rim, a curved window of light and a hard highlight. */
@@ -651,6 +726,8 @@ export const drawCrystal = (ctx: Ctx2D, state: CrystalState, opts: CrystalOpts) 
   const time = opts.time ?? 0;
   const held = opts.held ?? false;
   const clear = state === "clear";
+  // on video the old ball is drawn as clouded glass (glassBody, glassLights) and its band as brass
+  const glass = opts.screen === true && !clear;
   const bandAt: BandAt = opts.band ?? (clear ? "off" : "on");
   ctx.save();
   ctx.lineJoin = "round";
@@ -659,11 +736,19 @@ export const drawCrystal = (ctx: Ctx2D, state: CrystalState, opts: CrystalOpts) 
   // the glass
   ballPath(ctx, !clear);
   ctx.fillStyle = clear ? PAPER : "#a0a0a0";
-  ctx.fill();
+  if (!glass) {
+    ctx.fill();
+  }
   ctx.save();
   ctx.clip();
   if (clear) {
     clearGlass(ctx, line, time);
+  } else if (glass) {
+    glassBody(ctx, line);
+    if (bandAt !== "off" || state === "cracked") {
+      oldCrack(ctx, line);
+    }
+    glassLights(ctx, line);
   } else {
     cloud(ctx, line, held);
     // a dull light on it, soft and small
@@ -692,7 +777,7 @@ export const drawCrystal = (ctx: Ctx2D, state: CrystalState, opts: CrystalOpts) 
     newCrack(ctx, line, false);
   }
   if (bandAt === "on") {
-    band(ctx, line);
+    band(ctx, line, glass ? BRASS : DULL);
   }
   stand(ctx, state, line);
   if (bandAt === "flying") {

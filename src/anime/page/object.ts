@@ -1637,7 +1637,8 @@ const SMALLEST: Record<string, number> = { phone: MIN_TEXT * 15, sheet: MIN_TEXT
 
 /**
  * Where chapter 2's things stand: the ball upright on the counter, the bow on the diagonal, the grip across the middle
- * (on video, `screen`, a little high, so the string under it clears the balloons along the foot of the frame).
+ * (on video, `screen`, a little high, so the string under it clears the balloons along the foot of the frame; the
+ * broken one, `worn`, a little to the right, so the break on its left is in the frame).
  */
 const placeCh02 = (obj: ObjectShot, w: number, h: number, screen = false) => {
   const low = obj.view === "low";
@@ -1650,7 +1651,9 @@ const placeCh02 = (obj: ObjectShot, w: number, h: number, screen = false) => {
     return { u: Math.hypot(w, h) * (low ? 0.7 : 0.8), cx: w * 0.5, cy: low ? h * 0.64 : h * 0.5, squash: low ? 0.78 : 1 };
   }
   if (obj.kind === "bow-grip") {
-    return { u: Math.min(h * 0.5, w * 0.45), cx: w * 0.5, cy: h * (screen ? 0.4 : 0.5), squash: 1 };
+    const u = Math.min(h * 0.5, w * 0.45);
+    const broken = screen && !obj.states.includes("carved") && !obj.states.includes("fresh");
+    return { u, cx: w * 0.5 + (broken ? u * 0.12 : 0), cy: h * (screen ? 0.4 : 0.5), squash: 1 };
   }
   return null;
 };

@@ -58,7 +58,7 @@ const checkHook = (episode: Episode, out: Diagnostic[]) => {
   } else {
     out.push({
       level: "ok",
-      message: `Hook lands in ${first.duration.toFixed(1)}s with a line on screen.`,
+      message: `Hook lands in ${first.duration.toFixed(1)}s with a line on screen${firstLine.hot ? ", up on the first frame (OPEN: hot)" : ""}.`,
     });
   }
   if (first.object || first.subjects.length === 0) {
