@@ -401,9 +401,10 @@ export type HandGoal = { gesture: string; side: number; hand: V3; pole: V3; grip
 
 /**
  * Hands on someone else, and what the trunk does about it: `bend` leans it in at the hips (a reach that is a little
- * long, a collar pulled from in front), `nod` jolts the head (radians, chin down positive).
+ * long, a collar pulled from in front), `crouch` bends the knees to someone low (head radii the hips go down), `nod`
+ * jolts the head (radians, chin down positive).
  */
-export type Reaching = { hands: HandGoal[]; bend?: number; nod?: number };
+export type Reaching = { hands: HandGoal[]; bend?: number; crouch?: number; nod?: number };
 
 /** Where a gesture puts one hand (side 1 is the lead arm, on the side the figure faces), or null to leave the rig's arm. */
 export type Reacher = (x: Posed, side: number) => Reach | null;
@@ -869,8 +870,10 @@ export const solveBody = (o: BodyInput): Body => {
       } else {
         // standing; a gesture that crouches lowers the hips and bends the knees
         // (a reach onto someone a little too far, or a collar pulled from in front, leans the trunk in further)
+        // (and down to someone low, the knees bend too)
         const bend = clamp((o.bend ?? 0) + (o.reaching?.bend ?? 0), 0, 0.9);
-        hips = add(hips, [0, -o.crouch - bend * 0.35, -o.crouch * 0.25 - bend * 0.5]);
+        const crouch = o.crouch + (o.reaching?.crouch ?? 0);
+        hips = add(hips, [0, -crouch - bend * 0.35, -crouch * 0.25 - bend * 0.5]);
         chest += bend;
         pelvis += bend * 0.4;
         // leaning in, the lead foot steps out ahead and the other pushes from behind

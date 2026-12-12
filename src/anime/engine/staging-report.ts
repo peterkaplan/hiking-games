@@ -2,6 +2,7 @@ import { type Blocking, blockingOf, halfSeen } from "./blocking";
 import { cheatsOf, type FigureIn3d, focalOf, project, shotWorldOf, stagingOn, targetsOf, type TargetName } from "./camera";
 import { H, W } from "./layout";
 import { shotIn3d } from "./marks";
+import { landingsOf } from "./reach";
 import { stageAt } from "./stage";
 import type { Episode, Shot } from "./types";
 
@@ -94,7 +95,27 @@ const SHORT_OF = new Set(["point"]);
 export type PersonLine = { id: string; feet: V3; head: { x: number; y: number; u: number }; depth: number; hidden: boolean; cheat: number; why: string };
 export type PairLine = { a: string; b: string; gap: number | null; worst: number | null; contact: boolean; staged: string };
 export type JumpLine = { id: string; screen: number; world: number };
-export type HandLine = { id: string; gesture: string; other: string; target: TargetName; px: number; m: number; touches: boolean };
+/**
+ * A hand onto someone. Old staging: the hand nearest the core's target point, and how far from it. World staging
+ * (engine/reach.ts): the drawn hand's touching part (knuckles, palm, fingertip) against the mark on the other's posed
+ * body, in the frame (px) and in metres at the reacher; for a point that stops short, how far off the face its finger
+ * aims (degrees); `weight` how far into the gesture; over the shot, the worst and middle miss while fully in it.
+ */
+export type HandLine = {
+  id: string;
+  gesture: string;
+  other: string;
+  target: string;
+  px: number;
+  m: number;
+  touches: boolean;
+  side?: number;
+  weight?: number;
+  aimOff?: number;
+  hand?: { x: number; y: number };
+  goal?: { x: number; y: number };
+  held?: { samples: number; worstPx: number; medianPx: number; worstM: number };
+};
 export type ShotLine = {
   n: number;
   location: string;
@@ -112,6 +133,60 @@ const sampleTimes = (shot: Shot) => [0.02, 0.15, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 
 const worldAt = (episode: Episode, shot: Shot, t: number) => shotWorldOf(episode, shot, t, stageAt(shot, Math.floor(t * 12) / 12));
 
 const gestureAt = (shot: Shot, index: number, t: number) => stageAt(shot, Math.floor(t * 12) / 12)[index]?.gesture ?? "";
+
+/** The miss of one landing: px in the frame, metres at the reacher, and for a finger stopped short how far off it aims. */
+const missOf = (l: ReturnType<typeof landingsOf>[number]) => {
+  const px = Math.hypot(l.hand.x - l.goal.x, l.hand.y - l.goal.y);
+  const aim = Math.atan2(l.hand.y - l.wrist.y, l.hand.x - l.wrist.x);
+  const want = Math.atan2(l.goal.y - l.wrist.y, l.goal.x - l.wrist.x);
+  const off = Math.abs(Math.atan2(Math.sin(aim - want), Math.cos(aim - want))) * (180 / Math.PI);
+  return { px, m: px / Math.max(1, l.scale), off };
+};
+
+/** The world staging's hands onto bodies (engine/reach.ts) at `t`, with the worst and middle miss over the shot. */
+const reachLines = (episode: Episode, shot: Shot, figures: FigureIn3d[], t: number): HandLine[] => {
+  const idOf = (i: number) => figures.find((f) => f.index === i)?.place.subject.id ?? `${i}`;
+  const keyOf = (l: { index: number; side: number; gesture: string }) => `${l.index}:${l.side}:${l.gesture}`;
+  // over the shot, every 1/12 s: the misses while fully into the gesture
+  const held = new Map<string, { px: number; m: number }[]>();
+  for (let s = 0; s < shot.duration; s += 1 / 12) {
+    worldAt(episode, shot, s);
+    for (const l of landingsOf(shot, s)) {
+      if (l.touches && l.weight >= 0.98) {
+        const k = keyOf(l);
+        const m = missOf(l);
+        held.set(k, [...(held.get(k) ?? []), { px: m.px, m: m.m }]);
+      }
+    }
+  }
+  worldAt(episode, shot, t);
+  const now = landingsOf(shot, t);
+  const keys = new Set([...now.map(keyOf), ...held.keys()]);
+  const out: HandLine[] = [];
+  for (const k of keys) {
+    const l = now.find((x) => keyOf(x) === k);
+    const h = held.get(k) ?? [];
+    const pxs = h.map((x) => x.px).sort((a, b) => a - b);
+    const ms = h.map((x) => x.m).sort((a, b) => a - b);
+    const [index, side, gesture] = k.split(":");
+    const m = l ? missOf(l) : null;
+    out.push({
+      id: idOf(Number(index)),
+      gesture: gesture ?? "",
+      other: l ? idOf(l.other) : "",
+      target: l?.mark ?? "",
+      px: m?.px ?? Number.NaN,
+      m: m?.m ?? Number.NaN,
+      touches: l?.touches ?? true,
+      side: Number(side),
+      weight: l?.weight ?? 0,
+      aimOff: m?.off ?? 0,
+      ...(l ? { hand: { x: l.hand.x, y: l.hand.y }, goal: { x: l.goal.x, y: l.goal.y } } : {}),
+      ...(h.length > 0 ? { held: { samples: h.length, worstPx: pxs.at(-1) ?? 0, medianPx: pxs[Math.floor(pxs.length / 2)] ?? 0, worstM: ms.at(-1) ?? 0 } } : {}),
+    });
+  }
+  return out;
+};
 
 /** Measure an episode's staging, shot by shot (the shots with people in a 3D set; `only` picks some, numbered from 1). */
 export const stagingReport = (episode: Episode, only: number[] | null = null): ShotLine[] => {
@@ -207,8 +282,8 @@ export const stagingReport = (episode: Episode, only: number[] | null = null): S
       }
     }
     // hands that go onto someone: where the hand is against where it should be, at the shot's lookdev instant
-    const hands: HandLine[] = [];
-    if (bl) {
+    const hands: HandLine[] = stagingOn() ? reachLines(episode, shot, world.figures, t) : [];
+    if (bl && !stagingOn()) {
       const targets = targetsOf(episode, shot, t);
       for (const [i, p] of bl.places.entries()) {
         const gesture = gestureAt(shot, i, t);

@@ -210,7 +210,7 @@ const markOn = (d: Drawn, mark: Mark, s: number): { at: V3; body: boolean } | nu
     case "face":
       return { at: onFace(0, -0.1, 1.0), body: false };
     case "brow":
-      return { at: onFace(0, 0.45, 1.05), body: false };
+      return { at: onFace(0, 0.45, 0.95), body: false };
     case "cheek":
       return { at: onFace(s * 0.72, -0.55, 0.75), body: false };
     case "lips":
@@ -220,12 +220,12 @@ const markOn = (d: Drawn, mark: Mark, s: number): { at: V3; body: boolean } | nu
   }
 };
 
-/** A mark on the other figure, on its side nearest the one reaching, where the frame has it. */
-const spotOn = (them: Drawn, mark: Mark, from: Spot, scale: number): Spot | null => {
-  let best: Spot | null = null;
+/** A mark on the other figure, on its side nearest the one reaching (or the other side, if that one is `taken`), where the frame has it. */
+const spotOn = (them: Drawn, mark: Mark, from: Spot, scale: number, taken = 0): (Spot & { s: number }) | null => {
+  let best: (Spot & { s: number }) | null = null;
   let bestD = Number.POSITIVE_INFINITY;
   for (const s of [-1, 1]) {
-    const m = markOn(them, mark, s);
+    const m = s === taken ? null : markOn(them, mark, s);
     if (!m) {
       continue;
     }
@@ -233,7 +233,7 @@ const spotOn = (them: Drawn, mark: Mark, from: Spot, scale: number): Spot | null
     const d = Math.hypot((at.x - from.x) * scale, (at.y - from.y) * scale, at.depth - from.depth);
     if (d < bestD) {
       bestD = d;
-      best = at;
+      best = { ...at, s };
     }
   }
   return best;
@@ -291,9 +291,24 @@ const beatOf = (p: Staged): string | null => {
 /** The elbow's pole for a hand sent out in front (body space): down, out to its own side, a little back. */
 const poleFor = (side: number, high: boolean): V3 => (high ? [side * 0.75, -0.8, -0.45] : [side * 0.5, -1, -0.35]);
 
-/** How far the trunk may lean in after a reach, radians at the hips. */
-const MOST_BEND = 0.42;
-const BEND_STEPS = [0, 0.1, 0.2, 0.3, MOST_BEND];
+/** How far the trunk may lean in after a reach, radians at the hips: to someone standing, and down to someone low. */
+const BEND_STEPS: Lean[] = [0, 0.1, 0.2, 0.3, 0.42].map((bend) => ({ bend, crouch: 0 }));
+/** ...and to someone low, bowing and then bending the knees as well. */
+const BEND_LOW: Lean[] = [
+  { bend: 0, crouch: 0 },
+  { bend: 0.2, crouch: 0 },
+  { bend: 0.4, crouch: 0.2 },
+  { bend: 0.55, crouch: 0.6 },
+  { bend: 0.65, crouch: 1.1 },
+  { bend: 0.7, crouch: 1.6 },
+  { bend: 0.75, crouch: 2.2 },
+];
+/** A wrist this near its goal (head radii) has arrived. */
+const ARRIVED = 0.12;
+/** A second hand this far short of someone low (head radii) braces on its own knee instead. */
+const BRACE_MISS = 1;
+/** A finger thrown at a face that cannot reach it (they have pulled back) points at it instead. */
+const FINGER_MISS = 0.45;
 /** A pull on the collar tips the one held this far in toward the hand, and jolts the head. */
 const PULL_BEND = 0.16;
 const PULL_NOD = 0.1;
@@ -308,17 +323,24 @@ export type Landing = {
   /** 0 to 1: how far into the gesture */
   weight: number;
   touches: boolean;
-  /** where the touching part of the drawn hand is, and where it should be (frame px, and depth m) */
+  /** where the touching part of the drawn hand is, and where it should be (frame px, and depth m); the wrist (px) */
   hand: Spot;
   goal: Spot;
+  wrist: Pt;
   /** px per metre at the reaching figure, to read a miss in metres */
   scale: number;
 };
+
+/** DEBUG (scratch, removed before the end) */
+export const reachDebug: unknown[] = [];
 
 const landings = new WeakMap<Shot, Map<number, Landing[]>>();
 
 /** The landings of the last solve of a shot's instant (cleared each solve), by time. */
 export const landingsOf = (shot: Shot, localT: number): Landing[] => landings.get(shot)?.get(Math.round(localT * 1000)) ?? [];
+
+/** How the trunk goes after a reach: the bow at the hips (radians) and the knees bent (head radii the hips go down). */
+type Lean = { bend: number; crouch: number };
 
 type Job = { me: Drawn; them: Drawn; gesture: string; beat: Beat; weight: number };
 
@@ -357,85 +379,122 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
   const scale = HEAD_R / Math.max(1, u);
   const male = Boolean(me.look?.male);
   const handLen = handSizeOf(male) * HAND_SCALE;
-  let bend = 0;
+  let trunk: Lean = { bend: 0, crouch: 0 };
+  const withLean = (l: Lean, hs: HandGoal[]): Reaching => ({
+    hands: hs,
+    bend: Math.max(trunk.bend, l.bend),
+    crouch: Math.max(trunk.crouch, l.crouch),
+    ...(pulled?.nod ? { nod: pulled.nod } : {}),
+  });
+  let taken = 0;
   for (const a of beat.aims) {
-    const touches = touchesWith(me.place, gesture);
-    const mark: Mark = a.mark === "face" && touches ? "brow" : a.mark;
+    let touches = touchesWith(me.place, gesture);
     const shoulderRig = (a.side > 0 ? me.sk.right : me.sk.left).shoulder;
     const from = { ...rigToFrame(me, shoulderRig), depth: me.f.depth };
-    const goal = spotOn(them, mark, from, scale);
+    // someone low (sat or fallen on the floor) is pushed at the shoulders, the palms down on them
+    const chestAt = spotOn(them, "chest", from, scale);
+    const low = chestAt !== null && frameToRig(me, chestAt).y > me.build.hipY - 0.6;
+    const markOf = (t: boolean): Mark => (a.mark === "face" && t ? "brow" : a.mark === "chest" && low ? "shoulder" : a.mark);
+    let mark = markOf(touches);
+    let goal = spotOn(them, mark, from, scale, taken);
     if (!goal) {
       continue;
     }
-    const goalRig = frameToRig(me, goal);
-    const z = (me.f.depth - goal.depth) / HEAD_R;
     const span = me.build.upperArm + me.build.foreArm;
-    let aimAngle: number | undefined;
-    let wristRig: Pt = goalRig;
-    let tip = a.tip;
-    if (!touches) {
-      // a finger pointed at someone stops short of them: the hand out along the line from the shoulder, the finger aimed
-      const s0 = me.sk.body?.shoulders[a.side < 0 ? 0 : 1];
-      const target = intoBody(me, goal);
-      if (s0) {
-        const line = sub(target, s0);
-        const dist = len(line);
-        // (out along the line, the arm near straight; someone close is jabbed at from a bent arm, short of them)
-        const reachTip = handLen * tip;
-        const out = Math.min(span * 0.92, Math.max(dist - (a.short ?? 3) - reachTip, Math.min(span * 0.78, dist - reachTip - 1.2), span * 0.4));
-        const wrist = add(s0, mul(line, out / Math.max(0.01, dist)));
-        const r = bodyToRig(me.view, wrist);
-        wristRig = { x: r.x, y: r.y };
-        aimAngle = Math.atan2(goalRig.y - r.y, goalRig.x - r.x);
-        tip = 0;
+    const solveFor = (t: boolean, at: Spot) => {
+      const goalRig = frameToRig(me, at);
+      let z = (me.f.depth - at.depth) / HEAD_R;
+      let aimAngle: number | undefined;
+      let wristRig: Pt = goalRig;
+      let tip = a.tip;
+      if (!t) {
+        // a finger pointed at someone stops short of them: the hand out along the line from the shoulder, the finger
+        // aimed. (Someone near the lens is pointed at across the frame, as a drawn point reads, not straight down it.)
+        z *= 0.35;
+        const s0 = me.sk.body?.shoulders[a.side < 0 ? 0 : 1];
+        const target = rigToBody(me.view, goalRig, z);
+        if (s0) {
+          const line = sub(target, s0);
+          const dist = len(line);
+          // (out along the line, the arm near straight; someone close is jabbed at from a bent arm, short of them)
+          const reachTip = handLen * tip;
+          const out = Math.min(span * 0.92, Math.max(dist - (a.short ?? 3) - reachTip, Math.min(span * 0.78, dist - reachTip - 1.2), span * 0.4));
+          const wrist = add(s0, mul(line, out / Math.max(0.01, dist)));
+          const r = bodyToRig(me.view, wrist);
+          wristRig = { x: r.x, y: r.y };
+          z = r.z;
+          aimAngle = Math.atan2(goalRig.y - r.y, goalRig.x - r.x);
+          tip = 0;
+        }
+      } else if (a.aim === "up") {
+        // a palm laid flat on someone: fingers up and a little forward on a chest, forward and down on a shoulder below
+        aimAngle = low ? 0.75 : -Math.PI / 2 + 0.45;
       }
-    } else if (a.aim === "up") {
-      // a palm laid flat on someone, its fingers up and a little forward
-      aimAngle = -Math.PI / 2 + 0.45;
-    }
-    const near = !touches;
-    const goalFor = (w: Pt, pole: V3): HandGoal => ({
-      gesture,
-      side: a.side,
-      hand: rigToBody(me.view, w, z),
-      pole,
-      grip: a.grip,
-      ...(aimAngle === undefined ? {} : { aim: aimAngle }),
-    });
-    let pole = poleFor(a.side, goalRig.y < me.build.shoulderY + 0.5);
-    let chosen: { goal: HandGoal; bend: number; sk: Skeleton } | null = null;
-    for (const lean of near ? [0] : BEND_STEPS) {
-      let w = wristRig;
-      let sk = me.sk;
-      for (let it = 0; it < 3; it += 1) {
+      const goalFor = (w: Pt, pole: V3): HandGoal => ({
+        gesture,
+        side: a.side,
+        hand: rigToBody(me.view, w, z),
+        pole,
+        grip: a.grip,
+        ...(aimAngle === undefined ? {} : { aim: aimAngle }),
+      });
+      let pole = poleFor(a.side, goalRig.y < me.build.shoulderY + 0.5);
+      let best: { goal: HandGoal; lean: Lean; sk: Skeleton; miss: number } | null = null;
+      for (const lean of t ? (low ? BEND_LOW : BEND_STEPS) : [{ bend: 0, crouch: 0 }]) {
+        let w = wristRig;
+        let sk = me.sk;
+        for (let it = 0; it < 3; it += 1) {
+          sk = resolve(me, arrived(me.place, gesture, withLean(lean, [...hands, goalFor(w, pole)])));
+          if (it === 0 && elbowInside(sk, a.side)) {
+            pole = [a.side * 1.2, -0.55, -0.45];
+            continue;
+          }
+          if (tip > 0) {
+            // the wrist short of the mark by the hand's reach past it, along the way the drawn hand points
+            const tp = tipOf(sk, me, a.side, tip);
+            const arm = a.side > 0 ? sk.right : sk.left;
+            w = { x: goalRig.x - (tp.x - arm.hand.x), y: goalRig.y - (tp.y - arm.hand.y) };
+          }
+        }
         const g = goalFor(w, pole);
-        sk = resolve(me, arrived(me.place, gesture, { hands: [...hands, g], bend: Math.max(bend, lean), ...(pulled?.nod ? { nod: pulled.nod } : {}) }));
-        if (it === 0 && elbowInside(sk, a.side)) {
-          pole = [a.side * 1.2, -0.55, -0.45];
-          continue;
+        sk = resolve(me, arrived(me.place, gesture, withLean(lean, [...hands, g])));
+        const arm = a.side > 0 ? sk.right : sk.left;
+        const miss = Math.hypot(arm.hand.x - w.x, arm.hand.y - w.y);
+        reachDebug.push({ gesture, side: a.side, lean, miss, w, hand: arm.hand, shoulder: arm.shoulder, goalRig, z, low, mark: t });
+        // (a lean that gets no nearer is not taken: a hand reaching up is not helped by bowing)
+        if (!best || miss < best.miss - 0.05) {
+          best = { goal: g, lean, sk, miss };
         }
-        if (tip > 0) {
-          // the wrist short of the mark by the hand's reach past it, along the way the drawn hand points
-          const t = tipOf(sk, me, a.side, tip);
-          const arm = a.side > 0 ? sk.right : sk.left;
-          w = { x: goalRig.x - (t.x - arm.hand.x), y: goalRig.y - (t.y - arm.hand.y) };
+        if (miss < ARRIVED) {
+          break;
         }
       }
-      const g = goalFor(w, pole);
-      sk = resolve(me, arrived(me.place, gesture, { hands: [...hands, g], bend: Math.max(bend, lean) }));
-      const arm = a.side > 0 ? sk.right : sk.left;
-      const miss = Math.hypot(arm.hand.x - w.x, arm.hand.y - w.y);
-      chosen = { goal: g, bend: lean, sk };
-      if (miss < 0.12) {
-        break;
-      }
+      return best ? { ...best, tip } : null;
+    };
+    let chosen = solveFor(touches, goal);
+    if (chosen && touches && gesture === "point" && chosen.miss > FINGER_MISS) {
+      // the fingertip cannot reach the brow: it points at the face, at arm's length
+      touches = false;
+      mark = markOf(false);
+      goal = spotOn(them, mark, from, scale) ?? goal;
+      chosen = solveFor(false, goal);
     }
     if (!chosen) {
       continue;
     }
+    if (hands.length > 0 && low && chosen.miss > BRACE_MISS) {
+      // the second hand cannot reach someone low as well: it braces on its own knee while the first one shoves
+      const knee = resolve(me, arrived(me.place, gesture, withLean(trunk, hands))).body?.legs[a.side < 0 ? 0 : 1]?.mid;
+      if (knee) {
+        hands.push({ gesture, side: a.side, hand: add(knee, [a.side * 0.15, 0.35, 0.45]), pole: [a.side * 0.9, 0, -0.6], grip: "flat", aim: 1.2 });
+      }
+      continue;
+    }
+    taken = beat.aims.length > 1 ? goal.s : 0;
     hands.push(chosen.goal);
-    bend = Math.max(bend, chosen.bend);
-    const touch = tipOf(chosen.sk, me, a.side, touches ? tip : a.tip);
+    trunk = { bend: Math.max(trunk.bend, chosen.lean.bend), crouch: Math.max(trunk.crouch, chosen.lean.crouch) };
+    const touch = tipOf(chosen.sk, me, a.side, touches ? chosen.tip : a.tip);
+    const held = a.side > 0 ? chosen.sk.right : chosen.sk.left;
     landed.push({
       index: me.f.index,
       other: them.f.index,
@@ -446,10 +505,14 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       touches,
       hand: { ...rigToFrame(me, touch), depth: goal.depth },
       goal,
+      wrist: rigToFrame(me, held.hand),
       scale: 1 / scale,
     });
   }
-  return { reaching: { hands, ...(bend > 0 ? { bend: bend * job.weight } : {}) }, landed };
+  return {
+    reaching: { hands, ...(trunk.bend > 0 ? { bend: trunk.bend * job.weight } : {}), ...(trunk.crouch > 0 ? { crouch: trunk.crouch * job.weight } : {}) },
+    landed,
+  };
 };
 
 /**
@@ -514,6 +577,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
         reaching: {
           hands: [...(own?.hands ?? []), ...solved.reaching.hands],
           bend: (own?.bend ?? 0) + (solved.reaching.bend ?? 0),
+          crouch: (own?.crouch ?? 0) + (solved.reaching.crouch ?? 0),
           ...(own?.nod ? { nod: own.nod } : {}),
         },
       };
