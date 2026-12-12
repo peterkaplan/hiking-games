@@ -229,10 +229,8 @@ export type Blocking = {
   yaw: number[];
   /** the person each placement is (the same person under two names, Takeru in his uniform and in armour, is one) */
   keys: string[];
-  /** fixed by the set (the throne, the doorway, its own seat): never moved by spacing */
+  /** fixed by the set (the throne, the doorway): never moved by spacing */
   fixed: boolean[];
-  /** sat on the set's own seat (marks.ts `spots.seat`): at its height, with nothing drawn under them */
-  onSeat: boolean[];
 };
 
 const sceneOf = (episode: Episode, shot: Shot): Shot[] => {
@@ -271,41 +269,6 @@ const keyOf = (episode: Episode, id: string): string => {
     personKeys.set(episode, map);
   }
   return map.get(id) ?? id;
-};
-
-/** Written to sit on a seat (not at a driver's wheel, which is a car's). */
-const writtenSeat = (p: Pick<Placement, "subject">) => p.subject.flags.includes("seat") && p.subject.pose !== "wheel" && p.subject.pose2 !== "wheel";
-
-const seatTakers = new WeakMap<Shot, string | null>();
-
-/**
- * Who sits on the set's own seat (marks.ts `spots.seat`) in the scene `shot` is in: the person first written `seat` in
- * it, in a set that has one; null otherwise. Someone else written `seat` in the scene sits where the blocking stands
- * them, on a kerb of the scene's own (camera.ts kerbOf), as in a set with no seat.
- */
-export const seatTakerOf = (episode: Episode, shot: Shot): string | null => {
-  const scene = sceneOf(episode, shot);
-  const first = scene[0];
-  if (!first) {
-    return null;
-  }
-  const done = seatTakers.get(first);
-  if (done !== undefined) {
-    return done;
-  }
-  let taker: string | null = null;
-  for (const s of scene) {
-    if (s.object || !shotIn3d(s) || !stageOf(stageIdOf(episode, s)).spots.seat) {
-      continue;
-    }
-    const who = s.subjects.find((x) => writtenSeat({ subject: x }));
-    if (who) {
-      taker = keyOf(episode, who.id);
-      break;
-    }
-  }
-  seatTakers.set(first, taker);
-  return taker;
 };
 
 /** The way a figure facing screen-right faces over the floor in the scene: along the line of action. */
@@ -505,12 +468,8 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
   const floorAt = (p: V3): V3 => [p[0], stage.floor(p[0], p[2]), p[2]];
   const feet: (V3 | null)[] = places.map(() => null);
   const fixed = places.map(() => false);
-  const onSeat = places.map(() => false);
   const wasKnown = places.map(() => false);
-  // the set's own places: the crowned before the throne, a shape through the doors in the doorway, the scene's sitter
-  // on the set's own seat
-  const seat = stage.spots.seat;
-  const sitter = seat ? seatTakerOf(episode, shot) : null;
+  // the set's own places: the crowned before the throne, a shape through the doors in the doorway
   for (const [i, p] of places.entries()) {
     if (episode.cast[p.subject.id]?.look === "king" && stage.spots.throne) {
       feet[i] = stage.spots.throne;
@@ -518,10 +477,6 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
     } else if (isSilhouette(p) && stage.spots.doorway) {
       feet[i] = stage.spots.doorway;
       fixed[i] = true;
-    } else if (seat && sitter !== null && keys[i] === sitter && writtenSeat(p)) {
-      feet[i] = seat;
-      fixed[i] = true;
-      onSeat[i] = true;
     }
   }
   // (in a set with a doorway, whoever shoves someone out stands in it, the one shoved outside it, between it and the
@@ -645,7 +600,6 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
     yaw,
     keys,
     fixed,
-    onSeat,
   };
   // the beats that bring two together: a grab at arm's length, a reach (a point, a hush) at a hand's length
   for (const [i, p] of places.entries()) {
@@ -764,10 +718,6 @@ export const blockingOf = (episode: Episode, shot: Shot): Blocking => {
         continue;
       }
       if (bl.fixed[i]) {
-        // (whoever sat on the set's own seat is still there: up off it in a later shot, a step in front of it)
-        if (bl.onSeat[i]) {
-          known.set(key, { at: bl.feet[i] as V3, sat: true });
-        }
         continue;
       }
       known.set(key, { at: end[i] ?? (bl.feet[i] as V3), sat: sitting(p) });

@@ -1,5 +1,5 @@
 import { doorOpenAt } from "../render/backgrounds";
-import { GUILD_ROOM, GUILD_SEAT } from "../render/set3d/guild";
+import { GUILD_ROOM } from "../render/set3d/guild";
 import { floorAt, loadSet, marksOf, type SetHandle, setIds, type Vec3, variantFor, viewOf } from "../render/set3d/index";
 import { EPISODES } from "../episodes/index";
 import type { Episode, Shot } from "./types";
@@ -29,12 +29,9 @@ export type Stage = {
   /**
    * named places: `throne` (whoever wears the crown stands before it), `doorway` (a figure seen through the doors
    * stands just inside them, close behind the leaves), `looked` (what a figure alone in the foreground looks at, where
-   * the set has no doorway: the alley's junk heap), `seat` (the set's own seat, under the middle of whoever is written
-   * `seat` in the scene: the guild hall's stool at the big man's table)
+   * the set has no doorway: the alley's junk heap)
    */
-  spots: Partial<Record<"throne" | "doorway" | "looked" | "seat", Vec3>>;
-  /** how high the top of the set's own seat at `spots.seat` is over the floor (m): whoever sits there sits on it */
-  seatTop: number | null;
+  spots: Partial<Record<"throne" | "doorway" | "looked", Vec3>>;
   /** a camera stands inside this, x and z (a room's walls), when the set has walls near the action */
   room: { min: [number, number]; max: [number, number] } | null;
   /** a doorway someone is seen through: the middle of its face on the floor, and how tall its opening is (m) */
@@ -171,11 +168,8 @@ const OWN: Record<string, (handle: SetHandle) => Partial<Stage>> = {
       return who.count >= 3 && !who.summoning ? ALONG_HALL : null;
     },
   }),
-  // (set3d/guild.ts, mirrored into the world: the stool on the wall side of the big man's table, so that whoever sits
-  // on it faces across the table to the counter; the lens inside the four walls, clear of them and of the fireplace)
-  "guild-hall": (h) => ({
-    spots: { seat: [-GUILD_SEAT.x, floorAt(h, -GUILD_SEAT.x, GUILD_SEAT.z), GUILD_SEAT.z] },
-    seatTop: GUILD_SEAT.top,
+  // (set3d/guild.ts, mirrored into the world: the lens inside the four walls, clear of them and of the fireplace)
+  "guild-hall": () => ({
     room: { min: [-GUILD_ROOM.x1, GUILD_ROOM.z0], max: [-GUILD_ROOM.x0, GUILD_ROOM.z1] },
   }),
   // (set3d/fantasy.ts alleyRain: the junk heap against the wall under the lantern's far side, mirrored into the world)
@@ -215,7 +209,6 @@ export const stageOf = (id: string): Stage => {
     right,
     side: [-fwd[0], 0, -fwd[2]],
     spots: {},
-    seatTop: null,
     room: null,
     arch: null,
     leaves: null,

@@ -429,7 +429,7 @@ const intoRoom = (room: NonNullable<Stage["room"]>, p: V3): V3 => [clamp(p[0], r
  * The shot's setup with its lens inside the set's room, where the set gives one: as built, if it stands inside; else
  * built again on a wider lens (`widen`), the widest that still frames as the framing asks and stands inside, which puts
  * the lens nearer on much the same line, its figures the same size in the frame. Where even the widest stands outside,
- * the lens is moved into the room and turned to keep the head in focus where it was in the frame.
+ * the lens is moved into the room, turned and opened to keep the heads it framed in the frame (movedIntoRoom).
  */
 const keptInRoom = (build: () => Setup): Setup => {
   const s = build();
@@ -461,13 +461,57 @@ const keptInRoom = (build: () => Setup): Setup => {
   return best;
 };
 
-/** The setup's lens moved into the room, turned so the head in focus stays where it was in the frame. */
+/** How far in from the frame's sides (px) a lens moved into the room keeps the heads it framed, unless one stood further out. */
+const ROOM_KEEP_X = 0.15 * W;
+const ROOM_KEEP_Y = 0.08 * H;
+/** The widest (degrees, top to bottom) a lens moved into the room opens to keep its heads in the frame. */
+const ROOM_FOV_MAX = 80;
+
+/** Where the heads of the setup's blocking stand (with the lens's cheats), or only the head in focus, stood by the lens. */
+const headsOf = (s: Setup): V3[] => {
+  const w = s.world;
+  if (!w) {
+    return [s.focusHead];
+  }
+  return cheated(s.stage, w.bl.feet, s.cheats ?? []).map((f, i) => add(f, [0, w.tall[i] ?? 1.5, 0]));
+};
+
+/** Whether a head seen at `q` lands where it was (`was`) or further in, inside the frame's kept margins. */
+const keptIn = (q: { x: number; y: number } | null, was: { x: number; y: number }) =>
+  q !== null &&
+  q.x >= Math.min(was.x, ROOM_KEEP_X) &&
+  q.x <= Math.max(was.x, W - ROOM_KEEP_X) &&
+  q.y >= Math.min(was.y, ROOM_KEEP_Y) &&
+  q.y <= Math.max(was.y, H - ROOM_KEEP_Y);
+
+/**
+ * The setup's lens moved into the room and turned so the heads it framed keep their middle where it was in the frame,
+ * opened wider (up to ROOM_FOV_MAX) until each of them is still in the frame: nearer the frame's middle than 15% of its
+ * width from a side, or where it stood if that was further out (the shoulder of an over-the-shoulder, at the edge).
+ */
 const movedIntoRoom = (room: NonNullable<Stage["room"]>, s: Setup): Setup => {
   const pos = intoRoom(room, s.rest.pos);
-  const q = project(s.rest, s.focusHead);
-  const rest = q ? aimAt(pos, s.focusHead, q.x, q.y, s.rest.fovY, s.rest.roll ?? 0) : { ...s.rest, pos, target: add(s.rest.target, sub(pos, s.rest.pos)) };
+  const roll = s.rest.roll ?? 0;
+  const framed = headsOf(s).flatMap((h) => {
+    const q = project(s.rest, h);
+    return q && q.x > -0.2 * W && q.x < 1.2 * W && q.y > -0.1 * H && q.y < 1.1 * H ? [{ h, q }] : [];
+  });
+  if (framed.length === 0) {
+    const target = add(s.rest.target, sub(pos, s.rest.pos));
+    return { ...s, rest: { ...s.rest, pos, target } };
+  }
+  const n = framed.length;
+  const mid = mul(framed.reduce<V3>((a, f) => add(a, f.h), [0, 0, 0]), 1 / n);
+  const midX = framed.reduce((a, f) => a + f.q.x, 0) / n;
+  const midY = framed.reduce((a, f) => a + f.q.y, 0) / n;
+  let fovY = s.rest.fovY;
+  let rest = aimAt(pos, mid, midX, midY, fovY, roll);
+  while (fovY < ROOM_FOV_MAX && !framed.every((f) => keptIn(project(rest, f.h), f.q))) {
+    fovY = Math.min(ROOM_FOV_MAX, fovY * 1.06);
+    rest = aimAt(pos, mid, midX, midY, fovY, roll);
+  }
   const { right, back } = axesOf(rest);
-  return { ...s, rest, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]) };
+  return { ...s, rest, focal: focalOf(rest), fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]) };
 };
 
 /** The figures the shot's lens cheats (Setup.cheats): which, how far (m, on the floor) from their blocked place, and why. */

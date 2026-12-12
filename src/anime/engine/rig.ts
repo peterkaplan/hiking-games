@@ -221,9 +221,6 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
   // the same rule the other way, never a plank tipped back from the ankles)
   const backBend = opts.modelled === true && posture === "stand" && !gait && forward < -STIFF_LEAN && styleNow() === "cel" ? (forward + STIFF_LEAN) * 1.8 : 0;
   const other = place.other ? { x: place.other.x, y: -place.other.y } : null;
-  // (sat on a set's own seat, at its height: engine/camera.ts says how high, in head radii)
-  const seatFlag = posture === "seat" ? flags.find((f) => f.startsWith("seat-top:")) : undefined;
-  const seatTop = seatFlag === undefined ? Number.NaN : Number(seatFlag.slice("seat-top:".length));
   const leaving = place.gestureFrom === undefined || place.blend === undefined ? null : place.gestureFrom;
   const leftPose = leaving ? POSES[leaving] : undefined;
   const body = solveBody({
@@ -244,7 +241,6 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
     ...(opts.modelled === true && place.breath !== undefined ? { breath: place.breath } : {}),
     ...(place.clock === undefined ? {} : { clock: place.clock }),
     ...(place.reaching ? { reaching: place.reaching } : {}),
-    ...(Number.isFinite(seatTop) ? { seatTop } : {}),
   });
   const O: V3 = [0, 0, 0];
   const proj = (p: V3): { x: number; y: number } => {
