@@ -19,7 +19,17 @@
 type Ctx2D = CanvasRenderingContext2D;
 
 export type GripState = "worn" | "carved" | "fresh";
-export type GripFrame = { state: GripState; face: number; half: number; leather: number; line: number };
+/**
+ * On video only (page/object.ts passes it in the cel finish): what tells a phone that this is the grip of a bow and
+ * not a rod or a rolling pin. The limbs leave the grip and bend away toward the string as they run out of the frame;
+ * the mended bow (`carved`, `fresh`) is strung, the string cheated much closer than life so that it crosses the frame
+ * under the grip, its serving and nocking point in the middle; the broken one (`worn`) has no string, and on the side
+ * clear of the hand the cord binds the break, raw splinters stand out of it, and the limb beyond goes off at a wrong
+ * angle. `string` is where the string runs (y, under the grip), `broken` the side of the break (-1 left, 1 right),
+ * `run` how far the limbs and the string go, past the frame's edge.
+ */
+export type GripBow = { string: number; broken: -1 | 1; run: number };
+export type GripFrame = { state: GripState; face: number; half: number; leather: number; line: number; bow?: GripBow };
 
 const TAU = Math.PI * 2;
 const INK = "#111111";
@@ -92,9 +102,8 @@ const roundWood = (ctx: Ctx2D, state: GripState, x0: number, x1: number, r0: num
   stroke(ctx, line);
 };
 
-/** Leather wound round the grip from x0 to x1: a strap in tight turns, each lapping over the last, a little proud of the wood. */
-const leather = (ctx: Ctx2D, x0: number, x1: number, state: GripState, line: number) => {
-  const r = 0.56;
+/** Leather wound round the grip from x0 to x1: a strap in tight turns, each lapping over the last, a little proud of the wood (`r` half high). */
+const leather = (ctx: Ctx2D, x0: number, x1: number, state: GripState, line: number, r = 0.56) => {
   const lo = Math.min(x0, x1);
   const span = Math.abs(x1 - x0);
   const wrap = () => {
@@ -242,6 +251,10 @@ const nicks = (ctx: Ctx2D, face: number, line: number) => {
  * on the worn, broken bow's right).
  */
 export const drawGrip = (ctx: Ctx2D, f: GripFrame) => {
+  if (f.bow) {
+    drawGripBow(ctx, f, f.bow);
+    return;
+  }
   const { state, face, half, leather: wrap, line } = f;
   ctx.save();
   ctx.lineJoin = "round";
@@ -270,7 +283,208 @@ export const drawGrip = (ctx: Ctx2D, f: GripFrame) => {
 
 /** The grip's silhouette, for a cast shadow. */
 export const gripShadow = (ctx: Ctx2D, f: GripFrame) => {
+  if (f.bow) {
+    // on video: the grip and the limbs as they bend away
+    const out = f.face + f.leather;
+    ctx.fillRect(-out, -0.5, 2 * out, 1.05);
+    for (const side of [-1, 1] as const) {
+      limbShape(ctx, limbOf(f, f.bow, side), side);
+      ctx.fill();
+    }
+    return;
+  }
   ctx.fillRect(-f.half - 0.2, -0.5, 2 * f.half + 0.4, 1.1);
+};
+
+// ---------------------------------------------------------------- the rest of the bow, on video
+
+/** A point along a limb: where it is, the way it heads (radians below level, going outward), half its thickness. */
+type LimbPt = { x: number; y: number; a: number; h: number };
+
+/** A limb's middle line from (x0, y0) outward on `side`, `run` long, heading `bend(t)` and `thick(t)` half thick `t` along it. */
+const limbLine = (side: number, x0: number, y0: number, run: number, bend: (t: number) => number, thick: (t: number) => number) => {
+  const n = 48;
+  const ds = run / n;
+  const pts: LimbPt[] = [];
+  let x = x0;
+  let y = y0;
+  for (let i = 0; i <= n; i += 1) {
+    const t = i * ds;
+    const a = bend(t);
+    pts.push({ x: side * x, y, a, h: thick(t) });
+    x += Math.cos(a) * ds;
+    y += Math.sin(a) * ds;
+  }
+  return pts;
+};
+
+/** Where a limb's edge is, `k` of its half thickness off the middle: -1 the top (its back), 1 the bottom (its belly). */
+const edgeOf = (p: LimbPt, side: number, k: number): [number, number] => [p.x - k * side * Math.sin(p.a) * p.h, p.y + k * Math.cos(p.a) * p.h];
+
+const limbShape = (ctx: Ctx2D, pts: LimbPt[], side: number) => {
+  ctx.beginPath();
+  for (const p of pts) {
+    ctx.lineTo(...edgeOf(p, side, -1));
+  }
+  for (const p of [...pts].reverse()) {
+    ctx.lineTo(...edgeOf(p, side, 1));
+  }
+  ctx.closePath();
+};
+
+/** A whole limb: out of the leather a little slimmer than the grip, tapering and bending down toward the string. */
+const BEND = (t: number) => 0.12 + 2.1 * Math.min(t, 0.62);
+const TAPER = (t: number) => 0.25 + 0.19 * (1 - Math.min(1, t / 0.75)) ** 1.3;
+/** The broken limb past the binding: stepped up at the break and gone off straight at a wrong angle, away from the string. */
+const KINKED = () => -0.72;
+const KINK_TAPER = (t: number) => 0.24 + 0.14 * (1 - Math.min(1, t / 0.8));
+/** How long the cord's binding over the break is, and how far the limb is stepped at the break. */
+const BIND = 0.24;
+const STEP = -0.07;
+
+const limbOf = (f: GripFrame, bow: GripBow, side: -1 | 1) => {
+  const broken = f.state === "worn" && side === bow.broken;
+  return broken ? limbLine(side, f.face + BIND, STEP, bow.run, KINKED, KINK_TAPER) : limbLine(side, f.face + f.leather - 0.02, 0, bow.run, BEND, TAPER);
+};
+
+/** A limb of the bow, lit along its back, shaded along its belly, the grain running along it. */
+const bowLimb = (ctx: Ctx2D, state: GripState, pts: LimbPt[], side: number, line: number) => {
+  const wood = WOOD[state];
+  const along = (k: number) => {
+    ctx.beginPath();
+    for (const p of pts) {
+      ctx.lineTo(...edgeOf(p, side, k));
+    }
+  };
+  limbShape(ctx, pts, side);
+  ctx.fillStyle = wood.body;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  const h = pts[0]?.h ?? 0.4;
+  along(0.78);
+  stroke(ctx, h * 0.55, wood.dark);
+  along(-0.6);
+  stroke(ctx, h * 0.28, wood.lit);
+  for (const k of [-0.25, 0.12, 0.42]) {
+    along(k);
+    stroke(ctx, line * 0.32, wood.grain);
+  }
+  ctx.restore();
+  limbShape(ctx, pts, side);
+  stroke(ctx, line);
+};
+
+/** Raw splinters standing out of the break from under the binding, from `x` (its outer end) on `side`: pale new wood edged in ink. */
+const breakSplinters = (ctx: Ctx2D, x: number, side: number, line: number) => {
+  for (const [y, len, lean, root] of [
+    [-0.34, 0.34, -0.55, 0.07],
+    [-0.12, 0.42, -0.15, 0.08],
+    [0.1, 0.3, 0.25, 0.07],
+    [0.3, 0.26, 0.6, 0.06],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(side * x, y - root);
+    ctx.lineTo(side * (x + len * Math.cos(lean)), y + len * Math.sin(lean));
+    ctx.lineTo(side * x, y + root);
+    ctx.closePath();
+    ctx.fillStyle = "#fbf1d6";
+    ctx.fill();
+    stroke(ctx, line * 0.8);
+  }
+  // and slivers sprung out over the cord, top and bottom
+  for (const [dx, up, len, lean] of [
+    [0.06, -1, 0.3, 0.35],
+    [0.2, -1, 0.22, -0.2],
+    [0.12, 1, 0.24, 0.3],
+  ] as const) {
+    const bx = side * (x - BIND + dx);
+    const by = up * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(bx - 0.035, by);
+    ctx.lineTo(bx + side * lean * len, by + up * len);
+    ctx.lineTo(bx + 0.035, by);
+    ctx.closePath();
+    ctx.fillStyle = "#fbf1d6";
+    ctx.fill();
+    stroke(ctx, line * 0.7);
+  }
+};
+
+/** The split the break has run along the broken limb: a dark jagged crack out from the binding. */
+const limbSplit = (ctx: Ctx2D, pts: LimbPt[], side: number, line: number) => {
+  ctx.beginPath();
+  const n = Math.min(pts.length - 1, 22);
+  for (let i = 0; i <= n; i += 1) {
+    const p = pts[i];
+    if (p) {
+      ctx.lineTo(...edgeOf(p, side, (i % 2 === 0 ? 0.22 : -0.14) * (1 - i / (n + 4))));
+    }
+  }
+  stroke(ctx, line * 1.1);
+};
+
+/**
+ * The string, cheated close under the grip: silver edged in ink, across the whole frame; in its middle the serving
+ * (thread wound over it where the arrow sits) and the brass nocking point.
+ */
+const bowString = (ctx: Ctx2D, y: number, run: number, line: number) => {
+  const across = (x0: number, x1: number, w: number, color: string) => {
+    ctx.beginPath();
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x1, y);
+    stroke(ctx, w, color);
+  };
+  across(-run, run, 0.034, INK);
+  across(-run, run, 0.014, "#eef0f2");
+  // the serving
+  across(-0.3, 0.3, 0.06, INK);
+  across(-0.3, 0.3, 0.036, "#4a4038");
+  for (let x = -0.28; x <= 0.28; x += 0.045) {
+    ctx.beginPath();
+    ctx.moveTo(x - 0.012, y - 0.02);
+    ctx.lineTo(x + 0.012, y + 0.02);
+    stroke(ctx, line * 0.35, "#8a7a68");
+  }
+  // the nocking point: a brass bead clamped on the serving
+  ctx.beginPath();
+  ctx.roundRect(0.04, y - 0.05, 0.06, 0.1, 0.02);
+  ctx.fillStyle = "#c8a048";
+  ctx.fill();
+  stroke(ctx, line * 0.6);
+};
+
+/** The grip close on video (see GripBow): the bow round it, so it reads as a bow at phone size. */
+const drawGripBow = (ctx: Ctx2D, f: GripFrame, bow: GripBow) => {
+  const { state, face, leather: wrap, line } = f;
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  const broken = state === "worn";
+  const left = limbOf(f, bow, -1);
+  const right = limbOf(f, bow, 1);
+  bowLimb(ctx, state, left, -1, line);
+  bowLimb(ctx, state, right, 1, line);
+  if (broken) {
+    limbSplit(ctx, bow.broken < 0 ? left : right, bow.broken, line);
+  }
+  roundWood(ctx, state, -face - 0.02, face + 0.02, 0.5, 0.5, line, 11);
+  if (broken) {
+    nicks(ctx, face, line);
+  }
+  for (const side of [-1, 1] as const) {
+    if (!(broken && side === bow.broken)) {
+      leather(ctx, side * face, side * (face + wrap), state, line, 0.52);
+    }
+  }
+  if (broken) {
+    // the bow snapped just past the grip: the splinters out of the break, and the cord over it
+    breakSplinters(ctx, face + BIND, bow.broken, line);
+    cordBinding(ctx, bow.broken * face, bow.broken * (face + BIND), line);
+  } else {
+    bowString(ctx, bow.string, bow.run + face, line);
+  }
+  ctx.restore();
 };
 
 // ---------------------------------------------------------------- hands

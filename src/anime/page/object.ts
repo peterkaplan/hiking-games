@@ -26,7 +26,8 @@ const INK = "#111111";
 const PAPER = "#ffffff";
 
 type Time = "night" | "day" | "dawn";
-type Look = { obj: ObjectShot; on: Surface; time: Time; rows: string[]; w: number; h: number; seed: number; mend: boolean };
+/** `screen`: drawn for the video's cel finish (render/spell.ts asks for it), where a few things are drawn for a phone. */
+type Look = { obj: ObjectShot; on: Surface; time: Time; rows: string[]; w: number; h: number; seed: number; mend: boolean; screen: boolean };
 
 /**
  * Chapter 2's things ("My Skill Is Only [Repair]?!"): the guild's crystal ball, the band that springs off it, the
@@ -1450,10 +1451,16 @@ const gripInsert = (ctx: Ctx2D, look: Look, g: number): Drawn => {
   const reach = look.w / 2 / g;
   const leatherW = Math.min(0.9, reach * 0.24);
   const face = Math.max(reach * 0.62, reach - leatherW - 0.25);
-  const frame: GripFrame = { state, face, half: reach + 0.4, leather: leatherW, line: inkLine(g, g, 0.012) };
   // the words: left-aligned on the bare wood, as wide as it is
   const beside = state === "carved" && thumb;
   const pad = 0.12;
+  // on video the words keep the page's size and place, and the rest of the bow is drawn round them (grip.ts GripBow):
+  // the bare wood only just wider than the words and the leather slim, so the limbs show leaving it; the string under
+  // the grip; the break on the side clear of the hand
+  const wood = look.screen ? face - pad + 0.03 : face;
+  const frame: GripFrame = look.screen
+    ? { state, face: wood, half: reach + 0.4, leather: 0.1, line: inkLine(g, g, 0.012), bow: { string: 0.8, broken: -1, run: reach + 0.7 - wood } }
+    : { state, face, half: reach + 0.4, leather: leatherW, line: inkLine(g, g, 0.012) };
   const rows = look.rows.length > 0 ? look.rows : GRIP_WORDS;
   const width = (2 * face - 2 * pad) * g;
   const text = fit(ctx, rows, width, g * 0.86, g * 0.17, 800);
@@ -1497,7 +1504,8 @@ const gripInsert = (ctx: Ctx2D, look: Look, g: number): Drawn => {
       tip.y = above + r + 0.02;
     }
   }
-  const handAt = tip.x + 0.75;
+  // (on video a hand with no thumb on the words closes round the middle of the wood, clear of the limbs)
+  const handAt = look.screen && !thumb ? 0.05 : tip.x + 0.75;
   ctx.save();
   ctx.scale(g, g);
   if (held) {
@@ -1538,7 +1546,17 @@ const gripInsert = (ctx: Ctx2D, look: Look, g: number): Drawn => {
   ctx.save();
   ctx.scale(g, g);
   if (state === "worn") {
-    drawWornPatch(ctx, frame.line);
+    if (look.screen) {
+      // (on video the wood is only as long as the words: the patch stays on it)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-wood, -0.5, 2 * wood, 1);
+      ctx.clip();
+      drawWornPatch(ctx, frame.line);
+      ctx.restore();
+    } else {
+      drawWornPatch(ctx, frame.line);
+    }
   }
   if (held) {
     drawFingers(ctx, handAt, child ? 0.2 : 0.27, frame.line, skin);
@@ -1617,8 +1635,11 @@ const sizeFor = (kind: string, w: number, h: number, low: boolean) => {
  */
 const SMALLEST: Record<string, number> = { phone: MIN_TEXT * 15, sheet: MIN_TEXT * 22, paper: MIN_TEXT * 22, order: MIN_TEXT * 22 };
 
-/** Where chapter 2's things stand: the ball upright on the counter, the bow on the diagonal, the grip across the middle. */
-const placeCh02 = (obj: ObjectShot, w: number, h: number) => {
+/**
+ * Where chapter 2's things stand: the ball upright on the counter, the bow on the diagonal, the grip across the middle
+ * (on video, `screen`, a little high, so the string under it clears the balloons along the foot of the frame).
+ */
+const placeCh02 = (obj: ObjectShot, w: number, h: number, screen = false) => {
   const low = obj.view === "low";
   if (STANDING.has(obj.kind)) {
     // ball top to plinth foot, the foot near the counter's front edge
@@ -1629,14 +1650,14 @@ const placeCh02 = (obj: ObjectShot, w: number, h: number) => {
     return { u: Math.hypot(w, h) * (low ? 0.7 : 0.8), cx: w * 0.5, cy: low ? h * 0.64 : h * 0.5, squash: low ? 0.78 : 1 };
   }
   if (obj.kind === "bow-grip") {
-    return { u: Math.min(h * 0.5, w * 0.45), cx: w * 0.5, cy: h * 0.5, squash: 1 };
+    return { u: Math.min(h * 0.5, w * 0.45), cx: w * 0.5, cy: h * (screen ? 0.4 : 0.5), squash: 1 };
   }
   return null;
 };
 
 /** Where the object lies in the panel and how big: a little lower in a low view, laid back but cheated upright enough that its words still read. */
-const placeOf = (obj: ObjectShot, w: number, h: number) => {
-  const ch02 = placeCh02(obj, w, h);
+const placeOf = (obj: ObjectShot, w: number, h: number, screen = false) => {
+  const ch02 = placeCh02(obj, w, h, screen);
   if (ch02) {
     return ch02;
   }
@@ -1651,9 +1672,18 @@ const placeOf = (obj: ObjectShot, w: number, h: number) => {
 /**
  * Draw an object insert over the whole picture canvas (`k` canvas px per page
  * px). Returns warnings: words that could not be fitted at the smallest
- * readable size.
+ * readable size. `opts.screen` is for the video's cel finish only (render/spell.ts): the page never passes it.
  */
-export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, location: string, night: boolean, rows: string[], k: number, fx: string[] = []): string[] => {
+export const drawObjectPanel = (
+  canvas: HTMLCanvasElement,
+  obj: ObjectShot,
+  location: string,
+  night: boolean,
+  rows: string[],
+  k: number,
+  fx: string[] = [],
+  opts: { screen?: boolean } = {}
+): string[] => {
   const ctx = canvas.getContext("2d");
   const notes: string[] = [];
   if (!ctx) {
@@ -1669,13 +1699,23 @@ export const drawObjectPanel = (canvas: HTMLCanvasElement, obj: ObjectShot, loca
     time = "dawn";
   }
   time = obj.time ?? time;
-  const look: Look = { obj, on: obj.on ?? surfaceOf(location, obj.kind), time, rows, w, h, seed: hash(`${obj.kind}${location}${rows.join()}`), mend: fx.includes("repair") };
+  const look: Look = {
+    obj,
+    on: obj.on ?? surfaceOf(location, obj.kind),
+    time,
+    rows,
+    w,
+    h,
+    seed: hash(`${obj.kind}${location}${rows.join()}`),
+    mend: fx.includes("repair"),
+    screen: opts.screen === true,
+  };
   const low = obj.view === "low" || STANDING.has(obj.kind);
   const draw = OBJECTS[obj.kind];
   if (!draw) {
     notes.push(`object=${obj.kind} is not an object I can draw (${[...OBJECT_KINDS].join(", ")}).`);
   }
-  const { u, cx, cy, squash } = placeOf(obj, w, h);
+  const { u, cx, cy, squash } = placeOf(obj, w, h, look.screen);
   const isSword = obj.kind.startsWith("sword");
   // a sword lies along the diagonal, point to the top right; anything else turned a little
   const turn = isSword || LONG.has(obj.kind) ? Math.atan2(w, h * squash) : (TURN[obj.kind] ?? (look.seed % 2 === 0 ? 1 : -1) * (obj.kind === "phone" || obj.kind === "sheet" ? 0.12 : 0.35));

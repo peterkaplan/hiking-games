@@ -2359,7 +2359,8 @@ export const drawCast = (
       // what the [Repair] has mended is drawn mended from the moment it comes whole
       const kind = mended && prop.kind === "sword-broken" ? "sword-legendary" : prop.kind;
       blade = blade || kind === "sword-legendary";
-      drawProp(lctx, dark ? { ...prop, kind, x: at, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : { ...prop, kind }, time, hand);
+      // (the cel finish draws a few things for a phone: props.ts)
+      drawProp(lctx, dark ? { ...prop, kind, x: at, y: prop.holder.y + prop.u * 4.2, angle: 0.08 } : { ...prop, kind }, time, hand, cel);
     }
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!cel) {

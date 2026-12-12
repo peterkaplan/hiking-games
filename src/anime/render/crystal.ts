@@ -642,7 +642,8 @@ const bandFlying = (ctx: Ctx2D, line: number) => {
   ctx.restore();
 };
 
-export type CrystalOpts = { line: number; time?: number; band?: BandAt; held?: boolean };
+/** `screen`: drawn for the video's cel finish (props.ts passes it there only), where the old ball is drawn as glass for a phone. */
+export type CrystalOpts = { line: number; time?: number; band?: BandAt; held?: boolean; screen?: boolean };
 
 /** Draw the ball on its stand in its own units (the ball's middle at the origin, radius 1). */
 export const drawCrystal = (ctx: Ctx2D, state: CrystalState, opts: CrystalOpts) => {

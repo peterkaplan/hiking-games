@@ -1,6 +1,6 @@
 import type { PropAt } from "../engine/stage";
 import { clamp, TAU } from "../engine/util";
-import { BOW, drawBow } from "./bow";
+import { BOW, drawBow, SCREEN_BOW } from "./bow";
 import { fistOnGrip } from "./cel";
 import { BALL, type CrystalState, drawCrystal } from "./crystal";
 import { drawSword } from "./sword";
@@ -1042,22 +1042,26 @@ const BALL_HELD = 0.62;
  * The guild's crystal ball on its stand (crystal.ts), held: its stand's foot on the palm, or held up in both hands
  * by the plinth (`cup`), the fingers round its ends.
  */
-const crystalHeldOf = (state: CrystalState) => (ctx: Ctx2D, _prop: PropAt, time: number) => {
-  ctx.save();
-  ctx.translate(0, 0.1 - BALL.foot * BALL_HELD);
-  ctx.scale(BALL_HELD, BALL_HELD);
-  drawCrystal(ctx, state, { line: 0.05 / BALL_HELD, time, held: true });
-  ctx.restore();
-};
+const crystalHeldOf =
+  (state: CrystalState, screen = false) =>
+  (ctx: Ctx2D, _prop: PropAt, time: number) => {
+    ctx.save();
+    ctx.translate(0, 0.1 - BALL.foot * BALL_HELD);
+    ctx.scale(BALL_HELD, BALL_HELD);
+    drawCrystal(ctx, state, { line: 0.05 / BALL_HELD, time, held: true, ...(screen ? { screen } : {}) });
+    ctx.restore();
+  };
 
 /**
  * Elowen's bow snapped at the grip and bound with cord (bow.ts), held upright by the lower limb just under the
- * binding, so the cord, the splinters and the upper half bent off true all stand clear above the fist.
+ * binding, so the cord, the splinters and the upper half bent off true all stand clear above the fist. On video
+ * (`screen`, the cel finish) it is drawn as bow.ts's SCREEN_BOW: bent hard at the break, so it reads as snapped
+ * at phone size.
  */
-const longbowBroken = (ctx: Ctx2D) => {
+const longbowBrokenOf = (screen: boolean) => (ctx: Ctx2D) => {
   ctx.save();
   ctx.translate(0, -(BOW.bindBottom + 0.3));
-  drawBow(ctx, "broken", 0.05);
+  drawBow(ctx, "broken", 0.05, screen ? SCREEN_BOW : undefined);
   ctx.restore();
 };
 
@@ -1166,7 +1170,7 @@ const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
   "crystal-old": crystalHeldOf("old"),
   "crystal-old-cracked": crystalHeldOf("cracked"),
   "crystal-clear": crystalHeldOf("clear"),
-  "longbow-broken": longbowBroken,
+  "longbow-broken": longbowBrokenOf(false),
   tankard,
   club,
   "sword-broken": swordOf("broken"),
@@ -1197,6 +1201,14 @@ const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
   tea,
   goblet,
   umbrella,
+};
+
+/** The few things drawn otherwise on video, in the cel finish, so that they read at phone size (see drawProp). */
+const SCREEN_DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
+  "crystal-old": crystalHeldOf("old", true),
+  "crystal-old-cracked": crystalHeldOf("cracked", true),
+  "crystal-clear": crystalHeldOf("clear", true),
+  "longbow-broken": longbowBrokenOf(true),
 };
 
 /** The skin of the hand holding a thing: a thumb laid over it is drawn in it. */
@@ -1250,9 +1262,13 @@ const thumb = (ctx: Ctx2D, lx: number, below: boolean, hand: HandSkin, edge = 0.
   ctx.restore();
 };
 
-/** One held thing where the stage says it is. In a wide shot it is drawn a little large, or it would be a speck. */
-export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin = PALE_HAND) => {
-  const draw = DRAW[prop.kind];
+/**
+ * One held thing where the stage says it is. In a wide shot it is drawn a little large, or it would be a speck.
+ * `screen` is the video's cel finish (render/final.ts passes it): the broken bow and the old crystal ball are drawn
+ * for a phone there, and as the manga page draws them everywhere else.
+ */
+export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin = PALE_HAND, screen = false) => {
+  const draw = (screen ? SCREEN_DRAW[prop.kind] : undefined) ?? DRAW[prop.kind];
   if (!draw || prop.shown <= 0) {
     return;
   }

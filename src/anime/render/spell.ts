@@ -4,6 +4,7 @@ import { clamp, fxTime, rng } from "../engine/util";
 import { slash as pageSlash } from "../page/magic";
 import { drawObjectPanel, swordPoints } from "../page/object";
 import type { ObjectShot, Surface } from "../page/types";
+import { styleNow } from "./style";
 
 /**
  * The fantasy series' effects on video, animated: the manga page's magic
@@ -489,7 +490,8 @@ const panel = (shot: Shot, obj: ObjectShot, fx: string[], width: number, height:
   canvas.height = height;
   const rows = shot.lines.filter((l) => l.kind === "system" && l.form !== "status").flatMap((l) => l.text.split(" / "));
   const night = shot.fx.includes("dark") || !shot.location.endsWith("-dawn");
-  drawObjectPanel(canvas, obj, shot.location, night, rows, width / W, fx);
+  // (in the cel finish a few things are drawn for a phone: object.ts `screen`)
+  drawObjectPanel(canvas, obj, shot.location, night, rows, width / W, fx, { screen: styleNow() === "cel" });
   cache.set(key, canvas);
   return canvas;
 };
