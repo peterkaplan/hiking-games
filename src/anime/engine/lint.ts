@@ -61,6 +61,15 @@ const checkHook = (episode: Episode, out: Diagnostic[]) => {
       message: `Hook lands in ${first.duration.toFixed(1)}s with a line on screen.`,
     });
   }
+  if (first.object || first.subjects.length === 0) {
+    out.push({
+      level: "warn",
+      shot: 0,
+      line: first.src,
+      message:
+        "The first frame is a thing or an empty set. Open on a face in the middle of the action: viewers decide in the first second.",
+    });
+  }
   if (!episode.hookline) {
     out.push({
       level: "warn",
@@ -79,10 +88,10 @@ const checkPace = (episode: Episode, out: Diagnostic[]) => {
       level: "warn",
       message: `Runtime is ${duration.toFixed(1)}s. A short wants 15 to 40s.`,
     });
-  } else if (!short && (duration < 55 || duration > 180)) {
+  } else if (!short && (duration < 60 || duration > 80)) {
     out.push({
       level: "warn",
-      message: `Runtime is ${duration.toFixed(1)}s. Aim for 15 to 40s as a short or 55s to 3 minutes as an episode.`,
+      message: `Runtime is ${duration.toFixed(1)}s. Aim for 15 to 40s as a short or about 70s (60 to 80) as an episode.`,
     });
   } else {
     out.push({ level: "ok", message: `Runtime ${duration.toFixed(1)}s.` });
@@ -120,6 +129,32 @@ const checkPace = (episode: Episode, out: Diagnostic[]) => {
         });
       }
     }
+  }
+};
+
+/** Spoken line kinds: a voice is heard while one of these plays. */
+const SPOKEN = new Set(["say", "think", "narr"]);
+/** The longest stretch without a voice an episode may hold (the producer's rule: a voice at all times). */
+const VOICE_GAP = 1.5;
+
+const checkVoice = (episode: Episode, out: Diagnostic[]) => {
+  const spans = episode.shots
+    .flatMap((shot) => shot.lines.filter((l) => SPOKEN.has(l.kind)).map((l) => ({ from: shot.start + l.start, to: shot.start + l.end })))
+    .sort((a, b) => a.from - b.from);
+  let heard = 0;
+  let gaps = 0;
+  for (const span of [...spans, { from: episode.duration, to: episode.duration }]) {
+    if (span.from - heard > VOICE_GAP) {
+      gaps += 1;
+      out.push({
+        level: "warn",
+        message: `No voice for ${(span.from - heard).toFixed(1)}s from ${heard.toFixed(1)}s. Keep a voice going: at most ${VOICE_GAP}s without one.`,
+      });
+    }
+    heard = Math.max(heard, span.to);
+  }
+  if (gaps === 0) {
+    out.push({ level: "ok", message: `A voice is heard throughout (no gap over ${VOICE_GAP}s).` });
   }
 };
 
@@ -257,6 +292,7 @@ export const lintEpisode = (episode: Episode): Diagnostic[] => {
   }
   checkHook(episode, out);
   checkPace(episode, out);
+  checkVoice(episode, out);
   checkBeats(episode, out);
   checkTexture(episode, out);
   checkTalk(episode, out);

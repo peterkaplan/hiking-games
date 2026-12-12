@@ -171,3 +171,15 @@ A harem isekai serial (`manga/harem/plan.md`). Chapter 1 is the agreed book `rep
 - Narration boxes are Kaito's own voice-over; silent panels are silent shots; sound words are sounds, lettered on screen only where a viewer with the sound off would miss the event.
 - Screen direction: in the void Kaito is on the left and Aria on the right; in the throne room the circle is on the left and the throne on the right, Kaito and Takeru face right toward the king with Takeru on Kaito's right; outside, the castle, its doors and its junk heap are on screen right and Kaito faces right toward them.
 - What is true: [Repair] restores anything to its original state; the castle ranks it F. Takeru Kurogane, 17, is [Hero] Rank S. The sword from the junk is Dragonslayer Gram, Rank LEGENDARY. Kaito leaves the castle with three copper coins; bread costs five.
+
+## Producer note, 12 December 2026: the 2:20 cut lost its audience at the door
+
+The Reel of repair-ep01 at 2:20 (the adaptation in the cel finish) is the worst performer so far: about half the viewers gone within the first few seconds, about 30% left by about 15 s, under 20% at the end; skip rate 30.4% against a typical 26.7%; average watch 28 s. It opened on the boss's text on a phone, a grey screen with a whispered thought, for about five seconds. The middle held: who stayed past 15 s mostly stayed.
+
+Decisions:
+- Episodes go back to about 70 seconds (60 to 80), faster paced.
+- A voice at all times: no stretch over 1.5 s without someone speaking or thinking aloud (the lint counts it). Silence is not a beat on a scrolling feed.
+- Interesting at all times: every few seconds a new want, a joke or a turn.
+- The first frame is a face in the middle of the action, never a phone screen, a thing or an empty set. The premise is said in the first two seconds.
+- Episode 2 starts after the staging engine work (people standing in the room, reaches that land).
+
