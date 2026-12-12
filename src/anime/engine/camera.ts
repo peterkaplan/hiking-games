@@ -5,7 +5,8 @@ import { type Blocking, blockingOf, FAR_B, feetAt, grabsArm, halfSeen, holdsOn, 
 import { focusOf, H, OVERLAYS, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE, skeleton } from "./rig";
-import { PICK_GESTURE, type FloorPick, reachHands } from "./reach";
+import { type LeafPush, PICK_GESTURE, type FloorPick, reachHands } from "./reach";
+import { doorOpenAt } from "../render/backgrounds";
 import { captionTimeOf, propsAt, type Staged, stageAt } from "./stage";
 import { propOfMove } from "./vocab";
 import { bodyMode } from "../render/body-mode";
@@ -2117,8 +2118,8 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
     aimHands(s.world, figures);
     // a hand goes down for a thing let fall earlier in the scene, and comes up with it
     const picks = picksOf(episode, shot, cam, figures, localT);
-    // hands aimed at someone land on them (engine/reach.ts)
-    reachHands(episode, shot, figures, s.world.bl.partner, localT, picks);
+    // hands aimed at someone land on them (engine/reach.ts), and whoever shuts doors on himself has his on their edges
+    reachHands(episode, shot, figures, s.world.bl.partner, localT, picks, inTheGap(episode, shot, s.stage, cam, figures, localT));
     // ...and eyes look at them
     aimEyes(s.world, cam, focal, figures);
   }
@@ -2387,6 +2388,56 @@ const shuffleOf = (episode: Episode, shot: Shot): ((t: number, feet: V3[]) => V3
  * Everyone in the shot taking up a thing that lies on the floor: their hand sent down to it (engine/reach.ts) as the
  * moment comes, closed on it at that moment, and brought back up to the gesture the script gives them after.
  */
+/** The height up from his feet (m) at which a man shutting doors on himself holds their edges (as final.ts leafGap3d). */
+const LEAF_HOLD = 1.25;
+/** ...each hand that far inside its leaf's edge (head radii in the frame). */
+const LEAF_HAND_IN = 0.45;
+
+/**
+ * (the cel finish) A man in the gap of doors slammed from behind (`shut@t`, `silhouette`), seen against the light: drawn
+ * in the middle of the gap between the leaves' meeting edges, where the lens sees them as the set draws them that
+ * instant (seen at a slant the gap runs across the frame as they swing to), and those edges at the height of his hands,
+ * held in his own plane, so his arms go out to them across the frame. Moves each such figure's frame points into the
+ * gap and returns where his hands go; nothing once the leaves have met.
+ */
+const inTheGap = (episode: Episode, shot: Shot, stage: Stage, cam: WorldCam, figures: FigureIn3d[], localT: number): LeafPush[] => {
+  const leaves = stage.leaves;
+  if (!(stagingCel() && leaves && shot.fx.includes("shut"))) {
+    return [];
+  }
+  // (the set swings its leaves in twentieths)
+  const open = Math.round(doorOpenAt(shot, localT) * 20) / 20;
+  if (open <= 0) {
+    return [];
+  }
+  const angle = Math.acos(1 - 0.8 * open);
+  const along = leaves.half - 0.01;
+  const out: LeafPush[] = [];
+  for (const f of figures) {
+    const id = f.place.subject.id;
+    if (!(f.place.subject.flags.includes("silhouette") && LOOK_TABLE[episode.cast[id]?.look ?? ""]?.male) || f.place.hidden) {
+      continue;
+    }
+    const y = f.stood.feet[1] + LEAF_HOLD;
+    const edge = (side: number) => project(cam, [side * (leaves.half - along * Math.cos(angle)), y, leaves.z + along * Math.sin(angle)]);
+    const a = edge(-1);
+    const b = edge(1);
+    if (!(a && b)) {
+      continue;
+    }
+    const dx = (a.x + b.x) / 2 - f.floor.x;
+    f.place = { ...f.place, x: f.place.x + dx };
+    f.pivot = { ...f.pivot, x: f.pivot.x + dx };
+    f.floor = { ...f.floor, x: f.floor.x + dx };
+    f.top = { ...f.top, x: f.top.x + dx };
+    f.aside = { ...f.aside, x: f.aside.x + dx };
+    // (each hand on the back of its leaf, just inside the edge, so the hand is seen in the gap, not on the leaf's face)
+    const inset = Math.sign(b.x - a.x) * Math.min(Math.abs(b.x - a.x) / 2, f.place.u * LEAF_HAND_IN);
+    out.push({ index: f.index, edges: [{ x: a.x + inset, y: a.y, depth: f.depth }, { x: b.x - inset, y: b.y, depth: f.depth }] });
+  }
+  return out;
+};
+
 const picksOf = (episode: Episode, shot: Shot, cam: WorldCam, figures: FigureIn3d[], localT: number): FloorPick[] => {
   const lying = lyingOf(episode, shot);
   const out: FloorPick[] = [];

@@ -1958,9 +1958,7 @@ export const drawCast = (
     // (in a 3D set the leaves are there to hide it: what of it the set hides goes, below)
     const gap = silhouette && shot.location === "doors" && !world3d ? doorGap(shot, localT) : null;
     const fig3 = world3d?.byPlace.get(place) ?? null;
-    // (where the drawn shape of a man shutting the doors has its eyes, when it is not where the rig's head is)
-    let manEyes: { x: number; y: number } | null = null;
-    // (in a 3D set, a man shutting the doors on himself is the drawn shape too, his hands riding the leaves' edges)
+    // (in a 3D set, a man shutting the doors on himself: where the leaves' edges are)
     const shutting = silhouette && fig3 && world3d && shot.fx.includes("shut") && lookFor(episode, place.subject.id).male ? leafGap3d(shot, fig3, world3d, localT) : null;
     if (silhouette && !cel) {
       // lit from behind, the figure throws its shadow down the floor towards the lens
@@ -2027,7 +2025,9 @@ export const drawCast = (
       setKeyLight([light.screenKey[0] * facing, light.screenKey[1], light.screenKey[2]]);
       // (the cast seam's CharState.key, [screenKey.x * facing, screenKey.y] for the head and hands, goes here once it lands)
     }
-    if (silhouette && (shutting || !cel) && lookFor(episode, place.subject.id).male) {
+    // (standing in the room he is his own posed figure against the light, his hands on the leaves: engine/reach.ts)
+    const posedShut = Boolean(shutting && stagingOn());
+    if (silhouette && ((shutting && !posedShut) || !cel) && lookFor(episode, place.subject.id).male) {
       // against the light a man is one drawn shape, at a grown man's proportions; the rig's big head reads as a boy
       // ...whose arms follow the rig's when they are thrown wide
       // ...or reach out to the leaves he is pushing shut
@@ -2038,10 +2038,6 @@ export const drawCast = (
       const spread = Math.max(pushing, clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75));
       const feet = shutting ? shutting.feet : place.y + place.u * 15.3;
       drawStandingMan(lctx, (shutting ? shutting.centre : place.x) + peekOf(shot, place), feet, place.u * 17.4, spread);
-      if (shutting && stagingOn()) {
-        // (square to the lens in the gap, his eyes either side of the drawn head's middle)
-        manEyes = { x: shutting.centre + peekOf(shot, place), y: feet - place.u * 17.4 * (1 - 0.066) + place.u * 0.15 };
-      }
     } else {
       // under the photography a kerb sat on is printed apart, in the scene's light, and laid with the set (below)
       const seatSink = planes && light && !armsOnly ? seatLayerFor(layer) : null;
@@ -2165,26 +2161,13 @@ export const drawCast = (
       lctx.shadowColor = look.eye;
       lctx.shadowBlur = 30 * pixel;
       const facing = place.turn < 0 ? -1 : 1;
-      const eyes = manEyes
-        ? ([
-            [-0.32, 0.15],
-            [0.32, 0.15],
-          ] as const)
-        : ([
-            [-0.07, 0.2],
-            [0.53, 0.13],
-          ] as const);
+      const eyes = [
+        [-0.07, 0.2],
+        [0.53, 0.13],
+      ] as const;
       for (const [ex, ew] of eyes) {
         lctx.beginPath();
-        lctx.ellipse(
-          (manEyes?.x ?? place.x) + ex * facing * place.u,
-          manEyes ? manEyes.y : place.y + 0.2 * place.u,
-          ew * place.u,
-          0.05 * place.u,
-          0,
-          0,
-          Math.PI * 2
-        );
+        lctx.ellipse(place.x + ex * facing * place.u, place.y + 0.2 * place.u, ew * place.u, 0.05 * place.u, 0, 0, Math.PI * 2);
         lctx.fill();
       }
       lctx.shadowBlur = 0;
@@ -2292,7 +2275,7 @@ export const drawCast = (
     if (gap !== null && shot.fx.includes("shut")) {
       drawPush(planes?.mid ?? ctx, place, gap);
     }
-    if (shutting) {
+    if (shutting && !stagingOn()) {
       drawPush(planes?.mid ?? ctx, place, shutting.gap, shutting.centre, shutting.feet);
     }
   }

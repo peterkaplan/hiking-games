@@ -894,12 +894,55 @@ const clutch = (them: Drawn, gesture: string, spots: [Spot, Spot], k: number): H
   return hands;
 };
 
+/** A man shutting doors on himself (camera.ts inTheGap): whose hands, and the leaves' meeting edges as the frame has them. */
+export type LeafPush = { index: number; edges: [Spot, Spot] };
+
+/**
+ * Both hands of someone in the gap of doors being shut sent onto the leaves' meeting edges, the palm flat on each,
+ * each hand to the edge on its own side of the frame.
+ */
+/** How far the fingers of a hand flat on a leaf lean out from straight up (of the rise). */
+const PUSH_FINGERS_OUT = 0.3;
+
+const pushHands = (me: Drawn, gesture: string, edges: [Spot, Spot]): HandGoal[] => {
+  const shoulders = [1, -1].map((side) => ({ side, x: rigToFrame(me, (side > 0 ? me.sk.right : me.sk.left).shoulder).x }));
+  shoulders.sort((a, b) => a.x - b.x);
+  const sorted = [...edges].sort((a, b) => a.x - b.x);
+  const hands: HandGoal[] = [];
+  for (const [i, { side }] of shoulders.entries()) {
+    const at = sorted[i];
+    if (!at) {
+      continue;
+    }
+    const shoulderRig = (side > 0 ? me.sk.right : me.sk.left).shoulder;
+    const goalRig = frameToRig(me, at);
+    const along = Math.atan2(goalRig.y - shoulderRig.y, goalRig.x - shoulderRig.x);
+    // (the heel of the hand on the edge, the wrist short of it along the arm; the palm flat on the leaf, fingers up)
+    const short = handSizeOf(Boolean(me.look?.male)) * HAND_SCALE * 0.4;
+    const w: Pt = { x: goalRig.x - Math.cos(along) * short, y: goalRig.y - Math.sin(along) * short };
+    const aim = Math.atan2(-1, PUSH_FINGERS_OUT * Math.sign(goalRig.x - shoulderRig.x));
+    hands.push({ gesture, side, hand: rigToBody(me.view, w, (me.f.depth - at.depth) / HEAD_R), pole: [side * 0.6, -1, -0.5], grip: "flat", aim });
+  }
+  return hands;
+};
+
 /**
  * Put the hands of everyone in the shot who reaches for someone on them, at this instant (`figures` as camera.ts
- * shotWorldOf has stood them; `partner` the blocking's, by index). Sets each place's `reaching`.
+ * shotWorldOf has stood them; `partner` the blocking's, by index). Sets each place's `reaching`. (`pushes`: someone
+ * shutting doors on himself, his hands on their edges.)
  */
-export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], partner: number[], localT: number, picks: FloorPick[] = []) => {
+export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], partner: number[], localT: number, picks: FloorPick[] = [], pushes: LeafPush[] = []) => {
   const byIndex = new Map(figures.map((f) => [f.index, f]));
+  for (const push of pushes) {
+    const f = byIndex.get(push.index);
+    const me = f ? drawnOf(episode, f) : null;
+    if (!(f && me)) {
+      continue;
+    }
+    // (the same hands whatever gesture is struck: from the cut they are on the leaves until the leaves meet)
+    const gestures = new Set([f.place.gesture ?? f.place.subject.pose, ...(f.place.gestureFrom ? [f.place.gestureFrom] : [])]);
+    f.place = { ...f.place, reaching: { hands: [...gestures].flatMap((g) => pushHands(me, g, push.edges)) } };
+  }
   for (const pick of picks) {
     const f = byIndex.get(pick.index);
     const me = f ? drawnOf(episode, f) : null;
