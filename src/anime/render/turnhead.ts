@@ -464,7 +464,7 @@ const LINE_W = 0.024;
 type Lock = { u0: number; y0: number; u1: number; y1: number; w: number; lift?: number };
 
 /** A tail tied at height `y` on the back of the head; `drift` is how far it lies over to one side as it hangs (so square on it shows by the neck). */
-type Tail = { y: number; len: number; w: number; drift?: number };
+type Tail = { y: number; len: number; w: number; drift?: number; braid?: boolean };
 
 type Cut = {
   thick: number;
@@ -592,6 +592,20 @@ const CUTS: Record<string, Cut> = {
     teeth: 34,
     fringe: [],
     sides: [],
+  },
+  // drawn back off the face from a middle parting into one long braid from the nape, lying over a shoulder: a grown
+  // woman's hair, so never the loose hair of the girl she was (Elowen's mother)
+  braid: {
+    thick: 0.08,
+    edge: [[0, -0.9, 0], [0.5, -0.88, 0], [0.85, -0.8, 0], [1.12, -0.58, 0], [1.3, -0.2, 0], [1.42, 0.04, 0], ...PULLED_EDGE.slice(5)],
+    teeth: 0,
+    fringe: [
+      ...fan({ n: 2, from: -0.85, to: -0.3, tip: (k) => -0.58 - k * 0.14, w: 0.42, sweep: -0.22, part: -0.04, root: -1.38 }),
+      ...fan({ n: 2, from: 0.3, to: 0.85, tip: (k) => -0.72 + k * 0.14, w: 0.42, sweep: 0.22, part: 0.04, root: -1.38 }),
+    ],
+    sides: [],
+    tail: { y: 0.12, len: 3.6, w: 0.2, drift: 0.85, braid: true },
+    pulled: true,
   },
   // long, parted in the middle, falling past the shoulders
   flowing: {
@@ -1046,9 +1060,27 @@ const drawTail = (ctx: Ctx2D, T: Turned, sway: number) => {
   ctx.fill();
   const dark = lum(look.hair) < 0.2;
   const strand = dark ? look.hairLight : look.hairLine;
-  for (const k of [-0.4, 0.15, 0.5]) {
-    const line = t.mid.slice(2, 10).map((p, i): P => mixP(p, (k < 0 ? t.left : t.right)[i + 2] as P, Math.abs(k)));
-    brush(ctx, smooth(line, 4), { w: [0, 0.011, 0.009, 0], color: strand, alpha: 0.8 });
+  if (T.cut.tail?.braid) {
+    // a plait: each crossing a V down the braid, edge to middle and back
+    ctx.lineWidth = LINE_W * 0.9;
+    ctx.strokeStyle = look.hairLine;
+    for (let i = 1; i < 11; i += 1) {
+      const l = t.left[i] as P;
+      const r = t.right[i] as P;
+      const c = mixP(t.mid[i] as P, t.mid[i + 1] as P, 0.85);
+      const lc = mixP(l, c, 0.5);
+      const rc = mixP(r, c, 0.5);
+      ctx.beginPath();
+      ctx.moveTo(l[0], l[1]);
+      ctx.quadraticCurveTo(lc[0], lc[1] + 0.02, c[0], c[1]);
+      ctx.quadraticCurveTo(rc[0], rc[1] + 0.02, r[0], r[1]);
+      ctx.stroke();
+    }
+  } else {
+    for (const k of [-0.4, 0.15, 0.5]) {
+      const line = t.mid.slice(2, 10).map((p, i): P => mixP(p, (k < 0 ? t.left : t.right)[i + 2] as P, Math.abs(k)));
+      brush(ctx, smooth(line, 4), { w: [0, 0.011, 0.009, 0], color: strand, alpha: 0.8 });
+    }
   }
   // the tie
   ctx.beginPath();
@@ -1762,6 +1794,61 @@ const drawBeard = (ctx: Ctx2D, T: Turned, m: Mods) => {
   }
 };
 
+/**
+ * A full beard (`fullbeard`): up the cheeks to the cheekbones, a heavy spade of it well below the chin, ragged at its
+ * foot, and a moustache over the lip. Drawn before the mouth, so a mouth that opens to shout opens in the beard.
+ */
+const drawFullBeard = (ctx: Ctx2D, T: Turned, m: Mods) => {
+  const { b, L, look } = T;
+  const edge: P[] = [];
+  const lower: P[] = [];
+  for (let i = 0; i <= 22; i += 1) {
+    const u = -1.5 + (3.0 * i) / 22;
+    if (facesLens(L, u) < -0.15) {
+      continue;
+    }
+    const t = Math.cos((u / 1.5) * (Math.PI / 2));
+    const yTop = lerp(b.ear.top - 0.22, b.mouth + 0.14, t ** 0.45);
+    edge.push(at2(L, skinAt(b, m, u, yTop)));
+    // its foot: at the sides from the skull's own section, dropped straight down, so in profile it hangs from under
+    // the ear to the throat (the jaw's sections draw in toward the chin, and a beard taken from them leaves the angle
+    // of the jaw bare); low and broad across the front, ragged
+    const low = skinAt(b, m, u, lerp(b.ear.top + 0.35, b.chin - 0.05, t));
+    const rag = (i % 2 === 0 ? 0.14 : -0.02) * t;
+    lower.push(at2(L, [low[0] * 1.08, lerp(b.ear.top + 1.05, b.chin + 0.95, t ** 0.4) + rag, low[2] + 0.3 * t]));
+  }
+  if (edge.length < 3) {
+    return;
+  }
+  const fill = mixColor(look.hairShade, look.hairLine, 0.3);
+  shapeInk(ctx, [...edge, ...[...lower].reverse()], fill, look.hairLine);
+  // a few strands down it, in the hair's own light
+  for (const k of [0.3, 0.5, 0.7]) {
+    const i = Math.round(k * (edge.length - 1));
+    const a = edge[i] as P;
+    const z = lower[i] as P;
+    brush(ctx, [mixP(a, z, 0.3), mixP(a, z, 0.6), mixP(a, z, 0.88)], { w: [0, 0.02, 0], color: look.hairLight, alpha: 0.7 });
+  }
+  // the moustache: from under the nose out and down over the corners of the mouth
+  const lift = (u: number, y: number): P => {
+    const p = skinAt(b, m, u, y);
+    return at2(L, [p[0], p[1], p[2] + 0.04]);
+  };
+  const tash: P[] = [
+    lift(-0.5, b.mouth + 0.12),
+    lift(-0.3, b.nose.base + 0.06),
+    lift(0, b.nose.base + 0.03),
+    lift(0.3, b.nose.base + 0.06),
+    lift(0.5, b.mouth + 0.12),
+    lift(0.32, b.mouth - 0.01),
+    lift(0, b.mouth - 0.06),
+    lift(-0.32, b.mouth - 0.01),
+  ];
+  if (facesLens(L, 0) > -0.1) {
+    shapeInk(ctx, tash, fill, look.hairLine);
+  }
+};
+
 const drawCrown = (ctx: Ctx2D, T: Turned, cracked: boolean) => {
   const { b, L } = T;
   const y0 = -1.38;
@@ -1805,7 +1892,7 @@ const drawHeadParts = (ctx: Ctx2D, T: Turned, m: Mods) => {
   const { b, L, look } = T;
   const ex = look.extras;
   const sides = [-1, 1].sort((a, c) => see(L, [a, 0, 0])[2] - see(L, [c, 0, 0])[2]);
-  if (ex.includes("beard") && rot(L, [0, 0, 1])[2] > -0.2) {
+  if (ex.includes("beard") && !ex.includes("fullbeard") && rot(L, [0, 0, 1])[2] > -0.2) {
     drawBeard(ctx, T, m);
   }
   for (const side of sides) {
@@ -2090,6 +2177,9 @@ export const drawTurnFront = (ctx: Ctx2D, look: Look, state: CharState, view: He
       drawBlush(ctx, T, m, spec.blush);
     }
     ctx.restore();
+    if (look.extras.includes("fullbeard") && rot(L, [0, 0, 1])[2] > -0.2) {
+      drawFullBeard(ctx, T, m);
+    }
     drawMouthTurned(ctx, T, m, spec, state);
     if (look.extras.includes("glasses")) {
       drawGlasses(ctx, T, m, "arms");

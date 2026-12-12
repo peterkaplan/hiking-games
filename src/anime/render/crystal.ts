@@ -326,9 +326,9 @@ const sparkle = (ctx: Ctx2D, x: number, y: number, s: number, line: number) => {
 /** Cloud through the old ball: soft pale and dark drifts, and swirls of milk in it. */
 const cloud = (ctx: Ctx2D, line: number, held: boolean) => {
   const g = ctx.createRadialGradient(-0.35, -0.4, 0.1, 0, 0, 1);
-  g.addColorStop(0, "#d6d6d6");
-  g.addColorStop(0.6, "#a8a8a8");
-  g.addColorStop(1, "#727272");
+  g.addColorStop(0, "#b4b4b4");
+  g.addColorStop(0.6, "#8a8a8a");
+  g.addColorStop(1, "#5a5a5a");
   ctx.fillStyle = g;
   ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
   const r = rng(313);
@@ -338,8 +338,8 @@ const cloud = (ctx: Ctx2D, line: number, held: boolean) => {
     const rad = 0.2 + r() * 0.35;
     const light = r() < 0.6;
     const cg = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    cg.addColorStop(0, light ? "rgba(235,235,235,0.75)" : "rgba(90,90,90,0.45)");
-    cg.addColorStop(1, light ? "rgba(235,235,235,0)" : "rgba(90,90,90,0)");
+    cg.addColorStop(0, light ? "rgba(225,225,225,0.55)" : "rgba(60,60,60,0.5)");
+    cg.addColorStop(1, light ? "rgba(225,225,225,0)" : "rgba(60,60,60,0)");
     ctx.fillStyle = cg;
     ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
@@ -536,18 +536,6 @@ const stand = (ctx: Ctx2D, state: CrystalState, line: number) => {
   ctx.fill();
   ctx.restore();
   stroke(ctx, line);
-  // three little claws up over the glass from the cradle's lip
-  for (const x of [-0.52, 0, 0.52]) {
-    const y = BALL.cradle + 0.15 * Math.sqrt(Math.max(0, 1 - (x / 0.74) ** 2));
-    ctx.beginPath();
-    ctx.moveTo(x - 0.06, y);
-    ctx.quadraticCurveTo(x - 0.05, y - 0.13, x, y - 0.17);
-    ctx.quadraticCurveTo(x + 0.05, y - 0.13, x + 0.06, y);
-    ctx.closePath();
-    ctx.fillStyle = brass;
-    ctx.fill();
-    stroke(ctx, line * 0.7);
-  }
   // the plaque on the base's front, and the crest on it
   ctx.save();
   ctx.translate(0, BALL.plaqueY);

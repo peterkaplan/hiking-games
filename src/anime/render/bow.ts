@@ -24,10 +24,10 @@ const INK = "#111111";
 const PAPER = "#ffffff";
 
 /** Where its parts are, in its own units: the tips, the end of the grip's wrap, the cord's reach either side of the break. */
-export const BOW = { tip: 2.8, grip: 0.34, bindTop: -0.5, bindBottom: 0.44, snap: -0.04 } as const;
+export const BOW = { tip: 3.2, grip: 0.34, bindTop: -0.5, bindBottom: 0.44, snap: -0.04 } as const;
 
 /** How far the broken bow's upper half is turned off true at the break, in radians. */
-const KINK = 0.09;
+const KINK = 0.2;
 
 const ss = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));

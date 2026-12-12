@@ -252,7 +252,7 @@ const HAND_OF: Record<string, [HandKind, HandKind]> = {
 };
 
 /** The shape a hand takes round what it holds, where it is not the gesture's own. */
-const GRIP_ON: Record<string, Grip> = { bag: "grip", cap: "grip", onigiri: "pinch", tea: "wrap", folded: "pinch", order: "pinch", torn: "grip", sword: "fist", "sword-broken": "fist", "sword-legendary": "fist", goblet: "fist" };
+const GRIP_ON: Record<string, Grip> = { bag: "grip", cap: "grip", onigiri: "pinch", tea: "wrap", folded: "pinch", order: "pinch", torn: "grip", sword: "fist", "sword-broken": "fist", "sword-legendary": "fist", goblet: "fist", tankard: "fist", "longbow-broken": "fist" };
 
 /** Which hand each arm makes: [lead, rear]. */
 export const handsFor = (pose: string): [HandKind, HandKind] => HAND_OF[pose] ?? ["relaxed", "relaxed"];

@@ -570,6 +570,61 @@ const CAST: Record<string, Look> = {
     accent: "#e02040",
     extras: ["horns", "bigcape", "trousers"],
   }),
+  // ---- chapter 2 (harem/ch02-story.md)
+  // the big man at the guild's nearest table: bigger than anyone in the hall, broad as a door, a full beard, a tankard
+  // in his fist; brown hair, not Kaito's black, and a leather-brown tunic. An extra, so a crowd keeps him pale
+  bigman: derive("knight", {
+    ...hair(["#6a4a36", "#46301f", "#a0806a", "#20140c"]),
+    ...eyes(BROWN_EYES),
+    age: 0.85,
+    skin: "#f2d6bf",
+    skinShade: "#d9b096",
+    back: "short",
+    bangs: "messy",
+    sides: "none",
+    outfit: "plain",
+    extra: true,
+    cloth: "#7a5a3e",
+    clothShade: "#4e3824",
+    trim: "#d8c8a8",
+    accent: "#ffb26b",
+    extras: ["beard", "fullbeard", "trousers", "boots"],
+    build: { shoulderY: 1.9, shoulderW: 2.7, waistY: 6.0, waistW: 2.15, hipY: 7.2, hipW: 2.0, floorY: 17.4, upperArm: 2.85, foreArm: 2.55, armW: 0.98, belly: 0.45 },
+    // a broad heavy face: small deep eyes under a thick low brow, a big nose, a wide jaw
+    face: { eyeH: 0.8, eyeW: 0.95, iris: 0.85, slant: 0.05, brow: 1.6, browTilt: 0.1, browUp: -0.05, nose: 1.15, jaw: 1.18, chin: 1.0, mouth: 1.15, lines: 0.5 },
+  }),
+  // Elowen at nine or so: the same long straight pale hair and pointed ears, a round small face, a plain pale tunic,
+  // a child's body (short, narrow, a big head on it)
+  "elowen-child": derive("saintess", {
+    ...hair(["#eef0e0", "#c4caa8", "#ffffff", "#5a6440"]),
+    ...eyes(["#3f9c5a", "#134a24", "#a8e6b8"]),
+    age: 0,
+    cut: "flowing",
+    outfit: "plain",
+    cloth: "#e4dcc4",
+    clothShade: "#b0a688",
+    trim: "#8a9a6a",
+    accent: "#9be0a0",
+    extras: ["elf-ears", "boots"],
+    build: { shoulderY: 1.5, shoulderW: 1.05, waistY: 4.1, waistW: 0.8, hipY: 5.0, hipW: 0.95, floorY: 11.2, upperArm: 1.85, foreArm: 1.62, armW: 0.42 },
+    face: { eyeH: 1.12, eyeW: 1.02, iris: 1.1, slant: -0.05, brow: 0.8, browTilt: 0, nose: 0.8, jaw: 0.92, chin: 0.86, mouth: 0.85, lines: 0 },
+  }),
+  // Elowen's mother: an elf woman grown, the same pale hair worn in one long braid, so she never reads as Elowen; a
+  // long dove-grey dress under a brown travelling cloak. In the book mostly her hand is seen
+  "elowen-mother": derive("saintess", {
+    ...hair(["#e6e8d6", "#b8bea0", "#ffffff", "#525a3a"]),
+    ...eyes(["#3f9c5a", "#134a24", "#a8e6b8"]),
+    age: 0.7,
+    cut: "braid",
+    outfit: "robe",
+    cloth: "#8a96a8",
+    clothShade: "#5e6a7c",
+    trim: "#d8d0b4",
+    accent: "#9be0a0",
+    extras: ["elf-ears", "cloak"],
+    build: { floorY: 14.9 },
+    face: { eyeH: 0.92, eyeW: 1.04, iris: 0.95, slant: 0.05, brow: 0.85, browTilt: -0.1, nose: 1.02, jaw: 0.96, chin: 1.06, mouth: 0.95, lines: 0.25 },
+  }),
 };
 
 /**

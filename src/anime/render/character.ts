@@ -1,6 +1,8 @@
 import type { Placement } from "../engine/layout";
 import { type Skeleton, skeleton } from "../engine/rig";
 import { hash, noise, TAU } from "../engine/util";
+import { propOfMove, slungOn } from "../engine/vocab";
+import { drawBow } from "./bow";
 import { drawEmotes, drawHeadBack, drawHeadFront, EYE_LINE, FACE_SCALE, neckOf } from "./head";
 import { designOf, drawPortraitBack, drawPortraitFront } from "./portrait";
 import { buildOf, type CharState, type Look } from "./looks";
@@ -157,6 +159,23 @@ const drawQuiver = (ctx: Ctx2D, sk: Skeleton) => {
   ctx.beginPath();
   ctx.rect(-0.32, -0.2, 0.64, 3.0);
   ink(ctx, "#7a4a24", "#2a1608");
+  ctx.restore();
+};
+
+/**
+ * A bow carried on the back (`slung`): across the back the other way from a quiver, one limb up past the near
+ * shoulder and the other out past the far hip, drawn behind the body (over it when the back is to the lens).
+ */
+const SLUNG_SCALE = 1.7;
+const drawSlung = (ctx: Ctx2D, sk: Skeleton, kind: string) => {
+  const b = sk.build;
+  ctx.save();
+  ctx.translate(-0.1, b.shoulderY + 2.2);
+  ctx.rotate(-0.42);
+  // as long as the archer is tall, so both limbs clear her hair and hips
+  ctx.scale(SLUNG_SCALE, SLUNG_SCALE);
+  // the broken bow bound with cord, or the whole one (Larkspur mended, its silver string)
+  drawBow(ctx, kind === "longbow" ? "whole" : "broken", 0.05 / SLUNG_SCALE);
   ctx.restore();
 };
 
@@ -672,6 +691,10 @@ export const drawCharacter = (
   if (ex.includes("quiver")) {
     drawQuiver(ctx, sk);
   }
+  const slung = (place.subject.moves ?? []).map((m) => propOfMove(m.verb)?.thing).find((thing) => thing !== undefined && slungOn(flags, thing));
+  if (slung && !state.back) {
+    drawSlung(ctx, sk, slung);
+  }
   if (ex.includes("bigcape")) {
     drawCapeOf(ctx, sk, sway, "#2a1830", "#8a1020", 1.02, 1.6);
   } else if (ex.includes("cape")) {
@@ -738,6 +761,9 @@ export const drawCharacter = (
   ctx.save();
   ctx.translate(...shift);
   const after = drawBody(ctx, look, sk, body);
+  if (slung && state.back) {
+    drawSlung(ctx, sk, slung);
+  }
   if (!state.back && ex.includes("plate")) {
     drawPauldrons(ctx, sk);
   }

@@ -24,7 +24,8 @@ import {
 } from "./vocab";
 
 const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT|STYLE)\s*:\s*(.*)$/i;
-const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+)\s*)?$/i;
+// (a look's name may run on with hyphens: `elowen-child`)
+const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+(?:-\w+)*)\s*)?$/i;
 const BEAT_RE = /^##\s*(.+)$/;
 const LINE_RE = /^([A-Za-z][\w .'-]*?)\s*(?:\(([^)]*)\))?\s*(?:\[([^\]]*)\])?\s*:\s*(.+)$/;
 const SOUND_AT_RE = /\s([+-]\d+(?:\.\d+)?)$/;

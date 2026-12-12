@@ -5,7 +5,7 @@ import { REACH } from "./body";
 import { type Build, type Skeleton, skeleton } from "./rig";
 import type { Shot, Subject } from "./types";
 import { clamp, easeOutBack, easeOutCubic, easeOutExpo, fxTime, lerp, noise, smooth, TAU } from "./util";
-import { type ArmPose, MOVES_ON_TURN, type PoseSpec, PROPS, propOfMove } from "./vocab";
+import { type ArmPose, MOVES_ON_TURN, type PoseSpec, PROPS, propOfMove, slungOn } from "./vocab";
 
 /**
  * Staging in time. `placeSubjects` says where everyone stands; this says where
@@ -331,7 +331,11 @@ const gestureAt = (shot: Shot, subject: Subject, t: number) => {
 const AT_REST = 0.3;
 const STILL_FLAGS = ["fg", "lying", "silhouette"];
 
-const holdsSomething = (subject: Subject) => (subject.moves ?? []).some((move) => propOfMove(move.verb) !== null);
+const holdsSomething = (subject: Subject) =>
+  (subject.moves ?? []).some((move) => {
+    const thing = propOfMove(move.verb)?.thing;
+    return thing !== undefined && !slungOn(subject.flags, thing);
+  });
 
 const swing = (armPose: ArmPose, upper: number, lower = 0): ArmPose => ({
   ...armPose,
@@ -572,8 +576,11 @@ const phoneIn = (
   return { ...at(h.x + 0.04, h.y - 0.3), grip, face };
 };
 
+/** The guild's ball (chapter 2) in its states: with `cup`, held in both hands. */
+const CUPPED_BALLS = new Set(["crystal-old", "crystal-old-cracked", "crystal-clear"]);
+
 /** Where something held in the leading hand is: beyond the fist when the arm hangs, standing out of it otherwise. */
-const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Point & { grip: Point; angle?: number; grips?: Point[]; face?: number } => {
+const handPoint =(p: Staged, build: Build, kind: string, modelled: boolean): Point & { grip: Point; angle?: number; grips?: Point[]; face?: number } => {
   const sk: Skeleton = skeleton({ ...p, turn: 1 }, build, { turn: p.turn, back: p.away, modelled });
   // an umbrella goes in the other hand when the leading hand has something else
   const busy = (p.subject.moves ?? []).some((m) => {
@@ -627,6 +634,17 @@ const handPoint = (p: Staged, build: Build, kind: string, modelled: boolean): Po
   }
   if (kind === "phone") {
     return phoneIn(p, arm, at, palm, grip, fore);
+  }
+  if (CUPPED_BALLS.has(kind) && (p.gesture ?? p.subject.pose) === "cup" && sk.body) {
+    // the guild's ball held up in both hands by its plinth
+    const a = palm(sk.right, 0.3);
+    const b = palm(sk.left, 0.3);
+    return { ...at((a.x + b.x) / 2, (a.y + b.y) / 2), grip, angle: 0, grips: [at(a.x, a.y), at(b.x, b.y)] };
+  }
+  if (kind === "tankard" || kind === "longbow-broken") {
+    // held by its handle, or by the binding over the bow's grip: the fist is on it, whichever way the arm goes
+    const h = palm(arm, 0.1);
+    return { ...at(h.x, h.y), grip, angle: 0 };
   }
   const hanging = smooth(clamp((Math.sin(fore) - 0.3) / 0.6));
   // a hand at the face: what it holds hangs below it, so the hand and the face are both seen
@@ -709,7 +727,7 @@ export const propsAt = (
     for (const use of uses) {
       const reading = kind === "phone" && dark && (use.who.gesture ?? use.who.subject.pose) === "text";
       const base = { kind, u: use.who.u, buzz, shown: 1, holder: use.who, ...(reading ? { glow: 1 } : {}) };
-      if (use.who.hidden) {
+      if (use.who.hidden || slungOn(use.who.subject.flags, kind)) {
         continue;
       }
       if (use.how === "holds" || (use.how === "loses" && localT < (taker ? taker.at : use.at))) {
