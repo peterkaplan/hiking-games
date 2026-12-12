@@ -1803,7 +1803,10 @@ const worldFeet = (s: Setup, world: WorldStage, t: number): V3[] => {
   }
   const moved = feetAt(world.bl, world.shot, t, lensFor(s, world));
   const cheats = s.cheats ?? [];
-  const feet = cheats.length > 0 ? cheated(s.stage, moved, cheats) : moved;
+  const cheatedFeet = cheats.length > 0 ? cheated(s.stage, moved, cheats) : moved;
+  // (whoever takes up a thing lying out of reach goes to it)
+  const go = shuffles.get(world.shot);
+  const feet = go ? go(t, cheatedFeet) : cheatedFeet;
   feetCache.set(s, { t, feet });
   return feet;
 };
@@ -2076,6 +2079,10 @@ const aimEyes = (world: WorldStage, cam: WorldCam, focal: number, figures: Figur
  */
 export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged: Staged[]): ShotWorld => {
   const s = setupOf(episode, shot);
+  if (s.world && !shuffles.has(shot)) {
+    shuffleOf(episode, shot);
+    feetCache.delete(s);
+  }
   const cam = movedCam(shot, s, localT, staged);
   const before = movedCam(shot, s, Math.max(0, localT - 1 / 30), shot.fx.includes("follow") ? stageAt(shot, Math.max(0, localT - 1 / 30)) : null);
   const after = movedCam(shot, s, Math.min(shot.duration, localT + 1 / 30), shot.fx.includes("follow") ? stageAt(shot, Math.min(shot.duration, localT + 1 / 30)) : null);
@@ -2174,8 +2181,17 @@ export const restOfDrop = (episode: Episode, shot: Shot, kind: string): V3 | nul
     const away = sub(f.stood.feet, to.stood.feet);
     const d = Math.hypot(away[0], away[2]);
     if (d > THROWN_SHORT && d < THROWN_MOST) {
-      const x = to.stood.feet[0] + (away[0] / d) * THROWN_SHORT;
-      const z = to.stood.feet[2] + (away[2] / d) * THROWN_SHORT;
+      let x = to.stood.feet[0] + (away[0] / d) * THROWN_SHORT;
+      let z = to.stood.feet[2] + (away[2] / d) * THROWN_SHORT;
+      if (styleNow() === "cel") {
+        // (in the cel finish it lands in the open between them, clear of everyone's feet (a seated figure's own feet
+        // stand out in front of it), seen whole on the floor and never under a shoe, and within reach of whoever
+        // takes it up later in the scene, from where they will be)
+        const mid = Math.min(THROWN_SHORT, d / 2);
+        const spot = clearSpotOf(episode, shot, kind, w, [to.stood.feet[0] + (away[0] / d) * mid, 0, to.stood.feet[2] + (away[2] / d) * mid], to.stood.feet);
+        x = spot[0];
+        z = spot[2];
+      }
       at = [x, s.stage.floor(x, z), z];
     }
   }
@@ -2188,6 +2204,90 @@ const THROWN_FROM = new Set(["reach", "offer", "proffer", "thrust", "shoo", "poi
 /** ...this far short of them (m), if they stand nearer than this. */
 const THROWN_SHORT = 0.48;
 const THROWN_MOST = 3;
+/** (the cel finish) It lands with its middle at least this far from where anyone stands, a seated figure's own feet
+ * (this far out in front of its seat) at least this far, and each end of it (this far either side, across the lens)
+ * this far from any of those (m)... */
+const THROWN_CLEAR = 0.42;
+const THROWN_CLEAR_SAT = 0.5;
+const SEAT_FEET_OUT = 0.5;
+const THROWN_CLEAR_FEET = 0.3;
+const THROWN_HALF = 0.3;
+const THROWN_CLEAR_END = 0.18;
+/** ...searched for this far round where it was thrown, this finely (m)... */
+const THROWN_SEARCH = 1.2;
+const THROWN_GRID = 0.05;
+/** ...and seen whole, both its ends at least this far inside the frame's sides and above its foot (px), through this
+ * shot's lens and the taking shot's. */
+const THROWN_IN = 70;
+/** ...and in front of (this much nearer the lens than) anyone's feet it lies within this of (m). */
+const THROWN_BEFORE = 0.1;
+const THROWN_BEHIND_NEAR = 0.9;
+
+/**
+ * Where a thing thrown down lands (the cel finish): the clear spot on the floor nearest where it was thrown, a little
+ * toward whoever takes it up later in the scene. Clear of everyone in the shot as the throw lands and as the shot ends,
+ * of their seated feet, and of everyone where the taking shot stands them; whole in the frame of both shots. (Whoever
+ * takes it up goes to it, camera.ts worldFeet.) `thrown` and `at` are on the floor (world, m).
+ */
+const clearSpotOf = (episode: Episode, shot: Shot, kind: string, w: ShotWorld, thrown: V3, at: V3): V3 => {
+  const scene = sceneOf(episode, shot);
+  const take = scene.find((x) => x.index > shot.index && propUses(x, "takes").some((u) => u.kind === kind));
+  const taker = take ? propUses(take, "takes").find((u) => u.kind === kind)?.id : undefined;
+  const ts = take ? setupOf(episode, take) : undefined;
+  const bl = ts?.world?.bl;
+  const ti = bl && taker ? bl.places.findIndex((p) => p.subject.id === taker) : -1;
+  const root: V3 = (bl && ti >= 0 ? bl.feet[ti] : undefined) ?? at;
+  // what it must keep clear of: [where, how far]; it lies in front of whatever it is near (it is drawn over them)
+  const keep: [V3, number][] = [];
+  const kerb = kerbOf(episode, shot);
+  const end = shotWorldOf(episode, shot, shot.duration, stageAt(shot, shot.duration));
+  for (const g of [...w.figures, ...end.figures]) {
+    if (g.place.hidden) {
+      continue;
+    }
+    const sat = sits(shot, g.place.subject.id);
+    keep.push([g.stood.feet, sat ? THROWN_CLEAR_SAT : THROWN_CLEAR]);
+    if (sat && kerb) {
+      keep.push([add(g.stood.feet, mul(kerb.forward, SEAT_FEET_OUT)), THROWN_CLEAR_FEET]);
+    }
+  }
+  for (const feet of bl?.feet ?? []) {
+    keep.push([feet, THROWN_CLEAR]);
+  }
+  const toLens = sub(w.cam.pos as V3, thrown);
+  const lens = unit([toLens[0], 0, toLens[2]]);
+  const across: V3 = [lens[2], 0, -lens[0]];
+  const gap = (p: V3, q: V3) => Math.hypot(p[0] - q[0], p[2] - q[2]);
+  const before = (p: V3) => keep.every(([k]) => gap(p, k) > THROWN_BEHIND_NEAR || dot(sub(p, k), lens) >= THROWN_BEFORE);
+  const cams = [w.cam, ...(ts ? [ts.rest] : [])];
+  const floor = setupOf(episode, shot).stage.floor;
+  const seenWhole = (e: V3) =>
+    cams.every((c) => {
+      const q = project(c, [e[0], floor(e[0], e[2]), e[2]]);
+      return q !== null && q.depth > 0 && q.x > THROWN_IN && q.x < W - THROWN_IN && q.y < H - THROWN_IN;
+    });
+  const clear = (p: V3) =>
+    keep.every(([k, r]) => gap(p, k) >= r) &&
+    before(p) &&
+    [-1, 1].every((sign) => {
+      const e = add(p, mul(across, sign * THROWN_HALF));
+      return keep.every(([k]) => gap(e, k) >= THROWN_CLEAR_END) && seenWhole(e);
+    });
+  let best: V3 = thrown;
+  let cost = Number.POSITIVE_INFINITY;
+  const n = Math.round(THROWN_SEARCH / THROWN_GRID);
+  for (let i = -n; i <= n; i += 1) {
+    for (let j = -n; j <= n; j += 1) {
+      const p: V3 = [thrown[0] + i * THROWN_GRID, 0, thrown[2] + j * THROWN_GRID];
+      const c = gap(p, thrown) + 0.5 * Math.max(0, gap(p, root) - PICK_NEAR);
+      if (gap(p, thrown) <= THROWN_SEARCH && c < cost && clear(p)) {
+        cost = c;
+        best = p;
+      }
+    }
+  }
+  return best;
+};
 
 /**
  * Things someone in the shot takes up that were let fall earlier in the scene and not taken up since, and where each
@@ -2221,6 +2321,57 @@ export const lyingOf = (episode: Episode, shot: Shot): Map<string, V3> => {
 const PICK_DOWN = 0.28;
 const PICK_HOLD = 0.08;
 const PICK_UP = 0.3;
+/**
+ * (the cel finish) Whoever takes up a thing lying further off than this (m) goes to it, on their feet or on their
+ * knees, until it lies this far off, over this long (s) ending as the hand closes on it, and stays there.
+ */
+const PICK_NEAR = 0.56;
+const PICK_GO = 0.36;
+const PICK_GO_LEAST = 0.12;
+
+const shuffles = new WeakMap<Shot, ((t: number, feet: V3[]) => V3[]) | null>();
+
+/**
+ * How everyone in the shot who takes up a thing lying on the floor has gone to it by `t`: their feet moved toward it
+ * (the cel finish). Registered by shotWorldOf (which knows the episode) and read by worldFeet.
+ */
+const shuffleOf = (episode: Episode, shot: Shot): ((t: number, feet: V3[]) => V3[]) | null => {
+  if (shuffles.has(shot)) {
+    return shuffles.get(shot) ?? null;
+  }
+  shuffles.set(shot, null);
+  const uses = propUses(shot, "takes");
+  const lying = uses.length > 0 && styleNow() === "cel" ? lyingOf(episode, shot) : new Map<string, V3>();
+  const bl = setupOf(episode, shot).world?.bl;
+  const goes = uses.flatMap((u) => {
+    const where = lying.get(u.kind);
+    const i = bl ? bl.places.findIndex((p) => p.subject.id === u.id) : -1;
+    return where && i >= 0 ? [{ i, where, at: u.at }] : [];
+  });
+  if (goes.length === 0) {
+    return null;
+  }
+  const fn = (t: number, feet: V3[]): V3[] => {
+    const out = feet.slice();
+    for (const g of goes) {
+      const from = feet[g.i];
+      if (!from) {
+        continue;
+      }
+      const off = sub(g.where, from);
+      const d = Math.hypot(off[0], off[2]);
+      const start = Math.max(0, g.at - PICK_GO);
+      const k = smooth(clamp((t - start) / Math.max(PICK_GO_LEAST, g.at - start)));
+      if (d > PICK_NEAR && k > 0) {
+        const go = ((d - PICK_NEAR) / d) * k;
+        out[g.i] = [from[0] + off[0] * go, from[1], from[2] + off[2] * go];
+      }
+    }
+    return out;
+  };
+  shuffles.set(shot, fn);
+  return fn;
+};
 
 /**
  * Everyone in the shot taking up a thing that lies on the floor: their hand sent down to it (engine/reach.ts) as the

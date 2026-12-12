@@ -752,7 +752,11 @@ export const PICK_GESTURE = "reach";
 export type FloorPick = { index: number; at: Spot; weight: number };
 
 /** The trunk bows this far at the hips (radians) for a thing on the floor: tried in turn until the hand gets there. */
-const PICK_LEANS = [0, 0.2, 0.4, 0.55, 0.7, 0.85];
+const PICK_LEANS = [0, 0.2, 0.4, 0.55, 0.7, 0.85, 1.05];
+/** ...and on to these, in the cel finish (on the knees the body goes forward onto the hand). */
+const PICK_LEANS_DEEP = [1.2, 1.32, 1.45];
+/** ...and the chest turned on the hips toward it, tried in this order (radians, the cel finish). */
+const PICK_TWISTS = [0, 0.35, -0.35, 0.7, -0.7];
 
 /**
  * The lead hand sent to a point on the floor and closed on what lies there: the wrist short of it along the arm, the
@@ -768,14 +772,22 @@ const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
   const k = handSizeOf(Boolean(me.look?.male)) * HAND_SCALE * 0.4;
   const w: Pt = { x: goalRig.x - Math.cos(aim) * k, y: goalRig.y - Math.sin(aim) * k };
   const goal: HandGoal = { gesture, side, hand: rigToBody(me.view, w, z), pole: poleFor(side, false), grip: "grip", aim };
-  let best = { bend: 0, miss: Number.POSITIVE_INFINITY, sk: me.sk };
-  for (const bend of PICK_LEANS) {
-    const sk = resolve(me, arrived(me.place, gesture, { hands: [goal], bend }));
-    const miss = Math.hypot(sk.right.hand.x - w.x, sk.right.hand.y - w.y);
-    if (miss < best.miss - 0.05) {
-      best = { bend, miss, sk };
+  let best = { bend: 0, twist: 0, miss: Number.POSITIVE_INFINITY, sk: me.sk };
+  // (in the cel finish a thing lying off to one side, toward the lens or away, is bowed to with the chest turned toward
+  // it, so the hand goes down onto it, not into the air beside it)
+  const twists = styleNow() === "cel" ? PICK_TWISTS : [0];
+  for (const twist of twists) {
+    for (const bend of styleNow() === "cel" ? [...PICK_LEANS, ...PICK_LEANS_DEEP] : PICK_LEANS) {
+      const sk = resolve(me, arrived(me.place, gesture, { hands: [goal], bend, ...(twist === 0 ? {} : { twist }) }));
+      const miss = Math.hypot(sk.right.hand.x - w.x, sk.right.hand.y - w.y);
+      if (miss < best.miss - 0.05) {
+        best = { bend, twist, miss, sk };
+      }
+      if (miss < ARRIVED) {
+        break;
+      }
     }
-    if (miss < ARRIVED) {
+    if (best.miss < ARRIVED) {
       break;
     }
   }
@@ -786,7 +798,7 @@ const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
     const thigh = mix(leg.root, leg.mid, 0.6);
     hands.push({ gesture, side: -side, hand: add(thigh, [-side * 0.3, 0.5, 0.25]), pole: [-side * 0.9, 0, -0.6], grip: "flat", aim: 1.2 });
   }
-  return { hands, ...(best.bend > 0 ? { bend: best.bend * weight } : {}) };
+  return { hands, ...(best.bend > 0 ? { bend: best.bend * weight } : {}), ...(best.twist === 0 ? {} : { twist: best.twist * weight }) };
 };
 
 /** What decides a figure's pose and where the lens has it, as a key (all of its place but the script's own subject). */
