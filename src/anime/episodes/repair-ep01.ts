@@ -317,7 +317,7 @@ KNG [baffled; slow]: ...Rank F? @1.75~03333344567999323000004469422200000
 > throne-room | MS lady(shock>laugh@0.3, idle>muffle@0.3, left, tremble@0.3) | | 0.9
 SND: snicker +0.2
 
-> throne-room | WS nob(laugh, idle>point@0.1, @l) + tak(laugh, @c, tremble) + lady(laugh, idle>ohoho@0.2, @r) + kai(sad, fg, @l) | shake | 1.2
+> throne-room | WS nob(laugh, idle>point@0.1, @l) + tak(laugh, @c, tremble) + lady(laugh, idle>ohoho@0.2, @r) + kng(laugh, left, far) + kai(sad, fg, @l) | shake | 1.2
 SND: laughter
 SFX: HAHAHAHA
 NOB [jeering; loud]: A tinker! @2.46~0025980079600687000003529882000008774328976553000

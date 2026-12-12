@@ -1,7 +1,7 @@
 import { type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
 import { LOOK_TABLE } from "../render/looks";
 import { styleNow } from "../render/style";
-import { type Blocking, blockingOf, FAR_B, feetAt, halfSeen, type LensOf, NEAR_B } from "./blocking";
+import { type Blocking, blockingOf, FAR_B, feetAt, halfSeen, type LensOf, minGap, NEAR_B } from "./blocking";
 import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE, skeleton } from "./rig";
@@ -666,6 +666,14 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
     const who = { crowned, count: n, summoning: shot.fx.includes("magic-circle") || shot.subjects.some((x) => x.id === "crowd") };
     swing = stage.wide?.(who) ?? 0;
   }
+  // a wide shot of the court with the King marked among them: they stand beside him at his throne for it
+  const court = crowned && framing === "WS" ? besideTheThrone(episode, bl, stage, cast, swing) : [];
+  if (court.length > 0) {
+    const feet = cheated(stage, bl.feet, court);
+    const rest = groupLens(episode, shot, stage, { ...world, bl: { ...bl, feet } }, cast, focus, swing);
+    const focusHead = add(feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
+    return { ...worldSetup(stage, rest, focal, focus, focusHead, base, world), cheats: court };
+  }
   let rest = groupLens(episode, shot, stage, world, cast, focus, swing);
   // a wide shot the set swings to look along the line (down the hall to the throne) would stand two who face each
   // other on that line one behind the other: they are cheated, for this shot, to stand across the lens about their
@@ -696,6 +704,48 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
   const s = worldSetup(stage, rest, focal, focus, focusHead, base, world);
   return cheats.length > 0 ? { ...s, cheats } : s;
+};
+
+/** The air between two stood in a row beside the throne, past their bodies' least gap (m). */
+const COURT_AIR = 0.14;
+
+/**
+ * A wide shot of the court in which the script marks the King among them (`kng(..., @c)` between `@l` and `@r`), all
+ * level (none near or far): the others stand beside him at his throne for the shot, in their marks' order across the
+ * lens that sees him, each its body's width and a little air from the next. (He holds court from the throne: they
+ * come to him, he does not leave it.) Empty when the shot is not so written.
+ */
+const besideTheThrone = (episode: Episode, bl: Blocking, stage: Stage, cast: number[], swing: number): Cheat[] => {
+  const king = cast.find((i) => bl.fixed[i] && lookOf(episode, bl.places[i] as Placement) === "king");
+  if (king === undefined || cast.length < 2) {
+    return [];
+  }
+  const markAt = (i: number) => {
+    const m = (bl.places[i] as Placement).subject.flags.find((f) => f in MARK_ORDER);
+    return m === undefined ? null : (MARK_ORDER[m] ?? 0);
+  };
+  if (cast.some((i) => markAt(i) === null || bandOf(bl.places[i] as Placement) !== 0 || (i !== king && bl.fixed[i]))) {
+    return [];
+  }
+  const toCam = unit(add(mul(stage.side, Math.cos(swing)), mul(stage.right, Math.sin(swing))));
+  const across: V3 = [toCam[2], 0, -toCam[0]];
+  const row = [...cast].sort((a, b) => (markAt(a) ?? 0) - (markAt(b) ?? 0) || (bl.places[a]?.x ?? 0) - (bl.places[b]?.x ?? 0));
+  const at: number[] = [0];
+  for (let k = 1; k < row.length; k += 1) {
+    at.push((at[k - 1] ?? 0) + minGap(bl, row[k - 1] ?? 0, row[k] ?? 0) + COURT_AIR);
+  }
+  const k0 = row.indexOf(king);
+  const throne = bl.feet[king] as V3;
+  const out: Cheat[] = [];
+  for (const [k, i] of row.entries()) {
+    if (i === king) {
+      continue;
+    }
+    const to = add(throne, mul(across, (at[k] ?? 0) - (at[k0] ?? 0)));
+    const from = bl.feet[i] as V3;
+    out.push({ index: i, by: [to[0] - from[0], 0, to[2] - from[2]], why: "wide" });
+  }
+  return out;
 };
 
 /** A figure staged near or far this much short of its depth (metres) is cheated there; less is left. */
@@ -738,7 +788,7 @@ const inDepth = (bl: Blocking, cam: WorldCam, cast: number[], before: Cheat[]): 
  * Each group of figures staged level (none, near or far alike), two or more, not set by the set, turned about its
  * middle to stand across the lens, left to right in the 2D layout's order, as far apart as they stood.
  */
-const acrossTheLens = (bl: Blocking, cam: WorldCam, cast: number[]): Cheat[] => {
+const acrossTheLens = (bl: Blocking, cam: WorldCam, cast: number[], tight = 1): Cheat[] => {
   const { right } = axesOf(cam);
   const across = unit([right[0], 0, right[2]]);
   const out: Cheat[] = [];
@@ -752,7 +802,7 @@ const acrossTheLens = (bl: Blocking, cam: WorldCam, cast: number[]): Cheat[] => 
     for (let k = 1; k < row.length; k += 1) {
       const a = bl.feet[row[k - 1] ?? 0] as V3;
       const b = bl.feet[row[k] ?? 0] as V3;
-      at.push((at[k - 1] ?? 0) + Math.hypot(b[0] - a[0], b[2] - a[2]));
+      at.push((at[k - 1] ?? 0) + Math.max(minGap(bl, row[k - 1] ?? 0, row[k] ?? 0), Math.hypot(b[0] - a[0], b[2] - a[2]) * tight));
     }
     const centre = (at[at.length - 1] ?? 0) / 2;
     for (const [k, i] of row.entries()) {
@@ -895,6 +945,18 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
 const OTS_PAST = { inset: 40, y: 1240, u: 250 };
 const OTS_FACE = 70;
 const OTS_GROUP = 120;
+/**
+ * In the world staging a group past a shoulder in a wide shot stands its faces high over the shoulder's head, which is
+ * low in its corner: it is moved off the shoulder's side only this far (px), and its outer elbows may leave the frame
+ * as a medium shot's may (head radius 50 px at least for a court of three, shot 33).
+ */
+const OTS_GROUP_WIDE = 40;
+/** ...how much closer together than they stood a row past a shoulder is cheated (times). */
+const OTS_ROW_TIGHT = 0.78;
+/** ...and no face behind may be in the shoulder's column, under the top of its (softened) head, this many of its head radii up. */
+const OTS_CLEAR_UP = 1.9;
+/** ...and the shoulder's own size there (head radius, px). */
+const OTS_PAST_WIDE_U = 205;
 
 /**
  * Over the shoulder, with both people standing in the room: the lens frames the face (or the group) it looks at at
@@ -939,9 +1001,12 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   const headY = HEAD_Y[framing]?.[Math.min(row + 1, (HEAD_Y[framing]?.length ?? 1) - 1)] ?? 730;
   // (one face is set off the shoulder's side; a group is moved off it further, clear of the shoulder's head, and
   // comes down in size until it fits beside it)
-  const aimX = W / 2 - corner * (n === 1 ? OTS_FACE : OTS_GROUP);
+  const wideGroup = n > 1 && framing === "WS" && world !== null;
+  let aimX = W / 2 - corner * (n === 1 ? OTS_FACE : wideGroup ? OTS_GROUP_WIDE : OTS_GROUP);
   const tx = W / 2 + corner * (W / 2 - OTS_PAST.inset);
-  const dF = (HEAD_R * focal) / OTS_PAST.u;
+  // (past a court in a wide shot the shoulder is a size smaller, so the court can be bigger beside it)
+  const pastU = wideGroup ? OTS_PAST_WIDE_U : OTS_PAST.u;
+  const dF = (HEAD_R * focal) / pastU;
   // the lens on a sphere about the faces, at the distance that frames them: swung off the shoulder's line by `az`
   // (toward the lens's right), raised by `el`
   const lensOf = (v: [number, number], dP: number): WorldCam => {
@@ -1003,11 +1068,15 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
     }
     return null;
   };
+  // (a wide shot past a shoulder from the far end of the room keeps the row in its marks' order, as a wide does)
+  // (and a court seen past a shoulder stands a little closer together than it did, as people do who laugh at someone)
+  const rowOf = (cam: WorldCam) => (framing === "WS" && marksCrossed(bl, cam, cast) ? acrossTheLens(bl, cam, cast, wideGroup ? OTS_ROW_TIGHT : 1) : []);
   const span = (cam: WorldCam) => {
     let lo = Number.POSITIVE_INFINITY;
     let hi = Number.NEGATIVE_INFINITY;
+    const feet = cheated(stage, bl.feet, rowOf(cam));
     for (const i of cast) {
-      const f = framedOf(bl, cam, i, bl.feet[i] as V3);
+      const f = framedOf(bl, cam, i, feet[i] as V3);
       if (!f) {
         return null;
       }
@@ -1016,27 +1085,141 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
     }
     return { lo, hi };
   };
+  /** whether every face behind is clear of the shoulder's column (beside it, or over the top of its head) */
+  const facesClear = (cam: WorldCam, y: number) => {
+    const feet = cheated(stage, bl.feet, rowOf(cam));
+    const edge = tx - corner * pastU * 1.1;
+    const top = y - pastU * OTS_CLEAR_UP;
+    return cast.every((i) => {
+      const f = framedOf(bl, cam, i, feet[i] as V3);
+      return !f || f.y + f.u < top || (corner < 0 ? f.x - f.u > edge : f.x + f.u < edge);
+    });
+  };
   // a group behind the shoulder must fit across: the size comes down until it does
   let target = most;
-  for (let k = 0; k < 14 && target > 12; k += 1) {
+  // (a wide group tries itself further off the shoulder's side before it comes down in size)
+  const offsets = wideGroup ? [OTS_GROUP_WIDE, 80, 120, 160] : [aimX];
+  for (let k = 0; k < 14 * offsets.length && target > 12; k += 1) {
+    const off = offsets[k % offsets.length] ?? 0;
+    if (wideGroup) {
+      aimX = W / 2 - corner * off;
+    }
     const dP = (HEAD_R * focal) / target;
     const got = dP > dF + 0.3 ? settle(dP) : null;
     const cam = got ? lensOf(got.v, dP) : null;
     const sp = cam ? span(cam) : null;
-    const out = SPAN_OUT[framing] ?? 40;
-    if (got && cam && sp && (n === 1 || (sp.lo >= -out && sp.hi <= W + out))) {
+    const out = wideGroup ? (SPAN_OUT.MS ?? 40) : (SPAN_OUT[framing] ?? 40);
+    const fits = got && cam && sp && (n === 1 || (sp.lo >= -out && sp.hi <= W + out)) && (!wideGroup || facesClear(cam, got.y));
+    if (!fits && k % offsets.length < offsets.length - 1) {
+      continue;
+    }
+    if (got && cam && fits) {
       const head = shoulderOf(cam, got.y);
       const feet: V3 = [head[0], stage.floor(head[0], head[2]), head[2]];
       const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
       const s = worldSetup(stage, cam, focal, focus, focusHead, base, world, { index: past, head });
       const shoulder: Cheat = { index: past, by: [feet[0] - fgFeet[0], 0, feet[2] - fgFeet[2]], why: "shoulder" };
-      // (a wide shot past a shoulder from the far end of the room keeps the row in its marks' order, as a wide does)
-      const row = framing === "WS" && marksCrossed(bl, cam, cast) ? acrossTheLens(bl, cam, cast) : [];
-      return { ...s, cheats: [shoulder, ...row] };
+      return { ...s, cheats: [shoulder, ...rowOf(cam)] };
     }
     target *= 0.88;
   }
   return null;
+};
+
+/** The size a pair staged `near` is seen at from behind, each low in a corner (head radius, px): an over-the-shoulder's. */
+const NEAR_PAST_U = 230;
+/** ...and how far in from the frame's side its head's middle stands (px). */
+const NEAR_PAST_INSET = 60;
+/** The size whoever they face, staged `far`, is seen at between them (head radius, px), by framing. */
+const FAR_U: Record<string, number> = { WS: 72, MS: 104, CU: 150 };
+/** The longest lens a shot past a near pair takes (focal, px): past it the pair is cheated toward the one they face. */
+const LONGEST = 6500;
+
+/**
+ * Those the script stages `near`, every one playing to someone staged `far`, and nobody else (shot 20: the two
+ * summoned, facing the King at his throne): seen from behind them, as over a shoulder, each low in a corner of the
+ * frame at a shoulder's size, cut by the frame's edge, and whoever they face between them at the framing's size and
+ * in focus. The lens is as long as keeps them where they stand; past the longest, they are cheated along their line
+ * toward the one they face, for this shot only (their backs are to the lens: nothing gives it away). Null otherwise.
+ */
+const pastPairSetup = (shot: Shot, stage: Stage, world: WorldStage, cast: number[]): Setup | null => {
+  const { bl } = world;
+  const base = bl.places;
+  const near = cast.filter((i) => bandOf(base[i] as Placement) > 0);
+  const far = cast.filter((i) => bandOf(base[i] as Placement) < 0);
+  if (near.length === 0 || near.length > 2 || far.length === 0 || near.length + far.length !== cast.length) {
+    return null;
+  }
+  if (!near.every((i) => far.includes(bl.partner[i] ?? -1))) {
+    return null;
+  }
+  const headOf = (i: number) => add(bl.feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]);
+  const P = meanOf(far.map(headOf));
+  const N = meanOf(near.map(headOf));
+  const toN: V3 = [N[0] - P[0], 0, N[2] - P[2]];
+  const dist = Math.hypot(toN[0], toN[2]);
+  if (dist < 1) {
+    return null;
+  }
+  const line = unit(toN);
+  const farU = (FAR_U[shot.framing] ?? 72) * (far.length > 1 ? 0.85 : 1);
+  // the near pair and the far one at their sizes: their distances from the lens go as the sizes, apart by `dist`
+  const k = NEAR_PAST_U / farU;
+  const focal = Math.min(LONGEST, (farU * (dist * k)) / (k - 1) / HEAD_R);
+  const fovY = fovOf(focal);
+  const dP = (HEAD_R * focal) / farU;
+  const dF = (HEAD_R * focal) / NEAR_PAST_U;
+  const headY = HEAD_Y[shot.framing]?.[0] ?? 700;
+  const lensAt = (h: number) => aimAt([P[0] + line[0] * dP, h, P[2] + line[2] * dP], P, W / 2, headY, fovY);
+  // left to right as the script has them; with one, on the side it stands
+  const order = [...near].sort((a, b) => (base[a]?.x ?? 0) - (base[b]?.x ?? 0));
+  const cornerOf = (i: number, k2: number) => {
+    if (order.length === 2) {
+      return k2 === 0 ? -1 : 1;
+    }
+    const m = (base[i] as Placement).subject.flags.find((f) => f === "@l" || f === "@r");
+    return m === "@l" ? -1 : m === "@r" ? 1 : (base[i]?.x ?? W / 2) < W / 2 ? -1 : 1;
+  };
+  const xOf = (c: number) => W / 2 + c * (W / 2 - NEAR_PAST_INSET);
+  // the lens's height: the pair's heads low in the frame (the shoulder's height in an over-the-shoulder), feet on the floor
+  const standsAt = (cam: WorldCam, i: number, c: number, y: number) => {
+    const h = unproject(cam, xOf(c), y, dF);
+    return h[1] - (world.tall[i] ?? 1.5) - stage.floor(h[0], h[2]);
+  };
+  const mean = (cam: WorldCam, y: number) => order.reduce((a, i, k2) => a + standsAt(cam, i, cornerOf(i, k2), y), 0) / order.length;
+  let lo = 0.4;
+  let hi = 4;
+  for (let it = 0; it < 40; it += 1) {
+    const h = (lo + hi) / 2;
+    // (a higher lens sees the pair's heads at their low place higher over the floor)
+    if (mean(lensAt(h), OTS_PAST.y) > 0) {
+      hi = h;
+    } else {
+      lo = h;
+    }
+  }
+  const cam = lensAt((lo + hi) / 2);
+  const cheats: Cheat[] = [];
+  for (const [k2, i] of order.entries()) {
+    const c = cornerOf(i, k2);
+    // each one's own head height: down the frame until its feet are on the floor
+    let y0 = OTS_PAST.y - 300;
+    let y1 = OTS_PAST.y + 300;
+    for (let it = 0; it < 30; it += 1) {
+      const y = (y0 + y1) / 2;
+      if (standsAt(cam, i, c, y) > 0) {
+        y0 = y;
+      } else {
+        y1 = y;
+      }
+    }
+    const head = unproject(cam, xOf(c), (y0 + y1) / 2, dF);
+    const from = bl.feet[i] as V3;
+    cheats.push({ index: i, by: [head[0] - from[0], 0, head[2] - from[2]], why: "shoulder" });
+  }
+  const focus = far[0] ?? 0;
+  const s = worldSetup(stage, cam, focal, focus, P, base, world);
+  return { ...s, cheats };
 };
 
 /**
@@ -1070,6 +1253,12 @@ const setupWorld = (episode: Episode, shot: Shot): Setup => {
   }
   if (doorway) {
     return setupPlaced(episode, shot, world);
+  }
+  if (past < 0) {
+    const pair = pastPairSetup(shot, stage, world, cast);
+    if (pair) {
+      return pair;
+    }
   }
   return groupSetup(episode, shot, stage, world, cast, focus);
 };

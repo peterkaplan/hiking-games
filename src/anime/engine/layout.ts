@@ -92,6 +92,8 @@ const SLOTS: Record<string, Slot[]> = {
     { u: 60, y: 680, xs: [380, 700] },
     { u: 58, y: 700, xs: [260, 540, 820] },
     { u: 54, y: 720, xs: [180, 420, 660, 900] },
+    // (five: the King held in a wide of his court, shot 33; no shot drew five before)
+    { u: 50, y: 730, xs: [150, 345, 540, 735, 930] },
   ],
 };
 

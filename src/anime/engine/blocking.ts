@@ -316,12 +316,17 @@ export const minGap = (bl: Blocking, i: number, j: number) => {
 };
 
 /**
- * Who a figure plays to: of those on the side it faces (along the line), the nearest who faces back at it (two side
- * by side both facing the King play to the King, not to each other's shoulder), else the nearest; none when it faces
- * the lens.
+ * Who a figure plays to: in a shot seen past someone in the foreground, that one (the court laughing at Kaito, the
+ * King on his throne behind them too); else, of those on the side it faces (along the line), the nearest who faces
+ * back at it (two side by side both facing the King play to the King, not to each other's shoulder), else the
+ * nearest; none when it faces the lens.
  */
 const partnersOf = (places: Placement[], feet: V3[], line: V3): number[] =>
   places.map((p, i) => {
+    const past = places.findIndex(isFg);
+    if (past >= 0 && past !== i && !isSilhouette(p)) {
+      return past;
+    }
     if (p.turn === 0 && !p.subject.flags.includes("right") && !p.subject.flags.includes("left")) {
       return -1;
     }
