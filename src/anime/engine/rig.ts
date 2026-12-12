@@ -18,6 +18,7 @@ import {
   type View,
   viewOf,
 } from "./body";
+import { styleNow } from "../render/style";
 import type { Placement } from "./layout";
 import { type ArmPose, POSES, propOfMove, slungOn } from "./vocab";
 
@@ -201,6 +202,7 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
     posture === "floor" ||
     posture === "kerb" ||
     posture === "seat" ||
+    place.reaching !== undefined ||
     posedMoves(place);
   // a modelled figure is always posed in depth: its arms turn with its body and keep their length
   const wanted = fresh || opts.modelled === true;
@@ -215,6 +217,9 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
   // tipping over stiff from the ankles like a plank
   const forward = pose?.lean ?? 0;
   const bend = opts.modelled === true && posture === "stand" && !gait && forward > STIFF_LEAN ? (forward - STIFF_LEAN) * 1.8 : 0;
+  // (in the cel finish a body thrown back, a recoil or a flinch, gives at the waist and the knees and a foot steps back:
+  // the same rule the other way, never a plank tipped back from the ankles)
+  const backBend = opts.modelled === true && posture === "stand" && !gait && forward < -STIFF_LEAN && styleNow() === "cel" ? (forward + STIFF_LEAN) * 1.8 : 0;
   const other = place.other ? { x: place.other.x, y: -place.other.y } : null;
   const leaving = place.gestureFrom === undefined || place.blend === undefined ? null : place.gestureFrom;
   const leftPose = leaving ? POSES[leaving] : undefined;
@@ -225,7 +230,7 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
     gesture,
     gait: gait ? { kind: gait.kind, phase: gait.phase } : null,
     crouch,
-    ...(bend > 0 ? { bend } : {}),
+    ...(bend > 0 ? { bend } : backBend < 0 ? { bend: backBend } : {}),
     other,
     free,
     // the modelled body places every arm in depth from the rig's angles; the flat costumes keep the rig's arms
@@ -235,6 +240,7 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
       : {}),
     ...(opts.modelled === true && place.breath !== undefined ? { breath: place.breath } : {}),
     ...(place.clock === undefined ? {} : { clock: place.clock }),
+    ...(place.reaching ? { reaching: place.reaching } : {}),
   });
   const O: V3 = [0, 0, 0];
   const proj = (p: V3): { x: number; y: number } => {
@@ -270,7 +276,7 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
     ...flat,
     left: armFor(-1, flat.left),
     right: armFor(1, flat.right),
-    lean: standing ? (bend > 0 ? STIFF_LEAN * leadSide : flat.lean) : 0,
+    lean: standing ? (bend > 0 ? STIFF_LEAN * leadSide : backBend < 0 ? -STIFF_LEAN * leadSide : flat.lean) : 0,
     drop: 0,
     head: { x: neck.x, y: neck.y, roll: rollOf(body.chest + body.nod, view) * leadSide, k: perspAt(headZ, view) },
     body,

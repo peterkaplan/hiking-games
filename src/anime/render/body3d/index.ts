@@ -907,8 +907,12 @@ const poseSkirt = (k: Kept, sway: number, skin: (p: V3) => V3, legs: Pose3["legs
   const attr = geo.getAttribute("position") as BufferAttribute;
   const out = attr.array as Float32Array;
   const thighs = legs.map((leg) => [leg.hip, leg.knee, 0.6] as const);
+  // (in the cel finish a long skirt also clears the shins: a step forward under a gown to the floor stays under it,
+  // its calf never coming through the cloth below the knee)
+  const shins = !sat && styleNow() === "cel" ? legs.map((leg) => [leg.knee, leg.ankle, 0.5] as const) : [];
+  const limbs = [...thighs, ...shins];
   const inside = (p: V3) =>
-    thighs.some(([a, b2, r]) => {
+    limbs.some(([a, b2, r]) => {
       const ab = sub(b2, a);
       const t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / Math.max(1e-6, dot(ab, ab))));
       return len(sub(p, madd(a, ab, t))) < r;

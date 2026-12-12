@@ -1,3 +1,4 @@
+import type { Reaching } from "./body";
 import type { Shot, Subject } from "./types";
 import type { PoseSpec } from "./vocab";
 import { clamp, easeOutExpo, fxTime, lerp, noise, smooth } from "./util";
@@ -66,6 +67,10 @@ export type Placement = {
   breath?: number;
   /** seconds into the shot: a gesture that repeats (a fist pounding) keeps time by it */
   clock?: number;
+  /** hands put on someone else, and the trunk leaning into them or pulled by them (engine/reach.ts: the world staging only) */
+  reaching?: Reaching;
+  /** where the eyes look, as the drawn head takes it (render/head.ts FaceInputs): at whoever it plays to (engine/camera.ts: the world staging only) */
+  gaze?: [number, number];
 };
 
 type Slot = { u: number; y: number; xs: number[] };
@@ -87,6 +92,8 @@ const SLOTS: Record<string, Slot[]> = {
     { u: 60, y: 680, xs: [380, 700] },
     { u: 58, y: 700, xs: [260, 540, 820] },
     { u: 54, y: 720, xs: [180, 420, 660, 900] },
+    // (five: the King held in a wide of his court, shot 33; no shot drew five before)
+    { u: 50, y: 730, xs: [150, 345, 540, 735, 930] },
   ],
 };
 

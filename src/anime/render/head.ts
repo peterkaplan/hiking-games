@@ -1492,6 +1492,16 @@ export type FaceState = CharState & FaceInputs;
 
 /** Without a gaze the eyes look a little ahead, where the head is turned: at whoever the figure faces. */
 const GAZE: [number, number] = [0.3, 0];
+/**
+ * How far across its white an iris goes for a gaze: up to GAZE's 0.3 a quarter of the way short of the corner at
+ * full; past it (a look turned well away from the lens, engine/camera.ts) on into the corner, until at 1 it is
+ * tucked under the lid there, a fifth of itself hidden: big irises leave a small white, and without it they
+ * hardly moved.
+ */
+const irisAcross = (g: number, room: number, rx: number) => {
+  const past = Math.max(0, Math.abs(g) - GAZE[0]) / (1 - GAZE[0]);
+  return g * room * 0.75 + Math.sign(g) * past * (room * 0.25 + rx * 0.2);
+};
 
 /** The blink, as TV anime times it on 24 frames: half lid, shut for two, half lid. */
 const BLINK = [0.55, 1, 1, 0.55];
@@ -1791,7 +1801,7 @@ const drawSheetEye = (ctx: Ctx2D, look: Look, spec: ExprSpec, e: SheetEye, open:
   const lashLow = yAt(U0, mid) + thick(tAt(mid)) / (1 + lid * 0.4);
   // a tall eye takes a taller iris, so it still reaches down to the lower lid
   const ry = small ? rx * 1.12 : irisHeight(kind.male, rx, yAt(L, mid) - 0.04 / sy - lashLow);
-  const gx = kind.gaze[0] * Math.max(0, halfW - rx) * 0.75;
+  const gx = irisAcross(kind.gaze[0], Math.max(0, halfW - rx), rx);
   const gy = kind.gaze[1] * ry * 0.2;
   const cy = small ? (yAt(U0, mid) + yAt(L, mid)) / 2 + 0.01 : lashLow - ry * 0.3 + ry;
   const spot: IrisSpot = { cx: mid + gx, cy: cy + gy, rx, ry };
@@ -1919,7 +1929,7 @@ const drawEyeball = (ctx: Ctx2D, look: Look, spec: ExprSpec, a: number, h: numbe
   const rx = a * 0.6 * (spec.blank ? Math.min(spec.iris, 0.42) : spec.iris) * kind.iris;
   const ry = small ? rx * 1.12 : rx * 1.3;
   const cy = small ? 0 : -h + ry * 0.7;
-  const spot: IrisSpot = { cx: kind.gaze[0] * Math.max(0, a - rx) * 0.75, cy: cy + kind.gaze[1] * ry * 0.2, rx, ry };
+  const spot: IrisSpot = { cx: irisAcross(kind.gaze[0], Math.max(0, a - rx), rx), cy: cy + kind.gaze[1] * ry * 0.2, rx, ry };
   drawIrisBands(ctx, look, spec, spot, kind.extra);
   ctx.restore();
   return spot;

@@ -1,3 +1,4 @@
+import { stagingOn } from "../engine/camera";
 import { BANNER, CONTENT_TOP, H, type Placement, SAFE, W } from "../engine/layout";
 import { FEMALE, headOf, MALE } from "../engine/rig";
 import type { Episode, Line, Shot } from "../engine/types";
@@ -122,8 +123,21 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
   // with two or more in the shot the balloon goes well over to the speaker's side, or it reads as the other's
   const several = places.filter((pl) => !pl.subject.flags.includes("fg")).length > 1;
   const lean = aside ? -Math.sign(who.x - CX) * 150 : side * (several ? 220 : 90) + (hash(line.text) - 0.5) * 50;
-  const cx = clamp(CX + lean, SAFE.left + a + 14, W - SAFE.right - a - 14);
-  const cy = aside ? Math.max(CONTENT_TOP + b + 12, who.y - b) : CAPTION_BOTTOM - b - 6;
+  // (the world staging: someone small seen past shoulders in the foreground speaks beside his own head, over the set,
+  // rather than from down among the shoulders with a tail that cannot reach him)
+  const others = places.filter((pl) => pl !== who);
+  const past =
+    stagingOn() &&
+    who !== undefined &&
+    !who.subject.flags.includes("fg") &&
+    who.u <= 80 &&
+    others.length > 0 &&
+    others.every((pl) => pl.subject.flags.includes("fg") || pl.u > who.u * 1.8);
+  const by = past ? (who.x > CX + 40 ? -1 : who.x < CX - 40 ? 1 : -1) : 0;
+  const cx = past
+    ? clamp(who.x + by * (a + who.u * 2.2), SAFE.left + a + 14, W - SAFE.right - a - 14)
+    : clamp(CX + lean, SAFE.left + a + 14, W - SAFE.right - a - 14);
+  const cy = past ? Math.max(CONTENT_TOP + b + 12, who.y - b * 0.2) : aside ? Math.max(CONTENT_TOP + b + 12, who.y - b) : CAPTION_BOTTOM - b - 6;
   const pop = 0.82 + 0.18 * easeOutBack(clamp(age / 0.16));
   ctx.save();
   ctx.translate(cx, cy);
@@ -172,7 +186,7 @@ const drawSpeech = (ctx: Ctx2D, line: Line, age: number, places: Placement[]) =>
     }
   }
   ctx.restore();
-  return aside ? CAPTION_BOTTOM : cy - b - 30;
+  return aside || past ? CAPTION_BOTTOM : cy - b - 30;
 };
 
 /** Inner voice has no balloon: staggered lines floating on a strip of shade. */

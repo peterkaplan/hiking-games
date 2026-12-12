@@ -81,7 +81,7 @@ const main = async () => {
   const bundle = await esbuild.build({
     entryPoints: [path.join(root, "src/anime/render/entry.ts")],
     bundle: true,
-    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || ""), __SETS_ENV__: JSON.stringify(process.env.SETS || "") },
+    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || ""), __SETS_ENV__: JSON.stringify(process.env.SETS || ""), __STAGING_ENV__: JSON.stringify(process.env.STAGING || "") },
     write: false,
     format: "iife",
     outdir: "out",

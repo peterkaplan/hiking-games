@@ -1,11 +1,12 @@
-import { type Act, actAt, sinceChange, turnTime } from "./acting";
+import { type Act, actAt, mixPose, sinceChange, turnTime } from "./acting";
 import { type Camera, cameraAt, EYE_OVER_HORIZON, focusOf, type Placement, placeSubjects, W } from "./layout";
 import { mouthAt } from "./parse";
 import { REACH } from "./body";
+import { styleNow } from "../render/style";
 import { type Build, type Skeleton, skeleton } from "./rig";
 import type { Shot, Subject } from "./types";
 import { clamp, easeOutBack, easeOutCubic, easeOutExpo, fxTime, lerp, noise, smooth, TAU } from "./util";
-import { type ArmPose, MOVES_ON_TURN, type PoseSpec, PROPS, propOfMove, slungOn } from "./vocab";
+import { type ArmPose, MOVES_ON_TURN, POSES, type PoseSpec, PROPS, propOfMove, slungOn } from "./vocab";
 
 /**
  * Staging in time. `placeSubjects` says where everyone stands; this says where
@@ -117,6 +118,12 @@ const enter = (side: number) => (m: Motion, d: Doing) => {
 };
 
 const exit = (side: number) => (m: Motion, d: Doing) => {
+  // (in the cel finish a figure that leaves the other way as the shot opens has turned behind the cut: a body
+  // squeezed to a sliver as it turns reads as paper, not as someone turning round)
+  const turnedAtCut = styleNow() === "cel" && d.dir !== side && d.at <= 0.3;
+  if (turnedAtCut) {
+    m.flip *= -1;
+  }
   if (d.s < 0) {
     return;
   }
@@ -129,7 +136,7 @@ const exit = (side: number) => (m: Motion, d: Doing) => {
   const k = p ** (d.fast ? 1.1 : 1.6);
   m.dx += (to - d.place.x) * k;
   walk(m, dist * k, d);
-  if (d.dir !== side) {
+  if (d.dir !== side && !turnedAtCut) {
     m.flip *= turnFlip(d.s / 0.17);
   }
   if (p >= 1) {
@@ -189,9 +196,19 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
       return;
     }
     const k = easeOutBack(clamp((d.s - wind) / 0.16));
-    const hold = 1 - 0.12 * smooth(clamp((d.s - wind - 0.3) / 0.5));
+    // (in the cel finish, standing in the room, a shove is a blow: the one who throws it follows through, then
+    // recovers most of the way back to where it stood; the trunk is thrown in for the drive and comes back up over
+    // the feet once they have landed, so two faces a hand apart do not run into each other)
+    const cel = styleNow() === "cel";
+    const beats = [d.place.subject.pose, d.place.subject.pose2 ?? "", ...(d.place.subject.poses ?? []).map((b) => b.name)];
+    const shove = cel && beats.includes("push");
+    // (a hand that takes hold to pull, a collar or an arm, has the trunk come back past upright once it has hold:
+    // it hauls the other in, it does not go on into their face)
+    const hauls = cel && (beats.includes("collar") || beats.includes("grab"));
+    const hold = 1 - (shove ? 0.75 : 0.12) * smooth(clamp((d.s - wind - (shove ? 0.35 : 0.3)) / 0.5));
     m.dx += d.dir * d.u * lerp(-0.35, 1.7, k) * hold;
-    m.lean += lerp(-0.05, 0.17, clamp(k)) * hold;
+    const settle = cel ? 1 - (hauls ? 1.3 : 0.6) * smooth(clamp((d.s - wind - 0.16) / (hauls ? 0.12 : 0.2))) : 1;
+    m.lean += lerp(-0.05, cel ? (hauls ? 0.08 : 0.13) : 0.17, clamp(k)) * hold * settle;
   },
   recoil: (m, d) => {
     if (d.s < 0) {
@@ -230,7 +247,13 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
   loom: (m, d) => {
     const k = easeOutCubic(d.s / 0.35);
     m.dx += d.dir * d.u * 0.45 * k;
-    m.lean += 0.09 * k;
+    // (in the cel finish the trunk goes over them and the chin comes down to look at them from above: a loom that
+    // only steps in reads as standing nearer)
+    const over = styleNow() === "cel";
+    m.lean += (over ? 0.22 : 0.09) * k;
+    if (over) {
+      m.tilt += 0.1 * k;
+    }
     m.grow *= 1 + 0.07 * k;
   },
   cower: (m, d) => {
@@ -308,6 +331,30 @@ const motionAt = (shot: Shot, place: Placement, t: number): Motion => {
   return m;
 };
 
+/** One move's own share of where a figure is: how far it carries it across (px at `place.u`, signed screen-right), down, and nearer or further. */
+export type MoveShare = { verb: string; dx: number; dy: number; depth: number; grow: number; s: number; fast: boolean };
+
+/**
+ * Each of a figure's moves on its own at this instant, as `motionAt` adds them up: what the world staging
+ * (engine/blocking.ts) carries over the floor, move by move, and stops at another body.
+ */
+export const moveSharesAt = (shot: Shot, place: Placement, t: number): MoveShare[] => {
+  const moves = place.subject.moves ?? [];
+  const fast = moves.some((move) => move.verb === "run");
+  const out: MoveShare[] = [];
+  for (const move of moves) {
+    const verb = VERBS[move.verb];
+    if (!verb) {
+      continue;
+    }
+    const at = startOf(shot, move.verb, move.at);
+    const m: Motion = { dx: 0, dy: 0, lean: 0, tilt: 0, grow: 1, depth: 1, flip: 1, stride: null, gait: null, hidden: false, away: false, turned: false, began: 0 };
+    verb(m, { shot, place, s: t - at, t, at, u: place.u, dir: place.turn < 0 ? -1 : 1, fast });
+    out.push({ verb: move.verb, dx: m.dx, dy: m.dy, depth: m.depth, grow: m.grow, s: t - at, fast });
+  }
+  return out;
+};
+
 /** The words a figure is saying at this instant carry into the hands: 0 at rest, 1 on a stressed syllable. */
 const gestureAt = (shot: Shot, subject: Subject, t: number) => {
   const line = shot.lines.find((l) => l.kind === "say" && l.speakerId === subject.id && t >= l.start && t < l.end + 0.3);
@@ -375,9 +422,30 @@ const breathOf = (id: string, t: number) => {
   return Math.sin(t * Math.PI * 2 * 0.32 + phase);
 };
 
+/** A shove's hands stay on this long after its lunge begins, then come off over this long (seconds): engine/reach.ts. */
+const SHOVE_HELD = 0.42;
+const SHOVE_OFF = 0.3;
+
+/**
+ * In the cel finish a shove is a blow, not a pose held: once it has landed and been followed through, the arms come
+ * back down to the sides (the hands leave the body as reach.ts lets go of it), and the one who threw it stands.
+ */
+const afterShove = (shot: Shot, place: Placement, act: Act, t: number): Act => {
+  const lunge = (place.subject.moves ?? []).find((move) => move.verb === "lunge");
+  if (!(lunge && act.poseName === "push" && styleNow() === "cel")) {
+    return act;
+  }
+  const k = smooth(clamp((t - startOf(shot, "lunge", lunge.at) - SHOVE_HELD) / SHOVE_OFF));
+  const rest = POSES.idle;
+  if (k <= 0 || !rest) {
+    return act;
+  }
+  return { ...act, pose: mixPose(act.pose, rest, k), poseName: "idle", from: "push", blend: k };
+};
+
 const stageOne = (shot: Shot, place: Placement, t: number): Staged => {
   const m = motionAt(shot, place, t);
-  const act = liveArms(shot, place, actAt(shot, place.subject, t), m, t);
+  const act = liveArms(shot, place, afterShove(shot, place, actAt(shot, place.subject, t), t), m, t);
   const size = m.grow * m.depth;
   const u = place.u * size;
   // further off, a figure stands higher in the frame and nearer the centre line: one floor, one lens
@@ -466,10 +534,15 @@ export const stageAt = (shot: Shot, localT: number): Staged[] => {
  * balloon does not chase a figure across the frame, and a figure that walks
  * while it talks must not walk in under its own balloon.
  */
+/** The instant a caption takes a figure's place from: the end of its last line, or just after the shot's turn. */
+export const captionTimeOf = (shot: Shot, id: string) => {
+  const line = shot.lines.findLast((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === id);
+  return Math.min(shot.duration - 0.05, line ? line.end : turnTime(shot) + 0.4);
+};
+
 export const captionPlaces = (shot: Shot): Placement[] =>
   baseOf(shot).map((place) => {
-    const line = shot.lines.findLast((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === place.subject.id);
-    const when = Math.min(shot.duration - 0.05, line ? line.end : turnTime(shot) + 0.4);
+    const when = captionTimeOf(shot, place.subject.id);
     const there = stageOne(shot, place, when);
     if (there.hidden) {
       return place;
@@ -672,6 +745,30 @@ const handPoint =(p: Staged, build: Build, kind: string, modelled: boolean): Poi
 
 const HAND_OVER = 0.14;
 const GRAVITY = 89;
+/** A thing that falls into a hand from out of the shot drops this far (the holder's head radii). */
+const FALL_IN = 10;
+/**
+ * A thing tossed to someone across a cut (the world staging): it leaves the hand thrown up and out the way the thrower
+ * faces, and comes into the next shot on a falling arc from the side the catcher faces (head radii a second).
+ */
+const TOSS_OUT = { along: 12, up: 30 };
+const TOSS_IN = { along: 18, down: 26 };
+/** A thing taken up off the floor comes off it into the hand that closed on it over this long (seconds). */
+const PICKED_UP = 0.1;
+
+/**
+ * Across the cut, for the world staging. `gone`: things let go here that someone takes in the next shot; `come`:
+ * things taken here that were let go in the shot before; `tossed`: those two are thrown across the cut instead of
+ * falling out of the bottom of the frame and into the hand from above. `lying`: things let fall earlier in the scene
+ * that someone here takes up, where they lie in this frame; `rests`: where a thing let fall here comes to rest.
+ */
+export type Across = {
+  gone: ReadonlySet<string>;
+  come: ReadonlySet<string>;
+  tossed?: boolean;
+  lying?: ReadonlyMap<string, Point>;
+  rests?: ReadonlyMap<string, Point>;
+};
 
 type Use = { who: Staged; how: string; at: number };
 
@@ -708,7 +805,10 @@ export const propsAt = (
   buildOf: (id: string) => Build,
   modelledOf: (id: string) => boolean = () => false,
   // (where a figure's floor is in the frame, when a lens other than the layout's stands it: a 3D set's)
-  floorOf: (who: Staged) => number | null = () => null
+  floorOf: (who: Staged) => number | null = () => null,
+  // (across the cut: things let go here that someone takes in the next shot fall on out of the frame instead of
+  // landing; things taken here from no one in the shot, let go in the shot before, fall into the hand from above)
+  across: Across = { gone: new Set(), come: new Set() }
 ): PropAt[] => {
   const out: PropAt[] = [];
   const buzz = buzzAt(shot, localT);
@@ -733,6 +833,32 @@ export const propsAt = (
       if (use.how === "holds" || (use.how === "loses" && localT < (taker ? taker.at : use.at))) {
         const h = hand(use);
         out.push({ ...base, x: h.x, y: h.y, grip: h.grip, ...(h.grips ? { grips: h.grips } : {}), ...(h.face === undefined ? {} : { face: h.face }), angle: tilt(use) });
+      } else if (use.how === "takes" && !loser && across.lying?.has(kind)) {
+        // it lies where it fell until the hand closes on it, then comes up off the floor in the hand
+        const lies = across.lying.get(kind) as Point;
+        const to = hand(use);
+        const k = localT < use.at ? 0 : easeOutCubic((localT - use.at) / PICKED_UP);
+        out.push({ ...base, x: lerp(lies.x, to.x, k), y: lerp(lies.y, to.y, k), grip: k >= 1 ? to.grip : undefined, angle: k >= 1 ? tilt(use) : lerp(Math.PI / 2, tilt(use), k) });
+      } else if (use.how === "takes" && !loser && across.come.has(kind) && across.tossed && localT >= use.at - 0.6) {
+        // it comes in on a falling arc from the side the catcher faces, and lands in the hand at the moment it is taken
+        const to = hand(use);
+        const s = Math.max(0, use.at - localT);
+        const landed = s <= 0;
+        const u = use.who.u;
+        out.push({
+          ...base,
+          x: to.x + facingOf(use) * TOSS_IN.along * u * s,
+          y: to.y - u * (TOSS_IN.down * s - 0.5 * GRAVITY * s * s),
+          grip: landed ? to.grip : undefined,
+          angle: landed ? tilt(use) : tilt(use) - s * 9,
+        });
+      } else if (use.how === "takes" && localT >= use.at && !loser && across.come.has(kind)) {
+        // it falls into the open hand from above the frame, from whoever let it go in the shot before
+        const to = hand(use);
+        const s = localT - use.at;
+        const y = Math.min(to.y, to.y - FALL_IN * use.who.u + 0.5 * GRAVITY * use.who.u * s * s);
+        const landed = y >= to.y;
+        out.push({ ...base, x: to.x, y, grip: landed ? to.grip : undefined, angle: landed ? tilt(use) : tilt(use) + s * 9 });
       } else if (use.how === "takes" && localT >= use.at) {
         // it crosses from the hand that had it to the hand that has it
         const k = easeOutCubic((localT - use.at) / HAND_OVER);
@@ -746,10 +872,31 @@ export const propsAt = (
           angle: tilt(use),
           shown: loser ? 1 : easeOutBack(clamp((localT - use.at) / 0.14)),
         });
+      } else if (use.how === "drops" && across.tossed && across.gone.has(kind)) {
+        // thrown up and out to whoever is off the frame the thrower faces, who takes it in the next shot
+        const from = hand(use);
+        const s = Math.max(0, localT - use.at);
+        const u = use.who.u;
+        out.push({
+          ...base,
+          grip: s > 0 ? undefined : from.grip,
+          x: from.x + facingOf(use) * TOSS_OUT.along * u * s,
+          y: from.y - u * (TOSS_OUT.up * s - 0.5 * GRAVITY * s * s),
+          angle: tilt(use) + s * 9,
+        });
+      } else if (use.how === "drops" && across.rests?.has(kind) && !across.gone.has(kind)) {
+        // it falls from the hand to where it comes to rest on the set's floor, under the hand
+        const from = hand(use);
+        const rest = across.rests.get(kind) as Point;
+        const s = Math.max(0, localT - use.at);
+        const y = Math.min(rest.y, from.y + 0.5 * GRAVITY * use.who.u * s * s);
+        const landed = y >= rest.y;
+        const k = Math.abs(rest.y - from.y) < 1 ? 1 : clamp((y - from.y) / (rest.y - from.y));
+        out.push({ ...base, grip: undefined, x: lerp(from.x, rest.x, k), y, angle: landed ? Math.PI / 2 : tilt(use) + s * 9 });
       } else if (use.how === "drops") {
         const from = hand(use);
         const s = Math.max(0, localT - use.at);
-        const floor = floorOf(use.who) ?? use.who.y + use.who.u * 14.6;
+        const floor = across.gone.has(kind) ? Number.POSITIVE_INFINITY : (floorOf(use.who) ?? use.who.y + use.who.u * 14.6);
         const y = Math.min(floor, from.y + 0.5 * GRAVITY * use.who.u * s * s);
         const landed = y >= floor;
         out.push({ ...base, grip: undefined, x: from.x + (use.who.turn < 0 ? -1 : 1) * use.who.u * Math.min(s, 0.45) * 1.6, y, angle: landed ? Math.PI / 2 : tilt(use) + s * 9 });

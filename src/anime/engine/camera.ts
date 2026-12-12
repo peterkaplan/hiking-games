@@ -1,9 +1,15 @@
 import { type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
 import { LOOK_TABLE } from "../render/looks";
+import { styleNow } from "../render/style";
+import { type Blocking, blockingOf, FAR_B, feetAt, halfSeen, holdsOn, type LensOf, minGap, NEAR_B } from "./blocking";
 import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
-import { FEMALE, MALE } from "./rig";
-import { type Staged, stageAt } from "./stage";
+import { FEMALE, MALE, skeleton } from "./rig";
+import { PICK_GESTURE, type FloorPick, reachHands } from "./reach";
+import { captionTimeOf, propsAt, type Staged, stageAt } from "./stage";
+import { propOfMove } from "./vocab";
+import { bodyMode } from "../render/body-mode";
+import { modelled } from "../render/body3d/index";
 import type { Episode, Shot } from "./types";
 import { clamp, easeOutExpo, fxTime, lerp, noise, smooth } from "./util";
 import { turnTime } from "./acting";
@@ -192,7 +198,33 @@ type Setup = {
   alonePast: boolean;
   /** the figure in focus moved across the frame (px) and made smaller (times) to keep an outheld hand in the frame */
   reframe: { index: number; dx: number; k: number } | null;
+  /** the people stood in the room before the lens (engine/blocking.ts), when the world staging is on; null: stood through the lens from the 2D layout */
+  world: WorldStage | null;
+  /** the shoulder seen past was stood by the lens (the layout's over-the-shoulder), not by the blocking */
+  pastByLens?: boolean;
+  /**
+   * figures the lens has cheated for this shot only, each moved `by` (m, on the floor) from where the blocking stands
+   * it: the shoulder of an over-the-shoulder, toward the lens along its line; two who stand level in a wide shot that
+   * looks along their line, turned about their middle to stand across it. The blocking keeps them where they were.
+   */
+  cheats?: Cheat[];
 };
+
+/** A figure moved for one shot by the lens (Setup.cheats). */
+export type Cheat = { index: number; by: V3; why: "shoulder" | "wide" | "depth" };
+
+/** The shot's blocking, and how tall each of its figures stands to its head's centre (m). */
+type WorldStage = { shot: Shot; bl: Blocking; tall: number[] };
+
+declare const __STAGING_ENV__: string | undefined;
+const STAGING_ENV = typeof __STAGING_ENV__ === "string" ? __STAGING_ENV__ : "";
+
+/**
+ * People stand in the room (engine/blocking.ts) and the lens frames them: the cel finish's 3D sets only, unless
+ * `STAGING=old` asks for the lens stood for the 2D layout's places as before. The printed finishes and the page
+ * never come here.
+ */
+export const stagingOn = () => styleNow() === "cel" && STAGING_ENV !== "old";
 
 const setups = new WeakMap<Shot, Setup>();
 
@@ -226,6 +258,7 @@ const emptySetup = (stage: Stage, shot: Shot): Setup => {
     carry: null,
     alonePast: false,
     reframe: null,
+    world: null,
   };
 };
 
@@ -362,17 +395,30 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   if (done) {
     return done;
   }
+  const s = stagingOn() && !shot.subjects.some((x) => x.flags.includes("lying")) ? setupWorld(episode, shot) : setupPlaced(episode, shot, null);
+  setups.set(shot, s);
+  return s;
+};
+
+/** The figures the shot's lens cheats (Setup.cheats): which, how far (m, on the floor) from their blocked place, and why. */
+export const cheatsOf = (episode: Episode, shot: Shot): Cheat[] => setupOf(episode, shot).cheats ?? [];
+
+/**
+ * The lens set up for the shot's 2D layout: its figure in focus (or the crowned) at the layout's place and size. With
+ * a blocking (`world`) the figure stands where the scene's blocking has it, and only the lens comes from the layout.
+ */
+const setupPlaced = (episode: Episode, shot: Shot, given: WorldStage | null): Setup => {
   const stage = stageOf(stageIdOf(episode, shot));
   const base = placesOf(shot);
   const lead = focusOf(base);
   if (!lead) {
-    const s = emptySetup(stage, shot);
-    setups.set(shot, s);
-    return s;
+    return emptySetup(stage, shot);
   }
   const focus = base.indexOf(lead);
   // a figure alone in the foreground: the shot is what it looks at, seen past it from just behind its head
   const alonePast = isFg(lead);
+  // (alone in the foreground, the figure is stood by the lens, as before)
+  const world = alonePast ? null : given;
   const focal = FOCAL[shot.framing] ?? 3000;
   const fovY = fovOf(focal);
   const cast = base.filter((p) => !isFg(p));
@@ -382,7 +428,8 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   const crowned = stage.spots.throne ? cast.find((p) => lookOf(episode, p) === "king") : undefined;
   const pivot = crowned ?? lead;
   const flags = pivot.subject.flags;
-  const tall = buildOf(episode, pivot.subject.id).floorY * HEAD_R;
+  const pivotIndex = base.indexOf(pivot);
+  const tall = world ? (world.tall[pivotIndex] ?? 1.5) : buildOf(episode, pivot.subject.id).floorY * HEAD_R;
   const inDoorway = flags.includes("silhouette") && Boolean(stage.spots.doorway);
   const exchange = !past && cast.length === 1 && inExchange(episode, shot, lead);
   const step = cast.length === 1 && !past ? stepOf(episode, shot) : 0;
@@ -424,6 +471,9 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   const again = pivot === lead && !alonePast ? sameLeadBefore(episode, shot, lead.subject.id) : null;
   if (lookedFrom) {
     anchor = lookedFrom;
+  } else if (world) {
+    // where the scene's blocking stands it
+    anchor = world.bl.feet[pivotIndex] ?? stage.centre;
   } else if (crowned && stage.spots.throne) {
     anchor = stage.spots.throne;
   } else if (inDoorway && stage.spots.doorway) {
@@ -501,6 +551,7 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
       carry: null,
       alonePast,
       reframe: aimX === pivot.x && standBack === 1 ? null : { index: focus, dx: aimX - pivot.x, k: 1 / standBack },
+      world,
     };
   };
   /** The lens stood off to the side so that the world point `p` lands mid-frame across, the pivot kept on its mark. */
@@ -535,8 +586,716 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   if (v) {
     s = { ...s, carry: { index: focus, ...v } };
   }
-  setups.set(shot, s);
   return s;
+};
+
+// ---------------------------------------------------------------- the lens framing people who stand in the room
+
+/** The biggest a figure is framed (head radius, px) by framing and by how many are in the shot: the 2D layout's sizes. */
+const U_MOST: Record<string, number[]> = { ECU: [440], CU: [232, 186, 150], MS: [128, 116, 98, 90], WS: [60, 60, 58, 54] };
+/** Where the heads sit down the frame (px), by framing and count: the layout's, which the captions and the apps' bars were made for. */
+const HEAD_Y: Record<string, number[]> = { ECU: [890], CU: [860, 880, 900], MS: [710, 730, 760, 770], WS: [680, 680, 700, 720] };
+/** How far past the frame's side an outer arm may go (px; negative keeps the whole body inside, with that margin). */
+const SPAN_OUT: Record<string, number> = { ECU: 260, CU: 90, MS: 40, WS: -70 };
+/** A face stays this far in from the frame's side (px past its head radius): clear of the tall phone's side crops. */
+const FACE_IN = 64;
+
+/** A figure's blocked head as a lens sees it: where, how big, how far, and the outer edges of its body there. */
+type Framed = { x: number; y: number; u: number; z: number; left: number; right: number };
+
+const framedOf = (bl: Blocking, cam: WorldCam, i: number, feet: V3): Framed | null => {
+  const fp = bl.fp[i];
+  const p = bl.places[i];
+  if (!(fp && p)) {
+    return null;
+  }
+  const head = project(cam, add(feet, [0, fp.tall, 0]));
+  if (!head) {
+    return null;
+  }
+  const f = focalOf(cam);
+  const k = f / head.depth;
+  const yaw = bl.yaw[i] ?? 0.6;
+  const front = halfSeen(fp, yaw, "front") * k;
+  const back = halfSeen(fp, yaw, "back") * k;
+  const right = p.turn >= 0;
+  return { x: head.x, y: head.y, u: HEAD_R * k, z: head.depth, left: head.x - (right ? back : front), right: head.x + (right ? front : back) };
+};
+
+const meanOf = (ps: V3[]): V3 => {
+  const n = Math.max(1, ps.length);
+  return ps.reduce<V3>((m, p) => [m[0] + p[0] / n, m[1] + p[1] / n, m[2] + p[2] / n], [0, 0, 0]);
+};
+
+/** The setup the world staging makes once the lens is chosen. */
+const worldSetup = (stage: Stage, rest: WorldCam, focal: number, focus: number, focusHead: V3, base: Placement[], world: WorldStage, past: Setup["past"] = null): Setup => {
+  const { right, back } = axesOf(rest);
+  const s: Setup = {
+    stage,
+    rest,
+    focal,
+    focus,
+    focusHead,
+    anchor: world.bl.feet[focus] ?? stage.centre,
+    fwd: unit([-back[0], 0, -back[2]]),
+    right: unit([right[0], 0, right[2]]),
+    base,
+    past,
+    carry: null,
+    alonePast: false,
+    reframe: null,
+    world,
+  };
+  const lead = base[focus];
+  const v = lead ? carryOf(lead, s) : null;
+  return v ? { ...s, carry: { index: focus, ...v } } : s;
+};
+
+/**
+ * Two or more people standing in the room, nobody seen past: the lens looks from the scene's side of the line (a
+ * wide shot as the set turns it), at the lens height of the framing, and comes as near as it can while every face is
+ * in the frame clear of the side crops, the bodies within the frame (a medium shot may lose the outer elbow), and no
+ * figure bigger than the framing's size; the group is centred across, its heads at the layout's height.
+ */
+const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage, cast: number[], focus: number): Setup => {
+  const { bl } = world;
+  const base = bl.places;
+  const framing = shot.framing;
+  const n = cast.length;
+  const focal = FOCAL[framing] ?? 3000;
+  const crowned = Boolean(stage.spots.throne) && cast.some((i) => lookOf(episode, base[i] as Placement) === "king");
+  let swing = 0;
+  if (framing === "WS") {
+    const who = { crowned, count: n, summoning: shot.fx.includes("magic-circle") || shot.subjects.some((x) => x.id === "crowd") };
+    swing = stage.wide?.(who) ?? 0;
+  }
+  // a wide shot of the court with the King marked among them: they stand beside him at his throne for it
+  const court = crowned && framing === "WS" ? besideTheThrone(episode, bl, stage, cast, swing) : [];
+  if (court.length > 0) {
+    const feet = cheated(stage, bl.feet, court);
+    const rest = groupLens(episode, shot, stage, { ...world, bl: { ...bl, feet } }, cast, focus, swing);
+    const focusHead = add(feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
+    return { ...worldSetup(stage, rest, focal, focus, focusHead, base, world), cheats: court };
+  }
+  let rest = groupLens(episode, shot, stage, world, cast, focus, swing);
+  // a wide shot the set swings to look along the line (down the hall to the throne) would stand two who face each
+  // other on that line one behind the other: they are cheated, for this shot, to stand across the lens about their
+  // middle, in the order the script marks them (a shoulder may tuck behind the other's, as in any wide shot)
+  let cheats: Cheat[] = [];
+  if (swing !== 0 && (levelGap(bl, rest, cast) < -LEVEL_TUCK || marksCrossed(bl, rest, cast))) {
+    cheats = acrossTheLens(bl, rest, cast);
+    if (cheats.length > 0) {
+      const feet = cheated(stage, bl.feet, cheats);
+      rest = groupLens(episode, shot, stage, { ...world, bl: { ...bl, feet } }, cast, focus, swing);
+    }
+  }
+  // someone the script stages `near` or `far` who already stands in the scene level with the rest is cheated, for
+  // this shot, toward the lens or away from it as far as a figure new to the scene would stand (their place on the
+  // floor is kept for the shots either side, and nothing in a shot of two gives the cheat away)
+  const deep = inDepth(bl, rest, cast, cheats);
+  if (deep.length > 0) {
+    for (const d of deep) {
+      const had = cheats.find((c) => c.index === d.index);
+      if (had) {
+        had.by = add(had.by, d.by);
+      } else {
+        cheats.push(d);
+      }
+    }
+    rest = groupLens(episode, shot, stage, { ...world, bl: { ...bl, feet: cheated(stage, bl.feet, cheats) } }, cast, focus, swing);
+  }
+  const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
+  const s = worldSetup(stage, rest, focal, focus, focusHead, base, world);
+  return cheats.length > 0 ? { ...s, cheats } : s;
+};
+
+/** The air between two stood in a row beside the throne, past their bodies' least gap (m). */
+const COURT_AIR = 0.2;
+/** ...and how much nearer the lens each stands for each place further from the King (m). */
+const COURT_ARC = 0.35;
+
+/**
+ * A wide shot of the court in which the script marks the King among them (`kng(..., @c)` between `@l` and `@r`), all
+ * level (none near or far): the others stand beside him at his throne for the shot, in their marks' order across the
+ * lens that sees him, each its body's width and a little air from the next. (He holds court from the throne: they
+ * come to him, he does not leave it.) Empty when the shot is not so written.
+ */
+const besideTheThrone = (episode: Episode, bl: Blocking, stage: Stage, cast: number[], swing: number): Cheat[] => {
+  const king = cast.find((i) => bl.fixed[i] && lookOf(episode, bl.places[i] as Placement) === "king");
+  if (king === undefined || cast.length < 2) {
+    return [];
+  }
+  const markAt = (i: number) => {
+    const m = (bl.places[i] as Placement).subject.flags.find((f) => f in MARK_ORDER);
+    return m === undefined ? null : (MARK_ORDER[m] ?? 0);
+  };
+  if (cast.some((i) => markAt(i) === null || bandOf(bl.places[i] as Placement) !== 0 || (i !== king && bl.fixed[i]))) {
+    return [];
+  }
+  const toCam = unit(add(mul(stage.side, Math.cos(swing)), mul(stage.right, Math.sin(swing))));
+  const across: V3 = [toCam[2], 0, -toCam[0]];
+  const row = [...cast].sort((a, b) => (markAt(a) ?? 0) - (markAt(b) ?? 0) || (bl.places[a]?.x ?? 0) - (bl.places[b]?.x ?? 0));
+  const at: number[] = [0];
+  for (let k = 1; k < row.length; k += 1) {
+    at.push((at[k - 1] ?? 0) + minGap(bl, row[k - 1] ?? 0, row[k] ?? 0) + COURT_AIR);
+  }
+  const k0 = row.indexOf(king);
+  const throne = bl.feet[king] as V3;
+  const out: Cheat[] = [];
+  for (const [k, i] of row.entries()) {
+    if (i === king) {
+      continue;
+    }
+    // (each a step nearer the lens the further from him: they stand round the throne in an arc, not on its line)
+    const to = add(add(throne, mul(across, (at[k] ?? 0) - (at[k0] ?? 0))), mul(toCam, COURT_ARC * Math.abs(k - k0)));
+    const from = bl.feet[i] as V3;
+    out.push({ index: i, by: [to[0] - from[0], 0, to[2] - from[2]], why: "wide" });
+  }
+  return out;
+};
+
+/** A figure staged near or far this much short of its depth (metres) is cheated there; less is left. */
+const DEPTH_SLACK = 0.35;
+
+/**
+ * Who the script stages `near` or `far` but stands level (they were placed in an earlier shot of the scene): each
+ * moved along the lens's own line toward it or away, to the depth a figure new to the scene would be given, measured
+ * from the middle of the group. Empty when nobody is so staged, or all already stand so.
+ */
+const inDepth = (bl: Blocking, cam: WorldCam, cast: number[], before: Cheat[]): Cheat[] => {
+  // (only among those free to move: someone the set places, the King at his throne, is near or far of the rest
+  // already, and two both staged near of him are level with each other)
+  const free = cast.filter((i) => !bl.fixed[i]);
+  const banded = free.filter((i) => bandOf(bl.places[i] as Placement) !== 0);
+  if (banded.length === 0 || new Set(free.map((i) => bandOf(bl.places[i] as Placement))).size < 2) {
+    return [];
+  }
+  const { back } = axesOf(cam);
+  const toward = unit([back[0], 0, back[2]]);
+  const feet = cheated(bl.stage, bl.feet, before);
+  const middle = meanOf(free.map((j) => feet[j] as V3));
+  const depthOf = (i: number) => dot(sub(feet[i] as V3, middle), toward);
+  const want = (i: number) => {
+    const b = bandOf(bl.places[i] as Placement);
+    return b > 0 ? NEAR_B : b < 0 ? FAR_B : 0;
+  };
+  const mid = free.reduce((a, i) => a + want(i), 0) / free.length;
+  const out: Cheat[] = [];
+  for (const i of banded) {
+    const short = want(i) - mid - depthOf(i);
+    if (Math.abs(short) > DEPTH_SLACK) {
+      out.push({ index: i, by: mul(toward, short), why: "depth" });
+    }
+  }
+  return out;
+};
+
+/**
+ * Each group of figures staged level (none, near or far alike), two or more, not set by the set, turned about its
+ * middle to stand across the lens, left to right in the 2D layout's order, as far apart as they stood.
+ */
+const acrossTheLens = (bl: Blocking, cam: WorldCam, cast: number[], tight = 1): Cheat[] => {
+  const { right, back } = axesOf(cam);
+  const across = unit([right[0], 0, right[2]]);
+  // (toward the lens, on the floor: a row of three or more bows toward it at the ends, in the cel finish)
+  const toLens = unit([back[0], 0, back[2]]);
+  const out: Cheat[] = [];
+  for (const band of [1, 0, -1]) {
+    // (one held to its place, the crowned before the throne, stays in the row: the rest stand off it, not on it)
+    const row = cast.filter((i) => bandOf(bl.places[i] as Placement) === band).sort((a, b) => (bl.places[a]?.x ?? 0) - (bl.places[b]?.x ?? 0));
+    if (row.filter((i) => !bl.fixed[i]).length < (row.some((i) => bl.fixed[i]) ? 1 : 2)) {
+      continue;
+    }
+    const held = row.findIndex((i) => bl.fixed[i]);
+    const mid = meanOf(row.filter((i) => !bl.fixed[i]).map((i) => bl.feet[i] as V3));
+    const at: number[] = [0];
+    for (let k = 1; k < row.length; k += 1) {
+      const a = bl.feet[row[k - 1] ?? 0] as V3;
+      const b = bl.feet[row[k] ?? 0] as V3;
+      at.push((at[k - 1] ?? 0) + Math.max(minGap(bl, row[k - 1] ?? 0, row[k] ?? 0) + ROW_AIR, Math.hypot(b[0] - a[0], b[2] - a[2]) * tight));
+    }
+    const centre = held >= 0 ? (at[held] ?? 0) : (at[at.length - 1] ?? 0) / 2;
+    const anchor = held >= 0 ? (bl.feet[row[held] ?? 0] as V3) : mid;
+    const half = Math.max(0.01, (at[at.length - 1] ?? 0) / 2);
+    const bow = row.length >= 3 && held < 0 ? ROW_BOW : 0;
+    for (const [k, i] of row.entries()) {
+      if (bl.fixed[i]) {
+        continue;
+      }
+      const off = (at[k] ?? 0) - centre;
+      const to = add(add(anchor, mul(across, off)), mul(toLens, bow * ((off / half) ** 2 - 1 / 3)));
+      const from = bl.feet[i] as V3;
+      out.push({ index: i, by: [to[0] - from[0], 0, to[2] - from[2]], why: "wide" });
+    }
+  }
+  return out;
+};
+
+/** The air a row cheated across the lens keeps past its bodies' least gap (m), and how far its ends bow toward the lens (m). */
+const ROW_AIR = 0.08;
+const ROW_BOW = 0.3;
+
+/** Where the marks stand across the frame, left to right. */
+const MARK_ORDER: Record<string, number> = { "@l": -1, "@c": 0, "@r": 1 };
+
+/**
+ * Whether a wide lens turned round to the other end of the room sees two the script marks across the frame (`@l`,
+ * `@c`, `@r`) the wrong way round: the same court seen from the dais and from the doors would swap sides between the
+ * cuts. They are then cheated across the lens in their marks' order, as a wide shot of a row is.
+ */
+const marksCrossed = (bl: Blocking, cam: WorldCam, cast: number[]): boolean => {
+  const marked = cast
+    .filter((i) => !bl.fixed[i] && !(bl.places[i] as Placement).subject.flags.includes("fg"))
+    .map((i) => {
+      const p = bl.places[i] as Placement;
+      const m = p.subject.flags.find((f) => f in MARK_ORDER);
+      const q = m ? project(cam, add(bl.feet[i] as V3, [0, 1, 0])) : null;
+      return m && q ? { at: MARK_ORDER[m] ?? 0, x: q.x } : null;
+    })
+    .filter((v): v is { at: number; x: number } => v !== null);
+  for (const a of marked) {
+    for (const b of marked) {
+      if (a.at < b.at && a.x > b.x) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+
+/** How far one of two who stand level (neither near nor far of the other) may tuck behind the other in a wide shot (head radii). */
+const LEVEL_TUCK = 0.75;
+
+/** How far forward or back a figure is staged: near the lens, far from it, or level. */
+const bandOf = (p: Placement) => (p.subject.flags.includes("near") ? 1 : p.subject.flags.includes("far") ? -1 : 0);
+
+/** Whether two figures are staged level, in one row (neither near nor far of the other, neither seen past): beside each other. */
+const besideIn = (world: WorldStage, i: number, j: number): boolean => {
+  const pi = world.bl.places[i];
+  const pj = world.bl.places[j];
+  const past = (p: Placement) => p.subject.flags.some((f) => f === "fg" || f === "silhouette" || f === "lying");
+  return Boolean(pi && pj) && bandOf(pi as Placement) === bandOf(pj as Placement) && !past(pi as Placement) && !past(pj as Placement);
+};
+
+/** The narrowest clear gap in the frame between two figures staged level, not touching (head radii of the smaller; +inf with none). */
+const levelGap = (bl: Blocking, cam: WorldCam, cast: number[]): number => {
+  let least = Number.POSITIVE_INFINITY;
+  for (const i of cast) {
+    for (const j of cast) {
+      const pi = bl.places[i];
+      const pj = bl.places[j];
+      if (j <= i || !(pi && pj) || bandOf(pi) !== bandOf(pj) || bl.touch[i]?.[j]) {
+        continue;
+      }
+      const a = framedOf(bl, cam, i, bl.feet[i] as V3);
+      const b = framedOf(bl, cam, j, bl.feet[j] as V3);
+      if (a && b) {
+        least = Math.min(least, Math.max(b.left - a.right, a.left - b.right) / Math.max(1, Math.min(a.u, b.u)));
+      }
+    }
+  }
+  return least;
+};
+
+/** The group's lens for one swing off the scene's side (radians toward the line of action). */
+const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage, cast: number[], focus: number, a: number): WorldCam => {
+  const { bl } = world;
+  const base = bl.places;
+  const framing = shot.framing;
+  const n = cast.length;
+  const focal = FOCAL[framing] ?? 3000;
+  const fovY = fovOf(focal);
+  const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
+  const heads = cast.map((i) => add(bl.feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]));
+  const centre = meanOf(heads);
+  const lead = base[focus] as Placement;
+  const ground = (bl.feet[focus] as V3)[1];
+  let height = centre[1] - (UNDER_HEAD[framing] ?? 0.15);
+  if (lead.subject.flags.includes("low")) {
+    height = ground + LOW;
+  } else if (lead.subject.flags.includes("high")) {
+    height = ground + HIGH;
+  } else if (framing === "WS") {
+    height = ground + WIDE_HEIGHT;
+  }
+  const row = Math.min(n, 4) - 1;
+  const most = U_MOST[framing]?.[Math.min(row, (U_MOST[framing]?.length ?? 1) - 1)] ?? 110;
+  const headY = HEAD_Y[framing]?.[Math.min(row, (HEAD_Y[framing]?.length ?? 1) - 1)] ?? 730;
+  const out = SPAN_OUT[framing] ?? 40;
+  const lensAt = (d: number, dx: number): WorldCam => aimAt([centre[0] + toCam[0] * d, height, centre[2] + toCam[2] * d], centre, W / 2 + dx, headY, fovY);
+  // where each one stands over the shot as its moves carry it (a walk in or out of the frame aside): the lens frames them all
+  const times = [0, 0.25, 0.5, 0.75, 1].map((k) => k * Math.max(0, shot.duration - 0.02));
+  const stands = times.map((t) => feetAt(bl, shot, t));
+  type Fit = { ok: boolean; lo: number; hi: number; cam: WorldCam };
+  const fit = (d: number): Fit => {
+    let dx = 0;
+    let cam = lensAt(d, 0);
+    let lo = 0;
+    let hi = W;
+    let ok = true;
+    // centred across on the bodies' outer edges, not on the heads (a gown or a cape on one side weighs the frame)
+    for (let k = 0; k < 4; k += 1) {
+      lo = Number.POSITIVE_INFINITY;
+      hi = Number.NEGATIVE_INFINITY;
+      ok = true;
+      for (const feet of stands) {
+        for (const i of cast) {
+          const f = framedOf(bl, cam, i, feet[i] as V3);
+          if (!f) {
+            return { ok: false, lo, hi, cam };
+          }
+          lo = Math.min(lo, f.left);
+          hi = Math.max(hi, f.right);
+          ok = ok && f.u <= most && f.x - f.u >= FACE_IN && f.x + f.u <= W - FACE_IN;
+        }
+      }
+      if (k < 3) {
+        dx -= (lo + hi) / 2 - W / 2;
+        cam = lensAt(d, dx);
+      }
+    }
+    ok = ok && lo >= -out && hi <= W + out;
+    return { ok, lo, hi, cam };
+  };
+  let near = 0.5;
+  let far = 80;
+  for (let k = 0; k < 30; k += 1) {
+    const mid = (near + far) / 2;
+    if (fit(mid).ok) {
+      far = mid;
+    } else {
+      near = mid;
+    }
+  }
+  return fit(far).cam;
+};
+
+/** Where an over-the-shoulder puts the shoulder's head (the layout's: px from the side, down the frame, its size) and the face it looks at. */
+const OTS_PAST = { inset: 40, y: 1240, u: 250 };
+/** The lens (focal, px) just behind someone kept where they stand, close to whoever they look at: a wide one. */
+const KEPT_PAST_FOCAL = 1500;
+const OTS_FACE = 70;
+const OTS_GROUP = 120;
+/**
+ * In the world staging a group past a shoulder in a wide shot stands its faces high over the shoulder's head, which is
+ * low in its corner: it is moved off the shoulder's side only this far (px), and its outer elbows may leave the frame
+ * as a medium shot's may (head radius 50 px at least for a court of three, shot 33).
+ */
+const OTS_GROUP_WIDE = 40;
+/** ...how much closer together than they stood a row past a shoulder is cheated (times). */
+const OTS_ROW_TIGHT = 0.78;
+/** ...and no face behind may be in the shoulder's column, under the top of its (softened) head, this many of its head radii up. */
+const OTS_CLEAR_UP = 1.9;
+/** ...and the shoulder's own size there (head radius, px). */
+const OTS_PAST_WIDE_U = 205;
+
+/**
+ * Over the shoulder, with both people standing in the room: the lens frames the face (or the group) it looks at at
+ * the framing's size, from the shoulder's side of them, and the shoulder is near the lens, low in its corner, at the
+ * layout's size, its feet on the floor. As on a real set the shoulder is cheated: it stays on its own line from the
+ * one it faces (the side it is on, the way it looks) but stands as far from them as that lens wants, which is further
+ * than it stands in the shots either side. Nothing of its front is seen, so nothing gives the cheat away; the
+ * blocking keeps it where it was for the next shot. Null when no such lens is found.
+ */
+const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage, cast: number[], past: number, focus: number, keep = false): Setup | null => {
+  const { bl } = world;
+  const base = bl.places;
+  const framing = shot.framing;
+  // (just behind someone kept where they stand, the lens is a wide one: whoever it looks at stands whole past them)
+  const focal = keep ? KEPT_PAST_FOCAL : (FOCAL[framing] ?? 3000);
+  const fovY = fovOf(focal);
+  const fgFeet = bl.feet[past] as V3;
+  const fgTall = world.tall[past] ?? 1.5;
+  const F = add(fgFeet, [0, fgTall, 0]);
+  const heads = cast.map((i) => add(bl.feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]));
+  const P = cast.length === 1 ? (heads[0] as V3) : meanOf(heads);
+  const toF = sub(F, P);
+  if (Math.hypot(toF[0], toF[2]) < 0.2) {
+    return null;
+  }
+  // the shoulder's line from the faces, and across it
+  const line = unit([toF[0], 0, toF[2]]);
+  const across: V3 = [line[2], 0, -line[0]];
+  // the corner the shoulder takes: its mark's side, else the side of the frame it stands on
+  const pastPlace = base[past] as Placement;
+  const mark = pastPlace.subject.flags.find((f) => f === "@l" || f === "@r" || f === "@c");
+  let corner = 0;
+  if (mark === "@l") {
+    corner = -1;
+  } else if (mark === "@r") {
+    corner = 1;
+  } else {
+    corner = Math.sign(dot(toF, stage.right)) || -1;
+  }
+  const n = cast.length;
+  const row = Math.min(n, 4) - 1;
+  const most = U_MOST[framing]?.[Math.min(row + 1, (U_MOST[framing]?.length ?? 1) - 1)] ?? 110;
+  const headY = HEAD_Y[framing]?.[Math.min(row + 1, (HEAD_Y[framing]?.length ?? 1) - 1)] ?? 730;
+  // (one face is set off the shoulder's side; a group is moved off it further, clear of the shoulder's head, and
+  // comes down in size until it fits beside it)
+  const wideGroup = n > 1 && framing === "WS" && world !== null;
+  let aimX = W / 2 - corner * (n === 1 ? OTS_FACE : wideGroup ? OTS_GROUP_WIDE : OTS_GROUP);
+  const tx = W / 2 + corner * (W / 2 - OTS_PAST.inset);
+  // (past a court in a wide shot the shoulder is a size smaller, so the court can be bigger beside it)
+  const pastU = wideGroup ? OTS_PAST_WIDE_U : OTS_PAST.u;
+  const dF = (HEAD_R * focal) / pastU;
+  // the lens on a sphere about the faces, at the distance that frames them: swung off the shoulder's line by `az`
+  // (toward the lens's right), raised by `el`
+  const lensOf = (v: [number, number], dP: number): WorldCam => {
+    const [az, el] = v;
+    const w = add(mul(add(mul(line, Math.cos(az)), mul(across, Math.sin(az))), Math.cos(el)), [0, Math.sin(el), 0]);
+    return aimAt(add(P, mul(w, dP)), P, aimX, headY, fovY);
+  };
+  /** the shoulder's head where the lens sees it in its corner at the layout's size */
+  const shoulderOf = (cam: WorldCam, y: number): V3 => {
+    const { right, up, back } = axesOf(cam);
+    return add(cam.pos, add(mul(back, -dF), add(mul(right, ((tx - W / 2) / focal) * dF), mul(up, (-(y - H / 2) / focal) * dF))));
+  };
+  // the shoulder's feet on the floor, and the shoulder on its line from the faces
+  const residual = (v: [number, number], dP: number, y: number): [number, number] => {
+    const h = shoulderOf(lensOf(v, dP), y);
+    return [h[1] - fgTall - stage.floor(h[0], h[2]), dot(sub(h, P), across)];
+  };
+  const solve = (dP: number, y: number): [number, number] | null => {
+    let v: [number, number] = [0, 0.1];
+    for (let it = 0; it < 30; it += 1) {
+      const r = residual(v, dP, y);
+      if (Math.abs(r[0]) < 0.002 && Math.abs(r[1]) < 0.002) {
+        return v;
+      }
+      const e = 1e-4;
+      const ra = residual([v[0] + e, v[1]], dP, y);
+      const rb = residual([v[0], v[1] + e], dP, y);
+      const a = (ra[0] - r[0]) / e;
+      const b = (rb[0] - r[0]) / e;
+      const c = (ra[1] - r[1]) / e;
+      const d = (rb[1] - r[1]) / e;
+      const det = a * d - b * c;
+      if (Math.abs(det) < 1e-9) {
+        return null;
+      }
+      let da = (-r[0] * d + r[1] * b) / det;
+      let de = (-r[1] * a + r[0] * c) / det;
+      const step = Math.min(1, 0.3 / Math.max(1e-6, Math.hypot(da, de)));
+      da *= step;
+      de *= step;
+      v = [clamp(v[0] + da, -1.2, 1.2), clamp(v[1] + de, -0.5, 1.2)];
+    }
+    return null;
+  };
+  /** a lens no higher over the shoulder's head than a camera over a shoulder stands; past that, the shoulder stands up the frame */
+  const settle = (dP: number): { v: [number, number]; y: number } | null => {
+    let y = OTS_PAST.y;
+    for (let k = 0; k < 10; k += 1) {
+      const v = solve(dP, y);
+      if (!v) {
+        return null;
+      }
+      const cam = lensOf(v, dP);
+      const over = cam.pos[1] - shoulderOf(cam, y)[1];
+      if (over <= OTS_CAP + 0.01) {
+        return { v, y };
+      }
+      y -= 60;
+    }
+    return null;
+  };
+  // (a wide shot past a shoulder from the far end of the room keeps the row in its marks' order, as a wide does)
+  // (and a court seen past a shoulder stands a little closer together than it did, as people do who laugh at someone)
+  const rowOf = (cam: WorldCam) => (framing === "WS" && marksCrossed(bl, cam, cast) ? acrossTheLens(bl, cam, cast, wideGroup ? OTS_ROW_TIGHT : 1) : []);
+  const span = (cam: WorldCam) => {
+    let lo = Number.POSITIVE_INFINITY;
+    let hi = Number.NEGATIVE_INFINITY;
+    const feet = cheated(stage, bl.feet, rowOf(cam));
+    for (const i of cast) {
+      const f = framedOf(bl, cam, i, feet[i] as V3);
+      if (!f) {
+        return null;
+      }
+      lo = Math.min(lo, f.left);
+      hi = Math.max(hi, f.right);
+    }
+    return { lo, hi };
+  };
+  /** whether every face behind is clear of the shoulder's column (beside it, or over the top of its head) */
+  const facesClear = (cam: WorldCam, y: number) => {
+    const feet = cheated(stage, bl.feet, rowOf(cam));
+    const edge = tx - corner * pastU * 1.1;
+    const top = y - pastU * OTS_CLEAR_UP;
+    return cast.every((i) => {
+      const f = framedOf(bl, cam, i, feet[i] as V3);
+      return !f || f.y + f.u < top || (corner < 0 ? f.x - f.u > edge : f.x + f.u < edge);
+    });
+  };
+  // a group behind the shoulder must fit across: the size comes down until it does
+  // (one kept where it stands, as before doors shut in its face: the lens just behind it, whatever size that makes
+  // whoever it looks at)
+  let target = keep ? (HEAD_R * focal) / (Math.hypot(toF[0], toF[2]) + dF) : most;
+  // (a wide group tries itself further off the shoulder's side before it comes down in size)
+  const offsets = wideGroup ? [OTS_GROUP_WIDE, 80, 120, 160] : [aimX];
+  for (let k = 0; k < 14 * offsets.length && target > 12; k += 1) {
+    const off = offsets[k % offsets.length] ?? 0;
+    if (wideGroup) {
+      aimX = W / 2 - corner * off;
+    }
+    const dP = (HEAD_R * focal) / target;
+    const got = dP > dF + 0.3 ? settle(dP) : null;
+    const cam = got ? lensOf(got.v, dP) : null;
+    const sp = cam ? span(cam) : null;
+    const out = wideGroup ? (SPAN_OUT.MS ?? 40) : (SPAN_OUT[framing] ?? 40);
+    const fits = got && cam && sp && (n === 1 || (sp.lo >= -out && sp.hi <= W + out)) && (!wideGroup || facesClear(cam, got.y));
+    if (!fits && k % offsets.length < offsets.length - 1) {
+      continue;
+    }
+    if (got && cam && fits) {
+      const head = shoulderOf(cam, got.y);
+      const feet: V3 = [head[0], stage.floor(head[0], head[2]), head[2]];
+      const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
+      const s = worldSetup(stage, cam, focal, focus, focusHead, base, world, { index: past, head });
+      const shoulder: Cheat = { index: past, by: [feet[0] - fgFeet[0], 0, feet[2] - fgFeet[2]], why: "shoulder" };
+      return { ...s, cheats: [shoulder, ...rowOf(cam)] };
+    }
+    target *= 0.88;
+  }
+  return null;
+};
+
+/** The size a pair staged `near` is seen at from behind, each low in a corner (head radius, px): an over-the-shoulder's. */
+const NEAR_PAST_U = 230;
+/** ...and how far in from the frame's side its head's middle stands (px). */
+const NEAR_PAST_INSET = 60;
+/** The size whoever they face, staged `far`, is seen at between them (head radius, px), by framing. */
+const FAR_U: Record<string, number> = { WS: 72, MS: 104, CU: 150 };
+/** The longest lens a shot past a near pair takes (focal, px): past it the pair is cheated toward the one they face. */
+const LONGEST = 6500;
+
+/**
+ * Those the script stages `near`, every one playing to someone staged `far`, and nobody else (shot 20: the two
+ * summoned, facing the King at his throne): seen from behind them, as over a shoulder, each low in a corner of the
+ * frame at a shoulder's size, cut by the frame's edge, and whoever they face between them at the framing's size and
+ * in focus. The lens is as long as keeps them where they stand; past the longest, they are cheated along their line
+ * toward the one they face, for this shot only (their backs are to the lens: nothing gives it away). Null otherwise.
+ */
+const pastPairSetup = (shot: Shot, stage: Stage, world: WorldStage, cast: number[]): Setup | null => {
+  const { bl } = world;
+  const base = bl.places;
+  const near = cast.filter((i) => bandOf(base[i] as Placement) > 0);
+  const far = cast.filter((i) => bandOf(base[i] as Placement) < 0);
+  if (near.length === 0 || near.length > 2 || far.length === 0 || near.length + far.length !== cast.length) {
+    return null;
+  }
+  if (!near.every((i) => far.includes(bl.partner[i] ?? -1))) {
+    return null;
+  }
+  const headOf = (i: number) => add(bl.feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]);
+  const P = meanOf(far.map(headOf));
+  const N = meanOf(near.map(headOf));
+  const toN: V3 = [N[0] - P[0], 0, N[2] - P[2]];
+  const dist = Math.hypot(toN[0], toN[2]);
+  if (dist < 1) {
+    return null;
+  }
+  const line = unit(toN);
+  const farU = (FAR_U[shot.framing] ?? 72) * (far.length > 1 ? 0.85 : 1);
+  // the near pair and the far one at their sizes: their distances from the lens go as the sizes, apart by `dist`
+  const k = NEAR_PAST_U / farU;
+  const focal = Math.min(LONGEST, (farU * (dist * k)) / (k - 1) / HEAD_R);
+  const fovY = fovOf(focal);
+  const dP = (HEAD_R * focal) / farU;
+  const dF = (HEAD_R * focal) / NEAR_PAST_U;
+  const headY = HEAD_Y[shot.framing]?.[0] ?? 700;
+  const lensAt = (h: number) => aimAt([P[0] + line[0] * dP, h, P[2] + line[2] * dP], P, W / 2, headY, fovY);
+  // left to right as the script has them; with one, on the side it stands
+  const order = [...near].sort((a, b) => (base[a]?.x ?? 0) - (base[b]?.x ?? 0));
+  const cornerOf = (i: number, k2: number) => {
+    if (order.length === 2) {
+      return k2 === 0 ? -1 : 1;
+    }
+    const m = (base[i] as Placement).subject.flags.find((f) => f === "@l" || f === "@r");
+    return m === "@l" ? -1 : m === "@r" ? 1 : (base[i]?.x ?? W / 2) < W / 2 ? -1 : 1;
+  };
+  const xOf = (c: number) => W / 2 + c * (W / 2 - NEAR_PAST_INSET);
+  // the lens's height: the pair's heads low in the frame (the shoulder's height in an over-the-shoulder), feet on the floor
+  const standsAt = (cam: WorldCam, i: number, c: number, y: number) => {
+    const h = unproject(cam, xOf(c), y, dF);
+    return h[1] - (world.tall[i] ?? 1.5) - stage.floor(h[0], h[2]);
+  };
+  const mean = (cam: WorldCam, y: number) => order.reduce((a, i, k2) => a + standsAt(cam, i, cornerOf(i, k2), y), 0) / order.length;
+  let lo = 0.4;
+  let hi = 4;
+  for (let it = 0; it < 40; it += 1) {
+    const h = (lo + hi) / 2;
+    // (a higher lens sees the pair's heads at their low place higher over the floor)
+    if (mean(lensAt(h), OTS_PAST.y) > 0) {
+      hi = h;
+    } else {
+      lo = h;
+    }
+  }
+  const cam = lensAt((lo + hi) / 2);
+  const cheats: Cheat[] = [];
+  for (const [k2, i] of order.entries()) {
+    const c = cornerOf(i, k2);
+    // each one's own head height: down the frame until its feet are on the floor
+    let y0 = OTS_PAST.y - 300;
+    let y1 = OTS_PAST.y + 300;
+    for (let it = 0; it < 30; it += 1) {
+      const y = (y0 + y1) / 2;
+      if (standsAt(cam, i, c, y) > 0) {
+        y0 = y;
+      } else {
+        y1 = y;
+      }
+    }
+    const head = unproject(cam, xOf(c), (y0 + y1) / 2, dF);
+    const from = bl.feet[i] as V3;
+    cheats.push({ index: i, by: [head[0] - from[0], 0, head[2] - from[2]], why: "shoulder" });
+  }
+  const focus = far[0] ?? 0;
+  const s = worldSetup(stage, cam, focal, focus, P, base, world);
+  return { ...s, cheats };
+};
+
+/**
+ * The world staging's setup: the scene's blocking says where everyone stands, and the lens is stood to frame them.
+ * A single, or a figure alone in the foreground, keeps the layout's lens (its size, its lead room, the swing toward
+ * the way it faces), stood round where the blocking has it; two or more are framed as a group; one seen past another
+ * over the shoulder, behind that shoulder.
+ */
+const setupWorld = (episode: Episode, shot: Shot): Setup => {
+  const stage = stageOf(stageIdOf(episode, shot));
+  const base = placesOf(shot);
+  const lead = focusOf(base);
+  if (!lead) {
+    return emptySetup(stage, shot);
+  }
+  const bl = blockingOf(episode, shot);
+  const world: WorldStage = { shot, bl, tall: bl.fp.map((f) => f.tall) };
+  const cast = base.map((_, i) => i).filter((i) => !isFg(base[i] as Placement));
+  const past = base.findIndex(isFg);
+  const focus = base.indexOf(lead);
+  if (isFg(lead) || (cast.length === 1 && past < 0)) {
+    return setupPlaced(episode, shot, world);
+  }
+  // a shape seen through the doors is framed with its doorway, as the layout's lens did
+  const doorway = cast.some((i) => (base[i] as Placement).subject.flags.includes("silhouette")) && Boolean(stage.spots.doorway);
+  if (past >= 0) {
+    // (past someone at the doors, the lens stands behind where they are: the doors are shut in their face)
+    const ots = otsSetup(episode, shot, stage, world, cast, past, focus, doorway);
+    if (ots) {
+      return ots;
+    }
+  }
+  if (doorway) {
+    return setupPlaced(episode, shot, world);
+  }
+  if (past < 0) {
+    const pair = pastPairSetup(shot, stage, world, cast);
+    if (pair) {
+      return pair;
+    }
+  }
+  return groupSetup(episode, shot, stage, world, cast, focus);
 };
 
 /**
@@ -632,7 +1391,7 @@ const overShoulder = (
     aside += 0.05 * away;
     t = at(h, aside);
   }
-  return { ...t, past: { index: base.indexOf(past), head: pastHead } };
+  return { ...t, past: { index: base.indexOf(past), head: pastHead }, pastByLens: true };
 };
 
 // ---------------------------------------------------------------- moves
@@ -774,6 +1533,9 @@ export type FigureIn3d = {
   /** how the lens sees it: above it looking down (+) or below (-), and how much nearer parts grow per head radius */
   pitch: number;
   persp: number;
+  /** turned to whoever it plays to (the world staging), and where its eyes look at them */
+  faced?: Facing;
+  eyes?: EyeLine & { other: number };
 };
 
 export type ShotWorld = {
@@ -807,9 +1569,134 @@ const lensFlags = (flags: readonly string[], pitch: number, persp: number) => [
   `persp:${persp.toFixed(5)}`,
 ];
 
+/** Feet with the lens's cheats added, each back on the floor. */
+const cheated = (stage: Stage, feet: V3[], cheats: Cheat[]): V3[] =>
+  feet.map((f, i) => {
+    const c = cheats.find((x) => x.index === i);
+    if (!c) {
+      return f;
+    }
+    const x = f[0] + c.by[0];
+    const z = f[2] + c.by[2];
+    return [x, stage.floor(x, z), z] as V3;
+  });
+
+/** The last instant's feet of each shot's blocking, so a frame's figures are carried once, not once each. */
+const feetCache = new WeakMap<Setup, { t: number; feet: V3[] }>();
+
+/** The resting lens as the blocking's moves need it: which way is across, which way is in, and where a figure is seen. */
+const lensFor = (s: Setup, world: WorldStage): LensOf => ({
+  right: s.right,
+  fwd: s.fwd,
+  place: (i, feet) => {
+    const q = project(s.rest, add(feet, [0, world.tall[i] ?? 1.5, 0]));
+    return q ? { x: q.x, u: (HEAD_R * s.focal) / q.depth, z: q.depth } : null;
+  },
+});
+
+/** Everyone's feet in the shot at `t`: the blocking, carried by the moves over the floor, stopped at each other. */
+const worldFeet = (s: Setup, world: WorldStage, t: number): V3[] => {
+  const done = feetCache.get(s);
+  if (done && done.t === t) {
+    return done.feet;
+  }
+  const moved = feetAt(world.bl, world.shot, t, lensFor(s, world));
+  const cheats = s.cheats ?? [];
+  const feet = cheats.length > 0 ? cheated(s.stage, moved, cheats) : moved;
+  feetCache.set(s, { t, feet });
+  return feet;
+};
+
+/**
+ * How far a figure that plays to someone may be cheated round toward the lens from facing them square (radians, at
+ * a quarter turn; less when it is turned less): a pair who talk read three-quarter to near profile toward each other.
+ */
+const CHEAT_MOST = 0.3;
+/** The most a body faced round toward someone is turned from the lens and still seen from the front (radians). */
+const TURN_MOST = 1.32;
+/**
+ * Past this far round (radians) whoever it plays to is behind it as the lens sees it: it is seen from behind. (Up
+ * to it, drawn from the front no further round than TURN_MOST, it is cheated to the lens at most 0.35 rad.)
+ */
+const TURN_AWAY = TURN_MOST + 0.35;
+/**
+ * ...but up to this far round (radians) whoever it plays to stands beside it, a little upstage, not behind it (the
+ * end of a group stood in an arc open to the lens, playing to the middle): it is cheated out to TURN_MOST and seen
+ * from the front, as an actor at the end of an arc is, not turned to show the lens its back.
+ */
+const TURN_BESIDE = Math.PI / 2 + 0.35;
+/** Moves that turn a figure round or take it out of the frame: its facing is the 2D staging's, not its partner's. */
+const TURNS_ROUND = new Set(["turn", "enter-l", "enter-r", "exit-l", "exit-r", "flee", "approach", "away", "walk", "run"]);
+
+/** Where a figure seen in the shot faces over the floor at an instant: who it plays to, and that one's head. */
+/** How a figure is turned to whoever it plays to: the body's drawn yaw, which way, whether its back is to the lens, and the turn from the lens the line to them needs (radians). */
+export type Facing = { yaw: number; sign: number; away: boolean; want: number };
+
+/** The head (m) of the figure a figure plays to, where the lens stands it at `t` (a shoulder seen past: where the lens put it). */
+const partnerHeadOf = (s: Setup, world: WorldStage, j: number, feet: V3[]): V3 | null => {
+  if (s.pastByLens && s.past?.index === j) {
+    return s.past.head;
+  }
+  const f = feet[j];
+  return f ? add(f, [0, world.tall[j] ?? 1.5, 0]) : null;
+};
+
+/**
+ * The way the world staging turns a figure that plays to someone: its body round to face them over the floor, as far
+ * from the lens as that is, cheated back toward the lens by up to CHEAT_MOST, no further round than TURN_MOST (past
+ * TURN_AWAY it has its back to the lens). Null where the 2D staging's turn stands: nobody to play to, `front`,
+ * `profile`, a figure seen past or through a doorway, or one turning round or walking out of the frame.
+ */
+const facingOf = (s: Setup, world: WorldStage, cam: WorldCam, index: number, st: Staged, t: number): Facing | null => {
+  const flags = st.subject.flags;
+  if (flags.some((f) => f === "front" || f === "profile" || f === "fg" || f === "silhouette" || f === "lying") || st.away) {
+    return null;
+  }
+  if ((st.subject.moves ?? []).some((m) => TURNS_ROUND.has(m.verb))) {
+    return null;
+  }
+  const j = world.bl.partner[index] ?? -1;
+  if (j < 0) {
+    return null;
+  }
+  const feet = worldFeet(s, world, t);
+  const me = feet[index];
+  const them = partnerHeadOf(s, world, j, feet);
+  if (!(me && them)) {
+    return null;
+  }
+  const dir: V3 = [them[0] - me[0], 0, them[2] - me[2]];
+  if (Math.hypot(dir[0], dir[2]) < 0.05) {
+    return null;
+  }
+  const chest = add(me, [0, (world.tall[index] ?? 1.5) - 3 * HEAD_R, 0]);
+  const toLens = unit([cam.pos[0] - chest[0], 0, cam.pos[2] - chest[2]]);
+  const { right } = axesOf(cam);
+  const across = unit([right[0], 0, right[2]]);
+  const theta = Math.atan2(dot(dir, across), dot(dir, toLens));
+  const a = Math.abs(theta);
+  const sign = a < 0.12 ? (st.turn < 0 ? -1 : 1) : Math.sign(theta);
+  if (a > TURN_AWAY) {
+    // (someone held, by a hand that takes hold from behind, does not turn round to the one holding them: they pull
+    // away from the grip, facing the way they faced. A shove is not a hold: whoever is shoved faces the one who shoves)
+    const holder = world.bl.places[j];
+    if (holder && holdsOn(holder)) {
+      return null;
+    }
+    if (a <= TURN_BESIDE && besideIn(world, index, j)) {
+      return { yaw: TURN_MOST, sign, away: false, want: a };
+    }
+    // whoever it plays to is behind it as the lens sees it: its back, turned as far from square as they are
+    return { yaw: clamp(Math.PI - a + CHEAT_MOST * 0.5, yawFor(0), TURN_MOST), sign, away: true, want: a };
+  }
+  const cheat = CHEAT_MOST * Math.min(1, a / (Math.PI / 2));
+  return { yaw: clamp(a - cheat, yawFor(0), TURN_MOST), sign, away: false, want: a };
+};
+
 /** One placement of the 2D staging stood on the floor and seen through `cam`. */
 const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: number, st: Staged, localT: number): FigureIn3d | null => {
-  const tall = buildOf(episode, st.subject.id).floorY * HEAD_R;
+  const blocked = s.world && !(s.pastByLens && s.past?.index === index) ? s.world : null;
+  const tall = blocked ? (blocked.tall[index] ?? 1.5) : buildOf(episode, st.subject.id).floorY * HEAD_R;
   // where it stands: read through the lens at rest from where the 2D staging has it now (its moves included),
   // without the hop or the settle, which go on after; a shoulder seen past stands where the setup put it
   const was = s.base[index];
@@ -821,7 +1708,11 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
   }
   const re = s.reframe?.index === index ? s.reframe : null;
   let spot = re ? standOf(s, st.x + re.dx, st.u * re.k, tall, far) : standOf(s, st.x, st.u, tall, far);
-  if (s.past?.index === index && was) {
+  if (blocked) {
+    // where the blocking stands it, carried over the floor by its moves at the instant it is drawn
+    const feet = worldFeet(s, blocked, st.clock ?? localT)[index];
+    spot = { feet: feet ?? spot.feet, tall };
+  } else if (s.past?.index === index && was) {
     // a shoulder seen past stands where the setup stood it, moved as far as the staging moves it
     const d = (HEAD_R * s.focal) / Math.max(1, was.u);
     const moved = sub(standOf(s, st.x, st.u, tall, d * (was.u / Math.max(1, st.u))).feet, standOf(s, was.x, was.u, tall, d).feet);
@@ -853,8 +1744,12 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
   const persp = HEAD_R / len(toCam);
   // the hop, the bob, the settle: what the 2D staging drew it off its spot by, at its size here
   const drop = ((st.drop ?? 0) / Math.max(1, st.u)) * u;
-  const subject = { ...st.subject, flags: lensFlags(st.subject.flags, pitch, persp) };
-  const place: Staged = { ...st, subject, x: q.x, y: q.y - 6 * u + drop, u };
+  // standing in the room, a figure that plays to someone is turned round to them, as the lens sees the two
+  const faced = blocked ? facingOf(s, blocked, cam, index, st, st.clock ?? localT) : null;
+  const flags = lensFlags(st.subject.flags, pitch, persp);
+  const subject = { ...st.subject, flags: faced ? [...flags, `yaw:${faced.yaw.toFixed(4)}`] : flags };
+  const turned = faced ? { turn: faced.sign * Math.max(0.6, Math.abs(st.turn)), ...(faced.away ? { away: true } : {}) } : {};
+  const place: Staged = { ...st, ...turned, subject, x: q.x, y: q.y - 6 * u + drop, u };
   return {
     index,
     stood,
@@ -869,7 +1764,106 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
     aside,
     pitch,
     persp,
+    ...(faced ? { faced } : {}),
   };
+};
+
+/**
+ * A hand that points, reaches, hands over or holds a face goes to the one its figure plays to, where the lens now sees
+ * that one (the 2D staging aimed it at the layout's places): `other`, in the figure's own head radii from its head.
+ */
+const aimHands = (world: WorldStage, figures: FigureIn3d[]) => {
+  for (const f of figures) {
+    const j = world.bl.partner[f.index] ?? -1;
+    const o = figures.find((g) => g.index === j);
+    if (!o || f.place.hidden || o.place.hidden) {
+      continue;
+    }
+    const facing = f.place.turn >= 0 ? 1 : -1;
+    const ahead = (o.place.x - f.place.x) * facing;
+    if (ahead <= 0 && f.place.gesture !== "cradle") {
+      continue;
+    }
+    f.place = { ...f.place, other: { x: ahead / Math.max(1, f.place.u), y: (o.place.y - f.place.y) / Math.max(1, f.place.u) } };
+  }
+};
+
+/**
+ * The drawn head on video is one designed three-quarter view (render/head.ts) whatever its body does, and its eyes
+ * read in the frame: with the irises a little toward the way the head is turned (head.ts GAZE, `LENS_GAZE` here)
+ * it looks into the lens; the irises go from there toward where the other's head is in the frame, the further the
+ * more the look turns from the lens, until against the corner of the eye it looks side on (a quarter turn away).
+ */
+export const LENS_GAZE: [number, number] = [0.3, 0];
+/** How far the irises go from LENS_GAZE for a look side on: across (to the corner) and up or down. */
+const GAZE_SIDE: [number, number] = [0.7, 0.8];
+
+/** Where a figure's eyes are to look at someone: its gaze (head.ts FaceInputs), the look it wants and the look drawn. */
+export type EyeLine = {
+  gaze: [number, number];
+  /** the turn from the lens of the line to their head, and of the look as drawn (radians) */
+  want: number;
+  got: number;
+  /** the way across the frame to their head and the way the irises go, in frame degrees (0 the way the figure faces, + down) */
+  wantDir: number;
+  gotDir: number;
+  /** the look's miss: the angle between the look as drawn and the line to their head (radians) */
+  miss: number;
+};
+
+/** A seen figure's head where the world has it: its drawn head's place in the frame, at its own depth. */
+const headIn3d = (cam: WorldCam, focal: number, f: FigureIn3d): V3 => {
+  const { right, up, back } = axesOf(cam);
+  const z = f.depth;
+  return add(cam.pos, add(mul(back, -z), add(mul(right, ((f.place.x - W / 2) / focal) * z), mul(up, (-(f.place.y - H / 2) / focal) * z))));
+};
+
+/**
+ * The look from one seen figure to another's head: how far it turns from the lens, and which way in the frame, and the
+ * gaze that aims the drawn eyes there (clamped to what a drawn eye can do: the rest is the miss).
+ */
+export const eyeLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, o: FigureIn3d): EyeLine => {
+  const facing = f.place.turn < 0 ? -1 : 1;
+  const eye = headIn3d(cam, focal, f);
+  const them = headIn3d(cam, focal, o);
+  const toThem = unit(sub(them, eye));
+  const toLens = unit(sub(cam.pos, eye));
+  const want = Math.acos(clamp(dot(toThem, toLens), -1, 1));
+  // the way across the frame, mirrored with the figure (x the way it faces)
+  const dx = (o.place.x - f.place.x) * facing;
+  const dy = o.place.y - f.place.y;
+  const n = Math.hypot(dx, dy) || 1;
+  const k = Math.sqrt(clamp(want / (Math.PI / 2)));
+  const gx = LENS_GAZE[0] + (dx / n) * GAZE_SIDE[0] * k;
+  const gy = LENS_GAZE[1] + (dy / n) * GAZE_SIDE[1] * k;
+  const gaze: [number, number] = [clamp(gx, -1, 1), clamp(gy, -1, 1)];
+  // the look as drawn, read back: how far the irises went from looking into the lens, and which way
+  const ox = (gaze[0] - LENS_GAZE[0]) / GAZE_SIDE[0];
+  const oy = (gaze[1] - LENS_GAZE[1]) / GAZE_SIDE[1];
+  const got = clamp(Math.hypot(ox, oy)) ** 2 * (Math.PI / 2);
+  const wantDir = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const gotDir = (Math.atan2(oy, ox) * 180) / Math.PI;
+  // the miss on the sphere of looks: between the two looks, each its turn from the lens along its way across the frame
+  const dirGap = Math.abs(((((wantDir - gotDir) % 360) + 540) % 360) - 180) * (Math.PI / 180);
+  const miss = Math.acos(clamp(Math.cos(want) * Math.cos(got) + Math.sin(want) * Math.sin(got) * Math.cos(dirGap), -1, 1));
+  return { gaze, want, got, wantDir, gotDir, miss };
+};
+
+/** Each figure that plays to someone looks at them: at their head, where the lens sees it, a shoulder seen past included. */
+const aimEyes = (world: WorldStage, cam: WorldCam, focal: number, figures: FigureIn3d[]) => {
+  for (const f of figures) {
+    const p = f.place;
+    if (p.hidden || p.away || p.subject.flags.some((x) => x === "fg" || x === "silhouette" || x === "lying")) {
+      continue;
+    }
+    const o = figures.find((g) => g.index === (world.bl.partner[f.index] ?? -1));
+    if (!o || o.place.hidden) {
+      continue;
+    }
+    const line = eyeLineOf(cam, focal, f, o);
+    f.place = { ...p, gaze: line.gaze };
+    f.eyes = { ...line, other: o.index };
+  }
 };
 
 /**
@@ -898,6 +1892,15 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
       focusDepth = f.depth;
     }
   }
+  if (s.world) {
+    aimHands(s.world, figures);
+    // a hand goes down for a thing let fall earlier in the scene, and comes up with it
+    const picks = picksOf(episode, shot, cam, figures, localT);
+    // hands aimed at someone land on them (engine/reach.ts)
+    reachHands(episode, shot, figures, s.world.bl.partner, localT, picks);
+    // ...and eyes look at them
+    aimEyes(s.world, cam, focal, figures);
+  }
   // past a figure alone in the foreground the focus is on what it looks at: the doors, where the set has them
   const arch = s.stage.arch;
   const lead = s.base[s.focus];
@@ -910,6 +1913,141 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
     focusDepth = Math.max(0.5, -dot(sub(looked, cam.pos), axesOf(cam).back));
   }
   return { stage: s.stage, setId: setIdOf(episode, shot, localT), cam, rest: s.rest, focal, moving, focusDepth, figures };
+};
+
+// ---------------------------------------------------------------- things let fall, and taken up again
+
+const modelledOf = (episode: Episode, id: string) => {
+  const look = LOOK_TABLE[episode.cast[id]?.look ?? ""];
+  return bodyMode() === "3d" && look !== undefined && modelled(look);
+};
+
+/** The things a shot's figures do `verb` to (`drops`, `takes`), with who and when. */
+const propUses = (shot: Shot, verb: string) =>
+  shot.subjects.flatMap((who) =>
+    (who.moves ?? []).flatMap((m) => {
+      const used = propOfMove(m.verb);
+      return used && used.verb === verb ? [{ id: who.id, kind: used.thing, at: m.at ?? turnTime(shot) }] : [];
+    })
+  );
+
+const rests = new WeakMap<Shot, Map<string, V3 | null>>();
+
+/**
+ * Where a thing let fall in the shot comes to rest (world, m): on the floor straight under the hand that let it go,
+ * where that hand was when it opened. The world staging only.
+ */
+export const restOfDrop = (episode: Episode, shot: Shot, kind: string): V3 | null => {
+  let memo = rests.get(shot);
+  if (!memo) {
+    memo = new Map();
+    rests.set(shot, memo);
+  }
+  if (memo.has(kind)) {
+    return memo.get(kind) ?? null;
+  }
+  memo.set(kind, null);
+  const use = propUses(shot, "drops").find((d) => d.kind === kind);
+  if (!(use && stagingOn())) {
+    return null;
+  }
+  const s = setupOf(episode, shot);
+  const staged = stageAt(shot, use.at);
+  const w = shotWorldOf(episode, shot, use.at, staged);
+  const places = staged.map((st, i) => w.figures.find((g) => g.index === i)?.place ?? st);
+  const thing = propsAt(shot, use.at, places, (id) => buildOf(episode, id), (id) => modelledOf(episode, id)).find(
+    (p) => p.kind === kind && p.holder.subject.id === use.id
+  );
+  const f = w.figures.find((g) => g.place.subject.id === use.id);
+  if (!(thing && f)) {
+    return null;
+  }
+  const q = unproject(w.cam, thing.x, thing.y, f.depth);
+  let at: V3 = [q[0], s.stage.floor(q[0], q[2]), q[2]];
+  // ...but let go from a hand held out to someone, it is thrown down at their feet
+  const to = w.figures.find((g) => g.index === s.world?.bl.partner[f.index]);
+  if (to && !to.place.hidden && THROWN_FROM.has(f.place.gesture ?? "")) {
+    const away = sub(f.stood.feet, to.stood.feet);
+    const d = Math.hypot(away[0], away[2]);
+    if (d > THROWN_SHORT && d < THROWN_MOST) {
+      const x = to.stood.feet[0] + (away[0] / d) * THROWN_SHORT;
+      const z = to.stood.feet[2] + (away[2] / d) * THROWN_SHORT;
+      at = [x, s.stage.floor(x, z), z];
+    }
+  }
+  memo.set(kind, at);
+  return at;
+};
+
+/** Gestures that hold a hand out to someone: a thing let go from one is thrown down at their feet... */
+const THROWN_FROM = new Set(["reach", "offer", "proffer", "thrust", "shoo", "point"]);
+/** ...this far short of them (m), if they stand nearer than this. */
+const THROWN_SHORT = 0.48;
+const THROWN_MOST = 3;
+
+/**
+ * Things someone in the shot takes up that were let fall earlier in the scene and not taken up since, and where each
+ * lies (world, m). A thing let go in the shot just before is thrown across the cut instead (render/final.ts acrossOf).
+ */
+export const lyingOf = (episode: Episode, shot: Shot): Map<string, V3> => {
+  const out = new Map<string, V3>();
+  if (!stagingOn()) {
+    return out;
+  }
+  const first = sceneOf(episode, shot)[0]?.index ?? shot.index;
+  for (const { kind } of propUses(shot, "takes")) {
+    for (let i = shot.index - 1; i >= first; i -= 1) {
+      const earlier = episode.shots[i];
+      if (!earlier || propUses(earlier, "takes").some((u) => u.kind === kind)) {
+        break;
+      }
+      if (propUses(earlier, "drops").some((u) => u.kind === kind)) {
+        const at = i < shot.index - 1 ? restOfDrop(episode, earlier, kind) : null;
+        if (at) {
+          out.set(kind, at);
+        }
+        break;
+      }
+    }
+  }
+  return out;
+};
+
+/** A hand goes down for a thing on the floor over this long before it closes on it, holds, and comes up over this long (s). */
+const PICK_DOWN = 0.28;
+const PICK_HOLD = 0.08;
+const PICK_UP = 0.3;
+
+/**
+ * Everyone in the shot taking up a thing that lies on the floor: their hand sent down to it (engine/reach.ts) as the
+ * moment comes, closed on it at that moment, and brought back up to the gesture the script gives them after.
+ */
+const picksOf = (episode: Episode, shot: Shot, cam: WorldCam, figures: FigureIn3d[], localT: number): FloorPick[] => {
+  const lying = lyingOf(episode, shot);
+  const out: FloorPick[] = [];
+  for (const { id, kind, at } of propUses(shot, "takes")) {
+    const where = lying.get(kind);
+    const f = figures.find((g) => g.place.subject.id === id);
+    const q = where ? project(cam, add(where, [0, 0.03, 0])) : null;
+    const k = localT - at;
+    if (!(f && q) || k < -PICK_DOWN || k > PICK_HOLD + PICK_UP || f.place.hidden) {
+      continue;
+    }
+    const after = f.place.gesture;
+    let weight = 1;
+    if (k < 0) {
+      weight = smooth(clamp((k + PICK_DOWN) / PICK_DOWN));
+      f.place = { ...f.place, gestureFrom: after, gesture: PICK_GESTURE, blend: weight };
+    } else if (k < PICK_HOLD) {
+      f.place = { ...f.place, gesture: PICK_GESTURE, gestureFrom: undefined, blend: undefined };
+    } else {
+      const back = smooth(clamp((k - PICK_HOLD) / PICK_UP));
+      weight = 1 - back;
+      f.place = { ...f.place, gestureFrom: PICK_GESTURE, gesture: after === PICK_GESTURE ? "idle" : after, blend: back };
+    }
+    out.push({ index: f.index, at: { x: q.x, y: q.y, depth: q.depth }, weight });
+  }
+  return out;
 };
 
 /**
@@ -991,7 +2129,9 @@ export const placesIn3d = <P extends Placement>(episode: Episode, shot: Shot, lo
   const cam = movedCam(shot, s, localT, shot.fx.includes("follow") ? stageAt(shot, localT) : null);
   const focal = focalOf(cam);
   return places.map((p, index) => {
-    const st = { ...p, drop: 0 } as unknown as Staged;
+    // (a blocked figure is where it has got to when its last line ends, as a caption has it in the 2D staging)
+    const clock = s.world ? captionTimeOf(shot, p.subject.id) : undefined;
+    const st = { ...p, drop: 0, ...(clock === undefined ? {} : { clock }) } as unknown as Staged;
     const f = s.base[index] ? seen(episode, s, cam, focal, index, st, localT) : null;
     return f ? { ...p, x: f.place.x, y: f.place.y, u: f.place.u } : p;
   });
@@ -1001,4 +2141,90 @@ export const placesIn3d = <P extends Placement>(episode: Episode, shot: Shot, lo
 export const describeShot = (episode: Episode, shot: Shot) => {
   const s = setupOf(episode, shot);
   return { episode: episodeKeyOf(episode), set: s.stage.id, rest: s.rest, focal: s.focal };
+};
+
+// ---------------------------------------------------------------- target points on a placed figure
+
+/** The named points on a figure that hands go to and lenses look at. */
+export const TARGETS = ["head", "collar", "chest", "shoulderL", "shoulderR", "handL", "handR", "waist"] as const;
+export type TargetName = (typeof TARGETS)[number];
+
+/** A point on a placed figure: where it is in the world (m) and in the 1080 x 1920 frame, and how far in front of the lens. */
+export type Target = { world: V3; screen: { x: number; y: number }; depth: number };
+
+/** A placed figure's target points at an instant, and how far it stands from the lens (its hips, its feet). */
+export type FigureTargets = { index: number; id: string; depth: number; depthFeet: number; feet: V3; points: Record<TargetName, Target> };
+
+/**
+ * Where a frame point at `depth` metres along the lens's axis is in the world: the point on the ray through it.
+ * (A figure is drawn flat at its own depth, so its points are put on that plane, the near side of the body a little
+ * nearer: `toward`, metres toward the lens.)
+ */
+const unproject = (cam: WorldCam, x: number, y: number, depth: number): V3 => {
+  const { right, up, back } = axesOf(cam);
+  const f = focalOf(cam);
+  return add(cam.pos, add(mul(back, -depth), add(mul(right, ((x - W / 2) / f) * depth), mul(up, (-(y - H / 2) / f) * depth))));
+};
+
+/**
+ * The target points of every figure of a shot at `localT` (the world staging's API for the streams that put hands on
+ * bodies and stand bodies behind things): head, collar (the front of the neck's root), chest, waist, both shoulders
+ * and both hands, L and R as they lie across the frame (L the one further left). Screen points are where the drawn
+ * figure has them (its rig, leaned as its verticals lean); world points are those frame points on the figure's own
+ * depth, the front of the body (collar, chest, waist) stood out toward the lens by its footprint's depth.
+ */
+export const targetsOf = (episode: Episode, shot: Shot, localT: number): FigureTargets[] => {
+  const drawnT = Math.floor(localT * 12) / 12;
+  const world = shotWorldOf(episode, shot, localT, stageAt(shot, drawnT));
+  const s = setupOf(episode, shot);
+  const out: FigureTargets[] = [];
+  for (const f of world.figures) {
+    const p = f.place;
+    if (p.hidden) {
+      continue;
+    }
+    const build = buildOf(episode, p.subject.id);
+    const sk = skeleton({ ...p, turn: 1 }, build, { turn: p.turn, back: p.away, modelled: true });
+    const facing = (p.turn < 0 ? -1 : 1) * (p.squash ?? 1);
+    const c = Math.cos(sk.lean);
+    const sn = Math.sin(sk.lean);
+    const ca = Math.cos(f.angle);
+    const sa = Math.sin(f.angle);
+    const at = (hx: number, hy: number) => {
+      // the rig's point in the frame, then turned with the figure's verticals about its hips
+      const x0 = p.x + facing * p.u * (hx * c - hy * sn);
+      const y0 = p.y + sk.drop * p.u + p.u * (hx * sn + hy * c);
+      const dx = x0 - f.pivot.x;
+      const dy = y0 - f.pivot.y;
+      return { x: f.pivot.x + dx * ca - dy * sa, y: f.pivot.y + dx * sa + dy * ca };
+    };
+    const front = (s.world?.bl.fp[f.index]?.frontU ?? 0.1) * Math.cos(yawFor(p.turn));
+    const point = (hx: number, hy: number, toward = 0): Target => {
+      const q = at(hx, hy);
+      const depth = Math.max(0.05, f.depth - toward);
+      return { world: unproject(world.cam, q.x, q.y, depth), screen: q, depth };
+    };
+    const arms = [sk.left, sk.right].map((a) => ({ shoulder: at(a.shoulder.x, a.shoulder.y), hand: at(a.hand.x, a.hand.y), raw: a }));
+    const [l, r] = (arms[0]?.hand.x ?? 0) <= (arms[1]?.hand.x ?? 0) ? [arms[0], arms[1]] : [arms[1], arms[0]];
+    const [sl, sr] = (arms[0]?.shoulder.x ?? 0) <= (arms[1]?.shoulder.x ?? 0) ? [arms[0], arms[1]] : [arms[1], arms[0]];
+    const raw = (a: typeof l, which: "hand" | "shoulder") => (a ? point(a.raw[which].x, a.raw[which].y) : point(0, 0));
+    out.push({
+      index: f.index,
+      id: p.subject.id,
+      depth: f.depth,
+      depthFeet: f.depthFeet,
+      feet: f.stood.feet,
+      points: {
+        head: point(0, 0),
+        collar: point(0.3, build.shoulderY - 0.1, front * 0.8),
+        chest: point(0.45, build.shoulderY + 1.2, front),
+        waist: point(0.2, build.waistY, front * 0.8),
+        shoulderL: raw(sl, "shoulder"),
+        shoulderR: raw(sr, "shoulder"),
+        handL: raw(l, "hand"),
+        handR: raw(r, "hand"),
+      },
+    });
+  }
+  return out;
 };

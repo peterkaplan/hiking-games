@@ -10,12 +10,14 @@ import {
   setViewOf,
   W,
 } from "../engine/layout";
-import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, placesIn3d, project, type ShotWorld, shotWorldOf } from "../engine/camera";
+import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, lyingOf, placesIn3d, project, restOfDrop, type ShotWorld, shotWorldOf, stagingOn } from "../engine/camera";
 import { shotIn3d } from "../engine/marks";
 import { FEMALE, headOf, MALE } from "../engine/rig";
-import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
+import { type Across, cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, fxTime, hash, rng } from "../engine/util";
+import { landingsOf } from "../engine/reach";
+import { propOfMove } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, doorOpenAt, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
@@ -768,7 +770,8 @@ const leafGap3d = (shot: Shot, f: FigureIn3d, w: World3d, localT: number) => {
   if (!(a && b)) {
     return null;
   }
-  return { centre: (a.x + b.x) / 2, gap: Math.abs(b.x - a.x) / 2, feet: f.floor.y };
+  // (his feet from his head and size: the floor point under him is held to the frame's edge when it is below it)
+  return { centre: (a.x + b.x) / 2, gap: Math.abs(b.x - a.x) / 2, feet: f.place.y + f.place.u * 15.3 };
 };
 
 /** Ink streaks behind a body that is moving fast: where it has just been. */
@@ -1400,6 +1403,8 @@ const lightByBlade = (dest: Ctx2D, h: BladeHalo, unit: number) => {
 const SHADOW_REACH = 3;
 /** What of a figure the set hides: whatever of the set is this much nearer the lens than the figure (m). */
 const OCCLUDE_MARGIN = 0.45;
+/** A set's distance at or under this (m) is no set at all: the depth's clear value, where nothing was drawn. */
+const NO_SET = 0.02;
 /** ... and of a shape seen through the doors, which stands close behind the leaves: they hide it once they are shut. */
 const OCCLUDE_DOORWAY = 0.18;
 
@@ -1494,7 +1499,11 @@ const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<Wor
   const footY = f.floor.y * pixel;
   // the figure is a card standing on its feet: how far off each row of it is
   const nearest = (y: number) => f.depthTop + (f.depthFeet - f.depthTop) * clamp((y - topY) / Math.max(1, footY - topY)) - margin;
-  const setAt = (x: number, y: number) => depth.data[Math.min(depth.height - 1, Math.floor(y * ky)) * depth.width + Math.min(depth.width - 1, Math.floor(x * kx))] ?? 1e9;
+  // (a pixel the set drew nothing into, a hairline crack where a wall meets the floor, reads 0: nothing is there)
+  const setAt = (x: number, y: number) => {
+    const d = depth.data[Math.min(depth.height - 1, Math.floor(y * ky)) * depth.width + Math.min(depth.width - 1, Math.floor(x * kx))] ?? 1e9;
+    return d > NO_SET ? d : 1e9;
+  };
   let any = false;
   for (let y = y0; y < y1 && !any; y += 4) {
     const lim = nearest(y);
@@ -1526,6 +1535,37 @@ const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<Wor
     }
   }
   lctx.putImageData(img, x0, y0);
+};
+
+/**
+ * A look's light round its body (the goddess's), standing in the room: drawn alone in the figure's own scratch
+ * layer, in the transform the figure will be drawn in, cut where the set stands in front of it, and laid on the
+ * plane under the whole cast, so it lights the air behind everyone and veils no one.
+ */
+const glowUnder = (
+  planes: CastPlanes,
+  lctx: Ctx2D,
+  layer: HTMLCanvasElement,
+  place: Staged,
+  look: Look,
+  f: FigureIn3d,
+  w: World3d,
+  pixel: number,
+  time: number
+) => {
+  const t = lctx.getTransform();
+  drawCharacter(lctx, place, look, { time, talking: false, spec: place.act.spec, silhouette: false, seed: place.subject.id, glow: "only" });
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (w.depth) {
+    occlude(layer, f, w.depth, pixel, OCCLUDE_MARGIN);
+  }
+  planes.under.save();
+  planes.under.setTransform(1, 0, 0, 1, 0, 0);
+  planes.under.drawImage(layer, 0, 0);
+  planes.under.restore();
+  planes.used.under = true;
+  lctx.clearRect(0, 0, layer.width, layer.height);
+  lctx.setTransform(t);
 };
 
 /** A kerbstone's own grey, before the scene lights it. */
@@ -1855,10 +1895,13 @@ export const drawCast = (
     const f = world3d?.byPlace.get(pl);
     return f ? -Math.round(f.depth / 0.5) : pl.u;
   };
+  // (...and of two side by side, the one whose hand is on the other over them: engine/reach.ts)
+  const landed = world3d ? landingsOf(shot, localT).filter((l) => l.touches) : [];
+  const touching = (pl: Staged) => Number(landed.some((l) => l.index === world3d?.byPlace.get(pl)?.index));
   const order = places
     .filter((place) => !place.hidden)
     .reverse()
-    .sort((p1, p2) => nearness(p1) - nearness(p2))
+    .sort((p1, p2) => nearness(p1) - nearness(p2) || touching(p1) - touching(p2))
     .sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)))
     // ...and a shape against the light is behind everybody
     .sort((p1, p2) => Number(isDark(p2)) - Number(isDark(p1)));
@@ -1870,8 +1913,16 @@ export const drawCast = (
   }
   // a hand that takes hold of someone goes back on top of whoever was painted over it
   const grabber = order.find((p, i) => (p.act.poseName === "grab" || p.act.poseName === "collar" || p.act.poseName === "cradle") && i < order.length - 1 && !isLying(p));
-  if (grabber) {
-    passes.push({ place: grabber, armsOnly: true });
+  // (in a 3D set every hand put on someone (engine/reach.ts) goes back on top of them if they were painted over it:
+  // both guards' grips, a shove's palms)
+  const drawnAt = (index: number) => order.findIndex((q) => world3d?.byPlace.get(q)?.index === index);
+  const onSomeone = (p: (typeof order)[number], i: number) => {
+    const me = world3d?.byPlace.get(p)?.index;
+    return !isLying(p) && ON_SOMEONE.has(p.act.poseName) && landed.some((l) => l.index === me && drawnAt(l.other) > i);
+  };
+  const onto = world3d && landed.length > 0 ? order.filter(onSomeone) : null;
+  for (const p of onto ?? (grabber ? [grabber] : [])) {
+    passes.push({ place: p, armsOnly: true });
   }
   for (const { place, armsOnly } of passes) {
     if (isLying(place) && place.above) {
@@ -1888,6 +1939,8 @@ export const drawCast = (
     // (in a 3D set the leaves are there to hide it: what of it the set hides goes, below)
     const gap = silhouette && shot.location === "doors" && !world3d ? doorGap(shot, localT) : null;
     const fig3 = world3d?.byPlace.get(place) ?? null;
+    // (where the drawn shape of a man shutting the doors has its eyes, when it is not where the rig's head is)
+    let manEyes: { x: number; y: number } | null = null;
     // (in a 3D set, a man shutting the doors on himself is the drawn shape too, his hands riding the leaves' edges)
     const shutting = silhouette && fig3 && world3d && shot.fx.includes("shut") && lookFor(episode, place.subject.id).male ? leafGap3d(shot, fig3, world3d, localT) : null;
     if (silhouette && !cel) {
@@ -1966,6 +2019,10 @@ export const drawCast = (
       const spread = Math.max(pushing, clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75));
       const feet = shutting ? shutting.feet : place.y + place.u * 15.3;
       drawStandingMan(lctx, (shutting ? shutting.centre : place.x) + peekOf(shot, place), feet, place.u * 17.4, spread);
+      if (shutting && stagingOn()) {
+        // (square to the lens in the gap, his eyes either side of the drawn head's middle)
+        manEyes = { x: shutting.centre + peekOf(shot, place), y: feet - place.u * 17.4 * (1 - 0.066) + place.u * 0.15 };
+      }
     } else {
       // under the photography a kerb sat on is printed apart, in the scene's light, and laid with the set (below)
       const seatSink = planes && light && !armsOnly ? seatLayerFor(layer) : null;
@@ -1980,7 +2037,14 @@ export const drawCast = (
         setRelight(relightOf(past ? partWayOf(light.keyMul, 0.3) : light.keyMul));
       }
       const drawn = past && light ? pastLookOf(styledLookOf(episode, place.subject.id, place.subject.flags), light) : lookFor(episode, place.subject.id, place.subject.flags);
+      // standing in the room, a look's light round its body is in the air behind everyone: laid under the cast, so
+      // it never veils whoever stands beside or in front of it
+      const glowApart = Boolean(planes && fig3 && world3d && stagingOn() && !armsOnly && drawn.extras.includes("glow"));
+      if (glowApart && planes && fig3 && world3d) {
+        glowUnder(planes, lctx, layer, place, drawn, fig3, world3d, pixel, shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12);
+      }
       drawCharacter(lctx, place, drawn, {
+        ...(glowApart ? { glow: "apart" as const } : {}),
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
         kick: place.kick,
         pose: act.poseName,
@@ -1991,6 +2055,8 @@ export const drawCast = (
         silhouette,
         seed: place.subject.id,
         armsOnly,
+        // (standing in the room, the eyes on whoever it plays to: engine/camera.ts)
+        ...(place.gaze ? { gaze: place.gaze } : {}),
       });
       setSeatStone(null);
       setRelight(null);
@@ -2080,14 +2146,20 @@ export const drawCast = (
       lctx.shadowColor = look.eye;
       lctx.shadowBlur = 30 * pixel;
       const facing = place.turn < 0 ? -1 : 1;
-      for (const [ex, ew] of [
-        [-0.07, 0.2],
-        [0.53, 0.13],
-      ] as const) {
+      const eyes = manEyes
+        ? ([
+            [-0.32, 0.15],
+            [0.32, 0.15],
+          ] as const)
+        : ([
+            [-0.07, 0.2],
+            [0.53, 0.13],
+          ] as const);
+      for (const [ex, ew] of eyes) {
         lctx.beginPath();
         lctx.ellipse(
-          place.x + ex * facing * place.u,
-          place.y + 0.2 * place.u,
+          (manEyes?.x ?? place.x) + ex * facing * place.u,
+          manEyes ? manEyes.y : place.y + 0.2 * place.u,
           ew * place.u,
           0.05 * place.u,
           0,
@@ -2148,7 +2220,24 @@ export const drawCast = (
       dest.clip();
     }
     dest.setTransform(1, 0, 0, 1, 0, 0);
-    if (fast && !late) {
+    if (fast && !late && cel && fig3 && world3d && stagingOn()) {
+      // standing in the room, a smear is a drawn frame, not a ghost: the body below the neck drawn again, solid,
+      // under the figure, sheared back along the move so the feet trail furthest and the shoulders not at all (the
+      // head is never doubled)
+      const behind = (-place.vx / 12) * pixel;
+      const neck = (place.y + place.u * 1.3) * pixel;
+      const k = behind / Math.max(1, fig3.floor.y * pixel - neck);
+      dest.beginPath();
+      dest.rect(0, neck, layer.width, layer.height - neck);
+      dest.clip();
+      for (const share of [0.75]) {
+        dest.setTransform(1, 0, k * share, 1, -k * share * neck, 0);
+        dest.drawImage(layer, 0, 0);
+      }
+      dest.restore();
+      dest.save();
+      dest.setTransform(1, 0, 0, 1, 0, 0);
+    } else if (fast && !late) {
       // a smear: two fainter drawings of the figure where it was a moment ago
       const behind = (-place.vx / 12) * pixel;
       dest.globalAlpha = 0.14;
@@ -2202,7 +2291,9 @@ export const drawCast = (
     (who) => {
       const f = world3d?.byPlace.get(who);
       return f ? f.floor.y - 0.7 * who.u : null;
-    }
+    },
+    // (and a thing let go to someone in the next shot goes on to them across the cut)
+    world3d && stagingOn() ? acrossOf(episode, shot, world3d.world.cam) : undefined
   );
   if (held.length === 0) {
     return;
@@ -2374,6 +2465,55 @@ const circleSpot = (places: Placement[]): CircleSpot => {
   const feet = Math.max(...standing.map((p) => p.y + p.u * 15));
   const span = Math.max(...xs) - Math.min(...xs);
   return { c: { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: feet }, R: Math.max(span / 2 + u * 5, u * 6) };
+};
+
+/** Gestures whose hands are put on someone else in a 3D set, and drawn back on top of them. */
+const ON_SOMEONE = new Set(["grab", "collar", "cradle", "push"]);
+
+/**
+ * Things let go here that someone takes in the next shot, and things taken here that were let go in the shot before:
+ * thrown across the cut. Things let fall earlier in the scene that someone here takes up, where they lie through this
+ * lens; and where a thing let fall here comes to rest on the floor (camera.ts lyingOf, restOfDrop).
+ */
+const acrossOf = (episode: Episode, shot: Shot, cam: WorldCam): Across => {
+  const verbs = (s: Shot | undefined, verb: string) =>
+    new Set(
+      (s?.subjects ?? []).flatMap((sub) =>
+        (sub.moves ?? []).flatMap((m) => {
+          const used = propOfMove(m.verb);
+          return used && used.verb === verb ? [used.thing] : [];
+        })
+      )
+    );
+  const next = episode.shots[shot.index + 1];
+  const last = shot.index > 0 ? episode.shots[shot.index - 1] : undefined;
+  const taken = verbs(next, "takes");
+  const gave = new Set([...verbs(last, "drops"), ...verbs(last, "loses")]);
+  const seen = (at: V3 | null) => {
+    const q = at ? project(cam, [at[0], at[1] + 0.03, at[2]]) : null;
+    return q ? { x: q.x, y: q.y } : null;
+  };
+  const lying = new Map<string, { x: number; y: number }>();
+  for (const [kind, at] of lyingOf(episode, shot)) {
+    const q = seen(at);
+    if (q) {
+      lying.set(kind, q);
+    }
+  }
+  const rests = new Map<string, { x: number; y: number }>();
+  for (const kind of verbs(shot, "drops")) {
+    const q = seen(restOfDrop(episode, shot, kind));
+    if (q) {
+      rests.set(kind, q);
+    }
+  }
+  return {
+    gone: new Set([...verbs(shot, "drops")].filter((k) => taken.has(k))),
+    come: new Set([...verbs(shot, "takes")].filter((k) => gave.has(k))),
+    tossed: true,
+    lying,
+    rests,
+  };
 };
 
 /** What the [Repair] is centred on: the thing in a hand, else the lead's chest, else the middle of the frame. */

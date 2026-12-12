@@ -695,6 +695,11 @@ export type CharState = {
   kick?: number;
   /** draw only the arms: a second pass that puts hands on top of whoever they are touching */
   armsOnly?: boolean;
+  /**
+   * a look's light round the body (`glow`: the goddess) drawn apart from the body: "apart" leaves it out, "only"
+   * draws nothing else, so the caller can put it behind everyone in the shot (standing in the room, final.ts)
+   */
+  glow?: "apart" | "only";
   /** the gesture being made at this instant, when it is not the one the shot opened on: it picks the hands */
   pose?: string;
   /** back to the lens: nothing worn on the front is drawn */
