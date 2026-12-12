@@ -1400,6 +1400,8 @@ const lightByBlade = (dest: Ctx2D, h: BladeHalo, unit: number) => {
 const SHADOW_REACH = 3;
 /** What of a figure the set hides: whatever of the set is this much nearer the lens than the figure (m). */
 const OCCLUDE_MARGIN = 0.45;
+/** A set's distance at or under this (m) is no set at all: the depth's clear value, where nothing was drawn. */
+const NO_SET = 0.02;
 /** ... and of a shape seen through the doors, which stands close behind the leaves: they hide it once they are shut. */
 const OCCLUDE_DOORWAY = 0.18;
 
@@ -1494,7 +1496,11 @@ const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<Wor
   const footY = f.floor.y * pixel;
   // the figure is a card standing on its feet: how far off each row of it is
   const nearest = (y: number) => f.depthTop + (f.depthFeet - f.depthTop) * clamp((y - topY) / Math.max(1, footY - topY)) - margin;
-  const setAt = (x: number, y: number) => depth.data[Math.min(depth.height - 1, Math.floor(y * ky)) * depth.width + Math.min(depth.width - 1, Math.floor(x * kx))] ?? 1e9;
+  // (a pixel the set drew nothing into, a hairline crack where a wall meets the floor, reads 0: nothing is there)
+  const setAt = (x: number, y: number) => {
+    const d = depth.data[Math.min(depth.height - 1, Math.floor(y * ky)) * depth.width + Math.min(depth.width - 1, Math.floor(x * kx))] ?? 1e9;
+    return d > NO_SET ? d : 1e9;
+  };
   let any = false;
   for (let y = y0; y < y1 && !any; y += 4) {
     const lim = nearest(y);
