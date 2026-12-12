@@ -1,11 +1,11 @@
 # Rules ledger: "My Skill Is Only [Repair]?!"
 
-Simulated consultation (in the manner of the Slime team; not the company's own words). Kept by the lore keeper (`.claude/agents/lore-keeper.md`). Last updated 12 December 2026, after round 2 of the chapter 2 story (`ch02-story.md`, commit cf22fbf).
+Simulated consultation (in the manner of the Slime team; not the company's own words). Kept by the lore keeper (`.claude/agents/lore-keeper.md`). Last updated 12 December 2026: the producer signed off the chapter 2 story (`ch02-story.md`, round 3) with its section 8 picks, so the ch2 marks below are agreed.
 
 **Marks**
 - **[ch1 n.n]**: on that page and panel of chapter 1 as agreed. The drawn book `ch01.ts` is canon for window wording, and episode 1 matches it. `ch01-script.md` shares its numbering but has an older window wording; do not copy that wording.
-- **[ch2 p.n]**: on that page of the chapter 2 story, round 2. **Not signed off yet.**
-- **[ch2 notes]**: in that story's notes only, on no page. **Not signed off yet.**
+- **[ch2 p.n]**: on that page of the chapter 2 story, signed off 12 December 2026. Agreed; the page script may still move a line within its page.
+- **[ch2 notes]**: in that story's notes only, on no page. Agreed with the story's sign-off.
 - **[plan]**: only in `plan.md`.
 - **[proposed]**: the lore keeper's suggestion, not agreed.
 - **[open]**: undecided.
@@ -22,7 +22,7 @@ A rule marked only [ch2 notes], [plan] or [proposed] does not exist for the read
 **Things are ranked in words** [ch2 notes; matches ch1].
 - RARE: the Guild Reading Crystal [ch2 p.6].
 - LEGENDARY: Dragonslayer Gram [ch1 20.2] and Larkspur [ch2 p.10].
-- Proposed ladder [proposed], using the order fans already know: COMMON < UNCOMMON < RARE < EPIC < LEGENDARY. Keep one word above LEGENDARY unused until the crown in chapter 7, so that window can say "bigger" in a new word. A change in the formula is news.
+- The ladder [agreed with the ch2 sign-off], using the order fans already know: COMMON < UNCOMMON < RARE < EPIC < LEGENDARY. Keep one word above LEGENDARY unused until the crown in chapter 7, so that window can say "bigger" in a new word. A change in the formula is news.
 
 **Name tags** such as [Goddess], [Guild Receptionist] and [Elf Archer] are roles printed beside a face, not skills. A skill is only what a window shows.
 
@@ -30,7 +30,7 @@ A rule marked only [ch2 notes], [plan] or [proposed] does not exist for the read
 
 **Who has it**
 - Every smith and tinker has the common [Repair]. It mends "a pot or a hinge" [ch2 notes]. Forty smiths' [Repair] could not mend Larkspur [ch2 p.7].
-- The draft says a smith's [Repair] can't mend "a legendary thing" [ch2 notes]. Proposed instead [proposed]: it mends common things only, nothing RARE or above. Otherwise any smith could have mended the RARE ball. The brass band on page 1 then shows the rule: someone clamped the old crack because no smith could mend it.
+- The draft says a smith's [Repair] can't mend "a legendary thing" [ch2 notes]. Agreed instead [ch2 notes, signed off]: it mends common things only, nothing RARE or above. Otherwise any smith could have mended the RARE ball. The brass band on page 1 then shows the rule: someone clamped the old crack because no smith could mend it.
 - Kaito's [Repair] has the same name and rank, but the goddess gave it to him as a cheat skill [ch1 4.4, 5.1].
 
 **What Kaito's does.** "Restores ANYTHING to its original state." [ch1 22.2]
@@ -51,7 +51,7 @@ A rule marked only [ch2 notes], [plan] or [proposed] does not exist for the read
 **What it costs and what it can't do**
 - Through chapter 2 it costs nothing, it never fails, and nobody tries it on a person [ch2 notes].
 - Limits shown on a page so far: his hand must be on the thing; he must press YES, so he can refuse; a window opens only on something damaged, and names the damage in brackets.
-- **The dead [proposed, as a rule for the whole series].** No window opens on the dead. There is no DING and no window: silence where the system's voice should be. This is the first exception to "ANYTHING". Nothing [Repair] does ever brings anyone back, and no later chapter, the goddess included, undoes it.
+- **The dead [agreed 12 December 2026 with ch2's last page, a rule for the whole series].** No window opens on the dead. There is no DING and no window: silence where the system's voice should be. This is the first exception to "ANYTHING". Nothing [Repair] does ever brings anyone back, and no later chapter, the goddess included, undoes it.
 - **A living body [proposed]:** it mends the damage the window names, such as "(wounded)", not the years.
 
 ## 3. Windows: the fixed formats

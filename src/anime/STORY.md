@@ -183,3 +183,11 @@ Decisions:
 - The first frame is a face in the middle of the action, never a phone screen, a thing or an empty set. The premise is said in the first two seconds.
 - Episode 2 starts after the staging engine work (people standing in the room, reaches that land).
 
+## Producer sign-off, 12 December 2026: chapter 2's story
+
+The producer signed off the story of chapter 2, "The Crystal Ball Broke!" (`manga/harem/ch02-story.md`, after three rounds with the editor, ending PASS), with "Okay draw". That takes the picks marked in its section 8:
+- The last page is (a): the mended ball holds past "a castle" into a row of white light it cannot letter, and Elowen, her thumb by "— Her mother" on the grip, starts "...Could you mend—" and stops.
+- With it, for the whole series: no window opens on the dead. Chapter 3 shows Elowen a window failing to open on something dead before Mimi's opens, and shows that the white row was the living. The payoff in arc 1 is small: he can't mend the dead, but he can do what the dead asked ("Look after her. I can't."), in chapter 8's peace, never the goddess undoing a death.
+- The bow is Larkspur, Rank: LEGENDARY. Things are ranked in words (COMMON < UNCOMMON < RARE < EPIC < LEGENDARY, one word above kept for chapter 7's crown); skills keep their letters.
+- The brawl with the veteran is cut; the big man at the nearest table has two lines.
+
