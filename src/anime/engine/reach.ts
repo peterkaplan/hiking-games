@@ -290,7 +290,14 @@ const beatOf = (p: Staged): string | null => {
 };
 
 /** The elbow's pole for a hand sent out in front (body space): down, out to its own side, a little back. */
-const poleFor = (side: number, high: boolean): V3 => (high ? [side * 0.75, -0.8, -0.45] : [side * 0.5, -1, -0.35]);
+const poleFor = (side: number, high: boolean): V3 => {
+  if (high && styleNow() === "cel") {
+    // (in the cel finish a hand sent up at a face drops its elbow below the line to it, so the bend reads in the
+    // picture: an elbow swung out to the side bends toward or away from the lens, and the arm looks a straight stick)
+    return [side * 0.35, -1, -0.15];
+  }
+  return high ? [side * 0.75, -0.8, -0.45] : [side * 0.5, -1, -0.35];
+};
 
 /** How far the trunk may lean in after a reach, radians at the hips: to someone standing, and down to someone low. */
 const BEND_STEPS: Lean[] = [0, 0.1, 0.2, 0.3, 0.42].map((bend) => ({ bend, crouch: 0 }));

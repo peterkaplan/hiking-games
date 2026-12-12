@@ -200,11 +200,15 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
     // recovers most of the way back to where it stood; the trunk is thrown in for the drive and comes back up over
     // the feet once they have landed, so two faces a hand apart do not run into each other)
     const cel = styleNow() === "cel";
-    const shove = cel && [d.place.subject.pose, d.place.subject.pose2 ?? "", ...(d.place.subject.poses ?? []).map((b) => b.name)].includes("push");
+    const beats = [d.place.subject.pose, d.place.subject.pose2 ?? "", ...(d.place.subject.poses ?? []).map((b) => b.name)];
+    const shove = cel && beats.includes("push");
+    // (a hand that takes hold to pull, a collar or an arm, has the trunk come back past upright once it has hold:
+    // it hauls the other in, it does not go on into their face)
+    const hauls = cel && (beats.includes("collar") || beats.includes("grab"));
     const hold = 1 - (shove ? 0.75 : 0.12) * smooth(clamp((d.s - wind - (shove ? 0.35 : 0.3)) / 0.5));
     m.dx += d.dir * d.u * lerp(-0.35, 1.7, k) * hold;
-    const settle = cel ? 1 - 0.6 * smooth(clamp((d.s - wind - 0.16) / 0.2)) : 1;
-    m.lean += lerp(-0.05, cel ? 0.13 : 0.17, clamp(k)) * hold * settle;
+    const settle = cel ? 1 - (hauls ? 1.3 : 0.6) * smooth(clamp((d.s - wind - 0.16) / (hauls ? 0.12 : 0.2))) : 1;
+    m.lean += lerp(-0.05, cel ? (hauls ? 0.08 : 0.13) : 0.17, clamp(k)) * hold * settle;
   },
   recoil: (m, d) => {
     if (d.s < 0) {
