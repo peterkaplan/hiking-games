@@ -151,7 +151,7 @@ const AIR_SIDE = 0.12;
 const AIR_CLOSE = 0.05;
 
 /** How far behind the one they take hold of (from the scene's side) someone comes to stand to do it (metres). */
-const HOLD_BEHIND = 0.25;
+const HOLD_BEHIND = 0.45;
 /** How much nearer the scene's side the ends of a row of three or more stand than its middle (metres): an arc. */
 const ROW_ARC = 0.4;
 /** How much nearer someone standing comes to lay hands on someone sitting on the floor (metres): over their legs. */
