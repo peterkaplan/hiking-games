@@ -429,6 +429,10 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       } else if (a.aim === "up") {
         // a palm laid flat on someone: fingers up and a little forward on a chest, forward and down on a shoulder below
         aimAngle = low ? 0.75 : -Math.PI / 2 + 0.45;
+      } else {
+        // a fist or a grip goes on the way the arm reaches, from the shoulder: held so, the knuckles land where they
+        // aim and do not flip with the forearm as the one held is thrown about
+        aimAngle = Math.atan2(goalRig.y - shoulderRig.y, goalRig.x - shoulderRig.x);
       }
       const goalFor = (w: Pt, pole: V3): HandGoal => ({
         gesture,
