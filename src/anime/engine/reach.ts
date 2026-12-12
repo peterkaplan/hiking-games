@@ -7,8 +7,9 @@ import { footprintOf } from "./blocking";
 import { type Body, type Grip, type HandGoal, PITCH_PIVOT, perspAt, pitched, type Reaching, restOf, toView, type V3, type View, yawed } from "./body";
 import { W } from "./layout";
 import { type Build, type Skeleton, type SkeletonOpts, skeleton } from "./rig";
-import { moveSharesAt, type Staged } from "./stage";
+import { lungeBeatsOf, moveSharesAt, SHOVE_OFF, type Staged, shoveHeldOf } from "./stage";
 import type { Episode, Shot } from "./types";
+import { smooth } from "./util";
 
 /**
  * HANDS LAND ON PEOPLE. In the world staging (the cel finish's 3D sets) a gesture aimed at someone else puts the hand
@@ -165,6 +166,7 @@ const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+const unitOf = (a: V3): V3 => mul(a, 1 / Math.max(1e-9, len(a)));
 const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
@@ -275,10 +277,13 @@ const BEATS: Record<string, Beat> = {
   },
   // a finger at the face: stopped short of it, or (with a lunge) its tip on the brow
   point: { aims: [{ side: 1, mark: "face", grip: "point", tip: 0.98, aim: "along", short: 3.4 }] },
+  // an open hand held out to them, up at their face from the floor, the arm near straight: it never lands
+  reach: { aims: [{ side: 1, mark: "face", grip: "open", tip: 0.5, aim: "along", short: 2 }] },
 };
 
-/** A point thrown with a lunge puts the fingertip on the brow. */
-const touchesWith = (p: Staged, gesture: string) => gesture !== "point" || (p.subject.moves ?? []).some((m) => m.verb === "lunge");
+/** A point thrown with a lunge puts the fingertip on the brow; a reach stops short. */
+const touchesWith = (p: Staged, gesture: string) =>
+  gesture !== "reach" && (gesture !== "point" || (p.subject.moves ?? []).some((m) => m.verb === "lunge"));
 
 /** How far a figure is into a gesture: 1 while it is made, rising as it is struck and falling as the next one is. */
 const weightOf = (p: Staged, gesture: string) => {
@@ -361,26 +366,25 @@ const PULL_NOD = 0.1;
 /** A held figure that struggles twists its chest this far either way (radians), this many times a second. */
 const STRUGGLE_TWIST = 0.25;
 const STRUGGLE_RATE = 3.5;
-/** A lunge (stage.ts) draws back for this long, then drives in over this long: its feet have landed at the sum. */
-const LUNGE_WIND = 0.12;
-const LUNGE_DRIVE = 0.16;
 
 /** A hand going for someone while the feet still carry the body in is already this far into its gesture: out on a bent arm. */
 const ON_THE_WAY = 0.15;
-/** A shove's hands stay on this long after its lunge begins, then come off over this long (seconds). */
-const BLOW_HELD = 0.42;
-const BLOW_OFF = 0.3;
-
-/** How much of a shove's hands are still on: 1 until the blow has landed and been followed through, then 0. */
+/** How much of a shove's hands are still on: 1 until the blow has landed and been followed through (stage.ts
+ * shoveHeldOf), then 0. */
 const blowOff = (shot: Shot, p: Staged, localT: number) => {
   const lunge = moveSharesAt(shot, p, localT).find((m) => m.verb === "lunge");
-  return lunge ? 1 - clamp((lunge.s - BLOW_HELD) / BLOW_OFF) : 1;
+  return lunge ? 1 - clamp((lunge.s - shoveHeldOf(shot, p.subject)) / SHOVE_OFF) : 1;
 };
 
-/** How far a figure's lunge has carried it in, 0 to 1 (1 if it is not lunging this shot). */
+/** How far a figure's lunge has carried it in, 0 to 1 (1 if it is not lunging this shot): it draws back, then drives
+ * in (stage.ts lungeBeatsOf), its feet landing at the end of the drive. */
 const lungeIn = (shot: Shot, p: Staged, localT: number) => {
   const lunge = moveSharesAt(shot, p, localT).find((m) => m.verb === "lunge");
-  return lunge ? clamp((lunge.s - LUNGE_WIND) / LUNGE_DRIVE) ** 1.5 : 1;
+  if (!lunge) {
+    return 1;
+  }
+  const { wind, drive } = lungeBeatsOf(shot, p.subject);
+  return clamp((lunge.s - wind) / drive) ** 1.5;
 };
 
 /** The hand reached for, and where it ended up: for the staging check. */
@@ -431,8 +435,16 @@ export const landingsOf = (shot: Shot, localT: number): Landing[] => landings.ge
 /** How the trunk goes after a reach: the bow at the hips (radians) and the knees bent (head radii the hips go down). */
 type Lean = { bend: number; crouch: number };
 
-/** `lunges`: the hand is thrown with a lunge (it is cocked while the body winds back, and goes out with the drive). */
-type Job = { me: Drawn; them: Drawn; gesture: string; beat: Beat; weight: number; lunges?: boolean };
+/**
+ * `lunges`: the hand is thrown with a lunge (it is cocked while the body winds back, and goes out with the drive);
+ * `off`: a shove's hand coming off after the blow (its weight falling, not rising).
+ */
+type Job = { me: Drawn; them: Drawn; gesture: string; beat: Beat; weight: number; lunges?: boolean; off?: boolean };
+/** A shove's arm, as its hand comes off, falls to hang this way from the shoulder (body space), this long (of its reach). */
+const HANG: V3 = [0.12, -1, 0.1];
+const HANG_LONG = 0.95;
+/** ...and its hand turns from flat on them to hang as a hand at rest does (body.ts atRest). */
+const HANG_AIM = 1.5;
 
 /** The arrived pose of a figure (its hands where the gesture puts them, not on the way), with these hands and lean. */
 const arrived = (place: Staged, gesture: string, reaching: Reaching): Staged => ({ ...place, gesture, gestureFrom: undefined, blend: undefined, reaching });
@@ -629,7 +641,16 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       const cocked = job.lunges === true && styleNow() === "cel";
       const out = cocked ? OUT_COCKED : OUT_FAR;
       const most = span * (out + (OUT_NEAR - out) * job.weight ** 2);
-      if (sh && line && dist > most) {
+      if (job.off && sh && line && dist > 1e-6) {
+        // a shove's hand coming off them: the arm falls from the shoulder, long, to hang at the side (it is not drawn
+        // back bent with the palm up and out, a hand held out to present something)
+        const k = smooth(1 - job.weight);
+        const hang = unitOf([a.side * HANG[0], HANG[1], HANG[2]]);
+        const dir = unitOf(add(mul(line, (1 - k) / dist), mul(hang, k)));
+        const hand = add(sh, mul(dir, dist + (span * HANG_LONG - dist) * k));
+        const aim = (chosen.goal.aim ?? HANG_AIM) + (HANG_AIM - (chosen.goal.aim ?? HANG_AIM)) * k;
+        chosen = { ...chosen, goal: { ...chosen.goal, hand, aim } };
+      } else if (sh && line && dist > most) {
         const hand = add(sh, mul(line, most / Math.max(1e-6, dist)));
         const goal2 = { ...chosen.goal, hand: cocked ? add(hand, [0, -span * COCK_DROP * (1 - job.weight) ** 2, 0]) : hand };
         chosen = { ...chosen, goal: goal2 };
@@ -749,7 +770,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     }
     f.place = { ...f.place, reaching: solved.reaching };
   }
-  const jobs: { me: SeenFigure; them: SeenFigure; gesture: string; beat: Beat; weight: number; lunges: boolean }[] = [];
+  const jobs: { me: SeenFigure; them: SeenFigure; gesture: string; beat: Beat; weight: number; lunges: boolean; off: boolean }[] = [];
   for (const f of figures) {
     const p = f.place;
     if (p.hidden || p.subject.flags.includes("fg") || p.subject.flags.includes("silhouette")) {
@@ -774,7 +795,8 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     if (weight <= 0) {
       continue;
     }
-    jobs.push({ me: f, them, gesture, beat, weight, lunges: (p.subject.moves ?? []).some((m) => m.verb === "lunge") });
+    const off = gesture === "push" && styleNow() === "cel" && weight < 1 && blowOff(shot, p, localT) < 1;
+    jobs.push({ me: f, them, gesture, beat, weight, lunges: (p.subject.moves ?? []).some((m) => m.verb === "lunge"), off });
   }
   const out: Landing[] = [];
   if (jobs.length > 0) {
@@ -809,7 +831,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     }
     for (const j of jobs) {
       // (a shot's figures are staged 12 times a second and drawn 30: the same pair at the same places is solved once)
-      const key = `${j.gesture}:${j.weight.toFixed(4)}:${j.lunges ? "l" : ""}:${keyOf(j.me)}:${keyOf(j.them)}`;
+      const key = `${j.gesture}:${j.weight.toFixed(4)}:${j.lunges ? "l" : ""}${j.off ? "o" : ""}:${keyOf(j.me)}:${keyOf(j.them)}`;
       const memo = solvedOf(shot);
       let solved = memo.get(key);
       if (!solved) {
@@ -818,7 +840,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
         if (!(me && them)) {
           continue;
         }
-        solved = solveJob({ me, them, gesture: j.gesture, beat: j.beat, weight: j.weight, lunges: j.lunges }, j.me.place.reaching);
+        solved = solveJob({ me, them, gesture: j.gesture, beat: j.beat, weight: j.weight, lunges: j.lunges, off: j.off }, j.me.place.reaching);
         if (memo.size > MEMO_MOST) {
           memo.clear();
         }

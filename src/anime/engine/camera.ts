@@ -669,6 +669,12 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
     const who = { crowned, count: n, summoning: shot.fx.includes("magic-circle") || shot.subjects.some((x) => x.id === "crowd") };
     swing = stage.wide?.(who) ?? 0;
   }
+  // two who play to each other and stand off the scene's line (a shove out of a doorway): the line of action is the
+  // line through the two of them, and the lens goes to its side, square to it, so the one written `right` is on the
+  // left of the frame facing in, never turned from the lens
+  if (swing === 0 && n === 2) {
+    swing = pairSwingOf(stage, bl, cast) ?? 0;
+  }
   // a wide shot of the court with the King marked among them: they stand beside him at his throne for it
   const court = crowned && framing === "WS" ? besideTheThrone(episode, bl, stage, cast, swing) : [];
   if (court.length > 0) {
@@ -707,6 +713,39 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
   const s = worldSetup(stage, rest, focal, focus, focusHead, base, world);
   return cheats.length > 0 ? { ...s, cheats } : s;
+};
+
+/** A pair's line further off the scene's than this (radians) takes the lens round to its own side. */
+const PAIR_LINE_MIN = 0.17;
+/** ...but no further round from the scene's side than this (radians): past it the set's back is in the frame. */
+const PAIR_SWING_MOST = 1.05;
+
+/**
+ * The swing off the scene's side (radians, toward its line) that puts the lens square to the line through two who play
+ * to each other, on the side that has the one written facing right on the left of the frame. Null when they stand on
+ * the scene's line (the lens is already square to it) or do not face each other.
+ */
+const pairSwingOf = (stage: Stage, bl: Blocking, cast: number[]): number | null => {
+  const [i, j] = cast;
+  if (i === undefined || j === undefined || bl.partner[i] !== j || bl.partner[j] !== i) {
+    return null;
+  }
+  const pi = bl.places[i];
+  const pj = bl.places[j];
+  if (!(pi && pj) || Math.sign(pi.turn) === Math.sign(pj.turn) || pi.turn === 0 || pj.turn === 0) {
+    return null;
+  }
+  // from the one facing right to the one facing left: the lens's right
+  const [a, b] = pi.turn > 0 ? [i, j] : [j, i];
+  const d = sub(bl.feet[b] as V3, bl.feet[a] as V3);
+  const across = unit([d[0], 0, d[2]]);
+  // (the lens's right is [toCam.z, 0, -toCam.x], camera.ts lensRightOf: so toCam is the line turned back a quarter)
+  const toCam: V3 = [-across[2], 0, across[0]];
+  const swing = Math.atan2(dot(toCam, stage.right), dot(toCam, stage.side));
+  if (Math.abs(swing) < PAIR_LINE_MIN || Math.abs(swing) > Math.PI / 2) {
+    return null;
+  }
+  return clamp(swing, -PAIR_SWING_MOST, PAIR_SWING_MOST);
 };
 
 /** The air between two stood in a row beside the throne, past their bodies' least gap (m). */
