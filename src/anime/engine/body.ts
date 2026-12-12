@@ -392,6 +392,19 @@ export type Posed = {
 
 export type Reach = { hand: V3; pole: V3; grip: Grip; aim?: number };
 
+/**
+ * A hand sent onto someone else (engine/reach.ts, the world staging only): while its figure makes `gesture` the wrist
+ * of arm `side` (1 the lead) goes to `hand` in body space, the elbow bent toward `pole`, travelling in and out with the
+ * gesture as any placed hand does. It replaces what the gesture would do with that hand on its own.
+ */
+export type HandGoal = { gesture: string; side: number; hand: V3; pole: V3; grip: Grip; aim?: number };
+
+/**
+ * Hands on someone else, and what the trunk does about it: `bend` leans it in at the hips (a reach that is a little
+ * long, a collar pulled from in front), `nod` jolts the head (radians, chin down positive).
+ */
+export type Reaching = { hands: HandGoal[]; bend?: number; nod?: number };
+
 /** Where a gesture puts one hand (side 1 is the lead arm, on the side the figure faces), or null to leave the rig's arm. */
 export type Reacher = (x: Posed, side: number) => Reach | null;
 
@@ -698,6 +711,8 @@ export type BodyInput = {
   breath?: number;
   /** seconds into the shot, for a gesture that repeats */
   clock?: number;
+  /** hands on someone else (engine/reach.ts), and the trunk leaning into them or pulled by them */
+  reaching?: Reaching;
 };
 
 /** One arm as the flat rig poses it: the upper arm and the forearm swung out from hanging, and the upper arm's foreshortening. */
@@ -853,7 +868,8 @@ export const solveBody = (o: BodyInput): Body => {
         }) as [Leg, Leg];
       } else {
         // standing; a gesture that crouches lowers the hips and bends the knees
-        const bend = clamp(o.bend ?? 0, 0, 0.9);
+        // (a reach onto someone a little too far, or a collar pulled from in front, leans the trunk in further)
+        const bend = clamp((o.bend ?? 0) + (o.reaching?.bend ?? 0), 0, 0.9);
         hips = add(hips, [0, -o.crouch - bend * 0.35, -o.crouch * 0.25 - bend * 0.5]);
         chest += bend;
         pelvis += bend * 0.4;
@@ -871,6 +887,8 @@ export const solveBody = (o: BodyInput): Body => {
     const up = norm([0, Math.cos(tipBack), Math.sin(tipBack)]);
     wheel = { centre: add(hips, [0, l.hipY - b.shoulderY - 2.0, 3.05]), normal, up, r: 1.5 + b.shoulderW * 0.05 };
   }
+  // a head jolted by a pull on the collar
+  nod += o.reaching?.nod ?? 0;
   // the trunk: the pelvis turns about the hips, the chest about the waist on top of it
   const pelvisAt = (p: V3) => add(hips, pitched(sub(p, rest.hips), pelvis));
   const waist = pelvisAt(rest.waist);
@@ -971,15 +989,22 @@ export const solveBody = (o: BodyInput): Body => {
     const a = set?.[sideIndex(side)];
     return a ? fromAngles(side, a) : null;
   };
-  /** What a gesture wants of this hand: its placed hand, else its flat angles in depth. */
+  /** A hand this gesture sends onto someone else (engine/reach.ts), if it sends this one. */
+  const goalOf = (gesture: string, side: number): Reach | null => {
+    const g = o.reaching?.hands.find((h) => h.gesture === gesture && h.side === side);
+    return g ? { hand: g.hand, pole: g.pole, grip: g.grip, ...(g.aim === undefined ? {} : { aim: g.aim }) } : null;
+  };
+  const reaches = (gesture: string) => gesture in REACH || (o.reaching?.hands.some((h) => h.gesture === gesture) ?? false);
+  /** What a gesture wants of this hand: on someone else, its placed hand, else its flat angles in depth. */
   const wantOf = (gesture: string, side: number, set: [ArmAngles, ArmAngles] | null | undefined): (Reach & { flat?: boolean }) | null =>
-    REACH[gesture]?.(posed, side) ?? angled(set, side);
+    goalOf(gesture, side) ?? REACH[gesture]?.(posed, side) ?? angled(set, side);
   /**
    * A hand on its way from one gesture to the next: it travels on a curve that swings out and forward round
    * the body, rather than cutting through it, and arrives with the overshoot the gesture was struck with.
    */
-  const travel = (side: number, a: Reach & { flat?: boolean }, z: Reach & { flat?: boolean }, k: number): Hand => {
-    const kk = clamp(k, 0, 1.15);
+  const travel = (side: number, a: Reach & { flat?: boolean }, z: Reach & { flat?: boolean }, k: number, onto = false): Hand => {
+    // (a hand arriving on someone stops on them: its overshoot would drive it into their body)
+    const kk = clamp(k, 0, onto ? 1 : 1.15);
     const gone = clamp(k, 0, 1);
     let at = mix(a.hand, z.hand, kk);
     const bulge = Math.sin(Math.PI * gone) * Math.min(0.9, 0.22 * len(sub(z.hand, a.hand)));
@@ -992,17 +1017,23 @@ export const solveBody = (o: BodyInput): Body => {
   /** A held arm rises and falls a little with the breath; a hand that is on something stays on it. */
   const breathe = (p: V3) => (o.breath === undefined || PLANTED.has(o.gesture) ? p : add(p, [0, o.breath * 0.06, o.breath * 0.025]));
   const arms = [-1, 1].map((side): Hand | null => {
-    const want = reacher?.(posed, side);
-    const free = o.free[sideIndex(side)] || reacher !== undefined;
+    const goal = goalOf(o.gesture, side);
+    const want = goal ?? reacher?.(posed, side);
+    const free = o.free[sideIndex(side)] || reacher !== undefined || goal !== null;
     const from = o.from;
-    if (from && o.angles && !(o.gait && free) && (from.gesture in REACH || o.gesture in REACH)) {
+    if (from && o.angles && !(o.gait && free) && (reaches(from.gesture) || reaches(o.gesture))) {
       // the hands travel between a placed gesture and another gesture
       const a = wantOf(from.gesture, side, from.angles) ?? angled(o.angles, side);
       const z = want ?? angled(o.angles, side);
       if (a && z) {
-        const moving = travel(side, { ...a, hand: breathe(a.hand) }, { ...z, hand: breathe(z.hand) }, from.blend);
+        // (a hand on someone does not rise and fall with the breath: it stays where it took hold)
+        const air = (r: Reach, on: boolean) => (on ? r.hand : breathe(r.hand));
+        const moving = travel(side, { ...a, hand: air(a, goalOf(from.gesture, side) !== null) }, { ...z, hand: air(z, goal !== null) }, from.blend, goal !== null);
         return moving;
       }
+    }
+    if (goal) {
+      return toward(side, goal.hand, goal.pole, goal.grip, goal.aim);
     }
     if (want) {
       return toward(side, breathe(want.hand), want.pole, want.grip, want.aim);

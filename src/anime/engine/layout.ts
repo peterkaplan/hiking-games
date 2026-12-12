@@ -1,3 +1,4 @@
+import type { Reaching } from "./body";
 import type { Shot, Subject } from "./types";
 import type { PoseSpec } from "./vocab";
 import { clamp, easeOutExpo, fxTime, lerp, noise, smooth } from "./util";
@@ -66,6 +67,8 @@ export type Placement = {
   breath?: number;
   /** seconds into the shot: a gesture that repeats (a fist pounding) keeps time by it */
   clock?: number;
+  /** hands put on someone else, and the trunk leaning into them or pulled by them (engine/reach.ts: the world staging only) */
+  reaching?: Reaching;
 };
 
 type Slot = { u: number; y: number; xs: number[] };

@@ -200,6 +200,7 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
     posture === "floor" ||
     posture === "kerb" ||
     posture === "seat" ||
+    place.reaching !== undefined ||
     posedMoves(place);
   // a modelled figure is always posed in depth: its arms turn with its body and keep their length
   const wanted = fresh || opts.modelled === true;
@@ -234,6 +235,7 @@ export const skeleton = (place: Placement, build: Build, opts: SkeletonOpts = {}
       : {}),
     ...(opts.modelled === true && place.breath !== undefined ? { breath: place.breath } : {}),
     ...(place.clock === undefined ? {} : { clock: place.clock }),
+    ...(place.reaching ? { reaching: place.reaching } : {}),
   });
   const O: V3 = [0, 0, 0];
   const proj = (p: V3): { x: number; y: number } => {
