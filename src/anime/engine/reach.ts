@@ -221,23 +221,35 @@ const markOn = (d: Drawn, mark: Mark, s: number): { at: V3; body: boolean } | nu
   }
 };
 
+/** How far to one side of someone a hand reaching for an arm must be, in metres, to take the arm on that side whatever their twist. */
+const ARM_SIDE = 0.08;
+
 /** A mark on the other figure, on its side nearest the one reaching (or the other side, if that one is `taken`), where the frame has it. */
 const spotOn = (them: Drawn, mark: Mark, from: Spot, scale: number, taken = 0): (Spot & { s: number }) | null => {
-  let best: (Spot & { s: number }) | null = null;
-  let bestD = Number.POSITIVE_INFINITY;
+  const seen: (Spot & { s: number; d: number })[] = [];
   for (const s of [-1, 1]) {
     const m = s === taken ? null : markOn(them, mark, s);
     if (!m) {
       continue;
     }
     const at = seeBody(them, m.at, m.body);
-    const d = Math.hypot((at.x - from.x) * scale, (at.y - from.y) * scale, at.depth - from.depth);
-    if (d < bestD) {
-      bestD = d;
-      best = { ...at, s };
-    }
+    seen.push({ ...at, s, d: Math.hypot((at.x - from.x) * scale, (at.y - from.y) * scale, at.depth - from.depth) });
   }
-  return best;
+  const [a, b] = seen;
+  if (!a) {
+    return null;
+  }
+  const pick = (c: Spot & { s: number; d: number }): Spot & { s: number } => ({ x: c.x, y: c.y, depth: c.depth, s: c.s });
+  if (!b) {
+    return pick(a);
+  }
+  // (in the cel finish an arm is taken on the side of them the hand comes from, as the frame has it: someone held from
+  // behind and twisting in the grip is nearly as near by either arm, and the hand would swap across the chest each twist)
+  const mid = (a.x + b.x) / 2;
+  if (mark === "arm" && styleNow() === "cel" && Math.abs(from.x - mid) * scale > ARM_SIDE) {
+    return pick((a.x - mid) * (from.x - mid) > 0 ? a : b);
+  }
+  return pick(b.d < a.d ? b : a);
 };
 
 // ---------------------------------------------------------------- what each gesture does with whom
