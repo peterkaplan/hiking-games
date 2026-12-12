@@ -10,7 +10,7 @@ import {
   setViewOf,
   W,
 } from "../engine/layout";
-import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, placesIn3d, project, type ShotWorld, shotWorldOf } from "../engine/camera";
+import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, placesIn3d, project, type ShotWorld, shotWorldOf, stagingOn } from "../engine/camera";
 import { shotIn3d } from "../engine/marks";
 import { FEMALE, headOf, MALE } from "../engine/rig";
 import { cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
@@ -1879,7 +1879,8 @@ export const drawCast = (
   const grabber = order.find((p, i) => (p.act.poseName === "grab" || p.act.poseName === "collar" || p.act.poseName === "cradle") && i < order.length - 1 && !isLying(p));
   // (in a 3D set every hand put on someone (engine/reach.ts) goes back on top: both guards' grips, a shove's palms)
   const onSomeone = (p: (typeof order)[number], i: number) => i < order.length - 1 && !isLying(p) && ON_SOMEONE.has(p.act.poseName) && (p.reaching?.hands.length ?? 0) > 0;
-  for (const p of world3d ? order.filter(onSomeone) : grabber ? [grabber] : []) {
+  const onto = world3d ? order.filter(onSomeone) : [];
+  for (const p of onto.length > 0 ? onto : grabber ? [grabber] : []) {
     passes.push({ place: p, armsOnly: true });
   }
   for (const { place, armsOnly } of passes) {
@@ -2213,7 +2214,7 @@ export const drawCast = (
       return f ? f.floor.y - 0.7 * who.u : null;
     },
     // (and a thing let go to someone in the next shot goes on to them across the cut)
-    world3d ? acrossOf(episode, shot) : undefined
+    world3d && stagingOn() ? acrossOf(episode, shot) : undefined
   );
   if (held.length === 0) {
     return;
