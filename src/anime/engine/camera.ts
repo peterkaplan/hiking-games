@@ -675,6 +675,9 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   if (swing === 0 && n === 2) {
     swing = pairSwingOf(stage, bl, cast) ?? 0;
   }
+  // (in the cel finish) a two-shot of two who talk is slanted off square to their line, one of them nearer the lens
+  const slant = slantOf(episode, shot, bl, cast);
+  swing += slant;
   // a wide shot of the court with the King marked among them: they stand beside him at his throne for it
   const court = crowned && framing === "WS" ? besideTheThrone(episode, bl, stage, cast, swing) : [];
   if (court.length > 0) {
@@ -688,7 +691,7 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   // other on that line one behind the other: they are cheated, for this shot, to stand across the lens about their
   // middle, in the order the script marks them (a shoulder may tuck behind the other's, as in any wide shot)
   let cheats: Cheat[] = [];
-  if (swing !== 0 && (levelGap(bl, rest, cast) < -LEVEL_TUCK || marksCrossed(bl, rest, cast))) {
+  if (swing !== 0 && slant === 0 && (levelGap(bl, rest, cast) < -LEVEL_TUCK || marksCrossed(bl, rest, cast))) {
     cheats = acrossTheLens(bl, rest, cast);
     if (cheats.length > 0) {
       const feet = cheated(stage, bl.feet, cheats);
@@ -713,6 +716,94 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
   const s = worldSetup(stage, rest, focal, focus, focusHead, base, world);
   return cheats.length > 0 ? { ...s, cheats } : s;
+};
+
+/**
+ * A two-shot of two who play to each other with no hands meeting (the cel finish) is slanted this far off square to
+ * the line through them (radians: 20 to 35 degrees), as far as puts this much depth between them (m): one of them
+ * nearer the lens, three-quarter from behind, the other further, three-quarter to it. Two who touch (a hold, a shove,
+ * a fingertip driven onto a brow with a lunge) stay square to it, flat, where the hands read.
+ */
+const SLANT_LEAST = 0.35;
+const SLANT_MOST = 0.61;
+const SLANT_DEPTH = 0.55;
+/** Gestures that put a hand on the other: their two-shot stays flat. */
+const HANDS_MEET = new Set(["collar", "grab", "push", "cradle", "hug", "cling", "bar"]);
+/** Flags that already stage a figure in depth, or turn it on its own: no slant. */
+const STAGED_ALREADY = new Set(["near", "far", "fg", "silhouette", "front", "profile"]);
+
+/** Whether a shot is a two-shot the lens slants (from the script alone), with the two subjects' ids. */
+const slantedPair = (shot: Shot): [string, string] | null => {
+  if (styleNow() !== "cel" || shot.framing === "WS" || shot.object) {
+    return null;
+  }
+  const two = shot.subjects.filter((x) => x.id !== "crowd");
+  const [a, b] = two;
+  if (two.length !== 2 || shot.subjects.length !== 2 || !(a && b)) {
+    return null;
+  }
+  for (const x of two) {
+    const gestures = [x.pose, x.pose2 ?? "", ...(x.poses ?? []).map((p) => p.name)];
+    if (gestures.some((g) => HANDS_MEET.has(g)) || (x.moves ?? []).some((m) => m.verb === "lunge")) {
+      return null;
+    }
+    if (x.flags.some((f) => STAGED_ALREADY.has(f))) {
+      return null;
+    }
+  }
+  return [a.id, b.id];
+};
+
+/**
+ * Which of a slanted pair comes nearer the lens: on the reverse (their last shot together in the scene stood one of
+ * them nearer, by a slant, `near`/`far` or a shoulder seen past) the other one; else whoever is not heard last.
+ */
+const nearerOf = (episode: Episode, shot: Shot, ids: [string, string]): string => {
+  const at = episode.shots.indexOf(shot);
+  for (let k = at - 1; k >= 0; k -= 1) {
+    const prev = episode.shots[k];
+    if (!prev || prev.location !== shot.location) {
+      break;
+    }
+    const both = ids.every((id) => prev.subjects.some((x) => x.id === id));
+    if (!both) {
+      continue;
+    }
+    // (a shoulder seen past, `fg`, was the nearer)
+    const flagged = prev.subjects.find((x) => ids.includes(x.id) && (x.flags.includes("near") || x.flags.includes("fg")));
+    const far = prev.subjects.find((x) => ids.includes(x.id) && x.flags.includes("far"));
+    let was: string | null = flagged?.id ?? (far ? (ids.find((id) => id !== far.id) ?? null) : null);
+    if (!was) {
+      const pair = slantedPair(prev);
+      was = pair ? nearerOf(episode, prev, pair) : null;
+    }
+    if (was) {
+      return ids.find((id) => id !== was) ?? ids[0];
+    }
+  }
+  const heard = [...shot.lines].reverse().find((l) => l.speakerId !== null && ids.includes(l.speakerId));
+  return heard ? (ids.find((id) => id !== heard.speakerId) ?? ids[0]) : ids[0];
+};
+
+/** The slant a two-shot takes (radians, added to the swing: positive brings the one on the frame's right nearer), or 0. */
+const slantOf = (episode: Episode, shot: Shot, bl: Blocking, cast: number[]): number => {
+  const ids = slantedPair(shot);
+  const [i, j] = cast;
+  if (!ids || cast.length !== 2 || i === undefined || j === undefined || bl.partner[i] !== j || bl.partner[j] !== i) {
+    return 0;
+  }
+  const pi = bl.places[i];
+  const pj = bl.places[j];
+  const fi = bl.feet[i];
+  const fj = bl.feet[j];
+  if (!(pi && pj && fi && fj) || pi.turn === 0 || pj.turn === 0 || Math.sign(pi.turn) === Math.sign(pj.turn) || bl.touch[i]?.[j]) {
+    return 0;
+  }
+  const d = Math.hypot(fi[0] - fj[0], fi[2] - fj[2]);
+  const slant = clamp(Math.asin(clamp(SLANT_DEPTH / Math.max(0.01, d))), SLANT_LEAST, SLANT_MOST);
+  // (the one facing left stands on the frame's right)
+  const onRight = pi.turn < 0 ? pi : pj;
+  return nearerOf(episode, shot, ids) === onRight.subject.id ? slant : -slant;
 };
 
 /** A pair's line further off the scene's than this (radians) takes the lens round to its own side. */
