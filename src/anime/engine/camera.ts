@@ -707,7 +707,9 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
 };
 
 /** The air between two stood in a row beside the throne, past their bodies' least gap (m). */
-const COURT_AIR = 0.14;
+const COURT_AIR = 0.2;
+/** ...and how much nearer the lens each stands for each place further from the King (m). */
+const COURT_ARC = 0.35;
 
 /**
  * A wide shot of the court in which the script marks the King among them (`kng(..., @c)` between `@l` and `@r`), all
@@ -741,7 +743,8 @@ const besideTheThrone = (episode: Episode, bl: Blocking, stage: Stage, cast: num
     if (i === king) {
       continue;
     }
-    const to = add(throne, mul(across, (at[k] ?? 0) - (at[k0] ?? 0)));
+    // (each a step nearer the lens the further from him: they stand round the throne in an arc, not on its line)
+    const to = add(add(throne, mul(across, (at[k] ?? 0) - (at[k0] ?? 0))), mul(toCam, COURT_ARC * Math.abs(k - k0)));
     const from = bl.feet[i] as V3;
     out.push({ index: i, by: [to[0] - from[0], 0, to[2] - from[2]], why: "wide" });
   }
@@ -789,30 +792,45 @@ const inDepth = (bl: Blocking, cam: WorldCam, cast: number[], before: Cheat[]): 
  * middle to stand across the lens, left to right in the 2D layout's order, as far apart as they stood.
  */
 const acrossTheLens = (bl: Blocking, cam: WorldCam, cast: number[], tight = 1): Cheat[] => {
-  const { right } = axesOf(cam);
+  const { right, back } = axesOf(cam);
   const across = unit([right[0], 0, right[2]]);
+  // (toward the lens, on the floor: a row of three or more bows toward it at the ends, in the cel finish)
+  const toLens = unit([back[0], 0, back[2]]);
   const out: Cheat[] = [];
   for (const band of [1, 0, -1]) {
-    const row = cast.filter((i) => !bl.fixed[i] && bandOf(bl.places[i] as Placement) === band).sort((a, b) => (bl.places[a]?.x ?? 0) - (bl.places[b]?.x ?? 0));
-    if (row.length < 2) {
+    // (one held to its place, the crowned before the throne, stays in the row: the rest stand off it, not on it)
+    const row = cast.filter((i) => bandOf(bl.places[i] as Placement) === band).sort((a, b) => (bl.places[a]?.x ?? 0) - (bl.places[b]?.x ?? 0));
+    if (row.filter((i) => !bl.fixed[i]).length < (row.some((i) => bl.fixed[i]) ? 1 : 2)) {
       continue;
     }
-    const mid = meanOf(row.map((i) => bl.feet[i] as V3));
+    const held = row.findIndex((i) => bl.fixed[i]);
+    const mid = meanOf(row.filter((i) => !bl.fixed[i]).map((i) => bl.feet[i] as V3));
     const at: number[] = [0];
     for (let k = 1; k < row.length; k += 1) {
       const a = bl.feet[row[k - 1] ?? 0] as V3;
       const b = bl.feet[row[k] ?? 0] as V3;
-      at.push((at[k - 1] ?? 0) + Math.max(minGap(bl, row[k - 1] ?? 0, row[k] ?? 0), Math.hypot(b[0] - a[0], b[2] - a[2]) * tight));
+      at.push((at[k - 1] ?? 0) + Math.max(minGap(bl, row[k - 1] ?? 0, row[k] ?? 0) + ROW_AIR, Math.hypot(b[0] - a[0], b[2] - a[2]) * tight));
     }
-    const centre = (at[at.length - 1] ?? 0) / 2;
+    const centre = held >= 0 ? (at[held] ?? 0) : (at[at.length - 1] ?? 0) / 2;
+    const anchor = held >= 0 ? (bl.feet[row[held] ?? 0] as V3) : mid;
+    const half = Math.max(0.01, (at[at.length - 1] ?? 0) / 2);
+    const bow = row.length >= 3 && held < 0 ? ROW_BOW : 0;
     for (const [k, i] of row.entries()) {
-      const to = add(mid, mul(across, (at[k] ?? 0) - centre));
+      if (bl.fixed[i]) {
+        continue;
+      }
+      const off = (at[k] ?? 0) - centre;
+      const to = add(add(anchor, mul(across, off)), mul(toLens, bow * ((off / half) ** 2 - 1 / 3)));
       const from = bl.feet[i] as V3;
       out.push({ index: i, by: [to[0] - from[0], 0, to[2] - from[2]], why: "wide" });
     }
   }
   return out;
 };
+
+/** The air a row cheated across the lens keeps past its bodies' least gap (m), and how far its ends bow toward the lens (m). */
+const ROW_AIR = 0.08;
+const ROW_BOW = 0.3;
 
 /** Where the marks stand across the frame, left to right. */
 const MARK_ORDER: Record<string, number> = { "@l": -1, "@c": 0, "@r": 1 };

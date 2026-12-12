@@ -150,6 +150,8 @@ const AIR_SIDE = 0.12;
 /** The least air kept between two bodies on the move (a loom stops this close, a slide stops here). */
 const AIR_CLOSE = 0.05;
 
+/** How much nearer the scene's side the ends of a row of three or more stand than its middle (metres): an arc. */
+const ROW_ARC = 0.4;
 /** How much nearer someone standing comes to lay hands on someone sitting on the floor (metres): over their legs. */
 const LOW_CLOSER = 0.18;
 /** (the closer contact onto someone low is the world staging's, in the cel finish) */
@@ -496,9 +498,14 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
         spans.push((spans[k - 1] ?? 0) + pairGap(places, fp, yaw, fresh[k - 1] ?? 0, fresh[k] ?? 0));
       }
       const mid = (spans[spans.length - 1] ?? 0) / 2;
+      // (three or more stand in a shallow arc open to the scene's side, the ends a little nearer it than the middle:
+      // people who gather round something, not a queue; in the cel finish)
+      const arc = fresh.length >= 3 && styleNow() === "cel" ? ROW_ARC : 0;
       for (const [k, i] of fresh.entries()) {
-        const a = centre + (spans[k] ?? 0) - mid;
-        feet[i] = floorAt(add(add(stage.centre, mul(row, a)), mul(stage.side, toward(places[i] as Placement))));
+        const off = (spans[k] ?? 0) - mid;
+        const a = centre + off;
+        const bow = arc * (off / Math.max(0.01, mid)) ** 2;
+        feet[i] = floorAt(add(add(stage.centre, mul(row, a)), mul(stage.side, toward(places[i] as Placement) + bow)));
       }
     } else {
       // beside whoever is here: each new one on its side of the nearest placed one, in the script's order
