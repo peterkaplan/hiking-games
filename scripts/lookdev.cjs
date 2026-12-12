@@ -140,7 +140,7 @@ const main = async () => {
   const built = await esbuild.build({
     stdin: { contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)).replace("__BODY__", JSON.stringify(BODY)).replace("__AT__", String(Number(AT) || 0.7)), resolveDir: root, loader: "ts" },
     bundle: true,
-    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || ""), __SETS_ENV__: JSON.stringify(process.env.SETS || "") },
+    define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(process.env.PHOTO || ""), __SETS_ENV__: JSON.stringify(process.env.SETS || ""), __STAGING_ENV__: JSON.stringify(process.env.STAGING || "") },
     write: false,
     outdir: "out",
     format: "iife",

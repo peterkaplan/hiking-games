@@ -12,7 +12,8 @@
     "lookdev": "node scripts/lookdev.cjs",
     "flip": "node scripts/flip.cjs",
     "studio:build": "node scripts/build-studio.cjs",
-    "charsheet": "node scripts/charsheet.cjs"
+    "charsheet": "node scripts/charsheet.cjs",
+    "staging-check": "node scripts/staging-check.cjs"
   },
   "dependencies": {
     "@fontsource/comic-neue": "^5.3.1",

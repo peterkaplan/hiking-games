@@ -308,6 +308,30 @@ const motionAt = (shot: Shot, place: Placement, t: number): Motion => {
   return m;
 };
 
+/** One move's own share of where a figure is: how far it carries it across (px at `place.u`, signed screen-right), down, and nearer or further. */
+export type MoveShare = { verb: string; dx: number; dy: number; depth: number; s: number; fast: boolean };
+
+/**
+ * Each of a figure's moves on its own at this instant, as `motionAt` adds them up: what the world staging
+ * (engine/blocking.ts) carries over the floor, move by move, and stops at another body.
+ */
+export const moveSharesAt = (shot: Shot, place: Placement, t: number): MoveShare[] => {
+  const moves = place.subject.moves ?? [];
+  const fast = moves.some((move) => move.verb === "run");
+  const out: MoveShare[] = [];
+  for (const move of moves) {
+    const verb = VERBS[move.verb];
+    if (!verb) {
+      continue;
+    }
+    const at = startOf(shot, move.verb, move.at);
+    const m: Motion = { dx: 0, dy: 0, lean: 0, tilt: 0, grow: 1, depth: 1, flip: 1, stride: null, gait: null, hidden: false, away: false, turned: false, began: 0 };
+    verb(m, { shot, place, s: t - at, t, at, u: place.u, dir: place.turn < 0 ? -1 : 1, fast });
+    out.push({ verb: move.verb, dx: m.dx, dy: m.dy, depth: m.depth, s: t - at, fast });
+  }
+  return out;
+};
+
 /** The words a figure is saying at this instant carry into the hands: 0 at rest, 1 on a stressed syllable. */
 const gestureAt = (shot: Shot, subject: Subject, t: number) => {
   const line = shot.lines.find((l) => l.kind === "say" && l.speakerId === subject.id && t >= l.start && t < l.end + 0.3);
@@ -462,10 +486,15 @@ export const stageAt = (shot: Shot, localT: number): Staged[] => {
  * balloon does not chase a figure across the frame, and a figure that walks
  * while it talks must not walk in under its own balloon.
  */
+/** The instant a caption takes a figure's place from: the end of its last line, or just after the shot's turn. */
+export const captionTimeOf = (shot: Shot, id: string) => {
+  const line = shot.lines.findLast((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === id);
+  return Math.min(shot.duration - 0.05, line ? line.end : turnTime(shot) + 0.4);
+};
+
 export const captionPlaces = (shot: Shot): Placement[] =>
   baseOf(shot).map((place) => {
-    const line = shot.lines.findLast((l) => (l.kind === "say" || l.kind === "think") && l.speakerId === place.subject.id);
-    const when = Math.min(shot.duration - 0.05, line ? line.end : turnTime(shot) + 0.4);
+    const when = captionTimeOf(shot, place.subject.id);
     const there = stageOne(shot, place, when);
     if (there.hidden) {
       return place;
