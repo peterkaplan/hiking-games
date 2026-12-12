@@ -671,7 +671,7 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   // other on that line one behind the other: they are cheated, for this shot, to stand across the lens about their
   // middle, in the order the script marks them (a shoulder may tuck behind the other's, as in any wide shot)
   let cheats: Cheat[] = [];
-  if (swing !== 0 && levelGap(bl, rest, cast) < -LEVEL_TUCK) {
+  if (swing !== 0 && (levelGap(bl, rest, cast) < -LEVEL_TUCK || marksCrossed(bl, rest, cast))) {
     cheats = acrossTheLens(bl, rest, cast);
     if (cheats.length > 0) {
       const feet = cheated(stage, bl.feet, cheats);
@@ -762,6 +762,34 @@ const acrossTheLens = (bl: Blocking, cam: WorldCam, cast: number[]): Cheat[] => 
     }
   }
   return out;
+};
+
+/** Where the marks stand across the frame, left to right. */
+const MARK_ORDER: Record<string, number> = { "@l": -1, "@c": 0, "@r": 1 };
+
+/**
+ * Whether a wide lens turned round to the other end of the room sees two the script marks across the frame (`@l`,
+ * `@c`, `@r`) the wrong way round: the same court seen from the dais and from the doors would swap sides between the
+ * cuts. They are then cheated across the lens in their marks' order, as a wide shot of a row is.
+ */
+const marksCrossed = (bl: Blocking, cam: WorldCam, cast: number[]): boolean => {
+  const marked = cast
+    .filter((i) => !bl.fixed[i] && !(bl.places[i] as Placement).subject.flags.includes("fg"))
+    .map((i) => {
+      const p = bl.places[i] as Placement;
+      const m = p.subject.flags.find((f) => f in MARK_ORDER);
+      const q = m ? project(cam, add(bl.feet[i] as V3, [0, 1, 0])) : null;
+      return m && q ? { at: MARK_ORDER[m] ?? 0, x: q.x } : null;
+    })
+    .filter((v): v is { at: number; x: number } => v !== null);
+  for (const a of marked) {
+    for (const b of marked) {
+      if (a.at < b.at && a.x > b.x) {
+        return true;
+      }
+    }
+  }
+  return false;
 };
 
 /** How far one of two who stand level (neither near nor far of the other) may tuck behind the other in a wide shot (head radii). */
@@ -866,6 +894,7 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
 /** Where an over-the-shoulder puts the shoulder's head (the layout's: px from the side, down the frame, its size) and the face it looks at. */
 const OTS_PAST = { inset: 40, y: 1240, u: 250 };
 const OTS_FACE = 70;
+const OTS_GROUP = 120;
 
 /**
  * Over the shoulder, with both people standing in the room: the lens frames the face (or the group) it looks at at
@@ -908,7 +937,9 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   const row = Math.min(n, 4) - 1;
   const most = U_MOST[framing]?.[Math.min(row + 1, (U_MOST[framing]?.length ?? 1) - 1)] ?? 110;
   const headY = HEAD_Y[framing]?.[Math.min(row + 1, (HEAD_Y[framing]?.length ?? 1) - 1)] ?? 730;
-  const aimX = W / 2 - corner * OTS_FACE * (n === 1 ? 1 : 0);
+  // (one face is set off the shoulder's side; a group is moved off it further, clear of the shoulder's head, and
+  // comes down in size until it fits beside it)
+  const aimX = W / 2 - corner * (n === 1 ? OTS_FACE : OTS_GROUP);
   const tx = W / 2 + corner * (W / 2 - OTS_PAST.inset);
   const dF = (HEAD_R * focal) / OTS_PAST.u;
   // the lens on a sphere about the faces, at the distance that frames them: swung off the shoulder's line by `az`
@@ -998,7 +1029,10 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
       const feet: V3 = [head[0], stage.floor(head[0], head[2]), head[2]];
       const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
       const s = worldSetup(stage, cam, focal, focus, focusHead, base, world, { index: past, head });
-      return { ...s, cheats: [{ index: past, by: [feet[0] - fgFeet[0], 0, feet[2] - fgFeet[2]], why: "shoulder" }] };
+      const shoulder: Cheat = { index: past, by: [feet[0] - fgFeet[0], 0, feet[2] - fgFeet[2]], why: "shoulder" };
+      // (a wide shot past a shoulder from the far end of the room keeps the row in its marks' order, as a wide does)
+      const row = framing === "WS" && marksCrossed(bl, cam, cast) ? acrossTheLens(bl, cam, cast) : [];
+      return { ...s, cheats: [shoulder, ...row] };
     }
     target *= 0.88;
   }
