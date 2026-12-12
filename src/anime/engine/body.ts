@@ -740,6 +740,11 @@ export type BodyInput = {
   clock?: number;
   /** hands on someone else (engine/reach.ts), and the trunk leaning into them or pulled by them */
   reaching?: Reaching;
+  /**
+   * For the `seat` posture: how high over the floor the top of what it sits on is, head radii (a set's own stool,
+   * engine/marks.ts `seatTop`). Left out, the seat is a little under knee height (2.9).
+   */
+  seatTop?: number;
 };
 
 /** One arm as the flat rig poses it: the upper arm and the forearm swung out from hanging, and the upper arm's foreshortening. */
@@ -813,8 +818,9 @@ export const solveBody = (o: BodyInput): Body => {
       break;
     }
     case "seat": {
-      // on a seat a little under knee height, the thighs level, the shins down to the floor
-      hips = [0, floor + 3.75, -0.3];
+      // on a seat a little under knee height, the thighs level, the shins down to the floor (or on one as high as it
+      // is, a set's own stool: the hips as far over its top as over the low seat's)
+      hips = [0, o.seatTop === undefined ? floor + 3.75 : floor + o.seatTop + 0.85, -0.3];
       pelvis = -0.12;
       chest = -0.1;
       sat = 1;

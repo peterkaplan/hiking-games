@@ -55,6 +55,16 @@ export const HEAD_R = 0.1;
 
 /** The lens for each framing: focal length in px of the 1920-high frame (2380 is the 2D sets' own, about 44 degrees). */
 const FOCAL: Record<string, number> = { WS: 2380, MS: 3000, CU: 3400, ECU: 3800 };
+/**
+ * How much wider than its framing's lens the shot being set up is shot (1: the framing's own). Where the distance a
+ * framing wants would stand the lens past the walls of a set's room (marks.ts `room`), it stands nearer, inside them,
+ * on a lens that much wider, so its figures keep their size and their places in the frame (setupOf, keptInRoom).
+ */
+let widen = 1;
+/** The widest the lens is made to keep inside a room (times the framing's focal length); past it, it is moved in. */
+const WIDEST = 0.35;
+/** The focal length (px) of a framing's lens, as widened for the shot being set up. */
+const focalFor = (framing: string) => (FOCAL[framing] ?? 3000) * widen;
 /** How far round toward the way a lone figure faces the lens swings off square to the line (radians). */
 const SWING: Record<string, number> = { WS: 0.3, MS: 0.5, CU: 0.45, ECU: 0.4 };
 /** ...and for an over-the-shoulder, behind the shoulder of the figure in front. */
@@ -396,9 +406,68 @@ const setupOf = (episode: Episode, shot: Shot): Setup => {
   if (done) {
     return done;
   }
-  const s = stagingOn() && !shot.subjects.some((x) => x.flags.includes("lying")) ? setupWorld(episode, shot) : setupPlaced(episode, shot, null);
-  setups.set(shot, s);
-  return s;
+  // (another shot set up on the way, the scene's last shot of the same figure, is shot on its own framing's lens)
+  const was = widen;
+  widen = 1;
+  try {
+    const build = () => (stagingOn() && !shot.subjects.some((x) => x.flags.includes("lying")) ? setupWorld(episode, shot) : setupPlaced(episode, shot, null));
+    const s = keptInRoom(build);
+    setups.set(shot, s);
+    return s;
+  } finally {
+    widen = was;
+  }
+};
+
+/** Whether a lens at `p` stands inside a set's room (x and z). */
+const insideRoom = (room: NonNullable<Stage["room"]>, p: V3) => p[0] >= room.min[0] && p[0] <= room.max[0] && p[2] >= room.min[1] && p[2] <= room.max[1];
+
+/** A point moved the least way into a set's room (x and z), its height kept. */
+const intoRoom = (room: NonNullable<Stage["room"]>, p: V3): V3 => [clamp(p[0], room.min[0], room.max[0]), p[1], clamp(p[2], room.min[1], room.max[1])];
+
+/**
+ * The shot's setup with its lens inside the set's room, where the set gives one: as built, if it stands inside; else
+ * built again on a wider lens (`widen`), the widest that still frames as the framing asks and stands inside, which puts
+ * the lens nearer on much the same line, its figures the same size in the frame. Where even the widest stands outside,
+ * the lens is moved into the room and turned to keep the head in focus where it was in the frame.
+ */
+const keptInRoom = (build: () => Setup): Setup => {
+  const s = build();
+  const room = s.stage.room;
+  if (!room || insideRoom(room, s.rest.pos)) {
+    return s;
+  }
+  if (s.focus < 0) {
+    return movedIntoRoom(room, s);
+  }
+  widen = WIDEST;
+  let best = build();
+  if (!insideRoom(room, best.rest.pos)) {
+    return movedIntoRoom(room, s);
+  }
+  let lo = WIDEST;
+  let hi = 1;
+  for (let i = 0; i < 14; i += 1) {
+    const mid = (lo + hi) / 2;
+    widen = mid;
+    const t = build();
+    if (insideRoom(room, t.rest.pos)) {
+      lo = mid;
+      best = t;
+    } else {
+      hi = mid;
+    }
+  }
+  return best;
+};
+
+/** The setup's lens moved into the room, turned so the head in focus stays where it was in the frame. */
+const movedIntoRoom = (room: NonNullable<Stage["room"]>, s: Setup): Setup => {
+  const pos = intoRoom(room, s.rest.pos);
+  const q = project(s.rest, s.focusHead);
+  const rest = q ? aimAt(pos, s.focusHead, q.x, q.y, s.rest.fovY, s.rest.roll ?? 0) : { ...s.rest, pos, target: add(s.rest.target, sub(pos, s.rest.pos)) };
+  const { right, back } = axesOf(rest);
+  return { ...s, rest, fwd: unit([-back[0], 0, -back[2]]), right: unit([right[0], 0, right[2]]) };
 };
 
 /** The figures the shot's lens cheats (Setup.cheats): which, how far (m, on the floor) from their blocked place, and why. */
@@ -420,7 +489,7 @@ const setupPlaced = (episode: Episode, shot: Shot, given: WorldStage | null): Se
   const alonePast = isFg(lead);
   // (alone in the foreground, the figure is stood by the lens, as before)
   const world = alonePast ? null : given;
-  const focal = FOCAL[shot.framing] ?? 3000;
+  const focal = focalFor(shot.framing);
   const fovY = fovOf(focal);
   const cast = base.filter((p) => !isFg(p));
   const past = base.find(isFg);
@@ -663,7 +732,7 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   const base = bl.places;
   const framing = shot.framing;
   const n = cast.length;
-  const focal = FOCAL[framing] ?? 3000;
+  const focal = focalFor(framing);
   const crowned = Boolean(stage.spots.throne) && cast.some((i) => lookOf(episode, base[i] as Placement) === "king");
   let swing = 0;
   if (framing === "WS") {
@@ -1068,7 +1137,7 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
   const base = bl.places;
   const framing = shot.framing;
   const n = cast.length;
-  const focal = FOCAL[framing] ?? 3000;
+  const focal = focalFor(framing);
   const fovY = fovOf(focal);
   const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
   const heads = cast.map((i) => add(bl.feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]));
@@ -1187,7 +1256,7 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   const base = bl.places;
   const framing = shot.framing;
   // (just behind someone kept where they stand, the lens is a wide one: whoever it looks at stands whole past them)
-  const focal = keep ? KEPT_PAST_FOCAL : (FOCAL[framing] ?? 3000);
+  const focal = keep ? KEPT_PAST_FOCAL * widen : focalFor(framing);
   const fovY = fovOf(focal);
   const fgFeet = bl.feet[past] as V3;
   // (someone seen past sitting or kneeling has the head that much lower: the lens goes down with it, looking up)
@@ -1388,7 +1457,7 @@ const pastPairSetup = (shot: Shot, stage: Stage, world: WorldStage, cast: number
   const farU = (FAR_U[shot.framing] ?? 72) * (far.length > 1 ? 0.85 : 1);
   // the near pair and the far one at their sizes: their distances from the lens go as the sizes, apart by `dist`
   const k = NEAR_PAST_U / farU;
-  const focal = Math.min(LONGEST, (farU * (dist * k)) / (k - 1) / HEAD_R);
+  const focal = Math.min(LONGEST, (farU * (dist * k)) / (k - 1) / HEAD_R) * widen;
   const fovY = fovOf(focal);
   const dP = (HEAD_R * focal) / farU;
   const dF = (HEAD_R * focal) / NEAR_PAST_U;
@@ -1753,7 +1822,9 @@ const movedCam = (shot: Shot, s: Setup, localT: number, staged: Staged[] | null)
     yaw += px(noise(localT * 30, shot.index + 7) * 6);
     pitch += px(noise(localT * 33, shot.index + 13) * 6);
   }
-  return aimed(at, yaw, pitch, fovOf(focal), roll);
+  // (a truck, a walk kept pace with or the hand's wander stops at the walls of the set's room, as a dolly does)
+  const room = s.stage.room;
+  return aimed(room ? intoRoom(room, at) : at, yaw, pitch, fovOf(focal), roll);
 };
 
 // ---------------------------------------------------------------- the world of a shot

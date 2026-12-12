@@ -30,8 +30,8 @@ type Paint = (g: CanvasRenderingContext2D, w: number, h: number) => void;
 const L = -5.5;
 /**
  * The right wall stands further out than the 2D set's (5.0, out of its frame): the lens of a two-shot across the
- * counter swings round to the hall's right side to look back past the pair at the quest board, up to 7.2 m out
- * (camera.ts knows no walls), so the hall is wide enough to hold it.
+ * counter swung round to the hall's right side to look back past the pair at the quest board, up to 7.2 m out, before
+ * camera.ts kept its lens inside the room a set gives (GUILD_ROOM below, marks.ts).
  */
 const R = 7.8;
 const B = 7.2;
@@ -58,6 +58,28 @@ const MASTER_DOOR = { x0: 3.8, x1: 4.7, h: 2.0 };
  * Elowen at it on the right).
  */
 export const GUILD_MARKS = { focus: [0, 4.0] as [number, number], lane: 1.2, near: [0, 3.0] as [number, number], far: [0, 5.4] as [number, number] };
+
+/** A stool's seat: its underside, its top, its radius. */
+const STOOL = { seat: 0.42, top: 0.46, r: 0.19 };
+/** The nearest table at the left, the big man's (the 2D set's), and the stool on its wall side, from its middle. */
+const BIG_TABLE = { x: -4.2, z: 2.8 };
+const BIG_STOOL: [number, number] = [-0.85, 0.1];
+/**
+ * Where the big man sits (town metres) and the top of what he sits on: the stool on the wall side of his table, so
+ * that sat on it he faces across the table toward the counter and the middle of the hall. Blocking sits whoever is
+ * written `seat` there (marks.ts `spots.seat`), at the stool's own height, with nothing drawn under him.
+ */
+export const GUILD_SEAT = { x: BIG_TABLE.x + BIG_STOOL[0], z: BIG_TABLE.z + BIG_STOOL[1], top: STOOL.top };
+
+/** How far the chimney breast stands out from the right wall, its mantel's front (fireplace() below). */
+const HEARTH_OUT = 0.84;
+/** How far clear of a wall, or of the chimney breast, a lens stands (m). */
+const LENS_CLEAR = 0.5;
+/**
+ * Where a lens may stand on the hall's floor (town metres, x then z): inside the four walls, clear of them and of the
+ * chimney breast on the right wall (the whole right side is kept that far in, so no lens stands in the fireplace).
+ */
+export const GUILD_ROOM = { x0: L + LENS_CLEAR, x1: R - HEARTH_OUT - LENS_CLEAR, z0: F + LENS_CLEAR, z1: B - LENS_CLEAR };
 
 // ---------------------------------------------------------------- walls
 
@@ -1257,7 +1279,8 @@ const frontierMap: Paint = (g, w, h) => {
 };
 
 const fireplace = () => {
-  // the stone chimney breast against the right wall (z -1 to 1), its opening, the hearth before it
+  // the stone chimney breast against the right wall (z -1 to 1), its opening, the hearth before it (its mantel's front,
+  // out + 0.14, is HEARTH_OUT: the lens keeps clear of it)
   const s0 = B - 1.0;
   const s1 = B + 1.0;
   const out = 0.7;
@@ -1505,11 +1528,11 @@ const tankard = (x: number, z: number, y: number, turn: number) => {
 /** A three-legged stool. */
 const stool = (x: number, z: number) => {
   setMat("stool");
-  disc(x, z, 0.19, 0.42, 0.46, 28);
+  disc(x, z, STOOL.r, STOOL.seat, STOOL.top, 28);
   setMat("stool.leg");
   for (let i = 0; i < 3; i += 1) {
     const a = (i / 3) * TAU + 0.4;
-    rod([x + Math.cos(a) * 0.1, 0.42, z + Math.sin(a) * 0.1], [x + Math.cos(a) * 0.17, 0, z + Math.sin(a) * 0.17], 3);
+    rod([x + Math.cos(a) * 0.1, STOOL.seat, z + Math.sin(a) * 0.1], [x + Math.cos(a) * 0.17, 0, z + Math.sin(a) * 0.17], 3);
   }
 };
 
@@ -1615,10 +1638,7 @@ const furniture = () => {
     [0.8, -0.2],
     [0.05, -0.85],
   ], 3, "t1");
-  table(-4.2, 2.8, [
-    [-0.85, 0.1],
-    [0.8, -0.2],
-  ], 2, "t2");
+  table(BIG_TABLE.x, BIG_TABLE.z, [BIG_STOOL, [0.8, -0.2]], 2, "t2");
   // more down the hall toward the street, clear of the middle where the lens stands
   table(-3.1, -0.6, [
     [0.85, 0.1],
