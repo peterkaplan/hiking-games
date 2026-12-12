@@ -315,7 +315,11 @@ export const minGap = (bl: Blocking, i: number, j: number) => {
   return halfToward(bl, i, d) + halfToward(bl, j, mul(d, -1)) + AIR_CLOSE;
 };
 
-/** Who a figure plays to: the nearest one on the side it faces (along the line), or none when it faces the lens. */
+/**
+ * Who a figure plays to: of those on the side it faces (along the line), the nearest who faces back at it (two side
+ * by side both facing the King play to the King, not to each other's shoulder), else the nearest; none when it faces
+ * the lens.
+ */
 const partnersOf = (places: Placement[], feet: V3[], line: V3): number[] =>
   places.map((p, i) => {
     if (p.turn === 0 && !p.subject.flags.includes("right") && !p.subject.flags.includes("left")) {
@@ -328,15 +332,26 @@ const partnersOf = (places: Placement[], feet: V3[], line: V3): number[] =>
     const sign = p.turn < 0 ? -1 : 1;
     let best = -1;
     let bestD = Number.POSITIVE_INFINITY;
-    for (const [j, other] of feet.entries()) {
-      if (j === i) {
-        continue;
+    for (const back of [true, false]) {
+      for (const [j, other] of feet.entries()) {
+        const q = places[j];
+        if (j === i || !q) {
+          continue;
+        }
+        // (one in the foreground, seen past, faces whoever the shot looks at whichever way the layout turned it)
+        const facesBack = q.subject.flags.includes("fg") || Math.sign(q.turn) === -sign;
+        if (back && !facesBack) {
+          continue;
+        }
+        const along = dot(sub(other, me), line) * sign;
+        const d = dist2(other, me);
+        if (along > -0.05 && d < bestD) {
+          bestD = d;
+          best = j;
+        }
       }
-      const along = dot(sub(other, me), line) * sign;
-      const d = dist2(other, me);
-      if (along > -0.05 && d < bestD) {
-        bestD = d;
-        best = j;
+      if (best >= 0) {
+        break;
       }
     }
     return best;

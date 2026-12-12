@@ -1380,6 +1380,73 @@ const worldFeet = (s: Setup, world: WorldStage, t: number): V3[] => {
   return feet;
 };
 
+/**
+ * How far a figure that plays to someone may be cheated round toward the lens from facing them square (radians, at
+ * a quarter turn; less when it is turned less): a pair who talk read three-quarter to near profile toward each other.
+ */
+const CHEAT_MOST = 0.3;
+/** The most a body faced round toward someone is turned from the lens and still seen from the front (radians). */
+const TURN_MOST = 1.32;
+/** Past this far round (radians) whoever it plays to is behind it as the lens sees it: it is seen from behind. */
+const TURN_AWAY = 2.05;
+/** Moves that turn a figure round or take it out of the frame: its facing is the 2D staging's, not its partner's. */
+const TURNS_ROUND = new Set(["turn", "enter-l", "enter-r", "exit-l", "exit-r", "flee", "approach", "away", "walk", "run"]);
+
+/** Where a figure seen in the shot faces over the floor at an instant: who it plays to, and that one's head. */
+type Facing = { yaw: number; sign: number; away: boolean };
+
+/** The head (m) of the figure a figure plays to, where the lens stands it at `t` (a shoulder seen past: where the lens put it). */
+const partnerHeadOf = (s: Setup, world: WorldStage, j: number, feet: V3[]): V3 | null => {
+  if (s.pastByLens && s.past?.index === j) {
+    return s.past.head;
+  }
+  const f = feet[j];
+  return f ? add(f, [0, world.tall[j] ?? 1.5, 0]) : null;
+};
+
+/**
+ * The way the world staging turns a figure that plays to someone: its body round to face them over the floor, as far
+ * from the lens as that is, cheated back toward the lens by up to CHEAT_MOST, no further round than TURN_MOST (past
+ * TURN_AWAY it has its back to the lens). Null where the 2D staging's turn stands: nobody to play to, `front`,
+ * `profile`, a figure seen past or through a doorway, or one turning round or walking out of the frame.
+ */
+const facingOf = (s: Setup, world: WorldStage, cam: WorldCam, index: number, st: Staged, t: number): Facing | null => {
+  const flags = st.subject.flags;
+  if (flags.some((f) => f === "front" || f === "profile" || f === "fg" || f === "silhouette" || f === "lying") || st.away) {
+    return null;
+  }
+  if ((st.subject.moves ?? []).some((m) => TURNS_ROUND.has(m.verb))) {
+    return null;
+  }
+  const j = world.bl.partner[index] ?? -1;
+  if (j < 0) {
+    return null;
+  }
+  const feet = worldFeet(s, world, t);
+  const me = feet[index];
+  const them = partnerHeadOf(s, world, j, feet);
+  if (!(me && them)) {
+    return null;
+  }
+  const dir: V3 = [them[0] - me[0], 0, them[2] - me[2]];
+  if (Math.hypot(dir[0], dir[2]) < 0.05) {
+    return null;
+  }
+  const chest = add(me, [0, (world.tall[index] ?? 1.5) - 3 * HEAD_R, 0]);
+  const toLens = unit([cam.pos[0] - chest[0], 0, cam.pos[2] - chest[2]]);
+  const { right } = axesOf(cam);
+  const across = unit([right[0], 0, right[2]]);
+  const theta = Math.atan2(dot(dir, across), dot(dir, toLens));
+  const a = Math.abs(theta);
+  const sign = a < 0.12 ? (st.turn < 0 ? -1 : 1) : Math.sign(theta);
+  if (a > TURN_AWAY) {
+    // whoever it plays to is behind it as the lens sees it: its back, turned as far from square as they are
+    return { yaw: clamp(Math.PI - a + CHEAT_MOST * 0.5, yawFor(0), TURN_MOST), sign, away: true };
+  }
+  const cheat = CHEAT_MOST * Math.min(1, a / (Math.PI / 2));
+  return { yaw: clamp(a - cheat, yawFor(0), TURN_MOST), sign, away: false };
+};
+
 /** One placement of the 2D staging stood on the floor and seen through `cam`. */
 const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: number, st: Staged, localT: number): FigureIn3d | null => {
   const blocked = s.world && !(s.pastByLens && s.past?.index === index) ? s.world : null;
@@ -1431,8 +1498,12 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
   const persp = HEAD_R / len(toCam);
   // the hop, the bob, the settle: what the 2D staging drew it off its spot by, at its size here
   const drop = ((st.drop ?? 0) / Math.max(1, st.u)) * u;
-  const subject = { ...st.subject, flags: lensFlags(st.subject.flags, pitch, persp) };
-  const place: Staged = { ...st, subject, x: q.x, y: q.y - 6 * u + drop, u };
+  // standing in the room, a figure that plays to someone is turned round to them, as the lens sees the two
+  const faced = blocked ? facingOf(s, blocked, cam, index, st, st.clock ?? localT) : null;
+  const flags = lensFlags(st.subject.flags, pitch, persp);
+  const subject = { ...st.subject, flags: faced ? [...flags, `yaw:${faced.yaw.toFixed(4)}`] : flags };
+  const turned = faced ? { turn: faced.sign * Math.max(0.6, Math.abs(st.turn)), ...(faced.away ? { away: true } : {}) } : {};
+  const place: Staged = { ...st, ...turned, subject, x: q.x, y: q.y - 6 * u + drop, u };
   return {
     index,
     stood,
@@ -1471,6 +1542,82 @@ const aimHands = (world: WorldStage, figures: FigureIn3d[]) => {
 };
 
 /**
+ * The drawn head on video is one designed three-quarter view (render/head.ts) whatever its body does, and its eyes
+ * read in the frame: with the irises a little toward the way the head is turned (head.ts GAZE, `LENS_GAZE` here)
+ * it looks into the lens; the irises go from there toward where the other's head is in the frame, the further the
+ * more the look turns from the lens, until against the corner of the eye it looks side on (a quarter turn away).
+ */
+export const LENS_GAZE: [number, number] = [0.3, 0];
+/** How far the irises go from LENS_GAZE for a look side on: across (to the corner) and up or down. */
+const GAZE_SIDE: [number, number] = [0.7, 0.8];
+
+/** Where a figure's eyes are to look at someone: its gaze (head.ts FaceInputs), the look it wants and the look drawn. */
+export type EyeLine = {
+  gaze: [number, number];
+  /** the turn from the lens of the line to their head, and of the look as drawn (radians) */
+  want: number;
+  got: number;
+  /** the way across the frame to their head and the way the irises go, in frame degrees (0 the way the figure faces, + down) */
+  wantDir: number;
+  gotDir: number;
+  /** the look's miss: the angle between the look as drawn and the line to their head (radians) */
+  miss: number;
+};
+
+/** A seen figure's head where the world has it: its drawn head's place in the frame, at its own depth. */
+const headIn3d = (cam: WorldCam, focal: number, f: FigureIn3d): V3 => {
+  const { right, up, back } = axesOf(cam);
+  const z = f.depth;
+  return add(cam.pos, add(mul(back, -z), add(mul(right, ((f.place.x - W / 2) / focal) * z), mul(up, (-(f.place.y - H / 2) / focal) * z))));
+};
+
+/**
+ * The look from one seen figure to another's head: how far it turns from the lens, and which way in the frame, and the
+ * gaze that aims the drawn eyes there (clamped to what a drawn eye can do: the rest is the miss).
+ */
+export const eyeLineOf = (cam: WorldCam, focal: number, f: FigureIn3d, o: FigureIn3d): EyeLine => {
+  const facing = f.place.turn < 0 ? -1 : 1;
+  const eye = headIn3d(cam, focal, f);
+  const them = headIn3d(cam, focal, o);
+  const toThem = unit(sub(them, eye));
+  const toLens = unit(sub(cam.pos, eye));
+  const want = Math.acos(clamp(dot(toThem, toLens), -1, 1));
+  // the way across the frame, mirrored with the figure (x the way it faces)
+  const dx = (o.place.x - f.place.x) * facing;
+  const dy = o.place.y - f.place.y;
+  const n = Math.hypot(dx, dy) || 1;
+  const k = Math.sqrt(clamp(want / (Math.PI / 2)));
+  const gx = LENS_GAZE[0] + (dx / n) * GAZE_SIDE[0] * k;
+  const gy = LENS_GAZE[1] + (dy / n) * GAZE_SIDE[1] * k;
+  const gaze: [number, number] = [clamp(gx, -1, 1), clamp(gy, -1, 1)];
+  // the look as drawn, read back: how far the irises went from looking into the lens, and which way
+  const ox = (gaze[0] - LENS_GAZE[0]) / GAZE_SIDE[0];
+  const oy = (gaze[1] - LENS_GAZE[1]) / GAZE_SIDE[1];
+  const got = clamp(Math.hypot(ox, oy)) ** 2 * (Math.PI / 2);
+  const wantDir = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const gotDir = (Math.atan2(oy, ox) * 180) / Math.PI;
+  // the miss on the sphere of looks: between the two looks, each its turn from the lens along its way across the frame
+  const dirGap = Math.abs(((((wantDir - gotDir) % 360) + 540) % 360) - 180) * (Math.PI / 180);
+  const miss = Math.acos(clamp(Math.cos(want) * Math.cos(got) + Math.sin(want) * Math.sin(got) * Math.cos(dirGap), -1, 1));
+  return { gaze, want, got, wantDir, gotDir, miss };
+};
+
+/** Each figure that plays to someone looks at them: at their head, where the lens sees it, a shoulder seen past included. */
+const aimEyes = (world: WorldStage, cam: WorldCam, focal: number, figures: FigureIn3d[]) => {
+  for (const f of figures) {
+    const p = f.place;
+    if (p.hidden || p.away || p.subject.flags.some((x) => x === "fg" || x === "silhouette" || x === "lying")) {
+      continue;
+    }
+    const o = figures.find((g) => g.index === (world.bl.partner[f.index] ?? -1));
+    if (!o || o.place.hidden) {
+      continue;
+    }
+    f.place = { ...p, gaze: eyeLineOf(cam, focal, f, o).gaze };
+  }
+};
+
+/**
  * The whole world of a shot at an instant: the set, the lens, and every figure of `staged` (stageAt at the drawn
  * time) stood on the floor and seen through the lens.
  */
@@ -1500,6 +1647,8 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
     aimHands(s.world, figures);
     // hands aimed at someone land on them (engine/reach.ts)
     reachHands(episode, shot, figures, s.world.bl.partner, localT);
+    // ...and eyes look at them
+    aimEyes(s.world, cam, focal, figures);
   }
   // past a figure alone in the foreground the focus is on what it looks at: the doors, where the set has them
   const arch = s.stage.arch;

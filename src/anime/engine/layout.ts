@@ -69,6 +69,8 @@ export type Placement = {
   clock?: number;
   /** hands put on someone else, and the trunk leaning into them or pulled by them (engine/reach.ts: the world staging only) */
   reaching?: Reaching;
+  /** where the eyes look, as the drawn head takes it (render/head.ts FaceInputs): at whoever it plays to (engine/camera.ts: the world staging only) */
+  gaze?: [number, number];
 };
 
 type Slot = { u: number; y: number; xs: number[] };

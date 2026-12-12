@@ -100,12 +100,15 @@ export const viewOf = (turn: number, flags: readonly string[], back: boolean, le
   }
   // a three-quarter view turns the body well round, so the near shoulder hides some of the chest
   const atLeast = flags.includes("three-quarter") ? Math.max(least, THREE_QUARTER) : least;
-  const turned = flags.includes("front") ? yawFor(turn) : Math.max(yawFor(turn), atLeast);
   // a lens placed in a 3D set says exactly how far above or below it is, and how near (set3d/)
   const exact = (key: string) => {
     const f = flags.find((x) => x.startsWith(`${key}:`));
     return f === undefined ? null : Number(f.slice(key.length + 1));
   };
+  // ...and, where the people stand in the room (engine/camera.ts), exactly how far round from the lens the body is
+  // turned to face whoever it plays to
+  const setYaw = exact("yaw");
+  const turned = flags.includes("front") ? yawFor(turn) : Math.max(setYaw ?? yawFor(turn), atLeast);
   const setPitch = exact("pitch");
   const setPersp = exact("persp");
   return {

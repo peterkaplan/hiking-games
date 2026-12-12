@@ -2010,6 +2010,8 @@ export const drawCast = (
         silhouette,
         seed: place.subject.id,
         armsOnly,
+        // (standing in the room, the eyes on whoever it plays to: engine/camera.ts)
+        ...(place.gaze ? { gaze: place.gaze } : {}),
       });
       setSeatStone(null);
       setRelight(null);
