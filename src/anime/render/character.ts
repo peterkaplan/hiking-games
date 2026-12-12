@@ -657,8 +657,12 @@ export const drawCharacter = (
     ctx.restore();
     return;
   }
-  if (look.extras.includes("glow")) {
+  if (look.extras.includes("glow") && state.glow !== "apart") {
     drawGlow(ctx, sk, state.time, state.seed);
+  }
+  if (state.glow === "only") {
+    ctx.restore();
+    return;
   }
   // a look in a modelled kit wears its cape, plate, belt and fur in the model (body3d/costume.ts), not drawn over it
   const kitted = solid && (modelled(look) || sk.body !== undefined) && look.extras.some((e) => e.startsWith("kit:"));

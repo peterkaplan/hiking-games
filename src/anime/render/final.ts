@@ -1536,6 +1536,37 @@ const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<Wor
   lctx.putImageData(img, x0, y0);
 };
 
+/**
+ * A look's light round its body (the goddess's), standing in the room: drawn alone in the figure's own scratch
+ * layer, in the transform the figure will be drawn in, cut where the set stands in front of it, and laid on the
+ * plane under the whole cast, so it lights the air behind everyone and veils no one.
+ */
+const glowUnder = (
+  planes: CastPlanes,
+  lctx: Ctx2D,
+  layer: HTMLCanvasElement,
+  place: Staged,
+  look: Look,
+  f: FigureIn3d,
+  w: World3d,
+  pixel: number,
+  time: number
+) => {
+  const t = lctx.getTransform();
+  drawCharacter(lctx, place, look, { time, talking: false, spec: place.act.spec, silhouette: false, seed: place.subject.id, glow: "only" });
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (w.depth) {
+    occlude(layer, f, w.depth, pixel, OCCLUDE_MARGIN);
+  }
+  planes.under.save();
+  planes.under.setTransform(1, 0, 0, 1, 0, 0);
+  planes.under.drawImage(layer, 0, 0);
+  planes.under.restore();
+  planes.used.under = true;
+  lctx.clearRect(0, 0, layer.width, layer.height);
+  lctx.setTransform(t);
+};
+
 /** A kerbstone's own grey, before the scene lights it. */
 const STONE = "#99969b";
 /** In a 3D set, a kerb's grey: the set's own stones are darker than the drawn street's, so its kerb is too. */
@@ -1999,7 +2030,14 @@ export const drawCast = (
         setRelight(relightOf(past ? partWayOf(light.keyMul, 0.3) : light.keyMul));
       }
       const drawn = past && light ? pastLookOf(styledLookOf(episode, place.subject.id, place.subject.flags), light) : lookFor(episode, place.subject.id, place.subject.flags);
+      // standing in the room, a look's light round its body is in the air behind everyone: laid under the cast, so
+      // it never veils whoever stands beside or in front of it
+      const glowApart = Boolean(planes && fig3 && world3d && stagingOn() && !armsOnly && drawn.extras.includes("glow"));
+      if (glowApart && planes && fig3 && world3d) {
+        glowUnder(planes, lctx, layer, place, drawn, fig3, world3d, pixel, shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12);
+      }
       drawCharacter(lctx, place, drawn, {
+        ...(glowApart ? { glow: "apart" as const } : {}),
         time: shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12,
         kick: place.kick,
         pose: act.poseName,
