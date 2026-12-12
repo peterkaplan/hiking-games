@@ -1136,6 +1136,8 @@ const OTS_ROW_TIGHT = 0.78;
 const OTS_CLEAR_UP = 1.9;
 /** ...and the shoulder's own size there (head radius, px). */
 const OTS_PAST_WIDE_U = 205;
+/** ...and its head's middle this far in from the frame's side (px; the cel finish). */
+const OTS_PAST_WIDE_INSET = 120;
 
 /**
  * Over the shoulder, with both people standing in the room: the lens frames the face (or the group) it looks at at
@@ -1185,7 +1187,9 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   // comes down in size until it fits beside it)
   const wideGroup = n > 1 && framing === "WS" && world !== null;
   let aimX = W / 2 - corner * (n === 1 ? OTS_FACE : wideGroup ? OTS_GROUP_WIDE : OTS_GROUP);
-  const tx = W / 2 + corner * (W / 2 - OTS_PAST.inset);
+  // (past a court in a wide shot, in the cel finish, the shoulder's head stands further in from the frame's side: at
+  // its size and softness a head cut in half reads as a blot, not the back of a head)
+  const tx = W / 2 + corner * (W / 2 - (wideGroup && stagingCel() ? OTS_PAST_WIDE_INSET : OTS_PAST.inset));
   // (past a court in a wide shot the shoulder is a size smaller, so the court can be bigger beside it)
   const pastU = wideGroup ? OTS_PAST_WIDE_U : OTS_PAST.u;
   const dF = (HEAD_R * focal) / pastU;
