@@ -8,7 +8,11 @@ import {
   SAFE,
   W,
 } from "../engine/layout";
+import { yawFor } from "../engine/body";
+import { axesOf, type FigureIn3d, project, shotWorldOf, stagingOn } from "../engine/camera";
+import { shotIn3d } from "../engine/marks";
 import { type Build, FEMALE, skeleton } from "../engine/rig";
+import type { WorldCam } from "./set3d/index";
 import { cameraOf, captionPlaces, type PropAt, propsAt, stageAt } from "../engine/stage";
 import type { Beat, Episode, Line, Shot } from "../engine/types";
 import { formatTime, hash, TAU } from "../engine/util";
@@ -196,6 +200,101 @@ const drawTravel = (ctx: Ctx2D, shot: Shot) => {
     ctx.setLineDash([]);
     ctx.translate(x1, y1);
     ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-34, -22);
+    ctx.lineTo(-34, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+};
+
+/**
+ * Which way a figure stood in the world faces, ticked at its hips: a red ring round it and an arrow out level from
+ * it, drawn through the lens (pointing up the frame is facing away from the lens, down it toward the lens).
+ */
+const drawFacing = (ctx: Ctx2D, cam: WorldCam, f: FigureIn3d) => {
+  const feet = f.stood.feet;
+  const toLens = norm2([cam.pos[0] - feet[0], cam.pos[2] - feet[2]]);
+  const right = axesOf(cam).right;
+  const across = norm2([right[0], right[2]]);
+  const faced = f.faced;
+  const turn = f.place.turn;
+  const yaw = faced ? faced.yaw : yawFor(turn);
+  const sign = faced ? faced.sign : turn < 0 ? -1 : 1;
+  const away = faced ? faced.away : Boolean(f.place.away) || f.place.subject.flags.includes("fg");
+  const base = away ? [-toLens[0], -toLens[1]] : toLens;
+  const dx = (base[0] ?? 0) * Math.cos(yaw) + across[0] * sign * Math.sin(yaw);
+  const dz = (base[1] ?? 0) * Math.cos(yaw) + across[1] * sign * Math.sin(yaw);
+  // (at the hips, so a medium shot that cuts off the feet still shows it)
+  const y = feet[1] + TICK_AT;
+  const a = project(cam, [feet[0], y, feet[2]]);
+  const b = project(cam, [feet[0] + dx * TICK, y, feet[2] + dz * TICK]);
+  if (!(a && b)) {
+    return;
+  }
+  ctx.save();
+  ctx.strokeStyle = RED;
+  ctx.fillStyle = RED;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.ellipse(a.x, a.y, 22, 9, 0, 0, TAU);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  const ang = Math.atan2(b.y - a.y, b.x - a.x);
+  ctx.translate(b.x, b.y);
+  ctx.rotate(ang);
+  ctx.beginPath();
+  ctx.moveTo(10, 0);
+  ctx.lineTo(-18, -14);
+  ctx.lineTo(-18, 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+};
+
+/** How long a facing tick is, and how high over the floor it is drawn (metres). */
+const TICK = 0.55;
+const TICK_AT = 0.95;
+
+const norm2 = (v: [number, number]): [number, number] => {
+  const l = Math.hypot(v[0], v[1]) || 1;
+  return [v[0] / l, v[1] / l];
+};
+
+/** Where a figure travels during the shot, as the world staging stands it: from its feet at the start to its feet at the end. */
+const drawTravelSeen = (ctx: Ctx2D, episode: Episode, shot: Shot) => {
+  const t1 = Math.max(0, shot.duration - 0.05);
+  const from = shotWorldOf(episode, shot, 0, stageAt(shot, 0)).figures;
+  const to = shotWorldOf(episode, shot, t1, stageAt(shot, t1)).figures;
+  for (const end of to) {
+    const start = from.find((f) => f.index === end.index);
+    if (!start || start.place.subject.flags.includes("fg")) {
+      continue;
+    }
+    const x0 = start.place.hidden ? (end.floor.x < W / 2 ? -40 : W + 40) : start.floor.x;
+    const x1 = end.place.hidden ? ((end.place.subject.moves ?? []).some((m) => m.verb === "exit-l") ? -40 : W + 40) : end.floor.x;
+    const y0 = start.floor.y;
+    const y1 = end.floor.y;
+    if (Math.hypot(x1 - x0, y1 - y0) < end.place.u * 0.8) {
+      continue;
+    }
+    ctx.save();
+    ctx.strokeStyle = RED;
+    ctx.fillStyle = RED;
+    ctx.lineWidth = 8;
+    ctx.setLineDash([22, 14]);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.translate(x1, y1);
+    ctx.rotate(Math.atan2(y1 - y0, x1 - x0));
     ctx.beginPath();
     ctx.moveTo(8, 0);
     ctx.lineTo(-34, -22);
@@ -547,6 +646,8 @@ export const drawWire = (
   const places = captionPlaces(shot);
   const cam = cameraOf(shot, localT);
   const staged = stageAt(shot, localT);
+  // (the world staging, in the cel finish's 3D sets: the figures where the shot's lens sees them stood in the room)
+  const world = stagingOn() && shotIn3d(shot) ? shotWorldOf(episode, shot, localT, staged) : null;
 
   ctx.save();
   applyCamera(ctx, cam);
@@ -555,18 +656,37 @@ export const drawWire = (
   if (shot.subjects.some((s) => s.id === "crowd")) {
     drawCrowd(ctx, shot);
   }
-  drawTravel(ctx, shot);
-  for (const place of staged) {
-    if (!place.hidden) {
-      drawMannequin(ctx, episode, place, shot);
+  if (!world) {
+    drawTravel(ctx, shot);
+    for (const place of staged) {
+      if (!place.hidden) {
+        drawMannequin(ctx, episode, place, shot);
+      }
     }
-  }
-  for (const prop of propsAt(shot, localT, staged, (id) => buildFor(episode, id))) {
-    drawPropMark(ctx, prop);
+    for (const prop of propsAt(shot, localT, staged, (id) => buildFor(episode, id))) {
+      drawPropMark(ctx, prop);
+    }
   }
   if (shot.object) {
     drawObjectMark(ctx, shot);
   }
+  ctx.restore();
+  if (world) {
+    // the lens moves itself: what it sees is not moved again by the 2D camera
+    drawTravelSeen(ctx, episode, shot);
+    const seenPlaces = staged.map((st, i) => world.figures.find((f) => f.index === i)?.place ?? st);
+    for (const f of [...world.figures].sort((a, b) => b.depth - a.depth)) {
+      if (!f.place.hidden) {
+        drawFacing(ctx, world.cam, f);
+        drawMannequin(ctx, episode, f.place, shot);
+      }
+    }
+    for (const prop of propsAt(shot, localT, seenPlaces, (id) => buildFor(episode, id))) {
+      drawPropMark(ctx, prop);
+    }
+  }
+  ctx.save();
+  applyCamera(ctx, cam);
   // the frame edge, so camera moves read on a still
   ctx.strokeStyle = RED;
   ctx.lineWidth = 4 / cam.scale;
