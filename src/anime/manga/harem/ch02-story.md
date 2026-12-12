@@ -2,7 +2,7 @@
 
 The story, for the producer to sign off on (12 December 2026, round 3; the editor's verdict: PASS). There is no panel script, page layout or episode script yet; those come after sign-off. 16 pages. Plan: `plan.md`. Chapter 1: the drawn book `ch01.ts`, whose window wording is canon. Rules ledger: `LORE.md`. House rules: `../CRAFT.md`, `../../STORY.md`.
 
-**After the producer's read of the drawn chapter (12 December 2026):** the opening below leaned on the reader knowing the tropes, and the first fix filled the gaps with explanation. The drawn book (`ch02.ts`, 18 pages) now opens on Kaito boasting at the quest board, Elowen and the big man putting him down, and the reading at the counter with the heckler; there is no hunger thread. The opening, and why, are in `../../STORY.md` ("set it up before it fires"). Section 6's episode opening is to be redone the same way.
+**After the producer's read of the drawn chapter (12 December 2026):** the opening below leaned on the reader knowing the tropes, and the first fix filled the gaps with explanation. The drawn book (`ch02.ts`, 18 pages) now opens on Kaito's face mid-boast, paper held up ("A bow, for fifty silver? I can fix ANYTHING!"), the big man and Elowen putting him down, her "Go get ranked", and then the reading at the counter, asked for and explained by Sarah, with the heckler; there is no hunger thread. The opening, and why, are in `../../STORY.md` ("set it up before it fires"). Section 6's episode plan is superseded by `src/anime/episodes/repair-ep02.ts`, which opens the same way.
 
 ## 1. Logline
 

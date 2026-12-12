@@ -81,34 +81,34 @@ CAST mom = Mother, elowen-mother
 CAST chf = Chief, boss
 
 === PAGE 1
---- 34%
-> guild-hall | MS kai(smirk, read, paper, right, @l) | | 62%
-KAI: Fix a bow for fifty silver? Easy.
-> guild-hall | CU | | 38% object=paper on=hands time=day
-SYSTEM: MEND MY BOW. / 50 SILVER.
---- 32%
-> guild-hall | MS elo(cold, hold, longbow-broken, left) | |
+--- 38%
+> guild-hall | MS kai(determined, raise, paper, right, @l) | |
+KAI (shout): A bow, for fifty silver? I can fix ANYTHING!
+--- 30%
+> guild-hall | MS man(laugh, toast, tankard, seat, right) | | 45%
+MAN (shout): HAH! Big talk from a TINKER!
+SFX (small): HAHAHA
+> guild-hall | MS elo(cold, hold, longbow-broken, left) | | 55%
 TAG: Elowen [Elf Archer]
 ELO: Forty smiths said that.
---- 34%
-> guild-hall | CU kai(smirk, hold, paper, right) | | 40%
+--- 32%
+> guild-hall | CU kai(smirk, hold, paper, right) | | 45%
 KAI: They weren't me.
-> guild-hall | MS man(laugh, toast, tankard, seat, right) | | 60%
-MAN (shout): HAH! Big talk from a TINKER!
+> guild-hall | CU elo(cold, left) | | 55%
+ELO: No rank, no job. Go get ranked.
 
 === PAGE 2
---- 18%
-> guild-hall | CU elo(cold, left) | |
-ELO: Get ranked first. Then talk.
---- 34%
-> guild-hall | WS man(laugh, toast, tankard, seat, near, @0.12) + kai(determined, right, @0.42) + sar(neutral, left, far, @0.62) + elo(cold, hold, longbow-broken, left, near, @0.9) | | zoom=0.7
+--- 36%
+> guild-hall | WS man(laugh, toast, tankard, seat, near, @0.12) + kai(determined, hold, paper, right, @0.42) + sar(neutral, left, far, @0.62) + elo(cold, hold, longbow-broken, left, near, @0.9) | | zoom=0.7
 NARR (@tl): Fernwick Adventurers' Guild.
 --- 30%
-> guild-hall | MS kai(determined, reach, right) + sar(panic, left, far) | | crystal=old@kai:front
+> guild-hall | MS kai(determined, hold, paper, right) + sar(smile, left, far) | | 58% crystal=old@kai:front
 TAG: Miss Sarah [Guild Receptionist]
-SFX: SLAP
-SAR (shout): Not so hard! It's ANCIENT!
---- 18%
+KAI: I'd like to register.
+SAR: Palm on the crystal, please.
+> guild-hall | CU sar(panic, left, far) | | 42%
+SAR: Gently! It's ancient.
+--- 34%
 > guild-hall | MS kai(neutral, reach, right) + sar(sad, left, far) | | crystal=old@kai:front
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
 SAR: Rank F. The lowest...
