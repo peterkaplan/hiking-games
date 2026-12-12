@@ -368,6 +368,8 @@ export const setMangaScreen = (pitch: number, halo: number) => {
 };
 
 const pitchFor = (width: number) => (mangaScreen.pitch > 0 ? mangaScreen.pitch : Math.max(4, width / 150));
+/** The pitch of the page's dot screen, in canvas px, for a canvas this wide: for tone laid by hand to match it. */
+export const screenPitch = (width: number) => pitchFor(width);
 const haloFor = (width: number) => (mangaScreen.halo > 0 ? mangaScreen.halo : Math.max(2, width / 400));
 
 /** The three sheets of screentone a figure is printed with, as the share of the paper each covers. */
