@@ -3,6 +3,7 @@ import { FANTASY_SHEET } from "./fantasy-sheet";
 import { FIGURE_SHEET } from "./figure-sheet";
 import { HANDS_SHEET } from "./hands-sheet";
 import { REPAIR_CH01 } from "./harem/ch01";
+import { REPAIR_CH02 } from "./harem/ch02";
 import { LOOK_BOTH_WAYS } from "./oneshot/look-both-ways";
 import { LOOK_BOTH_WAYS_SHORT } from "./oneshot/look-both-ways-short";
 import { OBJECT_SHEET } from "./object-sheet";
@@ -22,5 +23,6 @@ export const BOOKS: Record<string, string> = {
   "object-sheet": OBJECT_SHEET,
   "fantasy-sets": FANTASY_SETS,
   "repair-ch01": REPAIR_CH01,
+  "repair-ch02": REPAIR_CH02,
   "sword-sheet": SWORD_SHEET,
 };
