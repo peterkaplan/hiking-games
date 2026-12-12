@@ -2207,7 +2207,24 @@ export const drawCast = (
       dest.clip();
     }
     dest.setTransform(1, 0, 0, 1, 0, 0);
-    if (fast && !late) {
+    if (fast && !late && cel && fig3 && world3d && stagingOn()) {
+      // standing in the room, a smear is a drawn frame, not a ghost: the body below the neck drawn again, solid,
+      // under the figure, sheared back along the move so the feet trail furthest and the shoulders not at all (the
+      // head is never doubled)
+      const behind = (-place.vx / 12) * pixel;
+      const neck = (place.y + place.u * 1.3) * pixel;
+      const k = behind / Math.max(1, fig3.floor.y * pixel - neck);
+      dest.beginPath();
+      dest.rect(0, neck, layer.width, layer.height - neck);
+      dest.clip();
+      for (const share of [0.75]) {
+        dest.setTransform(1, 0, k * share, 1, -k * share * neck, 0);
+        dest.drawImage(layer, 0, 0);
+      }
+      dest.restore();
+      dest.save();
+      dest.setTransform(1, 0, 0, 1, 0, 0);
+    } else if (fast && !late) {
       // a smear: two fainter drawings of the figure where it was a moment ago
       const behind = (-place.vx / 12) * pixel;
       dest.globalAlpha = 0.14;

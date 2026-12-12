@@ -407,7 +407,14 @@ export type HandGoal = { gesture: string; side: number; hand: V3; pole: V3; grip
  * long, a collar pulled from in front), `crouch` bends the knees to someone low (head radii the hips go down), `nod`
  * jolts the head (radians, chin down positive).
  */
-export type Reaching = { hands: HandGoal[]; bend?: number; crouch?: number; nod?: number };
+export type Reaching = {
+  hands: HandGoal[];
+  bend?: number;
+  crouch?: number;
+  nod?: number;
+  /** the chest turned on the hips about the upright (radians): someone held who fights it, twisting in the grip */
+  twist?: number;
+};
 
 /** Where a gesture puts one hand (side 1 is the lead arm, on the side the figure faces), or null to leave the rig's arm. */
 export type Reacher = (x: Posed, side: number) => Reach | null;
@@ -874,13 +881,17 @@ export const solveBody = (o: BodyInput): Body => {
         // standing; a gesture that crouches lowers the hips and bends the knees
         // (a reach onto someone a little too far, or a collar pulled from in front, leans the trunk in further)
         // (and down to someone low, the knees bend too)
-        const bend = clamp((o.bend ?? 0) + (o.reaching?.bend ?? 0), 0, 0.9);
-        const crouch = o.crouch + (o.reaching?.crouch ?? 0);
-        hips = add(hips, [0, -crouch - bend * 0.35, -crouch * 0.25 - bend * 0.5]);
+        // (thrown back (only the cel finish asks it: rig.ts), the bend is negative: the chest goes back, the hips come
+        // forward under it, the knees give and the rear foot steps back)
+        const bend = clamp((o.bend ?? 0) + (o.reaching?.bend ?? 0), -0.6, 0.9);
+        const back = Math.max(0, -bend);
+        const crouch = o.crouch + (o.reaching?.crouch ?? 0) + back * 2;
+        hips = add(hips, [0, -crouch - Math.max(0, bend) * 0.35, -crouch * 0.25 - bend * 0.5]);
         chest += bend;
         pelvis += bend * 0.4;
         // leaning in, the lead foot steps out ahead and the other pushes from behind
-        const step = (side: number): V3 => add(ankleRest(side), [0, 0, side > 0 ? bend * 2.4 : -bend * 1.3]);
+        const step = (side: number): V3 =>
+          add(ankleRest(side), [0, 0, back > 0 ? (side > 0 ? -back * 0.4 : -back * 2.6) : side > 0 ? bend * 2.4 : -bend * 1.3]);
         legs = [-1, 1].map((side) => planted(side, step(side), [0, 0, 1], footDir(0, 0.12, side))) as [Leg, Leg];
       }
     }
@@ -898,7 +909,8 @@ export const solveBody = (o: BodyInput): Body => {
   // the trunk: the pelvis turns about the hips, the chest about the waist on top of it
   const pelvisAt = (p: V3) => add(hips, pitched(sub(p, rest.hips), pelvis));
   const waist = pelvisAt(rest.waist);
-  const chestAt = (p: V3) => add(waist, pitched(sub(p, rest.waist), chest));
+  const twist = o.reaching?.twist ?? 0;
+  const chestAt = (p: V3) => add(waist, twist === 0 ? pitched(sub(p, rest.waist), chest) : yawed(pitched(sub(p, rest.waist), chest), twist));
   const neck = chestAt(rest.neck);
   const head = add(neck, pitched([0, 1.2, 0], chest + nod));
   const knees: [V3, V3] = [legs[0].mid, legs[1].mid];

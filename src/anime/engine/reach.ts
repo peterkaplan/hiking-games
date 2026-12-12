@@ -6,7 +6,7 @@ import { footprintOf } from "./blocking";
 import { type Body, type Grip, type HandGoal, PITCH_PIVOT, perspAt, pitched, type Reaching, restOf, toView, type V3, type View, yawed } from "./body";
 import { W } from "./layout";
 import { type Build, type Skeleton, type SkeletonOpts, skeleton } from "./rig";
-import type { Staged } from "./stage";
+import { moveSharesAt, type Staged } from "./stage";
 import type { Episode, Shot } from "./types";
 
 /**
@@ -329,6 +329,31 @@ const FINGER_MISS = 0.45;
 const PULL_BEND = 0.16;
 const PULL_NOD = 0.1;
 
+/** A held figure that struggles twists its chest this far either way (radians), this many times a second. */
+const STRUGGLE_TWIST = 0.25;
+const STRUGGLE_RATE = 3.5;
+/** A lunge (stage.ts) draws back for this long, then drives in over this long: its feet have landed at the sum. */
+const LUNGE_WIND = 0.12;
+const LUNGE_DRIVE = 0.16;
+
+/** A hand going for someone while the feet still carry the body in is already this far into its gesture: out on a bent arm. */
+const ON_THE_WAY = 0.15;
+/** A shove's hands stay on this long after its lunge begins, then come off over this long (seconds). */
+const BLOW_HELD = 0.42;
+const BLOW_OFF = 0.3;
+
+/** How much of a shove's hands are still on: 1 until the blow has landed and been followed through, then 0. */
+const blowOff = (shot: Shot, p: Staged, localT: number) => {
+  const lunge = moveSharesAt(shot, p, localT).find((m) => m.verb === "lunge");
+  return lunge ? 1 - clamp((lunge.s - BLOW_HELD) / BLOW_OFF) : 1;
+};
+
+/** How far a figure's lunge has carried it in, 0 to 1 (1 if it is not lunging this shot). */
+const lungeIn = (shot: Shot, p: Staged, localT: number) => {
+  const lunge = moveSharesAt(shot, p, localT).find((m) => m.verb === "lunge");
+  return lunge ? clamp((lunge.s - LUNGE_WIND) / LUNGE_DRIVE) ** 1.5 : 1;
+};
+
 /** The hand reached for, and where it ended up: for the staging check. */
 export type Landing = {
   index: number;
@@ -525,7 +550,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
     if (!chosen) {
       continue;
     }
-    if (touches && gesture !== "point" && job.weight < 1) {
+    if (touches && job.weight < 1) {
       // still going for them: the trunk is only part way into its lean (Reaching.bend is scaled by the weight), so a
       // hand sent to the mark itself would hang off a straight arm short of it, a stick held out. The arm goes out
       // bent along the line to its mark instead, and straightens as the gesture lands
@@ -610,7 +635,11 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     if (!them || them.place.hidden) {
       continue;
     }
-    const weight = weightOf(p, gesture);
+    // a hand thrown with a lunge lands as the body does: it goes out on a bent arm while the feet carry it in, and
+    // is on them only once the drive has landed (never a long straight arm reaching across the gap ahead of the body)
+    // (and a shove's hands come off once the blow has landed: the one who threw it straightens and steps back)
+    const made = weightOf(p, gesture);
+    const weight = made > 0 ? Math.min(made, Math.max(ON_THE_WAY, lungeIn(shot, p, localT)), gesture === "push" ? blowOff(shot, p, localT) : 1) : 0;
     if (weight <= 0) {
       continue;
     }
@@ -629,6 +658,17 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
       // (only a pull from in front tips the trunk: from the side a held arm is enough)
       const ahead = Math.abs(j.them.place.turn) > 0.3 && Math.sign(j.me.place.x - j.them.place.x) === Math.sign(j.them.place.turn);
       pulls.set(j.them.index, { hands: [], bend: (was.bend ?? 0) + (ahead ? PULL_BEND * k : 0), nod: (was.nod ?? 0) + PULL_NOD * k });
+    }
+    // ...and someone held who fights it twists in the grip, the chest wrenched to and fro on the hips (3 to 4 a second)
+    for (const j of jobs) {
+      const fights = moveSharesAt(shot, j.them.place, localT).find((m) => m.verb === "struggle" && m.s >= 0);
+      if (fights && !pulls.has(j.them.index)) {
+        pulls.set(j.them.index, { hands: [] });
+      }
+      const r = pulls.get(j.them.index);
+      if (fights && r) {
+        pulls.set(j.them.index, { ...r, twist: STRUGGLE_TWIST * Math.sin(fights.s * STRUGGLE_RATE * Math.PI * 2) * Math.min(1, j.weight * 2) });
+      }
     }
     for (const [i, r] of pulls) {
       const f = byIndex.get(i);
@@ -661,6 +701,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
           bend: (own?.bend ?? 0) + (solved.reaching.bend ?? 0),
           crouch: (own?.crouch ?? 0) + (solved.reaching.crouch ?? 0),
           ...(own?.nod ? { nod: own.nod } : {}),
+          ...(own?.twist ? { twist: own.twist } : {}),
         },
       };
       out.push(...solved.landed);

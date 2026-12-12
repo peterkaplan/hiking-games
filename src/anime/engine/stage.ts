@@ -118,6 +118,12 @@ const enter = (side: number) => (m: Motion, d: Doing) => {
 };
 
 const exit = (side: number) => (m: Motion, d: Doing) => {
+  // (in the cel finish a figure that leaves the other way as the shot opens has turned behind the cut: a body
+  // squeezed to a sliver as it turns reads as paper, not as someone turning round)
+  const turnedAtCut = styleNow() === "cel" && d.dir !== side && d.at <= 0.3;
+  if (turnedAtCut) {
+    m.flip *= -1;
+  }
   if (d.s < 0) {
     return;
   }
@@ -130,7 +136,7 @@ const exit = (side: number) => (m: Motion, d: Doing) => {
   const k = p ** (d.fast ? 1.1 : 1.6);
   m.dx += (to - d.place.x) * k;
   walk(m, dist * k, d);
-  if (d.dir !== side) {
+  if (d.dir !== side && !turnedAtCut) {
     m.flip *= turnFlip(d.s / 0.17);
   }
   if (p >= 1) {
@@ -190,9 +196,15 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
       return;
     }
     const k = easeOutBack(clamp((d.s - wind) / 0.16));
-    const hold = 1 - 0.12 * smooth(clamp((d.s - wind - 0.3) / 0.5));
+    // (in the cel finish, standing in the room, a shove is a blow: the one who throws it follows through, then
+    // recovers most of the way back to where it stood; the trunk is thrown in for the drive and comes back up over
+    // the feet once they have landed, so two faces a hand apart do not run into each other)
+    const cel = styleNow() === "cel";
+    const shove = cel && [d.place.subject.pose, d.place.subject.pose2 ?? "", ...(d.place.subject.poses ?? []).map((b) => b.name)].includes("push");
+    const hold = 1 - (shove ? 0.75 : 0.12) * smooth(clamp((d.s - wind - (shove ? 0.35 : 0.3)) / 0.5));
     m.dx += d.dir * d.u * lerp(-0.35, 1.7, k) * hold;
-    m.lean += lerp(-0.05, 0.17, clamp(k)) * hold;
+    const settle = cel ? 1 - 0.6 * smooth(clamp((d.s - wind - 0.16) / 0.2)) : 1;
+    m.lean += lerp(-0.05, cel ? 0.13 : 0.17, clamp(k)) * hold * settle;
   },
   recoil: (m, d) => {
     if (d.s < 0) {

@@ -5,6 +5,7 @@ import { type Placement, placeSubjects, W } from "./layout";
 import { type Stage, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { moveSharesAt } from "./stage";
 import type { Episode, Shot } from "./types";
+import { clamp, easeOutCubic } from "./util";
 import { POSES } from "./vocab";
 
 /**
@@ -151,7 +152,7 @@ const AIR_CLOSE = 0.05;
 /** Gestures that are a hand on the other body, and how far apart the two stand for it (centre to centre, metres). */
 const CONTACT: Record<string, number> = { collar: 0.44, grab: 0.46, push: 0.5, cradle: 0.4, hug: 0.3, cling: 0.32, bar: 0.5 };
 /** Gestures that reach a hand out to the other (a fingertip on a forehead, a hand held out): a lunge with one stops at arm's length. */
-const REACHING: Record<string, number> = { point: 0.6, reach: 0.58, offer: 0.62, proffer: 0.62, show: 0.66, hush: 0.6, thrust: 0.62 };
+const REACHING: Record<string, number> = { point: 0.5, reach: 0.58, offer: 0.62, proffer: 0.62, show: 0.66, hush: 0.6, thrust: 0.62 };
 
 const gesturesOf = (p: Placement) => [p.subject.pose, p.subject.pose2 ?? "", ...(p.subject.poses ?? []).map((b) => b.name)];
 
@@ -337,14 +338,17 @@ const partnersOf = (places: Placement[], feet: V3[], line: V3): number[] =>
     const sign = p.turn < 0 ? -1 : 1;
     let best = -1;
     let bestD = Number.POSITIVE_INFINITY;
-    for (const back of [true, false]) {
+    // (a hand put on someone goes on the nearest body it faces, whichever way that one is turned: a guard's grab is on
+    // the man between the guards, not on the other guard past him)
+    for (const back of contactOf(p) === null ? [true, false] : [false]) {
       for (const [j, other] of feet.entries()) {
         const q = places[j];
         if (j === i || !q) {
           continue;
         }
-        // (one in the foreground, seen past, faces whoever the shot looks at whichever way the layout turned it)
-        const facesBack = q.subject.flags.includes("fg") || Math.sign(q.turn) === -sign;
+        // (one in the foreground, seen past, faces whoever the shot looks at whichever way the layout turned it; one
+        // turned to nobody, square to the lens, can be played to from either side)
+        const facesBack = q.subject.flags.includes("fg") || Math.sign(q.turn) === -sign || q.turn === 0;
         if (back && !facesBack) {
           continue;
         }
@@ -392,6 +396,14 @@ const LOOM_MOST = 0.32;
 const ADVANCE_K = 3;
 /** How much of the ground someone backs off a lunge or a loom covers again, after them (the trunk leans in for the rest). */
 const FOLLOW = 0.55;
+const FOLLOW_REACH = 0.9;
+/** How much further off than a shove's reach the one shoved stands in a doorway before it is thrown (metres). */
+const DOOR_SHOVE_AIR = 0.15;
+/** A shove's hands land this long after its lunge begins (stage.ts: the wind-up and the drive), and throw whoever
+ * they land on this far back (metres) over this long (seconds). */
+const SHOVE_LANDS = 0.26;
+const SHOVE_THROW = 0.6;
+const SHOVE_TAKES = 0.3;
 /** Jitters (a struggle, a tremble) over the floor for each of its head radii. */
 const SHAKE_K: Record<string, number> = { struggle: 1.6, tremble: 1 };
 
@@ -418,6 +430,22 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
     } else if (isSilhouette(p) && stage.spots.doorway) {
       feet[i] = stage.spots.doorway;
       fixed[i] = true;
+    }
+  }
+  // (in a set with a doorway, whoever shoves someone out stands in it, the one shoved just outside it, between it and
+  // the room: the shot after can shut the doors on them where they stand)
+  const door = stage.spots.doorway;
+  for (const [i, p] of places.entries()) {
+    if (!door || feet[i] || known.has(keys[i] ?? "") || !gesturesOf(p).includes("push")) {
+      continue;
+    }
+    feet[i] = door;
+    fixed[i] = true;
+    const out = unit(flat(sub(stage.centre, door)));
+    for (const [j, q] of places.entries()) {
+      if (j !== i && !feet[j] && !isSilhouette(q) && !isFg(q) && !known.has(keys[j] ?? "")) {
+        feet[j] = floorAt(add(door, mul(out, (CONTACT.push ?? 0.5) + DOOR_SHOVE_AIR)));
+      }
     }
   }
   // whoever is already in the scene stays where they were (up off what they sat on: a step in front of it)
@@ -706,7 +734,8 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
         // shrinks away on the spot, is followed down)
         if (other && share.s >= 0 && bl.partner[j] === i) {
           const away = gesturesOf(p).includes("push") ? shrink[j] : retreat[j];
-          d = add(d, mul(f, (away ?? 0) * FOLLOW));
+          // (a finger thrown at a face keeps nearly all the way after it: the feet step in, the arm stays bent)
+          d = add(d, mul(f, (away ?? 0) * (reachingOf(p) !== null ? FOLLOW_REACH : FOLLOW)));
         }
         toward[i] = Math.max(toward[i] ?? 0, frac);
       } else if (verb === "advance") {
@@ -730,6 +759,22 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
       }
     }
     out[i] = add(base, flat(d));
+  }
+  // a shove lands as a blow: whoever is shoved is thrown back off it, away from the hands, half a metre and more in
+  // under a third of a second, and stays where it is thrown
+  for (const [k, p] of bl.places.entries()) {
+    const j = bl.partner[k] ?? -1;
+    const at = j >= 0 ? out[j] : undefined;
+    if (!at || !gesturesOf(p).includes("push")) {
+      continue;
+    }
+    const lunge = moveSharesAt(shot, p, t).find((m) => m.verb === "lunge");
+    const since = lunge ? lunge.s - SHOVE_LANDS : -1;
+    if (since <= 0) {
+      continue;
+    }
+    const dir = unit(flat(sub(bl.feet[j] as V3, bl.feet[k] as V3)));
+    out[j] = add(at, mul(dir, SHOVE_THROW * easeOutCubic(clamp(since / SHOVE_TAKES))));
   }
   // bodies stop at each other: whoever is moving in on the other gives way
   for (let pass = 0; pass < 3; pass += 1) {
