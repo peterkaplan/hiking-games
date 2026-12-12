@@ -99,6 +99,12 @@ const readWord = (subject: Subject, w: string): boolean => {
     subject.flags.push(w);
     return true;
   }
+  const across = AT_X_RE.exec(w);
+  if (across && Number(across[1]) <= 1) {
+    // a mark at a fraction across (`@0.62`), as a truck takes: on the page, across the panel; on video, across the room
+    subject.flags.push(w);
+    return true;
+  }
   if (w.includes(">")) {
     return readChain(subject, w);
   }

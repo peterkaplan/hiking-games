@@ -94,6 +94,7 @@ const SLOTS: Record<string, Slot[]> = {
 const DEPTH: Record<string, number> = { near: 1.24, far: 0.8 };
 /** Where a mark is across the room, in wide-shot pixels. */
 const MARKS: Record<string, number> = { "@l": 250, "@c": 540, "@r": 830 };
+const FRACTION_RE = /^@(\d*\.?\d+)$/;
 /** How far off the centre line a lone figure sits, so it looks into the open side of the frame. */
 const LEAD: Record<string, number> = { ECU: 44, CU: 92, MS: 124, WS: 170 };
 /**
@@ -109,7 +110,15 @@ export const EYE_OVER_HORIZON = (HORIZON - WIDE_EYE) / WIDE_U;
 const PAST = { u: 250, y: 1240, inset: 40 };
 
 const depthOf = (subject: Subject) => DEPTH[subject.flags.find((f) => f in DEPTH) ?? ""] ?? 1;
-const markOf = (subject: Subject) => MARKS[subject.flags.find((f) => f in MARKS) ?? ""];
+/** A mark written as a fraction across (`@0.62`), 0 to 1, or undefined. */
+export const fractionOf = (subject: Subject) => {
+  const flag = subject.flags.find((f) => FRACTION_RE.test(f));
+  return flag === undefined ? undefined : Number(flag.slice(1));
+};
+const markOf = (subject: Subject) => {
+  const across = fractionOf(subject);
+  return across === undefined ? MARKS[subject.flags.find((f) => f in MARKS) ?? ""] : across * W;
+};
 const isForeground = (subject: Subject) => subject.flags.includes("fg");
 
 /** The figure the shot is about: the first one that is not a foreground shoulder. */

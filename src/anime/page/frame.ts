@@ -1,4 +1,4 @@
-import { H, placeSubjects, setViewOf, W } from "../engine/layout";
+import { fractionOf, H, placeSubjects, setViewOf, W } from "../engine/layout";
 import { type Build, FEMALE, headOf, stillStride } from "../engine/rig";
 import { type PropAt, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Framing, Shot, Subject } from "../engine/types";
@@ -403,11 +403,55 @@ export const planPanel = (source: Shot, spec: PanelSpec, aspect: number, room?: 
   if (!isCabIn(shot.location)) {
     view = keepInWorld(view);
   }
-  const placed = pastInCorner(staged, view, spec, castOf);
+  const cornered = pastInCorner(staged, view, spec, castOf);
+  const { staged: placed, props: carried } = atFraction(cornered, props, view, castOf);
   if (placed !== staged) {
-    return { shot, t, staged: placed, figures: placed.map((s) => figureOf(s, castOf)), view, props };
+    return { shot, t, staged: placed, figures: placed.map((s) => figureOf(s, castOf)), view, props: carried };
   }
   return { shot, t, staged, figures, view, props };
+};
+
+/**
+ * A figure marked at a fraction across (`@0.62`) stands there across the panel, its face on that line, once the
+ * panel is framed on everyone; what it holds goes with it.
+ */
+const atFraction = (staged: Staged[], props: PropAt[], view: View, castOf: CastOf) => {
+  const moves = new Map<Staged, number>();
+  for (const s of staged) {
+    const across = fractionOf(s.subject);
+    if (across !== undefined && !s.subject.flags.includes("fg")) {
+      moves.set(s, view.x + view.w * across - figureOf(s, castOf).face.x);
+    }
+  }
+  if (moves.size === 0) {
+    return { staged, props };
+  }
+  // by subject: a prop's holder is the figure as it was staged
+  const moved = new Map<Subject, { to: Staged; dx: number }>();
+  const out = staged.map((s) => {
+    const dx = moves.get(s);
+    if (dx === undefined) {
+      return s;
+    }
+    const next = { ...s, x: s.x + dx };
+    moved.set(s.subject, { to: next, dx });
+    return next;
+  });
+  const carried = props.map((p) => {
+    const move = moved.get(p.holder.subject);
+    if (!move) {
+      return p;
+    }
+    const { dx } = move;
+    return {
+      ...p,
+      x: p.x + dx,
+      holder: move.to,
+      ...(p.grip ? { grip: { x: p.grip.x + dx, y: p.grip.y } } : {}),
+      ...(p.grips ? { grips: p.grips.map((g) => ({ x: g.x + dx, y: g.y })) } : {}),
+    };
+  });
+  return { staged: out, props: carried };
 };
 
 /**
