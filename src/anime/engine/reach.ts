@@ -316,6 +316,9 @@ const BEND_SHOVE: Lean[] = [
   { bend: 0.72, crouch: 0.7 },
   { bend: 0.78, crouch: 1 },
 ];
+/** How far out an arm going for someone is let reach, of its length, as its gesture comes in: at the start, and landed. */
+const OUT_FAR = 0.5;
+const OUT_NEAR = 1;
 /** A wrist this near its goal (head radii) has arrived. */
 const ARRIVED = 0.12;
 /** A second hand this far short of someone low (head radii) braces on its own knee instead. */
@@ -521,6 +524,20 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
     }
     if (!chosen) {
       continue;
+    }
+    if (touches && gesture !== "point" && job.weight < 1) {
+      // still going for them: the trunk is only part way into its lean (Reaching.bend is scaled by the weight), so a
+      // hand sent to the mark itself would hang off a straight arm short of it, a stick held out. The arm goes out
+      // bent along the line to its mark instead, and straightens as the gesture lands
+      const lean = { bend: chosen.lean.bend * job.weight, crouch: chosen.lean.crouch * job.weight };
+      const sh = resolve(me, arrived(me.place, gesture, withLean(lean, [...hands, chosen.goal]))).body?.shoulders[a.side < 0 ? 0 : 1];
+      const line = sh ? sub(chosen.goal.hand, sh) : null;
+      const dist = line ? len(line) : 0;
+      const most = span * (OUT_FAR + (OUT_NEAR - OUT_FAR) * job.weight ** 2);
+      if (sh && line && dist > most) {
+        const goal2 = { ...chosen.goal, hand: add(sh, mul(line, most / dist)) };
+        chosen = { ...chosen, goal: goal2 };
+      }
     }
     if (hands.length > 0 && low && chosen.miss > BRACE_MISS) {
       // the second hand cannot reach someone low as well: it braces on its own knee while the first one shoves
