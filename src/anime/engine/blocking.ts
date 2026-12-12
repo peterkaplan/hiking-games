@@ -370,6 +370,8 @@ const OPEN: Record<string, number> = { lunge: 0.45, loom: 0.22 };
 const LOOM_MOST = 0.32;
 /** An advance over the floor for each of the 2D staging's head radii. */
 const ADVANCE_K = 3;
+/** How much of the ground someone backs off a lunge or a loom covers again, after them (the trunk leans in for the rest). */
+const FOLLOW = 0.55;
 /** Jitters (a struggle, a tremble) over the floor for each of its head radii. */
 const SHAKE_K: Record<string, number> = { struggle: 1.6, tremble: 1 };
 
@@ -624,6 +626,26 @@ export type LensOf = { right: V3; fwd: V3; place: (i: number, feet: V3) => { x: 
 export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[] => {
   const out: V3[] = bl.feet.map((f) => [...f] as V3);
   const toward: number[] = bl.places.map(() => 0);
+  // how far each one has stepped back from whoever it plays to by its own moves away (a recoil, a cower, a step back):
+  // someone lunging or looming at them keeps up with that, so a hand thrown at someone who flinches stays on them
+  // how far each one has backed off along the floor by now, all told and by cowering alone
+  const backOf = (i: number, only?: string): number => {
+    const p = bl.places[i];
+    const f = bl.facing[i] as V3;
+    if (!p || (bl.partner[i] ?? -1) < 0 || !f) {
+      return 0;
+    }
+    const facing = p.turn < 0 ? -1 : 1;
+    let back = 0;
+    for (const share of moveSharesAt(shot, p, t)) {
+      if (share.verb in AWAY && (!only || share.verb === only)) {
+        back -= (share.dx / Math.max(1, p.u)) * facing * HEAD_R * (AWAY[share.verb] ?? 1);
+      }
+    }
+    return Math.max(0, back);
+  };
+  const retreat = bl.places.map((_, i) => backOf(i));
+  const shrink = bl.places.map((_, i) => backOf(i, "cower"));
   for (const [i, p] of bl.places.entries()) {
     const base = bl.feet[i] as V3;
     const f = bl.facing[i] as V3;
@@ -658,6 +680,14 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
           }
         }
         d = add(d, mul(f, frac * reach));
+        // ...and once it is thrown, it goes after them as they back off from it: a step after their feet, the rest of
+        // the way by leaning in (a recoil throws the head back further than the feet, and a lunge throws the trunk in)
+        // (a shove does not: it is a blow, and the one shoved goes back from it; only someone cowering from it, who
+        // shrinks away on the spot, is followed down)
+        if (other && share.s >= 0 && bl.partner[j] === i) {
+          const away = gesturesOf(p).includes("push") ? shrink[j] : retreat[j];
+          d = add(d, mul(f, (away ?? 0) * FOLLOW));
+        }
         toward[i] = Math.max(toward[i] ?? 0, frac);
       } else if (verb === "advance") {
         d = add(d, mul(f, along * HEAD_R * ADVANCE_K));

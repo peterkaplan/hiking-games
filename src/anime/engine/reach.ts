@@ -303,6 +303,19 @@ const BEND_LOW: Lean[] = [
   { bend: 0.7, crouch: 1.6 },
   { bend: 0.75, crouch: 2.2 },
 ];
+/**
+ * ...but a shove at someone low is a blow, not a hand held out to them: the trunk bows at the hips over a straight
+ * arm, the knees give only as far as it takes, and one arm goes: two sent down at one huddled figure cross.
+ */
+const BEND_SHOVE: Lean[] = [
+  { bend: 0, crouch: 0 },
+  { bend: 0.2, crouch: 0 },
+  { bend: 0.4, crouch: 0.1 },
+  { bend: 0.55, crouch: 0.25 },
+  { bend: 0.65, crouch: 0.45 },
+  { bend: 0.72, crouch: 0.7 },
+  { bend: 0.78, crouch: 1 },
+];
 /** A wrist this near its goal (head radii) has arrived. */
 const ARRIVED = 0.12;
 /** A second hand this far short of someone low (head radii) braces on its own knee instead. */
@@ -391,6 +404,16 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
     // someone low (sat or fallen on the floor) is pushed at the shoulders, the palms down on them
     const chestAt = spotOn(them, "chest", from, scale);
     const low = chestAt !== null && frameToRig(me, chestAt).y > me.build.hipY - 0.6;
+    if (hands.length > 0 && low && gesture === "push") {
+      // someone low is shoved with one straight arm on the near shoulder: two hands sent down at one huddled figure
+      // only cross at the wrists, and a hand braced on the knee is a stoop, not a shove. The other arm swings back
+      // past the hip, as an arm does when the weight goes into the one thrown out
+      const hip = resolve(me, arrived(me.place, gesture, withLean(trunk, hands))).body?.legs[a.side < 0 ? 0 : 1]?.root;
+      if (hip) {
+        hands.push({ gesture, side: a.side, hand: add(hip, [a.side * 0.55, 0.5, -1.1]), pole: [a.side * 0.6, -0.4, 0.8], grip: "flat", aim: 1.9 });
+      }
+      continue;
+    }
     const markOf = (t: boolean): Mark => (a.mark === "face" && t ? "brow" : a.mark === "chest" && low ? "shoulder" : a.mark);
     let mark = markOf(touches);
     let goal = spotOn(them, mark, from, scale, taken);
@@ -453,10 +476,10 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
         const arm = a.side > 0 ? sk.right : sk.left;
         return { goal: goalFor(w, pole), lean, sk, miss: Math.hypot(arm.hand.x - w.x, arm.hand.y - w.y) };
       };
-      // (a finger jabbed at a face is thrown from where she stands: she does not bow after someone who pulls back; a
-      // second hand goes where the trunk has already gone for the first)
+      // (a finger thrown at a face with a lunge leans in after it as the face pulls back, so the fingertip stays on the
+      // brow; a second hand goes where the trunk has already gone for the first)
       const leans =
-        hands.length > 0 || !t ? [trunk] : low ? BEND_LOW : gesture === "point" ? BEND_STEPS.slice(0, 2) : BEND_STEPS;
+        hands.length > 0 || !t ? [trunk] : low ? (gesture === "push" ? BEND_SHOVE : BEND_LOW) : gesture === "point" ? BEND_STEPS.slice(0, 4) : BEND_STEPS;
       // the least lean that gets there: tried with none, then the most, then halved between; failing that the one
       // that got nearest (a lean that gets no nearer is not taken: a hand reaching up is not helped by bowing)
       const tried: ReturnType<typeof tryLean>[] = [];
