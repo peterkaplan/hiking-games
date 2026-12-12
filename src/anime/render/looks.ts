@@ -589,7 +589,7 @@ const CAST: Record<string, Look> = {
     trim: "#d8c8a8",
     accent: "#ffb26b",
     extras: ["beard", "fullbeard", "trousers", "boots"],
-    build: { shoulderY: 1.9, shoulderW: 2.7, waistY: 6.0, waistW: 2.15, hipY: 7.2, hipW: 2.0, floorY: 17.4, upperArm: 2.85, foreArm: 2.55, armW: 0.98, belly: 0.45 },
+    build: { shoulderY: 1.9, shoulderW: 2.7, waistY: 6.0, waistW: 2.15, hipY: 7.0, hipW: 2.0, floorY: 16.8, upperArm: 2.8, foreArm: 2.5, armW: 0.98, belly: 0.45 },
     // a broad heavy face: small deep eyes under a thick low brow, a big nose, a wide jaw
     face: { eyeH: 0.8, eyeW: 0.95, iris: 0.85, slant: 0.05, brow: 1.6, browTilt: 0.1, browUp: -0.05, nose: 1.15, jaw: 1.18, chin: 1.0, mouth: 1.15, lines: 0.5 },
   }),
@@ -606,7 +606,7 @@ const CAST: Record<string, Look> = {
     trim: "#8a9a6a",
     accent: "#9be0a0",
     extras: ["elf-ears", "boots"],
-    build: { shoulderY: 1.5, shoulderW: 1.05, waistY: 4.1, waistW: 0.8, hipY: 5.0, hipW: 0.95, floorY: 11.2, upperArm: 1.85, foreArm: 1.62, armW: 0.42 },
+    build: { shoulderY: 1.45, shoulderW: 1.0, waistY: 3.9, waistW: 0.78, hipY: 4.7, hipW: 0.92, floorY: 10.0, upperArm: 1.7, foreArm: 1.5, armW: 0.4 },
     face: { eyeH: 1.12, eyeW: 1.02, iris: 1.1, slant: -0.05, brow: 0.8, browTilt: 0, nose: 0.8, jaw: 0.92, chin: 0.86, mouth: 0.85, lines: 0 },
   }),
   // Elowen's mother: an elf woman grown, the same pale hair worn in one long braid, so she never reads as Elowen; a
