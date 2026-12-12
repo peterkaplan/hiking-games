@@ -1009,6 +1009,10 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
   return fit(far).cam;
 };
 
+/** How high someone's head is sitting or kneeling, of its height standing (the rig's postures, near enough). */
+const SAT_TALL: Record<string, number> = { floor: 0.44, seiza: 0.5, kneeling: 0.68, seat: 0.66, kerb: 0.55 };
+const stagingCel = () => styleNow() === "cel";
+
 /** Where an over-the-shoulder puts the shoulder's head (the layout's: px from the side, down the frame, its size) and the face it looks at. */
 const OTS_PAST = { inset: 40, y: 1240, u: 250 };
 /** The lens (focal, px) just behind someone kept where they stand, close to whoever they look at: a wide one. */
@@ -1044,7 +1048,9 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   const focal = keep ? KEPT_PAST_FOCAL : (FOCAL[framing] ?? 3000);
   const fovY = fovOf(focal);
   const fgFeet = bl.feet[past] as V3;
-  const fgTall = world.tall[past] ?? 1.5;
+  // (someone seen past sitting or kneeling has the head that much lower: the lens goes down with it, looking up)
+  const sat = (base[past] as Placement).subject.flags.find((f) => f in SAT_TALL);
+  const fgTall = (world.tall[past] ?? 1.5) * (sat && stagingCel() ? (SAT_TALL[sat] ?? 1) : 1);
   const F = add(fgFeet, [0, fgTall, 0]);
   const heads = cast.map((i) => add(bl.feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]));
   const P = cast.length === 1 ? (heads[0] as V3) : meanOf(heads);

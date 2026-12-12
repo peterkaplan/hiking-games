@@ -1482,14 +1482,15 @@ const floorLitAt = (set: HTMLCanvasElement | null, f: FigureIn3d, u: number) => 
 };
 
 /** Hide what of a figure the set stands in front of (a door's leaf, a pillar): from the set's distance, pixel by pixel. */
-const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<World3d["depth"]>, pixel: number, margin: number) => {
+const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<World3d["depth"]>, pixel: number, margin: number, drawnX = f.place.x) => {
   const cw = layer.width;
   const ch = layer.height;
   const kx = depth.width / cw;
   const ky = depth.height / ch;
   const u = f.place.u * pixel;
-  const x0 = Math.max(0, Math.floor(f.place.x * pixel - 6 * u));
-  const x1 = Math.min(cw, Math.ceil(f.place.x * pixel + 6 * u));
+  // (a shape drawn away from where the figure stands, a man in the gap of the doors he shuts, is looked over there too)
+  const x0 = Math.max(0, Math.floor(Math.min(f.place.x, drawnX) * pixel - 6 * u));
+  const x1 = Math.min(cw, Math.ceil(Math.max(f.place.x, drawnX) * pixel + 6 * u));
   const y0 = Math.max(0, Math.floor(f.top.y * pixel - 2 * u));
   const y1 = Math.min(ch, Math.ceil(f.floor.y * pixel + 1.5 * u));
   if (x1 <= x0 || y1 <= y0) {
@@ -2207,7 +2208,7 @@ export const drawCast = (
       shadowIn3d(planes, layer, place, fig3, world3d, light, pixel);
     }
     if (fig3 && world3d?.depth) {
-      occlude(layer, fig3, world3d.depth, pixel, silhouette && shot.location === "doors" ? OCCLUDE_DOORWAY : OCCLUDE_MARGIN);
+      occlude(layer, fig3, world3d.depth, pixel, silhouette && shot.location === "doors" ? OCCLUDE_DOORWAY : OCCLUDE_MARGIN, shutting && stagingOn() ? shutting.centre : fig3.place.x);
     }
     const dest = planes && past ? planes.near : (planes?.mid ?? ctx);
     if (planes && past) {

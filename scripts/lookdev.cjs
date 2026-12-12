@@ -68,7 +68,13 @@ window.frame = async (n, bare) => {
   const c = document.createElement("canvas");
   c.width = 1080;
   c.height = 1920;
-  drawFrame(c.getContext("2d"), ep, s.start + Math.min(s.duration * __AT__, s.duration - 0.05), { mode: "final" });
+  // (in the cel finish, doors slammed in the shot are drawn while the gap is still open: shut, nothing shows)
+  let at = Math.min(s.duration * __AT__, s.duration - 0.05);
+  const shut = s.fxAt?.shut;
+  if (ep.style === "cel" && shut !== undefined && at >= shut) {
+    at = Math.max(0.05, shut - 0.12);
+  }
+  drawFrame(c.getContext("2d"), ep, s.start + at, { mode: "final" });
   const m = photoLast;
   const lampSays = lampMeter() ? "lamp " + lampMeter().x.toFixed(0) + "," + lampMeter().y.toFixed(0) + " size " + lampMeter().size.toFixed(2) : "";
   window.metered = m ? ["median", m.median.toFixed(3), "gamma", m.gamma.toFixed(3), "fig", m.figGamma.toFixed(3), "glow x" + m.glowGain.toFixed(2), m.highKeyed ? "high-key" : "", lampSays].join(" ").trim() : lampSays;
