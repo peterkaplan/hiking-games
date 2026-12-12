@@ -176,8 +176,8 @@ const MARK_AT: Record<string, number> = { "@l": -0.9, "@c": 0, "@r": 0.9 };
 /** A figure new to the scene alone, with no mark, stands this far toward the side it has its back to (metres). */
 const ALONE_OFF = 0.45;
 /** Where `near` and `far` stand a figure new to the scene, toward the lens's side of the line and away (metres). */
-const NEAR_B = 0.9;
-const FAR_B = -1.4;
+export const NEAR_B = 0.9;
+export const FAR_B = -1.4;
 /** How far in front of what it sat on someone stands once up (metres). */
 const OFF_SEAT = 0.5;
 

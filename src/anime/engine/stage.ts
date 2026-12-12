@@ -2,6 +2,7 @@ import { type Act, actAt, sinceChange, turnTime } from "./acting";
 import { type Camera, cameraAt, EYE_OVER_HORIZON, focusOf, type Placement, placeSubjects, W } from "./layout";
 import { mouthAt } from "./parse";
 import { REACH } from "./body";
+import { styleNow } from "../render/style";
 import { type Build, type Skeleton, skeleton } from "./rig";
 import type { Shot, Subject } from "./types";
 import { clamp, easeOutBack, easeOutCubic, easeOutExpo, fxTime, lerp, noise, smooth, TAU } from "./util";
@@ -230,7 +231,13 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
   loom: (m, d) => {
     const k = easeOutCubic(d.s / 0.35);
     m.dx += d.dir * d.u * 0.45 * k;
-    m.lean += 0.09 * k;
+    // (in the cel finish the trunk goes over them and the chin comes down to look at them from above: a loom that
+    // only steps in reads as standing nearer)
+    const over = styleNow() === "cel";
+    m.lean += (over ? 0.22 : 0.09) * k;
+    if (over) {
+      m.tilt += 0.1 * k;
+    }
     m.grow *= 1 + 0.07 * k;
   },
   cower: (m, d) => {

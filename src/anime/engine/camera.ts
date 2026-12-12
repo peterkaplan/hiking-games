@@ -1,7 +1,7 @@
 import { type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
 import { LOOK_TABLE } from "../render/looks";
 import { styleNow } from "../render/style";
-import { type Blocking, blockingOf, feetAt, halfSeen, type LensOf } from "./blocking";
+import { type Blocking, blockingOf, FAR_B, feetAt, halfSeen, type LensOf, NEAR_B } from "./blocking";
 import { focusOf, H, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE, skeleton } from "./rig";
@@ -208,7 +208,7 @@ type Setup = {
 };
 
 /** A figure moved for one shot by the lens (Setup.cheats). */
-export type Cheat = { index: number; by: V3; why: "shoulder" | "wide" };
+export type Cheat = { index: number; by: V3; why: "shoulder" | "wide" | "depth" };
 
 /** The shot's blocking, and how tall each of its figures stands to its head's centre (m). */
 type WorldStage = { shot: Shot; bl: Blocking; tall: number[] };
@@ -678,9 +678,60 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
       rest = groupLens(episode, shot, stage, { ...world, bl: { ...bl, feet } }, cast, focus, swing);
     }
   }
+  // someone the script stages `near` or `far` who already stands in the scene level with the rest is cheated, for
+  // this shot, toward the lens or away from it as far as a figure new to the scene would stand (their place on the
+  // floor is kept for the shots either side, and nothing in a shot of two gives the cheat away)
+  const deep = inDepth(bl, rest, cast, cheats);
+  if (deep.length > 0) {
+    for (const d of deep) {
+      const had = cheats.find((c) => c.index === d.index);
+      if (had) {
+        had.by = add(had.by, d.by);
+      } else {
+        cheats.push(d);
+      }
+    }
+    rest = groupLens(episode, shot, stage, { ...world, bl: { ...bl, feet: cheated(stage, bl.feet, cheats) } }, cast, focus, swing);
+  }
   const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
   const s = worldSetup(stage, rest, focal, focus, focusHead, base, world);
   return cheats.length > 0 ? { ...s, cheats } : s;
+};
+
+/** A figure staged near or far this much short of its depth (metres) is cheated there; less is left. */
+const DEPTH_SLACK = 0.35;
+
+/**
+ * Who the script stages `near` or `far` but stands level (they were placed in an earlier shot of the scene): each
+ * moved along the lens's own line toward it or away, to the depth a figure new to the scene would be given, measured
+ * from the middle of the group. Empty when nobody is so staged, or all already stand so.
+ */
+const inDepth = (bl: Blocking, cam: WorldCam, cast: number[], before: Cheat[]): Cheat[] => {
+  // (only among those free to move: someone the set places, the King at his throne, is near or far of the rest
+  // already, and two both staged near of him are level with each other)
+  const free = cast.filter((i) => !bl.fixed[i]);
+  const banded = free.filter((i) => bandOf(bl.places[i] as Placement) !== 0);
+  if (banded.length === 0 || new Set(free.map((i) => bandOf(bl.places[i] as Placement))).size < 2) {
+    return [];
+  }
+  const { back } = axesOf(cam);
+  const toward = unit([back[0], 0, back[2]]);
+  const feet = cheated(bl.stage, bl.feet, before);
+  const middle = meanOf(free.map((j) => feet[j] as V3));
+  const depthOf = (i: number) => dot(sub(feet[i] as V3, middle), toward);
+  const want = (i: number) => {
+    const b = bandOf(bl.places[i] as Placement);
+    return b > 0 ? NEAR_B : b < 0 ? FAR_B : 0;
+  };
+  const mid = free.reduce((a, i) => a + want(i), 0) / free.length;
+  const out: Cheat[] = [];
+  for (const i of banded) {
+    const short = want(i) - mid - depthOf(i);
+    if (Math.abs(short) > DEPTH_SLACK) {
+      out.push({ index: i, by: mul(toward, short), why: "depth" });
+    }
+  }
+  return out;
 };
 
 /**
