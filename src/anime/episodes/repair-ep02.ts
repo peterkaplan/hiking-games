@@ -204,6 +204,7 @@ EPISODE: 2
 HANDLE: @gachascope
 HOOKLINE: The Bow Forty Smiths Couldn't Fix
 STYLE: cel
+OPEN: hot
 
 CAST kai = Kaito, kaito
 CAST sar = Sarah, sarah
