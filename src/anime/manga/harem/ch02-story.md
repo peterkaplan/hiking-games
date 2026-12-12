@@ -31,23 +31,24 @@ Kaito Mizuno was thrown out of a castle with a Rank F skill and three copper coi
 ## 3. What is true
 
 - **Ranks.** A skill's rank is fixed by the skill, not by who has it. S is the top and F the bottom. [Repair] is the commonest craft skill there is: every smith and tinker has it, and every [Repair] is Rank F. That is why the court laughed "A tinker!" in chapter 1, and why all forty of Elowen's smiths had it.
-- **Things have ranks too,** in words, not letters. Gram is LEGENDARY, the guild's ball reads RARE, and Elowen's bow reads LEGENDARY. The rest of that scale is still open.
-- **Kaito's [Repair]** has the same name and rank, but a goddess gave it: it "restores ANYTHING to its original state" (ch. 1). A smith's [Repair] mends a pot or a hinge, not a legendary thing, which is why forty smiths failed.
+- **Things have ranks too,** in words, not letters: COMMON < UNCOMMON < RARE < EPIC < LEGENDARY. One word above LEGENDARY is kept unused until chapter 7's crown. Gram is LEGENDARY, the guild's ball is RARE, and Elowen's bow is LEGENDARY. The scale stays in these notes; a page shows only the one rank its window gives.
+- **Kaito's [Repair]** has the same name and rank, but a goddess gave it: it "restores ANYTHING to its original state" (ch. 1). A smith's [Repair] mends common things only, nothing RARE or above. That is why forty smiths failed on the bow, and why someone once clamped a brass band round the cracked ball: no smith could mend it.
 - **How it works**, as in the drawn chapter 1: his hand on the break; a window, `[Repair] / <thing> (<damage>) / Repair? YES / NO`; his fingertip presses YES (the window shows `YES`, with a TAP); a flash; then `Repair complete. / <true name> / Rank: <rank>`. In the book he doesn't say "yes"; in the episode he does. In this chapter it costs him nothing, it cannot fail, and nobody tries it on a person.
 - **Original state** means the thing whole, as it was made, with nothing added since. What wore off comes back: the ball's crest, and the carving. What was added later goes: the brass band clamped on the ball, and the cord round the bow. It never makes a thing more than it was made; Gram was always Gram. The words "the day it was made" stay off every page.
 - **The guild's crystal ball.**
-  - A palm on it opens a status window: `Status / <Name>, <age> / [<skill>] Rank <letter>`, then `Can mend:` rows, plainest first. The guild uses it to hand out jobs.
+  - A palm on it opens a status window: `Status / <Name>, <age> / [<skill>] Rank <letter>`, then `Can mend:` rows, smallest first. The guild uses it to hand out jobs.
   - The list reads the same every time: a pot, a sword, a castle, and so on.
   - A worn ball cracks under a long list, and this one was old: cloudy, chipped, its crest worn to a blur, a brass band clamped over an earlier crack.
-  - A ball as good as new holds further. Mended, it holds past "a castle". The next row is white light it cannot letter, and nobody reads past it, so the ball can never answer a later chapter in advance.
-- **Money.** 100 copper make 1 silver, and 100 silver make 1 gold; the rate stays off the page. Bread costs five copper, and Kaito arrives with three. Elowen's fee of fifty silver comes to a thousand loaves.
+  - A ball as good as new holds further. Mended, it holds past "a castle", and the next row is white light it cannot letter. That row is the ball's limit for good: the ball takes no harm from it, and every reading stops there, so it can never answer a later chapter in advance.
+- **Money.** 100 copper make 1 silver, and 100 silver make 1 gold; the rate stays off the page, and Kaito doesn't know it. Bread costs five copper, and Kaito arrives with three. Elowen's fee is fifty silver.
 - **Place.** Fernwick, a frontier town three days from the castle. The guild is one room.
 - **The bow.**
   - Elowen's mother made it for her when Elowen was a child, on the day she left, knowing she would not come back. She cut the line into the grip that same day, so it is part of the bow as made.
   - She never came back. She died; how is not decided and is not on the page.
   - Elowen could not bear to read her mother's last words, so she kept her thumb over them, and nearly three hundred years wore them smooth.
-  - The bow's true name is Motherward. It snapped at the grip; when and how is not on the page.
+  - The bow's true name is Larkspur. It snapped at the grip; when and how is not on the page.
 - **Gram.** Kaito carries it wrapped in sacking on his back, and it does nothing in this chapter.
+- **Proposed, pending sign-off (section 8, choice 1):** for the whole series, no window opens on the dead.
 
 **Who knows what by the end**
 - **Everyone in the hall:** he is Rank F, and his list cracked the ball; he mended the ball, and a LEGENDARY bow that forty smiths could not; they heard the carving's first line and its last; Elowen left with him; the mended ball's next row past "a castle" was white light.
@@ -139,12 +140,12 @@ Odd pages are right-hand pages, and the reader turns after each one. The turns l
 - SFX (small): twang
 
 **Page 10.** The bow lies whole across Kaito's hands, long and pale, with its window beside it. He turns to hand it back and stops. The last of the light runs down over the grip, and where her thumb wore the wood smooth, plain cut letters come back, sharp-edged, stroke by stroke. An insert shows the first line.
-- SYSTEM (status): Repair complete. / Motherward / Rank: LEGENDARY
+- SYSTEM (status): Repair complete. / Larkspur / Rank: LEGENDARY
 - KAITO: Here you—
 - CARVED (on the grip): To whoever mends this bow:
 - KAITO (reading): To whoever mends this bow... Hm?
 
-**Page 11.** The next line stands clear. Elowen goes white and snatches the bow out of his hands. Then one wordless flashback panel, darker, with black gutters: young Elowen holds the new bow, her thumb pressed over freshly cut letters and her eyes squeezed shut, as a woman's hand lets go of it.
+**Page 11.** The next line stands clear. Elowen goes white and snatches the bow out of his hands. Then one wordless flashback panel, darker, with black gutters, framed close so that everything is in one frame: young Elowen's thumb pressed over freshly cut letters on the new bow's grip, her eyes squeezed shut above it, and a woman's hand letting go of the bow.
 - CARVED: She'll never say thank you. So: thank you.
 - ELOWEN: Give me that!
 
@@ -158,22 +159,23 @@ Odd pages are right-hand pages, and the reader turns after each one. The turns l
 - KAITO: ...Your mother called it.
 - ELOWEN (shout): SHUT UP!!
 
-**Page 14.** Elowen slaps a coin pouch into Kaito's chest: the fee from her own paper. He looks into it, and his stomach growls again. She slings the mended bow on her back and plants herself at his side.
+**Page 14.** Elowen slaps a coin pouch into Kaito's chest: the fee from her own paper. He looks into it, and his stomach growls again. She keeps the mended bow in her other hand, her thumb back on the grip out of habit, and plants herself at his side.
 - ELOWEN: Your fee. Fifty silver. Don't let it go to your head.
-- KAITO: ...A thousand loaves.
+- KAITO: ...Bread.
 - SFX: GRRRUMBLE
 - ELOWEN: And I'm coming with you.
 - KAITO: Because your mother said to look after—
 - ELOWEN (shout): I'm three HUNDRED years old!
 - ELOWEN (shout): Only to keep an eye on YOU!
 
-**Page 15.** Elowen grabs Kaito's wrist and slaps his palm down on the mended ball before he can pull back. Sarah dives flat behind the counter with her eyes screwed shut. The window opens, and the same rows as page 1 run past where the old ball broke; the ball, clear and whole, holds. Sarah peeks over the edge of the counter.
+**Page 15.** With her free hand Elowen grabs Kaito's wrist and slaps his palm down on the mended ball before he can pull back. Sarah dives flat behind the counter with her eyes screwed shut. The window opens, and the same rows as page 1 run past where the old ball broke; the ball, clear and whole, holds. Sarah peeks over the edge of the counter, and at his table the big man stands up.
 - ELOWEN: So. Let's see what I'm keeping an eye on.
 - SARAH (shout): NOT THE BALL!!
 - SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a castle
 - SARAH: It's... HOLDING?!
+- BIG MAN: A... CASTLE?!
 
-**Page 16 · last page, two panels.** The big panel: the next row writes itself as white light the window cannot letter. It floods the hall, the ball hums and holds, and Kaito and Sarah squint up into it. The last panel, close: Elowen does not look up. Her eyes are on the grip of her bow, her thumb on "— Her mother", and her hand tightens on his wrist. She starts to ask, then presses her lips shut.
+**Page 16 · last page, two panels.** The big panel: inside the window, under "a castle", one more row writes itself in white light too bright to letter. It is a row, not a flood: the ball under it is plainly whole and still, humming, and Kaito and Sarah squint up at the row. The last panel, close: Elowen does not look up. Her eyes are on the grip of the bow in her other hand, her thumb beside "— Her mother", with the words legible, and her hand tightens on his wrist. She starts to ask, then presses her lips shut.
 - SYSTEM (status): (one more row: white light, no letters)
 - SFX: HMMMMMM
 - ELOWEN (barely): ...Could you mend—
@@ -190,18 +192,24 @@ One location and three named people. There is a voice in every second: no beat b
 2. **3-7 s.** Sarah reads the rows as they write: "A pot." The big man: "A POT!" Sarah: "A sword? A CAS—" CRACK!!
 3. **7-11 s.** Wide, the hall frozen. Over the freeze, Sarah: "The guild's crystal ball..." Elowen is at the end of the counter with her paper in her hand. Sarah, tagged as she lifts the ball: "It's worth more than this BUILDING!"
 4. **11-15 s.** Sarah: "The guildmaster will skin me..." Kaito: "I knew that face." Then: "May I?"
-5. **15-20 s.** His palm on the crack, and the window. Sarah: "D-don't touch it! It's already—", cut off by Kaito: "Repair... yes." VWOOOM, and the band springs off.
+5. **15-20 s.** His palm on the crack, and the window. Sarah: "D-don't touch it! It's already—", cut off by Kaito: "Repair... yes." VWOOOM, and the band springs off. Sarah, into the flash, shielding her eyes: "Wh-what are you DOING?!"
 6. **20-25 s.** The ball is clear and the crest sharp. Sarah: "Th-this is impossible!" Then: "It hasn't shone like this since Grandma's day!" Ale runs down the big man's beard.
 7. **25-32 s.** SLAM. Elowen, paper still in hand, is tagged as she slams the bow down: "My mother's bow. Forty smiths. All with [Repair]. All failed. Go on. Fail." Her thumb is on the worn grip.
 8. **32-36 s.** She hauls him by the tie: "Make it worse and I'll shoot you." Kaito: "...With what?" Then: "Yes."
-9. **36-40 s.** VWOOOOM, and the cord falls away. Kaito, inside the flash: "Here you—" The window: Motherward, LEGENDARY. Elowen: "...Legendary?"
+9. **36-40 s.** VWOOOOM, and the cord falls away. Kaito, inside the flash: "Here you—" The window: Larkspur, LEGENDARY. Sarah: "...Legendary?" Elowen says nothing; her face carries her mother's bow.
 10. **40-49 s.** Cut letters come back as the light runs over the grip, and Kaito reads it all aloud: "To whoever mends this bow... She'll never say thank you. So... thank you." Elowen: "Give me that!"
-11. **49-52.5 s.** The twist. Young Elowen's flashback for one second, under her voice: "...Look after her. I can't." Then: "...Mother."
+11. **49-52.5 s.** The twist. Young Elowen's flashback for 1.5 s, close, under her voice: "...Look after her." Then: "...Mother." "I can't. — Her mother" is only lettered on the grip, never spoken, so nobody can take it as Elowen saying she can't.
 12. **52.5-57 s.** Elowen: "It's n-not like I'm grateful!" Kaito: "...Your mother called it." Elowen: "SHUT UP!!"
 13. **57-61 s.** Elowen: "And I'm coming with you." Kaito: "Because your mother said to look after—" Elowen: "Only to keep an eye on YOU!"
-14. **61-70 s.** Elowen: "So. Let's see what I'm keeping an eye on." She slaps his palm on the ball. Sarah: "NOT THE BALL!!" Then: "It's... HOLDING?!" A pot, a sword, a castle, then a row of white light floods the frame. Elowen looks at the grip and grips his wrist: "...Could you mend—" Hold the last frame so that it loops.
+14. **61-70 s.**
+    - 61-63 s: Elowen: "So. Let's see what I'm keeping an eye on." She slaps his palm on the ball.
+    - 63-64 s: Sarah: "NOT THE BALL!!"
+    - 64-65.5 s: Sarah: "It's... HOLDING?!"
+    - 65.5-67 s: the castle row writes, and the big man, on his feet: "A... CASTLE?!"
+    - 67-68.5 s: one row of white light writes inside the window over the whole ball, and straight into the close-up of Elowen, her thumb beside the legible "— Her mother": "...Could you mend—"
+    - 68.5-70 s: she presses her lips shut. Hold that last frame for no more than 1.5 s, so that it loops.
 
-**Cut for the screen:** the caption; the copier flashback (it means nothing to a stranger); the coins, the fee and "...A thousand loaves."; Elowen's sneer on page 3 (on screen she arrives with the slam); the "three hundred" gag.
+**Cut for the screen:** the caption; the copier flashback (it means nothing to a stranger); the coins, the fee and "...Bread."; Elowen's sneer on page 3 (on screen she arrives with the slam); the "three hundred" gag.
 
 ## 7. Changes from the plan
 
@@ -228,16 +236,17 @@ One location and three named people. There is a voice in every second: no beat b
 ## 8. For the producer to decide
 
 1. **The last page.**
-   - **(a) My pick.** The next row is white light the window can't letter (the lore keeper's limit). Elowen looks at her mother's line instead of the window, grips his wrist, starts "...Could you mend—" and stops (the editor's staging).
-     - Why: it settles nothing about chapter 3, and the ball can never answer a later chapter.
-     - The question is a person's, not a window's, and it is not chapter 1's shape.
-     - The cost: it opens "can he mend the dead?" for Elowen, a thread the plan doesn't have. The lore keeper's proposed rule (no window opens on the dead) answers it no. Chapter 3 could show that with Mimi, as the clock that makes saving her urgent.
-   - **(b) The lore keeper's ending.** The same white light, and Kaito, small: "...Bigger than a castle?" It commits nothing, but it repeats chapter 1's last shape, and the premise already answers it (ANYTHING).
+   - **(a) My pick.** One row of white light inside the window, which the window can't letter (the lore keeper's limit). Elowen looks at her mother's line instead, grips his wrist, starts "...Could you mend—" and stops (the editor's staging). It settles nothing about chapter 3, the ball can never answer a later chapter, and it is not chapter 1's shape. **Signing (a) commits the series to four things:**
+     - **A rule for the whole series: no window opens on the dead.** It is the genre's default and keeps every loss real, and the plan never needs it broken: Mimi, Baal and Lilith are all alive when he mends them.
+     - **A chapter 3 beat before Mimi.** Elowen herself sees a window fail to open on something dead. For example, his hand lands on a fallen goblin: no window, no DING. Her face shows her own question answered, and then Mimi's window opens. That makes it a clock, not a funeral, and it lands on the person who asked.
+     - **Chapter 3 shows what the white row was: the living** ("[Repair] works on the living"). Without that, readers may take the row as a yes on the dead.
+     - **A small payoff in arc 1.** "Look after her. I can't." He can't mend the dead, but he can do what the dead asked. It is one small beat in chapter 8's peace, never the goddess undoing a death.
+   - **(b) The lore keeper's ending.** The same white row, and Kaito, small: "...Bigger than a castle?" It commits the series to nothing, but it repeats chapter 1's last shape, and the premise already answers it (ANYTHING).
    - **(c) The editor's ending.** The row reads "a person", and Elowen, eyes on her mother's line, says "...A person?" It has the most heart, but a ball that has been right every time settles chapter 3's question in advance.
    - **(d) Set aside in round 1:** the plan's ending (close on "Only to keep an eye on YOU!", which can be guessed) and the composer's (Takeru's holy sword cracks, which needs a cutaway).
 2. **The bow's window.**
-   - **(a) My pick:** "Motherward / Rank: LEGENDARY". The whole hall sees a legendary weapon he mended, which gives chapter 3's messenger a source.
-   - **(b)** A lesser rank, which keeps LEGENDARY rare to Gram, but leaves that messenger with no source.
+   - **(a) My pick:** "Larkspur / Rank: LEGENDARY". The name is a flower's and says nothing of the theme ("Motherward" read as "toward mother" and gave the twist away two pages early). The whole hall sees a legendary weapon he mended, which gives chapter 3's messenger ("the craftsman who fixes legendary weapons") a source.
+   - **(b)** EPIC. That keeps LEGENDARY rare to Gram, but leaves the messenger with no source.
 3. **How things are ranked.**
-   - **(a) My pick:** in words, like Gram's LEGENDARY. The ball reads RARE, so letters stay for skills only.
+   - **(a) My pick, and the lore keeper agrees:** in words, COMMON < UNCOMMON < RARE < EPIC < LEGENDARY, with one word above LEGENDARY kept unused until chapter 7's crown. The scale stays in the notes; a page shows only the rank its window gives (the ball's RARE, the bow's LEGENDARY), so letters stay for skills only.
    - **(b)** In letters, like skills. Then the ball would read, say, "Rank: B", and the reader has to tell a thing's B from a skill's B.
