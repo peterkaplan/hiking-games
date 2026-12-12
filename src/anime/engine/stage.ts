@@ -159,6 +159,9 @@ const inDepth = (coming: boolean) => (m: Motion, d: Doing) => {
   }
 };
 
+/** How long a recoil takes to throw the body back, in the cel finish (seconds: six frames at 30 a second). */
+const RECOIL_TAKES = 0.2;
+
 const TRAVELS = new Set(["enter-l", "enter-r", "exit-l", "exit-r", "advance", "back", "flee", "approach"]);
 
 /** A walk or a run on the spot: the legs and arms go, the figure stays on its mark (the camera is moving with it). */
@@ -188,14 +191,14 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
       return;
     }
     // anticipation: it draws back before it goes
-    const wind = 0.12;
+    const { wind, drive } = lungeBeatsOf(d.shot, d.place.subject);
     if (d.s < wind) {
       const k = smooth(d.s / wind);
       m.dx -= d.dir * d.u * 0.35 * k;
       m.lean -= 0.05 * k;
       return;
     }
-    const k = easeOutBack(clamp((d.s - wind) / 0.16));
+    const k = easeOutBack(clamp((d.s - wind) / drive));
     // (in the cel finish, standing in the room, a shove is a blow: the one who throws it follows through, then
     // recovers most of the way back to where it stood; the trunk is thrown in for the drive and comes back up over
     // the feet once they have landed, so two faces a hand apart do not run into each other)
@@ -205,16 +208,17 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
     // (a hand that takes hold to pull, a collar or an arm, has the trunk come back past upright once it has hold:
     // it hauls the other in, it does not go on into their face)
     const hauls = cel && (beats.includes("collar") || beats.includes("grab"));
-    const hold = 1 - (shove ? 0.75 : 0.12) * smooth(clamp((d.s - wind - (shove ? 0.35 : 0.3)) / 0.5));
+    const hold = 1 - (shove ? 0.75 : 0.12) * smooth(clamp((d.s - wind - (shove ? drive + 0.19 : 0.3)) / 0.5));
     m.dx += d.dir * d.u * lerp(-0.35, 1.7, k) * hold;
-    const settle = cel ? 1 - (hauls ? 1.3 : 0.6) * smooth(clamp((d.s - wind - 0.16) / (hauls ? 0.12 : 0.2))) : 1;
+    const settle = cel ? 1 - (hauls ? 1.3 : 0.6) * smooth(clamp((d.s - wind - drive) / (hauls ? 0.12 : 0.2))) : 1;
     m.lean += lerp(-0.05, cel ? (hauls ? 0.08 : 0.13) : 0.17, clamp(k)) * hold * settle;
   },
   recoil: (m, d) => {
     if (d.s < 0) {
       return;
     }
-    const k = easeOutExpo(d.s / 0.14);
+    // (in the cel finish it is thrown back over six frames, eased in and out, not snapped there in two)
+    const k = styleNow() === "cel" ? smooth(clamp(d.s / RECOIL_TAKES)) : easeOutExpo(d.s / 0.14);
     const held = 1 - 0.35 * smooth(clamp((d.s - 0.3) / 0.7));
     m.dx -= d.dir * d.u * 1.25 * k * held;
     m.lean -= 0.13 * k * held;
@@ -331,6 +335,23 @@ const motionAt = (shot: Shot, place: Placement, t: number): Motion => {
   return m;
 };
 
+/**
+ * A lunge's two beats (seconds): it winds back for `wind`, then drives in over `drive`; a hand thrown with it lands
+ * as the drive does (engine/reach.ts, blocking.ts). In the cel finish a shove at someone down on the floor is a short
+ * hard blow: barely wound, driven home at once, so the hands are on them inside a tenth of a second of the move and
+ * the slide back off them is the reaction, not a stoop over someone first.
+ */
+export const lungeBeatsOf = (shot: Shot, subject: Subject): { wind: number; drive: number } => {
+  if (styleNow() === "cel") {
+    const beats = [subject.pose, subject.pose2 ?? "", ...(subject.poses ?? []).map((b) => b.name)];
+    const low = shot.subjects.some((s) => s !== subject && s.flags.includes("floor"));
+    if (beats.includes("push") && low) {
+      return { wind: 0.04, drive: 0.06 };
+    }
+  }
+  return { wind: 0.12, drive: 0.16 };
+};
+
 /** One move's own share of where a figure is: how far it carries it across (px at `place.u`, signed screen-right), down, and nearer or further. */
 export type MoveShare = { verb: string; dx: number; dy: number; depth: number; grow: number; s: number; fast: boolean };
 
@@ -422,9 +443,17 @@ const breathOf = (id: string, t: number) => {
   return Math.sin(t * Math.PI * 2 * 0.32 + phase);
 };
 
-/** A shove's hands stay on this long after its lunge begins, then come off over this long (seconds): engine/reach.ts. */
-const SHOVE_HELD = 0.42;
-const SHOVE_OFF = 0.3;
+/**
+ * A shove's hands stay on this long after they land (its lunge's wind and drive, lungeBeatsOf), then come off over
+ * this long (seconds): engine/reach.ts.
+ */
+export const SHOVE_FOLLOW = 0.14;
+export const SHOVE_OFF = 0.3;
+/** How long after its lunge begins a shove's hands start to come off. */
+export const shoveHeldOf = (shot: Shot, subject: Subject) => {
+  const { wind, drive } = lungeBeatsOf(shot, subject);
+  return wind + drive + SHOVE_FOLLOW;
+};
 
 /**
  * In the cel finish a shove is a blow, not a pose held: once it has landed and been followed through, the arms come
@@ -435,7 +464,7 @@ const afterShove = (shot: Shot, place: Placement, act: Act, t: number): Act => {
   if (!(lunge && act.poseName === "push" && styleNow() === "cel")) {
     return act;
   }
-  const k = smooth(clamp((t - startOf(shot, "lunge", lunge.at) - SHOVE_HELD) / SHOVE_OFF));
+  const k = smooth(clamp((t - startOf(shot, "lunge", lunge.at) - shoveHeldOf(shot, place.subject)) / SHOVE_OFF));
   const rest = POSES.idle;
   if (k <= 0 || !rest) {
     return act;

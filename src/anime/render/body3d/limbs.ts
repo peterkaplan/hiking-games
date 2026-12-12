@@ -449,6 +449,12 @@ const hemShadow = (m: Mesh, g: Garments, path: V3[], radii: number[], sides: num
   }
 };
 
+/** A standing shoe's section, height against width (the cel finish). */
+const FLAT_ASPECT = 0.6;
+/** In the cel finish a foot no higher than this over its rest, its toe up by less than this (sine), stands flat. */
+const FLAT_LIFT = 0.04;
+const FLAT_PITCH = 0.3;
+
 /**
  * A shoe: heel, instep, ball and toe along the foot's own direction, its sole flat on the floor. As a TV model sheet
  * draws a shoe, longer than the old stub and shorter than life: about 0.7 of a head (crown of the hair to the chin,
@@ -456,12 +462,36 @@ const hemShadow = (m: Mesh, g: Garments, path: V3[], radii: number[], sides: num
  */
 const foot = (m: Mesh, leg: Leg3, paint: Paint, k: number) => {
   // the sole lies along the foot's own direction: flat on the floor, up on the toes in a run, laid back along the floor in a kneel
-  const level = Math.abs(leg.foot[1]) < 0.03;
+  const cel = styleNow() === "cel";
+  // (in the cel finish a foot down on the floor with its toe level or up, sat or at a heel-strike, stands flat on its
+  // sole too: only a foot on its toes, lifted or kneeling, keeps its pitch)
+  const level = Math.abs(leg.foot[1]) < 0.03 || (cel && leg.lift < FLAT_LIFT && leg.foot[1] >= 0 && leg.foot[1] < FLAT_PITCH);
   const fwd: V3 = level ? norm([leg.foot[0], 0, leg.foot[2]]) : norm(leg.foot);
   const side = norm(cross(fwd, [0, 1, 0]));
   const up: V3 = level ? [0, 1, 0] : norm(cross(side, fwd));
   // the ankle stands 0.46 over the floor (engine/body.ts): the heel's and the ball's undersides meet the floor whatever the shoe's size
   const at = (d: number, y: number): V3 => madd(madd(leg.ankle, fwd, d * k), up, y * k - 0.05 * k - 0.45);
+  if (cel) {
+    // (in the cel finish a foot that carries weight is a shoe standing flat: every section's underside on the floor,
+    // the toe blunt and broad, never a wedge tapering to a point, which reads from the front as a figure on tiptoe)
+    const sections: [number, number][] = [
+      [-0.3, 0.25],
+      [0.12, 0.29],
+      [0.7, 0.28],
+      [1.08, 0.23],
+    ];
+    // (a section of half-width r is r x FLAT_ASPECT tall: its centre that high over the floor)
+    // (pitched, on its toes or kneeling, the same blunt shoe lies along the foot)
+    const flat = (d: number, r: number) => at(d, level ? 0.05 + r * FLAT_ASPECT + 0.01 / k : 0.05 + r * 0.62);
+    tubeAlong(
+      m,
+      sections.map(([d, r]) => flat(d, r)),
+      sections.map(([, r]) => r * k),
+      paint,
+      { sides: 16, aspect: FLAT_ASPECT, up, capStart: 0.12 * k, capEnd: 0.2 * k }
+    );
+    return;
+  }
   tubeAlong(m, [at(-0.32, 0.2), at(0.1, 0.3), at(0.72, 0.22), at(1.18, 0.13)], [0.24 * k, 0.28 * k, 0.26 * k, 0.15 * k], paint, {
     sides: 16,
     aspect: 0.62,

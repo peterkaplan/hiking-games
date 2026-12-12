@@ -4,7 +4,7 @@ import { styleNow } from "../render/style";
 import { yawFor } from "./body";
 import { type Placement, placeSubjects, W } from "./layout";
 import { type Stage, shotIn3d, stageIdOf, stageOf } from "./marks";
-import { moveSharesAt } from "./stage";
+import { lungeBeatsOf, moveSharesAt } from "./stage";
 import type { Episode, Shot } from "./types";
 import { clamp } from "./util";
 import { POSES } from "./vocab";
@@ -152,10 +152,13 @@ const AIR_CLOSE = 0.05;
 
 /** How far behind the one they take hold of (from the scene's side) someone comes to stand to do it (metres). */
 const HOLD_BEHIND = 0.45;
+/**
+ * ...and a guard who takes a man by the arm (a `grab`, the cel finish): beside him and a little behind, so he turns
+ * in to the arm, well round from the lens, and the one held stands in front of the two who hold him.
+ */
+const HOLD_BEHIND_GRAB = 0.2;
 /** How much nearer the scene's side the ends of a row of three or more stand than its middle (metres): an arc. */
 const ROW_ARC = 0.4;
-/** How much nearer someone standing comes to lay hands on someone sitting on the floor (metres): over their legs. */
-const LOW_CLOSER = 0.18;
 /** (the closer contact onto someone low is the world staging's, in the cel finish) */
 const stagingCel = () => styleNow() === "cel";
 
@@ -176,6 +179,8 @@ export const contactOf = (p: Placement): number | null => {
 /** Whether this figure's beat takes hold of the other (a grab, a collar, a hug), not a blow that lands and goes (a push). */
 const HOLDS = new Set(["collar", "grab", "cradle", "hug", "cling"]);
 export const holdsOn = (p: Placement): boolean => gesturesOf(p).some((g) => HOLDS.has(g));
+/** Whether this figure's beat takes someone by the arm (a guard's hold). */
+export const grabsArm = (p: Placement): boolean => gesturesOf(p).includes("grab");
 const reachingOf = (p: Placement): number | null => {
   const near = gesturesOf(p)
     .map((g) => REACHING[g])
@@ -399,6 +404,9 @@ const rankOf = (p: Placement) => {
 /** Moves that close on someone, and moves that back off. */
 const TOWARD = new Set(["lunge", "loom", "advance"]);
 const AWAY: Record<string, number> = { recoil: 2.6, back: 4.5, stagger: 3, cower: 3 };
+/** (In the cel finish a recoil is a half step back, the rest of it the body giving at the waist and the knees.) */
+const RECOIL_AWAY_CEL = 1.5;
+const awayOf = (verb: string): number => (verb === "recoil" && styleNow() === "cel" ? RECOIL_AWAY_CEL : (AWAY[verb] ?? 1));
 /** The 2D staging's full reach of each move toward someone (stage.ts VERBS), in its head radii. */
 const FULL: Record<string, number> = { lunge: 1.7, loom: 0.45 };
 /** How far a move toward someone goes with nobody to stop it (metres). */
@@ -410,11 +418,20 @@ const ADVANCE_K = 3;
 /** How much of the ground someone backs off a lunge or a loom covers again, after them (the trunk leans in for the rest). */
 const FOLLOW = 0.55;
 const FOLLOW_REACH = 0.9;
-/** How much further off than a shove's reach the one shoved stands in a doorway before it is thrown (metres). */
-const DOOR_SHOVE_AIR = 0.15;
-/** A shove's hands land this long after its lunge begins (stage.ts: the wind-up and the drive), and throw whoever
+/**
+ * Whoever shoves someone out of a doorway stands this far out of its spot, still inside the leaves' line (metres); the
+ * one shoved is as the shot opens this far further out toward the room and this far along the line of action to the
+ * side their mark gives, close enough that the shove is a step and a blow, and thrown (SHOVE_THROW) clear of the leaves.
+ */
+const DOOR_STEP = 0.1;
+const DOOR_OUT = 0.7;
+const DOOR_ASIDE = 0.7;
+/** A shove's hands land as its lunge's feet do (stage.ts lungeBeatsOf: the wind-up and the drive), and throw whoever
  * they land on this far back (metres) over this long (seconds). */
-const SHOVE_LANDS = 0.28;
+const landsOf = (shot: Shot, p: Placement) => {
+  const { wind, drive } = lungeBeatsOf(shot, p.subject);
+  return wind + drive;
+};
 const SHOVE_THROW = 0.6;
 const SHOVE_TAKES = 0.3;
 /** ...and the one who throws it steps after it this far (metres) as the arms go out straight. */
@@ -451,19 +468,24 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
       fixed[i] = true;
     }
   }
-  // (in a set with a doorway, whoever shoves someone out stands in it, the one shoved just outside it, between it and
-  // the room: the shot after can shut the doors on them where they stand)
+  // (in a set with a doorway, whoever shoves someone out stands in it, the one shoved outside it, between it and the
+  // room: the shot after can shut the doors on them where they stand. The one shoved is on the side of the doorway
+  // the script marks (`@l` the lens's left of it), well off its middle and outside the leaves' line, so the lens can
+  // stand beside the two and see the shove go across the frame, not straight down the doorway at it)
   const door = stage.spots.doorway;
   for (const [i, p] of places.entries()) {
     if (!door || feet[i] || known.has(keys[i] ?? "") || !gesturesOf(p).includes("push")) {
       continue;
     }
-    feet[i] = door;
-    fixed[i] = true;
     const out = unit(flat(sub(stage.centre, door)));
+    const from = floorAt(add(door, mul(out, DOOR_STEP)));
+    feet[i] = from;
+    fixed[i] = true;
     for (const [j, q] of places.entries()) {
       if (j !== i && !feet[j] && !isSilhouette(q) && !isFg(q) && !known.has(keys[j] ?? "")) {
-        feet[j] = floorAt(add(door, mul(out, (CONTACT.push ?? 0.5) + DOOR_SHOVE_AIR)));
+        const m = markOf(q);
+        const aside = m ? Math.sign(MARK_AT[m] ?? 0) || -Math.sign(p.turn) || -1 : q.x < p.x ? -1 : 1;
+        feet[j] = floorAt(add(add(from, mul(out, DOOR_OUT)), mul(line, aside * DOOR_ASIDE)));
       }
     }
   }
@@ -544,7 +566,7 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
         const gap = pairGap(places, fp, yaw, side > 0 ? near : i, side > 0 ? i : near);
         // (one who comes to lay hold of someone already here takes them from a little behind, in the cel finish: a
         // man held between two guards is not three in a row)
-        const behind = contactOf(p) !== null && !fixed[near] && styleNow() === "cel" ? -HOLD_BEHIND : 0;
+        const behind = contactOf(p) !== null && !fixed[near] && styleNow() === "cel" ? -(grabsArm(p) ? HOLD_BEHIND_GRAB : HOLD_BEHIND) : 0;
         feet[i] = floorAt(add(add(anchor, mul(along, side * gap)), mul(stage.side, toward(p) + behind)));
       }
     }
@@ -574,9 +596,9 @@ const blockShot = (episode: Episode, shot: Shot, known: Map<string, Known>): Blo
       bl.touch[i] = bl.touch[i] ?? [];
       (bl.touch[i] as boolean[])[j] = true;
       (bl.touch[j] as boolean[])[i] = true;
-      // (onto someone sitting on the floor, in over their legs: the hands go down to them on a bent arm)
-      const low = sitting(places[j] as Placement) && !sitting(p) && stagingCel();
-      bl.stop[i] = low ? c - LOW_CLOSER : c;
+      // (onto someone sitting on the floor too: from their feet, not stood on their legs, the trunk bowing over them
+      // to reach down to them, engine/reach.ts)
+      bl.stop[i] = c;
     } else if (j >= 0) {
       bl.stop[i] = r ?? 0;
     }
@@ -716,7 +738,7 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
     let back = 0;
     for (const share of moveSharesAt(shot, p, t)) {
       if (share.verb in AWAY && (!only || share.verb === only)) {
-        back -= (share.dx / Math.max(1, p.u)) * facing * HEAD_R * (AWAY[share.verb] ?? 1);
+        back -= (share.dx / Math.max(1, p.u)) * facing * HEAD_R * awayOf(share.verb);
       }
     }
     return Math.max(0, back);
@@ -770,7 +792,7 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
       } else if (verb === "advance") {
         d = add(d, mul(f, along * HEAD_R * ADVANCE_K));
       } else if (verb in AWAY) {
-        d = add(d, mul(f, along * HEAD_R * (AWAY[verb] ?? 1)));
+        d = add(d, mul(f, along * HEAD_R * awayOf(verb)));
       } else if (verb in SHAKE_K) {
         d = add(d, mul(f, along * HEAD_R * (SHAKE_K[verb] ?? 1)));
       } else if (lens && (verb.startsWith("enter-") || verb.startsWith("exit-"))) {
@@ -798,7 +820,7 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
       continue;
     }
     const lunge = moveSharesAt(shot, p, t).find((m) => m.verb === "lunge");
-    const since = lunge ? lunge.s - SHOVE_LANDS : -1;
+    const since = lunge ? lunge.s - landsOf(shot, p) : -1;
     if (since <= 0) {
       continue;
     }
@@ -820,7 +842,7 @@ export const feetAt = (bl: Blocking, shot: Shot, t: number, lens?: LensOf): V3[]
       continue;
     }
     const lunge = moveSharesAt(shot, p, t).find((m) => m.verb === "lunge");
-    const since = lunge ? lunge.s - SHOVE_LANDS : -1;
+    const since = lunge ? lunge.s - landsOf(shot, p) : -1;
     if (since <= 0) {
       continue;
     }

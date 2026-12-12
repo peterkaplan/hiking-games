@@ -11,7 +11,18 @@ import type { V3 } from "../light";
 type Ctx2D = CanvasRenderingContext2D;
 
 /** Where a figure meets the floor, in frame pixels: the feet line, each foot's middle and width, and how tall it stands. */
-export type Ground = { feetY: number; feet: { x: number; w: number }[]; height: number; x0: number; x1: number };
+export type Ground = {
+  feetY: number;
+  feet: { x: number; w: number }[];
+  /** each sole's own lowest pixel, a foot set back higher in the frame than the one in front (the cel finish's sole shadows) */
+  soles: { x: number; w: number; y: number }[];
+  height: number;
+  x0: number;
+  x1: number;
+};
+
+/** A sole is the lowest pixel of its columns within this share of the figure's height over its lowest pixel. */
+const SOLE_BAND = 0.05;
 
 const PROBE = 4;
 let probe: HTMLCanvasElement | null = null;
@@ -26,6 +37,38 @@ const canvasOf = (c: HTMLCanvasElement | null, w: number, h: number) => {
     out.height = h;
   }
   return out;
+};
+
+/** Runs of columns whose lowest solid pixel lies within `reach` of the figure's lowest row, split where that pixel steps. */
+const solesOf = (solid: (x: number, y: number) => boolean, pw: number, bottom: number, reach: number) => {
+  const low: number[] = [];
+  for (let x = 0; x < pw; x += 1) {
+    let y = bottom;
+    while (y >= bottom - reach && !solid(x, y)) {
+      y -= 1;
+    }
+    low.push(y >= bottom - reach ? y : -1);
+  }
+  const soles: { x: number; w: number; y: number }[] = [];
+  let from = -1;
+  let deepest = -1;
+  for (let x = 0; x <= pw; x += 1) {
+    const y = x < pw ? (low[x] ?? -1) : -1;
+    const prev = x > 0 ? (low[x - 1] ?? -1) : -1;
+    const breaks = y < 0 || (from >= 0 && Math.abs(y - prev) > 1);
+    if (from >= 0 && breaks) {
+      soles.push({ x: ((from + x) / 2) * PROBE, w: (x - from) * PROBE, y: (deepest + 0.75) * PROBE });
+      from = -1;
+    }
+    if (y >= 0 && from < 0) {
+      from = x;
+      deepest = y;
+    } else if (y >= 0) {
+      deepest = Math.max(deepest, y);
+    }
+  }
+  // (a sliver a column or two wide is a toe's edge or a hem's corner, not a sole)
+  return soles.filter((s) => s.w > PROBE * 2);
 };
 
 /**
@@ -93,6 +136,7 @@ export const groundOf = (layer: HTMLCanvasElement): Ground | null => {
   return {
     feetY: (bottom + 0.75) * PROBE,
     feet: runs.map((r) => ({ x: ((r.x0 + r.x1 + 1) / 2) * PROBE, w: (r.x1 - r.x0 + 1) * PROBE })),
+    soles: solesOf(solid, pw, bottom, Math.max(2, Math.round((bottom - top + 1) * SOLE_BAND))),
     height: (bottom - top + 1) * PROBE,
     x0,
     x1,
@@ -144,10 +188,34 @@ export const castShadow = (into: Ctx2D, layer: HTMLCanvasElement, g: Ground, key
   into.restore();
 };
 
-/** The soft dark right under each foot, where it meets the floor. `u` is the figure's unit in frame pixels. */
-export const contactShadow = (into: Ctx2D, g: Ground, u: number, scale: number, strength: number) => {
+/**
+ * The soft dark right under each foot, where it meets the floor. `u` is the figure's unit in frame pixels. `hard`: a
+ * sole's shadow as the cel finish paints it, a flat dark the shoe's width with a short soft edge, not a blur.
+ */
+export const contactShadow = (into: Ctx2D, g: Ground, u: number, scale: number, strength: number, hard = false) => {
   into.save();
   into.setTransform(scale, 0, 0, scale, 0, 0);
+  if (hard) {
+    for (const foot of g.soles) {
+      // (wider than the shoe, and half of it below the sole's lowest pixel, so it shows past the shoe it lies under)
+      const rx = Math.max(0.28 * u, foot.w / 2 + 0.12 * u);
+      const ry = Math.max(2.5, 0.1 * u);
+      into.save();
+      into.translate(foot.x, foot.y - ry * 0.1);
+      into.scale(rx, ry);
+      const grad = into.createRadialGradient(0, 0, 0, 0, 0, 1);
+      grad.addColorStop(0, `rgba(0,0,0,${strength})`);
+      grad.addColorStop(0.78, `rgba(0,0,0,${strength})`);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      into.fillStyle = grad;
+      into.beginPath();
+      into.arc(0, 0, 1, 0, Math.PI * 2);
+      into.fill();
+      into.restore();
+    }
+    into.restore();
+    return;
+  }
   for (const foot of g.feet) {
     const rx = Math.max(0.3 * u, foot.w / 2 + 0.18 * u);
     const ry = Math.max(3, 0.13 * u);

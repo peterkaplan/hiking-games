@@ -427,6 +427,38 @@ const timeShot = (shot: Shot) => {
   }
 };
 
+/** Flags that sit or kneel someone down, which a shot seen past them from behind carries over from the one before. */
+const SAT_FLAGS = ["floor", "seat", "kerb", "kneeling", "seiza"];
+
+/** A script that names the cel finish for itself in its header (a manga page's shots name none, and only default to it). */
+const CEL_HEADER = /^STYLE:\s*cel\s*$/im;
+
+/**
+ * In the cel finish, someone seen past from behind (`fg`) with no posture written is as they were in the shot before in
+ * the same place: on the floor, kneeling, sat. (Nothing of their front is seen to say otherwise, and nothing has got
+ * them up.) Only for a script whose header names the cel finish: the manga pages parse their panels as shots too.
+ */
+const carryPostures = (episode: Episode, source: string) => {
+  if (!(episode.style === "cel" && CEL_HEADER.test(source))) {
+    return;
+  }
+  for (const [k, shot] of episode.shots.entries()) {
+    const before = episode.shots[k - 1];
+    if (!before || before.location !== shot.location) {
+      continue;
+    }
+    for (const subject of shot.subjects) {
+      if (!subject.flags.includes("fg") || subject.flags.some((f) => SAT_FLAGS.includes(f) || f === "lying")) {
+        continue;
+      }
+      const was = before.subjects.find((x) => x.id === subject.id)?.flags.find((f) => SAT_FLAGS.includes(f));
+      if (was) {
+        subject.flags = [...subject.flags, was];
+      }
+    }
+  }
+};
+
 export const parseScript = (source: string): Episode => {
   const episode: Episode = {
     title: "Untitled",
@@ -494,6 +526,7 @@ export const parseScript = (source: string): Episode => {
     });
   }
 
+  carryPostures(episode, source);
   let clock = 0;
   for (const shot of episode.shots) {
     timeShot(shot);

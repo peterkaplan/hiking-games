@@ -69,6 +69,13 @@ const THREE_QUARTER = 0.8;
 const PROFILE = Math.PI / 2 - 0.06;
 /** A lens above or below: how far it tips, and how much nearer parts grow. */
 const LOW_HIGH = { pitch: 0.42, persp: 1 / 11 };
+/**
+ * A trunk bowed on its knees for a thing on the floor (the world staging) bows at most this far (radians); past a
+ * bow of 1 the hips go this much further down and forward over the knees per radian (head radii).
+ */
+const KNEEL_BOW_MOST = 1.45;
+const KNEEL_DEEP_DOWN = 0.9;
+const KNEEL_DEEP_IN = 2.2;
 
 /**
  * How far round a posture is best seen, at the least: a bow, a run or a
@@ -826,10 +833,12 @@ export const solveBody = (o: BodyInput): Body => {
       }) as [Leg, Leg];
       // (a hand sent down for a thing on the floor in front (engine/reach.ts, the world staging only) bows the trunk
       // over the knees: the hips come forward over them and the chest goes on down)
-      const bow = clamp(o.reaching?.bend ?? 0, 0, 1.2);
+      // (deep, the weight goes forward over the knees and down, as someone on their knees reaches the floor in front)
+      const bow = clamp(o.reaching?.bend ?? 0, 0, KNEEL_BOW_MOST);
+      const deep = Math.max(0, bow - 1);
       chest += bow;
       pelvis += bow * 0.45;
-      hips = add(hips, [0, -bow * 0.25, bow * 0.35]);
+      hips = add(hips, [0, -bow * 0.25 - deep * KNEEL_DEEP_DOWN, bow * 0.35 + deep * KNEEL_DEEP_IN]);
       break;
     }
     case "seiza": {

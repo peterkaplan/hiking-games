@@ -16,7 +16,11 @@
  * worst and middle miss over the frames it is held there. For each one who plays to someone (the world staging):
  * how far round from the lens the line to them is, how far the body is drawn turned and so how much it is cheated to
  * the lens (fails past 20 degrees), and how far the drawn eyes' look misses the other's head (fails past 10 degrees,
- * worst over the shot). Ends with a summary. `--json=file` also writes the raw lines.
+ * worst over the shot). On the drawn picture (the pixel test, `--no-pixels` skips it): for each hand held on
+ * someone, the frame drawn as the film draws it at the first, middle and last instant it is held, and how far the
+ * reaching figure's own drawn hand, round the point it lands on, is from the other's drawn body, hair and clothes
+ * (px; fails past 4; `--pixel-crops=dir` saves what it measured, one picture an instant). In a shot in which someone lunges or is driven back, how far across the frame each drawn
+ * head goes (fails outside 15-85% of the width). Ends with a summary. `--json=file` also writes the raw lines.
  */
 const path = require("node:path");
 const esbuild = require("esbuild");
@@ -30,10 +34,123 @@ import { parseScript } from "./src/anime/engine/parse";
 import { EPISODES } from "./src/anime/episodes/index";
 import { setStyle } from "./src/anime/render/style";
 import { stagingReport } from "./src/anime/engine/staging-report";
+import { shotWorldOf } from "./src/anime/engine/camera";
+import { landingsOf } from "./src/anime/engine/reach";
+import { stageAt } from "./src/anime/engine/stage";
+import { drawFrame } from "./src/anime/render/index";
+import { setFigureTap } from "./src/anime/render/final";
 const ep = parseScript(EPISODES[__EPISODE__]);
 window.report = (only) => {
   setStyle(__STYLE__ || "cel");
   return JSON.parse(JSON.stringify(stagingReport(ep, only)));
+};
+// The pixel test: the frame drawn as the film draws it, each figure's own layer kept; then, round the point a hand
+// should land on, how far the reaching figure's drawn hand is from the drawn body (hair and clothes) of the other.
+const TIP = 0.4;
+const AROUND = 90;
+window.pixels = (asks) => {
+  setStyle(__STYLE__ || "cel");
+  const c = document.createElement("canvas");
+  c.width = 1080;
+  c.height = 1920;
+  const ctx = c.getContext("2d");
+  const out = [];
+  for (const a of asks) {
+    const shot = ep.shots[a.n - 1];
+    const s = a.s;
+    const layers = new Map();
+    setFigureTap((id, layer, pixel) => {
+      const keep = document.createElement("canvas");
+      keep.width = layer.width;
+      keep.height = layer.height;
+      keep.getContext("2d").drawImage(layer, 0, 0);
+      layers.set(id, { keep, pixel });
+    });
+    drawFrame(ctx, ep, shot.start + s, { mode: "final", guides: false });
+    setFigureTap(null);
+    const world = shotWorldOf(ep, shot, s, stageAt(shot, Math.floor(s * 12) / 12));
+    const l = landingsOf(shot, s).find((x) => x.index === a.index && x.side === a.side && x.gesture === a.gesture);
+    const me = world.figures.find((f) => f.index === a.index);
+    const them = world.figures.find((f) => f.index === a.otherIndex);
+    const mine = me && layers.get(me.place.subject.id);
+    const theirs = them && layers.get(them.place.subject.id);
+    if (!(l && me && them && mine && theirs)) {
+      out.push({ ...a, s, gap: null, why: !l ? "no landing" : "no layer" });
+      continue;
+    }
+    const px = mine.pixel;
+    const tip = Math.max(6, me.place.u * TIP);
+    const R = tip + AROUND;
+    const x0 = Math.max(0, Math.floor((l.hand.x - R) * px));
+    const y0 = Math.max(0, Math.floor((l.hand.y - R) * px));
+    const x1 = Math.min(mine.keep.width, Math.ceil((l.hand.x + R) * px));
+    const y1 = Math.min(mine.keep.height, Math.ceil((l.hand.y + R) * px));
+    const w = x1 - x0;
+    const h = y1 - y0;
+    if (w <= 0 || h <= 0) {
+      out.push({ ...a, s, gap: null, why: "off the frame" });
+      continue;
+    }
+    const A = mine.keep.getContext("2d").getImageData(x0, y0, w, h).data;
+    const B = theirs.keep.getContext("2d").getImageData(x0, y0, w, h).data;
+    // distance (canvas px, 8-way chamfer) from every pixel to the other's drawn body
+    const INF = 1e9;
+    const d = new Float32Array(w * h).fill(INF);
+    for (let i = 0; i < w * h; i += 1) if (B[i * 4 + 3] >= 128) d[i] = 0;
+    const D = Math.SQRT2;
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      const i = y * w + x;
+      let v = d[i];
+      if (x > 0) v = Math.min(v, d[i - 1] + 1);
+      if (y > 0) v = Math.min(v, d[i - w] + 1);
+      if (x > 0 && y > 0) v = Math.min(v, d[i - w - 1] + D);
+      if (x < w - 1 && y > 0) v = Math.min(v, d[i - w + 1] + D);
+      d[i] = v;
+    }
+    for (let y = h - 1; y >= 0; y -= 1) for (let x = w - 1; x >= 0; x -= 1) {
+      const i = y * w + x;
+      let v = d[i];
+      if (x < w - 1) v = Math.min(v, d[i + 1] + 1);
+      if (y < h - 1) v = Math.min(v, d[i + w] + 1);
+      if (x < w - 1 && y < h - 1) v = Math.min(v, d[i + w + 1] + D);
+      if (x > 0 && y < h - 1) v = Math.min(v, d[i + w - 1] + D);
+      d[i] = v;
+    }
+    // the reaching hand: its own drawn pixels within a hand's reach of the point it lands on
+    let best = INF;
+    let drawn = 0;
+    const cx = l.hand.x * px - x0;
+    const cy = l.hand.y * px - y0;
+    const r2 = (tip * px) ** 2;
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > r2) continue;
+      const i = y * w + x;
+      if (A[i * 4 + 3] < 128) continue;
+      drawn += 1;
+      best = Math.min(best, d[i]);
+    }
+    // (a picture of what was measured: the reaching figure red, the other blue, the point and the hand's reach marked)
+    const crop = document.createElement("canvas");
+    crop.width = w;
+    crop.height = h;
+    const cc = crop.getContext("2d");
+    const img = cc.createImageData(w, h);
+    for (let i = 0; i < w * h; i += 1) {
+      const a1 = A[i * 4 + 3] >= 128;
+      const b1 = B[i * 4 + 3] >= 128;
+      img.data[i * 4] = a1 ? 230 : 30;
+      img.data[i * 4 + 1] = a1 && b1 ? 200 : 30;
+      img.data[i * 4 + 2] = b1 ? 230 : 30;
+      img.data[i * 4 + 3] = 255;
+    }
+    cc.putImageData(img, 0, 0);
+    cc.strokeStyle = "#fff";
+    cc.beginPath();
+    cc.arc(cx, cy, tip * px, 0, Math.PI * 2);
+    cc.stroke();
+    out.push({ ...a, s, gap: drawn === 0 ? null : best >= INF ? null : best / px, why: drawn === 0 ? "no hand drawn at the mark" : best >= INF ? "nothing of the other near it" : "", crop: crop.toDataURL("image/png") });
+  }
+  return out;
 };
 `;
 
@@ -44,6 +161,10 @@ const EYE_FAIL = 10;
 const JUMP_FAIL = 0.5;
 // an arm whose hand has landed on someone straighter than this at the elbow is a stick held out (degrees)
 const ELBOW_FAIL = 150;
+// a hand drawn this far (frame px) or more off the other's drawn body while it is held on them is not touching
+const PIXEL_FAIL = 4;
+// with a lunge or a recoil in the shot, every drawn head stays within this share of the frame's width
+const ACROSS = [0.15, 0.85];
 
 const f1 = (v) => (v === null || v === undefined ? "  -" : v.toFixed(1));
 const f2 = (v) => v.toFixed(2);
@@ -52,7 +173,7 @@ const padL = (s, n) => String(s).padStart(n);
 
 const main = async () => {
   const built = await esbuild.build({
-    stdin: { contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)).replace("__STYLE__", JSON.stringify(process.env.STYLE || "")), resolveDir: root, loader: "ts" },
+    stdin: { contents: PAGE.replace("__EPISODE__", JSON.stringify(NAME)).replaceAll("__STYLE__", JSON.stringify(process.env.STYLE || "")), resolveDir: root, loader: "ts" },
     bundle: true,
     define: { __STYLE_ENV__: JSON.stringify(process.env.STYLE || ""), __PHOTO_ENV__: JSON.stringify(""), __SETS_ENV__: JSON.stringify(""), __STAGING_ENV__: JSON.stringify(process.env.STAGING || "") },
     write: false,
@@ -72,6 +193,39 @@ const main = async () => {
     return b ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [a];
   }) : null;
   const lines = await page.evaluate((o) => window.report(o), only);
+  // the pixel test, on the drawn picture: up to three instants each touching hand is held (first, middle, last)
+  const asks = [];
+  if (!process.argv.includes("--no-pixels")) {
+    for (const l of lines) {
+      for (const h of l.hands) {
+        // (a finger that stops short on purpose: at the lookdev instant, how far clear of the other's drawn body it is)
+        if (!h.touches && h.index !== undefined && h.hand) {
+          asks.push({ n: l.n, s: l.t, index: h.index, otherIndex: h.otherIndex, side: h.side, gesture: h.gesture, id: h.id });
+          continue;
+        }
+        if (!(h.touches && h.heldAt && h.heldAt.length > 0)) {
+          continue;
+        }
+        const at = h.heldAt;
+        const picks = [...new Set([at[0], at[Math.floor(at.length / 2)], at[at.length - 1]])];
+        for (const s of picks) {
+          asks.push({ n: l.n, s, index: h.index, otherIndex: h.otherIndex, side: h.side, gesture: h.gesture, id: h.id });
+        }
+      }
+    }
+  }
+  const measured = asks.length > 0 ? await page.evaluate((a) => window.pixels(a), asks) : [];
+  // --pixel-crops=dir: what the pixel test saw, one picture per instant (the reaching figure red, the other blue)
+  const crops = process.argv.find((a) => a.startsWith("--pixel-crops="));
+  if (crops) {
+    const dir = crops.slice(14);
+    require("node:fs").mkdirSync(dir, { recursive: true });
+    for (const m of measured) {
+      if (m.crop) {
+        require("node:fs").writeFileSync(path.join(dir, `shot${m.n}-${m.id}-${m.gesture}-${m.s.toFixed(2)}.png`), Buffer.from(m.crop.split(",")[1], "base64"));
+      }
+    }
+  }
   await browser.close();
   const out = [];
   const say = (s) => out.push(s);
@@ -84,6 +238,9 @@ const main = async () => {
   const jumpsAll = [];
   const hands = [];
   const looks = [];
+  const pixelHands = [];
+  const pixelShort = [];
+  const acrossAll = [];
   for (const l of lines) {
     say("");
     say(`shot ${l.n}  ${l.location} ${l.framing}  at ${l.t.toFixed(2)} s${l.from ? `  (cut from shot ${l.from})` : ""}`);
@@ -124,9 +281,27 @@ const main = async () => {
       const what = h.touches ? (h.held ? `  held ${h.held.samples} frames: worst ${h.held.worstPx.toFixed(0)} px (${f2(h.held.worstM)} m), median ${h.held.medianPx.toFixed(0)} px` : "") : `  (stops short on purpose; finger ${(h.aimOff ?? 0).toFixed(0)} deg off the face)`;
       const elbow = h.elbow === undefined || h.elbow === null ? "" : `  elbow ${h.elbow.toFixed(0)} deg as it lands${h.elbow > ELBOW_FAIL ? "  FAIL" : ""}`;
       say(`  hand ${pad(h.id, 5)} ${pad(h.gesture, 7)} ${pad(which, 5)} -> ${pad(h.other, 5)} ${pad(h.target, 8)} ${now}${what}${elbow}`);
+      const seen = measured.filter((m) => m.n === l.n && m.index === h.index && m.side === h.side && m.gesture === h.gesture);
+      if (seen.length > 0 && !h.touches) {
+        const want = l.people.find((p) => p.id === h.other)?.head.u ?? 0;
+        const m = seen[0];
+        const near = m.gap !== null && m.gap < want;
+        pixelShort.push({ id: `${h.id}@${l.n}`, near });
+        say(`       drawn: finger clear of the other's drawn body by ${m.gap === null ? m.why : `${m.gap.toFixed(0)} px`} (wants half a head's width, ${want.toFixed(0)} px, or more)${near ? "  FAIL" : ""}`);
+      } else if (seen.length > 0) {
+        const worst = Math.max(...seen.map((m) => (m.gap === null ? Number.POSITIVE_INFINITY : m.gap)));
+        pixelHands.push({ id: `${h.id}@${l.n}`, worst });
+        const each = seen.map((m) => `${m.s.toFixed(2)} s ${m.gap === null ? m.why : `${m.gap.toFixed(1)} px`}`).join(", ");
+        say(`       drawn: hand to the other's drawn body ${each}${worst > PIXEL_FAIL ? "  FAIL" : ""}`);
+      }
     }
     if (l.hands.length === 0 && l.pairs.length > 0) {
       say("  hand  (no gesture onto another body in this shot)");
+    }
+    for (const a of l.across ?? []) {
+      const out = a.least < ACROSS[0] || a.most > ACROSS[1];
+      acrossAll.push({ id: `${a.id}@${l.n}`, out });
+      say(`  frame ${pad(a.id, 5)} head across the frame over the shot ${(a.least * 100).toFixed(0)}-${(a.most * 100).toFixed(0)}% of the width${out ? `  FAIL (keep within ${ACROSS[0] * 100}-${ACROSS[1] * 100}% when someone lunges or is driven back)` : ""}`);
     }
     for (const k of l.looks ?? []) {
       looks.push(k);
@@ -163,6 +338,18 @@ const main = async () => {
     if (pts.length > 0) {
       say(`  fingers pointed (stopping short): ${pts.length}; aimed off the face by at most ${Math.max(...pts.map((h) => h.aimOff)).toFixed(0)} deg`);
     }
+  }
+  if (pixelHands.length > 0) {
+    const bad = pixelHands.filter((p) => p.worst > PIXEL_FAIL);
+    say(`  hands on the drawn picture (pixel test): ${pixelHands.length}; a drawn hand more than ${PIXEL_FAIL} px off the other's drawn body: ${bad.length}${bad.length > 0 ? `  FAIL (${bad.map((p) => p.id).join(", ")})` : ""}`);
+  }
+  if (pixelShort.length > 0) {
+    const bad = pixelShort.filter((p) => p.near);
+    say(`  fingers stopping short, on the drawn picture: ${pixelShort.length}; nearer the other's body than half a head's width: ${bad.length}${bad.length > 0 ? `  FAIL (${bad.map((p) => p.id).join(", ")})` : ""}`);
+  }
+  if (acrossAll.length > 0) {
+    const bad = acrossAll.filter((a) => a.out);
+    say(`  heads kept across the frame in shots with a lunge or a recoil: ${acrossAll.length}; outside ${ACROSS[0] * 100}-${ACROSS[1] * 100}%: ${bad.length}${bad.length > 0 ? `  FAIL (${bad.map((a) => a.id).join(", ")})` : ""}`);
   }
   if (looks.length > 0) {
     const cheats = looks.map((k) => Math.abs(k.cheat)).sort((a, b) => a - b);

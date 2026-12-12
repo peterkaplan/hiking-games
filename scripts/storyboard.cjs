@@ -47,6 +47,11 @@ window.sheet = async (mode) => {
         at = Math.min(s.duration - 0.05, hit + 0.5);
       }
     }
+    // (in the cel finish, doors slammed in the shot are drawn while the gap is still open: shut, nothing shows)
+    const shut = s.fxAt?.shut;
+    if (ep.style === "cel" && shut !== undefined && at >= shut) {
+      at = Math.max(0.05, shut - 0.12);
+    }
     drawFrame(ctx, ep, s.start + at, { mode, guides: true });
     sctx.drawImage(c, (i % COLS) * cw, Math.floor(i / COLS) * ch);
   }

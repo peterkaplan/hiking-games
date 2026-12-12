@@ -223,6 +223,13 @@ const drawLamps = (ctx: Ctx2D, cam: ReturnType<typeof cameraOf> | null, streak =
   ctx.restore();
 };
 
+/** For tools (staging-check's pixel test): each cast figure's own layer as drawn, before it is laid on the picture. */
+type FigureTap = (id: string, layer: HTMLCanvasElement, pixel: number) => void;
+let figureTap: FigureTap | null = null;
+export const setFigureTap = (tap: FigureTap | null) => {
+  figureTap = tap;
+};
+
 /** The set, painted to its own layer. Still sets are painted once per shot. */
 const setFor = (ctx: Ctx2D, shot: Shot, localT: number, time: number, view: SetView | null) => {
   const k = ctx.canvas.width / W;
@@ -1426,6 +1433,11 @@ const shadowIn3d = (planes: CastPlanes, layer: HTMLCanvasElement, place: Staged,
     // red carpet as on pale stone
     const floorLit = floorLitAt(set3dCanvas, f, place.u);
     contactShadow(planes.under, ground, place.u * pixel * CONTACT_SPREAD, planes.under.canvas.width / layer.width, CONTACT_DARK + CONTACT_DARKER * (1 - floorLit));
+    // (in the cel finish each sole also stands on a hard dark of its own, the set's shade under the shoe: the figure
+    // stands on the floor and does not hover over a soft blob)
+    if (styleNow() === "cel" && stagingOn() && !place.subject.flags.some((x) => SAT_FLAGS.has(x))) {
+      contactShadow(planes.under, ground, place.u * pixel, planes.under.canvas.width / layer.width, SOLE_DARK + SOLE_DARKER * (1 - floorLit), true);
+    }
     planes.used.under = true;
     if (light.reflect) {
       reflection(planes.under, layer, ground, light.reflect, pixel);
@@ -1469,6 +1481,12 @@ const shadowIn3d = (planes: CastPlanes, layer: HTMLCanvasElement, place: Staged,
   planes.used.shade = true;
 };
 
+/** Under each standing sole, in the cel finish: this dark on white (alpha), and this much darker on black. */
+const SOLE_DARK = 0.55;
+const SOLE_DARKER = 0.3;
+/** Sitting, kneeling or lying, nothing stands on a sole. */
+const SAT_FLAGS = new Set(["floor", "seat", "kerb", "kneeling", "seiza", "lying"]);
+
 /** The dark where a 3D figure's feet meet the floor: this much wider than the shade's, and this dark on white (alpha) ... */
 const CONTACT_SPREAD = 2.6;
 const CONTACT_DARK = 0.35;
@@ -1482,14 +1500,15 @@ const floorLitAt = (set: HTMLCanvasElement | null, f: FigureIn3d, u: number) => 
 };
 
 /** Hide what of a figure the set stands in front of (a door's leaf, a pillar): from the set's distance, pixel by pixel. */
-const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<World3d["depth"]>, pixel: number, margin: number) => {
+const occlude = (layer: HTMLCanvasElement, f: FigureIn3d, depth: NonNullable<World3d["depth"]>, pixel: number, margin: number, drawnX = f.place.x) => {
   const cw = layer.width;
   const ch = layer.height;
   const kx = depth.width / cw;
   const ky = depth.height / ch;
   const u = f.place.u * pixel;
-  const x0 = Math.max(0, Math.floor(f.place.x * pixel - 6 * u));
-  const x1 = Math.min(cw, Math.ceil(f.place.x * pixel + 6 * u));
+  // (a shape drawn away from where the figure stands, a man in the gap of the doors he shuts, is looked over there too)
+  const x0 = Math.max(0, Math.floor(Math.min(f.place.x, drawnX) * pixel - 6 * u));
+  const x1 = Math.min(cw, Math.ceil(Math.max(f.place.x, drawnX) * pixel + 6 * u));
   const y0 = Math.max(0, Math.floor(f.top.y * pixel - 2 * u));
   const y1 = Math.min(ch, Math.ceil(f.floor.y * pixel + 1.5 * u));
   if (x1 <= x0 || y1 <= y0) {
@@ -1939,9 +1958,7 @@ export const drawCast = (
     // (in a 3D set the leaves are there to hide it: what of it the set hides goes, below)
     const gap = silhouette && shot.location === "doors" && !world3d ? doorGap(shot, localT) : null;
     const fig3 = world3d?.byPlace.get(place) ?? null;
-    // (where the drawn shape of a man shutting the doors has its eyes, when it is not where the rig's head is)
-    let manEyes: { x: number; y: number } | null = null;
-    // (in a 3D set, a man shutting the doors on himself is the drawn shape too, his hands riding the leaves' edges)
+    // (in a 3D set, a man shutting the doors on himself: where the leaves' edges are)
     const shutting = silhouette && fig3 && world3d && shot.fx.includes("shut") && lookFor(episode, place.subject.id).male ? leafGap3d(shot, fig3, world3d, localT) : null;
     if (silhouette && !cel) {
       // lit from behind, the figure throws its shadow down the floor towards the lens
@@ -2008,7 +2025,9 @@ export const drawCast = (
       setKeyLight([light.screenKey[0] * facing, light.screenKey[1], light.screenKey[2]]);
       // (the cast seam's CharState.key, [screenKey.x * facing, screenKey.y] for the head and hands, goes here once it lands)
     }
-    if (silhouette && (shutting || !cel) && lookFor(episode, place.subject.id).male) {
+    // (standing in the room he is his own posed figure against the light, his hands on the leaves: engine/reach.ts)
+    const posedShut = Boolean(shutting && stagingOn());
+    if (silhouette && ((shutting && !posedShut) || !cel) && lookFor(episode, place.subject.id).male) {
       // against the light a man is one drawn shape, at a grown man's proportions; the rig's big head reads as a boy
       // ...whose arms follow the rig's when they are thrown wide
       // ...or reach out to the leaves he is pushing shut
@@ -2019,10 +2038,6 @@ export const drawCast = (
       const spread = Math.max(pushing, clamp((Math.min(act.pose.lead.upper, act.pose.rear.upper) - 0.2) / 0.75));
       const feet = shutting ? shutting.feet : place.y + place.u * 15.3;
       drawStandingMan(lctx, (shutting ? shutting.centre : place.x) + peekOf(shot, place), feet, place.u * 17.4, spread);
-      if (shutting && stagingOn()) {
-        // (square to the lens in the gap, his eyes either side of the drawn head's middle)
-        manEyes = { x: shutting.centre + peekOf(shot, place), y: feet - place.u * 17.4 * (1 - 0.066) + place.u * 0.15 };
-      }
     } else {
       // under the photography a kerb sat on is printed apart, in the scene's light, and laid with the set (below)
       const seatSink = planes && light && !armsOnly ? seatLayerFor(layer) : null;
@@ -2146,26 +2161,13 @@ export const drawCast = (
       lctx.shadowColor = look.eye;
       lctx.shadowBlur = 30 * pixel;
       const facing = place.turn < 0 ? -1 : 1;
-      const eyes = manEyes
-        ? ([
-            [-0.32, 0.15],
-            [0.32, 0.15],
-          ] as const)
-        : ([
-            [-0.07, 0.2],
-            [0.53, 0.13],
-          ] as const);
+      const eyes = [
+        [-0.07, 0.2],
+        [0.53, 0.13],
+      ] as const;
       for (const [ex, ew] of eyes) {
         lctx.beginPath();
-        lctx.ellipse(
-          (manEyes?.x ?? place.x) + ex * facing * place.u,
-          manEyes ? manEyes.y : place.y + 0.2 * place.u,
-          ew * place.u,
-          0.05 * place.u,
-          0,
-          0,
-          Math.PI * 2
-        );
+        lctx.ellipse(place.x + ex * facing * place.u, place.y + 0.2 * place.u, ew * place.u, 0.05 * place.u, 0, 0, Math.PI * 2);
         lctx.fill();
       }
       lctx.shadowBlur = 0;
@@ -2207,8 +2209,9 @@ export const drawCast = (
       shadowIn3d(planes, layer, place, fig3, world3d, light, pixel);
     }
     if (fig3 && world3d?.depth) {
-      occlude(layer, fig3, world3d.depth, pixel, silhouette && shot.location === "doors" ? OCCLUDE_DOORWAY : OCCLUDE_MARGIN);
+      occlude(layer, fig3, world3d.depth, pixel, silhouette && shot.location === "doors" ? OCCLUDE_DOORWAY : OCCLUDE_MARGIN, shutting && stagingOn() ? shutting.centre : fig3.place.x);
     }
+    figureTap?.(place.subject.id, layer, pixel);
     const dest = planes && past ? planes.near : (planes?.mid ?? ctx);
     if (planes && past) {
       planes.used.near = true;
@@ -2272,7 +2275,7 @@ export const drawCast = (
     if (gap !== null && shot.fx.includes("shut")) {
       drawPush(planes?.mid ?? ctx, place, gap);
     }
-    if (shutting) {
+    if (shutting && !stagingOn()) {
       drawPush(planes?.mid ?? ctx, place, shutting.gap, shutting.centre, shutting.feet);
     }
   }

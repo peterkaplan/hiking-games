@@ -7,8 +7,9 @@ import { footprintOf } from "./blocking";
 import { type Body, type Grip, type HandGoal, PITCH_PIVOT, perspAt, pitched, type Reaching, restOf, toView, type V3, type View, yawed } from "./body";
 import { W } from "./layout";
 import { type Build, type Skeleton, type SkeletonOpts, skeleton } from "./rig";
-import { moveSharesAt, type Staged } from "./stage";
+import { lungeBeatsOf, moveSharesAt, SHOVE_OFF, type Staged, shoveHeldOf } from "./stage";
 import type { Episode, Shot } from "./types";
+import { smooth } from "./util";
 
 /**
  * HANDS LAND ON PEOPLE. In the world staging (the cel finish's 3D sets) a gesture aimed at someone else puts the hand
@@ -165,6 +166,7 @@ const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+const unitOf = (a: V3): V3 => mul(a, 1 / Math.max(1e-9, len(a)));
 const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
@@ -178,7 +180,7 @@ const chestOf = (body: Body, p: V3): V3 => {
 const frontOf = (d: Drawn) => footprintOf(d.look).frontU / HEAD_R;
 
 /** The places on a body a hand goes to. Each is on the side `s` (-1, 1: the body's own sides) toward the one reaching. */
-type Mark = "collar" | "shoulder" | "arm" | "chest" | "face" | "brow" | "cheek" | "lips";
+type Mark = "collar" | "shoulder" | "arm" | "forearm" | "chest" | "face" | "brow" | "cheek" | "lips";
 
 const markOn = (d: Drawn, mark: Mark, s: number): { at: V3; body: boolean } | null => {
   const body = d.sk.body;
@@ -205,6 +207,16 @@ const markOn = (d: Drawn, mark: Mark, s: number): { at: V3; body: boolean } | nu
       const mid = a ? a.mid : add(root, [s * 0.3, -b.upperArm, 0]);
       const on = mix(root, mid, 0.36);
       return { at: add(on, [s * b.armW * 0.55, 0, b.armW * 0.3]), body: true };
+    }
+    case "forearm": {
+      // the forearm a little below the elbow, on its outer side
+      const i = s < 0 ? 0 : 1;
+      const a = body.arms[i];
+      const root = body.shoulders[i] as V3;
+      const mid = a ? a.mid : add(root, [s * 0.3, -b.upperArm, 0]);
+      const end = a ? a.end : add(mid, [s * 0.1, -b.foreArm, 0.15]);
+      const on = mix(mid, end, 0.4);
+      return { at: add(on, [s * b.armW * 0.5, 0, b.armW * 0.3]), body: true };
     }
     case "chest":
       return { at: chestOf(body, [s * 0.45, -(b.shoulderY + 1.35), front]), body: true };
@@ -258,7 +270,7 @@ const spotOn = (them: Drawn, mark: Mark, from: Spot, scale: number, taken = 0): 
  * A gesture aimed at someone: which hands (1 the lead, -1 the other), where on them, what the hand does, how far past
  * the wrist the part that touches is (in the hand's length), and whether it touches or stops short.
  */
-type Aim = { side: number; mark: Mark; grip: Grip; tip: number; aim?: "along" | "up"; short?: number };
+type Aim = { side: number; mark: Mark; grip: Grip; tip: number; aim?: "along" | "up"; short?: number; same?: boolean };
 type Beat = { aims: Aim[]; pull?: number };
 
 const BEATS: Record<string, Beat> = {
@@ -274,11 +286,38 @@ const BEATS: Record<string, Beat> = {
     ],
   },
   // a finger at the face: stopped short of it, or (with a lunge) its tip on the brow
-  point: { aims: [{ side: 1, mark: "face", grip: "point", tip: 0.98, aim: "along", short: 3.4 }] },
+  // (the drawn pointing finger ends 0.7 of the hand's length past the wrist: measured on the drawn picture)
+  point: { aims: [{ side: 1, mark: "face", grip: "point", tip: 0.7, aim: "along", short: 3.4 }] },
+  // an open hand held out to them, up at their face from the floor, the arm near straight: it never lands
+  reach: { aims: [{ side: 1, mark: "face", grip: "open", tip: 0.5, aim: "along", short: 2 }] },
 };
 
-/** A point thrown with a lunge puts the fingertip on the brow. */
-const touchesWith = (p: Staged, gesture: string) => gesture !== "point" || (p.subject.moves ?? []).some((m) => m.verb === "lunge");
+/**
+ * In the cel finish a guard takes a man by the arm with both hands, one round the upper arm and the other round the
+ * forearm of the same arm below the elbow: the arm is pinned, not touched.
+ */
+const BEATS_CEL: Record<string, Beat> = {
+  grab: {
+    aims: [
+      { side: 1, mark: "arm", grip: "grip", tip: 0.4 },
+      { side: -1, mark: "forearm", grip: "grip", tip: 0.4, same: true },
+    ],
+    pull: 0.35,
+  },
+};
+const beatFor = (gesture: string): Beat | undefined => (styleNow() === "cel" ? (BEATS_CEL[gesture] ?? BEATS[gesture]) : BEATS[gesture]);
+
+/**
+ * A finger stopping short of someone stays this far from the middle of their face (of their head's radius in the
+ * frame), and (someone far behind, small in the frame) this far of the pointer's own head radius: a finger stopped a
+ * head short of a small far figure still reads, at the pointer's size, as a touch.
+ */
+const POINT_CLEAR = 2.2;
+const POINT_CLEAR_OWN = 2;
+
+/** A point thrown with a lunge puts the fingertip on the brow; a reach stops short. */
+const touchesWith = (p: Staged, gesture: string) =>
+  gesture !== "reach" && (gesture !== "point" || (p.subject.moves ?? []).some((m) => m.verb === "lunge"));
 
 /** How far a figure is into a gesture: 1 while it is made, rising as it is struck and falling as the next one is. */
 const weightOf = (p: Staged, gesture: string) => {
@@ -361,26 +400,34 @@ const PULL_NOD = 0.1;
 /** A held figure that struggles twists its chest this far either way (radians), this many times a second. */
 const STRUGGLE_TWIST = 0.25;
 const STRUGGLE_RATE = 3.5;
-/** A lunge (stage.ts) draws back for this long, then drives in over this long: its feet have landed at the sum. */
-const LUNGE_WIND = 0.12;
-const LUNGE_DRIVE = 0.16;
+/**
+ * Someone held by the arms (a guard's `grab`, the cel finish) has them pinned at the sides and a little behind (head
+ * radii out, behind), the elbows back; fighting it, the shoulders drive the arms forward and back against the grips
+ * this far (head radii) and the trunk heaves forward at the hips this far (radians), twice to each twist.
+ */
+const PIN_OUT = 0.45;
+const PIN_BACK = 0.55;
+const PIN_DRIVE = 0.4;
+const PIN_HEAVE = 0.14;
 
 /** A hand going for someone while the feet still carry the body in is already this far into its gesture: out on a bent arm. */
 const ON_THE_WAY = 0.15;
-/** A shove's hands stay on this long after its lunge begins, then come off over this long (seconds). */
-const BLOW_HELD = 0.42;
-const BLOW_OFF = 0.3;
-
-/** How much of a shove's hands are still on: 1 until the blow has landed and been followed through, then 0. */
+/** How much of a shove's hands are still on: 1 until the blow has landed and been followed through (stage.ts
+ * shoveHeldOf), then 0. */
 const blowOff = (shot: Shot, p: Staged, localT: number) => {
   const lunge = moveSharesAt(shot, p, localT).find((m) => m.verb === "lunge");
-  return lunge ? 1 - clamp((lunge.s - BLOW_HELD) / BLOW_OFF) : 1;
+  return lunge ? 1 - clamp((lunge.s - shoveHeldOf(shot, p.subject)) / SHOVE_OFF) : 1;
 };
 
-/** How far a figure's lunge has carried it in, 0 to 1 (1 if it is not lunging this shot). */
+/** How far a figure's lunge has carried it in, 0 to 1 (1 if it is not lunging this shot): it draws back, then drives
+ * in (stage.ts lungeBeatsOf), its feet landing at the end of the drive. */
 const lungeIn = (shot: Shot, p: Staged, localT: number) => {
   const lunge = moveSharesAt(shot, p, localT).find((m) => m.verb === "lunge");
-  return lunge ? clamp((lunge.s - LUNGE_WIND) / LUNGE_DRIVE) ** 1.5 : 1;
+  if (!lunge) {
+    return 1;
+  }
+  const { wind, drive } = lungeBeatsOf(shot, p.subject);
+  return clamp((lunge.s - wind) / drive) ** 1.5;
 };
 
 /** The hand reached for, and where it ended up: for the staging check. */
@@ -431,8 +478,16 @@ export const landingsOf = (shot: Shot, localT: number): Landing[] => landings.ge
 /** How the trunk goes after a reach: the bow at the hips (radians) and the knees bent (head radii the hips go down). */
 type Lean = { bend: number; crouch: number };
 
-/** `lunges`: the hand is thrown with a lunge (it is cocked while the body winds back, and goes out with the drive). */
-type Job = { me: Drawn; them: Drawn; gesture: string; beat: Beat; weight: number; lunges?: boolean };
+/**
+ * `lunges`: the hand is thrown with a lunge (it is cocked while the body winds back, and goes out with the drive);
+ * `off`: a shove's hand coming off after the blow (its weight falling, not rising).
+ */
+type Job = { me: Drawn; them: Drawn; gesture: string; beat: Beat; weight: number; lunges?: boolean; off?: boolean };
+/** A shove's arm, as its hand comes off, falls to hang this way from the shoulder (body space), this long (of its reach). */
+const HANG: V3 = [0.12, -1, 0.1];
+const HANG_LONG = 0.95;
+/** ...and its hand turns from flat on them to hang as a hand at rest does (body.ts atRest). */
+const HANG_AIM = 1.5;
 
 /** The arrived pose of a figure (its hands where the gesture puts them, not on the way), with these hands and lean. */
 const arrived = (place: Staged, gesture: string, reaching: Reaching): Staged => ({ ...place, gesture, gestureFrom: undefined, blend: undefined, reaching });
@@ -477,6 +532,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
     ...(pulled?.nod ? { nod: pulled.nod } : {}),
   });
   let taken = 0;
+  let lastSide = 0;
   for (const a of beat.aims) {
     let touches = touchesWith(me.place, gesture);
     const shoulderRig = (a.side > 0 ? me.sk.right : me.sk.left).shoulder;
@@ -496,7 +552,8 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
     }
     const markOf = (t: boolean): Mark => (a.mark === "face" && t ? "brow" : a.mark === "chest" && low ? "shoulder" : a.mark);
     let mark = markOf(touches);
-    let goal = spotOn(them, mark, from, scale, taken);
+    // (a second hand on the same arm as the first: that arm, not the other one)
+    let goal = spotOn(them, mark, from, scale, a.same ? -lastSide : taken);
     if (!goal) {
       continue;
     }
@@ -518,8 +575,22 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
           const dist = len(line);
           // (out along the line, the arm near straight; someone close is jabbed at from a bent arm, short of them)
           const reachTip = handLen * tip;
-          const out = Math.min(span * 0.92, Math.max(dist - (a.short ?? 3) - reachTip, Math.min(span * 0.78, dist - reachTip - 1.2), span * 0.4));
-          const wrist = add(s0, mul(line, out / Math.max(0.01, dist)));
+          let out = Math.min(span * 0.92, Math.max(dist - (a.short ?? 3) - reachTip, Math.min(span * 0.78, dist - reachTip - 1.2), span * 0.4));
+          let wrist = add(s0, mul(line, out / Math.max(0.01, dist)));
+          // (in the cel finish, the drawn fingertip stays clear of the other's drawn head by half its width or more,
+          // however small they are in the frame: a finger beside a far face reads as a touch)
+          for (let k = 0; k < 4 && styleNow() === "cel"; k += 1) {
+            const rr = bodyToRig(me.view, wrist);
+            const ang = Math.atan2(goalRig.y - rr.y, goalRig.x - rr.x);
+            const tipAt = rigToFrame(me, { x: rr.x + Math.cos(ang) * reachTip, y: rr.y + Math.sin(ang) * reachTip });
+            const off = Math.hypot(tipAt.x - at.x, tipAt.y - at.y);
+            const want = Math.max(them.place.u * POINT_CLEAR, me.place.u * POINT_CLEAR_OWN);
+            if (off >= want || out <= span * 0.3) {
+              break;
+            }
+            out = Math.max(span * 0.3, out - (want - off) / Math.max(1, u));
+            wrist = add(s0, mul(line, out / Math.max(0.01, dist)));
+          }
           const r = bodyToRig(me.view, wrist);
           wristRig = { x: r.x, y: r.y };
           z = r.z;
@@ -629,7 +700,16 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       const cocked = job.lunges === true && styleNow() === "cel";
       const out = cocked ? OUT_COCKED : OUT_FAR;
       const most = span * (out + (OUT_NEAR - out) * job.weight ** 2);
-      if (sh && line && dist > most) {
+      if (job.off && sh && line && dist > 1e-6) {
+        // a shove's hand coming off them: the arm falls from the shoulder, long, to hang at the side (it is not drawn
+        // back bent with the palm up and out, a hand held out to present something)
+        const k = smooth(1 - job.weight);
+        const hang = unitOf([a.side * HANG[0], HANG[1], HANG[2]]);
+        const dir = unitOf(add(mul(line, (1 - k) / dist), mul(hang, k)));
+        const hand = add(sh, mul(dir, dist + (span * HANG_LONG - dist) * k));
+        const aim = (chosen.goal.aim ?? HANG_AIM) + (HANG_AIM - (chosen.goal.aim ?? HANG_AIM)) * k;
+        chosen = { ...chosen, goal: { ...chosen.goal, hand, aim } };
+      } else if (sh && line && dist > most) {
         const hand = add(sh, mul(line, most / Math.max(1e-6, dist)));
         const goal2 = { ...chosen.goal, hand: cocked ? add(hand, [0, -span * COCK_DROP * (1 - job.weight) ** 2, 0]) : hand };
         chosen = { ...chosen, goal: goal2 };
@@ -644,6 +724,7 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       continue;
     }
     taken = beat.aims.length > 1 ? goal.s : 0;
+    lastSide = goal.s;
     hands.push(chosen.goal);
     trunk = { bend: Math.max(trunk.bend, chosen.lean.bend), crouch: Math.max(trunk.crouch, chosen.lean.crouch) };
     const touch = tipOf(chosen.sk, me, a.side, touches ? chosen.tip : a.tip);
@@ -676,7 +757,11 @@ export const PICK_GESTURE = "reach";
 export type FloorPick = { index: number; at: Spot; weight: number };
 
 /** The trunk bows this far at the hips (radians) for a thing on the floor: tried in turn until the hand gets there. */
-const PICK_LEANS = [0, 0.2, 0.4, 0.55, 0.7, 0.85];
+const PICK_LEANS = [0, 0.2, 0.4, 0.55, 0.7, 0.85, 1.05];
+/** ...and on to these, in the cel finish (on the knees the body goes forward onto the hand). */
+const PICK_LEANS_DEEP = [1.2, 1.32, 1.45];
+/** ...and the chest turned on the hips toward it, tried in this order (radians, the cel finish). */
+const PICK_TWISTS = [0, 0.35, -0.35, 0.7, -0.7];
 
 /**
  * The lead hand sent to a point on the floor and closed on what lies there: the wrist short of it along the arm, the
@@ -692,14 +777,22 @@ const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
   const k = handSizeOf(Boolean(me.look?.male)) * HAND_SCALE * 0.4;
   const w: Pt = { x: goalRig.x - Math.cos(aim) * k, y: goalRig.y - Math.sin(aim) * k };
   const goal: HandGoal = { gesture, side, hand: rigToBody(me.view, w, z), pole: poleFor(side, false), grip: "grip", aim };
-  let best = { bend: 0, miss: Number.POSITIVE_INFINITY, sk: me.sk };
-  for (const bend of PICK_LEANS) {
-    const sk = resolve(me, arrived(me.place, gesture, { hands: [goal], bend }));
-    const miss = Math.hypot(sk.right.hand.x - w.x, sk.right.hand.y - w.y);
-    if (miss < best.miss - 0.05) {
-      best = { bend, miss, sk };
+  let best = { bend: 0, twist: 0, miss: Number.POSITIVE_INFINITY, sk: me.sk };
+  // (in the cel finish a thing lying off to one side, toward the lens or away, is bowed to with the chest turned toward
+  // it, so the hand goes down onto it, not into the air beside it)
+  const twists = styleNow() === "cel" ? PICK_TWISTS : [0];
+  for (const twist of twists) {
+    for (const bend of styleNow() === "cel" ? [...PICK_LEANS, ...PICK_LEANS_DEEP] : PICK_LEANS) {
+      const sk = resolve(me, arrived(me.place, gesture, { hands: [goal], bend, ...(twist === 0 ? {} : { twist }) }));
+      const miss = Math.hypot(sk.right.hand.x - w.x, sk.right.hand.y - w.y);
+      if (miss < best.miss - 0.05) {
+        best = { bend, twist, miss, sk };
+      }
+      if (miss < ARRIVED) {
+        break;
+      }
     }
-    if (miss < ARRIVED) {
+    if (best.miss < ARRIVED) {
       break;
     }
   }
@@ -710,7 +803,7 @@ const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
     const thigh = mix(leg.root, leg.mid, 0.6);
     hands.push({ gesture, side: -side, hand: add(thigh, [-side * 0.3, 0.5, 0.25]), pole: [-side * 0.9, 0, -0.6], grip: "flat", aim: 1.2 });
   }
-  return { hands, ...(best.bend > 0 ? { bend: best.bend * weight } : {}) };
+  return { hands, ...(best.bend > 0 ? { bend: best.bend * weight } : {}), ...(best.twist === 0 ? {} : { twist: best.twist * weight }) };
 };
 
 /** What decides a figure's pose and where the lens has it, as a key (all of its place but the script's own subject). */
@@ -728,12 +821,128 @@ const solvedOf = (shot: Shot) => {
   return m;
 };
 
+/** A finger driven onto the brow snaps the head back this far (radians, chin up), over this long, easing back over this long (s). */
+const POKE_SNAP = 0.32;
+const POKE_RISE = 0.05;
+const POKE_EASE = 0.3;
+
+/** Seconds since a point thrown with a lunge landed (its drive done), or null before it has. */
+const pokedFor = (shot: Shot, p: Staged, localT: number): number | null => {
+  const lunge = moveSharesAt(shot, p, localT).find((m) => m.verb === "lunge");
+  if (!lunge) {
+    return null;
+  }
+  const { wind, drive } = lungeBeatsOf(shot, p.subject);
+  const since = lunge.s - wind - drive;
+  return since >= 0 ? since : null;
+};
+
+/** Someone taken by the collar starts for the fist this far into its hold (its weight), and has it at the end. */
+const CLUTCH_FROM = 0.55;
+/** ...the second hand this far up the forearm from the wrist (times the knuckles' distance from the wrist). */
+const CLUTCH_UP = 2;
+/** ...and the two wrenched this far across the forearm either way as they struggle (of the same). */
+const CLUTCH_WRENCH = 0.5;
+
+/** Both arms of someone held by them pinned at the sides, `k` of the way from hanging, and the heave of their fight. */
+const pinnedArms = (episode: Episode, shot: Shot, f: SeenFigure, localT: number, gesture: string, k: number) => {
+  const drawn = drawnOf(episode, f);
+  const body = drawn?.sk.body;
+  if (!(drawn && body)) {
+    return null;
+  }
+  const span = drawn.build.upperArm + drawn.build.foreArm;
+  const fights = moveSharesAt(shot, f.place, localT).find((m) => m.verb === "struggle" && m.s >= 0);
+  const phase = fights ? fights.s * STRUGGLE_RATE * Math.PI * 2 : 0;
+  const hands: HandGoal[] = [];
+  for (const side of [-1, 1]) {
+    const sh = body.shoulders[side < 0 ? 0 : 1];
+    if (!sh) {
+      continue;
+    }
+    // (as the chest twists one way the arm on that side is driven forward against its grip, the other back)
+    const drive = fights ? Math.sin(phase) * side * PIN_DRIVE : 0;
+    const hang: V3 = add(sh, [side * 0.3, -span * 0.95, 0.2]);
+    const pin: V3 = add(sh, [side * PIN_OUT, -span * 0.86, -PIN_BACK + drive]);
+    hands.push({ gesture, side, hand: add(hang, mul(sub(pin, hang), k)), pole: [side * 0.55, -0.25, -1], grip: "fist" });
+  }
+  const heave = fights ? PIN_HEAVE * k * (0.5 + 0.5 * Math.sin(phase * 2)) : 0;
+  return { hands, heave };
+};
+
+/** Both hands sent from where they hang to two points on the frame (the lead to the first), `k` of the way. */
+const clutch = (them: Drawn, gesture: string, spots: [Spot, Spot], k: number): HandGoal[] => {
+  const hands: HandGoal[] = [];
+  const span = them.build.upperArm + them.build.foreArm;
+  for (const [i, at] of spots.entries()) {
+    const side = i === 0 ? 1 : -1;
+    const sh = them.sk.body?.shoulders[side < 0 ? 0 : 1];
+    const shoulderRig = (side > 0 ? them.sk.right : them.sk.left).shoulder;
+    if (!sh) {
+      continue;
+    }
+    const goalRig = frameToRig(them, at);
+    const aim = Math.atan2(goalRig.y - shoulderRig.y, goalRig.x - shoulderRig.x);
+    // (the palm closes over the spot: the wrist stands short of it along the arm)
+    const short = handSizeOf(Boolean(them.look?.male)) * HAND_SCALE * 0.4;
+    const w: Pt = { x: goalRig.x - Math.cos(aim) * short, y: goalRig.y - Math.sin(aim) * short };
+    const target = rigToBody(them.view, w, (them.f.depth - at.depth) / HEAD_R);
+    const hang: V3 = add(sh, [side * 0.3, -span * 0.95, 0.2]);
+    const hand = add(hang, mul(sub(target, hang), k));
+    hands.push({ gesture, side, hand, pole: poleFor(side, false), grip: "grip", aim });
+  }
+  return hands;
+};
+
+/** A man shutting doors on himself (camera.ts inTheGap): whose hands, and the leaves' meeting edges as the frame has them. */
+export type LeafPush = { index: number; edges: [Spot, Spot] };
+
+/**
+ * Both hands of someone in the gap of doors being shut sent onto the leaves' meeting edges, the palm flat on each,
+ * each hand to the edge on its own side of the frame.
+ */
+/** How far the fingers of a hand flat on a leaf lean out from straight up (of the rise). */
+const PUSH_FINGERS_OUT = 0.3;
+
+const pushHands = (me: Drawn, gesture: string, edges: [Spot, Spot]): HandGoal[] => {
+  const shoulders = [1, -1].map((side) => ({ side, x: rigToFrame(me, (side > 0 ? me.sk.right : me.sk.left).shoulder).x }));
+  shoulders.sort((a, b) => a.x - b.x);
+  const sorted = [...edges].sort((a, b) => a.x - b.x);
+  const hands: HandGoal[] = [];
+  for (const [i, { side }] of shoulders.entries()) {
+    const at = sorted[i];
+    if (!at) {
+      continue;
+    }
+    const shoulderRig = (side > 0 ? me.sk.right : me.sk.left).shoulder;
+    const goalRig = frameToRig(me, at);
+    const along = Math.atan2(goalRig.y - shoulderRig.y, goalRig.x - shoulderRig.x);
+    // (the heel of the hand on the edge, the wrist short of it along the arm; the palm flat on the leaf, fingers up)
+    const short = handSizeOf(Boolean(me.look?.male)) * HAND_SCALE * 0.4;
+    const w: Pt = { x: goalRig.x - Math.cos(along) * short, y: goalRig.y - Math.sin(along) * short };
+    const aim = Math.atan2(-1, PUSH_FINGERS_OUT * Math.sign(goalRig.x - shoulderRig.x));
+    hands.push({ gesture, side, hand: rigToBody(me.view, w, (me.f.depth - at.depth) / HEAD_R), pole: [side * 0.6, -1, -0.5], grip: "flat", aim });
+  }
+  return hands;
+};
+
 /**
  * Put the hands of everyone in the shot who reaches for someone on them, at this instant (`figures` as camera.ts
- * shotWorldOf has stood them; `partner` the blocking's, by index). Sets each place's `reaching`.
+ * shotWorldOf has stood them; `partner` the blocking's, by index). Sets each place's `reaching`. (`pushes`: someone
+ * shutting doors on himself, his hands on their edges.)
  */
-export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], partner: number[], localT: number, picks: FloorPick[] = []) => {
+export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], partner: number[], localT: number, picks: FloorPick[] = [], pushes: LeafPush[] = []) => {
   const byIndex = new Map(figures.map((f) => [f.index, f]));
+  for (const push of pushes) {
+    const f = byIndex.get(push.index);
+    const me = f ? drawnOf(episode, f) : null;
+    if (!(f && me)) {
+      continue;
+    }
+    // (the same hands whatever gesture is struck: from the cut they are on the leaves until the leaves meet)
+    const gestures = new Set([f.place.gesture ?? f.place.subject.pose, ...(f.place.gestureFrom ? [f.place.gestureFrom] : [])]);
+    f.place = { ...f.place, reaching: { hands: [...gestures].flatMap((g) => pushHands(me, g, push.edges)) } };
+  }
   for (const pick of picks) {
     const f = byIndex.get(pick.index);
     const me = f ? drawnOf(episode, f) : null;
@@ -749,14 +958,14 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     }
     f.place = { ...f.place, reaching: solved.reaching };
   }
-  const jobs: { me: SeenFigure; them: SeenFigure; gesture: string; beat: Beat; weight: number; lunges: boolean }[] = [];
+  const jobs: { me: SeenFigure; them: SeenFigure; gesture: string; beat: Beat; weight: number; lunges: boolean; off: boolean }[] = [];
   for (const f of figures) {
     const p = f.place;
     if (p.hidden || p.subject.flags.includes("fg") || p.subject.flags.includes("silhouette")) {
       continue;
     }
     const gesture = beatOf(p);
-    const beat = gesture ? BEATS[gesture] : undefined;
+    const beat = gesture ? beatFor(gesture) : undefined;
     if (!(gesture && beat)) {
       continue;
     }
@@ -774,7 +983,8 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     if (weight <= 0) {
       continue;
     }
-    jobs.push({ me: f, them, gesture, beat, weight, lunges: (p.subject.moves ?? []).some((m) => m.verb === "lunge") });
+    const off = gesture === "push" && styleNow() === "cel" && weight < 1 && blowOff(shot, p, localT) < 1;
+    jobs.push({ me: f, them, gesture, beat, weight, lunges: (p.subject.moves ?? []).some((m) => m.verb === "lunge"), off });
   }
   const out: Landing[] = [];
   if (jobs.length > 0) {
@@ -790,6 +1000,19 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
       const ahead = Math.abs(j.them.place.turn) > 0.3 && Math.sign(j.me.place.x - j.them.place.x) === Math.sign(j.them.place.turn);
       pulls.set(j.them.index, { hands: [], bend: (was.bend ?? 0) + (ahead ? PULL_BEND * k : 0), nod: (was.nod ?? 0) + PULL_NOD * k });
     }
+    // (in the cel finish) a finger driven onto the brow snaps the head back: chin up as it lands, then easing back
+    for (const j of jobs) {
+      if (!(j.gesture === "point" && j.lunges && styleNow() === "cel")) {
+        continue;
+      }
+      const since = pokedFor(shot, j.me.place, localT);
+      if (since === null) {
+        continue;
+      }
+      const snap = since < POKE_RISE ? since / POKE_RISE : Math.exp(-(since - POKE_RISE) / POKE_EASE);
+      const was = pulls.get(j.them.index) ?? { hands: [] };
+      pulls.set(j.them.index, { ...was, nod: (was.nod ?? 0) - POKE_SNAP * snap });
+    }
     // ...and someone held who fights it twists in the grip, the chest wrenched to and fro on the hips (3 to 4 a second)
     for (const j of jobs) {
       const fights = moveSharesAt(shot, j.them.place, localT).find((m) => m.verb === "struggle" && m.s >= 0);
@@ -801,6 +1024,22 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
         pulls.set(j.them.index, { ...r, twist: STRUGGLE_TWIST * Math.sin(fights.s * STRUGGLE_RATE * Math.PI * 2) * Math.min(1, j.weight * 2) });
       }
     }
+    // (in the cel finish) someone held by the arms has them pinned, and fights the grips through the shoulders
+    for (const j of jobs) {
+      if (!(j.gesture === "grab" && styleNow() === "cel")) {
+        continue;
+      }
+      const r = pulls.get(j.them.index) ?? { hands: [] };
+      const own = j.them.place.gesture ?? j.them.place.subject.pose;
+      if (r.hands.length > 0 || !(own === "idle" || own === "") || j.them.place.gestureFrom !== undefined) {
+        continue;
+      }
+      const weight = Math.max(...jobs.filter((x) => x.gesture === "grab" && x.them === j.them).map((x) => x.weight));
+      const pinned = pinnedArms(episode, shot, j.them, localT, own, smooth(clamp(weight)));
+      if (pinned) {
+        pulls.set(j.them.index, { ...r, hands: pinned.hands, bend: (r.bend ?? 0) + pinned.heave });
+      }
+    }
     for (const [i, r] of pulls) {
       const f = byIndex.get(i);
       if (f) {
@@ -809,7 +1048,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
     }
     for (const j of jobs) {
       // (a shot's figures are staged 12 times a second and drawn 30: the same pair at the same places is solved once)
-      const key = `${j.gesture}:${j.weight.toFixed(4)}:${j.lunges ? "l" : ""}:${keyOf(j.me)}:${keyOf(j.them)}`;
+      const key = `${j.gesture}:${j.weight.toFixed(4)}:${j.lunges ? "l" : ""}${j.off ? "o" : ""}:${keyOf(j.me)}:${keyOf(j.them)}`;
       const memo = solvedOf(shot);
       let solved = memo.get(key);
       if (!solved) {
@@ -818,7 +1057,7 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
         if (!(me && them)) {
           continue;
         }
-        solved = solveJob({ me, them, gesture: j.gesture, beat: j.beat, weight: j.weight, lunges: j.lunges }, j.me.place.reaching);
+        solved = solveJob({ me, them, gesture: j.gesture, beat: j.beat, weight: j.weight, lunges: j.lunges, off: j.off }, j.me.place.reaching);
         if (memo.size > MEMO_MOST) {
           memo.clear();
         }
@@ -836,6 +1075,32 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
         },
       };
       out.push(...solved.landed);
+    }
+    // (in the cel finish) someone taken by the collar goes for the fist that holds them, both hands up to the wrist
+    // and the forearm, wrenching at it as they struggle; whoever has a gesture of their own keeps it
+    for (const l of out) {
+      const them = byIndex.get(l.other);
+      if (!(them && l.gesture === "collar" && l.touches && styleNow() === "cel" && l.weight > CLUTCH_FROM)) {
+        continue;
+      }
+      const own = them.place.gesture ?? them.place.subject.pose;
+      if (!(own === "idle" || own === "") || them.place.gestureFrom !== undefined) {
+        continue;
+      }
+      const drawn = drawnOf(episode, them);
+      if (!drawn) {
+        continue;
+      }
+      const k = smooth((l.weight - CLUTCH_FROM) / (1 - CLUTCH_FROM));
+      const reach = Math.hypot(l.wrist.x - l.hand.x, l.wrist.y - l.hand.y);
+      const along = { x: (l.wrist.x - l.hand.x) / Math.max(1e-6, reach), y: (l.wrist.y - l.hand.y) / Math.max(1e-6, reach) };
+      const fights = moveSharesAt(shot, them.place, localT).find((m) => m.verb === "struggle" && m.s >= 0);
+      const wrench = fights ? Math.sin(fights.s * STRUGGLE_RATE * Math.PI * 2) * CLUTCH_WRENCH * reach : 0;
+      const at = (up: number, w: number): Spot => ({ x: l.wrist.x + along.x * reach * up - along.y * w, y: l.wrist.y + along.y * reach * up + along.x * w, depth: l.goal.depth });
+      // (the lead hand on the wrist wrenches at it; the other holds on round the forearm)
+      const hands = clutch(drawn, own, [at(0.3, wrench), at(CLUTCH_UP, wrench * 0.25)], k);
+      const was = them.place.reaching;
+      them.place = { ...them.place, reaching: { ...(was ?? {}), hands: [...(was?.hands ?? []), ...hands] } };
     }
   }
   let byT = landings.get(shot);
