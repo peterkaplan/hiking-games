@@ -94,12 +94,13 @@
  * boss blaming him and Kaito cowering ("MIZUNO! You broke the copier
  * AGAIN?!" / "I-I'm sorry!"), so the memory says why he knows the face;
  * "Leave it to me."; his "Wh-whoa...!" in the ball's flash; Sarah's "It's...
- * good as NEW?!"; "Forty smiths. All failed." on the worn grip; "D-don't
- * SHOOT!" in the bow's flash, his face the shot's, still under her threat
- * (the flash cuts on its whiteout at about 1.2 s, so the line is two words);
- * Kaito reading the carving, "...Look after her. I-", cut off by the snatch;
- * "...Let's find out."; "It's... it's NOT BREAKING?!"; "It keeps
- * going...?", the line before the crack said again where the ball holds.
+ * good as NEW?!"; "Forty smiths. All failed." on the worn grip; "N-not
+ * WORSE!" in the bow's flash, his face the shot's, still under her threat
+ * (the flash cuts on its whiteout at about 1.2 s, so the line is two words;
+ * "D-don't SHOOT!" read as the bow firing, editor round 2); Kaito reading
+ * the carving on his own face, "...Look after her. I-", cut off by the
+ * snatch, so the viewer first sees the whole carving with her, in her shot;
+ * "...Let's find out."; "It's... it's NOT BREAKING?!".
  *
  * What it cuts, whole beats, setup and payoff together:
  * - The job paper. Readers took its red X for a rejection slip; the bow in
@@ -158,11 +159,13 @@
  *   flash cuts on its whiteout, to `crystal-clear` and to `longbow`.
  * - The row of white light it cannot letter: the `(light)` row is the page's
  *   only, so on video the row is "a ?????", with the sparkle and a shine.
- * - The grip inserts are the grip held across a palm (`on=hands`): the worn
- *   one with her thumb on the patch, Kaito's read without a thumb (drawn in
- *   the insert's woman's skin), hers with her thumb by "- Her mother". Each
- *   carries the same three rows in two `SYSTEM:` lines (one line of three
- *   rows is over the 13-word caption limit); the insert joins them.
+ * - The two grip inserts are the grip held across a palm (`on=hands`): the
+ *   worn one with her thumb on the patch, the carved one with her thumb by
+ *   "- Her mother". Kaito's reading is on his face, not an insert (editor
+ *   round 2: an insert under his cut-off line spent the twist before she
+ *   saw it). Each carries the same three rows in two `SYSTEM:` lines (one
+ *   line of three rows is over the 13-word caption limit); the insert joins
+ *   them.
  * - Eyes on a thing: nobody in a shot alone can be aimed at a thing in their
  *   hands. Kaito reading the grip is an MS with the bow upright in both hands
  *   at his chest (`cup`), his lids lowered (`tired`) and his head bowed
@@ -315,7 +318,7 @@ KAI [quiet; firm]: ...Yes.
 SND: vwoom
 SND: miracle
 SFX: VWOOOOM
-KAI [yelping; panicked | D-don't SHOOT!!]: D-don't SHOOT!
+KAI [yelping; panicked | N-not WORSE!!]: N-not WORSE!
 
 > guild-hall | MS kai(squint>word@0.1>shock@1.4, hold>proffer@0.4, longbow, right, @0.42) + elo(shock, idle>muffle@0.3, left, @0.9) | flash, sparkle | 1.8
 SND: ding
@@ -324,14 +327,10 @@ SYSTEM (status): Repair complete. / Larkspur / Rank: LEGENDARY
 KAI [offhand; mild]: Huh? Legendary? Here you—
 
 ## TWIST: HER MOTHER
-> guild-hall | MS kai(shock>tired@0.4, proffer@0>cup@0.3, longbow, right, @0.42, chin-down) | zoom-in | 1.9
+> guild-hall | MS kai(shock>tired@0.4, proffer@0>cup@0.3, longbow, right, @0.42, chin-down) | zoom-in | 3.6
 SND: quiet
 SND: sting
 KAI [reading; puzzled]: To whoever mends this bow...
-
-> guild-hall | CU | | object=bow-grip:carved:nothumb on=hands time=day | 1.65
-SYSTEM: To whoever mends this bow:
-SYSTEM: Look after her. I can't. / — Her mother
 KAI [reading; slowing]: ...Look after her. I—
 
 > guild-hall | MS elo(shock>panic@0.05, muffle>reach@0.05>clutch@0.45, takes-longbow@0.3, left, @0.9, lunge@0.05) + kai(tired>shock@0.25, cup>proffer@0.05, loses-longbow@0.3, right, @0.42, recoil@0.3) | snap-zoom@0.3 | 1.4
@@ -363,11 +362,10 @@ SAR [stunned; squeaking]: It's... it's NOT BREAKING?!
 > guild-hall | MS man(shock>dead@0.5, toast>idle@0.5, tankard, right, @l, tremble@0.5) | | 1.1
 MAN [gaping; hoarse]: A... CASTLE?!
 
-> guild-hall | CU kai(shock>word@1.2, cup, crystal-clear, right, @0.42, chin-up, tremble@1.2) | sparkle, punch-in@1.3 | 2.55
+> guild-hall | CU kai(shock>word@0.2, cup, crystal-clear, right, @0.42, chin-up, tremble@0.2) | sparkle, punch-in@0.3 | 1.6
 SND: ding
-SND: shine +1.2
+SND: shine +0.2
 SYSTEM (status): Status / Can mend: a castle / a ?????
-KAI [awed; hushed]: It keeps going...?
 KAI [baffled; slow]: And... a what?
 
 > guild-hall | CU elo(grief, clutch, longbow, left, @0.9, chin-down, tremble) | zoom-in | 1.4
