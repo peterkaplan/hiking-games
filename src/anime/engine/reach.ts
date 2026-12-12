@@ -440,38 +440,53 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
         ...(aimAngle === undefined ? {} : { aim: aimAngle }),
       });
       let pole = poleFor(a.side, goalRig.y < me.build.shoulderY + 0.5);
-      let best: { goal: HandGoal; lean: Lean; sk: Skeleton; miss: number } | null = null;
-      // (a finger jabbed at a face is thrown from where she stands: she does not bow after someone who pulls back)
-      const leans = t ? (low ? BEND_LOW : gesture === "point" ? BEND_STEPS.slice(0, 2) : BEND_STEPS) : [{ bend: 0, crouch: 0 }];
-      for (const lean of leans) {
-        let w = wristRig;
-        let sk = me.sk;
-        for (let it = 0; it < 3; it += 1) {
+      // the wrist short of the mark by the hand's reach past it, along the way the drawn hand points
+      const k = tip > 0 && aimAngle !== undefined ? handLen * tip : 0;
+      const w: Pt = { x: wristRig.x - Math.cos(aimAngle ?? 0) * k, y: wristRig.y - Math.sin(aimAngle ?? 0) * k };
+      const tryLean = (lean: Lean) => {
+        let sk = resolve(me, arrived(me.place, gesture, withLean(lean, [...hands, goalFor(w, pole)])));
+        if (elbowInside(sk, a.side)) {
+          // the elbow folded into the trunk: the pole is swung out wider
+          pole = [a.side * 1.2, -0.55, -0.45];
           sk = resolve(me, arrived(me.place, gesture, withLean(lean, [...hands, goalFor(w, pole)])));
-          if (it === 0 && elbowInside(sk, a.side)) {
-            pole = [a.side * 1.2, -0.55, -0.45];
-            continue;
-          }
-          if (tip > 0) {
-            // the wrist short of the mark by the hand's reach past it, along the way the drawn hand points
-            const tp = tipOf(sk, me, a.side, tip);
-            const arm = a.side > 0 ? sk.right : sk.left;
-            w = { x: goalRig.x - (tp.x - arm.hand.x), y: goalRig.y - (tp.y - arm.hand.y) };
-          }
         }
-        const g = goalFor(w, pole);
-        sk = resolve(me, arrived(me.place, gesture, withLean(lean, [...hands, g])));
         const arm = a.side > 0 ? sk.right : sk.left;
-        const miss = Math.hypot(arm.hand.x - w.x, arm.hand.y - w.y);
-        // (a lean that gets no nearer is not taken: a hand reaching up is not helped by bowing)
-        if (!best || miss < best.miss - 0.05) {
-          best = { goal: g, lean, sk, miss };
-        }
-        if (miss < ARRIVED) {
-          break;
+        return { goal: goalFor(w, pole), lean, sk, miss: Math.hypot(arm.hand.x - w.x, arm.hand.y - w.y) };
+      };
+      // (a finger jabbed at a face is thrown from where she stands: she does not bow after someone who pulls back; a
+      // second hand goes where the trunk has already gone for the first)
+      const leans =
+        hands.length > 0 || !t ? [trunk] : low ? BEND_LOW : gesture === "point" ? BEND_STEPS.slice(0, 2) : BEND_STEPS;
+      // the least lean that gets there: tried with none, then the most, then halved between; failing that the one
+      // that got nearest (a lean that gets no nearer is not taken: a hand reaching up is not helped by bowing)
+      const tried: ReturnType<typeof tryLean>[] = [];
+      const attempt = (i: number) => {
+        const r = tryLean(leans[i] ?? trunk);
+        tried.push(r);
+        return r;
+      };
+      let best = attempt(0);
+      if (best.miss >= ARRIVED && leans.length > 1) {
+        let lo = 0;
+        let hi = leans.length - 1;
+        const far = attempt(hi);
+        if (far.miss < ARRIVED) {
+          best = far;
+          while (hi - lo > 1) {
+            const mid = Math.floor((lo + hi) / 2);
+            const r = attempt(mid);
+            if (r.miss < ARRIVED) {
+              hi = mid;
+              best = r;
+            } else {
+              lo = mid;
+            }
+          }
+        } else {
+          best = tried.reduce((b, r) => (r.miss < b.miss - 0.05 ? r : b));
         }
       }
-      return best ? { ...best, tip } : null;
+      return { ...best, tip };
     };
     let chosen = solveFor(touches, goal);
     if (chosen && touches && gesture === "point" && chosen.miss > FINGER_MISS) {
@@ -515,6 +530,21 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
     reaching: { hands, ...(trunk.bend > 0 ? { bend: trunk.bend * job.weight } : {}), ...(trunk.crouch > 0 ? { crouch: trunk.crouch * job.weight } : {}) },
     landed,
   };
+};
+
+/** What decides a figure's pose and where the lens has it, as a key (all of its place but the script's own subject). */
+const keyOf = (f: SeenFigure) =>
+  `${f.index}:${f.depth.toFixed(4)}:${f.angle.toFixed(5)}:${f.pivot.x.toFixed(2)},${f.pivot.y.toFixed(2)}:${JSON.stringify(f.place, (k, v) => (k === "subject" ? undefined : typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v))}`;
+
+const MEMO_MOST = 400;
+const memos = new WeakMap<Shot, Map<string, ReturnType<typeof solveJob>>>();
+const solvedOf = (shot: Shot) => {
+  let m = memos.get(shot);
+  if (!m) {
+    m = new Map();
+    memos.set(shot, m);
+  }
+  return m;
 };
 
 /**
@@ -567,12 +597,22 @@ export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], 
       }
     }
     for (const j of jobs) {
-      const me = drawnOf(episode, j.me);
-      const them = drawnOf(episode, j.them);
-      if (!(me && them)) {
-        continue;
+      // (a shot's figures are staged 12 times a second and drawn 30: the same pair at the same places is solved once)
+      const key = `${j.gesture}:${j.weight.toFixed(4)}:${keyOf(j.me)}:${keyOf(j.them)}`;
+      const memo = solvedOf(shot);
+      let solved = memo.get(key);
+      if (!solved) {
+        const me = drawnOf(episode, j.me);
+        const them = drawnOf(episode, j.them);
+        if (!(me && them)) {
+          continue;
+        }
+        solved = solveJob({ me, them, gesture: j.gesture, beat: j.beat, weight: j.weight }, j.me.place.reaching);
+        if (memo.size > MEMO_MOST) {
+          memo.clear();
+        }
+        memo.set(key, solved);
       }
-      const solved = solveJob({ me, them, gesture: j.gesture, beat: j.beat, weight: j.weight }, j.me.place.reaching);
       const own = j.me.place.reaching;
       j.me.place = {
         ...j.me.place,
