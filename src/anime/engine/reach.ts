@@ -330,8 +330,12 @@ const BEND_SHOVE: Lean[] = [
 /** How far out an arm going for someone is let reach, of its length, as its gesture comes in: at the start, and landed. */
 const OUT_FAR = 0.5;
 const OUT_NEAR = 1;
-/** ...and, thrown with a lunge, while the body still winds back for it: cocked at the shoulder, not held out ahead of the body. */
-const OUT_COCKED = 0.28;
+/**
+ * ...and, thrown with a lunge, while the body still winds back for it: drawn back past the shoulder and down by the
+ * ribs, cocked (of its length; and dropped this far of its length), not held out ahead of the body.
+ */
+const OUT_COCKED = -0.12;
+const COCK_DROP = 0.3;
 /** A wrist this near its goal (head radii) has arrived. */
 const ARRIVED = 0.12;
 /** A second hand this far short of someone low (head radii) braces on its own knee instead. */
@@ -610,10 +614,12 @@ const solveJob = (job: Job, pulled: Reaching | undefined): { reaching: Reaching;
       const sh = resolve(me, arrived(me.place, gesture, withLean(lean, [...hands, chosen.goal]))).body?.shoulders[a.side < 0 ? 0 : 1];
       const line = sh ? sub(chosen.goal.hand, sh) : null;
       const dist = line ? len(line) : 0;
-      const out = job.lunges === true && styleNow() === "cel" ? OUT_COCKED : OUT_FAR;
+      const cocked = job.lunges === true && styleNow() === "cel";
+      const out = cocked ? OUT_COCKED : OUT_FAR;
       const most = span * (out + (OUT_NEAR - out) * job.weight ** 2);
       if (sh && line && dist > most) {
-        const goal2 = { ...chosen.goal, hand: add(sh, mul(line, most / dist)) };
+        const hand = add(sh, mul(line, most / Math.max(1e-6, dist)));
+        const goal2 = { ...chosen.goal, hand: cocked ? add(hand, [0, -span * COCK_DROP * (1 - job.weight) ** 2, 0]) : hand };
         chosen = { ...chosen, goal: goal2 };
       }
     }
