@@ -135,6 +135,12 @@ export type Episode = {
    * in) and its balloon is drawn fully up from frame 0, with no pop-in. Voice, lint and render all read it from here.
    */
   open?: "hot";
+  /**
+   * `PACE: tight`: no dead air between voices. A shot with a recorded line lasts as long as its voices and no
+   * longer (a window, sign or name card on it gets no reading time of its own), lines in one shot follow each
+   * other after a short breath, and a lone line never arrives late on a long hold.
+   */
+  pace?: "tight";
   cast: Record<string, CastMember>;
   shots: Shot[];
   duration: number;

@@ -23,7 +23,7 @@ import {
   SUBJECT_FLAGS,
 } from "./vocab";
 
-const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT|STYLE|OPEN)\s*:\s*(.*)$/i;
+const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT|STYLE|OPEN|PACE)\s*:\s*(.*)$/i;
 // (a look's name may run on with hyphens: `elowen-child`)
 const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+(?:-\w+)*)\s*)?$/i;
 const BEAT_RE = /^##\s*(.+)$/;
@@ -364,14 +364,19 @@ const parseLine = (m: RegExpExecArray, src: number, ctx: Ctx): Line => {
 
 /** Where a shot's first line starts: a beat in, so the cut lands before the words; at once in a hot open. */
 const LEAD_IN = 0.12;
+/** `PACE: tight`: the breath between two recorded lines in one shot, and the cut after the last. */
+const TIGHT_BREATH = 0.12;
+const TIGHT_TAIL = 0.1;
 
 /**
  * Lay the lines of one shot out in time and settle the shot's length. `hot` (the episode's first shot under
  * `OPEN: hot`): the first spoken line starts at 0 and is marked `hot`, so its balloon is up on frame 0.
  */
-const timeShot = (shot: Shot, hot = false) => {
+const timeShot = (shot: Shot, hot = false, tightPace = false) => {
   let cursor = hot ? 0 : LEAD_IN;
   let needed = MIN_SHOT;
+  // `PACE: tight` times a recorded shot by its voices alone (see Episode.pace)
+  const tight = tightPace && shot.lines.some((l) => l.voice);
   const first = hot ? shot.lines.find((l) => l.kind === "say" || l.kind === "think" || l.kind === "narr") : undefined;
   if (first) {
     first.hot = true;
@@ -380,10 +385,14 @@ const timeShot = (shot: Shot, hot = false) => {
     if (line.kind === "say" || line.kind === "think" || line.kind === "narr") {
       line.start = cursor;
       // a voiced line lasts as long as its recording, plus a breath
-      cursor += line.voice ? Math.max(line.voice + 0.3, readTime(line.text) * 0.8) : readTime(line.text);
+      if (tight) {
+        cursor += (line.voice ?? readTime(line.text)) + TIGHT_BREATH;
+      } else {
+        cursor += line.voice ? Math.max(line.voice + 0.3, readTime(line.text) * 0.8) : readTime(line.text);
+      }
       line.end = cursor;
       // the cut can come right on the heels of a recorded line
-      needed = Math.max(needed, line.voice ? line.start + line.voice + 0.18 : cursor + 0.2);
+      needed = Math.max(needed, line.voice ? line.start + line.voice + (tight ? TIGHT_TAIL : 0.18) : cursor + 0.2);
     } else if (line.kind === "snd") {
       // a sound cue falls where it is written, nudged by `SND: bell +0.4`; it takes no screen time
       const nudge = SOUND_AT_RE.exec(line.text);
@@ -400,11 +409,17 @@ const timeShot = (shot: Shot, hot = false) => {
     } else {
       line.start = line.kind === "tag" ? 0.2 : 0.1;
       line.end = Number.POSITIVE_INFINITY;
-      needed = Math.max(needed, line.start + readTime(line.text) + 0.5);
+      // a tight shot is read under its voices: words on screen get no time of their own
+      if (!tight) {
+        needed = Math.max(needed, line.start + readTime(line.text) + 0.5);
+      }
     }
   }
   const voicedShot = shot.lines.some((l) => l.voice);
-  if (shot.fixedDuration && voicedShot && needed > shot.duration) {
+  if (tight) {
+    // as long as its voices, longer or shorter than written
+    shot.duration = Math.round(needed * 10) / 10;
+  } else if (shot.fixedDuration && voicedShot && needed > shot.duration) {
     // recorded speech is never squeezed: the shot grows to hold it
     shot.duration = Math.round(needed * 10) / 10;
   } else if (shot.fixedDuration) {
@@ -431,7 +446,7 @@ const timeShot = (shot: Shot, hot = false) => {
   if (last) {
     const slack = shot.duration - last.end;
     // (a hot open's line is up on the first frame: it never arrives late)
-    if (spokenLines.length === 1 && slack > 1 && !last.hot) {
+    if (spokenLines.length === 1 && slack > 1 && !last.hot && !tight) {
       last.start += Math.min(1, slack * 0.35);
     }
     last.end = shot.duration;
@@ -540,7 +555,7 @@ export const parseScript = (source: string): Episode => {
   carryPostures(episode, source);
   let clock = 0;
   for (const [i, shot] of episode.shots.entries()) {
-    timeShot(shot, i === 0 && episode.open === "hot");
+    timeShot(shot, i === 0 && episode.open === "hot", episode.pace === "tight");
     shot.start = clock;
     clock += shot.duration;
   }
@@ -574,6 +589,12 @@ const applyMeta = (episode: Episode, key: string, value: string) => {
       episode.open = "hot";
     } else {
       episode.diagnostics.push({ level: "warn", message: `OPEN: ${value} is not an opening I know (only OPEN: hot). It will be ignored.` });
+    }
+  } else if (key === "PACE") {
+    if (value.toLowerCase() === "tight") {
+      episode.pace = "tight";
+    } else {
+      episode.diagnostics.push({ level: "warn", message: `PACE: ${value} is not a pace I know (only PACE: tight). It will be ignored.` });
     }
   }
 };
