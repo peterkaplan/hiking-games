@@ -9,7 +9,8 @@
  * looks `bigman` (always holding `tankard`), `elowen-child`, `elowen-mother`;
  * held `crystal-old-cracked`, `crystal-clear` (Sarah's), `longbow-broken`,
  * `tankard`; the ball standing on the counter under Kaito's reaching hand,
- * `crystal=old|old-cracked|clear@kai` (1.1, 1.2, 1.5, 2.1, 13.5, 15.1, 15.3, 16.1);
+ * `crystal=old|old-cracked|clear@kai:front` (1.1, 1.2, 1.5, 15.1, 15.3, 16.1; in front of the counter's face, which
+ * would hide it; left out of the wide shots 2.1 and 13.5, where it stood in the air);
  * inserts `object=crystal:clear`, `band`, `longbow-broken`, `bow-grip:worn`
  * (thumb on) / `:carved` / `:carved:thumb` / `:fresh` (a small thumb on); the grip
  * held across a palm, `on=hands`; the `(light)` row of a status window; Sarah
@@ -50,8 +51,9 @@
  * - the letters coming back stroke by stroke (10.3): `bow-grip:carved` is drawn
  *   cut and finished; the light is in the panels before it.
  * - the flashback in one frame (11.4): an object insert holds no hand and no
- *   face, so 11.4 is the child with her mother's hand (`fg`, `offer`, the hand
- *   just off the bow), and 11.5 the fresh grip under the small thumb, set into its corner.
+ *   face, so 11.4 is the child laughing with the bow in her arms and her mother
+ *   beside her, the mother's hand just lifted off it (`offer`), and 11.5 the fresh
+ *   grip under the small thumb, set into the corner under the mother's robe.
  * - her tears falling on the wood (12.1): not on the grip; on her face in 12.2.
  * - scarlet and shouting (13.2, 14.5): `blush` is the only face with a
  *   full blush, and its mouth is small.
@@ -76,13 +78,13 @@ CAST chf = Chief, boss
 
 === PAGE 1
 --- 32%
-> guild-hall | MS kai(panic, reach, right, @l) + sar(neutral, left, far, @r) | | crystal=old@kai
+> guild-hall | MS kai(panic, reach, right, @0.4) + sar(neutral, left, far, @0.78) | | zoom=0.75 crystal=old@kai:front
 NARR (@tl): Three days later. Fernwick, a frontier town.
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F
 SFX (small, @l): HAHAHA
 NARR (@bl): Thrown out of a castle for Rank F.
 --- 23%
-> guild-hall | CU kai(focus, reach, right) | | 40% crystal=old@kai
+> guild-hall | CU kai(focus, reach, right) | | 40% crystal=old@kai:front
 NARR: My skill fixes anything.
 > guild-hall | MS sar(word, left, far) | | 60%
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot
@@ -90,19 +92,19 @@ SAR: Can mend... a pot.
 --- 45%
 > guild-hall | MS man(laugh, toast, tankard, seat, right) | | 34%
 MAN (shout): A POT!
-> guild-hall | MS kai(shock, reach, right) + sar(shock, left, far) | | 66% bleed-b crystal=old-cracked@kai
+> guild-hall | MS kai(shock, reach, right) + sar(shock, left, far) | | 66% bleed-b crystal=old-cracked@kai:front
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a cas—
 SAR: A sword? A CAS—
 SFX (huge): CRACK!!
 
 === PAGE 2
 --- 46%
-> guild-hall | WS man(shock, toast, tankard, seat, near, @l) + kai(shock, ask, right, @c) + sar(shock, left, far, @0.62) + elo(cold, longbow-broken, left, near, @r) + crowd(shock) | | bleed-t zoom=0.8 crystal=old-cracked@kai
+> guild-hall | WS man(shock, toast, tankard, seat, near, @0.12) + kai(shock, ask, right, @0.36) + sar(shock, left, far, @0.6) + elo(cold, longbow-broken, left, near, @0.9) | | bleed-t
 --- 30%
 > guild-hall | MS sar(shock, hold, crystal-old-cracked, left, far) | | 55%
 TAG: Miss Sarah [Guild Receptionist]
 SAR: The guild's crystal ball...
-> guild-hall | CU sar(terror, hold, crystal-old-cracked, left, far) | | 45%
+> guild-hall | CU sar(cry, hold, crystal-old-cracked, left, far) | | 45%
 SAR (shout): It's worth more than this BUILDING!
 --- 24%
 > guild-hall | ECU kai(shock, right) | |
@@ -134,7 +136,7 @@ NARR: I wore it every time the copier jammed.
 --- 42%
 > guild-hall | MS kai(tender, reach, right) + sar(panic, clutch, crystal-old-cracked, left, far) | | 58%
 KAI: May I?
-> guild-hall | CU sar(terror, clutch, crystal-old-cracked, left, far) | | 42%
+> guild-hall | CU sar(shock, clutch, crystal-old-cracked, left, far) | | 42%
 SAR: D-don't touch it! It's already—
 
 === PAGE 5
@@ -183,7 +185,7 @@ ELO: Go on. Fail.
 === PAGE 8
 --- 34%
 > guild-hall | MS kai(focus, hold, longbow-broken, right) | | 40% insert
-> guild-hall | MS kai(squint, hold, longbow-broken, right) | | 60%
+> guild-hall | MS kai(determined, hold, longbow-broken, right) | | 60%
 SYSTEM (status): [Repair] / Elven longbow (broken) / Repair? YES / NO
 --- 36%
 > guild-hall | MS kai(dead, hold, longbow-broken, profile, right) + elo(fury, collar, profile, left) | |
@@ -225,8 +227,8 @@ SYSTEM: She'll never say thank you. / So: thank you.
 > guild-hall | MS kai(shock, loses-longbow, right) + elo(panic, grab, takes-longbow, left) | |
 ELO: Give me that!
 --- 48%
-> forest-road | MS kid(squint, clutch, longbow, left) + mom(offer, fg, @l) | nowagon | flashback
-> forest-road | CU | | inset-br 38% flashback object=bow-grip:fresh on=hands time=day
+> forest-road | MS mom(tender, offer, right, @l) + kid(happy, clutch, longbow, left, @r) | nowagon | flashback
+> forest-road | CU | | inset-bl 38% flashback object=bow-grip:fresh on=hands time=day
 
 === PAGE 12
 --- 18%
@@ -251,7 +253,7 @@ KAI: ...Your mother called it.
 > guild-hall | CU | | inset-br 34% object=bow-grip:carved on=hands time=day
 SYSTEM: She'll never say thank you.
 --- 40%
-> guild-hall | WS man(shock, tankard, seat, near, @l) + kai(shock, recoil, right, @c) + elo(fury, clutch, longbow, left, @r) + crowd(shock) | | bleed-b zoom=0.7 crystal=clear@kai
+> guild-hall | WS man(shock, tankard, seat, near, @0.1) + kai(shock, recoil, right, @0.36) + elo(fury, clutch, longbow, left, @0.7) | | bleed-b zoom=0.7
 ELO (shout, big): SHUT UP!!
 
 === PAGE 14
@@ -273,12 +275,12 @@ ELO (shout): Only to keep an eye on YOU!
 
 === PAGE 15
 --- 30%
-> guild-hall | MS kai(shock, reach, right) + elo(smirk, grab, left) | | 60% crystal=clear@kai
+> guild-hall | MS kai(shock, reach, right) + elo(smirk, grab, left) | | 60% crystal=clear@kai:front
 ELO: So. Let's see what I'm keeping an eye on.
-> guild-hall | MS sar(squint, shield, cower, left, far) | | 40%
+> guild-hall | MS sar(panic, shield, cower, left, far) | | 40%
 SAR (shout): NOT THE BALL!!
 --- 38%
-> guild-hall | MS kai(shock, reach, right) + elo(cold, grab, left) | | crystal=clear@kai
+> guild-hall | MS kai(shock, reach, right) + elo(cold, grab, left) | | crystal=clear@kai:front
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a castle
 --- 32%
 > guild-hall | MS sar(shock, cower, left, far) | | 45%
@@ -288,7 +290,7 @@ MAN (shout): A... CASTLE?!
 
 === PAGE 16
 --- 56%
-> guild-hall | MS kai(squint, reach, chin-up, right) + elo(grief, grab, left) + sar(squint, left, far) | | bleed-t crystal=clear@kai
+> guild-hall | MS kai(focus, reach, chin-up, right) + elo(grief, grab, left) + sar(shock, left, far) | | bleed-t crystal=clear@kai:front
 SYSTEM (status): Status / Kaito Mizuno, 28 / [Repair] Rank F / Can mend: a pot / a sword / a castle / (light)
 SFX: HMMMMMM
 --- 44%

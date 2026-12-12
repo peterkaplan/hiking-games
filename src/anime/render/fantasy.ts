@@ -1110,17 +1110,7 @@ const guildCounter = (ctx: Ctx2D) => {
     upright(ctx, a, a + (c.x1 - c.x0) / n - 0.2, 0.15, c.top - 0.2, c.z0 - 0.005, null, 1);
   }
   upright(ctx, c.x0 - 0.05, c.x1 + 0.05, c.top - 0.08, c.top, c.z0 - 0.01, I.dark, 1.2);
-  // the bell, and a ledger open on it
-  const [bx, by] = P(c.x0 + 0.6, c.top, c.z0 + 0.2);
-  const br = scaleAt(ahead(c.x0 + 0.6, c.z0)) * 0.1;
-  ctx.beginPath();
-  ctx.arc(bx, by, br, Math.PI, 0);
-  ctx.closePath();
-  ctx.fillStyle = I.light;
-  ctx.fill();
-  ctx.strokeStyle = I.ink;
-  pen(ctx, 1.2);
-  ctx.stroke();
+  // a ledger open on it (no bell: a dome on the counter reads as the guild's crystal ball)
   ground(ctx, c.x1 - 1.3, c.x1 - 0.6, c.z0 + 0.05, c.z0 + 0.4, I.paper, 1, c.top + 0.005);
   seg(ctx, [c.x1 - 0.95, c.top + 0.006, c.z0 + 0.05], [c.x1 - 0.95, c.top + 0.006, c.z0 + 0.4], 1);
 };
