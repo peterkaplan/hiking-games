@@ -1147,8 +1147,14 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
 const SAT_TALL: Record<string, number> = { floor: 0.44, seiza: 0.5, kneeling: 0.68, seat: 0.66, kerb: 0.55 };
 const stagingCel = () => styleNow() === "cel";
 
-/** Where an over-the-shoulder puts the shoulder's head (the layout's: px from the side, down the frame, its size) and the face it looks at. */
+/**
+ * Where an over-the-shoulder puts the shoulder's head (px from the side, down the frame, its size) and the face it
+ * looks at. (In the cel finish the shoulder is a dark head and shoulder in its corner no more than about a quarter of
+ * the frame wide: smaller than the layout's, its head's middle just off the frame's side and lower down it.)
+ */
 const OTS_PAST = { inset: 40, y: 1240, u: 250 };
+const OTS_PAST_CEL = { inset: -24, y: 1360, u: 168 };
+const otsPast = () => (stagingCel() ? OTS_PAST_CEL : OTS_PAST);
 /** The lens (focal, px) just behind someone kept where they stand, close to whoever they look at: a wide one. */
 const KEPT_PAST_FOCAL = 1500;
 const OTS_FACE = 70;
@@ -1164,9 +1170,9 @@ const OTS_ROW_TIGHT = 0.78;
 /** ...and no face behind may be in the shoulder's column, under the top of its (softened) head, this many of its head radii up. */
 const OTS_CLEAR_UP = 1.9;
 /** ...and the shoulder's own size there (head radius, px). */
-const OTS_PAST_WIDE_U = 205;
+const OTS_PAST_WIDE_U = 160;
 /** ...and its head's middle this far in from the frame's side (px; the cel finish). */
-const OTS_PAST_WIDE_INSET = 120;
+const OTS_PAST_WIDE_INSET = -10;
 
 /**
  * Over the shoulder, with both people standing in the room: the lens frames the face (or the group) it looks at at
@@ -1218,9 +1224,9 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   let aimX = W / 2 - corner * (n === 1 ? OTS_FACE : wideGroup ? OTS_GROUP_WIDE : OTS_GROUP);
   // (past a court in a wide shot, in the cel finish, the shoulder's head stands further in from the frame's side: at
   // its size and softness a head cut in half reads as a blot, not the back of a head)
-  const tx = W / 2 + corner * (W / 2 - (wideGroup && stagingCel() ? OTS_PAST_WIDE_INSET : OTS_PAST.inset));
+  const tx = W / 2 + corner * (W / 2 - (wideGroup && stagingCel() ? OTS_PAST_WIDE_INSET : otsPast().inset));
   // (past a court in a wide shot the shoulder is a size smaller, so the court can be bigger beside it)
-  const pastU = wideGroup ? OTS_PAST_WIDE_U : OTS_PAST.u;
+  const pastU = wideGroup ? OTS_PAST_WIDE_U : otsPast().u;
   const dF = (HEAD_R * focal) / pastU;
   // the lens on a sphere about the faces, at the distance that frames them: swung off the shoulder's line by `az`
   // (toward the lens's right), raised by `el`
@@ -1268,7 +1274,7 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   };
   /** a lens no higher over the shoulder's head than a camera over a shoulder stands; past that, the shoulder stands up the frame */
   const settle = (dP: number): { v: [number, number]; y: number } | null => {
-    let y = OTS_PAST.y;
+    let y = otsPast().y;
     for (let k = 0; k < 10; k += 1) {
       const v = solve(dP, y);
       if (!v) {
@@ -1344,9 +1350,9 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
 };
 
 /** The size a pair staged `near` is seen at from behind, each low in a corner (head radius, px): an over-the-shoulder's. */
-const NEAR_PAST_U = 230;
+const NEAR_PAST_U = 168;
 /** ...and how far in from the frame's side its head's middle stands (px). */
-const NEAR_PAST_INSET = 60;
+const NEAR_PAST_INSET = -24;
 /** The size whoever they face, staged `far`, is seen at between them (head radius, px), by framing. */
 const FAR_U: Record<string, number> = { WS: 72, MS: 104, CU: 150 };
 /** The longest lens a shot past a near pair takes (focal, px): past it the pair is cheated toward the one they face. */
@@ -1409,7 +1415,7 @@ const pastPairSetup = (shot: Shot, stage: Stage, world: WorldStage, cast: number
   for (let it = 0; it < 40; it += 1) {
     const h = (lo + hi) / 2;
     // (a higher lens sees the pair's heads at their low place higher over the floor)
-    if (mean(lensAt(h), OTS_PAST.y) > 0) {
+    if (mean(lensAt(h), otsPast().y) > 0) {
       hi = h;
     } else {
       lo = h;
@@ -1420,8 +1426,8 @@ const pastPairSetup = (shot: Shot, stage: Stage, world: WorldStage, cast: number
   for (const [k2, i] of order.entries()) {
     const c = cornerOf(i, k2);
     // each one's own head height: down the frame until its feet are on the floor
-    let y0 = OTS_PAST.y - 300;
-    let y1 = OTS_PAST.y + 300;
+    let y0 = otsPast().y - 300;
+    let y1 = otsPast().y + 300;
     for (let it = 0; it < 30; it += 1) {
       const y = (y0 + y1) / 2;
       if (standsAt(cam, i, c, y) > 0) {
