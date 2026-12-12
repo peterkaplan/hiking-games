@@ -38,7 +38,7 @@ CAST chf = Chief, boss
 > guild-hall | CU kai(shock>panic@1.0, cup, crystal-old, right, @0.42, tremble@1.0) | speedlines, handheld | 2.2
 SND: murmur
 KAI [shouting; horrified]: My skill is... REPAIR?! Rank F?! @2.25~069850079878664000000009807988778763458640000
-SYSTEM (status): Status / Skill: [Repair] / Rank: F
+SYSTEM (status): Status / Kaito Mizuno / Skill: [Repair] / Rank: F
 
 > guild-hall | MS kai(panic>dead@1.3, cup, crystal-old, right, @0.42) | shake@1.6 | 2.1
 SYSTEM (status): Status / Can mend: a pot
