@@ -52,9 +52,15 @@ const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lil
 //   tempo  every ElevenLabs take is played this many times faster, its pitch rising with it (VOICE_TEMPO overrides)
 //   plain  a voice-over line with no direction written in the script is sent as its words alone
 const RECIPES = {
-  "repair-ep03-town": { cast: { kai: "Adam", mim: "Jessica", hea: "George" }, tempo: 1.3, plain: true },
+  "repair-ep03-town": { cast: { kai: "Adam", mim: "Jessica", hea: "George" }, tempo: 1.3, plain: true, music: "numbers" },
+  "repair-ep04-town": { music: "numbers" },
 };
 const RECIPE = { cast: {}, tempo: 1, plain: false, ...RECIPES[NAME] };
+// One track under the whole video, the way the "In this town" videos are scored: a recipe's `music`, or MUSIC=name
+// for one mix. The track is a file the producer brings (out/sound/<name>.mp3); it is never generated. While the file
+// is there it replaces the script's own music beds, and the single sounds stay. MUSIC=none mixes voices and single
+// sounds with no music at all, for a post that takes its sound in the app.
+const THEME = process.env.MUSIC ?? RECIPE.music ?? "";
 const TEMPO = Number(process.env.VOICE_TEMPO) || RECIPE.tempo;
 
 const loadEpisode = () => {
@@ -558,6 +564,8 @@ const SOUNDS = {
   coins: { local: true, seconds: 1, peak: -10 },
   clank: { local: true, seconds: 1, peak: -8 },
   rain: { local: true, seconds: 12, level: -28, bed: true },
+  // the track under the "In this town" videos ("Numbers" by TEMPOREX, instrumental): brought by the producer as a file
+  numbers: { local: true, seconds: 0, level: -22, bed: true },
   stomach: { local: true, seconds: 1.5, peak: -10 },
   clatter: { local: true, seconds: 1.2, peak: -7 },
   tap: { local: true, seconds: 0.3, peak: -12 },
@@ -724,6 +732,15 @@ const cueSheet = (episode) => {
     }
   }
   const hits = marks.filter((m) => m.name !== "quiet" && !SOUNDS[m.name].bed);
+  if (THEME === "none") {
+    return { beds: [], hits };
+  }
+  if (THEME && SOUNDS[THEME]?.bed && fs.existsSync(soundPath(THEME))) {
+    return { beds: [{ name: THEME, at: 0, end: episode.duration, fadeIn: 0.3, fadeOut: Math.min(1, episode.duration), tail: 0 }], hits };
+  }
+  if (THEME) {
+    process.stderr.write(`No track at ${path.relative(root, soundPath(THEME))}: the script's own music beds play instead\n`);
+  }
   const turns = marks.filter((m) => m.name === "quiet" || SOUNDS[m.name].bed);
   const beds = [];
   for (const [i, turn] of turns.entries()) {

@@ -48,6 +48,12 @@ things aloud, in quotes. Every sentence can be shown; one that can't is rewritte
 | Captions | 1 to 3 bold words, low in the frame | |
 | Voice level | about -14 to -16 LUFS, music 8 to 12 dB under | |
 
+**The music.** One track runs under the whole video. Looked up on 13 December 2026: the one most of these videos use is
+"Numbers" by TEMPOREX, instrumental (the meme wiki names it for the original clip, and YouTube Shorts in the format
+credit it); "Pesadillas" by saztt is named under some of the biggest ones by a site that sells a generator, so with
+less weight. Neither was heard or fetched here. It is a commercial track: in the mix it is a file the producer brings
+(`out/sound/numbers.mp3`, the recipe's `music`), or the post takes it as its sound in the app (`MUSIC=none`).
+
 One visible change per sentence: a cut, a move or a new pose, landing on the word that names it. Hold about a second
 after a punchline before cutting. A wide shot sets up a joke; the close-up is for the face that pays it off.
 
