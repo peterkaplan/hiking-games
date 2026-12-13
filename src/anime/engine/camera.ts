@@ -543,7 +543,7 @@ const setupPlaced = (episode: Episode, shot: Shot, given: WorldStage | null): Se
   const pivot = crowned ?? lead;
   const flags = pivot.subject.flags;
   const pivotIndex = base.indexOf(pivot);
-  const tall = world ? (world.tall[pivotIndex] ?? 1.5) : buildOf(episode, pivot.subject.id).floorY * HEAD_R;
+  const tall = world ? headTall(world, pivotIndex, shot.framing) : buildOf(episode, pivot.subject.id).floorY * HEAD_R;
   const inDoorway = flags.includes("silhouette") && Boolean(stage.spots.doorway);
   const exchange = !past && cast.length === 1 && inExchange(episode, shot, lead);
   const step = cast.length === 1 && !past ? stepOf(episode, shot) : 0;
@@ -801,7 +801,7 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
   if (court.length > 0) {
     const feet = cheated(stage, bl.feet, court);
     const rest = groupLens(episode, shot, stage, { ...world, bl: { ...bl, feet } }, cast, focus, swing);
-    const focusHead = add(feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
+    const focusHead = add(feet[focus] as V3, [0, headTall(world, focus, shot.framing), 0]);
     return { ...worldSetup(stage, rest, focal, focus, focusHead, base, world), cheats: court };
   }
   let rest = groupLens(episode, shot, stage, world, cast, focus, swing);
@@ -831,7 +831,7 @@ const groupSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStag
     }
     rest = groupLens(episode, shot, stage, { ...world, bl: { ...bl, feet: cheated(stage, bl.feet, cheats) } }, cast, focus, swing);
   }
-  const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
+  const focusHead = add(bl.feet[focus] as V3, [0, headTall(world, focus, shot.framing), 0]);
   const s = worldSetup(stage, rest, focal, focus, focusHead, base, world);
   return cheats.length > 0 ? { ...s, cheats } : s;
 };
@@ -1184,7 +1184,7 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
   const focal = focalFor(framing);
   const fovY = fovOf(focal);
   const toCam = unit(add(mul(stage.side, Math.cos(a)), mul(stage.right, Math.sin(a))));
-  const heads = cast.map((i) => add(bl.feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]));
+  const heads = cast.map((i) => add(bl.feet[i] as V3, [0, headTall(world, i, shot.framing), 0]));
   const centre = meanOf(heads);
   const lead = base[focus] as Placement;
   const ground = (bl.feet[focus] as V3)[1];
@@ -1259,6 +1259,15 @@ const groupLens = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage
 /** How high someone's head is sitting or kneeling, of its height standing (the rig's postures, near enough). */
 const SAT_TALL: Record<string, number> = { floor: 0.44, seiza: 0.5, kneeling: 0.68, seat: 0.66, kerb: 0.55 };
 const stagingCel = () => styleNow() === "cel";
+/**
+ * How high over its feet the lens finds the head of whoever stands at `i`: its height standing, or (the cel finish,
+ * a medium shot or closer) sitting or kneeling, that much lower, so that a close shot of someone on the floor frames
+ * their face, not the air over it. (A wide shot frames the whole body as it did, the room over a seated figure.)
+ */
+const headTall = (world: WorldStage, i: number, framing: string) => {
+  const sat = stagingCel() && framing !== "WS" ? world.bl.places[i]?.subject.flags.find((f) => f in SAT_TALL) : undefined;
+  return (world.tall[i] ?? 1.5) * (sat ? (SAT_TALL[sat] ?? 1) : 1);
+};
 
 /**
  * Where an over-the-shoulder puts the shoulder's head (px from the side, down the frame, its size) and the face it
@@ -1307,7 +1316,7 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
   const sat = (base[past] as Placement).subject.flags.find((f) => f in SAT_TALL);
   const fgTall = (world.tall[past] ?? 1.5) * (sat && stagingCel() ? (SAT_TALL[sat] ?? 1) : 1);
   const F = add(fgFeet, [0, fgTall, 0]);
-  const heads = cast.map((i) => add(bl.feet[i] as V3, [0, world.tall[i] ?? 1.5, 0]));
+  const heads = cast.map((i) => add(bl.feet[i] as V3, [0, headTall(world, i, shot.framing), 0]));
   const P = cast.length === 1 ? (heads[0] as V3) : meanOf(heads);
   const toF = sub(F, P);
   if (Math.hypot(toF[0], toF[2]) < 0.2) {
@@ -1452,7 +1461,7 @@ const otsSetup = (episode: Episode, shot: Shot, stage: Stage, world: WorldStage,
     if (got && cam && fits) {
       const head = shoulderOf(cam, got.y);
       const feet: V3 = [head[0], stage.floor(head[0], head[2]), head[2]];
-      const focusHead = add(bl.feet[focus] as V3, [0, world.tall[focus] ?? 1.5, 0]);
+      const focusHead = add(bl.feet[focus] as V3, [0, headTall(world, focus, shot.framing), 0]);
       const s = worldSetup(stage, cam, focal, focus, focusHead, base, world, { index: past, head });
       const shoulder: Cheat = { index: past, by: [feet[0] - fgFeet[0], 0, feet[2] - fgFeet[2]], why: "shoulder" };
       return { ...s, cheats: [shoulder, ...rowOf(cam)] };
