@@ -65,7 +65,7 @@ KAI (v.o.) [lively; storyteller]: Nobody climbs. @0.86~03998852976550000
 KAI (v.o.) [lively; storyteller]: Nobody argues with goblins. @1.25~5969775885563607754542000
 
 ## SETUP: EXCEPT ME
-> town-street | MS kai(determined>proud@0.5, idle>fist-pump@0.5, left, run) | follow, speedlines | 1.0
+> town-street | MS kai(determined>proud@0.5, idle>fist-pump@0.5, left, run) | follow, speedlines, impact@0.15 | 1.0
 TAG: Kaito Mizuno [Rank F]
 SND: whoosh
 KAI (v.o.) [lively; storyteller]: Except me. @0.76~050695798640000
@@ -172,10 +172,10 @@ MIM [squealing; delighted]: Mimi feels brand new, nya! @1.20~4997036620655676432
 SYSTEM (status): Status / [Repair] fixes: / pots / swords / cat girls
 KAI (v.o.) [lively; storyteller]: So it fixes pots, swords, and cat girls. @1.75~09938475087630007997477548506430000
 
-> forest-road | MS kai(smile>dead@0.6, hold>show@0.2, fish, right, @0.75) | sparkle, punch-in@0.6 | 1.6
+> forest-road | MS kai(smile>dead@0.6, hold>show@0.2, fish, right, @0.75) | sparkle, punch-in@0.6, impact@0.6 | 1.6
 KAI (v.o.) [lively; storyteller]: She pays me one fish. @0.94~4799689898379520000
 
-> town-street | WS kai(tired, idle, left, @r) + man(smile, idle, right, @c) + mim(happy, idle, right, @l) | zoom-in | 2.6
+> town-street | WS kai(tired>dead@1.2, idle, left, @r) + man(smile>happy@0.8, idle, right, @c, hop@0.8) + mim(happy, idle, right, @l, nod@0.5) | zoom-in | 2.6
 KAI (v.o.) [lively; storyteller]: By the next morning, there is a line outside my door. @1.96~059950699864007849797777600874654542000
 
 > town-street | MS kai(smirk, hold>show@0.3, fish, front) | punch-in@1.6 | 3.0
@@ -189,11 +189,11 @@ KAI (v.o.) [lively; storyteller]: Now everybody runs, and everybody climbs. @1.6
 KAI (v.o.) [lively; storyteller]: Somebody even argued with a goblin. @1.54~0999976486956983584753774442000
 
 ## CLIFFHANGER: THE HEALER'S KNEE
-> town-street | MS hea(blush>sad@1.0, idle, right, @0.4) | zoom-in | 2.4
+> town-street | MS hea(blush>sad@1.0, idle, right, @0.4, enter-l) | zoom-in | 2.4
 TAG: The Healer [last in line]
 KAI (v.o.) [lively; storyteller]: Today the last man in my line is the healer. @1.70~0796998505987888887755336068440000
 
-> town-street | CU hea(wince>blush@0.6, idle, right, @0.4) | punch-in@0.6 | 1.4
+> town-street | CU hea(wince>blush@0.6, idle, right, @0.4, tremble@0.6) | punch-in@0.6 | 1.4
 KAI (v.o.) [lively; storyteller]: He says it is his knee. @0.99~46099699677498742000
 
 > town-street | CU kai(neutral>smirk@0.5, idle, front) | | 2.4
