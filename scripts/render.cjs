@@ -156,6 +156,10 @@ const main = async () => {
   for (let w = 0; w < workers; w += 1) {
     jobs.push(
       (async () => {
+        // (a worker that would find nothing left is not started)
+        if (w > 0 && next >= end) {
+          return;
+        }
         const { page } = w === 0 ? first : await openPage();
         for (let run = takeRun(); run; run = takeRun()) {
           const [a, b] = run;
