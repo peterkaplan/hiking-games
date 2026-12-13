@@ -370,6 +370,7 @@ export const PROPS: Record<string, string> = {
   "crown-cracked": "the crown split down the front",
   bucket: "a wooden bucket hanging from its handle",
   club: "a goblin's crude club, thick at the far end",
+  "club-big": "a much bigger club, spiked, as long as the goblin is tall",
   // chapter 2 of the Repair story (render/crystal.ts, render/bow.ts)
   "crystal-old":
     "the guild's old crystal ball on its stand: cloudy, chipped, a brass band clamped round it over an old crack, the crest on its stand worn to a blur; on the palm, or in both hands with `cup`",

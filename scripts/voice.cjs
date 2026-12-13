@@ -45,6 +45,18 @@ const API = "https://api.elevenlabs.io/v1";
 const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lily", crowd: "Laura", rin: "Jessica", madam: "Alice", lawyer: "Eric", tamsin: "Jessica", jasper: "Liam", felix: "Harry", kai: "Chris", ari: "Laura", kng: "Daniel", tkb: "Liam", tak: "Liam", nob: "Callum", lady: "Alice" };
 // kai, ari, kng, tkb/tak (one boy, two looks), nob and lady ("My Skill Is Only [Repair]?!") are stock voices cast by description; the producer has not heard them yet
 
+// How one episode is voiced when it differs from the casting above. The told stories follow the producer's note of
+// 13 December 2026 on how the hit videos are voiced: the ElevenLabs voice Adam ("Dominant, Firm") reading the words
+// with no direction, then the audio sped up 1.3 to 1.4 times with the pitch left to rise with it.
+//   cast   speaker id to voice name, over CASTING
+//   tempo  every ElevenLabs take is played this many times faster, its pitch rising with it (VOICE_TEMPO overrides)
+//   plain  a voice-over line with no direction written in the script is sent as its words alone
+const RECIPES = {
+  "repair-ep03-town": { cast: { kai: "Adam", mim: "Jessica", hea: "George" }, tempo: 1.35, plain: true },
+};
+const RECIPE = { cast: {}, tempo: 1, plain: false, ...RECIPES[NAME] };
+const TEMPO = Number(process.env.VOICE_TEMPO) || RECIPE.tempo;
+
 const loadEpisode = () => {
   const built = esbuild.buildSync({
     stdin: {
@@ -150,7 +162,7 @@ const localTake = (line, voice) => {
 
 /** Every spoken line with its shot, its voice and its take, for one engine. */
 const spoken = (episode, local = LOCAL) => {
-  const cast = local ? localCasting(episode) : CASTING;
+  const cast = local ? localCasting(episode) : { ...CASTING, ...RECIPE.cast };
   return episode.shots.flatMap((shot) =>
     shot.lines.filter(isSpoken).map((line) => {
       const voice = cast[speakerOf(line)] ?? cast.crowd;
@@ -209,6 +221,9 @@ const direction = (shot, line) => {
   if (line.direction) {
     return directed(line).tags;
   }
+  if (RECIPE.plain && (line.kind === "narr" || line.kind === "think")) {
+    return "";
+  }
   if (line.kind === "narr") {
     return "[dramatic storyteller, hushed]";
   }
@@ -224,7 +239,9 @@ const takeOf = (shot, line, voice) => {
   const base = path.join(OUT, `${voice}-${crypto.createHash("sha1").update(`${MODEL}:${voice}:${stability}:${text}`).digest("hex").slice(0, 10)}`);
   // a take sent with more than the line is kept whole beside the piece that is the line
   const whole = sent ? { full: `${base}.full.mp3`, fullTiming: `${base}.full.json`, words: line.text } : {};
-  return { text, stability, raw: `${base}.mp3`, timing: `${base}.json`, audio: `${base}.cut.mp3`, letters: `${base}.cut.json`, ...whole };
+  // (a take played faster is its own file, so a change of tempo is never served a stale one)
+  const sped = TEMPO === 1 ? "" : `.x${Math.round(TEMPO * 100)}`;
+  return { text, stability, tempo: TEMPO, raw: `${base}.mp3`, timing: `${base}.json`, audio: `${base}${sped}.cut.mp3`, letters: `${base}${sped}.cut.json`, ...whole };
 };
 
 const LETTER = /[a-z]/i;
@@ -327,7 +344,10 @@ const tighten = (take) => {
     return out;
   };
   const select = parts.map(([from, to]) => `between(t,${from.toFixed(3)},${to.toFixed(3)})`).join("+");
-  execFileSync("ffmpeg", ["-y", "-v", "error", "-i", take.raw, "-af", `aselect='${select}',asetpts=N/SR/TB`, take.audio]);
+  // (a recipe's tempo: the samples are played faster, so the pitch rises with the speed, as the hit videos' voices do)
+  const tempo = take.tempo ?? 1;
+  const faster = tempo === 1 ? "" : `,aresample=44100,asetrate=${Math.round(44_100 * tempo)},aresample=44100`;
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-i", take.raw, "-af", `aselect='${select}',asetpts=N/SR/TB${faster}`, take.audio]);
   const { characters, character_start_times_seconds: starts, character_end_times_seconds: ends } = JSON.parse(fs.readFileSync(take.timing, "utf8"));
   // the direction in [brackets] is not spoken
   let depth = 0;
@@ -338,7 +358,7 @@ const tighten = (take) => {
     } else if (ch === "]") {
       depth -= 1;
     } else if (depth === 0) {
-      letters.push({ ch, from: moved(starts[i]), to: moved(ends[i]) });
+      letters.push({ ch, from: moved(starts[i]) / tempo, to: moved(ends[i]) / tempo });
     }
   }
   fs.writeFileSync(take.letters, JSON.stringify(letters));
@@ -947,7 +967,8 @@ const mix = () => {
   const out = path.join(root, `out/${NAME}-voiced.mp4`);
   if (fs.existsSync(video)) {
     try {
-      ff(["-i", video, "-i", MIXED, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", out]);
+      // the render's file is kept at full quality (about 20 Mbit/s); the one that is watched and sent is a tenth the size
+      ff(["-i", video, "-i", MIXED, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", process.env.MIX_CRF || "23", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", "-movflags", "+faststart", out]);
       process.stdout.write(`${out}\n`);
     } catch {
       process.stderr.write("The video could not be read (is it still rendering?). The mix is done: run `mix` again to lay it under the picture.\n");

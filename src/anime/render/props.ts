@@ -1158,6 +1158,30 @@ const club = (ctx: Ctx2D) => {
   }
 };
 
+/** A much bigger club: the same crude stick twice the size, its head studded with spikes. */
+const clubBig = (ctx: Ctx2D) => {
+  shape(ctx, [[-0.14, 0.4], [-0.17, -1.2], [-0.62, -3.1], [-0.4, -3.9], [0.45, -3.85], [0.68, -3.0], [0.17, -1.2], [0.14, 0.4]], "#7a5a36");
+  for (const [x, y, dir] of [
+    [-0.5, -2.7, -1],
+    [-0.5, -3.4, -1],
+    [0.56, -2.6, 1],
+    [0.56, -3.3, 1],
+  ] as const) {
+    shape(ctx, [[x, y - 0.16], [x + dir * 0.42, y], [x, y + 0.16]], "#d8dce6");
+  }
+  shape(ctx, [[-0.16, -3.88], [0.02, -4.3], [0.2, -3.86]], "#d8dce6");
+  for (const [x, y] of [
+    [-0.12, -2.9],
+    [0.2, -2.2],
+    [0.05, -3.4],
+  ] as const) {
+    ctx.beginPath();
+    ctx.arc(x, y, 0.09, 0, TAU);
+    ctx.fillStyle = INK;
+    ctx.fill();
+  }
+};
+
 /** The chapter-2 guild ball (crystal.ts) in its three states, by prop name. */
 const CRYSTAL_HELD: Record<string, CrystalState> = { "crystal-old": "old", "crystal-old-cracked": "cracked", "crystal-clear": "clear" };
 /** The ball's radius in head radii, held: with its stand it is a little taller than a head. */
@@ -1297,6 +1321,7 @@ const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
   "longbow-broken": longbowBrokenOf(false),
   tankard,
   club,
+  "club-big": clubBig,
   "sword-broken": swordOf("broken"),
   sword: swordOf("whole"),
   "sword-legendary": swordOf("legendary"),
@@ -1431,7 +1456,7 @@ export const drawProp = (ctx: Ctx2D, prop: PropAt, time: number, hand: HandSkin 
     const edge = { folded: 0.89, order: ORDER_H / 2 }[prop.kind as "folded"] ?? 0.62;
     thumb(ctx, clamp(gx, -0.7, 0.7), gy >= 0, hand, edge);
   }
-  if ((prop.kind.startsWith("sword") || prop.kind === "goblet") && prop.grip && prop.shown >= 1) {
+  if ((prop.kind.startsWith("sword") || prop.kind.startsWith("club") || prop.kind === "goblet") && prop.grip && prop.shown >= 1) {
     swordFist(ctx, hand, prop.grip ? local(prop.grip) : undefined);
   }
   if (prop.kind === "onigiri" && prop.grip && prop.shown >= 1) {
