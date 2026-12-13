@@ -24,7 +24,7 @@
 export const REPAIR_EP03_TOWN = `TITLE: My Skill Is Only [Repair]?!
 EPISODE: 3
 HANDLE: @gachascope
-HOOKLINE: A healer costs 100 gold. I cost one fish.
+HOOKLINE: The Healer Wanted 10,000 Gold, So I Used [Repair] on a Cat Girl
 STYLE: cel
 OPEN: hot
 PACE: tight

@@ -1183,10 +1183,158 @@ export const drawLines = (
   }
 };
 
+const CARD = { x: 36, pad: 20, radius: 30, badge: 118, gold: "#ffd24d", rose: "#f0405c" } as const;
+const CARD_WORD = /\d|\[/;
+
+/** A title broken into at most two lines of words, as near the same width as the words allow. */
+const balanced = (ctx: Ctx2D, words: string[], width: number): string[][] | null => {
+  const wide = (list: string[]) => ctx.measureText(list.join(" ")).width;
+  if (wide(words) <= width) {
+    return [words];
+  }
+  let best: string[][] | null = null;
+  let bestWide = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < words.length; i += 1) {
+    const rows = [words.slice(0, i), words.slice(i)];
+    const most = Math.max(...rows.map(wide));
+    if (most <= width && most < bestWide) {
+      best = rows;
+      bestWide = most;
+    }
+  }
+  return best;
+};
+
+/**
+ * `JUICE: on`: the pinned title as a card. A dark rounded plate inset from the frame's sides, a gold bar along its
+ * foot that a glint crosses now and then, the episode's number on a red tile, the series' name small in gold capitals
+ * and this episode's own title (HOOKLINE) big in the subtitles' face, fitted to two even lines, its numbers and its
+ * [bracketed] words in gold.
+ */
+const drawTitleCard = (ctx: Ctx2D, episode: Episode, time: number) => {
+  const top = BANNER.top;
+  const w = W - CARD.x * 2;
+  const left = CARD.x + CARD.pad + CARD.badge + 22;
+  const room = CARD.x + w - CARD.pad - left;
+  const words = (episode.hookline || episode.title).split(/\s+/).filter(Boolean);
+  let size = 52;
+  let rows: string[][] | null = null;
+  while (size >= 30) {
+    ctx.font = reelFont(size);
+    rows = balanced(ctx, words, room);
+    if (rows) {
+      break;
+    }
+    size -= 2;
+  }
+  const lines = rows ?? [words];
+  const lh = Math.round(size * 1.14);
+  const series = episode.hookline ? episode.title.toUpperCase() : "";
+  const head = series ? 34 : 0;
+  const bh = Math.max(CARD.badge + CARD.pad * 2, CARD.pad + head + lines.length * lh + CARD.pad + 6);
+  ctx.save();
+  // the plate, standing off the picture on a soft shadow
+  const plate = () => {
+    ctx.beginPath();
+    ctx.roundRect(CARD.x, top, w, bh, CARD.radius);
+  };
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.5)";
+  ctx.shadowBlur = 26;
+  ctx.shadowOffsetY = 8;
+  const fill = ctx.createLinearGradient(0, top, 0, top + bh);
+  fill.addColorStop(0, "rgba(34,20,50,0.95)");
+  fill.addColorStop(1, "rgba(16,9,26,0.95)");
+  ctx.fillStyle = fill;
+  plate();
+  ctx.fill();
+  ctx.restore();
+  // the gold bar along its foot, and the glint that crosses it every four seconds
+  ctx.save();
+  plate();
+  ctx.clip();
+  const bar = ctx.createLinearGradient(CARD.x, 0, CARD.x + w, 0);
+  bar.addColorStop(0, CARD.rose);
+  bar.addColorStop(0.5, CARD.gold);
+  bar.addColorStop(1, CARD.rose);
+  ctx.fillStyle = bar;
+  ctx.fillRect(CARD.x, top + bh - 7, w, 7);
+  const sweep = ((time % 4) / 0.9) * (w + 240) - 120;
+  if (sweep < w + 120) {
+    const glint = ctx.createLinearGradient(CARD.x + sweep - 120, 0, CARD.x + sweep + 120, 0);
+    glint.addColorStop(0, "rgba(255,255,255,0)");
+    glint.addColorStop(0.5, "rgba(255,255,255,0.16)");
+    glint.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glint;
+    ctx.fillRect(CARD.x, top, w, bh);
+  }
+  ctx.restore();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "rgba(255,255,255,0.16)";
+  plate();
+  ctx.stroke();
+  // the episode's number on a red tile, a little askew
+  const bx = CARD.x + CARD.pad + CARD.badge / 2;
+  const by = top + bh / 2 - 2;
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate(-0.07);
+  const tile = ctx.createLinearGradient(0, -CARD.badge / 2, 0, CARD.badge / 2);
+  tile.addColorStop(0, "#ff5a72");
+  tile.addColorStop(1, "#d42848");
+  ctx.fillStyle = tile;
+  ctx.beginPath();
+  ctx.roundRect(-CARD.badge / 2, -CARD.badge / 2, CARD.badge, CARD.badge, 24);
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = PAPER;
+  ctx.stroke();
+  ctx.fillStyle = PAPER;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = reelFont(24);
+  ctx.fillText("EPISODE", 0, -26);
+  ctx.font = reelFont(74);
+  ctx.fillText(String(episode.episode), 0, 44);
+  ctx.restore();
+  // the series' name, small, and this episode's title under it
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  let y = top + CARD.pad;
+  if (series) {
+    ctx.font = reelFont(23);
+    ctx.fillStyle = CARD.gold;
+    let x = left;
+    for (const ch of series) {
+      ctx.fillText(ch, x, y + 22);
+      x += ctx.measureText(ch).width + 1.6;
+    }
+    y += head;
+  }
+  ctx.font = reelFont(size);
+  ctx.shadowColor = "rgba(0,0,0,0.6)";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 3;
+  const gap = ctx.measureText(" ").width;
+  for (const [i, row] of lines.entries()) {
+    let x = left;
+    for (const word of row) {
+      ctx.fillStyle = CARD_WORD.test(word) ? CARD.gold : PAPER;
+      ctx.fillText(word, x, y + i * lh + size * 0.92);
+      x += ctx.measureText(word).width + gap;
+    }
+  }
+  ctx.restore();
+};
+
 /** The pinned premise: one ink strip, like the banner over a chapter page. */
 export const drawChrome = (ctx: Ctx2D, episode: Episode, time: number) => {
   // nothing to pin: a manga panel, drawn without the video's banner
   if (!(episode.title || episode.hookline)) {
+    return;
+  }
+  if (episode.juice === "on") {
+    drawTitleCard(ctx, episode, time);
     return;
   }
   // an episode with no end card loops, so its banner is already up on the first frame
