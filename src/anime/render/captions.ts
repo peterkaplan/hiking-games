@@ -6,6 +6,7 @@ import { clamp, easeOutBack, easeOutCubic, easeOutExpo, hash, noise } from "../e
 import { LOOK_TABLE } from "./looks";
 import { drawPhone, isThread } from "./phone";
 import {
+  FONT_CAPTION,
   FONT_COMIC,
   FONT_IMPACT,
   FONT_SERIF,
@@ -865,6 +866,136 @@ const drawSfx = (ctx: Ctx2D, line: Line, age: number, shot: Shot, places: Placem
   ctx.restore();
 };
 
+/** A reel's subtitles: the size, the widest a chunk may run, and where its middle sits (about two thirds down). */
+const REEL_SIZE = 100;
+const REEL_MAX_W = W - SAFE.left - SAFE.right - 10;
+const REEL_Y = 1350;
+const REEL_MAX_WORDS = 3;
+const REEL_BREAK = /[,.!?…—;:]$/;
+const MOUTH_FPS = 20;
+
+type Chunk = { text: string; at: number };
+
+const reelFont = (size: number) => `900 ${size}px ${FONT_CAPTION}`;
+
+/** Where in the take each word is said: spread over the voiced frames of the mouth track, by letters, skipping its pauses. */
+const wordTimes = (words: string[], line: Line) => {
+  const span = Math.max(0.2, (line.voice ?? line.end - line.start) - 0.05);
+  const weights = words.map((word) => Math.max(1, word.replace(/[^\p{L}\p{N}]/gu, "").length));
+  const total = weights.reduce((a, b) => a + b, 0);
+  const voiced: number[] = [];
+  for (const [i, ch] of [...(line.mouth ?? "")].entries()) {
+    if (ch !== "0") {
+      voiced.push(i / MOUTH_FPS);
+    }
+  }
+  let before = 0;
+  return weights.map((weight) => {
+    const share = before / total;
+    before += weight;
+    if (voiced.length === 0) {
+      return share * span;
+    }
+    return voiced[Math.min(voiced.length - 1, Math.floor(share * voiced.length))] ?? 0;
+  });
+};
+
+/** A line cut into chunks of up to three words that fit the frame, broken after punctuation, each with when it is said. */
+export const reelChunks = (ctx: Pick<Ctx2D, "font" | "measureText">, line: Line): Chunk[] => {
+  const words = line.text.split(/\s+/).filter(Boolean);
+  const times = wordTimes(words, line);
+  ctx.font = reelFont(REEL_SIZE);
+  const width = (a: number, b: number) => ctx.measureText(words.slice(a, b).join(" ")).width;
+  const fits = (a: number, b: number) => b - a === 1 || (b - a <= REEL_MAX_WORDS && width(a, b) <= REEL_MAX_W);
+  // a phrase ends at punctuation, and is cut into the fewest chunks that fit, as even in width as can be
+  const split = (a: number, b: number): number[][] => {
+    let best: number[][] = [];
+    let score = Number.POSITIVE_INFINITY;
+    const walk = (at: number, cuts: number[][]) => {
+      if (at === b) {
+        const s = cuts.length * 1e6 + Math.max(...cuts.map(([x, y]) => width(x, y))) - Math.min(...cuts.map(([x, y]) => width(x, y)));
+        if (s < score) {
+          score = s;
+          best = cuts;
+        }
+        return;
+      }
+      for (let end = at + 1; end <= b && fits(at, end); end += 1) {
+        walk(end, [...cuts, [at, end]]);
+      }
+    };
+    walk(a, []);
+    return best;
+  };
+  const pieces: number[][] = [];
+  let from = 0;
+  for (const [i, word] of words.entries()) {
+    if (REEL_BREAK.test(word) || i === words.length - 1) {
+      pieces.push(...split(from, i + 1));
+      from = i + 1;
+    }
+  }
+  // a lone short word ("nya!", "to") is not left up on its own: it rides with the chunk before it when that still fits
+  const merged: number[][] = [];
+  for (const piece of pieces) {
+    const prev = merged.at(-1);
+    const [a = 0, b = 0] = piece;
+    if (prev && b - a === 1 && (words[a]?.length ?? 0) <= 5 && b - (prev[0] ?? 0) <= REEL_MAX_WORDS + 1 && width(prev[0] ?? 0, b) <= REEL_MAX_W * 1.2) {
+      prev[1] = b;
+    } else {
+      merged.push([a, b]);
+    }
+  }
+  return merged.map(([a = 0, b = 0]) => ({ text: words.slice(a, b).join(" "), at: times[a] ?? 0 }));
+};
+
+/**
+ * A spoken line as a reel letters it: a few words at a time, big heavy white letters with a thick black edge and a
+ * soft drop under them, low in the middle of the frame, each chunk popping up as it is said. Dialogue (not the
+ * narrator's voice-over) takes the speaker's colour, so the viewer can tell who is talking.
+ */
+const drawReel = (ctx: Ctx2D, episode: Episode, line: Line, age: number) => {
+  const chunks = reelChunks(ctx, line);
+  let shown: Chunk | undefined;
+  let shownAt = 0;
+  for (const chunk of chunks) {
+    if (age >= chunk.at) {
+      shown = chunk;
+      shownAt = chunk.at;
+    }
+  }
+  const top = REEL_Y - REEL_SIZE * 0.75 - 40;
+  if (!shown) {
+    return top;
+  }
+  ctx.save();
+  ctx.font = reelFont(REEL_SIZE);
+  const fit = Math.min(1, REEL_MAX_W / Math.max(1, ctx.measureText(shown.text).width));
+  const size = REEL_SIZE * fit;
+  ctx.font = reelFont(size);
+  const pop = line.hot && shownAt === 0 ? 1 : 0.86 + 0.14 * easeOutBack(clamp((age - shownAt) / 0.12));
+  ctx.translate(CX, REEL_Y);
+  ctx.scale(pop, pop);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  // the soft drop under the letters, then the thick black edge, then the face
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  ctx.strokeStyle = "rgba(0,0,0,0.55)";
+  ctx.lineWidth = size * 0.24;
+  ctx.strokeText(shown.text, 0, size * 0.07);
+  ctx.fillText(shown.text, 0, size * 0.07);
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = size * 0.2;
+  ctx.strokeText(shown.text, 0, 0);
+  const voiceOver = line.kind !== "say";
+  ctx.fillStyle = voiceOver ? "#ffffff" : accentFor(episode, line.speakerId);
+  ctx.fillText(shown.text, 0, 0);
+  ctx.restore();
+  return top;
+};
+
 /** How long a hot open's first line has been up as the reel starts: longer than any balloon takes to pop in. */
 const UP_ALREADY = 2;
 
@@ -881,7 +1012,18 @@ export const drawLines = (
   const ageOf = (line: Line) => localT - line.start + (line.hot ? UP_ALREADY : 0);
   // speech first: info cards stack on top of whatever it takes up
   let infoBottom = INFO_BOTTOM;
+  const reel = episode.subs === "reel";
+  if (reel) {
+    // one voice at a time: the line started last is the one being said
+    const said = live.filter((l) => l.kind === "say" || l.kind === "think" || (l.kind === "narr" && shot.location !== "white")).at(-1);
+    if (said) {
+      infoBottom = Math.min(infoBottom, drawReel(ctx, episode, said, localT - said.start));
+    }
+  }
   for (const line of live) {
+    if (reel && (line.kind === "say" || line.kind === "think")) {
+      continue;
+    }
     if (line.kind === "say" || line.kind === "think") {
       const lineAge = ageOf(line);
       const top = line.kind === "think" ? drawThought(ctx, episode, line, lineAge) : drawSpeech(ctx, line, lineAge, places);
@@ -893,7 +1035,9 @@ export const drawLines = (
     if (line.kind === "say" || line.kind === "think" || line.kind === "snd") {
       continue;
     }
-    if (line.kind === "narr") {
+    if (line.kind === "narr" && reel && shot.location !== "white") {
+      // lettered as the reel's subtitles above
+    } else if (line.kind === "narr") {
       drawNarration(ctx, line, age, shot);
     } else if (line.kind === "tag") {
       drawTag(ctx, episode, line, age, places, infoBottom);

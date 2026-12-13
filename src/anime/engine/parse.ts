@@ -23,7 +23,7 @@ import {
   SUBJECT_FLAGS,
 } from "./vocab";
 
-const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT|STYLE|OPEN|PACE)\s*:\s*(.*)$/i;
+const META_RE = /^(TITLE|EP|EPISODE|HANDLE|HOOKLINE|NEXT|STYLE|OPEN|PACE|SUBS)\s*:\s*(.*)$/i;
 // (a look's name may run on with hyphens: `elowen-child`)
 const CAST_RE = /^CAST\s+(\w+)\s*=\s*([^,]+?)\s*(?:,\s*(\w+(?:-\w+)*)\s*)?$/i;
 const BEAT_RE = /^##\s*(.+)$/;
@@ -589,6 +589,12 @@ const applyMeta = (episode: Episode, key: string, value: string) => {
       episode.open = "hot";
     } else {
       episode.diagnostics.push({ level: "warn", message: `OPEN: ${value} is not an opening I know (only OPEN: hot). It will be ignored.` });
+    }
+  } else if (key === "SUBS") {
+    if (value.toLowerCase() === "reel") {
+      episode.subs = "reel";
+    } else {
+      episode.diagnostics.push({ level: "warn", message: `SUBS: ${value} is not a subtitle style I know (only SUBS: reel). It will be ignored.` });
     }
   } else if (key === "PACE") {
     if (value.toLowerCase() === "tight") {

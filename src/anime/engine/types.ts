@@ -141,6 +141,12 @@ export type Episode = {
    * other after a short breath, and a lone line never arrives late on a long hold.
    */
   pace?: "tight";
+  /**
+   * `SUBS: reel`: every spoken line is lettered as a reel's subtitles, not in balloons and plates: two or three
+   * words at a time in heavy white capitals-and-lowercase with a thick black edge, low in the middle of the frame,
+   * each chunk up as its words are said (timed off the take's mouth track). Dialogue takes the speaker's colour.
+   */
+  subs?: "reel";
   cast: Record<string, CastMember>;
   shots: Shot[];
   duration: number;

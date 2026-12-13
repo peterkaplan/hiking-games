@@ -68,6 +68,7 @@ HOOKLINE: Died at my desk. Reborn as a Rank F repairman.
 STYLE: cel
 OPEN: hot
 PACE: tight
+SUBS: reel
 
 CAST kai = Kaito, kaito
 CAST mim = Mimi, mimi
