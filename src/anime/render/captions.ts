@@ -1026,8 +1026,9 @@ const bounceAt = (since: number) => {
 /**
  * `JUICE: on`: a reel's subtitles, moving. The same chunks at the same place and size as drawReel; each bounces in
  * (small, past its size, settled, in five frames) on a small tilt, one way then the other; the word being said is
- * lit and sits a little bigger than its neighbours: the narrator's words are white and the one being said the house
- * yellow, a character's are their colour and the one being said white. A hot open's first chunk is whole and still
+ * lit and sits a little bigger than its neighbours: the words are white and the one being said is in the voice's
+ * colour, the house yellow for the narrator and a character's own for theirs (so a chunk of one word, "REPAIR!!",
+ * is still in the speaker's colour). A hot open's first chunk is whole and still
  * on frame 0, whatever silence its take opens on. The black edge is as thick as drawReel's, and the chunk is fitted
  * inside the safe width with its bounce and its swollen word counted in.
  */
@@ -1077,8 +1078,8 @@ const drawReelKinetic = (ctx: Ctx2D, episode: Episode, line: Line, age: number) 
   ctx.lineJoin = "round";
   ctx.miterLimit = 2;
   const voiceOver = line.kind !== "say";
-  const plain = voiceOver ? "#ffffff" : accentFor(episode, line.speakerId);
-  const said = voiceOver ? REEL_LIT : "#ffffff";
+  const plain = "#ffffff";
+  const said = voiceOver ? REEL_LIT : accentFor(episode, line.speakerId);
   // each word about its own middle, the one being said swollen
   const each = (draw: (word: string, isLit: boolean) => void) => {
     let x = -total / 2;

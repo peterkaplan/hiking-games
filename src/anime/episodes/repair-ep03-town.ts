@@ -29,6 +29,7 @@ STYLE: cel
 OPEN: hot
 PACE: tight
 SUBS: reel
+JUICE: on
 
 CAST kai = Kaito, kaito
 CAST mim = Mimi, mimi
@@ -175,7 +176,7 @@ KAI (v.o.) [lively; storyteller]: So it fixes pots, swords, and cat girls. @1.75
 > forest-road | MS kai(smile>dead@0.6, hold>show@0.2, fish, right, @0.75) | sparkle, punch-in@0.6, impact@0.6 | 1.6
 KAI (v.o.) [lively; storyteller]: She pays me one fish. @0.94~4799689898379520000
 
-> town-street | WS kai(tired>dead@1.2, idle, left, @r) + man(smile>happy@0.8, idle, right, @c, hop@0.8) + mim(happy, idle, right, @l, nod@0.5) | zoom-in | 2.6
+> town-street | WS kai(tired>dead@1.2, idle, left, @0.72) + man(smile>happy@0.8, idle, right, @0.5, hop@0.8) + mim(happy, idle, right, @0.3, nod@0.5) | zoom-in | 2.6
 KAI (v.o.) [lively; storyteller]: By the next morning, there is a line outside my door. @1.96~059950699864007849797777600874654542000
 
 > town-street | MS kai(smirk, hold>show@0.3, fish, front) | punch-in@1.6 | 3.0

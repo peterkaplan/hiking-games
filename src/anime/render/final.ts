@@ -2330,6 +2330,25 @@ export const drawCast = (
   if (held.length === 0) {
     return;
   }
+  // a small figure is the same body drawn smaller about its feet (character.ts): what is in its hand goes with the hand
+  for (const prop of held) {
+    const look = lookFor(episode, prop.holder.subject.id);
+    const k = look.extras.includes("small") ? 0.78 : look.extras.includes("short") ? 0.9 : 1;
+    if (k === 1 || !prop.grip) {
+      continue;
+    }
+    const fx = prop.holder.x;
+    const fy = prop.holder.y + (look.male ? MALE : FEMALE).floorY * prop.holder.u;
+    const toward = (pt: { x: number; y: number }) => ({ x: fx + (pt.x - fx) * k, y: fy + (pt.y - fy) * k });
+    const at = toward(prop);
+    prop.x = at.x;
+    prop.y = at.y;
+    prop.u *= k;
+    prop.grip = toward(prop.grip);
+    if (prop.grips) {
+      prop.grips = prop.grips.map(toward);
+    }
+  }
   // someone standing behind the doors is seen only through the gap, and so is what they hold
   const gap = shot.location === "doors" && !world3d ? doorGap(shot, localT) : null;
   const mended = ageOf(shot, "repair", localT, REPAIR_AT) >= REPAIR_DONE;
