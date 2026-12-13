@@ -2,6 +2,7 @@ import { SWING_AT } from "../engine/acting";
 import { mouthAt } from "../engine/parse";
 import {
   applyCamera,
+  type Camera,
   focusOf,
   H,
   type Placement,
@@ -13,13 +14,14 @@ import {
 import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, lensAt, lyingOf, placesIn3d, project, restOfDrop, sameLens, type ShotWorld, shotWorldOf, stagingOn } from "../engine/camera";
 import { shotIn3d } from "../engine/marks";
 import { FEMALE, headOf, MALE } from "../engine/rig";
-import { type Across, cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
+import { type Across, cameraOf, captionPlaces, livingCamera, propsAt, type Staged, stageAt } from "../engine/stage";
 import type { Episode, Shot } from "../engine/types";
 import { clamp, fxTime, hash, rng } from "../engine/util";
 import { landingsOf } from "../engine/reach";
 import { propOfMove } from "../engine/vocab";
 import { DOOR_FLOOR, doorGap, doorOpenAt, drawBackground, drawCrowd } from "./backgrounds";
 import { drawChrome, drawEndCard, drawLines } from "./captions";
+import { finishFrame } from "./juice";
 import { inkColor, type Mood, paperColor, plateInk, plateWash, stampHalo, styleLook, styleNow, treatFigure, treatPlate } from "./style";
 import { bodyMode } from "./body-mode";
 import { setKeyLight } from "./body3d/gl";
@@ -2859,6 +2861,39 @@ const AIR_COARSE = 4;
 let lampAir: HTMLCanvasElement | null = null;
 let lampPool: HTMLCanvasElement | null = null;
 
+/** A place seen through a move of the picture (its roll, a fraction of a degree, left out). */
+const movedBy = <P extends Placement>(cam: Camera, place: P): P => ({
+  ...place,
+  x: cam.ox + (place.x - cam.ox) * cam.scale + cam.tx,
+  y: cam.oy + (place.y - cam.oy) * cam.scale + cam.ty,
+  u: place.u * cam.scale,
+});
+
+/**
+ * `JUICE: on`: the finished picture, before any lettering, is laid back through the living camera (engine/stage.ts)
+ * and finished (render/juice.ts: the grade, what hangs in the air, the glow, the vignette and grain). `seen` is the
+ * cast where the picture has it now (frame px), so nothing in the air crosses a face; `locked` says the shot's lens
+ * does not push on its own. Returns the move, for the lettering's places; null without the header, the frame untouched.
+ */
+const juiced = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: number, time: number, seen: readonly Placement[], locked: boolean): Camera | null => {
+  if (episode.juice !== "on") {
+    return null;
+  }
+  const cam = livingCamera(shot, localT, locked);
+  const faces = seen
+    .filter((place) => !((place as Partial<Staged>).hidden || place.subject.flags.includes("fg") || place.subject.id === "crowd"))
+    .map((place) => {
+      const at = movedBy(cam, place);
+      const head = headOf(at, LOOK_TABLE[episode.cast[at.subject.id]?.look ?? ""]?.male ? MALE : FEMALE);
+      return { x: head.x, y: head.y, r: at.u };
+    });
+  finishFrame(ctx, { shot, localT, time, cam, faces, night: Boolean(scene?.night) || shot.fx.includes("dark") });
+  return cam;
+};
+
+/** The lettering's places, moved with the picture when the living camera moved it. */
+const lettered = (cam: Camera | null, places: Placement[]) => (cam ? places.map((place) => movedBy(cam, place)) : places);
+
 let insertCanvas: HTMLCanvasElement | null = null;
 
 /** An object insert in the cel finish: the page's drawing of the thing, photographed as a set with nobody in front of it. */
@@ -2888,6 +2923,8 @@ const drawInsertPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT
     photograph2d(ctx, layers, look);
   }
   drawTransitions(ctx, shot, localT);
+  // (an insert pushes in on its own)
+  juiced(ctx, episode, shot, localT, time, [], false);
   if (bare) {
     return;
   }
@@ -3050,6 +3087,8 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
     drawMemory(ctx);
   }
   drawTransitions(ctx, shot, localT);
+  // (a 2D set pushes in on its own: layout.ts cameraAt)
+  const living = juiced(ctx, episode, shot, localT, time, staged.map((place) => movedBy(cam, place)), false);
   if (bare) {
     return;
   }
@@ -3057,7 +3096,7 @@ const drawPhotographed = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: numb
     drawEndCard(ctx, episode, localT);
     return;
   }
-  drawLines(ctx, episode, shot, localT, time, captionPlaces(shot));
+  drawLines(ctx, episode, shot, localT, time, lettered(living, captionPlaces(shot)));
   drawChrome(ctx, episode, time);
 };
 
@@ -3570,6 +3609,7 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
     drawMemory(ctx);
   }
   drawTransitions(ctx, shot, localT);
+  const living = juiced(ctx, episode, shot, localT, time, places, true);
   if (bare) {
     return;
   }
@@ -3577,7 +3617,7 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
     drawEndCard(ctx, episode, localT);
     return;
   }
-  drawLines(ctx, episode, shot, localT, time, placesIn3d(episode, shot, localT, captionPlaces(shot)));
+  drawLines(ctx, episode, shot, localT, time, lettered(living, placesIn3d(episode, shot, localT, captionPlaces(shot))));
   drawChrome(ctx, episode, time);
 };
 
@@ -3619,6 +3659,7 @@ export const drawFinal = (
     drawSlash(ctx, shot, localT);
     drawVignette(ctx, 0.2);
     drawTransitions(ctx, shot, localT);
+    juiced(ctx, episode, shot, localT, time, [], false);
     drawLines(ctx, episode, shot, localT, time, []);
     drawChrome(ctx, episode, time);
     return;
@@ -3696,11 +3737,12 @@ export const drawFinal = (
     drawMemory(ctx);
   }
   drawTransitions(ctx, shot, localT);
+  const living = juiced(ctx, episode, shot, localT, time, staged.map((place) => movedBy(cam, place)), false);
 
   if (ending) {
     drawEndCard(ctx, episode, localT);
     return;
   }
-  drawLines(ctx, episode, shot, localT, time, captionPlaces(shot));
+  drawLines(ctx, episode, shot, localT, time, lettered(living, captionPlaces(shot)));
   drawChrome(ctx, episode, time);
 };

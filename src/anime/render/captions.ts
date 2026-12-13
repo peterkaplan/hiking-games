@@ -874,7 +874,13 @@ const REEL_MAX_WORDS = 3;
 const REEL_BREAK = /[,.!?…—;:]$/;
 const MOUTH_FPS = 20;
 
-type Chunk = { text: string; at: number };
+type Chunk = {
+  text: string;
+  at: number;
+  /** its words, and when in the take each is said */
+  words: string[];
+  times: number[];
+};
 
 const reelFont = (size: number) => `900 ${size}px ${FONT_CAPTION}`;
 
@@ -946,7 +952,7 @@ export const reelChunks = (ctx: Pick<Ctx2D, "font" | "measureText">, line: Line)
       merged.push([a, b]);
     }
   }
-  return merged.map(([a = 0, b = 0]) => ({ text: words.slice(a, b).join(" "), at: times[a] ?? 0 }));
+  return merged.map(([a = 0, b = 0]) => ({ text: words.slice(a, b).join(" "), at: times[a] ?? 0, words: words.slice(a, b), times: times.slice(a, b) }));
 };
 
 /**
@@ -996,6 +1002,118 @@ const drawReel = (ctx: Ctx2D, episode: Episode, line: Line, age: number) => {
   return top;
 };
 
+/** `JUICE: on`: the house yellow the narrator's word is lit in as it is said. */
+const REEL_LIT = "#ffd24d";
+/** ...how much bigger the word being said sits, and how long it takes to swell. */
+const REEL_SWELL = 0.06;
+const REEL_SWELL_FOR = 0.1;
+/** A chunk's bounce in: from this size, past its own by this much, and settled, over this long (5 frames). */
+const REEL_BOUNCE = { from: 0.82, over: 1.08, peak: 0.6, time: 5 / 30 } as const;
+/** A chunk's tilt, one way then the other (radians: 1.5 degrees), and how much further it leans as it lands. */
+const REEL_TILT = (1.5 * Math.PI) / 180;
+const REEL_LEAN = 0.9;
+
+/** A chunk's size as it bounces in: REEL_BOUNCE.from up past its own size and back, `since` seconds after it came up. */
+const bounceAt = (since: number) => {
+  const p = clamp(since / REEL_BOUNCE.time);
+  if (p < REEL_BOUNCE.peak) {
+    return REEL_BOUNCE.from + (REEL_BOUNCE.over - REEL_BOUNCE.from) * easeOutCubic(p / REEL_BOUNCE.peak);
+  }
+  const back = (p - REEL_BOUNCE.peak) / (1 - REEL_BOUNCE.peak);
+  return REEL_BOUNCE.over + (1 - REEL_BOUNCE.over) * back * back * (3 - 2 * back);
+};
+
+/**
+ * `JUICE: on`: a reel's subtitles, moving. The same chunks at the same place and size as drawReel; each bounces in
+ * (small, past its size, settled, in five frames) on a small tilt, one way then the other; the word being said is
+ * lit and sits a little bigger than its neighbours: the narrator's words are white and the one being said the house
+ * yellow, a character's are their colour and the one being said white. A hot open's first chunk is whole and still
+ * on frame 0, whatever silence its take opens on. The black edge is as thick as drawReel's, and the chunk is fitted
+ * inside the safe width with its bounce and its swollen word counted in.
+ */
+const drawReelKinetic = (ctx: Ctx2D, episode: Episode, line: Line, age: number) => {
+  const chunks = reelChunks(ctx, line);
+  let index = -1;
+  for (const [i, chunk] of chunks.entries()) {
+    if (age >= chunk.at || (i === 0 && line.hot)) {
+      index = i;
+    }
+  }
+  const top = REEL_Y - REEL_SIZE * 0.75 - 40;
+  const shown = chunks[index];
+  if (!shown) {
+    return top;
+  }
+  const upAlready = Boolean(line.hot) && index === 0;
+  const since = age - shown.at;
+  // the word being said: the last one of the chunk whose moment has come
+  let lit = 0;
+  for (const [i, at] of shown.times.entries()) {
+    if (age >= at) {
+      lit = i;
+    }
+  }
+  const litFor = upAlready && lit === 0 ? REEL_SWELL_FOR : age - (shown.times[lit] ?? 0);
+  ctx.save();
+  ctx.font = reelFont(REEL_SIZE);
+  const fit = Math.min(1, REEL_MAX_W / Math.max(1, ctx.measureText(shown.text).width * (REEL_BOUNCE.over + REEL_SWELL * 0.5)));
+  const size = REEL_SIZE * fit;
+  ctx.font = reelFont(size);
+  const gap = ctx.measureText(" ").width;
+  const widths = shown.words.map((word) => ctx.measureText(word).width);
+  const total = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1);
+  const way = index % 2 === 0 ? -1 : 1;
+  ctx.translate(CX, REEL_Y);
+  if (upAlready) {
+    ctx.rotate(way * REEL_TILT);
+  } else {
+    const landed = easeOutCubic(since / (REEL_BOUNCE.time * 1.4));
+    const pop = bounceAt(since);
+    ctx.rotate(way * REEL_TILT * (1 + REEL_LEAN * (1 - landed)));
+    ctx.scale(pop, pop);
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  const voiceOver = line.kind !== "say";
+  const plain = voiceOver ? "#ffffff" : accentFor(episode, line.speakerId);
+  const said = voiceOver ? REEL_LIT : "#ffffff";
+  // each word about its own middle, the one being said swollen
+  const each = (draw: (word: string, isLit: boolean) => void) => {
+    let x = -total / 2;
+    for (const [i, word] of shown.words.entries()) {
+      const w = widths[i] ?? 0;
+      const swell = i === lit ? 1 + REEL_SWELL * easeOutBack(clamp(litFor / REEL_SWELL_FOR)) : 1;
+      ctx.save();
+      ctx.translate(x + w / 2, 0);
+      ctx.scale(swell, swell);
+      draw(word, i === lit);
+      ctx.restore();
+      x += w + gap;
+    }
+  };
+  // the soft drop under all the letters, then the thick black edge of all of them, then the faces
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  ctx.strokeStyle = "rgba(0,0,0,0.55)";
+  ctx.lineWidth = size * 0.24;
+  each((word) => {
+    ctx.strokeText(word, 0, size * 0.07);
+    ctx.fillText(word, 0, size * 0.07);
+  });
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = size * 0.2;
+  each((word) => {
+    ctx.strokeText(word, 0, 0);
+  });
+  each((word, isLit) => {
+    ctx.fillStyle = isLit ? said : plain;
+    ctx.fillText(word, 0, 0);
+  });
+  ctx.restore();
+  return top;
+};
+
 /** How long a hot open's first line has been up as the reel starts: longer than any balloon takes to pop in. */
 const UP_ALREADY = 2;
 
@@ -1017,7 +1135,8 @@ export const drawLines = (
     // one voice at a time: the line started last is the one being said
     const said = live.filter((l) => l.kind === "say" || l.kind === "think" || (l.kind === "narr" && shot.location !== "white")).at(-1);
     if (said) {
-      infoBottom = Math.min(infoBottom, drawReel(ctx, episode, said, localT - said.start));
+      const letter = episode.juice === "on" ? drawReelKinetic : drawReel;
+      infoBottom = Math.min(infoBottom, letter(ctx, episode, said, localT - said.start));
     }
   }
   for (const line of live) {

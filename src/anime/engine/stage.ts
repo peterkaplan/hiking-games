@@ -1,5 +1,5 @@
 import { type Act, actAt, mixPose, sinceChange, turnTime } from "./acting";
-import { type Camera, cameraAt, EYE_OVER_HORIZON, focusOf, type Placement, placeSubjects, W } from "./layout";
+import { type Camera, cameraAt, EYE_OVER_HORIZON, focusOf, H, type Placement, placeSubjects, W } from "./layout";
 import { mouthAt } from "./parse";
 import { REACH } from "./body";
 import { styleNow } from "../render/style";
@@ -967,5 +967,85 @@ export const cameraOf = (shot: Shot, localT: number): Camera => {
       cam.scale += 0.1;
     }
   }
+  return cam;
+};
+
+// ---------------------------------------------------------------- the living camera (`JUICE: on`)
+
+/** The moves a shot can be written with: a shot that has one keeps it, and takes only the cut's punch from the living camera. */
+const WRITTEN_MOVES = ["zoom-in", "zoom-out", "punch-in", "snap-zoom", "handheld", "follow", "rise", "whip", "pan-left", "pan-right"];
+
+/** The cut's punch: every shot opens this much closer and settles to rest over this long (5 frames at 30 a second). */
+const CUT_PUNCH = 0.05;
+const CUT_SETTLE = 5 / 30;
+/** A shot with no move of its own stands this much closer all through, so its sway never shows the frame's edge. */
+const LIVING_BASE = 0.022;
+/** ...and pushes in this much over its length: more for a long shot, the least and the most. */
+const LIVING_PUSH: readonly [number, number] = [0.03, 0.06];
+/** A set that pushes on its own (a 2D set: layout.ts cameraAt) has this much of the push already. */
+const OWN_PUSH = 0.045;
+/** Heads are not pushed out past these (of the frame's width), nor down under where a reel's subtitles sit. */
+const LIVING_SIDES: readonly [number, number] = [0.08, 0.92];
+const LIVING_FLOOR = 1180;
+
+/**
+ * `JUICE: on`: the living camera, a move of the FINISHED picture (final.ts lays the photographed frame back through
+ * it, under the lettering), so the set's and the figures' prints are kept exactly as a locked-off shot keeps them
+ * and the move costs one drawImage. It is small enough to pass for a move of the lens.
+ *
+ * Every shot gets the cut's punch: it opens CUT_PUNCH closer and settles in five frames with an ease-out, so each
+ * cut lands with a pop. A shot with no written move of its own also pushes slowly in (3 to 6% over its length,
+ * eased), drifts a few px across (the other way on the next shot) and sways a few px at a low frequency, seeded by
+ * the shot's index. It scales about the middle of the heads, held in toward the middle of the frame, and pushes no
+ * further than keeps every head inside the frame's sides and over the subtitles. `locked` is false for a shot whose
+ * set already pushes (a 2D set), which takes only what is left of the push.
+ *
+ * A pure function of the shot and the time. `tx`, `ty` never show the frame's edge: they are held inside what the
+ * scale covers.
+ */
+export const livingCamera = (shot: Shot, localT: number, locked = true): Camera => {
+  const heads = placeSubjects(shot).filter((p) => !p.subject.flags.includes("fg"));
+  let ox = W / 2;
+  let oy = H * 0.42;
+  if (heads.length > 0) {
+    ox = heads.reduce((a, p) => a + p.x, 0) / heads.length;
+    oy = heads.reduce((a, p) => a + p.y, 0) / heads.length;
+  }
+  ox = clamp(ox, W * 0.34, W * 0.66);
+  oy = clamp(oy, H * 0.26, H * 0.5);
+  const punch = CUT_PUNCH * (1 - easeOutCubic(localT / CUT_SETTLE));
+  const cam: Camera = { scale: 1 + punch, tx: 0, ty: 0, rot: 0, ox, oy };
+  if (WRITTEN_MOVES.some((name) => shot.fx.includes(name)) || shot.fx.includes("freeze") || shot.fx.includes("end")) {
+    return cam;
+  }
+  // the most the frame may close before a head leaves it at a side or sinks under the subtitles
+  let most = LIVING_BASE + LIVING_PUSH[1];
+  for (const p of heads) {
+    const dx = p.x - ox;
+    const dy = p.y - oy;
+    if (dx > 1 && p.x < W * LIVING_SIDES[1]) {
+      most = Math.min(most, (W * LIVING_SIDES[1] - p.x) / dx);
+    } else if (dx < -1 && p.x > W * LIVING_SIDES[0]) {
+      most = Math.min(most, (p.x - W * LIVING_SIDES[0]) / -dx);
+    }
+    if (dy > 1 && p.y + p.u < LIVING_FLOOR) {
+      most = Math.min(most, (LIVING_FLOOR - p.y - p.u) / dy);
+    }
+  }
+  const along = clamp(localT / Math.max(shot.duration, 0.001));
+  const k = 0.5 * along + 0.5 * smooth(along);
+  const want = clamp(LIVING_PUSH[0] + 0.008 * shot.duration, LIVING_PUSH[0], LIVING_PUSH[1]) - (locked ? 0 : OWN_PUSH);
+  const push = clamp(Math.min(want, most - LIVING_BASE), 0, LIVING_PUSH[1]);
+  const seed = shot.index * 7 + 301;
+  const way = shot.index % 2 === 0 ? 1 : -1;
+  cam.scale += LIVING_BASE + push * k;
+  cam.rot = noise(localT * 0.3, seed + 4) * 0.0012;
+  cam.tx = way * lerp(-7, 7, k) + noise(localT * 0.45, seed) * 3 + noise(localT * 1.1, seed + 1) * 1;
+  cam.ty = way * lerp(3, -3, k) + noise(localT * 0.4, seed + 2) * 2.4 + noise(localT * 0.95, seed + 3) * 0.8;
+  // (never off the edge of the picture: the corners turn in by the roll, too)
+  const m = cam.scale - 1;
+  const pad = Math.abs(cam.rot) * H * 0.6 + 1;
+  cam.tx = clamp(cam.tx, Math.min(0, pad - (W - ox) * m), Math.max(0, ox * m - pad));
+  cam.ty = clamp(cam.ty, Math.min(0, pad - (H - oy) * m), Math.max(0, oy * m - pad));
   return cam;
 };

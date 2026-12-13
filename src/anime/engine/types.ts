@@ -147,6 +147,15 @@ export type Episode = {
    * each chunk up as its words are said (timed off the take's mouth track). Dialogue takes the speaker's colour.
    */
   subs?: "reel";
+  /**
+   * `JUICE: on`: the whole video is drawn richer and moves more, with nothing else about it changed. The camera
+   * lives (engine/stage.ts `livingCamera`: every cut lands with a small punch, and a shot with no move of its own
+   * pushes slowly in and sways); the finished picture is graded deeper, its highlights glow, it has a soft vignette
+   * and a little grain, and a blow that lands (`impact`, `slash`, `repair`, `flash`) splits its colours for a few
+   * frames (render/juice.ts); dust, pollen, leaves or embers hang in the air; and the `SUBS: reel` subtitles bounce
+   * in and light the word being said. Without the header a video is drawn exactly as it was.
+   */
+  juice?: "on";
   cast: Record<string, CastMember>;
   shots: Shot[];
   duration: number;
