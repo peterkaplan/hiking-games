@@ -52,7 +52,7 @@ const CASTING = { hana: "Jessica", priest: "George", knight: "Harry", narr: "Lil
 //   tempo  every ElevenLabs take is played this many times faster, its pitch rising with it (VOICE_TEMPO overrides)
 //   plain  a voice-over line with no direction written in the script is sent as its words alone
 const RECIPES = {
-  "repair-ep03-town": { cast: { kai: "Adam", mim: "Jessica", hea: "George" }, tempo: 1.35, plain: true },
+  "repair-ep03-town": { cast: { kai: "Adam", mim: "Jessica", hea: "George" }, tempo: 1.3, plain: true },
 };
 const RECIPE = { cast: {}, tempo: 1, plain: false, ...RECIPES[NAME] };
 const TEMPO = Number(process.env.VOICE_TEMPO) || RECIPE.tempo;
