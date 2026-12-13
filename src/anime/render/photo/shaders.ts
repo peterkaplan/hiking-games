@@ -195,6 +195,31 @@ void main() {
   o = vec4(c.rgb + texture(bloom, uv).rgb, c.a);
 }`;
 
+/**
+ * A frame between two drawings in a camera move: the picture as the drawing's own lens saw it, moved to where this
+ * frame's lens sees it (`warp` takes this frame's pixel to the drawing's, clamped at the edges), and only then its
+ * dither, the same grain as an unmoved frame's.
+ */
+export const WARP = `${HEAD}
+uniform sampler2D src;
+uniform mat3 warp;
+uniform vec2 size;
+uniform float dither;
+uniform float seed;
+out vec4 o;
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031 + seed);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+void main() {
+  vec3 q = warp * vec3(gl_FragCoord.xy, 1.0);
+  vec2 at = q.xy / q.z;
+  vec3 col = texture(src, at / size).rgb;
+  col += (hash(gl_FragCoord.xy) - 0.5) * dither;
+  o = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
 /** The two blooms, a tight one and a wide one, laid together and tinted by the key: one tap in the full-size pass. */
 export const BLOOM = `${HEAD}
 uniform sampler2D tight;

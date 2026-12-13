@@ -91,6 +91,8 @@ export type RenderOpts = {
    * holds still again is painted at full size (and kept for the frames after it).
    */
   moving?: boolean;
+  /** keep a frame in motion all the same: a drawing's lens, which the frames between drawings are seen through */
+  keep?: boolean;
   /** defocus: metres to what is sharp, and the blur (frame pixels at 1080 wide) of what is very far behind it (default 0) */
   focus?: number;
   blur?: number;
@@ -387,12 +389,24 @@ const MOVING_SCALE = 0.75;
  * Paint the set through `cam` at `t` seconds into `out` (all of it, cleared first). Drawn from the handle's cache
  * when the camera, t-state, size and options are the last frame's.
  */
+const keyOf = (handle: SetHandle, cam: WorldCam, t: number, out: CanvasRenderingContext2D, opts: RenderOpts) => {
+  const { keep: _keep, ...asked } = opts;
+  return JSON.stringify([cam, handle.animated ? Math.round(t * 1000) : 0, out.canvas.width, out.canvas.height, asked]);
+};
+
+/** The depth renderSet would give for these arguments when it has the frame kept, without painting it; else null. */
+export const keptDepth = (handle: SetHandle, cam: WorldCam, t: number, out: CanvasRenderingContext2D, opts: RenderOpts = {}): Float32Array | null => {
+  const last = builtOf(handle).last;
+  return last?.depth && last.key === keyOf(handle, cam, t, out, opts) ? last.depth : null;
+};
+
 export const renderSet = (handle: SetHandle, cam: WorldCam, t: number, out: CanvasRenderingContext2D, opts: RenderOpts = {}): { depth?: Float32Array; timing: SetTiming } => {
   const t0 = performance.now();
   const b = builtOf(handle);
   const { width, height } = out.canvas;
   const scale = opts.scale ?? (opts.moving ? MOVING_SCALE : 1);
-  const key = JSON.stringify([cam, handle.animated ? Math.round(t * 1000) : 0, width, height, opts]);
+  const keepMoving = opts.keep === true;
+  const key = keyOf(handle, cam, t, out, opts);
   out.save();
   out.setTransform(1, 0, 0, 1, 0, 0);
   out.globalCompositeOperation = "copy";
@@ -431,10 +445,9 @@ export const renderSet = (handle: SetHandle, cam: WorldCam, t: number, out: Canv
   const e0 = performance.now();
   const depth = opts.depth ? readDepth().data : undefined;
   // keep the frame for a held camera (a frame in motion is not kept: the next one has moved on, and the first one held
-  // still is painted at full size)
-  if (opts.moving) {
-    b.last = null;
-  } else {
+  // still is painted at full size), and for a drawing's lens in motion, which the frames between drawings are seen
+  // through; a frame in motion leaves the kept one where it is, for the next frame between the same drawings
+  if (!opts.moving || keepMoving) {
     const keep = b.keep?.width === width && b.keep.height === height ? b.keep : document.createElement("canvas");
     keep.width = width;
     keep.height = height;

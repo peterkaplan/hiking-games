@@ -10,7 +10,7 @@ import {
   setViewOf,
   W,
 } from "../engine/layout";
-import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, lyingOf, placesIn3d, project, restOfDrop, type ShotWorld, shotWorldOf, stagingOn } from "../engine/camera";
+import { axesOf, type FigureIn3d, focalOf, HEAD_R, type Kerb, kerbOf, lensAt, lyingOf, placesIn3d, project, restOfDrop, sameLens, type ShotWorld, shotWorldOf, stagingOn } from "../engine/camera";
 import { shotIn3d } from "../engine/marks";
 import { FEMALE, headOf, MALE } from "../engine/rig";
 import { type Across, cameraOf, captionPlaces, propsAt, type Staged, stageAt } from "../engine/stage";
@@ -29,8 +29,9 @@ import { lum, mixColor, shadeOf, toRgb } from "./cel";
 import { drawCharacter } from "./character";
 import { drawsBackOfHead } from "./head";
 import { projectDefault, type Rgb01, type SceneLight, sceneLightIn3d, sceneLightOf, sceneLook, type V3 } from "./light";
-import { floorAt, lightOf, loadSet, renderSet, type WorldCam } from "./set3d/index";
+import { floorAt, keptDepth, lightOf, loadSet, renderSet, type WorldCam } from "./set3d/index";
 import { drawWeather, drawWeatherLit, setWeatherLive } from "./weather";
+import { type Homography, inCanvas, lensWarp, stillMap } from "./inbetween";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
 import { setSwordLight } from "./sword";
@@ -3343,6 +3344,11 @@ const focusDepthOf = (w: ShotWorld, shot: Shot, localT: number) => {
 /** The set's softness behind the figure in focus, by framing: frame px (at 1080 wide) of what is very far behind. */
 const SET_BLUR: Record<string, number> = { WS: 0.8, MS: 2.5, CU: 5, ECU: 7 };
 
+/** How many frames were moved from their drawing's, drawn at their own moment between drawings, or drawn as they are (for measuring). */
+export const inbetweenStats = { moved: 0, drawn: 0, own: 0 };
+/** The shot whose last frame between drawings could not be moved. */
+let failedIn: Shot | null = null;
+
 let set3dCanvas: HTMLCanvasElement | null = null;
 let set3dKey = "";
 let set3dSerial = 0;
@@ -3359,8 +3365,64 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
   const pixel = width / W;
   const has = (name: string) => shot.fx.includes(name);
   const staged = stageAt(shot, drawnT);
-  const world = shotWorldOf(episode, shot, localT, staged);
-  const handle = loadSet(world.setId);
+  // a frame between two drawings in a camera move is its drawing's own frame, seen through the drawing's lens (its
+  // figures and set already made, kept) and moved after to where this frame's lens sees it (inbetween.ts)
+  const atDrawing = !has("freeze") && localT - drawnT < 1e-6;
+  const lensNow = atDrawing || has("freeze") ? null : lensAt(episode, shot, localT, staged);
+  const between = photoOn() && lensNow !== null && !sameLens(lensNow, lensAt(episode, shot, drawnT, staged));
+
+  // the set through the lens, in focus on whoever is speaking, the rain behind the figures only
+  set3dCanvas = set3dCanvas ?? document.createElement("canvas");
+  if (set3dCanvas.width !== width || set3dCanvas.height !== height) {
+    set3dCanvas.width = width;
+    set3dCanvas.height = height;
+  }
+  const sctx = set3dCanvas.getContext("2d");
+  if (!sctx) {
+    throw new Error("final: no 2D context for the 3D set");
+  }
+  const plan = (lensT: number) => {
+    const w0 = shotWorldOf(episode, shot, localT, staged, lensT);
+    const h0 = loadSet(w0.setId);
+    const f0 = focusDepthOf(w0, shot, localT);
+    const front = w0.figures.filter((f) => !f.place.subject.flags.includes("fg")).map((f) => Math.min(f.depthFeet, f.depth));
+    const blur = f0 === null ? 0 : (SET_BLUR[shot.framing] ?? 2.5);
+    // (a drawing's lens in motion is kept for the frames between drawings seen through it)
+    const kept = lensT === drawnT && w0.moving;
+    const opts = {
+      depth: true,
+      moving: w0.moving,
+      ...(kept ? { keep: true } : {}),
+      ...(f0 === null || blur === 0 ? {} : { focus: f0, blur }),
+      ...(h0.animated && front.length > 0 ? { rain: { from: Math.max(0, Math.min(...front) - 0.3) } } : {}),
+    };
+    return { world: w0, handle: h0, focus: f0, opts, kept };
+  };
+  const paint = (p: ReturnType<typeof plan>) => renderSet(p.handle, p.world.cam, time, sctx, p.opts);
+  let planned = plan(between || atDrawing ? drawnT : localT);
+  let warp: Homography | null = null;
+  let painted: ReturnType<typeof paint> | null = null;
+  if (between && lensNow) {
+    // tried on the drawing's kept depth before anything is painted (painted only when it is not kept)
+    let d = keptDepth(planned.handle, planned.world.cam, time, sctx, planned.opts);
+    // (a drawing with no frame of its own is painted for its first frame between, unless the last frame between in
+    // this shot could not be moved: a lens that travels fails again, and would have the set painted twice)
+    if (!d && failedIn !== shot) {
+      painted = paint(planned);
+      d = painted.depth ?? null;
+    }
+    const dw = d ? Math.round(width * Math.sqrt(d.length / (width * height))) : 0;
+    warp = d && dw > 0 ? lensWarp(lensNow, planned.world.cam, planned.world.figures, { data: d, width: dw, height: Math.round(d.length / dw) }) : null;
+    failedIn = warp ? null : shot;
+    if (!warp) {
+      // (no one move of the picture will do: the frame is drawn at its own moment)
+      planned = plan(localT);
+      painted = null;
+    }
+  }
+  painted = painted ?? paint(planned);
+  inbetweenStats[warp ? "moved" : between ? "drawn" : "own"] += 1;
+  const { world, handle, focus, kept: keptLens } = planned;
   const setLight = lightOf(handle);
   const light = sceneLightIn3d(base, setLight, axesOf(world.rest));
   scene = light;
@@ -3374,29 +3436,9 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
     return f.place;
   });
   const places = seenStaged as Placement[];
-
-  // the set through the lens, in focus on whoever is speaking, the rain behind the figures only
-  set3dCanvas = set3dCanvas ?? document.createElement("canvas");
-  if (set3dCanvas.width !== width || set3dCanvas.height !== height) {
-    set3dCanvas.width = width;
-    set3dCanvas.height = height;
-  }
-  const sctx = set3dCanvas.getContext("2d");
-  if (!sctx) {
-    throw new Error("final: no 2D context for the 3D set");
-  }
-  const focus = focusDepthOf(world, shot, localT);
-  const front = world.figures.filter((f) => !f.place.subject.flags.includes("fg")).map((f) => Math.min(f.depthFeet, f.depth));
-  const blur = focus === null ? 0 : (SET_BLUR[shot.framing] ?? 2.5);
-  const painted = renderSet(handle, world.cam, time, sctx, {
-    depth: true,
-    moving: world.moving,
-    ...(focus === null || blur === 0 ? {} : { focus, blur }),
-    ...(handle.animated && front.length > 0 ? { rain: { from: Math.max(0, Math.min(...front) - 0.3) } } : {}),
-  });
   if (!painted.timing.cached || set3dKey === "") {
     set3dSerial += 1;
-    set3dKey = world.moving ? "" : `3d:${set3dSerial}`;
+    set3dKey = world.moving && !keptLens ? "" : `3d:${set3dSerial}`;
   }
   const depthData = painted.depth ?? null;
   let depth: World3d["depth"] = null;
@@ -3509,6 +3551,7 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
     fx: fxUsed ? (planeCanvases.fx ?? null) : null,
     glow: used.glow ? (planeCanvases.glow ?? null) : null,
     shade: used.shade ? (planeCanvases.shade ?? null) : null,
+    warp: warp && !stillMap(warp) ? inCanvas(warp, pixel) : null,
   };
   // (the set is in focus where it should be already, and exposed as its painter left it: the photography adds no blur
   // of its own to it and does not bend its mid curve to the 2D set's median)

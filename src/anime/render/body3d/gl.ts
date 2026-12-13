@@ -114,12 +114,16 @@ const HALF = (HOUSE_LINE * WEIGHT.outline * 1.45) / 2;
  * between these, and the same for a line inside the figure and a drape fold.
  */
 const PEN = { outline: [0.8, 1.3], inner: [0.55, 0.7], fold: 0.6 } as const;
-/** Print up to this many times finer than the canvas and let drawImage filter it down: the antialiasing. */
-const SUPER = 2;
+/**
+ * Print up to this many times finer than the canvas and let drawImage filter it down: the antialiasing. (SUPER and
+ * BUDGET lowered from 2 and 900 000 in December 2026 to render faster, with no difference the art director could see on
+ * small and middle figures; FLOOR stays at 1.5, since at 1.25 a close-up's thin armour lines broke into dashes.)
+ */
+const SUPER = 1.75;
 /** Never print coarser than this, however much of the frame the figure fills. */
 const FLOOR = 1.5;
 /** Between the two, the finest print that stays inside this many pixels. */
-const BUDGET = 900_000;
+const BUDGET = 700_000;
 const MAX_SIDE = 4096;
 
 /** The key's depth map: its side, and how far behind what the key sees a surface must be to be in its shadow (head radii). */

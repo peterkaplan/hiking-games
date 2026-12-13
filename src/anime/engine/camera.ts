@@ -2263,19 +2263,33 @@ const aimEyes = (s: Setup, world: WorldStage, cam: WorldCam, focal: number, figu
   }
 };
 
-/**
- * The whole world of a shot at an instant: the set, the lens, and every figure of `staged` (stageAt at the drawn
- * time) stood on the floor and seen through the lens.
- */
-export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged: Staged[]): ShotWorld => {
+/** A shot's setup, its blocking shuffled into the room the first time it is asked for. */
+const shuffledSetup = (episode: Episode, shot: Shot) => {
   const s = setupOf(episode, shot);
   if (s.world && !shuffles.has(shot)) {
     shuffleOf(episode, shot);
     feetCache.delete(s);
   }
-  const cam = movedCam(shot, s, localT, staged);
-  const before = movedCam(shot, s, Math.max(0, localT - 1 / 30), shot.fx.includes("follow") ? stageAt(shot, Math.max(0, localT - 1 / 30)) : null);
-  const after = movedCam(shot, s, Math.min(shot.duration, localT + 1 / 30), shot.fx.includes("follow") ? stageAt(shot, Math.min(shot.duration, localT + 1 / 30)) : null);
+  return s;
+};
+
+/** The lens of a shot at `t`, with the cast as `staged` (stageAt at the drawn time), as shotWorldOf stands it. */
+export const lensAt = (episode: Episode, shot: Shot, t: number, staged: Staged[]): WorldCam => movedCam(shot, shuffledSetup(episode, shot), t, staged);
+
+/** Whether two lenses are the same lens. */
+export const sameLens = (a: WorldCam, b: WorldCam) => same(a, b);
+
+/**
+ * The whole world of a shot at an instant: the set, the lens, and every figure of `staged` (stageAt at the drawn
+ * time) stood on the floor and seen through the lens.
+ */
+export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged: Staged[], lensT = localT): ShotWorld => {
+  const s = shuffledSetup(episode, shot);
+  // (the lens may be asked for at another moment than the rest: a frame between drawings is drawn through the
+  // drawing's own lens and moved after, see final.ts)
+  const cam = movedCam(shot, s, lensT, staged);
+  const before = movedCam(shot, s, Math.max(0, lensT - 1 / 30), shot.fx.includes("follow") ? stageAt(shot, Math.max(0, lensT - 1 / 30)) : null);
+  const after = movedCam(shot, s, Math.min(shot.duration, lensT + 1 / 30), shot.fx.includes("follow") ? stageAt(shot, Math.min(shot.duration, lensT + 1 / 30)) : null);
   const moving = !(same(cam, before) && same(cam, after));
   const focal = focalOf(cam);
   const figures: FigureIn3d[] = [];

@@ -1,5 +1,5 @@
 import { gammaFor, LUT_N, lutFor, medianOf, toneOf } from "./grade";
-import { BLOOM, BLUR, DOWN, FINAL, LIT, SMALL, VERTEX } from "./shaders";
+import { BLOOM, BLUR, DOWN, FINAL, LIT, SMALL, VERTEX, WARP } from "./shaders";
 
 /**
  * The photography stage on the GPU (WebGL2): the frame's layers go up as
@@ -44,6 +44,13 @@ export type PhotoLayers = {
   glow: HTMLCanvasElement | null;
   /** floor shadows at half the frame's size: alpha is how far into the scene's shade colour */
   shade: HTMLCanvasElement | null;
+  /**
+   * A frame between drawings in a camera move: the layers are as the drawing's lens saw them, and this takes each
+   * pixel of the frame to where that lens saw it, in canvas pixels: a homography [h11 .. h33], row by row, for
+   * x' = (h11 x + h12 y + h13) / w, y' = (h21 x + h22 y + h23) / w, w = h31 x + h32 y + h33. Absent or null, the
+   * frame is the layers' own.
+   */
+  warp?: readonly [number, number, number, number, number, number, number, number, number] | null;
 };
 
 /** How the frame is photographed. Lengths are in pixels of a 1080-wide frame. */
@@ -133,7 +140,7 @@ type State = {
   gl: GL;
   w: number;
   h: number;
-  progs: Record<"down" | "blur" | "small" | "bloom" | "lit" | "final", WebGLProgram>;
+  progs: Record<"down" | "blur" | "small" | "bloom" | "lit" | "final" | "warp", WebGLProgram>;
   uniforms: Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>;
   layer: Record<"under" | "mid" | "near" | "fx" | "glow", Tex>;
   shade: Tex;
@@ -155,6 +162,8 @@ type State = {
   lutFig: WebGLTexture;
   lutFigKey: string;
   out: Target;
+  /** the frame moved by `warp`, made when first wanted */
+  warped: Target | null;
   pixels: ImageData;
 };
 
@@ -233,7 +242,7 @@ const setup = (w: number, h: number): State => {
   if (!gl) {
     throw new Error("photo: WebGL2 is not available");
   }
-  const progs = { down: compile(gl, DOWN), blur: compile(gl, BLUR), small: compile(gl, SMALL), bloom: compile(gl, BLOOM), lit: compile(gl, LIT), final: compile(gl, FINAL) };
+  const progs = { down: compile(gl, DOWN), blur: compile(gl, BLUR), small: compile(gl, SMALL), bloom: compile(gl, BLOOM), lit: compile(gl, LIT), final: compile(gl, FINAL), warp: compile(gl, WARP) };
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const buf = gl.createBuffer();
@@ -286,6 +295,7 @@ const setup = (w: number, h: number): State => {
     lutFig,
     lutFigKey: "",
     out: target(gl, w, h),
+    warped: null,
     pixels: new ImageData(w, h),
   };
 };
@@ -655,12 +665,21 @@ export const photograph = (ctx: CanvasRenderingContext2D, layers: PhotoLayers, l
       nearMix: look.nearMix,
       nearShade: look.nearShade,
       vigK: look.vignette,
-      dither: look.dither,
+      // (a frame moved after it is made takes its dither after the move)
+      dither: layers.warp ? 0 : look.dither,
       seed: look.seed,
     }
   );
+  let done = s.out;
+  if (layers.warp) {
+    // row-major in, column-major to GL
+    const [h11, h12, h13, h21, h22, h23, h31, h32, h33] = layers.warp;
+    s.warped = s.warped ?? target(gl, w, h);
+    pass(s, s.progs.warp, s.warped, { src: s.out }, { warp: { mat3: [h11, h21, h31, h12, h22, h32, h13, h23, h33] }, size: [w, h], dither: look.dither, seed: look.seed });
+    done = s.warped;
+  }
   lap("final");
-  gl.bindFramebuffer(gl.FRAMEBUFFER, s.out.fb);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, done.fb);
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(s.pixels.data.buffer));
   lap("read");
   ctx.putImageData(s.pixels, 0, 0);
