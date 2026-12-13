@@ -1,0 +1,262 @@
+/**
+ * "My Skill Is Only [Repair]?!", chapter 4, "I Can't Beat a Slime, So I Fixed the Sword That Killed a Dragon", as a
+ * told story on the structure the hit "In this town" videos share (src/anime/FORMAT.md). The story text the producer
+ * approved is src/anime/stories/repair-ep04.txt; this is that text cut into shots, one sentence a shot.
+ *
+ * The rule: in this town everybody hunts monsters (beginners slimes, pros goblins, S ranks ogres). Except Kaito,
+ * Rank F, who has killed zero slimes: Pururu the slime beats him three mornings running. Then a Rank A dragon lands
+ * on the mountain road, Princess Lenore's sword snaps on its scales, and the one thing Kaito can do is fix it. The
+ * sword comes back better than new; she cuts the fire, the dragon and the red sky in half. He is promoted to Rank E,
+ * and by the next morning everybody wants a weapon that is better than new, the dragon last in the line, with its
+ * wing.
+ *
+ * Planted early and back at the end: beginners, pros and the baker (who now hunt bigger things), zero slimes,
+ * Pururu on his head, the dragon.
+ *
+ * Engine notes:
+ * - Standing beside the slime Kaito is written in a wide shot: a medium two-shot frames between his head and the
+ *   slime's eyes and loses his head under the title card. Kneeling (the `beg`), a medium shot holds both.
+ * - The dragon faces left and stands at the right, so everyone who faces it faces right from the left of the road.
+ * - The leap is a short shot of its own with no line; the line it belongs to is on the strike.
+ * - The [Repair] shot is written long enough for the second flash (1.15 s after the first) to turn the sword.
+ *
+ * Timing: under `PACE: tight` the recorded takes set the shot lengths.
+ */
+export const REPAIR_EP04_TOWN = `TITLE: My Skill Is Only [Repair]?!
+EPISODE: 4
+HANDLE: @gachascope
+HOOKLINE: I Can't Beat a Slime, So I Fixed the Sword That Killed a Dragon
+STYLE: cel
+OPEN: hot
+PACE: tight
+SUBS: reel
+JUICE: on
+
+CAST kai = Kaito, kaito
+CAST pur = Pururu, slime
+CAST len = Princess Lenore, lenore
+CAST sar = Miss Sarah, sarah
+CAST tak = Takeru, takeru
+CAST mim = Mimi, mimi
+CAST man = Baker, bigman
+CAST gob = Goblin, goblin
+CAST ogr = Ogre, ogre
+CAST sl2 = Slime, slime
+
+## HOOK: EVERYBODY HUNTS MONSTERS
+> town-street | MS man(proud>smirk@1.0, idle>brandish@0.4, club, front, @0.5) | zoom-in | 2.4
+TAG: The Baker [beginner]
+SND: drums
+KAI (v.o.): In this town, everybody hunts monsters. @1.80~099007977757795986757720887400430000
+
+> meadow | WS man(happy, brandish>strike@0.6, club, right, @0.35, lunge@0.5) + sl2(neutral>cry@0.7, idle, left, @0.65, hop@0.7) | impact@0.7, shake@0.7 | 1.4
+SND: thump +0.7
+KAI (v.o.): The beginners hunt slimes. @1.15~04685978377306975440000
+
+> forest-road | MS mim(fury, brandish>cut@0.6, daggers, left, @0.55, lunge@0.4) + gob(evil>cry@0.7, brandish, club, right, @0.28, recoil@0.8) | nowagon, speedlines, slash@0.6, impact@0.75, shake@0.75 | 1.4
+SND: sword +0.6
+KAI (v.o.): The pros hunt goblins. @1.25~0540999724874387735543000
+
+> dragon-road | WS tak(proud>fury@0.4, brandish>cut@0.7, sword, right, @0.35, lunge@0.5) + ogr(fury>cry@0.8, brandish, club-big, left, @0.65, stagger@0.9) | nodragon, slash@0.7, impact@0.85, shake@0.85 | 1.6
+SND: sword +0.7
+TAG: Takeru the Hero [Rank S]
+KAI (v.o.): The S ranks hunt ogres. @1.15~38996078630787985453000
+
+> town-street | MS man(proud>smirk@0.8, hips, front, @0.5) | punch-in@0.8 | 2.2
+SYSTEM (status): The baker / Slimes killed: 40
+KAI (v.o.): Even the baker has killed forty slimes. @1.65~079978970897009973099740696432000
+
+## SETUP: EXCEPT ME
+> meadow | WS kai(panic, idle, left, @0.4, run) + pur(evil, idle, left, @0.72, hop@0.2) | follow, speedlines, impact@0.15 | 1.0
+TAG: Kaito [Rank F]
+SND: whoosh
+KAI (v.o.): Except me. @0.76~050694798640000
+
+> meadow | CU kai(tired>dead@1.2, idle, front, @0.4) | | 2.6
+SYSTEM (status): Status / Kaito Mizuno / Level: 1 / Slimes killed: 0
+KAI (v.o.): My name is Kaito, and I have killed zero slimes. @2.30~0689885048787740000698940598537998500875320000
+
+> meadow | MS kai(neutral>dead@1.3, idle, right, @0.4) | punch-in@1.3 | 2.6
+SYSTEM (status): Skill / [Repair] / Rank: F
+KAI (v.o.): My only skill is called Repair, and it is Rank F. @2.25~069989700597722985707876300007977459752752000
+
+> town-street | MS kai(smile>happy@0.6, idle>fist-pump@0.6, front) | sparkle, godrays, zoom-in | 1.8
+KAI (v.o.): My dream is to become an adventurer. @1.75~07839998736403674298887497325530000
+
+> guild-hall | MS kai(happy>dead@1.6, idle, right, @0.42, near) + sar(smile>sad@1.2, idle>bar@1.0, left, far, @0.62) | | 2.8
+TAG: Miss Sarah [Guild Receptionist]
+SYSTEM (status): Adventurers' Guild / Hunters wanted / Level 2 and up
+KAI (v.o.): But the Adventurers' Guild only takes hunters at level two. @2.35~00795986269502997655886385038627546564400772000
+
+## SETUP: PURURU
+> meadow | WS kai(determined, idle, right, @0.3, enter-l) + pur(neutral, idle, left, @0.7) | zoom-in | 2.6
+KAI (v.o.): Every morning I walk to the meadow to fight one slime. @2.19~05889998778879603599877430875057750087430000
+
+> meadow | CU pur(neutral>happy@0.7, idle, front, hop@0.7) | | 1.6
+TAG: Pururu [Slime]
+KAI (v.o.): The slime is named Pururu. @1.36~044099877669740498775443000
+
+## HUMILIATION: THREE TRIES
+> meadow | WS kai(determined>shock@1.7, idle>strike@0.6, right, @0.35, lunge@0.5, stagger@1.75) + pur(neutral>evil@1.1, idle, left, @0.65, tackle@1.7) | impact@1.7, shake@1.7 | 2.8
+SND: thump +1.7
+KAI (v.o.): On Monday I punch Pururu, and Pururu punches back. @2.56~079987988850685000898776000286049978706724426742000
+
+> meadow | WS kai(proud>shock@1.5, brandish, club, right, @0.35, loses-club@1.3) + pur(neutral>happy@1.8, idle, left, @0.65, takes-club@1.3) | punch-in@1.5 | 2.8
+SND: gulp +1.6
+KAI (v.o.): On Tuesday I bring a club, and Pururu eats the club. @2.30~0746984698876874079750046008988876502406740000
+
+> meadow | MS kai(smile>shock@1.9, idle>beg@0.3, right, @0.35) + pur(neutral>happy@1.9, idle, left, @0.65, perch@1.7) | | 3.0
+SND: thump +1.9
+KAI (v.o.): On Wednesday I ask nicely, and Pururu sits on my face. @2.69~079984799788750077750450000068029988840707777620753000
+
+> meadow | MS kai(dead, beg, right, @0.5) + pur(happy, idle, left, @0.62, perch) | zoom-in | 1.6
+SYSTEM (status): Status / Kaito Mizuno / Level: 1
+KAI (v.o.): I am still level one. @1.20~089870069899496686430000
+
+## DOWN: THE DRAGON
+> meadow | MS kai(tired>shock@0.6, idle, right, @0.4, chin-up) | red-sky, shake@0.5, impact@0.5 | 1.8
+SND: dread
+KAI (v.o.): Then one morning the sky turns red. @1.59~08998997867005866048765278530000
+
+> dragon-road | WS | dragon-lands@0.9, red-sky, shake@0.9 | 2.4
+SND: crash +0.9
+SYSTEM (status): Dragon / Rank: A
+KAI (v.o.): A Rank A dragon lands on the mountain road. @1.91~09938449864878987647888864066796400000
+
+> dragon-road | WS | dragon-roar@0.4, red-sky, cracked, shake@0.4 | 2.2
+SFX: GRAAAH
+KAI (v.o.): Its roar cracks the road under its feet. @1.70~0004999960286304879878657300740000
+
+## TURN: THE KNIGHT CAPTAIN
+> dragon-road | WS len(determined, idle, sword, right, @0.25, enter-l, run) | dragon, red-sky, cracked, speedlines | 2.6
+TAG: Princess Lenore [Knight Captain]
+KAI (v.o.): Princess Lenore, the knight captain, charges it alone. @2.25~362640999999767874047403540268734546767630000
+
+> dragon-road | MS len(fury, idle>point@0.3, sword, right, @0.3) | dragon, red-sky, cracked | 2.0
+LEN [shouting; fearless]: Stand back! This dragon is mine! @1.78~099987432000000028007876960853320000
+
+> dragon-road | WS len(fury, brandish, sword, right, @0.25, leap@0.12) | dragon, red-sky, cracked, speedlines | 0.6
+SND: whoosh
+
+> dragon-road | MS len(fury, brandish>cut@1.1, sword, right, @0.3, aloft) | dragon, dragon-flinch@1.25, red-sky, speedlines, slash@1.1, impact@1.25 | 2.4
+SND: sword +1.1
+KAI (v.o.): She leaps ten meters high and strikes its neck. @1.80~079800097897953687776407950505863000
+
+## DOWN: THE SWORD SNAPS
+> dragon-road | MS len(shock, idle>show@0.2, sword-broken, right, @0.3, aloft) | dragon, red-sky, impact@0.1, shake@0.1 | 2.2
+SND: tink +0.1
+SFX: SNAP
+KAI (v.o.): The sword snaps in half on the dragon's scales. @2.01~0259930696307657643784497647600076420000
+
+> dragon-road | WS len(shock, idle, sword-broken, right, @0.45, flung@0.75) | dragon, dragon-tail@0.65, red-sky, cracked, impact@0.75, shake@0.75 | 2.4
+SND: crash +0.75
+KAI (v.o.): The dragon's tail sends her flying across the road. @2.25~039975774079873098567009877664076206678530000
+
+> dragon-road | WS | dragon-fire@0.5, red-sky, cracked, burning, shake@0.5 | 2.4
+SFX: FWOOOSH
+KAI (v.o.): Then it breathes fire, and the whole road burns. @2.04~08926994020977665048866986899740896420000
+
+## HUMILIATION: NO SWORD
+> dragon-road | MS len(wince>cry@1.2, idle>show@0.3, sword-broken, right, kneeling, @0.35, pant) | nodragon, red-sky, burning | 3.0
+LEN [desperate; breaking]: My sword is broken! Without a sword, this town is finished! @2.69~069907896077434300000000889337885200380399984055430000
+
+> dragon-road | CU | dragon-jaws@0.1, red-sky, zoom-in | 2.0
+SND: dread
+KAI (v.o.): The dragon opens its jaws to finish her. @1.91~25598758757926756200998740407863240000
+
+> dragon-road | MS kai(terror, idle, right, @0.3, tremble) | nodragon, red-sky, burning | 2.2
+KAI (v.o.): Nobody can fight a dragon without a sword. @1.85~0997965083677733976466757742067430000
+
+> dragon-road | MS kai(terror>panic@0.5, idle, right, @0.3, cower@0.5) | dragon, red-sky | 1.6
+KAI (v.o.): I cannot fight a dragon at all. @1.44~36099970088663897658868643000
+
+> meadow | MS kai(dead, beg, right, @0.5) + pur(happy, idle, left, @0.62, perch) | punch-in@0.3 | 1.4
+KAI (v.o.): I cannot even fight a slime. @1.41~4609997859609866009864330000
+
+## TURN: ONE SKILL
+> dragon-road | CU kai(tired>determined@0.8, idle, right, @0.3) | nodragon, red-sky, burning, punch-in@0.8 | 2.2
+KAI (v.o.): But I have one skill, and it fixes things. @1.80~488995899600898778840880263076330000
+
+> dragon-road | WS kai(determined, idle, right, @0.4, enter-l, run) | nodragon, red-sky, burning, speedlines | 1.6
+SND: whoosh
+KAI (v.o.): So I run straight through the fire. @1.41~0999986208960086726865330000
+
+> dragon-road | MS kai(determined, idle>reach@0.2, right, kneeling, @0.4, takes-sword-broken@0.7) + len(shock, idle>offer@0.4, left, kneeling, @0.62, loses-sword-broken@0.7) | nodragon, red-sky, burning | 1.8
+KAI [shouting; urgent]: Give me the broken sword! @1.15~48897947980664078653000
+
+> dragon-road | MS kai(fury>squint@0.3, idle>thrust@0.1, sword-broken, right, @0.4) | nodragon, red-sky, burning, repair@0.2 | 1.7
+SND: vwoom
+SND: miracle
+KAI [shouting; heroic | REPAIR!!!]: REPAIR! @0.65~0886999750000
+SFX: VWOOOM
+
+## REVERSAL: BETTER THAN NEW
+> dragon-road | CU kai(squint>shock@0.5, hold>show@0.2, sword-legendary, right, @0.4) | nodragon, red-sky, sparkle, godrays, zoom-in | 2.6
+SND: shine
+KAI (v.o.): The blade grows back, whiter and longer than before. @2.35~24898638985049640000079768877798758465405630000
+
+> dragon-road | MS len(shock>happy@1.0, idle, left, @0.62, takes-sword-legendary@0.3) + kai(tired, idle>offer@0.1, right, @0.35, loses-sword-legendary@0.3) | nodragon, red-sky, burning, sparkle | 2.0
+LEN [astonished]: It is better than new?! @0.89~589069879975422000
+
+## REVERSAL: ONE SWING
+> dragon-road | WS len(fury, brandish>cut@0.9, sword-legendary, right, @0.25) | dragon-fire@0, fire-cut@0.9, red-sky, cracked, burning, slash@0.9, flash@0.9 | 2.8
+SND: sword +0.9
+KAI (v.o.): The dragon breathes fire, and she cuts the fire in half. @2.46~3499859878985000977653000273728607269788754640000
+
+> dragon-road | WS len(fury, brandish, sword-legendary, right, @0.3, aloft) | dragon-below, red-sky, speedlines | 2.0
+SND: whoosh
+KAI (v.o.): She leaps higher than the dragon's head. @1.54~0799002788968884497647505640000
+
+> dragon-road | WS | dragon, sky-cut@0.5, red-sky, slash@0.4, flash@0.5, shake@0.5 | 2.8
+SND: sword +0.4
+SND: miracle +0.6
+KAI (v.o.): One swing cuts the dragon and the red sky in half. @2.25~089525988284074498746667796994000876653540000
+
+> dragon-road | WS | dragon-falls@0.3, cracked, shake@0.9 | 2.8
+SND: crash +0.9
+KAI (v.o.): The Rank A dragon falls, and the whole mountain shakes. @2.19~08966749874860697650006894897977425523840000
+
+## REVEAL: RANK E
+> town-street | WS kai(blush>happy@1.0, idle, front, @0.5) + man(happy, idle>fist-pump@0.3, right, @0.25, hop@0.5) + mim(happy, idle>fist-pump@0.5, left, @0.75, hop@0.8) | sparkle, zoom-in | 2.4
+SND: cheer
+KAI (v.o.): Back home, the whole town cheers my name. @1.80~085079866949840776650278628655420000
+
+> town-street | MS sar(smile, idle>offer@0.3, left, @0.62, loses-paper@1.2) + kai(shock>happy@1.4, idle>reach@0.9, right, @0.38, takes-paper@1.2) | | 2.8
+TAG: Miss Sarah [Adventurers' Guild]
+KAI (v.o.): Miss Sarah from the Adventurers' Guild hands me a new card. @2.40~040499960789849732772079762037744877850386320000
+
+> town-street | MS sar(happy, idle>fist-pump@0.8, front, @0.5) | sparkle, punch-in@0.8 | 2.6
+SYSTEM (status): Adventurer card / Kaito Mizuno / Rank: E
+SAR [cheerful; announcing]: Kaito is promoted to Rank E adventurer! @1.83~0799985500688852458760079937623420000
+
+## REVEAL: BETTER THAN NEW
+> town-street | WS kai(tired>dead@1.2, idle, left, @0.72) + man(smile>happy@0.8, idle, club, right, @0.5, hop@0.8) + tak(proud, idle, sword, right, @0.3, nod@0.5) | zoom-in | 2.6
+KAI (v.o.): By the next morning, there is a line outside my door. @2.19~06988006999864006849798777765008747543640000
+
+> town-street | MS man(happy, idle>brandish@0.4, sword-legendary, front, @0.5) | sparkle, godrays | 2.4
+KAI (v.o.): Everybody wants a weapon that is better than new. @2.04~05988987769844889507658462089675767730000
+
+> forest-road | MS man(fury, brandish>cut@0.8, sword-legendary, left, @0.55, lunge@0.6) + gob(evil>panic@0.9, brandish, club, right, @0.28, recoil@1.0) | nowagon, speedlines, slash@0.8, impact@0.95, shake@0.95 | 2.8
+SND: sword +0.8
+KAI (v.o.): Now the beginners hunt goblins, and the pros hunt ogres. @2.51~06866849770874397845653000039950798705858983430000
+
+> dragon-road | WS man(proud, idle>shade@0.6, sword-legendary, right, @0.3, enter-l) | nodragon, zoom-in | 2.2
+KAI (v.o.): Even the baker went looking for a dragon. @1.75~07799499705987844806725734975230000
+
+> meadow | MS kai(dead, beg, right, @0.5) + pur(happy, idle, left, @0.62, perch) | | 2.2
+SYSTEM (status): Status / Kaito Mizuno / Rank: E / Slimes killed: 0
+KAI (v.o.): I have still killed zero slimes. @1.44~08607950398754799840686433000
+
+## CLIFFHANGER: THE DRAGON'S WING
+> town-street | WS kai(tired>shock@0.8, idle, right, @0.22) | dragon-meek, zoom-in | 2.4
+TAG: The Dragon [last in line]
+KAI (v.o.): Today the last one in my line is the dragon. @1.96~039969898620798787878765342360896402000
+
+> town-street | WS | dragon-meek, punch-in@0.6 | 1.6
+KAI (v.o.): It says it is its wing. @1.20~040099587947304986430000
+
+> town-street | CU kai(neutral>smirk@0.5, idle, front) | | 2.4
+SND: coins +0.6
+SYSTEM (status): Repair job / One dragon wing / ???
+KAI (v.o.): Should I fix it? @0.86~08986395068400000
+`;

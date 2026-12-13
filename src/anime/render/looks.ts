@@ -593,6 +593,27 @@ const CAST: Record<string, Look> = {
     // a broad heavy face: small deep eyes under a thick low brow, a big nose, a wide jaw
     face: { eyeH: 0.8, eyeW: 0.95, iris: 0.85, slant: 0.05, brow: 1.6, browTilt: 0.1, browUp: -0.05, nose: 1.15, jaw: 1.18, chin: 1.0, mouth: 1.15, lines: 0.5 },
   }),
+  // an ogre: half as big again as a man, grey-green, horned, bare-armed in hides; give it `club-big`
+  ogre: derive("knight", {
+    ...hair(["#2a2a22", "#16160f", "#55553f", "#060604"]),
+    ...eyes(["#e8c030", "#6a4a08", "#fff0a0"]),
+    age: 0.85,
+    skin: "#8a9c6c",
+    skinShade: "#5c6e48",
+    skinLine: "#1c2612",
+    back: "short",
+    bangs: "messy",
+    sides: "none",
+    outfit: "plain",
+    extra: true,
+    cloth: "#5a4634",
+    clothShade: "#3a2c20",
+    trim: "#2a2018",
+    accent: "#e0c040",
+    extras: ["horns", "elf-ears", "trousers", "boots", "huge"],
+    build: { shoulderY: 1.9, shoulderW: 3.0, waistY: 6.0, waistW: 2.3, hipY: 7.0, hipW: 2.1, floorY: 16.8, upperArm: 2.9, foreArm: 2.6, armW: 1.1, belly: 0.5 },
+    face: { eyeH: 0.7, eyeW: 0.9, iris: 0.8, slant: 0.12, brow: 1.8, browTilt: 0.22, browUp: -0.08, nose: 1.25, jaw: 1.25, chin: 1.05, mouth: 1.3, lines: 0.6 },
+  }),
   // Elowen at nine or so: the same long straight pale hair and pointed ears, a round small face, a plain pale tunic,
   // a child's body (short, narrow, a big head on it)
   "elowen-child": derive("saintess", {

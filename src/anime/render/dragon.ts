@@ -564,7 +564,7 @@ export const drawDragon = (under: Ctx2D, over: Ctx2D, glow: Ctx2D, shot: Shot, l
   const cutAge = shot.fx.includes("sky-cut") ? localT - (shot.fxAt?.["sky-cut"] ?? 0.3) : -1;
   if (pose) {
     const pal = shot.fx.includes("red-sky") ? RED : DAY;
-    const s = pose.mode === "whole" ? (lead ? 70 : 80) : pose.mode === "loom" ? 150 : 310;
+    const s = pose.mode === "whole" ? (lead ? 70 : 80) : pose.mode === "loom" || pose.mode === "below" ? 150 : 310;
     // where the ground is at the depth it stands at for that size, down the lens's own line
     let groundY = H * 0.66;
     if (view) {
@@ -588,6 +588,10 @@ export const drawDragon = (under: Ctx2D, over: Ctx2D, glow: Ctx2D, shot: Shot, l
     // (all of it: in the middle of the frame alone; with the cast, to the right of them, its head over them)
     let ox = lead ? clamp(lead.x + 6.4 * s, W * 0.7, W * 0.92) : W * 0.5 + 1.1 * s;
     let oy = clamp(groundY, H * 0.5, H * 0.84);
+    if (pose.meek && lead) {
+      // (sorry for itself, it stands beside whoever it has come to: its lowered head clear of them, not behind them)
+      ox = Math.max(ox, lead.x + (hc[0] + 3.0) * s);
+    }
     if (pose.mode === "loom") {
       // its head comes in from the right over the cast, under the banner; its body is out of the frame
       ox = W * 0.69 + 6.9 * s;
@@ -595,6 +599,10 @@ export const drawDragon = (under: Ctx2D, over: Ctx2D, glow: Ctx2D, shot: Shot, l
     } else if (pose.mode === "face") {
       ox = W * 0.5 + hc[0] * s;
       oy = H * 0.47 + hc[1] * s;
+    } else if (pose.mode === "below") {
+      // its head low at the right, thrown up at whoever is over it; the rest of it under the frame
+      ox = W * 0.74 + hc[0] * s;
+      oy = H * 0.8 + hc[1] * s;
     }
     const jx = pose.shake * s * Math.sin(time * 83);
     const jy = pose.shake * s * Math.sin(time * 97 + 1);

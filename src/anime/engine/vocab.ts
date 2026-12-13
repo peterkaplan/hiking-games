@@ -409,6 +409,11 @@ export const MOVES: Record<string, string> = {
   approach: "comes from the back of the room toward the lens, growing",
   away: "stands with its back to the lens",
   walk: "walks on the spot the way it faces, legs and arms going: a tracking shot, or a panel of someone walking",
+  leap: "gathers itself, then springs up and on the way it faces, still rising when the shot ends (`leap@seconds`; the shot's start without one)",
+  aloft: "in the air from the cut to the end of the shot: hanging at the top of a leap, legs split",
+  flung: "thrown off its feet and away backwards across the frame, turning over (`flung@seconds`)",
+  tackle: "(turn) a slime only: gathers, leaps into the chest of whoever it plays to, flattens there and drops back",
+  perch: "a slime only: leaps onto the head of whoever it plays to at `perch@seconds` and sits there; with no time it sits there from the cut",
 };
 
 /** Moves that wait for the shot's turn unless given a time. */
@@ -576,6 +581,7 @@ export const FX: Record<string, string> = {
   dragon: "the dragon, standing behind the cast (engine/dragon.ts): all of it in a wide shot, its head and neck come down over the cast in a closer one, its head alone in a close-up of nobody",
   "dragon-whole": "the dragon, all of it, whatever the framing",
   "dragon-loom": "the dragon's head and neck come down over the cast from the right, whatever the framing",
+  "dragon-below": "the dragon's head and neck coming up from the bottom of the frame, jaws wide, at someone in the air over it (give them `aloft`)",
   "dragon-face": "the dragon's head alone, filling the frame",
   "dragon-lands": "the dragon comes down out of the sky on spread wings and lands at `dragon-lands@seconds`, dust flying",
   "dragon-roar": "the dragon throws its head up and roars from `dragon-roar@seconds`: jaws wide, wings up, rings of sound",

@@ -10,6 +10,7 @@ import { clamp, lerp, smooth } from "./util";
  *   dragon-whole          all of it, standing on the ground well behind the cast
  *   dragon-loom           its head and neck come down over the cast from the right, its body behind them
  *   dragon-face           its head alone, filling the frame
+ *   dragon-below          its head and neck come up from the bottom of the frame, jaws wide, at someone in the air over it
  *   dragon-lands@t        it comes down out of the sky on spread wings and lands at t
  *   dragon-roar@t         it throws its head up and roars from t on
  *   dragon-flinch@t       its head jerks back at t (something struck it)
@@ -24,7 +25,7 @@ import { clamp, lerp, smooth } from "./util";
  *   nodragon              the `dragon-road` set with no dragon (it is drawn there only when one of these is written)
  */
 
-export type DragonMode = "whole" | "loom" | "face";
+export type DragonMode = "whole" | "loom" | "face" | "below";
 
 export type DragonPose = {
   mode: DragonMode;
@@ -65,6 +66,8 @@ const LOOM: Stance = { crouch: 0.1, neckX: 4.0, neckY: 0.9, head: -0.22, jaw: 0.
 const DOWN: Stance = { crouch: 1, neckX: 3.5, neckY: -2.05, head: -0.04, jaw: 0.3, wing: 0.04 };
 /** Standing over the cast: its neck up, its head over its chest, looking down at them. */
 const TALL: Stance = { crouch: 0, neckX: 1.2, neckY: 4.2, head: -0.34, jaw: 0, wing: 0.24 };
+/** Seen from over it: its neck straight up, its snout thrown up at whoever is in the air, its jaws wide. */
+const BELOW: Stance = { crouch: 0, neckX: 1.5, neckY: 4.4, head: 0.95, jaw: 0.95, wing: 0.9 };
 const MEEK: Stance = { crouch: 0.25, neckX: 3.6, neckY: 0.3, head: -0.38, jaw: 0, wing: 0.5 };
 
 const toward = (a: Stance, b: Partial<Stance>, k: number): Stance => ({
@@ -76,7 +79,7 @@ const toward = (a: Stance, b: Partial<Stance>, k: number): Stance => ({
   wing: lerp(a.wing, b.wing ?? a.wing, k),
 });
 
-const NAMES = ["dragon", "dragon-whole", "dragon-loom", "dragon-face", "dragon-lands", "dragon-roar", "dragon-flinch", "dragon-tail", "dragon-fire", "dragon-jaws", "dragon-falls", "dragon-down", "dragon-meek"];
+const NAMES = ["dragon", "dragon-whole", "dragon-loom", "dragon-face", "dragon-below", "dragon-lands", "dragon-roar", "dragon-flinch", "dragon-tail", "dragon-fire", "dragon-jaws", "dragon-falls", "dragon-down", "dragon-meek"];
 
 /** Is the dragon in this shot? */
 export const hasDragon = (shot: Shot) => !shot.fx.includes("nodragon") && NAMES.some((n) => shot.fx.includes(n));
@@ -90,6 +93,9 @@ const modeOf = (shot: Shot): DragonMode => {
   }
   if (shot.fx.includes("dragon-face")) {
     return "face";
+  }
+  if (shot.fx.includes("dragon-below")) {
+    return "below";
   }
   const alone = shot.subjects.length === 0;
   if (shot.framing === "CU" || shot.framing === "ECU") {
@@ -111,14 +117,14 @@ export const dragonAt = (shot: Shot, localT: number, time: number): DragonPose |
   const mode = modeOf(shot);
   const meek = has("dragon-meek");
   const cast = shot.subjects.some((x) => x.id !== "crowd");
-  let st: Stance = meek ? MEEK : has("dragon-down") ? DOWN : mode === "whole" ? (cast ? TALL : STAND) : LOOM;
+  let st: Stance = meek ? MEEK : has("dragon-down") ? DOWN : mode === "whole" ? (cast ? TALL : STAND) : mode === "below" ? BELOW : LOOM;
   // it breathes: the neck rides up and down a little, never still
   const breath = Math.sin(time * 1.7);
   let lift = 0;
   let flap = 0;
   let glow = 0;
   let shake = 0;
-  let eye: DragonPose["eye"] = meek ? "meek" : has("dragon-down") ? "dead" : "slit";
+  let eye: DragonPose["eye"] = meek ? "meek" : has("dragon-down") ? "dead" : mode === "below" ? "wide" : "slit";
   let dust: number | null = null;
   let roar: number | null = null;
   let fire: number | null = null;

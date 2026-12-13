@@ -1588,7 +1588,13 @@ const setupWorld = (episode: Episode, shot: Shot): Setup => {
     return emptySetup(stage, shot);
   }
   const bl = blockingOf(episode, shot);
-  const world: WorldStage = { shot, bl, tall: bl.fp.map((f) => f.tall) };
+  // (a slime beside someone is framed as if it stood as tall as they do: a lens that frames between a head and a
+  // blob on the floor loses the head off the top of the frame)
+  const blob = (i: number) => Boolean(LOOK_TABLE[episode.cast[(base[i] as Placement).subject.id]?.look ?? ""]?.extras.includes("slime"));
+  const heights = bl.fp.map((f) => f.tall);
+  const people = heights.filter((_, i) => !blob(i));
+  const top = people.length > 0 ? Math.max(...people) : null;
+  const world: WorldStage = { shot, bl, tall: top === null ? heights : heights.map((t, i) => (blob(i) ? top : t)) };
   const cast = base.map((_, i) => i).filter((i) => !isFg(base[i] as Placement));
   const past = base.findIndex(isFg);
   const focus = base.indexOf(lead);

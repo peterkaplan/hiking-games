@@ -303,6 +303,48 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
       m.tilt += Math.sin(d.s * 13) * 0.07;
     }
   },
+  // a leap: gathers itself, springs up and on the way it faces, and is still going up when the shot ends
+  leap: (m, d) => {
+    if (d.s < -0.14) {
+      return;
+    }
+    if (d.s < 0) {
+      const k = smooth((d.s + 0.14) / 0.14);
+      m.dy += d.u * 0.9 * k;
+      m.lean += 0.22 * k;
+      return;
+    }
+    const k = easeOutCubic(d.s / 0.5);
+    m.dy -= d.u * (15 * k + 3 * d.s);
+    m.dx += d.dir * d.u * (4.5 * k + 1.2 * d.s);
+    m.lean += 0.3;
+    m.tilt -= 0.1;
+    m.stride = 1.15;
+    m.gait = "run";
+  },
+  // in the air from the cut to the end: hanging at the top of a leap, rising a little and then coming down
+  aloft: (m, d) => {
+    const p = clamp(d.t / Math.max(0.4, d.shot.duration));
+    m.dy -= d.u * (1.9 + 0.8 * Math.sin(Math.PI * Math.min(1, p * 1.15)));
+    m.dx += d.dir * d.u * 1.6 * p;
+    m.lean += 0.26;
+    m.tilt -= 0.08;
+    m.stride = 1.15 + 0.5 * p;
+    m.gait = "run";
+  },
+  // thrown: off its feet and away backwards across the frame, turning over as it goes
+  flung: (m, d) => {
+    if (d.s < 0) {
+      return;
+    }
+    const k = clamp(d.s / 0.6) ** 0.8;
+    m.dx -= d.dir * d.u * 24 * k;
+    m.dy -= d.u * 5.5 * Math.sin(Math.PI * clamp(d.s / 0.7));
+    m.lean -= 0.75 * k;
+    m.tilt -= 0.2 * k;
+    m.stride = 2.3;
+    m.gait = "run";
+  },
   pant: (m, d) => {
     if (d.s >= 0) {
       const breath = Math.sin(d.s * 6.2);
