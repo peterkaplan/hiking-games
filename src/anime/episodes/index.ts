@@ -10,6 +10,7 @@ import { REPAIR_EP01 } from "./repair-ep01";
 import { REPAIR_EP02 } from "./repair-ep02";
 import { REPAIR_EP02_SHORT } from "./repair-ep02-short";
 import { REPAIR_EP02_TOWN } from "./repair-ep02-town";
+import { REPAIR_EP03_TOWN } from "./repair-ep03-town";
 import { VILLAINESS_EP01 } from "./villainess-ep01";
 
 import { T1_MAIDEN } from "./t1-maiden";
@@ -47,4 +48,5 @@ export const EPISODES: Record<string, string> = {
   "repair-ep02": REPAIR_EP02,
   "repair-ep02-short": REPAIR_EP02_SHORT,
   "repair-ep02-town": REPAIR_EP02_TOWN,
+  "repair-ep03-town": REPAIR_EP03_TOWN,
 };
