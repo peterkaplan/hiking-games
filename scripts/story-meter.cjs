@@ -182,7 +182,7 @@ const measureEpisode = () => {
   row("cuts that stay in the same place", percent(samePlace), `${percent(HITS.samePlaceShare[0])} or more`, samePlace >= HITS.samePlaceShare[0]);
   const shocked = ep.shots.filter((s) => s.subjects.some((who) => [who.expr, who.expr2, ...(who.exprs ?? []).map((b) => b.name)].some((e) => SHOCK.has(e)))).length;
   row("shots with a big shock face", `${shocked} of ${ep.shots.length}`, `about 2, ${HITS.shockFaces} at most`, shocked <= HITS.shockFaces);
-  const faces = new Set(figureShots.flatMap((s) => s.subjects.map((who) => who.id)));
+  const faces = new Set(figureShots.flatMap((s) => s.subjects.map((who) => ep.cast[who.id]?.look ?? who.id)));
   row("different faces", `${faces.size}`, `a hero and one or two partners most of the time (${HITS.facesOnScreen} at most)`, faces.size <= HITS.facesOnScreen);
   const first = ep.shots[0];
   const hook = Boolean(first) && first.subjects.length > 0 && first.framing !== "WS";

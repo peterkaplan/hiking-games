@@ -945,6 +945,130 @@ const coins = (ctx: Ctx2D) => {
   }
 };
 
+/** A whole fish held up in the hand, big enough to read as pay: a silver-blue body, a pale belly, a forked tail, one round eye. */
+const fish = (ctx: Ctx2D) => {
+  ctx.save();
+  ctx.rotate(-0.35);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 0.05;
+  ctx.strokeStyle = INK;
+  // the tail
+  ctx.beginPath();
+  ctx.moveTo(0.52, 0);
+  ctx.lineTo(0.92, -0.3);
+  ctx.quadraticCurveTo(0.8, 0, 0.92, 0.3);
+  ctx.closePath();
+  ctx.fillStyle = "#5f8fc4";
+  ctx.fill();
+  ctx.stroke();
+  // the body
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(-0.78, 0);
+    ctx.quadraticCurveTo(-0.3, -0.46, 0.56, -0.04);
+    ctx.lineTo(0.56, 0.04);
+    ctx.quadraticCurveTo(-0.3, 0.46, -0.78, 0);
+    ctx.closePath();
+  };
+  body();
+  ctx.fillStyle = "#7fb0e0";
+  ctx.fill();
+  ctx.save();
+  body();
+  ctx.clip();
+  ctx.fillStyle = "#eef6ff";
+  ctx.fillRect(-0.8, 0.06, 1.4, 0.4);
+  ctx.restore();
+  body();
+  ctx.stroke();
+  // the back fin, the gill and the eye
+  ctx.beginPath();
+  ctx.moveTo(-0.2, -0.27);
+  ctx.quadraticCurveTo(0, -0.5, 0.22, -0.2);
+  ctx.fillStyle = "#5f8fc4";
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(-0.34, 0, 0.24, -0.9, 0.9);
+  ctx.lineWidth = 0.035;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(-0.52, -0.06, 0.075, 0, TAU);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(-0.53, -0.06, 0.035, 0, TAU);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.restore();
+};
+
+/** A clay pot stood on the hand: a round belly, a short neck, a rolled rim, a painted band; `cracked`, a black fork down the belly and a chip out of the rim. */
+const potOf = (cracked: boolean) => (ctx: Ctx2D) => {
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 0.05;
+  ctx.strokeStyle = INK;
+  const belly = () => {
+    ctx.beginPath();
+    ctx.moveTo(-0.26, -0.78);
+    ctx.quadraticCurveTo(-0.7, -0.6, -0.62, -0.2);
+    ctx.quadraticCurveTo(-0.52, 0.2, -0.26, 0.22);
+    ctx.lineTo(0.26, 0.22);
+    ctx.quadraticCurveTo(0.52, 0.2, 0.62, -0.2);
+    ctx.quadraticCurveTo(0.7, -0.6, 0.26, -0.78);
+    ctx.closePath();
+  };
+  belly();
+  ctx.fillStyle = "#c8744a";
+  ctx.fill();
+  ctx.save();
+  belly();
+  ctx.clip();
+  // the shade side, and the painted band
+  ctx.fillStyle = "#9a4f30";
+  ctx.fillRect(0.2, -0.9, 0.6, 1.2);
+  ctx.fillStyle = "#f2dcae";
+  ctx.fillRect(-0.8, -0.42, 1.6, 0.12);
+  ctx.restore();
+  belly();
+  ctx.stroke();
+  // the neck and the rim
+  ctx.beginPath();
+  ctx.rect(-0.26, -0.92, 0.52, 0.16);
+  ctx.fillStyle = "#b5633c";
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, -0.94, 0.33, 0.08, 0, 0, TAU);
+  ctx.fillStyle = "#3a2218";
+  ctx.fill();
+  ctx.stroke();
+  if (cracked) {
+    ctx.beginPath();
+    ctx.moveTo(-0.12, -0.9);
+    ctx.lineTo(-0.02, -0.62);
+    ctx.lineTo(-0.2, -0.4);
+    ctx.lineTo(0.04, -0.16);
+    ctx.lineTo(-0.1, 0.08);
+    ctx.moveTo(-0.2, -0.4);
+    ctx.lineTo(-0.42, -0.3);
+    ctx.moveTo(0.04, -0.16);
+    ctx.lineTo(0.3, -0.06);
+    ctx.lineWidth = 0.06;
+    ctx.strokeStyle = "#1a0f0a";
+    ctx.stroke();
+    // a chip out of the rim
+    ctx.beginPath();
+    ctx.moveTo(-0.3, -1.0);
+    ctx.lineTo(-0.16, -0.86);
+    ctx.lineTo(-0.04, -1.0);
+    ctx.closePath();
+    ctx.fillStyle = "#1a0f0a";
+    ctx.fill();
+  }
+};
+
 /** A gold goblet of red wine, its stem in the fist at the origin: the bowl above, the foot below. */
 const goblet = (ctx: Ctx2D) => {
   const gold = "#e8c050";
@@ -1182,6 +1306,9 @@ const DRAW: Record<string, (ctx: Ctx2D, prop: PropAt, time: number) => void> = {
   "crystal-cracked": crystalOf(true),
   pouch,
   coins,
+  fish,
+  pot: potOf(false),
+  "pot-cracked": potOf(true),
   crown: crownOf(false),
   "crown-cracked": crownOf(true),
   bucket,

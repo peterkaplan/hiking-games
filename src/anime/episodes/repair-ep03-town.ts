@@ -1,49 +1,30 @@
 /**
- * "My Skill Is Only [Repair]?!", chapter 3, "Can I Repair... People?", told in the "In this world, everyone ...
- * except" format of repair-ep02-town: the rule on the first frame, a few examples that get sillier, one deadpan
- * narrator in short flat sentences, and the rule turned round at the end.
+ * "My Skill Is Only [Repair]?!", chapter 3, "Can I Repair... People?", as a told story on the structure the hit
+ * "In this town" videos share (src/anime/FORMAT.md). The story text the producer approved is
+ * src/anime/stories/repair-ep03.txt; this is that text cut into shots, one sentence a shot.
  *
- * Logline: in a world where even the Hero runs when goblins attack, Kaito Mizuno, Rank F and the fastest runner
- * of them all, finds his legs taking him back to the one cat girl who didn't run, Mimi, with nothing but a skill
- * that fixes pots; it turns out to fix cat girls too, so she can't be kept down, and the Hero ends up in his
- * repair queue, behind a pot.
+ * The rule: in this world nobody can afford to get hurt (a healer charges one hundred gold for a scraped knee), so
+ * everybody is careful. Except Kaito, Rank F, who owns three copper coins and a skill that fixes pots. Mimi the cat
+ * girl guards the pot wagon and pays him one fish a pot. Goblins jump the wagon and she goes down. The healer wants
+ * ten thousand gold; Kaito's coins, his fish and a lifetime of pot-fixing get the door shut on him. He has one
+ * skill and Mimi is not a pot, and he tries it anyway. It works, she pays one fish, and by the next morning the
+ * whole town is in his line, the healer last, with a bad knee.
  *
- * Want: to save the one who stayed.
- * Twist: [Repair] works on a person, and a fighter who is repaired every time she is hit cannot lose.
- * First frame: the Hero, Rank S, sprinting away, "In this world, when goblins attack, even the Hero runs."
- * Last line: "Still Rank F. The Hero's in my queue. Behind a pot."
+ * Planted early and back at the end: one hundred gold, the knee, one fish, "nobody runs", arguing with goblins.
  *
- * Beats, as the `##` headers:
- * HOOK         when goblins attack even the Hero runs; the slime outruns the Hero; Kaito outruns the slime.
- *   BUT
- * DOWN         one cat girl doesn't run. She gets one goblin; there are two. She goes down; nobody runs back.
- *   BUT
- * TURN         Kaito's legs turn round. No healer, no Hero, just a Rank F who fixes pots. She is not a pot. "REPAIR!!"
- *   THEREFORE
- * REVEAL       it works on pots, swords and cat girls: hit, repair, hit, repair. "SHE WON'T STAY BROKEN!" Now the
- *              goblins run.
- *   THEREFORE
- * CLIFFHANGER  Mimi calls him Master (that is not how repairs work), and the Hero runs back with the sword he
- *              broke running. Still Rank F; the Hero is in his queue, behind a pot.
- *
- * Kept from the chapter: the goblin attack on the wagon, Mimi hurt protecting it, [Repair] tried on a person for
- * the first time and its window, "Master!", "nya". No window opens on the dead: Mimi is plainly alive when mended.
- * Cut: Elowen and her jealousy, taming the slime (it is one of the runners), the royal messenger, the merchant.
- * The first cut of this version ran 64 s with five runners; two cold readers would have swiped during them.
- *
- * Stand-ins and engine notes:
- * - The [Repair] flash, with nothing in a hand, centres on the first figure in the shot who is not `fg`, so Mimi
- *   is written first in the REPAIR shot and Kaito kneels beside her; both kneel, or the two-shot lens cuts his head.
- * - On the forest road a higher mark is drawn further LEFT. Marks: Kaito 0.75, Mimi 0.55, the goblins 0.28 and
- *   0.12. Everyone flees off the left edge; the goblins are on the right and leave that way.
- * - `red-sky` and `dark` hang over the road from her fall to the flash, and lift with it.
+ * Engine notes:
+ * - The engine draws three copper coins and no shoes, so the text's four coins are three and he offers his fish.
+ * - On the forest road a higher mark is drawn further LEFT. Marks: Kaito 0.75, Mimi 0.55, goblins 0.28.
+ * - The [Repair] flash, with nothing in a hand, centres on the first figure in the shot who is not `fg`, so Mimi is
+ *   written first in the REPAIR shot; both kneel, or the two-shot lens cuts his head.
+ * - Big shock faces are kept for three turns: Kaito's run to the healer, the window, and the goblin argued with.
  *
  * Timing: under `PACE: tight` the recorded takes set the shot lengths.
  */
 export const REPAIR_EP03_TOWN = `TITLE: My Skill Is Only [Repair]?!
 EPISODE: 3
 HANDLE: @gachascope
-HOOKLINE: When goblins attack, everyone runs.
+HOOKLINE: A healer costs 100 gold. I cost one fish.
 STYLE: cel
 OPEN: hot
 PACE: tight
@@ -51,105 +32,172 @@ SUBS: reel
 
 CAST kai = Kaito, kaito
 CAST mim = Mimi, mimi
+CAST hea = Healer, priest
+CAST man = Townsman, bigman
 CAST gob = Goblin, goblin
 CAST gb2 = Goblin, goblin
-CAST tak = Takeru, takeru
-CAST slm = Slime, slime
+CAST gb3 = Goblin, goblin
 
-## HOOK: EVEN THE HERO RUNS
-> forest-road | MS tak(panic>terror@0.8, idle, sword, left, run) | follow, speedlines, sparkle | 3.0
-TAG: Takeru [Hero] Rank S
+## HOOK: NOBODY CAN AFFORD TO GET HURT
+> town-street | MS hea(smirk>proud@1.2, idle>offer@0.4, front, @0.5) | zoom-in | 2.6
+TAG: The Healer [100 gold a knee]
 SND: drums
-KAI (v.o.) [dry; deadpan]: When goblins attack, even the Hero runs. @2.51~06979989369847407864000000796886089999859864320000
+KAI (v.o.) [lively; storyteller]: In this world, nobody can afford to get hurt. @1.75~39803998620499687077049744763650000
 
-> forest-road | WS slm(panic, idle, left, far, @0.5, hop@0.2, run, exit-l@1.2) | | 1.9
-KAI (v.o.) [dry; deadpan]: The slime outruns the Hero. Somehow. @2.46~0660099778768704987607569877540000004976464330000
+> town-street | MS man(wince>cry@1.6, idle, right, @0.35) | | 3.0
+SYSTEM (status): Healer's bill / Scraped knee / 100 gold
+KAI (v.o.) [lively; storyteller]: A healer charges one hundred gold coins for a scraped knee. @2.25~079880398655487685748950597650056009704530000
 
-> forest-road | MS kai(panic>proud@1.0, idle>fist-pump@1.2, left, run) | follow, speedlines | 2.4
+> town-street | CU man(cry>dead@0.6, idle, front, @0.35) | snap-zoom@0.5 | 2.0
+SYSTEM (status): Healer's bill / Broken arm / 1,000 gold
+KAI (v.o.) [lively; storyteller]: A broken arm costs one thousand. @1.44~09969888762860397548763440000
+
+> town-street | WS man(squint, idle, right, @0.3, advance) + hea(smirk, idle, left, @0.7) | zoom-in | 2.4
+KAI (v.o.) [lively; storyteller]: So everybody here is very, very careful. @1.59~09966886679863498774786066033000
+
+> town-street | MS man(neutral>squint@0.3, idle, right, @0.3, tremble) | | 1.0
+KAI (v.o.) [lively; storyteller]: Nobody runs. @0.76~498978897553000
+
+> town-street | MS man(squint>wince@0.4, idle, front, @0.3, chin-up) | rise | 1.0
+KAI (v.o.) [lively; storyteller]: Nobody climbs. @0.86~03998852976550000
+
+> town-street | MS man(smile, idle, right, @0.35, nod@0.5) + gob(evil>smirk@0.8, brandish, club, left, @0.65) | | 1.8
+KAI (v.o.) [lively; storyteller]: Nobody argues with goblins. @1.25~5969775885563607754542000
+
+## SETUP: EXCEPT ME
+> town-street | MS kai(determined>proud@0.5, idle>fist-pump@0.5, left, run) | follow, speedlines | 1.0
 TAG: Kaito Mizuno [Rank F]
-KAI (v.o.) [dry; deadpan]: I outrun the slime. I'm Rank F. I practise. @3.50~0597687049978600897754320000000598899877467864000000009982997605963000
+SND: whoosh
+KAI (v.o.) [lively; storyteller]: Except me. @0.76~050695798640000
 
-## DOWN: EXCEPT ONE CAT GIRL
-> forest-road | WS mim(determined>fury@0.8, idle>brandish@0.3, daggers, right, @0.55, advance) | zoom-in | 1.4
+> town-street | MS kai(smile>proud@1.2, idle>offer@0.3, coins, right) | zoom-in | 2.6
+KAI (v.o.) [lively; storyteller]: My name is Kaito, and I own three copper coins. @2.04~07999802888786000489998358368450596432000
+
+> town-street | CU kai(proud>neutral@1.4, idle, front) | | 2.4
+SYSTEM (status): Status / Kaito Mizuno / Skill: [Repair] / Rank: F
+KAI (v.o.) [lively; storyteller]: I also own one skill, called Repair. @1.54~0894299878720597505957437530000
+
+> town-street | MS kai(neutral>dead@1.3, hold>show@0.4, pot, right) | punch-in@1.3 | 2.6
+KAI (v.o.) [lively; storyteller]: It fixes pots, which is why I am Rank F. @1.70~0924730997500085578987878866740000
+
+## SETUP: MIMI
+> forest-road | WS mim(determined>proud@0.8, idle>brandish@0.4, daggers, right, @0.55) | zoom-in | 2.4
 TAG: Mimi [Wagon Guard]
-KAI (v.o.) [dry; deadpan]: Except one cat girl. @1.44~08603960579886087500797542000
+KAI (v.o.) [lively; storyteller]: Mimi the cat girl guards the pot wagon. @1.65~399880696049848873545856863420000
 
-> forest-road | MS mim(fury, brandish>cut@1.4, daggers, right, @0.55, lunge@1.2) + gob(evil>terror@1.5, brandish>cut@1.3, club, left, @0.28, recoil@1.6) | slash@1.4, impact@1.55, shake@1.55 | 2.3
+> forest-road | MS mim(blush>smile@1.0, idle>offer@0.3, pot-cracked, right, @0.55) + kai(tired, idle, left, @0.75) | | 2.4
+KAI (v.o.) [lively; storyteller]: She breaks a lot of pots, and I fix them. @1.54~2789559988504875058770650443000
+
+> forest-road | MS mim(smile>happy@0.6, idle>offer@0.2, fish, right, @0.55) + kai(tired>dead@0.9, idle, left, @0.75) | | 2.0
+KAI (v.o.) [lively; storyteller]: She pays me one fish per pot. @1.25~3799599997088208348640000
+
+## DOWN: THREE GOBLINS
+> forest-road | MS gob(evil, brandish, club, left, @0.28, advance) + gb2(evil, brandish, club, left, @0.12, advance) | zoom-in, shake@0.3 | 2.4
+SND: drums
+KAI (v.o.) [lively; storyteller]: Then one morning, three goblins jump the wagon. @1.85~0899899876400765973776009606786230000
+
+> forest-road | MS mim(fury, brandish>cut@1.4, daggers, right, @0.55, lunge@1.2) + gob(evil>cry@1.5, brandish>cut@1.3, club, left, @0.28, recoil@1.6) | slash@1.4, impact@1.55, shake@1.55 | 2.3
 SND: sword +1.4
-MIM [shouting; fierce]: Nobody touches this wagon, nya! @2.06~05999596730060053052045542432007864300000
+MIM [shouting; fierce]: Nobody touches these pots, nya! @1.33~699982760084066400754330000
 
-> forest-road | MS gob(terror>fury@0.2, brandish>cut@0.8, club, left, @0.28, lunge@0.6) + mim(fury>wince@0.85, cut, daggers, right, @0.55, stagger@0.85) | impact@0.85, shake@0.85 | 2.0
-SND: thump +0.8
-KAI (v.o.) [dry; deadpan]: She gets one goblin. There are two. @2.61~0087499300898859878457643000000007999840289976530000
+> forest-road | MS gob(cry, drops-club@0.1, right, @0.28, run, exit-r@1.0) | handheld | 1.4
+SND: clatter +0.2
+KAI (v.o.) [lively; storyteller]: Mimi beats the first goblin. @1.25~0599948703709608865642000
 
-> forest-road | MS mim(wince>tired@0.6, drops-daggers@0.1, belly, left, floor, @0.55, chin-down, pant) | impact, dark, gloomlines, red-sky | 2.0
+> forest-road | MS mim(fury, brandish>cut@0.6, daggers, right, @0.55, lunge@0.4) + gb2(evil>cry@0.7, brandish, club, left, @0.28, recoil@0.8) | speedlines, slash@0.6, impact@0.75, shake@0.75 | 1.5
+SND: sword +0.6
+KAI (v.o.) [lively; storyteller]: Mimi beats the second goblin. @1.25~0599848703509766873643000
+
+> forest-road | MS gb3(evil>fury@0.9, brandish>cut@1.6, club, left, @0.28, lunge@1.4) + mim(fury>wince@1.7, cut, daggers, right, @0.55, stagger@1.7) | impact@1.7, shake@1.7 | 2.3
+SND: thump +1.7
+KAI (v.o.) [lively; storyteller]: The third goblin brought a much bigger club. @1.75~03479946975887498778400966008530000
+
+> forest-road | MS mim(wince>tired@0.8, drops-daggers@0.1, belly, left, floor, @0.55, chin-down, pant) | impact, dark, gloomlines, red-sky | 2.4
 SND: heartbeat
-KAI (v.o.) [dry; deadpan]: She goes down. Nobody runs back. @2.40~048499963097655432000000079966866587664048532000
+KAI (v.o.) [lively; storyteller]: Mimi goes down, and she does not get up. @1.54~0996995098665455255668407540000
 
-## TURN: MY LEGS TURN AROUND
-> forest-road | MS kai(panic>shock@0.5>determined@1.5, idle, left, run, turn@0.9) | follow, dark, red-sky | 2.4
-KAI (v.o.) [dry; deadpan]: My legs turn around. I didn't ask them to. @2.80~05998899730039979887644400000000898899886008882288640000
+## HUMILIATION: THREE TRIES
+> town-street | MS kai(panic>determined@0.8, idle, right, run) | follow, speedlines | 1.6
+SND: whoosh
+KAI (v.o.) [lively; storyteller]: I run to the healer's door. @1.10~4989855759785088540000
 
-> forest-road | MS mim(tired>sad@1.0, belly, left, floor, @0.55, pant) + kai(sad, idle, right, fg, @0.75, pant) | zoom-in, dark, gloomlines, red-sky | 1.6
-KAI (v.o.) [dry; deadpan]: No healer. No Hero. @2.01~0599983378776430000000599883288876543000
+> town-street | MS kai(sad, idle, right, @0.35) + hea(cold>smirk@1.2, idle>offer@0.6, left, @0.65) | | 2.4
+HEA [flat; bored]: A wound like that is ten thousand gold. @2.14~0899878637874000078203988577877977765430000
 
-> forest-road | CU kai(sad>determined@0.6, idle, right, kneeling, @0.75, nod@1.0) | punch-in, dark, red-sky | 1.9
-KAI (v.o.) [dry; deadpan]: Just a Rank F who fixes pots. @1.75~09840979775359732840920563058643000
+> town-street | MS kai(sad>smile@0.4, idle>offer@0.2, coins, right, @0.35) + hea(cold>laugh@1.6, idle, left, @0.65, tremble@1.6) | | 2.6
+SND: laughter +1.6
+KAI (v.o.) [lively; storyteller]: I offer him my three copper coins, and he laughs. @1.75~09908988834836844088764376778742000
 
-> forest-road | CU mim(tired>wince@0.6, belly, left, floor, @0.55, chin-down, pant) | zoom-in, dark, gloomlines, red-sky | 1.3
+> town-street | MS kai(determined, idle>offer@0.2, fish, right, @0.35) + hea(laugh, idle, left, @0.65, tremble) | punch-in@1.2 | 2.4
+KAI (v.o.) [lively; storyteller]: I offer him my fish, and he laughs harder. @1.70~0983898887069400047889860087432000
+
+> town-street | MS kai(cry, idle>reach@0.3, right, kneeling, @0.35) + hea(cold, idle, left, @0.65) | | 2.0
+KAI (v.o.) [lively; storyteller]: I offer to fix his pots for life. @1.31~49979768638478606988530000
+
+> town-street | MS kai(sad>dead@0.5, idle, right, kneeling, @0.35) | impact@0.45, shake@0.45 | 1.2
+SND: slam +0.4
+SFX: SLAM
+KAI (v.o.) [lively; storyteller]: He shuts the door. @0.86~05639348999740000
+
+## TURN: LAST CHANCE
+> forest-road | CU mim(tired>sad@0.8, belly, left, floor, @0.55, chin-down, pant) | zoom-in, dark, gloomlines, red-sky | 2.0
 SND: heartbeat
-KAI (v.o.) [dry; deadpan]: She is not a pot. @1.04~048984998860686542000
+KAI (v.o.) [lively; storyteller]: Back on the road, Mimi has gone quiet. @1.41~4738999984898884297308642000
+
+> forest-road | CU kai(sad>determined@1.0, idle, right, kneeling, @0.75, nod@1.2) | punch-in, dark, red-sky | 2.0
+KAI (v.o.) [lively; storyteller]: I have one skill, and it fixes pots. @1.44~09899800998798707536307843000
+
+> forest-road | MS mim(tired>sad@0.5, belly, left, floor, @0.55, pant) + kai(sad, idle, right, fg, @0.75, pant) | zoom-in, dark, gloomlines, red-sky | 1.4
+KAI (v.o.) [lively; storyteller]: Mimi is not a pot. @0.99~06988883977047640000
+
+> forest-road | CU kai(determined>focus@0.3, idle, right, kneeling, @0.75) | punch-in@0.3, dark, red-sky | 1.2
+KAI (v.o.) [lively; storyteller]: I try it anyway. @0.94~0570698979998643000
 
 > forest-road | MS mim(wince>squint@0.3>happy@1.4, belly>fist-pump@1.4, left, kneeling, @0.55) + kai(focus>squint@0.2, idle>thrust@0.1, right, kneeling, @0.75) | repair@0.2 | 1.6
 SND: vwoom
 SND: miracle
-KAI [shouting; heroic | REPAIR!!!]: REPAIR!! @0.81~0692597766420000
+KAI [shouting; heroic | REPAIR!!!]: REPAIR! @0.65~0987999750000
 SFX: VWOOOM
 
-## REVEAL: SHE WON'T STAY BROKEN
-> forest-road | CU mim(shock>happy@1.3, idle>fist-pump@1.3, front, @0.55, hop@1.3) | sparkle, godrays | 2.8
+## REVERSAL: IT WORKS
+> forest-road | CU mim(squint>neutral@0.6>smile@1.5, idle, left, kneeling, @0.55) | sparkle, godrays, zoom-in | 2.2
 SND: shine
-SYSTEM (status): Status / [Repair] works on: / pots / swords / cat girls
-KAI (v.o.) [dry; deadpan]: It works on pots. Swords. And cat girls. @2.85~078699308775377650000009986543000000006962797434998653000
+KAI (v.o.) [lively; storyteller]: The wound closes like a crack in a bowl. @1.65~489995099745386440786067578530000
 
-> forest-road | MS mim(fury, brandish>cut@0.7, daggers, right, @0.55, lunge@0.5) + gob(evil>terror@0.8, brandish, club, left, @0.28, recoil@0.9) | speedlines, slash@0.7, impact@0.85, shake@0.85 | 1.4
-SND: sword +0.7
-MIM [shouting; delighted]: Good as new, nya! @0.97~0798609989754333000
+> forest-road | MS mim(happy, idle>fist-pump@0.3, left, @0.55, hop@0.3) | sparkle, godrays | 1.8
+MIM [squealing; delighted]: Mimi feels brand new, nya! @1.20~499703662065567643200000
 
-> forest-road | MS gob(fury, brandish>cut@0.3, club, left, @0.28, lunge@0.15) + mim(fury>wince@0.35, cut, daggers, right, @0.55, stagger@0.35) | impact@0.35, shake@0.35 | 0.9
-SND: thump +0.3
-KAI (v.o.) [dry; deadpan]: She gets hit. @0.89~076597403697500000
+## REVEAL: POTS, SWORDS AND CAT GIRLS
+> forest-road | CU kai(shock>smirk@1.4, idle, front, @0.75) | | 2.6
+SYSTEM (status): Status / [Repair] fixes: / pots / swords / cat girls
+KAI (v.o.) [lively; storyteller]: So it fixes pots, swords, and cat girls. @1.75~09938475087630007997477548506430000
 
-> forest-road | CU mim(wince>fury@0.3, cut, daggers, right, @0.55) | repair@0.05 | 0.8
-SND: vwoom
-KAI [shouting; heroic | REPAIR!!!]: REPAIR!! @0.81~0692597766420000
+> forest-road | MS kai(smile>dead@0.6, hold>show@0.2, fish, right, @0.75) | sparkle, punch-in@0.6 | 1.6
+KAI (v.o.) [lively; storyteller]: She pays me one fish. @0.94~4799689898379520000
 
-> forest-road | CU mim(fury>wince@0.12, cut, daggers, right, @0.55, recoil@0.1) | impact@0.1, shake@0.1, tilt | 0.5
-SND: thump +0.1
-KAI (v.o.) [dry; deadpan]: Hit. @0.50~0397600000
+> town-street | WS kai(tired, idle, left, @r) + man(smile, idle, right, @c) + mim(happy, idle, right, @l) | zoom-in | 2.6
+KAI (v.o.) [lively; storyteller]: By the next morning, there is a line outside my door. @1.96~059950699864007849797777600874654542000
 
-> forest-road | CU kai(focus>squint@0.15, idle>thrust@0.05, right, @0.75) | flash, speedlines | 0.8
-SND: vwoom
-KAI [shouting; heroic | REPAIR!!!]: REPAIR!! @0.81~0692597766420000
+> town-street | MS kai(smirk, hold>show@0.3, fish, front) | punch-in@1.6 | 3.0
+SYSTEM (sign): Kaito's Repairs / Any wound: 1 fish
+KAI (v.o.) [lively; storyteller]: The healer charges one hundred gold, and I charge one fish. @2.51~06989429865548768574399653000028852886386307400000
 
-> forest-road | MS gob(panic>terror@0.3, idle, left, @0.28, cower@0.3, tremble) | speedlines, zoom-in, impact@0.3 | 2.0
-GOB [shrieking; terrified]: SHE WON'T STAY BROKEN! @1.41~0008798500088836997046543000
+> town-street | MS man(happy, idle>fist-pump@1.0, left, @0.5, enter-r, hop@1.2) | speedlines | 2.2
+KAI (v.o.) [lively; storyteller]: Now everybody runs, and everybody climbs. @1.65~289875977977640378955850474320000
 
-> forest-road | MS gob(terror, drops-club@0.1, right, @0.28, run, exit-r@0.5) + gb2(panic>terror@0.2, drops-club@0.2, right, @0.12, run, exit-r@0.6) | handheld | 1.6
-SND: clatter +0.2
-KAI (v.o.) [dry; deadpan]: Now the goblins run. @1.41~0697786639777477623985430000
+> town-street | MS man(angry>fury@0.4, idle>point@0.3, right, @0.35, lunge@0.4) + gob(evil>panic@0.5, idle, left, @0.65, recoil@0.6) | shake@0.5 | 2.0
+KAI (v.o.) [lively; storyteller]: Somebody even argued with a goblin. @1.54~0999976486956983584753774442000
 
-## CLIFFHANGER: BEHIND A POT
-> forest-road | MS mim(happy>love@0.3, idle>cling@0.4, right, @0.55, turn@0.3, lunge@0.4) + kai(shock>dead@2.0, idle, right, @0.75) | sparkle | 3.4
-MIM [squealing; adoring]: You fixed Mimi! MASTER, nya! @2.27~089608000699864330000000499720064337754320000
-KAI (v.o.) [dry; deadpan]: That's not how repairs work. @1.49~795039974578887058884369963000
+## CLIFFHANGER: THE HEALER'S KNEE
+> town-street | MS hea(blush>sad@1.0, idle, right, @0.4) | zoom-in | 2.4
+TAG: The Healer [last in line]
+KAI (v.o.) [lively; storyteller]: Today the last man in my line is the healer. @1.70~0796998505987888887755336068440000
 
-> forest-road | MS tak(sad>blush@1.2, hold>show@0.6, sword-broken, right) | zoom-in, impact@0.6 | 3.0
-SND: clatter +0.6
-KAI (v.o.) [dry; deadpan]: Then the Hero runs back. He broke his sword. Running. @3.29~079872899898758866405854200000006849980770059988833000599775430000
+> town-street | CU hea(wince>blush@0.6, idle, right, @0.4) | punch-in@0.6 | 1.4
+KAI (v.o.) [lively; storyteller]: He says it is his knee. @0.99~46099699677498742000
 
-> forest-road | CU kai(tired>smirk@0.8, idle, front, @0.75, nod@1.2) | | 3.0
-SND: coins +1.0
-SYSTEM (status): Status / Repair queue / 1. A pot / 2. The Hero
-KAI (v.o.) [dry; deadpan]: Still Rank F. The Hero's in my queue. Behind a pot. @3.63~0999799776468843000000068369989887458777400377432000000098888940787642000
+> town-street | CU kai(neutral>smirk@0.5, idle, front) | | 2.4
+SND: coins +0.6
+SYSTEM (status): Bill / The healer's knee / ??? fish
+KAI (v.o.) [lively; storyteller]: What should I charge him? @1.04~069299952999457540000
 `;
