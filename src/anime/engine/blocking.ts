@@ -725,7 +725,8 @@ export const blockingOf = (episode: Episode, shot: Shot): Blocking => {
     const end = feetAt(bl, s, Math.max(0, s.duration - 0.02));
     for (const [i, p] of bl.places.entries()) {
       const key = bl.keys[i] ?? p.subject.id;
-      const gone = (p.subject.moves ?? []).some((m) => m.verb === "exit-l" || m.verb === "exit-r" || m.verb === "flee");
+      // (someone flung out of the frame is stood afresh, by their mark, wherever the scene next finds them)
+      const gone = (p.subject.moves ?? []).some((m) => m.verb === "exit-l" || m.verb === "exit-r" || m.verb === "flee" || m.verb === "flung");
       if (gone) {
         known.delete(key);
         continue;

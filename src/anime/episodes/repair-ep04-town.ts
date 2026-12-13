@@ -113,7 +113,7 @@ KAI (v.o.): On Tuesday I bring a club, and Pururu eats the club. @2.30~074698469
 SND: thump +1.9
 KAI (v.o.): On Wednesday I ask nicely, and Pururu sits on my face. @2.69~079984799788750077750450000068029988840707777620753000
 
-> meadow | MS kai(dead, beg, right, @0.5) + pur(happy, idle, left, @0.62, perch) | zoom-in | 1.6
+> meadow | MS kai(dead, beg, front, @0.5) + pur(happy, idle, right, @0.3, perch) | zoom-in | 1.6
 SYSTEM (status): Status / Kaito Mizuno / Level: 1
 KAI (v.o.): I am still level one. @1.20~089870069899496686430000
 
@@ -178,7 +178,7 @@ KAI (v.o.): Nobody can fight a dragon without a sword. @1.85~0997965083677733976
 > dragon-road | MS kai(terror>panic@0.5, idle, right, @0.3, cower@0.5) | dragon, red-sky | 1.6
 KAI (v.o.): I cannot fight a dragon at all. @1.44~36099970088663897658868643000
 
-> meadow | MS kai(dead, beg, right, @0.5) + pur(happy, idle, left, @0.62, perch) | punch-in@0.3 | 1.4
+> meadow | MS kai(dead, beg, front, @0.5) + pur(happy, idle, right, @0.3, perch) | punch-in@0.3 | 1.4
 KAI (v.o.): I cannot even fight a slime. @1.41~4609997859609866009864330000
 
 ## TURN: ONE SKILL
@@ -199,7 +199,7 @@ KAI [shouting; heroic | REPAIR!!!]: REPAIR! @0.65~0886999750000
 SFX: VWOOOM
 
 ## REVERSAL: BETTER THAN NEW
-> dragon-road | CU kai(squint>shock@0.5, hold>show@0.2, sword-legendary, right, @0.4) | nodragon, red-sky, sparkle, godrays, zoom-in | 2.6
+> dragon-road | MS kai(squint>shock@0.5, hold>show@0.2, sword-legendary, right, @0.4) | nodragon, red-sky, sparkle, godrays, zoom-in | 2.6
 SND: shine
 KAI (v.o.): The blade grows back, whiter and longer than before. @2.35~24898638985049640000079768877798758465405630000
 
@@ -251,7 +251,7 @@ KAI (v.o.): Now the beginners hunt goblins, and the pros hunt ogres. @2.51~06866
 > dragon-road | WS man(proud, idle>shade@0.6, sword-legendary, right, @0.3, enter-l) | nodragon, zoom-in | 2.2
 KAI (v.o.): Even the baker went looking for a dragon. @1.75~07799499705987844806725734975230000
 
-> meadow | MS kai(dead, beg, right, @0.5) + pur(happy, idle, left, @0.62, perch) | | 2.2
+> meadow | MS kai(dead, beg, front, @0.5) + pur(happy, idle, right, @0.3, perch) | | 2.2
 SYSTEM (status): Status / Kaito Mizuno / Rank: E / Slimes killed: 0
 KAI (v.o.): I have still killed zero slimes. @1.44~08607950398754799840686433000
 
