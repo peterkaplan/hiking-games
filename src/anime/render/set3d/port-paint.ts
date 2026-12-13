@@ -69,7 +69,8 @@ export type Pattern =
   | "kanji"
   | "vending"
   | "goods"
-  | "fluted";
+  | "fluted"
+  | "meadow";
 
 const PATTERN: Record<Pattern, number> = {
   plain: 0,
@@ -106,6 +107,7 @@ const PATTERN: Record<Pattern, number> = {
   vending: 31,
   goods: 32,
   fluted: 33,
+  meadow: 40,
 };
 
 /** A painted material: what it is, its own colour, and how it takes the light. */
@@ -139,6 +141,11 @@ export type MatSpec = {
   /** the set's line only where it stands against something else (its outline), none along its own creases */
   outlineOnly?: boolean;
   /**
+   * a worn track across the ground (the `meadow` pattern paints it): a line through these points (town.ts x and z, and
+   * the track's half width there in metres; a point of no width lifts the pen), bare earth of this colour
+   */
+  track?: { pts: [number, number, number][]; color: string };
+  /**
    * it gives off light (a lit sign, a marker lamp, a machine's face): each piece of it is also a lamp of this kind of
    * the rig's (SetRig.lights), a little out from its face, in its own colour if given: its halo, its pool, its streak
    * in the wet
@@ -153,6 +160,8 @@ const hex = (h: string): Vector3 => {
 };
 
 export const MAX_POINTS = 24;
+/** A worn track (MatSpec.track) is a line through at most this many points. */
+const MAX_TRACK = 24;
 /** The frame is cut into tiles this many pixels square, each lit only by the lamps that can reach it. */
 export const TILE = 32;
 
@@ -454,6 +463,9 @@ uniform float uRainTime;
 uniform float uRainRings;
 uniform float uStrips;
 uniform float uPolish;
+uniform vec3 uTrack[${MAX_TRACK}];
+uniform int uTrackN;
+uniform vec3 uTrackCol;
 ${NOISE}
 ${RIPPLE}
 /**
@@ -608,6 +620,121 @@ vec3 bakedLamps(vec3 p, vec3 nrm) {
     e += n2.z * texture(tBake, vec3(q.x, (qy + (nrm.z >= 0.0 ? 4.0 : 5.0)) / 6.0, q.z)).rgb;
   }
   return e;
+}
+/** A painted edge: 0 below e, 1 above, as hard as a pixel allows. */
+float cutAt(float x, float e) {
+  float a = fwidth(x) * 0.75 + 1e-5;
+  return smoothstep(e - a, e + a, x);
+}
+/** How far outside the edge of the ground's worn track a point is, metres (below zero: on it; none: 1000). */
+float trackAt(vec2 w) {
+  float best = 1e3;
+  for (int i = 0; i < ${MAX_TRACK - 1}; i++) {
+    if (i + 1 >= uTrackN) {
+      break;
+    }
+    vec3 a = uTrack[i];
+    vec3 b = uTrack[i + 1];
+    if (a.z <= 0.0 || b.z <= 0.0) {
+      continue;
+    }
+    vec2 ab = b.xy - a.xy;
+    float t = clamp(dot(w - a.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    best = min(best, length(w - a.xy - ab * t) - mix(a.z, b.z, t));
+  }
+  return best;
+}
+/**
+ * A meadow's ground as a background painter lays it, in the ground's own metres (w): the grass in flat tones with
+ * ragged hard edges (the lit green, islands of a deeper one with a deeper heart, sun-bleached islands), upright
+ * brush marks through it, beds of clover (round leaves, white heads), drifts of small flowers lying in it (white
+ * with a yellow eye, yellow, a few pink), and a worn track of bare earth with a dry fringe, pebbles and tufts that
+ * hold on in it. Each kind of work lets go where a pixel covers more ground than it is wide, so the far field is
+ * flat paint in broad bands under the clouds' shadows.
+ */
+vec3 meadowAt(vec2 w) {
+  // the ground a pixel covers, metres (along the line of sight, where it is longest)
+  float px = max(length(fwidth(w)), 1e-4);
+  float fine = 1.0 - smoothstep(0.012, 0.04, px);
+  float hand = 1.0 - smoothstep(0.05, 0.18, px);
+  float broad = 1.0 - smoothstep(0.35, 1.3, px);
+  vec2 rel = w - cameraPos.xz;
+  float dist = length(rel);
+  float rag = (vnoise(w * 6.0) - 0.5) * 0.12 * hand + (vnoise(w * 19.0) - 0.5) * 0.06 * fine;
+  // the field's own drift of tone, a field wide
+  float lay = fbm(w * 0.035 + 3.7);
+  float mid = mix(0.45, fbm(w * 0.5 + 11.3), broad) + (lay - 0.5) * 0.5;
+  vec3 c = uAlbedo;
+  vec3 deep = uAlbedo2;
+  c = mix(c, mix(uAlbedo, deep, 0.5), cutAt(mid + rag, 0.52));
+  c = mix(c, deep, cutAt(mid + rag, 0.64) * 0.85);
+  // sun-bleached islands, lighter and yellower
+  float dry = mix(0.4, fbm(w * 0.37 + 31.0), broad) + rag * 0.8 + (0.5 - lay) * 0.3;
+  c = mix(c, uAlbedo * vec3(1.1, 1.05, 0.72) + vec3(0.04, 0.04, 0.0), cutAt(dry, 0.6) * 0.8);
+  // brush marks standing up the frame (they run away from the lens on the ground), a step lighter or deeper
+  float th = atan(rel.x, rel.y);
+  float mark = vnoise(vec2(th * 110.0, log(max(dist, 0.3)) * 7.0 + 3.0 + lay * 9.0));
+  c *= 1.0 + (0.07 * cutAt(mark, 0.66) - 0.08 * (1.0 - cutAt(mark, 0.3))) * hand;
+  // clover in beds: a cooler, deeper green, round leaves over it, white heads
+  float bed = cutAt(mix(0.3, fbm(w * 0.42 + 57.0), broad) + rag * 0.7, 0.62);
+  if (bed > 0.0) {
+    vec3 bedCol = deep * vec3(0.86, 1.0, 0.9);
+    if (fine > 0.0) {
+      vec3 lf = cells(w / 0.05);
+      float leaf = 1.0 - cutAt(lf.x, 0.4);
+      vec3 leafCol = mix(deep * vec3(1.0, 1.12, 0.92), mix(uAlbedo, deep, 0.25) * vec3(0.94, 1.04, 0.86), step(0.45, lf.z));
+      // (a pale mark across each leaf's middle)
+      leafCol = mix(leafCol, leafCol * 1.16 + 0.03, (1.0 - cutAt(lf.x, 0.15)) * step(0.3, lf.z));
+      bedCol = mix(bedCol, mix(bedCol, leafCol, fine), leaf);
+      vec3 hd = cells(w / 0.19 + 5.5);
+      float head = step(0.6, hd.z) * (1.0 - cutAt(hd.x * 0.19, 0.014 + 0.008 * fract(hd.z * 9.1)));
+      bedCol = mix(bedCol, vec3(0.98, 0.97, 0.93), head * fine);
+    }
+    c = mix(c, bedCol, bed * mix(0.5, 1.0, hand));
+  }
+  // small flowers lying in the grass, in drifts: each a disc never under a pixel across, white with a yellow eye,
+  // yellow, or pink; far off a drift is a paler bloom on the field
+  float drift = mix(0.35, fbm(w * 0.23 + 91.0), broad) + (lay - 0.5) * 0.4;
+  float many = smoothstep(0.42, 0.75, drift);
+  if (many > 0.0) {
+    if (hand > 0.0) {
+      vec3 fl = cells(w / 0.12 + 21.0);
+      float r = max(0.011 + 0.007 * fract(fl.z * 5.3), 0.55 * px);
+      float disc = 1.0 - cutAt(fl.x * 0.12, r);
+      float kind = fract(fl.z * 17.3);
+      vec3 petal = kind < 0.58 ? vec3(0.99, 0.98, 0.95) : (kind < 0.9 ? vec3(1.0, 0.87, 0.25) : vec3(0.98, 0.62, 0.78));
+      // the eye of a white one
+      petal = mix(petal, vec3(0.98, 0.8, 0.2), (1.0 - cutAt(fl.x * 0.12, r * 0.38)) * step(kind, 0.58) * fine);
+      c = mix(c, petal, disc * step(1.0 - many * 0.55, fl.z) * hand);
+    }
+    c = mix(c, c * 1.05 + vec3(0.05, 0.05, 0.03), many * (1.0 - hand) * 0.6);
+  }
+  // the worn track
+  float td = trackAt(w);
+  if (td < 0.9) {
+    float tr = td + (vnoise(w * 2.7 + 13.0) - 0.5) * 0.4 * broad + (vnoise(w * 9.0) - 0.5) * 0.14 * hand + (vnoise(w * 31.0) - 0.5) * 0.05 * fine;
+    // beside it the grass is trodden thin and dry
+    c = mix(c, mix(c, uTrackCol, 0.4) * vec3(1.02, 1.04, 0.86), (1.0 - cutAt(tr, 0.26)) * 0.85);
+    vec3 d = uTrackCol;
+    // trodden paler down its middle, darker where it holds the damp
+    d = mix(d, uTrackCol * 1.08 + 0.04, 1.0 - cutAt(tr, -0.2));
+    d = mix(d, uTrackCol * vec3(0.8, 0.77, 0.74), cutAt(fbm(w * 1.9 + 5.0) + rag, 0.58) * 0.75);
+    if (fine > 0.0) {
+      // pebbles, each lit on top with a dark foot
+      vec3 pb = cells(w / 0.085 + 3.0);
+      float pr = 0.16 + 0.2 * fract(pb.z * 7.3);
+      float peb = step(0.74, pb.z) * (1.0 - cutAt(pb.x, pr));
+      vec3 stone = mix(vec3(0.86, 0.84, 0.8), vec3(0.62, 0.6, 0.6), step(0.5, fract(pb.z * 13.7)));
+      d = mix(d, stone, peb * fine);
+    }
+    // tufts that hold on in it
+    float isl = cutAt(vnoise(w * 2.1 + 9.0) + (vnoise(w * 8.0) - 0.5) * 0.3 * hand, 0.76) * cutAt(tr, -0.3);
+    c = mix(c, d, (1.0 - cutAt(tr, 0.0)) * (1.0 - isl));
+  }
+  // the shadows of the clouds lying across the far field, broad and soft-edged
+  float cloud = smoothstep(0.5, 0.58, fbm(w * 0.011 + 77.0)) * smoothstep(40.0, 110.0, dist);
+  c = mix(c, c * vec3(0.7, 0.8, 0.86), cloud * 0.6);
+  return c;
 }
 void main() {
   viewZ = toonDepth();
@@ -923,6 +1050,8 @@ void main() {
     // the groove's far wall half in shade on the lit side, its near wall catching a little in the shade)
     litMul = 1.0 - 0.8 * away;
     litAdd = 0.3 * facing;
+  } else if (uPattern == ${PATTERN.meadow}) {
+    alb = meadowAt(vW.xz);
   } else if (uPattern == ${PATTERN.board}) {
     // a painted board: a rim of the second colour
     vec2 f = fract(p);
@@ -1193,6 +1322,20 @@ const mirrorUniforms = (m?: MirrorSpec) => {
   };
 };
 
+/** A worn track's uniforms (none for a surface without one: the shader's own zeros). */
+const trackUniforms = (track?: MatSpec["track"]): Record<string, { value: unknown }> => {
+  if (!track) {
+    return {};
+  }
+  const pts = track.pts.slice(0, MAX_TRACK);
+  return {
+    // three.js's x is town.ts's mirrored
+    uTrack: { value: Array.from({ length: MAX_TRACK }, (_, i) => new Vector3(-(pts[i]?.[0] ?? 0), pts[i]?.[1] ?? 0, pts[i]?.[2] ?? 0)) },
+    uTrackN: { value: pts.length },
+    uTrackCol: { value: hex(track.color) },
+  };
+};
+
 /** How strong the set's own line is on a surface's edges: none on lights and road paint, light on the ground. */
 const edgeOf = (spec: MatSpec) => {
   if (spec.edge !== undefined) {
@@ -1212,6 +1355,7 @@ const edgeOf = (spec: MatSpec) => {
     case "tiles":
     case "earth":
     case "grass":
+    case "meadow":
       return 0.5;
     default:
       return 0.9;
@@ -1255,6 +1399,7 @@ export const portMaterial = (spec: MatSpec, picture?: Texture, reflect?: MirrorS
       // three.js's x is town.ts's mirrored
       uDeck: { value: new Vector4(-(spec.ringGlow?.x ?? 0), spec.ringGlow?.z ?? 0, spec.ringGlow?.r ?? 0, spec.ringGlow ? 1 : 0) },
       uDeckGlow: { value: hex(spec.ringGlow?.color ?? "#000000") },
+      ...trackUniforms(spec.track),
       ...mirrorUniforms(reflect),
     },
   });

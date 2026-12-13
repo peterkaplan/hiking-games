@@ -36,6 +36,9 @@ import { drawWeather, drawWeatherLit, setWeatherLive } from "./weather";
 import { type Homography, inCanvas, lensWarp, stillMap } from "./inbetween";
 import { flaggedLook, LOOK_TABLE, type Look } from "./looks";
 import { drawProp } from "./props";
+import { drawBurning, drawDragon } from "./dragon";
+import { paintHit, paintSlime } from "./slime";
+import { HIT_SHOWS, SLIME, slimeActAt, slimeLeaves } from "../engine/slime";
 import { setSwordLight } from "./sword";
 import { turningHeads } from "./turnhead";
 import { drawStandingMan } from "./silhouette";
@@ -1905,6 +1908,193 @@ const seatLayerFor = (layer: HTMLCanvasElement) => {
   return sctx;
 };
 
+/** Whether a cast member is a slime (the look `slime`): a blob with no rig, drawn by render/slime.ts. */
+const isSlime = (episode: Episode, id: string) => Boolean(LOOK_TABLE[episode.cast[id]?.look ?? ""]?.extras.includes("slime"));
+
+/** How much bigger or smaller than its build a look is drawn about its feet (character.ts): `small`, `short`, `huge`. */
+const lookScaleOf = (look: Look) => (look.extras.includes("huge") ? 1.5 : look.extras.includes("small") ? 0.78 : look.extras.includes("short") ? 0.9 : 1);
+
+/**
+ * `flat`: someone knocked flat on their back on the ground, seen side on. The figure is drawn as it stands, side on,
+ * and laid down: turned a quarter turn about its feet so its head lies away from the way it faced and its face is to
+ * the sky, its back on the floor where the set has it, its middle over the spot it stood on. This is the matrix that
+ * lays it down (frame px), for the figure and for whatever sits on its head.
+ */
+const flatMatrixOf = (place: Placement, look: Look, f: FigureIn3d | null) => {
+  const build = look.male ? MALE : FEMALE;
+  const dir = place.turn < 0 ? -1 : 1;
+  const feet = f ? f.floor : { x: place.x, y: place.y + build.floorY * place.u };
+  return new DOMMatrix()
+    .translate(feet.x + dir * build.floorY * place.u * 0.5, feet.y - FLAT_THICK * place.u)
+    .rotate(-dir * 90)
+    .translate(-feet.x, -feet.y);
+};
+/** How far over the floor the middle line of someone lying flat is (head radii): half a body's depth. */
+const FLAT_THICK = 1.25;
+
+/** Where a placed figure's drawn head is in the frame (px), laid down with it if it lies `flat`, scaled with a `huge` or `small` look. */
+const headInFrame = (episode: Episode, place: Staged) => {
+  const look = lookFor(episode, place.subject.id);
+  const build = look.male ? MALE : FEMALE;
+  const f = world3d?.byPlace.get(place) ?? null;
+  const head = headOf(place, build, { back: place.away, modelled: bodyMode() === "3d" && modelled(look) });
+  const k = lookScaleOf(look);
+  const feetY = place.y + build.floorY * place.u;
+  let x = place.x + (head.x - place.x) * k;
+  let y = feetY + (head.y - feetY) * k;
+  const flat = place.subject.flags.includes("flat");
+  if (flat) {
+    const q = flatMatrixOf(place, look, f).transformPoint(new DOMPoint(x, y));
+    x = q.x;
+    y = q.y;
+  }
+  return { x, y, u: place.u * k * (flat ? 1 : head.k), flat, floor: f ? f.floor : { x: place.x, y: feetY } };
+};
+
+/**
+ * A slime in the cast (engine/slime.ts, render/slime.ts): on its spot on the floor, or on its way to whoever it plays
+ * to and on them (a tackle into the chest, a perch on the head, which it follows wherever the head goes), with a hard
+ * dark under it on the floor that shrinks as it leaves it, in the scene's light. What it has taken is inside it.
+ */
+const drawSlimeOf = (
+  lctx: Ctx2D,
+  layer: HTMLCanvasElement,
+  base: DOMMatrix,
+  episode: Episode,
+  shot: Shot,
+  place: Staged,
+  places: Staged[],
+  drawnT: number,
+  time: number,
+  planes: CastPlanes | undefined,
+  light: SceneLight | null,
+  dest: Ctx2D
+) => {
+  const look = lookFor(episode, place.subject.id);
+  const act = slimeActAt(shot, place.subject, drawnT);
+  const f = world3d?.byPlace.get(place) ?? null;
+  const spot = f ? f.floor : { x: place.x, y: place.y + (look.male ? MALE : FEMALE).floorY * place.u };
+  const other = places.find((p) => p !== place && !p.hidden && !isSlime(episode, p.subject.id) && !p.subject.flags.includes("fg"));
+  const facing = place.subject.flags.includes("front") ? 0 : place.turn < 0 ? -1 : 1;
+  let toward = facing || 1;
+  let at = spot;
+  let under = spot;
+  let u = place.u;
+  if (other) {
+    const head = headInFrame(episode, other);
+    toward = head.floor.x >= spot.x ? 1 : -1;
+    if (act.to > 0) {
+      // on their head it sits down over the face, its foot at the chin; into the chest it lands on the side it came from
+      const on =
+        act.target === "head"
+          ? { x: head.x + (head.flat ? 0 : toward * 0.1 * head.u), y: head.y + (head.flat ? 0.95 : 1.05) * head.u }
+          : { x: head.x - toward * 1.5 * head.u, y: head.y + (1.5 + SLIME.tall * 0.5) * head.u };
+      at = { x: spot.x + (on.x - spot.x) * act.to, y: spot.y + (on.y - spot.y) * act.to };
+      under = { x: spot.x + (head.floor.x - spot.x) * act.to, y: spot.y + (head.floor.y - spot.y) * act.to };
+      u = place.u + (other.u - place.u) * act.to;
+    }
+  }
+  at = { x: at.x, y: at.y - act.arc * SLIME.tall * u };
+  // the dark under it on the floor: hard, smaller and fainter the higher it is off it
+  const high = Math.max(0, (under.y - at.y) / Math.max(1, u));
+  const fade = clamp(1 - high / 13);
+  const size = 1 - 0.45 * clamp(high / 9);
+  if (fade > 0.02) {
+    const rx = SLIME.half * 0.98 * act.sx * size * u;
+    const ry = Math.max(2, rx * 0.2);
+    if (planes) {
+      planes.under.save();
+      planes.under.fillStyle = `rgba(14,18,40,${(0.5 * fade).toFixed(3)})`;
+      planes.under.beginPath();
+      planes.under.ellipse(under.x, under.y + ry * 0.1, rx, ry, 0, 0, Math.PI * 2);
+      planes.under.fill();
+      planes.under.restore();
+      planes.used.under = true;
+      planes.shade.save();
+      planes.shade.fillStyle = `rgba(0,0,0,${(0.85 * fade).toFixed(3)})`;
+      planes.shade.beginPath();
+      planes.shade.ellipse(under.x + rx * 0.12, under.y + ry * 0.1, rx * 1.12, ry * 1.25, 0, 0, Math.PI * 2);
+      planes.shade.fill();
+      planes.shade.restore();
+      planes.used.shade = true;
+    } else {
+      dest.save();
+      dest.fillStyle = `rgba(20,20,44,${(0.42 * fade).toFixed(3)})`;
+      dest.beginPath();
+      dest.ellipse(under.x, under.y + ry * 0.1, rx, ry, 0, 0, Math.PI * 2);
+      dest.fill();
+      dest.restore();
+    }
+  }
+  const key = light && light.screenKey[0] > 0 ? 1 : -1;
+  const white = light ? litBy("#ffffff", partWayOf(light.keyMul, 0.6)) : "#ffffff";
+  const face = light ? litBy("#16203c", light.keyMul) : "#16203c";
+  // what it has taken: out of the hand that had it, into its middle, and gone
+  const builds = (id: string) => (lookFor(episode, id).male ? MALE : FEMALE);
+  const models = (id: string) => bodyMode() === "3d" && modelled(lookFor(episode, id));
+  const inside =
+    act.inside.length === 0
+      ? undefined
+      : (into: Ctx2D) => {
+          into.save();
+          into.setTransform(base);
+          for (const thing of act.inside) {
+            const k = u * (u < 80 ? 1.35 : 1);
+            const tilt = toward * 0.95;
+            // (a held thing is drawn from its grip: its middle is most of a head radius up it)
+            const mid = { x: at.x + Math.sin(tilt) * 0.85 * k, y: at.y - SLIME.tall * 0.46 * act.sy * u + Math.cos(tilt) * 0.85 * k };
+            let x = mid.x;
+            let y = mid.y;
+            let angle = tilt + 0.25 * Math.sin(time * 2.2) * thing.gone;
+            let size = u;
+            if (thing.taken && thing.come < 1) {
+              const was = propsAt(shot, thing.at - 1e-3, places.filter((p) => p !== place), builds, models).find((p) => p.kind === thing.kind);
+              if (was) {
+                x = was.x + (x - was.x) * thing.come;
+                y = was.y + (y - was.y) * thing.come;
+                angle = was.angle + (angle - was.angle) * thing.come;
+                size = was.u + (size - was.u) * thing.come;
+              }
+            }
+            into.globalAlpha = clamp(1 - thing.gone ** 1.5);
+            drawProp(into, { kind: thing.kind, x, y, u: size, angle, buzz: 0, shown: 1 - 0.55 * thing.gone, holder: place }, time, undefined, styleNow() === "cel");
+            into.globalAlpha = 1;
+          }
+          into.restore();
+        };
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.clearRect(0, 0, layer.width, layer.height);
+  lctx.setTransform(base);
+  lctx.translate(at.x, at.y);
+  lctx.scale(u, u);
+  paintSlime(lctx, {
+    inks: { base: look.hair, shade: look.hairShade, pale: look.hairLight, line: look.hairLine, face, white },
+    spec: place.act.spec,
+    act,
+    facing,
+    toward,
+    key,
+    time,
+    seed: place.subject.id,
+    back: place.away,
+    ...(inside ? { inside } : {}),
+  });
+  if (act.hit !== null) {
+    lctx.translate(toward * SLIME.half * 0.9, -SLIME.tall * 0.55);
+    paintHit(lctx, act.hit, HIT_SHOWS);
+  }
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (planes) {
+    // (its line and its gloss are its own: nothing of the people's light passes)
+    planes.used.under = planes.used.under || fade > 0.02;
+  }
+  figureTap?.(place.subject.id, layer, Math.hypot(base.a, base.b));
+  dest.save();
+  dest.setTransform(1, 0, 0, 1, 0, 0);
+  dest.drawImage(layer, 0, 0);
+  dest.restore();
+};
+
 export const drawCast = (
   ctx: Ctx2D,
   episode: Episode,
@@ -1937,6 +2127,7 @@ export const drawCast = (
   // ...and whoever is lying down goes last, on a draped stone slab that hides the legs of anyone behind it
   const isLying = (pl: Placement) => pl.subject.flags.includes("lying");
   const isDark = (pl: Placement) => pl.subject.flags.includes("silhouette");
+  const slimeOver = (pl: Placement) => isSlime(episode, pl.subject.id) && slimeLeaves(pl.subject);
   // ...the nearer figure over the farther one...
   // (in a 3D set by how far off each stands, half a metre at a time, so two side by side keep the layout's order)
   const nearness = (pl: Staged) => {
@@ -1952,7 +2143,9 @@ export const drawCast = (
     .sort((p1, p2) => nearness(p1) - nearness(p2) || touching(p1) - touching(p2))
     .sort((p1, p2) => Number(isLying(p1)) - Number(isLying(p2)))
     // ...and a shape against the light is behind everybody
-    .sort((p1, p2) => Number(isDark(p2)) - Number(isDark(p1)));
+    .sort((p1, p2) => Number(isDark(p2)) - Number(isDark(p1)))
+    // ...and a slime that leaves its spot for someone (a tackle, a perch) is in front of them
+    .sort((p1, p2) => Number(slimeOver(p1)) - Number(slimeOver(p2)));
   const passes = order.map((place) => ({ place, armsOnly: false }));
   // hands pressing on someone lying down go back on top of them
   const tender = order.find((p) => !isLying(p) && p.subject.pose === "pump");
@@ -1973,6 +2166,13 @@ export const drawCast = (
     passes.push({ place: p, armsOnly: true });
   }
   for (const { place, armsOnly } of passes) {
+    if (isSlime(episode, place.subject.id)) {
+      // a slime has no body to pose: it is drawn whole by its own hand (render/slime.ts)
+      if (!armsOnly) {
+        drawSlimeOf(lctx, layer, base, episode, shot, place, places, drawnT, shot.fx.includes("freeze") ? shot.start : Math.floor(time * 12) / 12, planes, light, planes?.mid ?? ctx);
+      }
+      continue;
+    }
     if (isLying(place) && place.above) {
       drawBedding(floor, place);
     } else if (isLying(place)) {
@@ -2313,7 +2513,7 @@ export const drawCast = (
     setKeyLight(null);
   }
   // what the hands hold goes on top of the hands, printed in the same inks
-  const held = propsAt(
+  const heldAll = propsAt(
     shot,
     drawnT,
     places,
@@ -2327,6 +2527,8 @@ export const drawCast = (
     // (and a thing let go to someone in the next shot goes on to them across the cut)
     world3d && stagingOn() ? acrossOf(episode, shot, world3d.world.cam) : undefined
   );
+  // (what a slime has is inside it: drawn with it, above)
+  const held = heldAll.some((p) => isSlime(episode, p.holder.subject.id)) ? heldAll.filter((p) => !isSlime(episode, p.holder.subject.id)) : heldAll;
   if (held.length === 0) {
     return;
   }
@@ -3526,6 +3728,14 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
   const used = { under: false, near: false, shade: false, glow: false };
   const lead = focusOf(places);
 
+  // the dragon behind the cast (its fire, its roar, its dust), its tail and the sky's cut over them, the fires on the road
+  const leadFloor = lead ? (byPlace.get(lead as Staged)?.floor ?? null) : null;
+  const dragon = drawDragon(under, fx, glow, shot, localT, time, { seen: (p) => project(world.cam, p), pos: world.cam.pos, target: world.cam.target }, lead ? { x: lead.x, y: lead.y, u: lead.u } : null);
+  const burning = drawBurning(under, fx, glow, shot, time, leadFloor ? leadFloor.y : H * 0.66);
+  if (dragon.glow || burning) {
+    used.glow = true;
+  }
+
   // on the set, under the cast: a crowd, bokeh, focus lines, a circle's back
   const crowded = shot.subjects.some((s) => s.id === "crowd");
   if (crowded) {
@@ -3569,7 +3779,7 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
   setSwordLight(false);
   used.near = castUsed.near;
   used.shade = castUsed.shade || Boolean(kerb);
-  used.glow = castUsed.glow;
+  used.glow = castUsed.glow || dragon.glow || burning;
 
   // light over the figures: headlights with their flare, shafts of sun
   if (setLamps.length > 0) {
@@ -3597,8 +3807,8 @@ const drawPhotographed3d = (ctx: Ctx2D, episode: Episode, shot: Shot, localT: nu
   world3d = null;
 
   const figures = places.length > 0 && being > 0;
-  const underUsed = rainFar || castUsed.under || crowded || FX_UNDER.some(has);
-  const fxUsed = rainNear || repairAge > -90 || FX_OVER.some(has);
+  const underUsed = rainFar || castUsed.under || crowded || dragon.under || burning || FX_UNDER.some(has);
+  const fxUsed = rainNear || repairAge > -90 || dragon.fx || burning || FX_OVER.some(has);
   const layers: PhotoLayers = {
     set: set3dCanvas,
     setKey: set3dKey,

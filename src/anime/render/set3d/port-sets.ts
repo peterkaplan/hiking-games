@@ -4,6 +4,7 @@ import { alleyExtras, truckExtras } from "./port-extras";
 import type { MirrorSpec } from "./port-paint";
 import { WHITE_RING } from "./rooms";
 import { ROOM_RIGS } from "./port-sets-rooms";
+import { WILD_RIGS } from "./wilds";
 
 /**
  * What each ported set is made of and how it is lit: a material for each of
@@ -513,6 +514,7 @@ const RIGS: Record<string, SetRig> = {
   doors: DOORS,
   "guild-hall": GUILD_RIG,
   ...ROOM_RIGS,
+  ...WILD_RIGS,
 };
 
 /** A colour "#rrggbb" as 0..1 channels, times k. */

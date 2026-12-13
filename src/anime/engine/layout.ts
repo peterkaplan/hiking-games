@@ -286,6 +286,8 @@ const ROOMS = new Set([
   "town-street",
   "guild-hall",
   "forest-road",
+  "meadow",
+  "dragon-road",
   "mansion-ruin",
   "mansion",
 ]);

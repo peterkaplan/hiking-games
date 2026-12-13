@@ -115,6 +115,12 @@ const measure = (look: Look): Footprint => {
   };
 };
 
+/** A slime's half width and the height of its eyes over the floor (m): engine/slime.ts SLIME, in head radii of 0.1 m. */
+const SLIME_HALF = 0.35;
+const SLIME_EYES = 0.25;
+/** How much bigger a `huge` look is drawn than its build. */
+export const HUGE = 1.5;
+
 /** A look's footprint, measured once. */
 export const footprintOf = (look: Look | undefined): Footprint => {
   const key = look ? JSON.stringify([look.outfit, look.extras, look.male, look.back, look.build]) : "-";
@@ -122,9 +128,16 @@ export const footprintOf = (look: Look | undefined): Footprint => {
   if (done) {
     return done;
   }
-  const fp = look
+  let fp = look
     ? measure(look)
     : { upper: 0.26, lower: 0.18, frontU: 0.1, backU: 0.1, frontL: 0.08, backL: 0.08, tall: 1.54, arm: 0.5 };
+  if (look?.extras.includes("slime")) {
+    // a slime: a round blob on the floor, its eyes half way up it (engine/slime.ts)
+    fp = { upper: SLIME_HALF, lower: SLIME_HALF, frontU: SLIME_HALF, backU: SLIME_HALF, frontL: SLIME_HALF, backL: SLIME_HALF, tall: SLIME_EYES, arm: 0.2 };
+  } else if (look?.extras.includes("huge")) {
+    // a `huge` look is its build drawn half as big again about its feet (render/character.ts)
+    fp = { upper: fp.upper * HUGE, lower: fp.lower * HUGE, frontU: fp.frontU * HUGE, backU: fp.backU * HUGE, frontL: fp.frontL * HUGE, backL: fp.backL * HUGE, tall: fp.tall * HUGE, arm: fp.arm * HUGE };
+  }
   footprints.set(key, fp);
   return fp;
 };

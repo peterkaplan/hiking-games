@@ -1,3 +1,4 @@
+import { hasDragon } from "./dragon";
 import { type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
 import { LOOK_TABLE } from "../render/looks";
 import { styleNow } from "../render/style";
@@ -253,7 +254,13 @@ const emptySetup = (stage: Stage, shot: Shot): Setup => {
   const view = viewOf(stage.handle);
   const k = { WS: 1, MS: 1.5, CU: 2, ECU: 2.6 }[shot.framing] ?? 1;
   const focal = focalOf(view) * k;
-  const rest: WorldCam = { pos: view.pos, target: view.target, fovY: fovOf(focal) };
+  let rest: WorldCam = { pos: view.pos, target: view.target, fovY: fovOf(focal) };
+  if (hasDragon(shot)) {
+    // the dragon alone is seen from low on the road, the lens tipped up at it: the sky behind it, the ground low in the frame
+    const f = unit([view.target[0] - view.pos[0], 0, view.target[2] - view.pos[2]]);
+    const pos: V3 = [view.pos[0], 0.5, view.pos[2]];
+    rest = { pos, target: [pos[0] + f[0] * 10, 0.5 + 10 * Math.tan((8 * Math.PI) / 180), pos[2] + f[2] * 10], fovY: fovOf(focal) };
+  }
   const { right, back } = axesOf(rest);
   return {
     stage,

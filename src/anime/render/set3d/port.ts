@@ -5,6 +5,7 @@ import {
   CanvasTexture,
   DataTexture,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   NearestFilter,
@@ -13,6 +14,7 @@ import {
   Scene,
   ShapeUtils,
   SphereGeometry,
+  type Texture,
   UnsignedByteType,
   Vector2,
   Vector3,
@@ -72,6 +74,11 @@ export type MatEntry = MatSpec & {
   noLayer?: boolean;
   /** one piece built of many faces (a turned or swept moulding): every face the same tone, not each its own */
   even?: boolean;
+  /**
+   * "up": lit as the ground it stands on, every normal straight up, whichever way its faces turn (grass and flowers
+   * on upright cut-outs, a far tree or a cloud painted on a card: the key is on all of it, or its shadow)
+   */
+  normal?: "up";
 };
 
 /** A scope's materials: one for all its tones, or one per tone. */
@@ -557,20 +564,22 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
       const pv = add(o, it.v);
       const puv = add(pu, it.v);
       decals += 1;
+      // (a cut-out from a sheet shows its own part of the sheet's canvas, and is one mesh with the sheet's others)
+      const [u0, v0, u1, v1] = it.uv ?? [0, 0, 1, 1];
       faces.push({
         pts: [o, pu, puv, pv],
         uvs: [
-          [0, 1],
-          [1, 1],
-          [1, 0],
-          [0, 0],
+          [u0, 1 - v0],
+          [u1, 1 - v0],
+          [u1, 1 - v1],
+          [u0, 1 - v1],
         ],
         picture: it.canvas,
-        key: `decal${it.order}`,
+        key: it.sheet ? `sheet:${it.sheet}` : `decal${it.order}`,
         spec: { ...spec, pattern: "plain" },
         seed: 0.5,
         order: it.order,
-        layered: true,
+        layered: !it.sheet,
       });
     } else if (it.k === "drum") {
       drumFaces(it, rig, faces);
@@ -600,13 +609,15 @@ export const buildPorted = (location: string, sink: CaptureSink, rig: SetRig): P
   let triangles = 0;
   let meshes = 0;
   for (const [name, g] of groups) {
-    const geo = mergeGeometry(g.faces, g.rods, Boolean(g.spec.unit), g.spec.smooth ?? false);
+    const geo = mergeGeometry(g.faces, g.rods, Boolean(g.spec.unit), g.spec.smooth ?? false, g.spec.normal === "up");
     if (!geo) {
       continue;
     }
     triangles += (geo.getAttribute("position")?.count ?? 0) / 3;
-    let tex: CanvasTexture | undefined;
-    if (g.picture) {
+    let tex: Texture | undefined;
+    if (g.picture && name.startsWith("sheet:")) {
+      tex = sheetTexture(g.picture);
+    } else if (g.picture) {
       tex = new CanvasTexture(g.picture);
       tex.minFilter = LinearFilter;
       tex.magFilter = LinearFilter;
@@ -818,7 +829,60 @@ const smoothNormals = (pos: number[], nor: number[], crease = 180) => {
   }
 };
 
-const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean, smooth: boolean | number = false): BufferGeometry | null => {
+/**
+ * A sheet of cut-outs as a texture: the colour of each cut-out's rim bled out under the clear part round it (a canvas
+ * keeps no colour where it is clear, and the filter would mix black into every edge), and smaller copies of the sheet
+ * for the cut-outs seen small, far off, so a field of them does not sparkle.
+ */
+const sheetTexture = (canvas: HTMLCanvasElement): Texture => {
+  const { width: w, height: h } = canvas;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    return new CanvasTexture(canvas);
+  }
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const out = new Uint8Array(w * h * 4);
+  // (rows turned over: a texture's first row is its bottom one)
+  for (let y = 0; y < h; y += 1) {
+    out.set(px.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4);
+  }
+  // each clear pixel takes the colour of the nearest painted one along its row or its column, up to 24 px off
+  const reach = 24;
+  const far = new Uint8Array(w * h).fill(255);
+  for (let i = 0; i < w * h; i += 1) {
+    if ((out[i * 4 + 3] ?? 0) >= 128) {
+      far[i] = 0;
+    }
+  }
+  const sweep = (count: number, lines: number, at: (line: number, k: number) => number) => {
+    for (let line = 0; line < lines; line += 1) {
+      for (const dir of [1, -1]) {
+        let from = at(line, dir === 1 ? 0 : count - 1);
+        for (let n = 1; n < count; n += 1) {
+          const i = at(line, dir === 1 ? n : count - 1 - n);
+          const d = (far[from] ?? 255) + 1;
+          if (d <= reach && d < (far[i] ?? 0)) {
+            far[i] = d;
+            out[i * 4] = out[from * 4] ?? 0;
+            out[i * 4 + 1] = out[from * 4 + 1] ?? 0;
+            out[i * 4 + 2] = out[from * 4 + 2] ?? 0;
+          }
+          from = i;
+        }
+      }
+    }
+  };
+  sweep(w, h, (y, x) => y * w + x);
+  sweep(h, w, (x, y) => y * w + x);
+  const tex = new DataTexture(out, w, h, RGBAFormat, UnsignedByteType);
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+};
+
+const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean, smooth: boolean | number = false, up = false): BufferGeometry | null => {
   const pos: number[] = [];
   const nor: number[] = [];
   const uv: number[] = [];
@@ -909,6 +973,13 @@ const mergeGeometry = (faces: Face[], rods: Rod[], unit: boolean, smooth: boolea
   }
   if (smooth !== false) {
     smoothNormals(pos, nor, smooth === true ? 180 : smooth);
+  }
+  if (up) {
+    for (let i = 0; i < nor.length; i += 3) {
+      nor[i] = 0;
+      nor[i + 1] = 1;
+      nor[i + 2] = 0;
+    }
   }
   const geo = new BufferGeometry();
   geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));

@@ -153,6 +153,8 @@ export type SetMarks = {
 // ---------------------------------------------------------------- the sets
 
 const FIRST = ["throne-room", "alley-rain", "white", "doors", "town-street", "crossing", "truck"];
+/** Sets built for a series, there before any episode of it is listed. */
+const ALSO = ["meadow", "dragon-road"];
 const VARIANTS = [
   "doors:ajar",
   "doors:shut",
@@ -212,6 +214,9 @@ export const setIds = (): string[] => {
         seen.add(shot.location);
       }
     }
+  }
+  for (const id of ALSO) {
+    seen.add(id);
   }
   return [...seen, ...VARIANTS];
 };

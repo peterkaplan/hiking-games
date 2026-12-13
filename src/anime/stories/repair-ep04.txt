@@ -1,7 +1,7 @@
 # My Skill Is Only [Repair]?!, episode 4: "I Can't Beat a Slime, So I Fixed the Sword That Killed a Dragon"
 # A story told on the hits' spine (src/anime/FORMAT.md). One sentence a line; a line in quotes is said aloud.
 # Places: the town street, the slime meadow, the dragon's mountain road. Faces: Kaito, Pururu the slime, Princess Lenore, Miss Sarah, the dragon.
-# Planted early, back at the end: everybody hunts monsters, zero slimes, Pururu sits on my face, the ranks.
+# Planted early, back at the end: beginners, pros and the baker (who now hunt bigger things), zero slimes, Pururu on his face, the dragon (last in his line).
 In this town, everybody hunts monsters.
 The beginners hunt slimes.
 The pros hunt goblins.
@@ -45,8 +45,11 @@ The Rank A dragon falls, and the whole mountain shakes.
 Back home, the whole town cheers my name.
 Miss Sarah from the Adventurers' Guild hands me a new card.
 "Kaito is promoted to Rank E adventurer!"
-I helped slay one Rank A dragon.
-The next morning I walk back to the meadow.
-Pururu sits on my face again.
-In this town, everybody hunts monsters.
-So tell me, what rank is that slime?
+By the next morning, there is a line outside my door.
+Everybody wants a weapon that is better than new.
+Now the beginners hunt goblins, and the pros hunt ogres.
+Even the baker went looking for a dragon.
+I have still killed zero slimes.
+Today the last one in my line is the dragon.
+It says it is its wing.
+Should I fix it?

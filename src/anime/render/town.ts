@@ -74,7 +74,20 @@ export type CapturedItem =
   /** a box standing in the set, every face, with the tone each face was given */
   | (CapturedBase & { k: "box"; x: [number, number]; y: [number, number]; z: [number, number]; tones: Record<"front" | "top" | "side" | "bottom", ToneName> })
   /** a drawing laid on a face (a sign, a poster, a clock): painted once into its own canvas */
-  | (CapturedBase & { k: "decal"; o: V3; u: V3; v: V3; canvas: HTMLCanvasElement })
+  | (CapturedBase & {
+      k: "decal";
+      o: V3;
+      u: V3;
+      v: V3;
+      canvas: HTMLCanvasElement;
+      /**
+       * a cut-out from a sheet of them (grass tufts, flowers, leaf clusters, far trees, clouds): every decal of one
+       * sheet shares the sheet's canvas and is built into one mesh, standing free in the set (never lifted off a face)
+       */
+      sheet?: string;
+      /** the part of the canvas it shows: left, top, right, bottom, each 0 to 1 (default all of it) */
+      uv?: [number, number, number, number];
+    })
   /** an upright drum (a barrel, a well), or one lying along `axis` */
   | (CapturedBase & { k: "drum"; x: number; z: number; rad: number; y0: number; y1: number; tone: ToneName; top: ToneName; hoops: number[]; bulge: number; lying?: boolean })
   /** a light: a lamp, a lantern, a lit window, a sign */

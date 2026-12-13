@@ -105,10 +105,18 @@ export const stageIdOf = (episode: Episode, shot: Shot): string => {
   return parts.length > 0 ? `${shot.location}:${parts.join("+")}` : shot.location;
 };
 
+/** States of a set that a shot writes as effects: each is a variant of the set, drawn so, staged as the set itself. */
+const SET_STATES: Record<string, string[]> = { "dragon-road": ["cracked", "burning"] };
+
 /** The set a shot is drawn in at an instant: as staged, with the doors as far open as they stand then. */
 export const setIdOf = (episode: Episode, shot: Shot, localT: number): string => {
-  const id = stageIdOf(episode, shot);
+  let id = stageIdOf(episode, shot);
   if (shot.location !== "doors") {
+    // a set's own states, written as effects (the mountain road cracked, or burning)
+    const states = (SET_STATES[shot.location] ?? []).filter((s) => shot.fx.includes(s));
+    if (states.length > 0) {
+      id = id.includes(":") ? `${id}+${states.join("+")}` : `${id}:${states.join("+")}`;
+    }
     return id;
   }
   const open = Math.round(doorOpenAt(shot, localT) * DOOR_STEPS) / DOOR_STEPS;

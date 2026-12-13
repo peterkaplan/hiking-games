@@ -3,6 +3,7 @@ import { lens, light3, type SetCtx, setMat, type V3 } from "../town";
 import { guildHall } from "./guild";
 import { ball, box, column, drum, flatDisc, lathe, level, poly, quad, type Room, rod, wallX, wallZ } from "./room-kit";
 import { MORE_ROOMS } from "./rooms-more";
+import { WILD_ROOMS } from "./wilds";
 
 /**
  * The 3D versions of the sets backgrounds.ts paints in screen space (the
@@ -1091,6 +1092,7 @@ const ROOMS: Record<string, Room> = {
   doors,
   "guild-hall": guildHall,
   ...MORE_ROOMS,
+  ...WILD_ROOMS,
 };
 
 export const isRoom = (location: string) => location in ROOMS;
