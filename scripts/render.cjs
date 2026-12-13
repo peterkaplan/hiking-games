@@ -56,6 +56,9 @@ const loadPlaywright = () => {
 
 const say = (text) => process.stdout.write(`${text}\n`);
 
+/** The shortest run of frames a worker is handed (runs shrink toward the end of the render to this). */
+const MIN_RUN = 4;
+
 const encodeSegment = (file, fps) => {
   const ff = spawn(
     "ffmpeg",
@@ -133,39 +136,53 @@ const main = async () => {
   }, 500);
 
   const workers = Math.min(args.workers, total);
-  const per = Math.ceil(total / workers);
+  // frames are handed out in runs as each worker comes free, long runs first and shorter toward the end, so that no
+  // worker sits idle while another still has a heavy stretch left (a run is contiguous, so a held set and a held
+  // print are drawn once; each run is its own segment, joined in order)
+  let next = start;
+  const takeRun = () => {
+    const left = end - next;
+    if (left <= 0) {
+      return null;
+    }
+    const size = Math.min(left, Math.max(MIN_RUN, Math.ceil(left / (2 * workers))));
+    const run = [next, next + size];
+    next += size;
+    return run;
+  };
   const segments = [];
+  const encoding = [];
   const jobs = [];
   for (let w = 0; w < workers; w += 1) {
-    const a = start + w * per;
-    const b = Math.min(end, a + per);
-    if (a >= b) {
-      continue;
-    }
-    const file = path.join(tmp, `seg${String(w).padStart(2, "0")}.mp4`);
-    segments.push(file);
     jobs.push(
       (async () => {
         const { page } = w === 0 ? first : await openPage();
-        const { ff, done } = encodeSegment(file, args.fps);
-        for (let i = a; i < b; i += 1) {
-          const data = await page.evaluate(([n, fps, mode]) => window.anime.frame(n, fps, mode), [i, args.fps, args.mode]);
-          if (!ff.stdin.write(Buffer.from(data, "base64"))) {
-            await new Promise((resolve) => ff.stdin.once("drain", resolve));
+        for (let run = takeRun(); run; run = takeRun()) {
+          const [a, b] = run;
+          const file = path.join(tmp, `seg${String(a).padStart(6, "0")}.mp4`);
+          segments.push({ a, file });
+          const { ff, done } = encodeSegment(file, args.fps);
+          encoding.push(done);
+          for (let i = a; i < b; i += 1) {
+            const data = await page.evaluate(([n, fps, mode]) => window.anime.frame(n, fps, mode), [i, args.fps, args.mode]);
+            if (!ff.stdin.write(Buffer.from(data, "base64"))) {
+              await new Promise((resolve) => ff.stdin.once("drain", resolve));
+            }
+            rendered += 1;
           }
-          rendered += 1;
+          ff.stdin.end();
         }
-        ff.stdin.end();
-        await done;
       })()
     );
   }
   await Promise.all(jobs);
+  await Promise.all(encoding);
   clearInterval(report);
   await Promise.all(browsers.map((b) => b.close()));
 
   const list = path.join(tmp, "list.txt");
-  fs.writeFileSync(list, segments.map((f) => `file '${f}'`).join("\n"));
+  segments.sort((p, q) => p.a - q.a);
+  fs.writeFileSync(list, segments.map((s) => `file '${s.file}'`).join("\n"));
   await new Promise((resolve, reject) => {
     const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", outFile], { stdio: "inherit" });
     ff.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg concat exited with ${code}`))));

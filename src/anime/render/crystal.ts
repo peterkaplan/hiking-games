@@ -57,6 +57,54 @@ const stroke = (ctx: Ctx2D, width: number, color = INK) => {
   ctx.stroke();
 };
 
+let blurScratch: HTMLCanvasElement | null = null;
+
+/**
+ * `paint` drawn through a blur of `blur` px, as `ctx.filter` would draw it, inside the square of half side `reach`
+ * (in the current units) round the origin. A canvas blurs a filtered draw over the whole canvas, every call, which
+ * on a full frame costs a frame's time for a crest a few dozen px across: so it is painted on a scratch canvas just
+ * that big, aligned to whole pixels of `ctx` (the same strokes land on the same pixels), and laid on in one draw.
+ */
+const blurredOnScratch = (ctx: Ctx2D, blur: number, reach: number, paint: (c: Ctx2D) => void) => {
+  const m = ctx.getTransform();
+  const xs = [-reach, reach].flatMap((x) => [-reach, reach].map((y) => m.a * x + m.c * y + m.e));
+  const ys = [-reach, reach].flatMap((x) => [-reach, reach].map((y) => m.b * x + m.d * y + m.f));
+  const pad = Math.ceil(blur * 4) + 4;
+  const x0 = Math.max(0, Math.floor(Math.min(...xs)) - pad);
+  const y0 = Math.max(0, Math.floor(Math.min(...ys)) - pad);
+  const x1 = Math.min(ctx.canvas.width, Math.ceil(Math.max(...xs)) + pad);
+  const y1 = Math.min(ctx.canvas.height, Math.ceil(Math.max(...ys)) + pad);
+  if (x1 <= x0 || y1 <= y0) {
+    return;
+  }
+  blurScratch = blurScratch ?? document.createElement("canvas");
+  if (blurScratch.width < x1 - x0 || blurScratch.height < y1 - y0) {
+    blurScratch.width = Math.max(blurScratch.width, x1 - x0);
+    blurScratch.height = Math.max(blurScratch.height, y1 - y0);
+  }
+  const s = blurScratch.getContext("2d");
+  if (!s) {
+    return;
+  }
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  s.clearRect(0, 0, x1 - x0, y1 - y0);
+  s.globalAlpha = 1;
+  s.globalCompositeOperation = "source-over";
+  s.lineCap = ctx.lineCap;
+  s.lineJoin = ctx.lineJoin;
+  s.miterLimit = ctx.miterLimit;
+  s.setTransform(m.a, m.b, m.c, m.d, m.e - x0, m.f - y0);
+  s.filter = `blur(${blur.toFixed(2)}px)`;
+  paint(s);
+  s.filter = "none";
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.filter = "none";
+  ctx.drawImage(blurScratch, 0, 0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+  ctx.restore();
+};
+
 /** Chips out of the old ball's rim: [angle, depth, half width in radians]. */
 const CHIPS: [number, number, number][] = [
   [-2.5, 0.09, 0.09],
@@ -664,9 +712,9 @@ const stand = (ctx: Ctx2D, state: CrystalState, line: number) => {
     stroke(ctx, line * 0.5, "#6a6458");
     ctx.save();
     const px = Math.hypot(ctx.getTransform().a, ctx.getTransform().b);
-    ctx.filter = `blur(${Math.max(0.6, px * 0.012).toFixed(2)}px)`;
     ctx.scale(1.08, 1.08);
-    crestCharges(ctx, line * 2, "#2e2a24");
+    // (the charges lie within 0.25 of the plaque's middle, their strokes a line or two wider)
+    blurredOnScratch(ctx, Math.max(0.6, px * 0.012), 0.3 + line * 3, (s) => crestCharges(s, line * 2, "#2e2a24"));
     ctx.restore();
     // scuffs across it
     const r2 = rng(83);

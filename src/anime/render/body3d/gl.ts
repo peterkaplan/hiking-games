@@ -25,6 +25,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { lineFloor, screenKeyNow, setScreenKey, toRgb } from "../cel";
+import { type Digest, digest, digestBytes, digestKey, digestNumber, digestString } from "../digest";
 import { LINE as HOUSE_LINE, setFramePx } from "../pen";
 import { styleNow } from "../style";
 import { printHouse, setHouseKeyLight } from "./house";
@@ -3577,7 +3578,6 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     mu.uShadowOn.value = lens ? 1 : 0;
   }
   if (lens) {
-    printKey(g, parts, o.head, lens);
     (mu.uLightMat?.value as Matrix4).copy(lens);
     // the bias, as a share of the map's depth range (the lens maps it onto -1..1)
     if (mu.uBias) {
@@ -3597,6 +3597,25 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     const ky = (-m.b * shotKey[0] - m.a * shotKey[1]) / det;
     const l = Math.hypot(kx, ky) || 1;
     cardKey = [kx / l, -ky / l];
+  }
+  // what this print is given, so one asked for again is drawn from the one kept (see keptPrints)
+  const d = digest();
+  digestString(d, `${which}|${JSON.stringify(o)}|${JSON.stringify(screenKeyNow())}|${g.matKey}`);
+  for (const v of [ctx.canvas.width, ctx.canvas.height, m.a, m.b, m.c, m.d, m.e, m.f, lineFloor(), LIGHT.x, LIGHT.y, LIGHT.z, dx0, dy0, rw, rh, w, h]) {
+    digestNumber(d, v);
+  }
+  if (lens) {
+    digestMatrix(d, lens);
+  }
+  for (const part of parts) {
+    digestNumber(d, part.late ? 1 : 0);
+    digestMatrix(d, part.matrix);
+    if (part.card) {
+      const { paint: _, ...where } = part.card;
+      digestString(d, JSON.stringify(where));
+    } else {
+      digestGeometry(d, part.geo);
+    }
   }
   // the scene: pooled meshes, one per part
   g.scene.clear();
@@ -3621,6 +3640,7 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     mesh.matrixWorld.copy(part.matrix);
     if (part.card) {
       mesh.material = paintCard(g, cards, part.card, scale * ss, (scale * 1080) / ctx.canvas.width, cardKey);
+      digestCard(d, g.cards[cards]);
       cards += 1;
     } else {
       mesh.material = hidden ? g.depth : g.cel;
@@ -3628,6 +3648,15 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
     // the parts that only hide go down first
     mesh.renderOrder = hidden ? 0 : 1;
     g.scene.add(mesh);
+  }
+  const key = digestKey(d);
+  const was = keptPrint(key);
+  if (was) {
+    layPrint(ctx, g, was, w, h, dx0, dy0, rw, rh);
+    return [w, h];
+  }
+  if (lens) {
+    printKey(g, parts, o.head, lens);
   }
   const { renderer } = g;
   renderer.setClearColor(0x000000, 0);
@@ -3769,15 +3798,21 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   }
   run(g.row, g.rows);
   run(g.line, g.out);
-  // back onto paper, and down into the drawing, filtered: the antialiasing
+  const image = g.paperCtx.createImageData(w, h);
+  renderer.readRenderTargetPixels(g.out, 0, 0, w, h, new Uint8Array(image.data.buffer));
+  renderer.setRenderTarget(null);
+  keepPrint(key, image);
+  layPrint(ctx, g, image, w, h, dx0, dy0, rw, rh);
+  return [w, h];
+};
+
+/** A print's pixels back onto paper, and down into the drawing, filtered: the antialiasing. */
+const layPrint = (ctx: CanvasRenderingContext2D, g: Gl, image: ImageData, w: number, h: number, dx0: number, dy0: number, rw: number, rh: number) => {
   const paper = g.paper;
   if (paper.width < w || paper.height < h) {
     paper.width = Math.max(paper.width, w);
     paper.height = Math.max(paper.height, h);
   }
-  const image = g.paperCtx.createImageData(w, h);
-  renderer.readRenderTargetPixels(g.out, 0, 0, w, h, new Uint8Array(image.data.buffer));
-  renderer.setRenderTarget(null);
   // the paper is reused: clear a band past this picture too, or the filter draws in the edge of an older one
   g.paperCtx.clearRect(0, 0, Math.min(paper.width, w + 4), Math.min(paper.height, h + 4));
   g.paperCtx.putImageData(image, 0, 0);
@@ -3787,7 +3822,87 @@ const print = (ctx: CanvasRenderingContext2D, parts: Part[], which: "body" | "la
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(paper, 0, 0, w, h, dx0, dy0, rw, rh);
   ctx.restore();
-  return [w, h];
+};
+
+/**
+ * Prints kept to be drawn again. A figure is drawn twelve times a second while the frame is thirty, so most prints
+ * are the one the frame before made: asked for again with exactly what it was given (the parts' geometry and
+ * matrices, the cards as painted, the transform, the light, the options; see print), the print is laid in from its
+ * kept pixels instead of being made again. The oldest go first past KEPT_BYTES.
+ */
+const KEPT_BYTES = 192 * 1024 * 1024;
+const kept = new Map<string, ImageData>();
+let keptBytes = 0;
+const keptStats = { hits: 0, misses: 0 };
+/** How many prints were laid in from the kept ones and how many were made, since the last call (for measuring). */
+export const printKeptStats = () => {
+  const out = { ...keptStats };
+  keptStats.hits = 0;
+  keptStats.misses = 0;
+  return out;
+};
+
+const keptPrint = (key: string) => {
+  const image = kept.get(key);
+  if (!image) {
+    keptStats.misses += 1;
+    return null;
+  }
+  keptStats.hits += 1;
+  // the most recently used goes to the back of the queue
+  kept.delete(key);
+  kept.set(key, image);
+  return image;
+};
+
+const keepPrint = (key: string, image: ImageData) => {
+  kept.set(key, image);
+  keptBytes += image.data.byteLength;
+  for (const [old, was] of kept) {
+    if (keptBytes <= KEPT_BYTES || old === key) {
+      break;
+    }
+    kept.delete(old);
+    keptBytes -= was.data.byteLength;
+  }
+};
+
+const digestMatrix = (d: Digest, m: Matrix4) => {
+  for (const v of m.elements) {
+    digestNumber(d, v);
+  }
+};
+
+/** A geometry by what is in it: every attribute's numbers, the index, the draw range and groups, and its notes. */
+const digestGeometry = (d: Digest, geo: BufferGeometry) => {
+  for (const name of Object.keys(geo.attributes).sort()) {
+    const a = geo.attributes[name];
+    if (!a) {
+      continue;
+    }
+    digestString(d, name);
+    digestNumber(d, a.itemSize);
+    digestNumber(d, a.normalized ? 1 : 0);
+    if (a instanceof InterleavedBufferAttribute) {
+      digestNumber(d, a.offset);
+      digestNumber(d, a.data.stride);
+      digestBytes(d, a.data.array as unknown as ArrayBufferView);
+    } else {
+      digestBytes(d, a.array as unknown as ArrayBufferView);
+    }
+  }
+  if (geo.index) {
+    digestBytes(d, geo.index.array as unknown as ArrayBufferView);
+  }
+  digestString(d, `${geo.drawRange.start},${geo.drawRange.count}|${JSON.stringify(geo.groups)}|${JSON.stringify(geo.userData)}`);
+};
+
+/** A card by its painted pixels. */
+const digestCard = (d: Digest, slot: CardSlot | undefined) => {
+  if (!slot) {
+    return;
+  }
+  digestBytes(d, slot.ctx.getImageData(0, 0, slot.canvas.width, slot.canvas.height).data);
 };
 
 /** A CSS colour as 0..1 channels and its alpha. */
