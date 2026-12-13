@@ -88,10 +88,10 @@ const checkPace = (episode: Episode, out: Diagnostic[]) => {
       level: "warn",
       message: `Runtime is ${duration.toFixed(1)}s. A short wants 15 to 40s.`,
     });
-  } else if (!short && (duration < 60 || duration > 80)) {
+  } else if (!short && (duration < 60 || duration > 120)) {
     out.push({
       level: "warn",
-      message: `Runtime is ${duration.toFixed(1)}s. Aim for 15 to 40s as a short or about 70s (60 to 80) as an episode.`,
+      message: `Runtime is ${duration.toFixed(1)}s. The hit videos run 56 to 180s (see src/anime/FORMAT.md): aim for 60 to 120s.`,
     });
   } else {
     out.push({ level: "ok", message: `Runtime ${duration.toFixed(1)}s.` });

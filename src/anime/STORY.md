@@ -69,7 +69,6 @@ A school romance at an old academy: light, funny, the least dark thing we make. 
   - Put the strongest gag first.
   - A new character arrives doing something, not being explained by the crowd.
   - No black end card: end on the last image, so the clip loops.
-  - Treat a cold reader's "I'd swipe here" as a defect, like a confusion.
 - The producer on the first cut of episode three (December 2026): "The plot doesn't make sense. The watcher can't make sense of what's happening." Then: go to about 45 seconds, move the plot forward, and end on a genuine cliffhanger. What went wrong, and the rules from it:
   - It had five turns in 30 s, and two rested on an inference: that a bluff counts as a lie (so the first "Obviously N—" rang and the second did not), and that a bell NOT ringing means true. Every cold reader in five rounds had to stop and work the first one out; we counted "worked it out" as understood. It is not. A viewer who has to stop and think has already swiped. Count "I had to stop and work it out", "on a second think" and "only made sense later" as lost.
   - It opened on "Do you like HIM?!" with HIM not on screen: a callback, against the episode-two rule. Whoever or whatever a line points at is in frame before or as it is said.

@@ -46,32 +46,6 @@ Use the fewest words that carry the most story, subtext and feeling, and let the
 17. **Split across panels.** An explanation that needs more than one balloon is broken over several panels, a beat each, never piled into one frame.
 18. **Sound effects in English.** Every sound effect is an English word for a real sound the reader can name at once, placed at its source. Never romanized Japanese. Cut one the picture makes plain.
 
-**This rule and the ledger work together.** When the ledger finds a gap, close it with a picture first: a reaction, an insert of an object, an establishing shot. Use words only where no picture can do it. A gap closed with a caption that explains is a second defect.
+**Close a gap with a picture first:** a reaction, an insert of an object, an establishing shot. Use words only where no picture can do it. A gap closed with a caption that explains is a second defect.
 
 `node scripts/lint-pages.cjs <book.ts>` checks the countable parts: balloons per panel, words per balloon and per page, and the share of wordless panels. Clear every warning, or say why it stays. Whether a line only restates the art is the editor's call.
-
-## The reader ledger pass
-
-Run this pass on every book, and again after every cut or rewrite, before the producer sees it. It is not the editor's job and not the writer's. The checker opens only the rendered page images, in order, and no other file about the story.
-
-**What the reader brings: genre tropes and manga grammar, nothing else.** Name each trope the moment you lean on it. For example:
-- A truck hitting someone sends them to another world.
-- A goddess greets the arrivals.
-- They are reborn as a hero or "Chosen One".
-- A boss can fire you.
-- Boxes are narration, ovals are speech, and bold free lettering is thought.
-- White eyes mean shock, and sweat means strain.
-- Black gutters and a darker tone mean the past.
-
-Anything that is not a named trope has to be drawn or lettered.
-
-**Walk the book panel by panel and keep four lists**, citing page.panel for every entry:
-- **KNOWS:** each new fact, stated as literally as the panel shows it. "A man in a cap sits at a truck's wheel; the box says he is Hamada and drives the isekai truck (2.1)." Never "he feels guilty" unless a panel shows or says it.
-- **ASKS:** each question a panel raises, such as "why does he never look at their faces? (3.2)". It stays open until a later panel answers it, and then you mark the panel that did.
-- **GUESSED:** anything you had to infer that is neither shown nor a named trope. Each one is a defect.
-- **CONTRADICTS:** each place where a picture says one thing and the words say another. Each one is a defect.
-
-**Pass condition:**
-- GUESSED and CONTRADICTS are both empty.
-- Every ASKS is answered by the last page, except the ones the writer marks as left open on purpose.
-- At each turning point, the KNOWS list holds every fact the turn needs. The writer lists those facts before the pass, so the ledger can be checked against them.

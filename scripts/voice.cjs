@@ -73,8 +73,8 @@ const TTS_MODELS = ["kokoro-multi-lang-v1_0", "kokoro-en-v0_19"].map((name) => p
 const TTS_MODEL = process.env.TTS_MODEL ? path.resolve(process.env.TTS_MODEL) : (TTS_MODELS.find((dir) => fs.existsSync(path.join(dir, "model.onnx"))) ?? TTS_MODELS[0]);
 const TTS_VENV = path.join(root, "out/tts-venv/bin/python3");
 const TTS_PYTHON = process.env.TTS_PYTHON || (fs.existsSync(TTS_VENV) ? TTS_VENV : "python3");
-/** A touch brisk: these are punchy lines. */
-const LOCAL_SPEED = 1.05;
+/** A touch brisk by default. `VOICE_SPEED=1.3` or so brings a narrator up to the pace of the hit videos (src/anime/FORMAT.md). */
+const LOCAL_SPEED = Number(process.env.VOICE_SPEED) || 1.05;
 
 // Local casting works for any episode: a voice is chosen by what the character
 // looks like, not by who they are. Each pool is in the order it is handed out,
