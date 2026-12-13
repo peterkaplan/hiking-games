@@ -1,6 +1,6 @@
 # My Skill Is Only [Repair]?!, episode 4: "I Can't Beat a Slime, So I Fixed the Sword That Killed a Dragon"
 # A story told on the hits' spine (src/anime/FORMAT.md). One sentence a line; a line in quotes is said aloud.
-# Places: the town street, the slime meadow, the dragon's mountain road. Faces: Kaito, Pururu the slime, Princess Lenore, Miss Sarah, the dragon.
+# Places: the town street, the slime meadow, the dragon's mountain road. Faces: Kaito, Pururu the slime, the party (Princess Lenore, Takeru the Hero, Mimi), Miss Sarah, the dragon.
 # Planted early, back at the end: beginners, pros and the baker (who now hunt bigger things), zero slimes, Pururu on his face, the dragon (last in his line).
 In this town, everybody hunts monsters.
 The beginners hunt slimes.
@@ -21,14 +21,15 @@ I am still level one.
 Then one morning the sky turns red.
 A Rank A dragon lands on the mountain road.
 Its roar cracks the road under its feet.
-Princess Lenore, the knight captain, charges it alone.
-"Stand back! This dragon is mine!"
-She leaps ten meters high and strikes its neck.
+Princess Lenore, Takeru the Hero and Mimi charge it together.
+"Stand back! This dragon is ours!"
+The dragon's tail sends Takeru the Hero flying across the road.
+Its fire knocks Mimi flat, and the whole road burns.
+Princess Lenore leaps ten meters high and strikes its neck.
 The sword snaps in half on the dragon's scales.
-The dragon's tail sends her flying across the road.
-Then it breathes fire, and the whole road burns.
+Now the whole party is down.
 "My sword is broken! Without a sword, this town is finished!"
-The dragon opens its jaws to finish her.
+The dragon opens its jaws to finish them.
 Nobody can fight a dragon without a sword.
 I cannot fight a dragon at all.
 I cannot even fight a slime.

@@ -5,7 +5,8 @@
  *
  * The rule: in this town everybody hunts monsters (beginners slimes, pros goblins, S ranks ogres). Except Kaito,
  * Rank F, who has killed zero slimes: Pururu the slime beats him three mornings running. Then a Rank A dragon lands
- * on the mountain road, Princess Lenore's sword snaps on its scales, and the one thing Kaito can do is fix it. The
+ * on the mountain road, the town's best party (Princess Lenore, Takeru the Hero, Mimi) goes down one by one, Lenore's
+ * sword snaps on its scales, and the one thing Kaito can do is fix it. The
  * sword comes back better than new; she cuts the fire, the dragon and the red sky in half. He is promoted to Rank E,
  * and by the next morning everybody wants a weapon that is better than new, the dragon last in the line, with its
  * wing.
@@ -17,6 +18,8 @@
  * - Standing beside the slime Kaito is written in a wide shot: a medium two-shot frames between his head and the
  *   slime's eyes and loses his head under the title card. Kneeling (the `beg`), a medium shot holds both.
  * - The dragon faces left and stands at the right, so everyone who faces it faces right from the left of the road.
+ * - Three people down on the road are written as a close shot: a medium or a wide one stands the lens so far back
+ *   that they are specks.
  * - The leap is a short shot of its own with no line; the line it belongs to is on the strike.
  * - The [Repair] shot is written long enough for the second flash (1.15 s after the first) to turn the sword.
  *
@@ -55,6 +58,7 @@ KAI (v.o.): The beginners hunt slimes. @1.15~04685978377306975440000
 
 > forest-road | MS mim(fury, brandish>cut@0.6, daggers, left, @0.55, lunge@0.4) + gob(evil>cry@0.7, brandish, club, right, @0.28, recoil@0.8) | nowagon, speedlines, slash@0.6, impact@0.75, shake@0.75 | 1.4
 SND: sword +0.6
+TAG: Mimi [pro]
 KAI (v.o.): The pros hunt goblins. @1.25~0540999724874387735543000
 
 > dragon-road | WS tak(proud>fury@0.4, brandish>cut@0.7, sword, right, @0.35, lunge@0.5) + ogr(fury>cry@0.8, brandish, club-big, left, @0.65, stagger@0.9) | nodragon, slash@0.7, impact@0.85, shake@0.85 | 1.6
@@ -127,42 +131,46 @@ KAI (v.o.): A Rank A dragon lands on the mountain road. @1.91~099384498648789876
 SFX: GRAAAH
 KAI (v.o.): Its roar cracks the road under its feet. @1.70~0004999960286304879878657300740000
 
-## TURN: THE KNIGHT CAPTAIN
-> dragon-road | WS len(determined, idle, sword, right, @0.25, enter-l, run) | dragon, red-sky, cracked, speedlines | 2.6
-TAG: Princess Lenore [Knight Captain]
-KAI (v.o.): Princess Lenore, the knight captain, charges it alone. @2.25~362640999999767874047403540268734546767630000
+## TURN: THE PARTY
+> dragon-road | WS len(determined, idle, sword, right, @0.3, enter-l, run) + tak(fury, idle, sword, right, @0.16, enter-l, run) + mim(fury, idle, daggers, right, @0.44, enter-l, run) | dragon, red-sky, cracked, speedlines | 2.8
+TAG: The Party [Lenore, Takeru, Mimi]
+KAI (v.o.): Princess Lenore, Takeru the Hero and Mimi charge it together. @2.85~086472599999740000088238867389899878888603787340426500000
 
 > dragon-road | MS len(fury, idle>point@0.3, sword, right, @0.3) | dragon, red-sky, cracked | 2.0
-LEN [shouting; fearless]: Stand back! This dragon is mine! @1.78~099987432000000028007876960853320000
+TAG: Princess Lenore [Knight Captain]
+LEN [shouting; fearless]: Stand back! This dragon is ours! @1.78~099987432000000008007876973643200000
 
-> dragon-road | WS len(fury, brandish, sword, right, @0.25, leap@0.12) | dragon, red-sky, cracked, speedlines | 0.6
+## DOWN: ONE BY ONE
+> dragon-road | WS tak(fury>shock@0.6, brandish, sword, right, @0.45, flung@0.75) | dragon, dragon-tail@0.65, red-sky, cracked, impact@0.75, shake@0.75 | 2.6
+SND: crash +0.75
+KAI (v.o.): The dragon's tail sends Takeru the Hero flying across the road. @2.90~0399758740798730975058505885708988640497766307620657740000
+
+> dragon-road | WS mim(fury>terror@0.4, brandish, daggers, right, @0.3, flung@0.9) | dragon-fire@0.4, red-sky, cracked, burning, shake@0.4 | 2.6
+SFX: FWOOOSH
+KAI (v.o.): Its fire knocks Mimi flat, and the whole road burns. @2.30~0888989740698840797500003897698689974287530000
+
+> dragon-road | WS len(fury, brandish, sword, right, @0.25, leap@0.12) | dragon, red-sky, cracked, burning, speedlines | 0.6
 SND: whoosh
 
 > dragon-road | MS len(fury, brandish>cut@1.1, sword, right, @0.3, aloft) | dragon, dragon-flinch@1.25, red-sky, speedlines, slash@1.1, impact@1.25 | 2.4
 SND: sword +1.1
-KAI (v.o.): She leaps ten meters high and strikes its neck. @1.80~079800097897953687776407950505863000
+KAI (v.o.): Princess Lenore leaps ten meters high and strikes its neck. @2.46~0854737999996673000877887703776554008740304630000
 
-## DOWN: THE SWORD SNAPS
 > dragon-road | MS len(shock, idle>show@0.2, sword-broken, right, @0.3, aloft) | dragon, red-sky, impact@0.1, shake@0.1 | 2.2
 SND: tink +0.1
 SFX: SNAP
 KAI (v.o.): The sword snaps in half on the dragon's scales. @2.01~0259930696307657643784497647600076420000
 
-> dragon-road | WS len(shock, idle, sword-broken, right, @0.45, flung@0.75) | dragon, dragon-tail@0.65, red-sky, cracked, impact@0.75, shake@0.75 | 2.4
-SND: crash +0.75
-KAI (v.o.): The dragon's tail sends her flying across the road. @2.25~039975774079873098567009877664076206678530000
+## HUMILIATION: THE WHOLE PARTY IS DOWN
+> dragon-road | CU tak(out, idle, right, floor, @0.3) + mim(tired, belly, right, floor, @0.48, chin-down, pant) + len(wince, idle, sword-broken, right, kneeling, @0.66, pant) | dragon, red-sky, cracked, burning, zoom-in | 2.2
+SND: dread
+KAI (v.o.): Now the whole party is down. @1.41~3997989803988676209864330000
 
-> dragon-road | WS | dragon-fire@0.5, red-sky, cracked, burning, shake@0.5 | 2.4
-SFX: FWOOOSH
-KAI (v.o.): Then it breathes fire, and the whole road burns. @2.04~08926994020977665048866986899740896420000
-
-## HUMILIATION: NO SWORD
-> dragon-road | MS len(wince>cry@1.2, idle>show@0.3, sword-broken, right, kneeling, @0.35, pant) | nodragon, red-sky, burning | 3.0
+> dragon-road | MS len(wince>cry@1.2, idle>show@0.3, sword-broken, right, kneeling, @0.62, pant) | nodragon, red-sky, burning | 3.0
 LEN [desperate; breaking]: My sword is broken! Without a sword, this town is finished! @2.69~069907896077434300000000889337885200380399984055430000
 
 > dragon-road | CU | dragon-jaws@0.1, red-sky, zoom-in | 2.0
-SND: dread
-KAI (v.o.): The dragon opens its jaws to finish her. @1.91~25598758757926756200998740407863240000
+KAI (v.o.): The dragon opens its jaws to finish them. @1.96~056987587579277562009997404078730240000
 
 > dragon-road | MS kai(terror, idle, right, @0.3, tremble) | nodragon, red-sky, burning | 2.2
 KAI (v.o.): Nobody can fight a dragon without a sword. @1.85~0997965083677733976466757742067430000
