@@ -154,7 +154,7 @@ export type SetMarks = {
 
 const FIRST = ["throne-room", "alley-rain", "white", "doors", "town-street", "crossing", "truck"];
 /** Sets built for a series, there before any episode of it is listed. */
-const ALSO = ["meadow", "dragon-road"];
+const ALSO = ["meadow", "goblin-wood", "dragon-road"];
 const VARIANTS = [
   "doors:ajar",
   "doors:shut",

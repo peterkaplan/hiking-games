@@ -107,6 +107,22 @@ export const sinceChange = (shot: Shot, subject: Subject, localT: number) => {
   return localT - latest;
 };
 
+/**
+ * A blow is a gesture with a wind-up: written in a chain (`idle>punch@0.9`), the figure draws back by itself over
+ * BLOW_WIND before the second written, drives through in BLOW_DRIVE, and the blow lands at that second. Each blow
+ * names the gesture it winds up through.
+ */
+export const BLOWS: Record<string, string> = { punch: "wind", smash: "brandish" };
+export const BLOW_WIND = 0.36;
+export const BLOW_DRIVE = 0.085;
+
+/** The blows a figure throws in a shot: which, when each lands, and when the next gesture of its chain is struck (if any). */
+export const blowTimes = (shot: Shot, subject: Subject): { gesture: string; at: number; next: number | null }[] => {
+  const poses = poseChain(subject);
+  const at = beatTimes(shot, poses);
+  return poses.flatMap((beat, i) => (i > 0 && beat.name in BLOWS ? [{ gesture: beat.name, at: at[i] ?? 0, next: at[i + 1] ?? null }] : []));
+};
+
 export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
   const rest: PoseSpec = { lead: REST, rear: REST };
   const poses = poseChain(subject);
@@ -138,6 +154,33 @@ export const actAt = (shot: Shot, subject: Subject, localT: number): Act => {
     const at = poseAt[i] ?? 0;
     const next = POSES[beat.name];
     if (i === 0 || !next || still) {
+      continue;
+    }
+    const windName = BLOWS[beat.name];
+    if (windName) {
+      // a blow: drawn back, then driven through, landing at its second
+      const s = localT - at;
+      const wind = POSES[windName] ?? next;
+      if (s >= 0) {
+        pose = next;
+        from = undefined;
+        blend = 1;
+        poseName = beat.name;
+      } else if (s >= -BLOW_DRIVE) {
+        const k = clamp((s + BLOW_DRIVE) / BLOW_DRIVE) ** 1.3;
+        pose = mixPose(wind, next, k);
+        from = windName;
+        blend = k;
+        poseName = beat.name;
+      } else if (s >= -BLOW_WIND) {
+        const k = smooth(clamp((s + BLOW_WIND) / (BLOW_WIND - BLOW_DRIVE - 0.05)));
+        pose = mixPose(pose, wind, k);
+        if (poseName !== windName) {
+          from = poseName;
+          blend = k;
+        }
+        poseName = windName;
+      }
       continue;
     }
     const k = easeOutBack(clamp((localT - at + 0.1) / 0.4));

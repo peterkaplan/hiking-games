@@ -2,11 +2,11 @@ import { hasDragon } from "./dragon";
 import { type Vec3, viewOf, type WorldCam } from "../render/set3d/index";
 import { LOOK_TABLE } from "../render/looks";
 import { styleNow } from "../render/style";
-import { type Blocking, blockingOf, FAR_B, feetAt, grabsArm, halfSeen, holdsOn, type LensOf, minGap, NEAR_B } from "./blocking";
+import { type Blocking, blockingOf, FAR_B, feetAt, grabsArm, HUGE, halfSeen, holdsOn, type LensOf, minGap, NEAR_B } from "./blocking";
 import { focusOf, H, OVERLAYS, type Placement, placeSubjects, W } from "./layout";
 import { episodeKeyOf, type Stage, setIdOf, shotIn3d, stageIdOf, stageOf } from "./marks";
 import { FEMALE, MALE, skeleton } from "./rig";
-import { type LeafPush, PICK_GESTURE, type FloorPick, reachHands } from "./reach";
+import { type Blow, type LeafPush, PICK_GESTURE, type FloorPick, reachHands } from "./reach";
 import { doorOpenAt } from "../render/backgrounds";
 import { captionTimeOf, propsAt, type Staged, stageAt } from "./stage";
 import { propOfMove } from "./vocab";
@@ -14,7 +14,8 @@ import { bodyMode } from "../render/body-mode";
 import { modelled } from "../render/body3d/index";
 import type { Episode, Shot } from "./types";
 import { clamp, easeOutExpo, fxTime, lerp, noise, smooth } from "./util";
-import { turnTime } from "./acting";
+import { BLOW_DRIVE, BLOW_WIND, blowTimes, turnTime } from "./acting";
+import { SLIME } from "./slime";
 import { yawFor } from "./body";
 
 /**
@@ -2122,7 +2123,9 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
     const went = add(spot.feet, mul(s.carry.v, localT));
     stood = { ...spot, feet: [went[0], s.stage.floor(went[0], went[2]), went[2]] };
   }
-  const hips = add(stood.feet, [0, tall - 6 * HEAD_R, 0]);
+  // (a `huge` look is its own build drawn half as big again about its feet: its hips are where the build's are)
+  const big = blocked && LOOK_TABLE[episode.cast[st.subject.id]?.look ?? ""]?.extras.includes("huge") ? HUGE : 1;
+  const hips = add(stood.feet, [0, tall / big - 6 * HEAD_R, 0]);
   const q = project(cam, hips);
   if (!q) {
     return null;
@@ -2148,6 +2151,8 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
   const subject = { ...st.subject, flags: faced ? [...flags, `yaw:${faced.yaw.toFixed(4)}`] : flags };
   const turned = faced ? { turn: faced.sign * Math.max(0.6, Math.abs(st.turn)), ...(faced.away ? { away: true } : {}) } : {};
   const place: Staged = { ...st, ...turned, subject, x: q.x, y: q.y - 6 * u + drop, u };
+  // knocked flat (`floored`): tipped over backwards about the hips, which the drop has brought down to the floor
+  const roll = st.roll ? -(place.turn < 0 ? -1 : 1) * st.roll : 0;
   return {
     index,
     stood,
@@ -2155,8 +2160,8 @@ const seen = (episode: Episode, s: Setup, cam: WorldCam, focal: number, index: n
     depth: q.depth,
     depthFeet: feet?.depth ?? q.depth,
     depthTop: topQ?.depth ?? q.depth,
-    angle,
-    pivot: { x: q.x, y: q.y },
+    angle: angle + roll,
+    pivot: { x: q.x, y: q.y + (roll === 0 ? 0 : drop) },
     floor,
     top: topQ ?? { x: q.x, y: q.y - 7 * u },
     aside,
@@ -2334,7 +2339,7 @@ export const shotWorldOf = (episode: Episode, shot: Shot, localT: number, staged
     // a hand goes down for a thing let fall earlier in the scene, and comes up with it
     const picks = picksOf(episode, shot, cam, figures, localT);
     // hands aimed at someone land on them (engine/reach.ts), and whoever shuts doors on himself has his on their edges
-    reachHands(episode, shot, figures, s.world.bl.partner, localT, picks, inTheGap(episode, shot, s.stage, cam, figures, localT));
+    reachHands(episode, shot, figures, s.world.bl.partner, localT, picks, inTheGap(episode, shot, s.stage, cam, figures, localT), blowsOf(episode, shot, figures, s.world.bl.partner, localT));
     // ...and eyes look at them
     aimEyes(s, s.world, cam, focal, figures, localT);
   }
@@ -2710,6 +2715,52 @@ const picksOf = (episode: Episode, shot: Shot, cam: WorldCam, figures: FigureIn3
       f.place = { ...f.place, gestureFrom: PICK_GESTURE, gesture: after === PICK_GESTURE ? "idle" : after, blend: back };
     }
     out.push({ index: f.index, at: { x: q.x, y: q.y, depth: q.depth }, weight });
+  }
+  return out;
+};
+
+/** How far round the chest is wound back for a blow, and driven through with it (radians on the hips). */
+const BLOW_TWIST_BACK = -0.5;
+const BLOW_TWIST_IN = 0.42;
+
+/**
+ * Everyone in the shot who throws a blow (a `punch`, a `smash`: acting.ts BLOWS) at a slime: the fist goes onto the
+ * slime itself, low on the floor, the knees bending and the trunk going down to it as the blow is wound up, the chest
+ * wound back and then driven through. A punch lands on the slime's flank, a little over half way up it; a smash comes
+ * down over its crown.
+ */
+const blowsOf = (episode: Episode, shot: Shot, figures: FigureIn3d[], partner: number[], localT: number): Blow[] => {
+  const out: Blow[] = [];
+  const slime = (g: FigureIn3d) => Boolean(LOOK_TABLE[episode.cast[g.place.subject.id]?.look ?? ""]?.extras.includes("slime"));
+  for (const f of figures) {
+    if (f.place.hidden || f.place.subject.flags.includes("fg") || slime(f)) {
+      continue;
+    }
+    const g = figures.find((x) => x.index === (partner[f.index] ?? -1)) ?? figures.find((x) => x !== f && slime(x));
+    if (!(g && slime(g)) || g.place.hidden) {
+      continue;
+    }
+    for (const blow of blowTimes(shot, f.place.subject)) {
+      const s = localT - blow.at;
+      const gone = blow.next === null ? 0 : smooth(clamp((localT - blow.next + 0.1) / 0.45));
+      if (s < -BLOW_WIND || gone >= 1) {
+        continue;
+      }
+      const down = s < 0 ? smooth(clamp((s + BLOW_WIND) / BLOW_WIND)) : 1 - gone;
+      let twist = BLOW_TWIST_IN * (1 - gone);
+      if (s < -BLOW_DRIVE) {
+        twist = BLOW_TWIST_BACK * smooth(clamp((s + BLOW_WIND) / (BLOW_WIND - BLOW_DRIVE - 0.05)));
+      } else if (s < 0) {
+        twist = BLOW_TWIST_BACK + (BLOW_TWIST_IN - BLOW_TWIST_BACK) * clamp((s + BLOW_DRIVE) / BLOW_DRIVE);
+      }
+      const u = g.place.u;
+      const toward = f.floor.x >= g.floor.x ? 1 : -1;
+      const at =
+        blow.gesture === "smash"
+          ? { x: g.floor.x + toward * SLIME.half * 0.75 * u, y: g.floor.y - SLIME.tall * 1.2 * u, depth: g.depth }
+          : { x: g.floor.x + toward * SLIME.half * 0.45 * u, y: g.floor.y - SLIME.tall * 0.6 * u, depth: g.depth };
+      out.push({ index: f.index, gesture: blow.gesture, at, weight: down, twist });
+    }
   }
   return out;
 };

@@ -1994,7 +1994,8 @@ const drawSlimeOf = (
       u = place.u + (other.u - place.u) * act.to;
     }
   }
-  at = { x: at.x, y: at.y - act.arc * SLIME.tall * u };
+  // (shoved off its spot by a blow, away from whoever threw it)
+  at = { x: at.x - toward * act.push * SLIME.half * u, y: at.y - act.arc * SLIME.tall * u };
   // the dark under it on the floor: hard, smaller and fainter the higher it is off it
   const high = Math.max(0, (under.y - at.y) / Math.max(1, u));
   const fade = clamp(1 - high / 13);

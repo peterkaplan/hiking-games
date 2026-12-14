@@ -669,6 +669,11 @@ export const plain = (look: Look, b: Build, st: Section[]): Garments => {
   // plate (`plate`) and `trousers` put anyone in trousers; `boots` draws the legs into knee boots
   const trousered = male || look.extras.includes("plate") || look.extras.includes("trousers");
   const boots = look.extras.includes("boots");
+  // `bare`: stripped to the waist (a monster's own hide: an ogre, a goblin), the top and sleeves in the skin's colours
+  // and the trousers in the cloth's own
+  const bare = look.extras.includes("bare");
+  const topFill = bare ? look.skin : look.cloth;
+  const legFill = bare ? look.cloth : look.clothShade;
   const m = newMesh();
   const sy = b.shoulderY;
   const wy = b.waistY;
@@ -707,7 +712,7 @@ export const plain = (look: Look, b: Build, st: Section[]): Garments => {
       .slice(0, 44)
       .map((phi) => onSection(s, phi));
   });
-  sheet(m, rows, clothPaint(look.cloth, ID.top), true);
+  sheet(m, rows, clothPaint(topFill, ID.top), true);
   // a ribbed round neck
   const rib = heights(sy - 0.5, sy - 0.3, 0.05).map((y) => {
     const s = eased(body(y), 0.12);
@@ -715,7 +720,7 @@ export const plain = (look: Look, b: Build, st: Section[]): Garments => {
       .slice(0, 30)
       .map((phi) => onSection(s, phi));
   });
-  sheet(m, rib, clothPaint(shadeOf(look.cloth), ID.rib), true);
+  sheet(m, rib, clothPaint(bare ? look.skin : shadeOf(look.cloth), ID.rib), true);
   if (trousered) {
     const seat = heights(wy - 0.2, hy + 0.55, 0.12).map((y) => {
       const s = eased(body(y), 0.1);
@@ -723,9 +728,9 @@ export const plain = (look: Look, b: Build, st: Section[]): Garments => {
         .slice(0, 36)
         .map((phi) => onSection(s, phi));
     });
-    sheet(m, seat, clothPaint(look.clothShade, ID.trousers), true);
+    sheet(m, seat, clothPaint(legFill, ID.trousers), true);
   }
-  const sleeve = clothPaint(look.cloth, ID.sleeveL);
+  const sleeve = clothPaint(topFill, ID.sleeveL);
   return {
     male,
     build: b,
@@ -738,15 +743,15 @@ export const plain = (look: Look, b: Build, st: Section[]): Garments => {
       ease: 1.14,
       cuff: null,
       shirtCuff: null,
-      crease: creaseOf(look.cloth),
+      crease: creaseOf(topFill),
     },
     leg: {
       skin: [skinPaint(look, ID.legL), skinPaint(look, ID.legR)],
       sock: boots ? [clothPaint("#4a3424", ID.sockL), clothPaint("#4a3424", ID.sockR)] : null,
       sockTop: boots ? 0.85 : 0,
-      trousers: trousered ? [clothPaint(look.clothShade, ID.trouserL), clothPaint(look.clothShade, ID.trouserR)] : null,
+      trousers: trousered ? [clothPaint(legFill, ID.trouserL), clothPaint(legFill, ID.trouserR)] : null,
       shoe: [clothPaint(SHOE, ID.shoeL), clothPaint(SHOE, ID.shoeR)],
-      hem: trousered ? { y: hem, shadow: shadeOf(look.clothShade) } : { y: cut.hem, shadow: look.skinShade },
+      hem: trousered ? { y: hem, shadow: shadeOf(legFill) } : { y: cut.hem, shadow: look.skinShade },
     },
   };
 };

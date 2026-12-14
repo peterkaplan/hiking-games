@@ -160,6 +160,8 @@ export const yawOfPlace = (p: Placement) => (p.subject.flags.includes("profile")
 /** Clear air between two bodies that talk face to face, and between two side by side, metres. */
 const AIR_TALK = 0.26;
 const AIR_SIDE = 0.12;
+/** ...and between two squared off to fight (either one stands `ready`): out of reach until one of them goes in. */
+const AIR_FIGHT = 1.5;
 /** The least air kept between two bodies on the move (a loom stops this close, a slide stops here). */
 const AIR_CLOSE = 0.05;
 
@@ -184,6 +186,8 @@ const stagingCel = () => styleNow() === "cel";
 const CONTACT: Record<string, number> = { collar: 0.54, grab: 0.46, push: 0.5, cradle: 0.4, hug: 0.3, cling: 0.32, bar: 0.5 };
 /** Gestures that reach a hand out to the other (a fingertip on a forehead, a hand held out): a lunge with one stops at arm's length. */
 const REACHING: Record<string, number> = { point: 0.5, reach: 0.58, offer: 0.62, proffer: 0.62, show: 0.66, hush: 0.6, thrust: 0.62 };
+/** A weapon swung with a `lunge` stops this far off (centre to centre, metres): the blade lands, not the body. */
+const STRIKING: Record<string, number> = { cut: 0.95, smash: 0.95 };
 
 const gesturesOf = (p: Placement) => [p.subject.pose, p.subject.pose2 ?? "", ...(p.subject.poses ?? []).map((b) => b.name)];
 
@@ -199,9 +203,11 @@ const HOLDS = new Set(["collar", "grab", "cradle", "hug", "cling"]);
 export const holdsOn = (p: Placement): boolean => gesturesOf(p).some((g) => HOLDS.has(g));
 /** Whether this figure's beat takes someone by the arm (a guard's hold). */
 export const grabsArm = (p: Placement): boolean => gesturesOf(p).includes("grab");
+/** Whether this figure is squared off to fight: it stands `ready` at the cut. */
+const squaredOff = (p: Placement): boolean => p.subject.pose === "ready";
 const reachingOf = (p: Placement): number | null => {
   const near = gesturesOf(p)
-    .map((g) => REACHING[g])
+    .map((g) => REACHING[g] ?? (squaredOff(p) ? STRIKING[g] : undefined))
     .filter((v): v is number => v !== undefined);
   return near.length > 0 ? Math.min(...near) : null;
 };
@@ -705,7 +711,8 @@ const pairGap = (places: Placement[], fp: Footprint[], yaw: number[], left: numb
   if (hold !== null && !(a.subject.moves ?? []).some((m) => TOWARD.has(m.verb))) {
     return hold;
   }
-  return halfSeen(fa, yaw[left] ?? 0.6, a.turn === 0 ? "front" : aFaces) + halfSeen(fb, yaw[right] ?? 0.6, b.turn === 0 ? "front" : bFaces) + (talk ? AIR_TALK : AIR_SIDE);
+  const air = talk && (squaredOff(a) || squaredOff(b)) ? AIR_FIGHT : talk ? AIR_TALK : AIR_SIDE;
+  return halfSeen(fa, yaw[left] ?? 0.6, a.turn === 0 ? "front" : aFaces) + halfSeen(fb, yaw[right] ?? 0.6, b.turn === 0 ? "front" : bFaces) + air;
 };
 
 /** Block every shot of the scene `shot` is in, in order, each from where the last left everyone; cached. */

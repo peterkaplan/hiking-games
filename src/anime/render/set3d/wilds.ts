@@ -587,6 +587,130 @@ const MEADOW: SetRig = {
   floorAo: 0.2,
 };
 
+// ---------------------------------------------------------------- the goblin wood
+
+/**
+ * The goblin wood: a clearing in old forest, trees and pines closing round it on three sides and across the back,
+ * the goblins' camp at the right (a hide tent, a totem with a horned skull, stakes hung with rags, a ring of stones
+ * round a dead fire). The lens's own line is clear for 22 m, so a fight has the room.
+ */
+const goblinWood: Room = () => {
+  lens(540);
+  setMat("ground");
+  level(-260, 260, -40, 420, 0, "mid");
+  const r = run(41);
+  // the wood either side of the clearing, nearer the line the further off
+  for (let i = 0; i < 44; i += 1) {
+    const z = 11 + r() * 62;
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = side * (6.5 + r() * 30 - Math.min(2.5, (z - 11) * 0.06));
+    if (i % 3 === 0) {
+      pine(x, z, 1.7 + r() * 1.1);
+    } else {
+      tree(x, z, 1.3 + r() * 0.7, 50 + i, z > 40 ? "leaf.far" : "leaf");
+    }
+  }
+  // and across the back of it
+  for (let i = 0; i < 11; i += 1) {
+    const x = -20 + i * 4 + (r() - 0.5) * 2.4;
+    const z = 27 + r() * 9;
+    if (i % 4 === 1) {
+      pine(x, z, 2.2 + r() * 0.8);
+    } else {
+      tree(x, z, 1.6 + r() * 0.6, 120 + i, i % 2 === 0 ? "leaf" : "leaf.far");
+    }
+  }
+  for (const [x, z, sz] of [
+    [-6, 13, 1.2],
+    [-4.6, 19, 1.0],
+    [7.4, 21, 1.3],
+    [-9, 9, 0.9],
+    [3.2, 24, 1.1],
+    [-2.5, 26, 1.2],
+    [9.5, 9.5, 0.8],
+  ] as const) {
+    bush(x, z, sz);
+  }
+  setMat("stone");
+  rock([-5.2, 0.1, 9.4], 0.8, 4, 0.6);
+  rock([-4.3, 0, 8.6], 0.3, 5, 0.6);
+  rock([2.4, 0.05, 17], 0.6, 8, 0.55);
+  // the camp: a hide tent on its poles
+  setMat("hide");
+  peak(6.2, 14.5, 1.9, 2.9, 7, "hide");
+  setMat("pole");
+  rod([6.2, 2.7, 14.5], [5.6, 3.6, 14.3], 7);
+  rod([6.2, 2.7, 14.5], [6.9, 3.5, 14.7], 7);
+  rod([6.2, 2.7, 14.5], [6.3, 3.7, 15.0], 7);
+  // the totem: a post, a horned skull on it, a crossbar hung with rags
+  drum(3.9, 12.2, 0.13, 0, 2.6, "dark");
+  rod([3.1, 2.0, 12.2], [4.7, 2.0, 12.2], 8);
+  setMat("rag");
+  poly([[3.2, 1.95, 12.19], [3.55, 1.95, 12.19], [3.5, 1.2, 12.19], [3.25, 1.35, 12.19]], "mid");
+  poly([[4.2, 1.95, 12.19], [4.6, 1.95, 12.19], [4.5, 1.1, 12.19], [4.3, 1.3, 12.19]], "mid");
+  setMat("bone");
+  ball([3.9, 2.85, 12.2], 0.3, 0.85, "mid", 10);
+  rod([3.72, 3.0, 12.2], [3.3, 3.45, 12.15], 7);
+  rod([4.08, 3.0, 12.2], [4.5, 3.45, 12.15], 7);
+  // stakes along the camp's edge
+  setMat("pole");
+  for (const [x, z, h, lean] of [
+    [7.8, 11.2, 1.7, 0.2],
+    [8.5, 12.4, 1.5, -0.15],
+    [5.0, 16.8, 1.6, 0.1],
+    [-7.6, 15.5, 1.8, -0.2],
+  ] as const) {
+    rod([x, 0, z], [x + lean, h, z], 7);
+  }
+  // the fire's ring of stones, its logs burnt out
+  setMat("stone");
+  for (let i = 0; i < 7; i += 1) {
+    const a = (i / 7) * TAU;
+    rock([1.9 + Math.cos(a) * 0.55, 0.02, 13.4 + Math.sin(a) * 0.55], 0.17, 30 + i, 0.6);
+  }
+  setMat("pole");
+  rod([1.6, 0.1, 13.2], [2.2, 0.16, 13.6], 9);
+  rod([2.2, 0.1, 13.1], [1.65, 0.18, 13.65], 9);
+  tufts(520, 9, () => true);
+  // the range behind the wood, blue in the air
+  peak(-150, 640, 170, 120, 3, "range", 0.3);
+  peak(120, 700, 200, 150, 5, "range", 0.4);
+};
+
+const WOOD_SKY: SetRig["sky"] = { ...MEADOW_SKY, zenith: "#3a86c8", horizon: "#cfe8e0", ground: "#5a8a54" };
+
+const GOBLIN_WOOD: SetRig = {
+  materials: {
+    ground: { pattern: "meadow", albedo: "#6aa650", albedo2: "#4e8642", edge: 0 },
+    tufts: { pattern: "plain", albedo: "#ffffff", normal: "up", noShadow: true, edge: 0 },
+    trunk: { pattern: "bark", albedo: "#5c4632" },
+    leaf: { pattern: "foliage", albedo: "#4a9a48", albedo2: "#2e6e3c", smooth: true },
+    "leaf.far": { pattern: "foliage", albedo: "#5aa258", albedo2: "#3a7a4c", smooth: true },
+    pine: { pattern: "foliage", albedo: "#3a7a50", albedo2: "#245642" },
+    stone: { pattern: "plaster", albedo: "#a8a69c", albedo2: "#8a887e" },
+    hide: { pattern: "plaster", albedo: "#b08a5a", albedo2: "#8a6840", edge: 0.6 },
+    pole: { pattern: "bark", albedo: "#6a5038" },
+    rag: { pattern: "plain", albedo: "#a83a30" },
+    bone: { pattern: "plain", albedo: "#f0ead8" },
+    range: { pattern: "plain", albedo: "#6f86b4", edge: 0, noShadow: true },
+    "range.snow": { pattern: "plain", albedo: "#f4f6fb", edge: 0, noShadow: true },
+  },
+  light: {
+    sun: [0.45, 0.75, -0.4],
+    sunColor: [1.02, 1.0, 0.86],
+    shade: [0.58, 0.72, 0.8],
+    sky: [0.72, 0.86, 0.92],
+    bounce: [0.5, 0.72, 0.44],
+    haze: [0.78, 0.9, 0.88],
+    shafts: 0,
+  },
+  haze: { color: "#c4e0d2", distance: 600 },
+  sky: WOOD_SKY,
+  lights: {},
+  shadowHalf: 40,
+  floorAo: 0.25,
+};
+
 // ---------------------------------------------------------------- the mountain road
 
 /** How far the ledge the road runs on goes to the left (the cliff's foot) and to the right (its edge over the drop). */
@@ -925,10 +1049,12 @@ const DRAGON_ROAD: SetRig = {
 
 export const WILD_ROOMS: Record<string, Room> = {
   meadow,
+  "goblin-wood": goblinWood,
   "dragon-road": dragonRoad,
 };
 
 export const WILD_RIGS: Record<string, SetRig> = {
   meadow: MEADOW,
+  "goblin-wood": GOBLIN_WOOD,
   "dragon-road": DRAGON_ROAD,
 };

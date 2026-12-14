@@ -839,6 +839,47 @@ const solvePick = (me: Drawn, at: Spot, weight: number): Reaching => {
   };
 };
 
+/**
+ * A blow thrown at something that has no body to put a hand on (a slime: camera.ts blowsOf): whose fist, the gesture
+ * it is thrown with, the point it lands on as the frame has it, how far the trunk has gone down to it (0 to 1), and
+ * the chest turned on the hips (wound back, then driven through).
+ */
+export type Blow = { index: number; gesture: string; at: Spot; weight: number; twist: number };
+
+/** How the trunk goes down to something low to hit it: a bow and bent knees together, tried in turn. */
+const BLOW_LEANS: Lean[] = [
+  { bend: 0.2, crouch: 0.4 },
+  { bend: 0.4, crouch: 0.9 },
+  { bend: 0.6, crouch: 1.4 },
+  { bend: 0.8, crouch: 1.9 },
+  { bend: 0.95, crouch: 2.4 },
+  { bend: 1.05, crouch: 3 },
+];
+
+/** The lead fist sent onto a point, the knuckles on it and the wrist short of it along the arm, the trunk down no further than it takes. */
+const solveBlow = (me: Drawn, blow: Blow): Reaching => {
+  const side = 1;
+  const shoulderRig = me.sk.right.shoulder;
+  const goalRig = frameToRig(me, blow.at);
+  const z = (me.f.depth - blow.at.depth) / HEAD_R;
+  const aim = Math.atan2(goalRig.y - shoulderRig.y, goalRig.x - shoulderRig.x);
+  const k = handSizeOf(Boolean(me.look?.male)) * HAND_SCALE * 0.36;
+  const w: Pt = { x: goalRig.x - Math.cos(aim) * k, y: goalRig.y - Math.sin(aim) * k };
+  const goal: HandGoal = { gesture: blow.gesture, side, hand: rigToBody(me.view, w, z), pole: poleFor(side, false), grip: "fist", aim };
+  let best = { lean: BLOW_LEANS[0] as Lean, miss: Number.POSITIVE_INFINITY };
+  for (const lean of BLOW_LEANS) {
+    const sk = resolve(me, arrived(me.place, blow.gesture, { hands: [goal], bend: lean.bend, crouch: lean.crouch }));
+    const miss = Math.hypot(sk.right.hand.x - w.x, sk.right.hand.y - w.y);
+    if (miss < best.miss - 0.05) {
+      best = { lean, miss };
+    }
+    if (miss < ARRIVED) {
+      break;
+    }
+  }
+  return { hands: [goal], bend: best.lean.bend * blow.weight, crouch: best.lean.crouch * blow.weight, twist: blow.twist };
+};
+
 /** What decides a figure's pose and where the lens has it, as a key (all of its place but the script's own subject). */
 const keyOf = (f: SeenFigure) =>
   `${f.index}:${f.depth.toFixed(4)}:${f.angle.toFixed(5)}:${f.pivot.x.toFixed(2)},${f.pivot.y.toFixed(2)}:${JSON.stringify(f.place, (k, v) => (k === "subject" ? undefined : typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v))}`;
@@ -968,8 +1009,35 @@ const pushHands = (me: Drawn, gesture: string, edges: [Spot, Spot]): HandGoal[] 
  * shotWorldOf has stood them; `partner` the blocking's, by index). Sets each place's `reaching`. (`pushes`: someone
  * shutting doors on himself, his hands on their edges.)
  */
-export const reachHands = (episode: Episode, shot: Shot, figures: SeenFigure[], partner: number[], localT: number, picks: FloorPick[] = [], pushes: LeafPush[] = []) => {
+export const reachHands = (
+  episode: Episode,
+  shot: Shot,
+  figures: SeenFigure[],
+  partner: number[],
+  localT: number,
+  picks: FloorPick[] = [],
+  pushes: LeafPush[] = [],
+  blows: Blow[] = []
+) => {
   const byIndex = new Map(figures.map((f) => [f.index, f]));
+  for (const blow of blows) {
+    const f = byIndex.get(blow.index);
+    const me = f ? drawnOf(episode, f) : null;
+    if (!(f && me)) {
+      continue;
+    }
+    const key = `blow:${blow.gesture}:${blow.weight.toFixed(3)}:${blow.twist.toFixed(3)}:${blow.at.x.toFixed(1)},${blow.at.y.toFixed(1)},${blow.at.depth.toFixed(3)}:${keyOf(f)}`;
+    const memo = solvedOf(shot);
+    let solved = memo.get(key);
+    if (!solved) {
+      solved = { reaching: solveBlow(me, blow), landed: [] };
+      if (memo.size > MEMO_MOST) {
+        memo.clear();
+      }
+      memo.set(key, solved);
+    }
+    f.place = { ...f.place, reaching: solved.reaching };
+  }
   for (const push of pushes) {
     const f = byIndex.get(push.index);
     const me = f ? drawnOf(episode, f) : null;

@@ -1,4 +1,4 @@
-import { turnTime } from "./acting";
+import { blowTimes, turnTime } from "./acting";
 import type { Shot, Subject } from "./types";
 import { clamp, smooth } from "./util";
 import { MOVES_ON_TURN, propOfMove } from "./vocab";
@@ -32,6 +32,8 @@ export type SlimeAct = {
   air: number;
   /** seconds since a tackle landed, while its burst of stars shows; null otherwise */
   hit: number | null;
+  /** shoved off its spot by a blow: how far, in its own half widths, away from the one it plays to */
+  push: number;
   /** sat on the head of the one it plays to */
   perched: boolean;
   /** 0 to 1: the mouth open to swallow */
@@ -42,7 +44,7 @@ export type SlimeAct = {
 /** A slime's size at rest, in the head radii of a figure standing beside it (a head radius is 0.1 m). */
 export const SLIME = { half: 3.5, tall: 5.0 };
 
-const REST: SlimeAct = { to: 0, target: "chest", arc: 0, sx: 1, sy: 1, lean: 0, wobble: 0, air: 0, hit: null, perched: false, gulp: 0, inside: [] };
+const REST: SlimeAct = { to: 0, target: "chest", arc: 0, sx: 1, sy: 1, lean: 0, wobble: 0, air: 0, hit: null, push: 0, perched: false, gulp: 0, inside: [] };
 
 /** A stretch by `k` taller that keeps the volume: so much narrower. */
 const stretch = (k: number): [number, number] => [1 / Math.sqrt(Math.max(0.2, k)), k];
@@ -93,6 +95,51 @@ const hop = (a: SlimeAct, s: number) => {
   const after = s - GATHER - HOP_AIR;
   [a.sx, a.sy] = stretch(landedAt(after));
   a.wobble += ring(after, 0.8, 20, 5);
+};
+
+/** A fist sinks into its flank for this long before the gel springs back. */
+const DENT = 0.1;
+
+/**
+ * Punched in the flank `s` seconds ago by the one it plays to: the gel gives under the fist (narrow, tall, shoved and
+ * tipped away), holds for a moment, then springs back past its shape and rings down.
+ */
+const punched = (a: SlimeAct, s: number) => {
+  if (s < 0) {
+    return;
+  }
+  if (s < HIT_SHOWS) {
+    a.hit = s;
+  }
+  if (s < DENT) {
+    const k = Math.sin((Math.PI * 0.5 * Math.min(1, s / 0.045)));
+    a.sx = 1 - 0.15 * k;
+    a.sy = 1 + 0.22 * k;
+    a.push = 0.23 * k;
+    a.lean -= 0.3 * k;
+    a.wobble -= k;
+    return;
+  }
+  const after = s - DENT;
+  const swing = Math.exp(-5.5 * after) * Math.cos(21 * after);
+  a.sx = 1 - 0.15 * swing;
+  a.sy = 1 + 0.22 * swing;
+  a.push = 0.23 * swing;
+  a.lean -= 0.3 * swing;
+  a.wobble -= swing;
+};
+
+/** Smashed on the crown `s` seconds ago: flattened to the floor, wide, then up again, ringing. */
+const smashed = (a: SlimeAct, s: number) => {
+  if (s < 0) {
+    return;
+  }
+  if (s < HIT_SHOWS) {
+    a.hit = s;
+  }
+  const flat = s < DENT ? Math.sin(Math.PI * 0.5 * Math.min(1, s / 0.04)) : Math.exp(-4.5 * (s - DENT)) * Math.cos(17 * (s - DENT));
+  [a.sx, a.sy] = stretch(1 - 0.58 * flat);
+  a.wobble += 0.6 * flat;
 };
 
 /** A tackle: the leap out takes this long, it stays flattened on them this long, and the way back takes this long. */
@@ -269,6 +316,34 @@ export const slimeActAt = (shot: Shot, subject: Subject, t: number): SlimeAct =>
         fresh();
       }
       swallow(a, prop.thing, t - at, at);
+    }
+  }
+  // what whoever it plays to does to it: a fist in the flank, a weapon on the crown (unless it eats the weapon)
+  const eats = (subject.moves ?? []).filter((m) => propOfMove(m.verb)?.verb === "takes").map((m) => whenOf(shot, m.verb, m.at));
+  for (const other of shot.subjects) {
+    if (other === subject) {
+      continue;
+    }
+    for (const blow of blowTimes(shot, other)) {
+      const s = t - blow.at;
+      if (s < 0 || s > 1.4 || eats.some((at) => at !== null && Math.abs(at - blow.at) < 0.4)) {
+        continue;
+      }
+      // (a move of its own under way since takes the body back)
+      const since = (subject.moves ?? []).some((m) => {
+        const at = whenOf(shot, m.verb, m.at);
+        return at !== null && at > blow.at && t >= at - GATHER - TACKLE_OUT;
+      });
+      if (since) {
+        continue;
+      }
+      a.sx = 1;
+      a.sy = 1;
+      if (blow.gesture === "smash") {
+        smashed(a, s);
+      } else {
+        punched(a, s);
+      }
     }
   }
   a.to = clamp(a.to);

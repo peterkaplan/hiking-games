@@ -30,6 +30,8 @@ export type Staged = Placement & {
    * a crouch's settle positive): a world camera (engine/camera.ts) stands the figure on the floor and adds this
    */
   drop: number;
+  /** tipped over backwards off its feet, about the hips, in radians (a figure knocked flat: `floored`); 0 upright */
+  roll?: number;
 };
 
 type Motion = {
@@ -54,6 +56,8 @@ type Motion = {
   turned: boolean;
   /** when its latest move began */
   began: number;
+  /** tipped over backwards about the hips, radians */
+  roll?: number;
 };
 
 type Doing = {
@@ -342,8 +346,31 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
     m.dy -= d.u * 5.5 * Math.sin(Math.PI * clamp(d.s / 0.7));
     m.lean -= 0.75 * k;
     m.tilt -= 0.2 * k;
+    // (it goes over backwards as it flies: the figure's whole frame turns, engine/camera.ts)
+    m.roll = (m.roll ?? 0) + 2.4 * k;
     m.stride = 2.3;
     m.gait = "run";
+  },
+  // knocked flat: off its feet and over backwards in a short arc, landing on its back with a bounce, the legs kicking once
+  floored: (m, d) => {
+    if (d.s < 0) {
+      return;
+    }
+    const k = clamp(d.s / FLOORED);
+    const over = 1 - (1 - k) ** 2;
+    const down = d.s - FLOORED;
+    m.dx -= d.dir * d.u * 2 * over;
+    m.dy += d.u * (7.7 * k * k - 3.4 * Math.sin(Math.PI * k));
+    m.roll = (m.roll ?? 0) + 1.5 * over;
+    m.tilt -= 0.2 * over;
+    m.stride = 1.5;
+    m.gait = "run";
+    if (down > 0) {
+      const ring = Math.exp(-7 * down);
+      m.dy -= d.u * 1.3 * ring * Math.abs(Math.sin(down * 12));
+      m.roll -= 0.14 * ring * Math.abs(Math.sin(down * 12));
+      m.stride = 0.25 + 1.25 * Math.exp(-4 * down) * Math.abs(Math.cos(down * 9));
+    }
   },
   pant: (m, d) => {
     if (d.s >= 0) {
@@ -353,6 +380,9 @@ const VERBS: Record<string, (m: Motion, d: Doing) => void> = {
     }
   },
 };
+
+/** How long someone knocked flat (`floored`) takes to hit the ground (s). */
+const FLOORED = 0.36;
 
 const startOf = (shot: Shot, verb: string, at: number | undefined) => at ?? (MOVES_ON_TURN.has(verb) ? turnTime(shot) : 0);
 
@@ -545,6 +575,7 @@ const stageOne = (shot: Shot, place: Placement, t: number): Staged => {
     hidden: m.hidden,
     away: m.away && !m.turned,
     drop: m.dy * m.depth + act.settle * u,
+    ...(m.roll ? { roll: m.roll } : {}),
   };
 };
 

@@ -249,6 +249,7 @@ const OPEN_AIR: Record<string, Air> = {
   mansion: "pollen",
   "forest-road": "pollen",
   meadow: "pollen",
+  "goblin-wood": "pollen",
   "dragon-road": "pollen",
   road: "night",
   truck: "night",

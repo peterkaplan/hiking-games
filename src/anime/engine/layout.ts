@@ -287,6 +287,7 @@ const ROOMS = new Set([
   "guild-hall",
   "forest-road",
   "meadow",
+  "goblin-wood",
   "dragon-road",
   "mansion-ruin",
   "mansion",

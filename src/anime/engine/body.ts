@@ -511,6 +511,17 @@ export const REACH: Record<string, Reacher> = {
     }
     return { hand: x.chest([x.b.shoulderW * 1.25, 0.45, 1.1]), pole: [1, -0.5, -0.4], grip: "flat", aim: -Math.PI / 2 + 0.12 };
   },
+  // the wind-up of a punch: the lead fist drawn back beside the ribs, the elbow behind the body, the other fist up
+  // on guard in front of the chest
+  wind: (x, side) =>
+    side > 0
+      ? { hand: x.chest([x.b.shoulderW * 1.1, -(x.b.shoulderY + 1.7), -0.9]), pole: [0.7, 0.2, -1], grip: "fist" }
+      : { hand: x.chest([-x.b.shoulderW * 0.55, -(x.b.shoulderY + 0.7), 2.3]), pole: [-0.7, -1, -0.2], grip: "fist" },
+  // the punch thrown: the lead fist straight out in front at chest height, the other pulled back to the hip
+  punch: (x, side) =>
+    side > 0
+      ? { hand: x.chest([x.b.shoulderW * 0.55, -(x.b.shoulderY + 0.5), 5.4]), pole: [0.5, -1, -0.3], grip: "fist" }
+      : { hand: x.chest([-x.b.shoulderW * 1.1, -(x.b.shoulderY + 2.0), -0.4]), pole: [-0.7, 0.2, -1], grip: "fist" },
   // the palm shoved out at the air in front at shoulder height, fingers up: the arm all but straight
   thrust: (x, side) => {
     if (side < 0) {

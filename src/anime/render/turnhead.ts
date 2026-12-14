@@ -585,6 +585,14 @@ const CUTS: Record<string, Cut> = {
     tail: { y: -0.6, len: 2.0, w: 0.21, drift: 0.62 },
     pulled: true,
   },
+  // no hair at all (a goblin, an ogre): the hairline is the crown itself
+  bald: {
+    thick: 0.004,
+    edge: [[0, -1.3, 0], [1.5, -1.3, 0], [Math.PI, -1.3, 0]],
+    teeth: 0,
+    fringe: [],
+    sides: [],
+  },
   // thin grey hair round the sides of a bald crown, under a flat cap
   thin: {
     thick: 0.05,
@@ -1146,9 +1154,14 @@ const earFacing = (L: Lens, side: number) => rot(L, norm3([side, 0, 0.45]))[2];
 /** An elf's ear (the `elf-ears` extra): the same root, drawn out to a long point up and back past the hair. */
 const ELF_EAR: P[] = [[0, 0], [0.16, -0.12], [0.62, -0.62], [0.3, 0.02], [0.22, 0.22], [0.13, 0.34], [0.05, 0.42], [-0.01, 0.37]];
 
+/** A goblin's ear (`goblin-ears`): the same root drawn far out sideways to a point, a ragged leaf of an ear. */
+const GOBLIN_EAR: P[] = [[0, 0], [0.34, -0.2], [1.3, -0.5], [0.72, 0.0], [0.46, 0.3], [0.24, 0.46], [0.07, 0.5], [-0.01, 0.4]];
+
+const earShapeOf = (look: Look): P[] | null => (look.extras.includes("goblin-ears") ? GOBLIN_EAR : look.extras.includes("elf-ears") ? ELF_EAR : null);
+
 const drawEar = (ctx: Ctx2D, T: Turned, side: number) => {
   const { b, L, look } = T;
-  const shape = look.extras.includes("elf-ears") ? ELF_EAR : EAR;
+  const shape = earShapeOf(look) ?? EAR;
   const outline = smooth(shape.map((p) => at2(L, earPoint(b, side, p))), 6);
   flat(ctx, outline, look.skin);
   brush(ctx, outline.slice(2), { w: [0.008, LINE_W, LINE_W, LINE_W, 0.01], color: look.skinLine });
@@ -1896,8 +1909,9 @@ const drawHeadParts = (ctx: Ctx2D, T: Turned, m: Mods) => {
     drawBeard(ctx, T, m);
   }
   for (const side of sides) {
-    if (ex.includes("elf-ears") && earFacing(L, side) > -0.2) {
-      const tip = smooth(ELF_EAR.slice(0, 5).map((p) => at2(L, earPoint(b, side, p))), 4);
+    const long = earShapeOf(look);
+    if (long && earFacing(L, side) > -0.2) {
+      const tip = smooth(long.slice(0, 5).map((p) => at2(L, earPoint(b, side, p))), 4);
       shapeInk(ctx, tip, look.skin, look.skinLine);
     }
     if (ex.includes("cat-ears")) {
@@ -1907,6 +1921,17 @@ const drawHeadParts = (ctx: Ctx2D, T: Turned, m: Mods) => {
         const inner = ([[side * 0.44, -1.42, 0.06], [side * 0.63, -1.86, -0.04], [side * 0.8, -1.16, -0.06]] as V3[]).map((p) => at2(L, p));
         flat(ctx, inner, "#e8a0a8");
       }
+    }
+    if (ex.includes("ogre-horns")) {
+      // an ogre's horns: two thick bone cones off the brow, curving up and out
+      const line: V3[] = [[side * 0.5, -1.02, 0.42], [side * 0.66, -1.5, 0.4], [side * 0.92, -1.95, 0.3], [side * 1.2, -2.3, 0.16]];
+      shapeInk(ctx, taper(L, line, 0.3), "#f2e8cc", look.skinLine);
+      brush(ctx, line.slice(0, 3).map((p) => at2(L, [p[0] * 1.08, p[1] + 0.06, p[2] - 0.04])), { w: [0, 0.03, 0], color: "#b8a888", alpha: 0.8 });
+    }
+    if (ex.includes("tusks") && rot(L, [0, 0, 1])[2] > 0.1) {
+      // tusks up from the lower jaw, either side of the mouth
+      const line: V3[] = [[side * 0.3, 0.62, 0.84], [side * 0.33, 0.42, 0.9], [side * 0.36, 0.2, 0.9]];
+      shapeInk(ctx, taper(L, line, 0.11), "#fbf6e6", look.skinLine);
     }
     if (ex.includes("horns")) {
       const line: V3[] = [[side * 0.42, -1.3, 0.2], [side * 0.6, -1.72, 0.08], [side * 0.92, -2.0, -0.08], [side * 1.25, -1.95, -0.22], [side * 1.42, -1.72, -0.3]];

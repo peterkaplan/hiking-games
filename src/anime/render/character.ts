@@ -84,6 +84,9 @@ const drawFur = (ctx: Ctx2D, sk: Skeleton) => {
   }
 };
 
+/** On video a head drawn in the round (`roundhead`) is cheated to the lens: turned no further than this, so its face shows. */
+const ROUND_MOST = 0.95;
+
 const drawCape = (ctx: Ctx2D, sk: Skeleton, sway: number) => {
   const b = sk.build;
   ctx.beginPath();
@@ -598,8 +601,9 @@ export const drawCharacter = (
   // on a page the head is drawn in the round and turns with the body, the flags and the face's own tilt;
   // what was a tilt of the drawn head becomes the chin going down or up, with a little of it left as a lean
   const flags = place.subject.flags;
-  const view = turningHeads() && !design
-    ? headViewFor({ flags, turn: place.turn, back: Boolean(state.back), lookBack, pitch: sk.view?.pitch ?? 0, tilt: state.spec.tilt ?? 0, ...(sk.view ? { bodyYaw: sk.view.yaw } : {}) })
+  // (a look with `roundhead` has its head drawn in the round on video too: a monster's bald skull, horns, tusks, ears)
+  const view = (turningHeads() || look.extras.includes("roundhead")) && !design
+    ? headViewFor({ flags, turn: place.turn, back: Boolean(state.back), lookBack, pitch: sk.view?.pitch ?? 0, tilt: state.spec.tilt ?? 0, ...(sk.view ? { bodyYaw: turningHeads() ? sk.view.yaw : Math.min(sk.view.yaw, ROUND_MOST) } : {}) })
     : null;
   const tilt = view ? (state.spec.tilt ?? 0) * 0.3 : (state.spec.tilt ?? 0);
   // a work cap stays on unless the flags take it off or a hand has it
@@ -653,6 +657,12 @@ export const drawCharacter = (
     const k = look.extras.includes("small") ? 0.78 : 0.9;
     ctx.translate(0, sk.build.floorY);
     ctx.scale(k, k);
+    ctx.translate(0, -sk.build.floorY);
+  }
+  if (look.extras.includes("huge")) {
+    // an ogre-sized figure (`huge`): the same body drawn half as big again, standing on the same floor
+    ctx.translate(0, sk.build.floorY);
+    ctx.scale(1.5, 1.5);
     ctx.translate(0, -sk.build.floorY);
   }
   if (look.extras.includes("slime")) {

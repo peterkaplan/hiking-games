@@ -249,6 +249,9 @@ export const POSES: Record<string, PoseSpec> = {
   belly: { lead: arm(18, -70, 0.7), rear: arm(8, 10), lean: 0.04 },
   // a blade raised over the lead shoulder, ready to cut
   brandish: { lead: arm(138, 168, 0.9), rear: arm(14, 24), lean: -0.06 },
+  // squared off to fight: knees bent, the weight forward, the weapon hand up in front between the two of them, the
+  // other drawn back on guard; whoever stands `ready` stands a fighting distance from whoever they face (blocking.ts)
+  ready: { lead: arm(58, 126, 0.85), rear: arm(-24, -96, 0.75), lean: 0.2, drop: 0.85 },
   // the cut followed through: the blade swept down and across, the arm low in front of the body
   cut: { lead: arm(26, -28, 0.85), rear: arm(16, 30), lean: 0.12 },
   // one fist punched up, the elbow bent: yes!
@@ -256,6 +259,13 @@ export const POSES: Record<string, PoseSpec> = {
   ohoho: { lead: arm(30, -143, 0.5), rear: arm(8, 14) },
   reach: { lead: arm(48, 72), rear: arm(6, 6), lean: 0.06 },
   strike: { lead: arm(150, 120), rear: arm(10, 20), lean: -0.04 },
+  // the wind-up of a punch: the fist drawn back beside the ribs, the other up on guard in front of the chest
+  wind: { lead: arm(-38, 95, 0.8), rear: arm(30, -120, 0.7), lean: -0.1 },
+  // the fist driven straight out in front, the other pulled back to the hip (written in a chain, `idle>punch@0.9`, it
+  // winds up first by itself and lands at its second; at a slime the fist lands on it: camera.ts blowsOf)
+  punch: { lead: arm(78, 84), rear: arm(-20, -60, 0.8), lean: 0.16 },
+  // a weapon brought down hard in front of the body from over the shoulder (in a chain it is raised first by itself)
+  smash: { lead: arm(40, 20, 0.9), rear: arm(16, 30), lean: 0.2 },
   weep: { lead: arm(10, -152, 0.55), rear: arm(10, -152, 0.55) },
   cling: { lead: arm(55, 95), rear: arm(30, 100), lean: 0.12 },
   kneel: { lead: arm(50, 80), rear: arm(10, 40), lean: 0.08, drop: 4.6 },
@@ -412,6 +422,7 @@ export const MOVES: Record<string, string> = {
   leap: "gathers itself, then springs up and on the way it faces, still rising when the shot ends (`leap@seconds`; the shot's start without one)",
   aloft: "in the air from the cut to the end of the shot: hanging at the top of a leap, legs split",
   flung: "thrown off its feet and away backwards across the frame, turning over (`flung@seconds`)",
+  floored: "knocked flat on its back where it stood, with a bounce, the legs kicking in the air (`floored@seconds`)",
   tackle: "(turn) a slime only: gathers, leaps into the chest of whoever it plays to, flattens there and drops back",
   perch: "a slime only: leaps onto the head of whoever it plays to at `perch@seconds` and sits there; with no time it sits there from the cut",
 };
@@ -530,6 +541,7 @@ export const LOCATIONS: Record<string, string> = {
   "mansion-ruin": "the cursed mansion from its gate under a grey sky: broken and boarded windows, a hole in the roof, the door off its hinge, cracks and ivy, a dead tree, the iron fence fallen in places",
   mansion: "the same mansion restored: glazed windows with shutters, the roof whole, the door shut, hedges and flowers, the fence upright, a clear sky",
   meadow: "the slime meadow outside the town by day: long grass and flowers, a worn track to the gate in the town wall, a big tree at the left, a fence, a sign, the mountains far off",
+  "goblin-wood": "a clearing in old forest by day, trees and pines closing round it, the goblins' camp at the right: a hide tent, a totem with a horned skull, stakes, a dead fire",
   "dragon-road": "the mountain road above the town: a broad ledge under a cliff, a rope rail along the drop over a sea of cloud, pines, a wayside shrine, the range all round (`cracked` breaks the road, `burning` scorches it; the dragon stands on it unless `nodragon`)",
   "forest-road": "a dirt road through a tall forest, the canopy dark overhead, a covered wagon on the road (`nowagon` leaves it out)",
 };
