@@ -1327,14 +1327,25 @@ const drawTitleCard = (ctx: Ctx2D, episode: Episode, time: number) => {
   ctx.restore();
 };
 
+/** How long the title card takes to fade away once its time is up (`BANNER: seconds`). */
+const BANNER_FADE = 0.4;
+
 /** The pinned premise: one ink strip, like the banner over a chapter page. */
 export const drawChrome = (ctx: Ctx2D, episode: Episode, time: number) => {
   // nothing to pin: a manga panel, drawn without the video's banner
   if (!(episode.title || episode.hookline)) {
     return;
   }
+  // `BANNER: 10`: up for that long, then gone in a short fade, the picture left clear
+  const shown = episode.bannerFor === undefined ? 1 : 1 - clamp((time - episode.bannerFor) / BANNER_FADE);
+  if (shown <= 0) {
+    return;
+  }
   if (episode.juice === "on") {
+    ctx.save();
+    ctx.globalAlpha *= shown;
     drawTitleCard(ctx, episode, time);
+    ctx.restore();
     return;
   }
   // an episode with no end card loops, so its banner is already up on the first frame

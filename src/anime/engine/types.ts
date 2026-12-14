@@ -148,6 +148,11 @@ export type Episode = {
    */
   subs?: "reel";
   /**
+   * `BANNER: 10`: the pinned title card is up for this many seconds from the start, then fades away and leaves the
+   * picture clear. Without it the card is pinned for the whole video.
+   */
+  bannerFor?: number;
+  /**
    * `JUICE: on`: the whole video is drawn richer and moves more, with nothing else about it changed. The camera
    * lives (engine/stage.ts `livingCamera`: every cut lands with a small punch, and a shot with no move of its own
    * pushes slowly in and sways); the finished picture is graded deeper, its highlights glow, it has a soft vignette
